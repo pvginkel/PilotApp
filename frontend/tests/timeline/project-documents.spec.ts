@@ -1,7 +1,7 @@
 /**
  * The project's handbook (F129.4), its journal (F169.4) and its project document, `project.md` (F37.4), each at its own
  * address in its tab in the project's timeline's place (F97), as an attachment opens: rendered,
- * read only, no foot; *Empty* before the first save, Pilot's dots while a turn saves it (F35), and
+ * read only, its head its icon and its title alone (F28.2), no foot; *Empty* before the first save, Pilot's dots while a turn saves it (F35), and
  * "The document did not load" for a read that fails (F113). Its asks stand in their places, read
  * only (D1): an answered one closed, its answer and who gave it showing, an open one open, and
  * nothing in either to press; a text of asks alone is no longer *Empty*. The side panel's Documents
@@ -25,7 +25,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
-import { handbookAddress, journalAddress, projectDocumentAddress } from '../support/page-objects/overlay-page';
+import { handbookAddress, journalAddress, projectDocumentAddress, PROJECT_DOCUMENT_ICONS } from '../support/page-objects/overlay-page';
 import { attachmentAddress } from '../support/page-objects/timeline-page';
 import { projectAddress, type AttachedFile, type Projects } from '../support/projects';
 
@@ -82,9 +82,8 @@ test.describe('The handbook', () => {
     await expect(page).toHaveURL(handbookAddress(id));
     await expect(overlay.root).toBeVisible();
     await expect(timeline.item(trip).root).toBeAttached();
-    await expect(overlay.title).toHaveText('Handbook');
-    await expect(overlay.project).toHaveText(name);
-    await expect(overlay.role).toHaveText('Handbook');
+    await expect(overlay.head).toHaveText('Handbook');
+    await expect(overlay.icon).toHaveClass(PROJECT_DOCUMENT_ICONS.handbook);
     await expect(overlay.document).toContainText('How the trip is planned.');
     await expect(overlay.document.locator('li')).toHaveText(['We always pack light.', 'The van is booked a week ahead.']);
     await expect(overlay.document.locator('strong')).toHaveText('always');
@@ -191,9 +190,8 @@ test.describe('The journal', () => {
     await expect(page).toHaveURL(journalAddress(id));
     await expect(overlay.root).toBeVisible();
     await expect(timeline.item(trip).root).toBeAttached();
-    await expect(overlay.title).toHaveText('How the runs go');
-    await expect(overlay.project).toHaveText(name);
-    await expect(overlay.role).toHaveText('Journal');
+    await expect(overlay.head).toHaveText('How the runs go');
+    await expect(overlay.icon).toHaveClass(PROJECT_DOCUMENT_ICONS.journal);
     await expect(docTabs.tab('journal').title).toHaveText('How the runs go');
     await expect(overlay.document).toContainText('What Pilot is watching.');
     await expect(overlay.document.locator('li')).toHaveText(['Reviews take two rounds: slices 12 and 14.', 'The suite ran red once.']);
@@ -216,7 +214,7 @@ test.describe('The journal', () => {
     await overlay.openProjectDocument(id, 'journal');
 
     await expect(overlay.title).toHaveText('Journal');
-    await expect(overlay.role).toHaveText('Journal');
+    await expect(overlay.icon).toHaveClass(PROJECT_DOCUMENT_ICONS.journal);
     await expect(overlay.empty).toHaveText('Empty');
     await expect(overlay.document).toHaveCount(0);
     await expect(overlay.writing).toHaveCount(0);
@@ -275,9 +273,8 @@ test.describe('The project document', () => {
 
     await expect(page).toHaveURL(projectDocumentAddress(id));
     await expect(timeline.item(trip).root).toBeAttached();
-    await expect(overlay.title).toHaveText(name);
-    await expect(overlay.project).toHaveText(name);
-    await expect(overlay.role).toHaveText('Project document');
+    await expect(overlay.head).toHaveText(name);
+    await expect(overlay.icon).toHaveClass(PROJECT_DOCUMENT_ICONS.project);
     await expect(overlay.empty).toHaveText('Empty');
 
     await projects.saveProjectDocument(id, 'draft', `# ${name}\n\nA box for the family’s recipes, *searchable* by what is in the fridge.\n`);
@@ -309,7 +306,6 @@ test.describe('The project document', () => {
     const renamed = makeUnique('After');
     await projects.saveProjectDocument(id, 'draft', `# ${renamed}\n\nThe new name says what it is.\n`);
     await expect(overlay.title).toHaveText(renamed);
-    await expect(overlay.project).toHaveText(renamed);
     await expect(projectHead.name).toHaveText(renamed);
     await expect(overlay.document).toHaveText('The new name says what it is.');
   });
@@ -628,7 +624,7 @@ test.describe('A link to the project’s attached material', () => {
     await docTabs.attachment(map).close.click();
     await expect(page).toHaveURL(projectDocumentAddress(id));
     await expect(docTabs.tab('project-document').show).toHaveAttribute('aria-selected', 'true');
-    await expect(overlay.role).toHaveText('Project document');
+    await expect(overlay.icon).toHaveClass(PROJECT_DOCUMENT_ICONS.project);
 
     await overlay.materialLinks.filter({ hasText: 'the list' }).click();
     await expect(page).toHaveURL(await projects.linkAt(attachmentAddress(id, opening, list)));
@@ -734,7 +730,8 @@ test.describe('On a phone', () => {
     const end = await overlay.body.evaluate((body) => body.scrollHeight - body.clientHeight);
     expect(end).toBeGreaterThan(0);
     expect(end).toBeLessThan(read);
-    await expect.poll(() => overlay.scrollTop()).toBeCloseTo(end, 0);
+    // The two heights are whole pixels, the scroll is not.
+    await expect.poll(async () => Math.abs((await overlay.scrollTop()) - end)).toBeLessThanOrEqual(1);
   });
 
   test('the Documents tab lists the handbook by its title right under the project document, opening it as a view, the whole screen with no maximize or cross; neither the head nor the project’s menu has it, nor a draft’s Documents', async ({
@@ -819,7 +816,7 @@ test.describe('On a phone', () => {
     await panel.journal.root.tap();
     await expect(page).toHaveURL(journalAddress(id));
     await expect(overlay.title).toHaveText('How the runs go');
-    await expect(overlay.role).toHaveText('Journal');
+    await expect(overlay.icon).toHaveClass(PROJECT_DOCUMENT_ICONS.journal);
     await expect(overlay.document).toContainText('What Pilot is watching.');
     const box = (await overlay.root.boundingBox())!;
     const app = (await shell.app.boundingBox())!;

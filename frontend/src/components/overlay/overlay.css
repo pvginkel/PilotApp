@@ -18,9 +18,11 @@
   }
   /* It takes the focus as it opens, as a dialog does, with no ring round the whole of it. */
   .sheet:focus-visible { outline: none; }
-  /* Its buttons stand level with the title's first line, however many lines the head has. */
+  /* Its buttons stand level with the title's first line, however many lines the head has;
+     --title-top is that line's drop in the head. */
   .sheet-head {
     --title-line: calc(var(--text-lg) * 1.35);
+    --title-top: 0px;
     flex: none;
     display: flex;
     align-items: flex-start;
@@ -30,7 +32,7 @@
   }
   /* The link icon and Discuss, the pair (F187.2), stand as its other buttons do, its gaps kept. */
   .sheet-head > .pair { display: contents; }
-  .sheet-head > .btn-sm, .sheet-head > .pair > .btn-sm { flex: none; margin-block: calc((var(--title-line) - var(--h)) / 2); }
+  .sheet-head > .btn-sm, .sheet-head > .pair > .btn-sm { flex: none; margin-block: calc(var(--title-top) + (var(--title-line) - var(--h)) / 2) calc((var(--title-line) - var(--h)) / 2); }
   /* Pilot's job on what it shows (job.tsx) among them, its title cut short before the head's gives
      way. */
   .sheet-head > .pilots-slot > .btn-sm { align-self: flex-start; margin-block: calc((var(--title-line) - var(--h)) / 2); }
@@ -38,15 +40,24 @@
   .sheet-head:has(> .pilots-slot) .titles { min-width: 12ch; }
   .sheet-head h2 { margin: 0; font-size: var(--text-lg); font-weight: 600; line-height: var(--title-line); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sheet-head .sub { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; font-size: var(--text-sm); color: hsl(var(--muted-foreground)); }
-  .sheet-head .sub .segbar { align-self: center; }
-  /* The plan step at most two lines, ellipsized; a word longer than the line breaks. */
-  .sheet-head .sub .step { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-  .sheet-head .edited { display: inline-flex; align-items: baseline; gap: 6px; }
-  .sheet-head .edited .avatar { align-self: center; }
   .sheet-head .btn-icon + .btn-icon, .sheet-head .btn-icon + .pair > .btn-icon:first-child { margin-left: -10px; }
+  /* A document's head, three lines (F28.2): the title, two lines at most, with the head's buttons;
+     then, from the title's left edge to the head's right, the plan step, two lines at most, and the
+     segment bar with the status, which stays whole and wraps under a bar that leaves it no room; a
+     bar alone still too wide shrinks its segments to fit, past the least width they have elsewhere. */
+  .doc-head { flex-wrap: wrap; row-gap: 0; }
+  .doc-head h2, .head-step { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+  .doc-head h2 { margin-top: var(--title-top); white-space: normal; }
+  .head-step, .head-state { flex-basis: 100%; min-width: 0; font-size: var(--text-sm); color: hsl(var(--muted-foreground)); }
+  .head-step { margin-top: 1px; line-height: 1.45; }
+  .head-state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; }
+  .head-state .seg { min-width: 0; }
+  .head-status { display: inline-flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+  .head-status .edited { display: inline-flex; align-items: baseline; gap: 6px; }
+  /* Pilot's mark centred on the words, adding no height. */
+  .head-status .edited .avatar { align-self: center; margin-block: -4px; }
   /* Pilot's alert on the document (send-alert.tsx): the head's last line, across its width. */
-  .sheet-head:has(> .doc-alert) { flex-wrap: wrap; }
-  .sheet-head > .doc-alert { flex-basis: 100%; min-width: 0; margin-bottom: 2px; }
+  .doc-head > .doc-alert { flex-basis: 100%; min-width: 0; margin: 10px 0 2px; }
   .sheet-body { overflow-y: auto; }
   .sheet-body .column { max-width: var(--column); padding: 20px 32px 40px; }
   .sheet-foot {
@@ -208,6 +219,9 @@
     .sheet.tabbed :is(.sheet-head, .sheet-foot) { --lane: max(0px, calc((100% - var(--column)) / 2)); }
     .sheet.tabbed .sheet-head { padding-left: calc(var(--lane) + 24px); padding-right: calc(var(--lane) + 16px); }
     .sheet.tabbed .sheet-foot { padding-left: calc(var(--lane) + 24px); padding-right: calc(var(--lane) + 24px); }
+    /* Pilot's job stays on a document's head's first line, which wraps nothing for it: it takes the
+       width of its words, or where they are long what the title's least width leaves. */
+    .doc-head > .pilots-slot { display: flex; flex: 1000 1 0; gap: 10px; min-width: 0; max-width: max-content; }
 
     /* The session log off a phone (the mockup's `.log-pop`): a popover over the tab showing, in the
        popover frame (shared.css, `.pop-sheet`), 90 % of the column's text width and centred on it;
@@ -239,8 +253,14 @@
        the gap, less the button's border and padding. */
     .sheet-head > .pilots-slot { display: flex; order: 9; flex-basis: 100%; gap: 4px; min-width: 0; margin: -2px 0 0 34px; }
     .sheet-head > .pilots-slot > .btn-sm { margin-block: 0; }
-    /* The alert under the job's row, past the arrow's left edge. */
-    .sheet-head > .doc-alert { order: 10; margin: 2px 4px 2px 8px; }
+    /* A document's title and the buttons stand on the arrow's middle, the arrow taking no more height
+       than the title's first line; the lines under them start past the arrow and the gap. The job's
+       row stands under them, and the alert last, past the arrow's left edge. */
+    .doc-head { --title-top: calc((36px - var(--title-line)) / 2); row-gap: 0; }
+    .doc-head .view-back { margin-bottom: calc((var(--title-line) - 36px) / 2); }
+    .doc-head > :is(.head-step, .head-state) { margin-left: 42px; }
+    .doc-head > .pilots-slot { margin-top: 4px; }
+    .doc-head > .doc-alert { order: 10; margin: 10px 4px 2px 8px; }
     .sheet-foot { padding: 10px 16px; }
     /* The strip's button under its words, at the right. */
     .pilot-strip { flex-wrap: wrap; padding: 8px 14px 8px 16px; }

@@ -157,11 +157,11 @@ function ProjectAt({ projectId, address }: { projectId: string; address: string 
     (route === DRAFT_BLOCK && data !== undefined && !draft);
   const documents = (
     <>
-      {opened !== null && <DocumentOverlay projectId={projectId} project={data} {...opened} />}
+      {opened !== null && <DocumentOverlay projectId={projectId} {...opened} />}
       {attached !== null && <AttachmentOverlay projectId={projectId} {...attached} />}
-      {handbook && <HandbookOverlay projectId={projectId} project={data} />}
-      {journal && <JournalOverlay projectId={projectId} project={data} />}
-      {projectDocument && <ProjectDocumentOverlay projectId={projectId} project={data} />}
+      {handbook && <HandbookOverlay projectId={projectId} />}
+      {journal && <JournalOverlay projectId={projectId} />}
+      {projectDocument && <ProjectDocumentOverlay projectId={projectId} />}
     </>
   );
   const log = logAt(projectId, logRoute, sessionId, conversationId);
