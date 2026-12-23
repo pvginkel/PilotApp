@@ -15,6 +15,10 @@ change. A decision it leaves open is the operator's to rule, not something to se
 tracked per feature in the record's `feature-ledger.md`, and that is not optional: every slice's doc
 phase ticks it ([`docs/slice-doc-plan.md`](docs/slice-doc-plan.md) §6), and an edit to it, to
 `features.md` or its pages, or to the plan's §3 ends with `design/tools/check_ledger.py` green.
+Between a slice's doc phase and its landing, which moves its folder to `slices/completed/`, a bare
+run reports the rows that phase ticked as errors. A session editing the record then runs the check
+before it commits, with `--against-head`, which reports only the errors its own edit adds; the doc
+phase runs it with `--shipping NNN`, which counts slice NNN as shipped.
 
 ## Repo structure
 
