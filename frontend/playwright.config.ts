@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import { config } from 'dotenv';
 import { detectFlakes } from './tests/support/detect-flakes';
 import { listedTests } from './tests/support/listed-tests';
+import { selectedTests } from './tests/support/selected-tests';
 
 const testEnvPath = path.resolve(process.cwd(), '.env.test');
 if (fs.existsSync(testEnvPath)) {
@@ -20,6 +21,10 @@ const flakes = detectFlakes();
 // retried (tests/support/listed-tests.ts). With neither set, the settings are Playwright's own.
 const listed = listedTests();
 
+// A selection of the suite, where a phase's gate names what it changed in DEV_CHANGED_FILES
+// (tests/support/selected-tests.ts).
+const selected = selectedTests();
+
 export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
@@ -32,10 +37,11 @@ export default defineConfig({
   workers: 1,
   repeatEach: listed.repeatEach,
   // Exclude @slow tests by default unless INCLUDE_SLOW_TESTS=true
-  grep: listed.grep ?? (process.env.INCLUDE_SLOW_TESTS ? undefined : /^(?!.*@slow)/),
+  grep: listed.grep ?? selected.grep ?? (process.env.INCLUDE_SLOW_TESTS ? undefined : /^(?!.*@slow)/),
   reporter: [
     ...flakes.reporters,
     ...listed.reporters,
+    ...selected.reporters,
     ['list'],
     ['html', {
       outputFolder: 'playwright-report',
