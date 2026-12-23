@@ -9,6 +9,7 @@ from typing import Any
 from sqlalchemy import (
     ColumnElement,
     FromClause,
+    Select,
     Text,
     any_,
     case,
@@ -279,26 +280,15 @@ def _turn_name(row: Row) -> ColumnElement[Any]:
 def conversation_name(hops: int) -> Naming:
     """A conversation's name, the same whatever rows a view keeps: a
     sub-agent's its type and the task it was given; a main thread's the work
-    it carried out (`_work_carried_out`), else the name of the first Session
-    of Pilot's that ran it, else "Main thread"."""
+    it carried out (`_work_titles`), else the name of the first Session of
+    Pilot's that ran it, else "Main thread"."""
 
     def naming(key: ColumnElement[Any]) -> ColumnElement[Any]:
         thread = _THREADS.alias("named")
-        given = func.concat_ws(" · ", thread.c.agent_type, thread.c.description)
+        launch, titles, source = _work_titles(hops)
+        worked = _of_the_first(launch, thread, titles, source)
         return (
-            select(
-                case(
-                    (
-                        thread.c.agent_id.is_not(None),
-                        func.coalesce(func.nullif(given, ""), "Sub-agent"),
-                    ),
-                    else_=func.coalesce(
-                        _work_carried_out(thread, hops),
-                        _session_run(thread),
-                        "Main thread",
-                    ),
-                )
-            )
+            select(_conversation(thread, worked, _session_run(thread)))
             .where(thread.c.id == key)
             .scalar_subquery()
         )
@@ -306,10 +296,65 @@ def conversation_name(hops: int) -> Naming:
     return naming
 
 
-def _work_carried_out(thread: FromClause, hops: int) -> ColumnElement[Any]:
-    """The title of the first Work Unit a Launch of the thread's carried
-    out, then of the nearest unit it sits in and of the widest, up to `hops`
-    steps up, each unit once: "code-writer 1 · P9 · Chat in the top bar"."""
+def conversation_names(hops: int) -> Select[Any]:
+    """Every conversation as `key` with its `name`, `conversation_name`'s:
+    the first unit and the first Session of each found in one read of the
+    Launches, in place of one a conversation."""
+    thread = _THREADS.alias("named")
+    launch, titles, source = _work_titles(hops)
+    worked = _first_of_each(launch, titles.label("titles"), source)
+    run = _LAUNCHES.alias("named_run")
+    ran = _first_of_each(
+        run,
+        run.c.session_id,
+        run.join(_SESSIONS, _SESSIONS.c.id == run.c.session_id),
+    )
+    name = _conversation(
+        thread,
+        worked.c.titles,
+        case((_SESSIONS.c.id.is_not(None), _SESSION.name)),
+    )
+    return select(thread.c.id.label("key"), name.label("name")).select_from(
+        thread.outerjoin(worked, worked.c.transcript_id == thread.c.id)
+        .outerjoin(ran, ran.c.transcript_id == thread.c.id)
+        .outerjoin(_SESSIONS, _SESSIONS.c.id == ran.c.session_id)
+    )
+
+
+def _conversation(
+    thread: FromClause, worked: ColumnElement[Any], ran: ColumnElement[Any]
+) -> ColumnElement[Any]:
+    """The name of `thread`: `worked` the work it carried out, `ran` the name
+    of the first Session of Pilot's that ran it."""
+    given = func.concat_ws(" · ", thread.c.agent_type, thread.c.description)
+    return case(
+        (
+            thread.c.agent_id.is_not(None),
+            func.coalesce(func.nullif(given, ""), "Sub-agent"),
+        ),
+        else_=func.coalesce(worked, ran, "Main thread"),
+    )
+
+
+def _first_of_each(
+    launch: FromClause, value: ColumnElement[Any], source: FromClause
+) -> FromClause:
+    """`value` on the first Launch of each thread that `source` holds, beside
+    the thread."""
+    return (
+        select(launch.c.transcript_id, value)
+        .select_from(source)
+        .distinct(launch.c.transcript_id)
+        .order_by(launch.c.transcript_id, launch.c.started_at, launch.c.id)
+        .subquery()
+    )
+
+
+def _work_titles(hops: int) -> tuple[FromClause, ColumnElement[Any], FromClause]:
+    """A Launch that carried out a Work Unit, the title of that unit, then of
+    the nearest unit it sits in and of the widest, up to `hops` steps up, each
+    unit once, "code-writer 1 · P9 · Chat in the top bar", and the source both
+    are read from."""
     launch = _LAUNCHES.alias("named_launch")
     units = [_UNITS.alias(f"named_unit_{hop}") for hop in range(hops + 1)]
     source = launch.join(units[0], units[0].c.id == launch.c.work_unit_id)
@@ -318,7 +363,7 @@ def _work_carried_out(thread: FromClause, hops: int) -> ColumnElement[Any]:
     titles = [unit.c.title for unit in units[:2]]
     if hops > 1:
         titles.append(func.coalesce(*(unit.c.title for unit in units[:1:-1])))
-    return _of_the_first(launch, thread, func.concat_ws(" · ", *titles), source)
+    return launch, func.concat_ws(" · ", *titles), source
 
 
 def _session_run(thread: FromClause) -> ColumnElement[Any]:

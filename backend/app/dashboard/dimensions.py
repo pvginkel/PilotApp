@@ -82,6 +82,7 @@ from app.dashboard.dimensions_record import (
     _turn_name,
     _words,
     conversation_name,
+    conversation_names,
 )
 from app.dashboard.facts import BY_SESSION, subtree, unit_join, version_join
 from app.models import Component, UnitOutcome, WorkUnitKind
@@ -227,6 +228,7 @@ def own_dimensions(zone: str, hops: int) -> tuple[Dimension, ...]:
             line="One transcript: a main thread, or one sub-agent's",
             path=lambda row: row["transcript_id"],
             naming=conversation_name(hops),
+            named=conversation_names(hops),
             at=lambda row: row.to("thread").c.first_call_at,
             start=_THREAD_START,
             narrows=_of_threads,

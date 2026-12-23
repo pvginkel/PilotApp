@@ -846,7 +846,7 @@ def described(view: View, now: datetime) -> dict[str, Any] | None:
     if judged is not None:
         entry["colored_by"] = {"measure": measure_key(judged.measure)}
         if judged not in found.simples:
-            own = point_colors.alone(found, judged, ())
+            own = point_colors.alone(found, catalogue, judged, ())
             entry["colored_by"]["statements"] = statement.described(own, catalogue)
     if dots:
         entry["dots"] = dots

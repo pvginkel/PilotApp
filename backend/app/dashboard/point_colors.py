@@ -6,8 +6,10 @@ view's color, which colors its dot.
   kinds color no point, for they split a figure of tokens alone.
 - Where a measure of the view reads that measure's fact, the scan of the
   fact reads it too, which already splits its measures by the color. Else it
-  is read by a scan of its own over the series' points, for a fact the view
-  does not read may have points the series has not.
+  is read by a scan of its own, of which the series' points alone are kept,
+  for a fact the view does not read may have points the series has not: the
+  statement keeps them where an index finds them (`Dimension.narrows`), and
+  the process where the statement reads every row either way, as over time.
 - The **color's values** are those the measures that stack hold; where none
   does they are the points' own, with that measure's amounts, over every
   point the series has and the row of none. A point is answered the place of
@@ -59,9 +61,12 @@ def reading(found: Plan, planned: Planned) -> Plan:
     return replace(found, colored=planned) if planned.fact in facts else found
 
 
-def alone(found: Plan, planned: Planned, points: tuple[Value, ...]) -> Plan:
-    """The plan of a scan of `planned`'s own in the scope of `found`, over the
-    series' `points`."""
+def alone(
+    found: Plan, catalogue: Catalogue, planned: Planned, points: tuple[Value, ...]
+) -> Plan:
+    """The plan of a scan of `planned`'s own in the scope of `found`, narrowed
+    to the series' `points` where an index finds them."""
+    narrowed = catalogue.dimension(found.by).narrows is not None
     return replace(
         found,
         focus=None,
@@ -69,7 +74,7 @@ def alone(found: Plan, planned: Planned, points: tuple[Value, ...]) -> Plan:
         marks=(),
         thresholds=(),
         outliers=None,
-        rows=points,
+        rows=points if narrowed else None,
         colored=None,
     )
 
@@ -90,9 +95,11 @@ def placed(
     point's key the place of its largest value by `planned` among the
     color's."""
     if planned not in shaper.simples:
-        own = alone(shaper.plan, planned, tuple(shaper.rows))
+        points = shaper.rows
+        own = alone(shaper.plan, shaper.catalogue, planned, tuple(points))
         shaper = Shaper(shaper.catalogue, own, address)
         shaper.take(ran(db, statements(own, shaper.catalogue)))
+        shaper.rows = {key: one for key, one in shaper.rows.items() if key in points}
     index = shaper.simples.index(planned)
     color = (
         rows.color

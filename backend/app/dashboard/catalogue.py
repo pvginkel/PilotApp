@@ -31,7 +31,7 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any, Literal
 
-from sqlalchemy import ColumnElement, FromClause
+from sqlalchemy import ColumnElement, FromClause, Select
 
 Group = Literal["part", "attribute", "time", "order"]
 RatioOrigin = Literal["workflow", "person"]
@@ -197,9 +197,10 @@ class Value:
 class Dimension:
     """What a view is By, filtered on and colored by. `path` is its key over
     one row and `name` its label there, where the key is an id, or `naming`
-    its label from the key, where no join of the row's holds it; `null` the
-    label of a row with none. `values` is its closed list, none where its
-    values are open.
+    its label from the key, where no join of the row's holds it, and `named`
+    then every value as `key` with its label as `name`, for a read that names
+    them all; `null` the label of a row with none. `values` is its closed
+    list, none where its values are open.
 
     A part has the nouns of one and of many, as a grain is named; `next` is
     the By a click on its row moves to and `next_null` the one from the row
@@ -217,6 +218,7 @@ class Dimension:
     path: Path
     name: Path | None = None
     naming: Naming | None = None
+    named: Select[Any] | None = None
     null: str = "(None)"
     values: tuple[Value, ...] | None = None
     one: str | None = None

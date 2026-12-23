@@ -35,6 +35,7 @@ from typing import Any
 
 from sqlalchemy import (
     ColumnElement,
+    FromClause,
     Select,
     Text,
     and_,
@@ -438,15 +439,23 @@ class _Builder(ItemsLayer):
         if search is None:
             values = statement.subquery("v")
         else:
-            # Searched by their names, each value is named before the search
-            # keeps it; else only the values answered are.
-            searched = with_names(statement, names).subquery("s")
-            names = {}
+            # Searched by their names, every value is named; else only the
+            # values answered are.
+            searched = statement.subquery("s")
+            source: FromClause = searched
             words: ColumnElement[str] = cast(searched.c.k, Text)
             if "name" in searched.c:
                 words = func.concat(searched.c.name, " ", words)
+            elif dimension.named is not None:
+                # Read once and hashed: the planner takes the values for some
+                # two hundred, and would read a relation of its own again for
+                # each.
+                named = dimension.named.cte("named").prefix_with("MATERIALIZED")
+                source = searched.outerjoin(named, named.c.key == searched.c.k)
+                words = func.concat(named.c.name, " ", words)
             values = (
                 select(*searched.c)
+                .select_from(source)
                 .where(func.strpos(func.lower(words), search.casefold()) > 0)
                 .subquery("v")
             )
@@ -663,7 +672,8 @@ def holding(
     """Those of `values`, values of `part`, on whose Calls in the window a
     value of its `next_held` lies. It reads the Launches: a Call's project
     and its Work Unit are its Launch's, so that no Call is read but for
-    whether its Launch has one in the window."""
+    whether its Launch has one in the window, and no Launch but those that
+    carried out a unit."""
     assert part.next_held is not None
     launch = Launch.__table__.alias("held_launch")
     call = Call.__table__.alias("held_call")
@@ -671,6 +681,7 @@ def holding(
     value = part.path(row)
     where = [
         _among(value, values),
+        launch.c.work_unit_id.is_not(None),
         catalogue.dimension(part.next_held).path(row).is_not(None),
         exists().where(
             call.c.launch_id == launch.c.id, _in_window(call.c.completed_at, window)

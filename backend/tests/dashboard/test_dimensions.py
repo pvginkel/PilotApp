@@ -94,13 +94,17 @@ def _named_and_timed(index: Catalogue, *parts: str) -> tuple[list[Path], list[Pa
 
 
 def _names(session: DbSession, *threads: Transcript) -> list[str]:
-    """Each thread's name, as a conversation of the record as it stands."""
-    naming = catalogue(session).dimension("conversation").naming
-    assert naming is not None
-    return [
-        session.execute(select(naming(literal(thread.id)))).scalar_one()
+    """Each thread's name, as a conversation of the record as it stands, the
+    same read by its key and among them all."""
+    part = catalogue(session).dimension("conversation")
+    assert part.naming is not None and part.named is not None
+    names = [
+        session.execute(select(part.naming(literal(thread.id)))).scalar_one()
         for thread in threads
     ]
+    every = {row.key: row.name for row in session.execute(part.named)}
+    assert [every[thread.id] for thread in threads] == names
+    return names
 
 
 class TestEveryDimension:
