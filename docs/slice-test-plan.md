@@ -54,10 +54,11 @@ reads the controller unreachable, and what the check would prove is *not verifie
 ## 0. Preconditions
 
 The dispatch carries what the driver recorded of the delivery: per repo the commit it pushed and how
-its build and its rollout ended, what the roll check found, and the output of the project's checks
-before the push. Read it first. **A rollout that failed, and a read that failed under the roll
-check, are findings already**: look into them before anything below, much of which a stage that did
-not roll cannot show.
+its build and its rollout ended, the exit and the output of the command that pushed, which are [the
+roll check's](slice-delivery.md#the-roll-check), and those of the project's checks before the push.
+Read it first. **A rollout that failed, and a read that failed under the roll check, are findings
+already**: look into them before anything below, much of which a stage that did not roll cannot
+show.
 
 Confirm that each code repo's tree is clean (`git status --short`). The spec repo
 (`../PilotAppSpecs`) is not checked: the driver keeps the slice's run files (`log.txt`,

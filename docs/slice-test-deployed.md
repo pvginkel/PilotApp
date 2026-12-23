@@ -24,8 +24,9 @@ POD=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot -o
    carries the pins of build `<n>` (step 2), `Synced` and `Healthy`; the namespace is the chart's,
    as Argo CD tracks it (`pilot-dev:/Namespace:pilot-dev/pilot-dev`), not Terraform's. `pilot-prd`
    is where the push found it: on `prd`, `Synced` at `origin/prd`'s tip, its pod and images the ones
-   the driver's check recorded before the push, in the file the dispatch names, `<recorded>` below,
-   with this same listing:
+   the driver recorded before the push. `<recorded>` below is the file `production` in the folder
+   the dispatch gives for the check `scripts/production-record.py`; where it gives one for each repo
+   pushed, compare each:
 
    ```bash
    git -C ../PilotDeploy fetch -q && git -C ../PilotDeploy log -1 --format='%H %s' origin/main
@@ -35,8 +36,7 @@ POD=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot -o
    git -C ../PilotDeploy rev-parse origin/prd
    cexec iac kubectl -n argocd-prd get application pilot-prd \
      -o jsonpath='{.spec.source.targetRevision} {.status.sync.revision} {.status.sync.status} {.status.health.status}{"\n"}'
-   cexec iac kubectl -n pilot-prd get pods -l app.kubernetes.io/name=pilot \
-     -o jsonpath='{range .items[*]}{.metadata.name} {.spec.containers[*].image}{"\n"}{end}' | diff <recorded> - && echo "pilot-prd unchanged"
+   scripts/production-record.py --compare <recorded>; echo "exit $?"   # 0: pilot-prd is as it was
    ```
 
 2. **The pod and its images.** One pod, `3/3 Running`; `migrate` terminated `Completed`; `backend`,

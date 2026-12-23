@@ -122,7 +122,8 @@ turns nothing red, so a wrong one is easily missed.
 
 Two more variables of the driver's, read by the same two verbs, let it measure a red gate on the
 tests that failed, on the tree that was red and on the commit before it, in place of two more full
-runs:
+runs. It measures a red build of the push the same way, on the tests the build lists
+([`slice-delivery.md`](slice-delivery.md#a-red-build)):
 
 - **`DEV_FAILED_TESTS=<file>`**: a run that completes, a whole one or a selection, adds the name of
   each test that went red to the file, one that passed only on a rerun too. Where none did, it
