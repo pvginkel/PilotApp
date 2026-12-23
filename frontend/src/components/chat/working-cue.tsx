@@ -3,13 +3,19 @@
  * (progress-indicator.tsx), dots animated one at a time beside the phase. It is the reply's
  * current line, so its icon and words line up with the step lines above it. Still, it has no dots,
  * its icon and its words alone: a work item's line on the timeline, whose one motion is its head's
- * pulse, and a session log that runs no turn (D167).
+ * pulse, and a session log that runs no turn (D167). A phase that leads up to a time closes on it,
+ * its day with it where it is not the viewer's today, and wraps where its line is too narrow, so
+ * that the time is never cut.
  */
 
 import { useEffect, useRef } from 'react';
 import { Bot, Brain, Hourglass, PenLine, Power, Wrench } from 'lucide-react';
+import { Time } from '@/components/shared/time';
+import { useToday } from '@/hooks/use-today';
 import type { Activity, ActivityKind } from '@/lib/chat/activity';
 import { wordsText, type Words } from '@/lib/chat/tools';
+import { cn } from '@/lib/utils';
+import { clockFormat } from '@/lib/utils/time-format';
 import { StepWords } from './step-words';
 
 const ICON: Record<ActivityKind, typeof Brain> = {
@@ -74,11 +80,15 @@ export function WorkingCue({ activity, words = null, animate = true }: WorkingCu
   const Icon = ICON[activity.kind];
   return (
     <div className="flex min-w-0 items-center gap-2 py-0.5 text-sm leading-5 text-muted-foreground" data-working data-testid="chat.cue">
-      <span className="flex size-4 flex-none items-center justify-center">
+      {/* Beside the first of a wrapping phase's lines. */}
+      <span className={cn('flex w-4 flex-none items-center justify-center', activity.at === undefined ? 'h-4' : 'h-5 self-start')}>
         <Icon className="size-3.5" aria-hidden />
       </span>
       {words === null ? (
-        <span className="min-w-0 truncate">{activity.phase}</span>
+        <span className={cn('min-w-0', activity.at === undefined && 'truncate')}>
+          {activity.phase}
+          {activity.at !== undefined && <PhaseTime at={activity.at} />}
+        </span>
       ) : (
         <span className="min-w-0 truncate" title={wordsText(words)}>
           <StepWords words={words} />
@@ -92,5 +102,18 @@ export function WorkingCue({ activity, words = null, animate = true }: WorkingCu
         </span>
       )}
     </div>
+  );
+}
+
+/** The time a phase leads up to, after a space, its day and its clock never broken over two lines. */
+function PhaseTime({ at }: { at: string }) {
+  const today = useToday();
+  return (
+    <>
+      {' '}
+      <span className="whitespace-nowrap">
+        <Time at={at} format={clockFormat(at, today)} />
+      </span>
+    </>
   );
 }

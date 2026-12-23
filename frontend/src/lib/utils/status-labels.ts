@@ -2,7 +2,8 @@
  * How a project's standing reads (STATUS-4): the head's step reading (F2.2), a tab's status line
  * (F1.2), derived from the record, never written by the brain (DB decision 15), a tab's
  * status icon (F1.3, F141.1), a chat's status mark on its row (F178.2), and a step's standing in the plan popover and in a work item's progress (F3.1, F145.3). How a work item's session reads: its one line on the
- * timeline (F26.1, F26.2, F125), why the gate holds its start (F26.1), why it stopped when no one
+ * timeline (F26.1, F26.2, F125), why the gate holds its start (F26.1), the usage limit's reset or
+ * the next try a run that a limit cut off waits for (D381), why it stopped when no one
  * of the app's people stopped it (F71, F135.6), its session log's tail (F69.2), and a job's line withdrawn by an Undo (F14.1). What Pilot
  * does on an item that is Pilot's, on its line (F13.7) and on the strip over it opened (F28.9). How a condition that holds all work reads
  * on the gold bar (F125, F135.7), and the week's halt's overrule (F135.2), given ahead of it too (F196.5). How the week's usage reads
@@ -24,6 +25,7 @@ type TaskStatus = components['schemas']['ProjectHeadSchema.e86ccd6.TaskStatus'];
 type ProgressState = components['schemas']['TimelineSchema.1fdd8ae.ProgressState'];
 type Work = components['schemas']['TimelineSchema.1fdd8ae.WorkSchema'];
 type HeldReason = components['schemas']['TimelineSchema.1fdd8ae.HeldReason'];
+type LimitWait = components['schemas']['TimelineSchema.1fdd8ae.LimitWait'];
 type CurrentLine = components['schemas']['TimelineSchema.1fdd8ae.CurrentLineSchema'];
 type LineStep = NonNullable<CurrentLine['step']>;
 type Condition = components['schemas']['ConditionsSchema.6c014b4.ConditionSchema'];
@@ -190,6 +192,23 @@ export function heldReasonLabel(reason: HeldReason, running: number | null): str
       return 'Waiting for the run before it';
     default: {
       const unknown: never = reason;
+      return String(unknown);
+    }
+  }
+}
+
+/**
+ * What a run that a usage limit cut off waits for, no usage halt covering that limit (D381), up to
+ * the time the words close on: the reset the run named, or its next try where it knows of none.
+ */
+function limitWaitLabel(kind: LimitWait): string {
+  switch (kind) {
+    case 'reset':
+      return 'Waiting for the usage limit’s reset ·';
+    case 'retry':
+      return 'Waiting for a usage limit · tries again at';
+    default: {
+      const unknown: never = kind;
       return String(unknown);
     }
   }
@@ -523,10 +542,13 @@ const NUDGE_DUE: Activity = { kind: 'waiting', phase: 'Waiting for its nudge' };
 
 /**
  * What holds the nudge owed to a run whose turn ended on a `halted:` line, in a held start's
- * words, or that the nudge is due once nothing does (F135.3, F141.3).
+ * words; else the usage limit's reset or the next try it waits for, with its time; or that the
+ * nudge is due once nothing holds it (F135.3, F141.3, D381).
  */
 export function nudgeCue(work: Work): Activity {
-  return work.held_reason === null ? NUDGE_DUE : { kind: 'waiting', phase: heldReasonLabel(work.held_reason, work.held_running) };
+  if (work.held_reason !== null) return { kind: 'waiting', phase: heldReasonLabel(work.held_reason, work.held_running) };
+  if (work.limit_wait !== null) return { kind: 'waiting', phase: limitWaitLabel(work.limit_wait.kind), at: work.limit_wait.at };
+  return NUDGE_DUE;
 }
 
 const cue = (activity: Activity, step: Words[] | null = null, detail: string | null = null): WorkCue => ({
@@ -563,7 +585,8 @@ export const LINE_CLOSE_WORDS = 'Close it for good: what it put to you stays ope
  * "Stopped · <time>" with a stop made elsewhere's cause, or a usage halt's hard stop's "Stopped at
  * the week’s limit · <time>" and its like (F135.6), or the store's update's "Stopped for Pilot’s
  * update · <time>" (F144.4); the error it failed on; what holds the nudge
- * owed to a run whose turn ended on a `halted:` line, in a held start's words (F135.3, F141.3).
+ * owed to a run whose turn ended on a `halted:` line, in a held start's words, or the usage limit's
+ * reset or the next try it waits for (F135.3, F141.3, D381).
  * Null once its turn ended done, when its done line stands for it.
  */
 export function workLine(work: Work): WorkLine | null {

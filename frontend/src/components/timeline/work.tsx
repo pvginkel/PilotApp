@@ -15,7 +15,8 @@
  * "Stopped at the week’s limit · <time>" and its like (F135.6); the error a failed start or a turn
  * ended in error left, shown as a stopped one is (F125); what holds the nudge owed to a run whose turn ended on
  * a `halted:` line, as a held start's reason, "Halted at the week’s limit", "Paused" (F135.3,
- * F141.3). Session log, in every state, opens the session's records in the overlay (F26.3, F69).
+ * F141.3), or the reset or the next try that a run a usage limit cut off waits for, "Waiting for the
+ * usage limit’s reset · 11:00" (D381). Session log, in every state, opens the session's records in the overlay (F26.3, F69).
  * Stop, while it runs, starts or is held, or idle with its nudge owed (D169), asks first in the
  * app's one question under its icon, its act Stop (F67.1; ask.tsx); Resume, in the row under the line once it stopped or failed, carries it on (F67), disabled while the
  * project is archived, as its head's switch is (D012). Close stands beside every Resume, a stopped item's or a failed one's: it closes
