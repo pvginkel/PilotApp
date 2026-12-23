@@ -33596,6 +33596,296 @@
         "title": "UiSetupResponseSchema",
         "type": "object"
       },
+      "UsageSchema.221d78e": {
+        "description": "The week's usage, as the latest reading that carries figures has it.",
+        "properties": {
+          "ahead": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UsageSchema.221d78e.UsageAheadSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What may be made ahead of the week's next halt; null while the week's halt holds, while the quota is being run out and while `share` is null"
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the figures were taken, their age, while the reading is stale, KubeCoder unable to refresh it; null while it is fresh, current to within the poll, and before the first",
+            "title": "As Of"
+          },
+          "limits": {
+            "description": "The plan's limits, in the usage endpoint's order, each it lists with a share, off the answer that came with the figures; the week's alone, with the reading's share, where no answer came or it lists none. Empty while no reading shows the week",
+            "items": {
+              "$ref": "#/components/schemas/UsageSchema.221d78e.UsageLimitSchema"
+            },
+            "title": "Limits",
+            "type": "array"
+          },
+          "products": {
+            "description": "The week's usage by product, in the endpoint's order, off the same answer; empty where it lists no limit or no product",
+            "items": {
+              "$ref": "#/components/schemas/UsageSchema.221d78e.UsageProductSchema"
+            },
+            "title": "Products",
+            "type": "array"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The week's used share of the subscription's quota, a fraction, unclamped; null before the first reading, where the latest leaves the week out, and once a stale one's week counts as reset, a minute past its reset",
+            "examples": [
+              0.42
+            ],
+            "title": "Share"
+          },
+          "stops_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The week's share the work next stops at, a fraction: the first limit; the target of the allowance that holds; or that of the allowance made ahead of its halt, from then on. Null for nowhere, once running the quota out is given, at a halt or ahead of it",
+            "examples": [
+              0.9
+            ],
+            "title": "Stops At"
+          }
+        },
+        "required": [
+          "share",
+          "stops_at",
+          "as_of",
+          "limits",
+          "products",
+          "ahead"
+        ],
+        "title": "UsageSchema",
+        "type": "object"
+      },
+      "UsageSchema.221d78e.OverruleKind": {
+        "description": "A kind of way a person lifts the week's usage halt (DB Usage; decision\n66): the allowance, a target under the second limit; run-out, at it, the\ntarget the wall.",
+        "enum": [
+          "allowance",
+          "run_out"
+        ],
+        "title": "OverruleKind",
+        "type": "string"
+      },
+      "UsageSchema.221d78e.UsageAheadSchema": {
+        "description": "What may be made ahead of the week's next halt, a pre-approval.",
+        "properties": {
+          "ahead_of": {
+            "description": "The halt it is for, by the week's share that halt would come at: the first limit or, while an allowance holds, its target. The make takes it as its `ahead_of`",
+            "examples": [
+              0.9
+            ],
+            "title": "Ahead Of",
+            "type": "number"
+          },
+          "given": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UsageSchema.221d78e.UsageGivenSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The one made ahead that waits; null while none does"
+          },
+          "offers": {
+            "description": "The allowance, where that halt is under the second limit, then run-out",
+            "items": {
+              "$ref": "#/components/schemas/UsageSchema.221d78e.UsageOfferSchema"
+            },
+            "title": "Offers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ahead_of",
+          "offers",
+          "given"
+        ],
+        "title": "UsageAheadSchema",
+        "type": "object"
+      },
+      "UsageSchema.221d78e.UsageGivenSchema": {
+        "description": "The overrule made ahead that waits for the week's next halt.",
+        "properties": {
+          "id": {
+            "description": "Its id, by which it is taken back",
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/UsageSchema.221d78e.OverruleKind",
+            "description": "Which overrule: `allowance` or `run_out`"
+          }
+        },
+        "required": [
+          "id",
+          "kind"
+        ],
+        "title": "UsageGivenSchema",
+        "type": "object"
+      },
+      "UsageSchema.221d78e.UsageLimitKind": {
+        "description": "The plan's limits the app has words for, and `other`, any other the usage\nendpoint lists.",
+        "enum": [
+          "week",
+          "week_model",
+          "five_hour",
+          "other"
+        ],
+        "title": "UsageLimitKind",
+        "type": "string"
+      },
+      "UsageSchema.221d78e.UsageLimitSchema": {
+        "description": "One of the plan's limits, as the usage endpoint lists it.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/UsageSchema.221d78e.UsageLimitKind",
+            "description": "Which limit: `week`, the week's over all models; `week_model`, the week's of one model; `five_hour`, the five-hour window's; `other`, one Pilot has no words for"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The model it is the limit of, by the endpoint's name for it; null where it is no one model's, as `week` and `five_hour` are",
+            "examples": [
+              "Heron"
+            ],
+            "title": "Model"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The endpoint's own name for an `other` one, null where it gives none; null for the rest",
+            "examples": [
+              "monthly_all"
+            ],
+            "title": "Name"
+          },
+          "resets_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it resets; null where the endpoint does not say",
+            "title": "Resets At"
+          },
+          "share": {
+            "description": "Its used share, a fraction, unclamped",
+            "examples": [
+              0.42
+            ],
+            "title": "Share",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "model",
+          "share",
+          "resets_at"
+        ],
+        "title": "UsageLimitSchema",
+        "type": "object"
+      },
+      "UsageSchema.221d78e.UsageOfferSchema": {
+        "description": "An overrule that may be made ahead of the week's next halt.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/UsageSchema.221d78e.OverruleKind",
+            "description": "Which overrule: `allowance` or `run_out`"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The allowance's: the week's share the work would go on to, a fraction; null for run-out, which goes on to the wall",
+            "examples": [
+              0.95
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "kind",
+          "target"
+        ],
+        "title": "UsageOfferSchema",
+        "type": "object"
+      },
+      "UsageSchema.221d78e.UsageProductSchema": {
+        "description": "What one product used of the week.",
+        "properties": {
+          "name": {
+            "description": "The product, by the endpoint's name for it",
+            "examples": [
+              "Workbench"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "share": {
+            "description": "Its share of the week's usage, a fraction",
+            "examples": [
+              0.7
+            ],
+            "title": "Share",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "share"
+        ],
+        "title": "UsageProductSchema",
+        "type": "object"
+      },
       "UserInfoResponseSchema.a535b8c": {
         "description": "Response schema for current user information.",
         "properties": {
@@ -52035,6 +52325,63 @@
           }
         ],
         "summary": "Return the deployment stage, and whether the UI may show internal detail.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
+    "/api/usage": {
+      "get": {
+        "description": "Returns:     200: The week's usage, its parts null or empty before the first reading     401: No one is signed in     403: The caller lacks the editor role",
+        "operationId": "get__api_usage",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageSchema.221d78e"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Read the week's usage of the subscription: its share, where the work next stops, the plan's limits, the week by product, and what may be made ahead of the next halt.",
         "tags": [],
         "x-required-role": "editor"
       }

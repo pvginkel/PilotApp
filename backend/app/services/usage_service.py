@@ -34,7 +34,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from prometheus_client import Gauge
-from sqlalchemy import ColumnElement, and_, select, text
+from sqlalchemy import ColumnElement, and_, func, select, text
 from sqlalchemy.orm import Session
 
 from app.database import scoped_session
@@ -117,6 +117,29 @@ def latest(db: Session) -> Usage | None:
 def recorded(db: Session, reading_id: int) -> Usage:
     """The figures of the Usage Reading `reading_id`, one that carries some."""
     return _usage(db, db.get_one(UsageReading, reading_id))
+
+
+def answer_with(db: Session, usage: Usage) -> dict[str, Any] | None:
+    """The usage endpoint's answer that came with the figures of `usage`, the
+    latest reading's: that of the first reading recorded with their `taken_at`,
+    fresh or stale, since a later one's may be an answer the controller could
+    not read the windows from (F196.4). None where that reading has none."""
+    # The readings are never pruned, and their `taken_at` only rises: read from
+    # the last of the figures before these on, not from the table's start.
+    before = (
+        select(func.max(UsageReading.id))
+        .where(UsageReading.taken_at < usage.taken_at)
+        .scalar_subquery()
+    )
+    return db.scalars(
+        select(UsageReading.answer)
+        .where(
+            UsageReading.id > func.coalesce(before, 0),
+            UsageReading.taken_at == usage.taken_at,
+        )
+        .order_by(UsageReading.id)
+        .limit(1)
+    ).first()
 
 
 def _usage(db: Session, reading: UsageReading) -> Usage:

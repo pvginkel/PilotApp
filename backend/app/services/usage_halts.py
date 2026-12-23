@@ -45,12 +45,15 @@ the one that waits (`UsageHalts.decide`). At a halt's turn the gate is asked
 again, the halt files are swept, the nudges owed are sent where nothing holds
 them any more, and every person's connections hear the conditions; at a reading
 while a halt holds, and whenever an overrule is made, is taken back, takes hold
-or ends, they hear them too. At a reading while a turn that died at the quota
-wall owes its nudge, the nudges are sent too: the reading may decide the wall or
-bring the quota back (`quota_wall`). At every decision while a hard-stop halt
-holds and a work item runs, the hard stop is asked for: one the gate let through
-before the halt is stopped at the next. Each process decides from the same
-readings; the halts it last told of are its own.
+or ends, they hear them too. They hear the week's usage, which the usage ring
+shows, at each decision that finds it moved: another reading, a stale week that
+counts as reset, or other overrules open. At a reading while a turn that died
+at the quota wall owes its nudge, the nudges are sent too: the reading may
+decide the wall or bring the quota back (`quota_wall`). At every decision while
+a hard-stop halt holds and a work item runs, the hard stop is asked for: one
+the gate let through before the halt is stopped at the next. Each process
+decides from the same readings; the halts and the usage it last told of are its
+own.
 """
 
 import logging
@@ -152,6 +155,34 @@ class Ahead:
     """The overrule made ahead that waits for it (DB 711)."""
 
 
+@dataclass(frozen=True)
+class Week:
+    """The week's usage as it stands, which the usage ring shows (F196.2)."""
+
+    share: float | None
+    """The week's share in the latest reading; None before the first, where that
+    reading leaves the week out, and once its week counts as reset."""
+    stops_at: float | None
+    """The week's share the work next stops at: the first limit; the target of
+    the allowance that holds; or that of the one made ahead of its halt, from
+    then on. None once running the quota out is given, at a halt or ahead."""
+    usage: Usage | None
+    """The latest reading's figures; None before the first."""
+    ahead: Ahead | None
+    """What may be made ahead of the next halt; None where nothing may."""
+
+
+@dataclass(frozen=True)
+class WeekMark:
+    """What `Week` is derived from: while it is the same, so is the week's
+    usage."""
+
+    reading_id: int
+    has_reset: bool
+    holding_id: int | None
+    waiting_id: int | None
+
+
 _OPEN = QuotaOverrule.ended_at.is_(None)
 """An overrule open: it holds, or it waits."""
 
@@ -245,6 +276,12 @@ def _has_reset(usage: Usage, figure: WindowFigure, now: datetime) -> bool:
     """Whether the window of `figure` counts as reset: `usage` is stale, and
     the window a minute past its `resets_at` (F135.8)."""
     return usage.stale and now >= figure.resets_at + LIFT_AFTER
+
+
+def _week_has_reset(usage: Usage, now: datetime) -> bool:
+    """Whether the week `usage` carries counts as reset."""
+    figure = usage.windows.get(UsageWindow.SEVEN_DAY)
+    return figure is not None and _has_reset(usage, figure, now)
 
 
 @dataclass(frozen=True)
@@ -399,13 +436,56 @@ class UsageHalts:
         while no reading shows the week's share as it stands: none came, the
         latest leaves the week out, or its week counts as reset."""
         latest = _latest(db)
+        return None if latest is None else self._ahead(latest, datetime.now(UTC))
+
+    def week(self, db: Session) -> Week:
+        """The week's usage as it stands now, with what may be made ahead of the
+        next halt, all of one reading."""
+        latest = _latest(db)
         if latest is None:
-            return None
+            return Week(None, self._limits[UsageWindow.SEVEN_DAY], None, None)
         now = datetime.now(UTC)
         figure = latest.usage.windows.get(UsageWindow.SEVEN_DAY)
+        return Week(
+            None
+            if figure is None or _week_has_reset(latest.usage, now)
+            else figure.share,
+            self._stops_at(latest, now),
+            latest.usage,
+            self._ahead(latest, now),
+        )
+
+    def week_mark(self, db: Session) -> WeekMark | None:
+        """What the week's usage is derived from now; None before the first
+        reading."""
+        latest = _latest(db)
+        if latest is None:
+            return None
+        return WeekMark(
+            latest.reading_id,
+            _week_has_reset(latest.usage, datetime.now(UTC)),
+            None if latest.holding is None else latest.holding.id,
+            None if latest.waiting is None else latest.waiting.id,
+        )
+
+    def _stops_at(self, latest: _Latest, now: datetime) -> float | None:
+        """The week's share the work next stops at, None for nowhere (F196.2)."""
+        made = latest.waiting or latest.holding
         if (
-            figure is None
-            or _has_reset(latest.usage, figure, now)
+            made is None
+            # The overrules open end at the next decision, unused or spent.
+            or _week_has_reset(latest.usage, now)
+            or UsageWindow.SEVEN_DAY in self._holding(latest, now)
+        ):
+            return self._limits[UsageWindow.SEVEN_DAY]
+        return made.target
+
+    def _ahead(self, latest: _Latest, now: datetime) -> Ahead | None:
+        """What may be made ahead of the week's next halt at the latest reading
+        (`ahead`)."""
+        if (
+            UsageWindow.SEVEN_DAY not in latest.usage.windows
+            or _week_has_reset(latest.usage, now)
             or UsageWindow.SEVEN_DAY in self._holding(latest, now)
         ):
             return None
@@ -670,7 +750,7 @@ class UsageHalts:
 
 class UsageWatcher:
     """The halts' turns, told as they turn (design 2 §8.2, *The usage
-    watcher*)."""
+    watcher*), and the week's usage, as it moves."""
 
     def __init__(
         self,
@@ -693,6 +773,7 @@ class UsageWatcher:
         self._halts = usage_halts
         self._lock = threading.Lock()
         self._told: tuple[UsageWindow, ...] = ()
+        self._told_week: WeekMark | None = None
         usage_service.subscribe(self.reevaluate)
         supervisor.register_timer(TIMER, self.run_timer, needs_controller=False)
 
@@ -749,6 +830,8 @@ class UsageWatcher:
             db.commit()
             holding = self._halts.holding(db)
             told, self._told = self._told, holding
+            week = self._halts.week_mark(db)
+            told_week, self._told_week = self._told_week, week
         for window in WINDOWS:
             if (window in holding) == (window in told):
                 continue
@@ -768,6 +851,8 @@ class UsageWatcher:
             effects.append(self._container.session_start_service().send_nudges)
         if turned or moved or ahead or (recorded and holding):
             effects.append(self._container.condition_service().tell)
+        if week != told_week:
+            effects.append(self._container.week_usage_service().tell)
         # The reads end first: the effects open sessions of their own, which
         # this one's connection, held, would wait for beside it.
         db.commit()

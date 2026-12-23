@@ -80,12 +80,14 @@ def _reading(
 
 
 def _frames(connection: SSEConnection) -> list[dict[str, Any]]:
+    """The conditions told on the connection, the week's usage told beside them
+    left out (`tests/services/test_week_usage_service.py`)."""
     queued = []
     while True:
         try:
             frame = connection.next_frame(timeout=0)
         except Empty:
-            return queued
+            return [event for event in queued if event["type"] == "conditions_changed"]
         assert frame is not None
         queued.append(json.loads(frame.removeprefix("data: ")))
 

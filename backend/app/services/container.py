@@ -94,6 +94,7 @@ from app.services.wait_batcher import WaitBatcher
 from app.services.wait_service import WaitService
 from app.services.wait_timer import WaitTimer
 from app.services.walk_service import WalkService, register_collector_check
+from app.services.week_usage_service import WeekUsageService
 from app.services.write_back_service import WriteBackService
 from app.utils.read_hold import ReadHold
 
@@ -567,6 +568,15 @@ class ServiceContainer(ProcessLayer):
         sse_connection_manager=ProcessLayer.sse_connection_manager,
     )
     register_for_background_startup(lambda c: c.condition_service())
+    # The week's usage, on the usage ring (F196), told to every browser as the
+    # usage watcher finds it moved
+    week_usage_service = providers.Singleton(
+        WeekUsageService,
+        container=__self__,
+        usage_halts=ProcessLayer.usage_halts,
+        sse_connection_manager=ProcessLayer.sse_connection_manager,
+    )
+    register_for_background_startup(lambda c: c.week_usage_service())
     # The alarms, a push to a person for each condition that alarms, begun
     # since they were last alerted of the conditions (F142); its jobs and
     # timer register on the supervisor, and it hears the conditions, when

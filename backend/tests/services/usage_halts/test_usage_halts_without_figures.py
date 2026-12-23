@@ -224,14 +224,17 @@ class TestWatcher:
             usage_halts=HALTS,
         )
         usage.receive(_served(0.92))
-        frame = connection.next_frame(timeout=0)
-        assert frame is not None
+        conditions = connection.next_frame(timeout=0)
+        assert conditions is not None
         assert [
             condition["code"]
-            for condition in json.loads(frame.removeprefix("data: "))["payload"][
+            for condition in json.loads(conditions.removeprefix("data: "))["payload"][
                 "conditions"
             ]
         ] == ["week_halt"]
+        week = connection.next_frame(timeout=0)
+        assert week is not None
+        assert json.loads(week.removeprefix("data: "))["payload"]["share"] == 0.92
         turned = asked.times
 
         usage.receive(_served(None))
