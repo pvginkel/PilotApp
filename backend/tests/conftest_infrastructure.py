@@ -14,9 +14,10 @@ database a test runs on is a clone of it. Tests come in three tiers:
   and requests, so nothing a test writes outlives it. ``commit()`` and
   ``rollback()`` are real (the session runs on savepoints), so after-commit
   callbacks run as in production; only ``close()`` is a no-op.
-- **A database of its own.** ``committed_app`` is an app on a fresh clone,
-  for tests whose commits must be seen by another connection: other threads,
-  row locks, code that opens its own sessions.
+- **A database to itself.** ``committed_app`` is an app on the worker's
+  database (worker_database.py), which one test has at a time and which is
+  emptied after it, for tests whose commits must be seen by another
+  connection: other threads, row locks, code that opens its own sessions.
 - **A clone of its own.** ``cloned_app`` is an app on a database no test has
   written to, for the few tests that read a statement's plan.
 
@@ -27,6 +28,7 @@ databases it creates, nothing else.
 
 import itertools
 import os
+import time
 import uuid
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -53,6 +55,7 @@ from app.database import upgrade_database
 from app.extensions import db
 from app.services.container import ServiceContainer
 from app.startup import create_container, post_migration_hook
+from tests.worker_database import WorkerDatabase
 
 # .env holds the base configuration and .env.test overrides it for tests: the
 # same two layers scripts/testing-server.sh gives the Playwright backends.
@@ -71,6 +74,9 @@ _DEFAULT_ADMIN_URL = "postgresql+psycopg://postgres:postgres@localhost:5432/post
 
 # Every database the suite creates is named <prefix><run id>_<name>.
 _DATABASE_PREFIX = "pilot_test_"
+
+# How long the connections to a database that is taken from a test have to end.
+_SHUT_OUT_SECONDS = 5
 
 # Production's locale: the clusters are initialised with ICU 'und' and C. The
 # server's default (libc en_US.utf8 on the sidecar) sorts text differently.
@@ -317,12 +323,16 @@ class RunDatabases:
     def __init__(self) -> None:
         self.prefix = f"{_DATABASE_PREFIX}{uuid.uuid4().hex[:8]}"
         self.template = f"{self.prefix}_tpl"
-        self._clone_numbers = itertools.count(1)
+        self._numbers = itertools.count(1)
         self._engine = create_engine(
             _admin_url(),
             isolation_level="AUTOCOMMIT",
             poolclass=NullPool,
-            connect_args={"application_name": self.prefix},
+            connect_args={
+                "application_name": self.prefix,
+                # No statement waits for a disk: the run's databases end with it.
+                "options": "-c synchronous_commit=off",
+            },
         )
         self._connection = self._engine.connect()
 
@@ -385,11 +395,63 @@ class RunDatabases:
 
     def clone(self, name: str | None = None) -> str:
         """Create a database from the template, and return its URL."""
-        database = f"{self.prefix}_{name or next(self._clone_numbers)}"
+        database = f"{self.prefix}_{name or next(self._numbers)}"
         self._connection.execute(
             text(f'CREATE DATABASE "{database}" TEMPLATE "{self.template}"')
         )
         return _database_url(database)
+
+    def shut_out(self, url: str) -> str:
+        """End every connection to one of the run's databases, for good, and
+        return the database's new URL.
+
+        A thread that a test left running connects again once its connection
+        has ended. So the database first takes no new connection, and then
+        gets a name the thread does not know. PostgreSQL refuses the new name
+        while anything is still connected, and that error is the caller's.
+        """
+        database = make_url(url).database
+        renamed = f"{self.prefix}_{next(self._numbers)}"
+        self._connection.execute(
+            text(f'ALTER DATABASE "{database}" ALLOW_CONNECTIONS false')
+        )
+        # A connection being made as the database closed can still get in. It
+        # holds a lock on the database until pg_stat_activity names it, so the
+        # locks are read first. One that comes later is refused.
+        connected = (
+            self._connection.execute(
+                text(
+                    "SELECT pid, pg_terminate_backend(pid) FROM ("
+                    "SELECT l.pid FROM pg_locks l "
+                    "JOIN pg_database d ON d.oid = l.objid "
+                    "WHERE l.locktype = 'object' "
+                    "AND l.classid = 'pg_database'::regclass "
+                    "AND d.datname = :database "
+                    "UNION ALL "
+                    "SELECT pid FROM pg_stat_activity WHERE datname = :database)"
+                ),
+                {"database": database},
+            )
+            .scalars()
+            .all()
+        )
+        # The new name would wait for them as well, but look only every 100 ms.
+        deadline = time.perf_counter() + _SHUT_OUT_SECONDS
+        while (
+            self._connection.execute(
+                text("SELECT 1 FROM pg_stat_activity WHERE pid = ANY(:pids) LIMIT 1"),
+                {"pids": list(connected)},
+            ).all()
+            and time.perf_counter() < deadline
+        ):
+            time.sleep(0.001)
+        self._connection.execute(
+            text(f'ALTER DATABASE "{database}" RENAME TO "{renamed}"')
+        )
+        self._connection.execute(
+            text(f'ALTER DATABASE "{renamed}" ALLOW_CONNECTIONS true')
+        )
+        return _database_url(renamed)
 
     def drop(self, url: str) -> None:
         """Drop one of the run's databases, connections and all."""
@@ -563,29 +625,31 @@ def _app_on(
         _dispose_app(application)
 
 
+@pytest.fixture(scope="session")
+def worker_database(run_databases: RunDatabases) -> WorkerDatabase:
+    """The database this test process keeps for ``committed_app``."""
+    return WorkerDatabase(run_databases)
+
+
 @pytest.fixture
 def committed_app(
-    run_databases: RunDatabases,
+    worker_database: WorkerDatabase,
     test_settings: Settings,
     test_app_settings: AppSettings,
 ) -> Generator[Flask]:
-    """An app on a database of its own, cloned from the run's template.
+    """An app on a database that no other test uses meanwhile.
 
     Its sessions come from its real session maker, so every commit is real
     and visible to other connections. For row locks, other threads, and code
-    that opens its own sessions. The database is dropped afterwards. A test
-    that only needs to see its own commit stays on ``session``.
+    that opens its own sessions. The test finds the database as a fresh clone
+    of the run's template, and it is emptied afterwards. A test that only
+    needs to see its own commit stays on ``session``.
     """
-    url = run_databases.clone()
-    application = _create_test_app(
-        test_settings.model_copy(update={"database_url": url}), test_app_settings
-    )
-
-    try:
+    with (
+        worker_database.lend() as url,
+        _app_on(url, test_settings, test_app_settings) as application,
+    ):
         yield application
-    finally:
-        _dispose_app(application)
-        run_databases.drop(url)
 
 
 @pytest.fixture
