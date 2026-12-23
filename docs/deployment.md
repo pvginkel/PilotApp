@@ -184,7 +184,7 @@ job refuses.
 
 A sync that changes the pod replaces it, under the strategy `Recreate` on both stages: the old pod is
 gone before the new one starts, so Pilot is down from when the old pod stops serving until the new
-one has run its migrations and is ready, about half a minute.
+one has run its migrations and is ready, about a minute.
 
 The old pod's containers go on serving for 15 s once its termination starts, while the Service
 drops it from its endpoints. Then the backend's preStop calls `/health/drain`, waiting 40 s at
@@ -192,6 +192,13 @@ most, and the drain stops the server's jobs within `GRACEFUL_SHUTDOWN_TIMEOUT`, 
 sets to 20 s. Nothing drains to completion: every job resumes from its rows on the new pod
 ([`jobs.md`](jobs.md)). `terminationGracePeriodSeconds` is 70 (15 + 40 + 15), so the old pod is gone
 within 70 s.
+
+**The pod's node** is srvk8s1 alone, on both stages: the pod requires the label
+`homelab.local/performance: medium`, which only that node carries (PilotDeploy's README, *The pod's
+node*). While srvk8s1 is drained or down, so is Pilot. It is also the node CI's pods prefer, and a
+new pod needs room there for its memory requests, which Kyverno sets as the pod is created: about
+1.7 GiB on production and a third of a GiB on dev. Where builds have taken the memory the old pod
+freed, the new pod stays `Pending`, and Pilot down, until enough of it is free.
 
 ## What runs
 
