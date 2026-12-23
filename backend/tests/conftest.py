@@ -47,6 +47,7 @@ from app.utils.statement_cap import StatementCap
 from tests.conftest_infrastructure import *  # noqa: F403
 from tests.support.detect_flakes import DetectFlakes
 from tests.support.environments import store_environment
+from tests.support.failed_tests import FailedTests, take_failed_tests_file
 from tests.support.fake_collector import ServedFakeCollector
 from tests.support.fake_controller import (
     ServedFakeController,
@@ -72,9 +73,16 @@ _STATEMENT_CAP = StatementCap()
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    """The detect-flakes mode (tests/support/detect_flakes.py) in every run a
-    session makes, on the controller and on each worker: where the test suite
-    lock is taken, so never in CI, a run on one process included."""
+    """The list of the tests that went red (tests/support/failed_tests.py),
+    where the run is asked for one: on the controller, which takes the variable
+    out of the environment before it starts a worker. And the detect-flakes
+    mode (tests/support/detect_flakes.py) in every run a session makes, on the
+    controller and on each worker: where the test suite lock is taken, so never
+    in CI, a run on one process included. A run of listed tests alone blocks it
+    (tests/support/rerun_tests.py)."""
+    failed_tests_file = take_failed_tests_file()
+    if failed_tests_file is not None:
+        config.pluginmanager.register(FailedTests(failed_tests_file), "failed_tests")
     if suite_lock_file() is not None:
         config.pluginmanager.register(DetectFlakes(), "detect_flakes")
 

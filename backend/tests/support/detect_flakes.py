@@ -4,7 +4,9 @@ passed only on a rerun apart from the tests that failed every attempt, and the
 run stays red. A session's run is one where the test suite lock is taken
 (suite_lock.py's suite_lock_file): inside KubeCoder, beside the spec repo, so
 never CI's, which reruns nothing. A run on one process, a targeted
-``uv run pytest tests/...``, takes no lock and is in the mode too.
+``uv run pytest tests/...``, takes no lock and is in the mode too. The one run
+of a session's that is not is the run of a list of tests alone
+(rerun_tests.py), which runs each five times and reruns none.
 
 pytest-rerunfailures reruns the tests, on a ``flaky`` marker given to each.
 Two of its own options do not serve: --fail-on-flaky keeps no run on xdist's

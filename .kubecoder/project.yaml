@@ -33,7 +33,11 @@ projects:
     # targeted `uv run pytest tests/...` stays one process.
     # TEST_SUITE_LOCK_WAIT: it waits for the test suite lock, where a run that
     # did not ask stops at once (tests/support/suite_lock.py).
-    test: TEST_SUITE_LOCK_WAIT=1 cexec modern-app uv run pytest -n 8
+    # With DEV_RERUN_TESTS set, which the run loop's driver does to measure a
+    # red gate, it runs the tests of that list alone, on one process and so
+    # without the lock (tests/support/rerun_tests.py). With DEV_FAILED_TESTS
+    # set, either run lists its reds there (tests/support/failed_tests.py).
+    test: TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'if [ -n "$DEV_RERUN_TESTS" ]; then uv run python -m tests.support.rerun_tests; else uv run pytest -n 8; fi'
     # The same three checks backend/scripts/check.py runs, and the formatter's
     # check.
     lint:
