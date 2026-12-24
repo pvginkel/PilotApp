@@ -24,7 +24,6 @@ import { expectConsoleError, makeUnique, makeUniqueToken, waitTestEvent } from '
 import type { Projects } from '../support/projects';
 import { documentAddress } from '../support/page-objects/overlay-page';
 import { sessionLogAddress } from '../support/page-objects/session-log-page';
-import { dotsEndingARow } from '../support/page-objects/timeline-page';
 
 const QUESTION = '```question id=Q1\n```\n';
 /** The job after an item of Pilot's is closed (backend/app/services/job_service.py). */
@@ -273,60 +272,6 @@ test.describe('Pilot’s job on a work item’s quiet line', () => {
     await item.line.hover();
     await expect(item.job.root).toBeVisible();
     expect((await box(item.line)).height).toBe(running.height);
-  });
-});
-
-test.describe('Pilot’s job on an open card', () => {
-  test('stands in its head after the time: a wait’s run while it runs, then its ended mark, shown always', async ({
-    page,
-    people,
-    projects,
-    chats,
-    controller,
-    timeline,
-    waits,
-    deploymentSse,
-  }) => {
-    const me = await people.signIn();
-    const project = await projects.makeWithSession({ name: makeUnique('In the head'), members: [me.handle!] });
-    const card = `W${makeUniqueToken(6).toUpperCase()}-1`;
-    const wait = await waits.add(project, { kind: 'card_wait', title: 'The night shift takes the card', cards: [card], states: ['Done'] });
-    await timeline.open(project);
-    await deploymentSse.ensureConnected();
-    const item = timeline.item(wait);
-    await expect(item.job.root).toHaveCount(0);
-
-    expect(await waits.transition({ card, from: 'In Progress', to: 'Done', by: 'pieter' })).toBe(1);
-    const opened = await chats.opening(project);
-    const run = await waits.run(wait);
-    const session = await opened();
-    await expect(item.root).toHaveAttribute('data-state', 'open');
-    await expect(item.head.getByTestId('timeline.job')).toHaveAttribute('data-form', 'running');
-    await expect(item.job.root).toHaveAttribute('href', sessionLogAddress(project, run));
-    await expect(item.job.pulse).toBeVisible();
-    await expect(timeline.item(run).root).toHaveCount(0);
-    const [time, button] = await Promise.all([box(item.time), box(item.job.root)]);
-    expect(button.x).toBeGreaterThan(time.x + time.width);
-    // On a narrow phone the job goes to the head's second row, its dot with it.
-    const wide = page.viewportSize()!;
-    await page.setViewportSize({ width: 280, height: 653 });
-    // At this width the page mounts the phone's project in the desk's place, and a head read while
-    // the desk's is taken down has no box.
-    await expect
-      .poll(async () => {
-        const [job, at] = await Promise.all([item.job.root.boundingBox(), item.time.boundingBox()]);
-        return job && at ? job.y - at.y : Number.NaN;
-      })
-      .toBeGreaterThan(20);
-    expect(await dotsEndingARow(item.head)).toBe(0);
-    await page.setViewportSize(wide);
-
-    await controller.finish(chats.store, session);
-    await expect(item.job.root).toHaveAttribute('data-form', 'ended');
-    await away(page);
-    await expect(item.job.root).toBeVisible();
-    await item.job.root.click();
-    await expect(page).toHaveURL(sessionLogAddress(project, run));
   });
 });
 

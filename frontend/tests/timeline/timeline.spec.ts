@@ -1,10 +1,10 @@
 /**
- * A project's timeline (F8): its items in their order under their date and step dividers (F9); the
- * opening (F18.1, F18.2); an item's head (F12, F10.1, F107, F114); its prose as GFM, linked, whole
- * however long, as the opening's words are, with no Show more (F29.1, F18.1, F23); a concept (F78); the done line (F13.1, F13.2); a step's name in the
+ * A project's timeline (F8): its items in their order under their date and step dividers (F9); an
+ * item's prose as GFM, linked, whole however long, with no Show more (F29.1, F23); a concept (F78); the done line (F13.1, F13.2); a step's name in the
  * page's face, its long name cut on a phone with the line after it as long as the one before it; a short timeline at its top, no band under its last item; opened at its end, following
  * what arrives there, a new item flashing, and at its end on each project (F8.2, F1.6); the reader's
- * own open growing downward.
+ * own open growing downward. The opening and an item's head as they are drawn are
+ * opening.browser.test.tsx's and item-head.browser.test.tsx's, in src/components/timeline.
  */
 
 import { test, expect } from '../support/fixtures';
@@ -14,7 +14,6 @@ import { PHONE_ZOOM } from '../support/screen';
 import type { components } from '@/lib/api/generated/types';
 
 type TimelineItem = components['schemas']['TimelineSchema.1fdd8ae.TimelineItemSchema'];
-type ItemKind = components['schemas']['InventedItemCreateSchema.6d6b324']['kind'];
 
 // The browser's time zone, which every time on the timeline is shown in.
 const ZONE = 'Europe/Amsterdam';
@@ -29,15 +28,8 @@ const day = format({ weekday: 'long', day: 'numeric', month: 'long' });
 const stamp = format({ dateStyle: 'full', timeStyle: 'long' });
 
 const DECISION = '```decision id=D1\noptions:\n  - Dome: up in five minutes\n  - Tunnel\n```\n';
-const CONFIRMATION = '```decision id=C1\ntype: confirmation\nproposal: Push the release\nbecause: auto-pilot-off\n```\n';
 const QUESTION = '```question id=Q1\n```\n';
 const ACTION = 'Plug it in.\n\n```action id=A1\n```\n';
-const DOCUMENT = [
-  'The camp, in three asks.',
-  '```action id=A1\n```',
-  '```action id=A2\n```',
-  '```decision id=D1\nproposal: Take the dome\n```',
-].join('\n\n');
 
 /** A day divider wherever the day changes, from what the API says the items were placed. */
 function days(items: TimelineItem[]): string[] {
@@ -68,135 +60,7 @@ test.describe('The rows', () => {
   });
 });
 
-test.describe('The opening', () => {
-  test('is the words verbatim, “You started this project · <time>” over them, beside your avatar, with no head', async ({
-    people,
-    projects,
-    timeline,
-  }) => {
-    const me = await people.signIn({ name: 'Ada Example' });
-    const words = 'Let us build a recipe box.\n\n**Not bold**, and a fence:\n```decision id=D1\nnope: 1\n```';
-    const id = await projects.makeWithSession({ name: makeUnique('Opening'), members: [me.handle!], opening: words });
-    await timeline.open(id);
-
-    const [opening] = (await projects.timeline(id)).items;
-    await expect(timeline.openingWho).toHaveText(`You started this project · ${clock(opening.created_at)}`);
-    await expect(timeline.openingWho.locator('time')).toHaveAttribute('title', stamp(opening.created_at));
-    expect(await timeline.openingWords.innerText()).toBe(words);
-    await expect(timeline.openingWords.locator('strong')).toHaveCount(0);
-    await expect(timeline.opening.locator('.avatar')).toHaveText('AE');
-    await expect(timeline.opening.getByTestId('timeline.item.head')).toHaveCount(0);
-  });
-
-  test('carries the second user’s name and avatar when she started the project', async ({ people, projects, timeline }) => {
-    const ben = makeUnique('ben', 8);
-    await people.other(ben, 'Ben Example');
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Hers'), members: [ben, me.handle!] });
-    await timeline.open(id);
-
-    await expect(timeline.openingWho).toContainText('Ben Example started this project · ');
-    await expect(timeline.opening.locator('.avatar')).toHaveText('BE');
-    await expect(timeline.opening.locator('.avatar')).toHaveAttribute('title', 'Ben Example');
-  });
-
-  test('shows long words whole, with no Show more', async ({ people, projects, timeline }) => {
-    const me = await people.signIn();
-    const words = Array.from({ length: 40 }, (_, index) => `Line ${index + 1} of what started it.`).join('\n');
-    const id = await projects.makeWithSession({ name: makeUnique('Long'), members: [me.handle!], opening: words });
-    await timeline.open(id);
-
-    await expect(timeline.openingWords).toBeVisible();
-    expect(await timeline.openingWords.innerText()).toBe(words);
-    await expect(timeline.root.getByRole('button', { name: 'Show more' })).toHaveCount(0);
-    // Nothing of them is cut: forty lines high, the bubble's end right under the last.
-    expect(await timeline.openingWords.evaluate((box) => box.scrollHeight - box.clientHeight)).toBe(0);
-    const [said, bubble] = await Promise.all(
-      [timeline.openingWords, timeline.opening.locator('.bubble')].map(async (each) => (await each.boundingBox())!),
-    );
-    expect(said.height).toBeGreaterThan(40 * 15);
-    expect(Math.abs(bubble.y + bubble.height - (said.y + said.height) - 10)).toBeLessThan(1);
-  });
-
-  test('breaks a long unbroken line within its bubble, the page growing no horizontal scroll', async ({ page, people, projects, timeline }) => {
-    const me = await people.signIn();
-    const path = `example-env:/work/Example/handovers/${'a-long-folder-name/'.repeat(10)}the-handover_2026-11-14.md`;
-    const id = await projects.makeWithSession({ name: makeUnique('Path'), members: [me.handle!], opening: `Start from ${path}` });
-    await page.setViewportSize({ width: 390, height: 844 });
-    await timeline.open(id);
-
-    await expect(timeline.openingWords).toContainText(path);
-    const [said, bubble] = await Promise.all(
-      [timeline.openingWords, timeline.opening.locator('.bubble')].map(async (each) => (await each.boundingBox())!),
-    );
-    expect(said.x + said.width).toBeLessThanOrEqual(bubble.x + bubble.width);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-    expect(await timeline.openingWords.evaluate((box) => box.scrollWidth <= box.clientWidth)).toBe(true);
-  });
-});
-
 test.describe('An open item', () => {
-  test('heads with its kind’s icon and label and the time it was placed, the full stamp its tooltip', async ({
-    people,
-    projects,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Kinds'), members: [me.handle!] });
-    const cases: [ItemKind, string, string, string][] = [
-      ['decision', DECISION, 'Decision', 'lucide-message-circle-question'],
-      ['decision', CONFIRMATION, 'Confirm', 'lucide-shield'],
-      ['question', QUESTION, 'Question', 'lucide-message-circle-question'],
-      ['action', ACTION, 'Action', 'lucide-hand'],
-      ['notice', 'Blue and green.\n', 'Notice', 'lucide-info'],
-      ['review', 'Read it through.\n', 'Review', 'lucide-book-open'],
-      // A document carries its most common block's icon.
-      ['document', DOCUMENT, 'Document · 3', 'lucide-hand'],
-    ];
-    const placed: string[] = [];
-    for (const [kind, text] of cases) {
-      placed.push(await projects.place(id, { kind, title: `A ${kind}`, text }));
-    }
-    await timeline.open(id);
-
-    const items = (await projects.timeline(id)).items;
-    for (const [index, [, , label, icon]] of cases.entries()) {
-      const item = timeline.item(placed[index]);
-      const read = items.find((each) => each.id === placed[index])!;
-      await expect(item.kind).toHaveText(label);
-      await expect(item.kind.locator('svg')).toHaveClass(new RegExp(`\\b${icon}\\b`));
-      await expect(item.time).toHaveText(clock(read.created_at));
-      await expect(item.time).toHaveAttribute('title', stamp(read.created_at));
-      await expect(item.root).toHaveAttribute('data-state', 'open');
-      await expect(item.urgent).toHaveCount(0);
-      await expect(item.forUser).toHaveCount(0);
-    }
-    await expect(timeline.item(placed[1]).title).toHaveText('A decision');
-  });
-
-  test('carries the Urgent chip when urgent, and “for <user>” when it is for the other person', async ({
-    people,
-    projects,
-    timeline,
-  }) => {
-    const ben = makeUnique('ben', 8);
-    await people.other(ben, 'Ben Example');
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Chips'), members: [me.handle!, ben] });
-    const urgent = await projects.place(id, { kind: 'notice', title: 'Storm', text: '---\nurgent: true\n---\n\nA storm comes.\n' });
-    const hers = await projects.place(id, { kind: 'notice', title: 'Bike', text: `---\nfor: ${ben}\n---\n\nYour bike is ready.\n` });
-    await timeline.open(id);
-
-    await expect(timeline.item(urgent).urgent).toHaveText('Urgent');
-    await expect(timeline.item(urgent).forUser).toHaveCount(0);
-    await expect(timeline.item(hers).forUser).toHaveText('for Ben Example');
-    await expect(timeline.item(hers).urgent).toHaveCount(0);
-    // Off a phone the chip stands in the head's line, its icon the phone's alone.
-    await expect(timeline.item(hers).forUser.locator('svg')).toBeHidden();
-    const [kind, chip] = await Promise.all([timeline.item(hers).kind.boundingBox(), timeline.item(hers).forUser.boundingBox()]);
-    expect(Math.abs(chip!.y + chip!.height / 2 - (kind!.y + kind!.height / 2))).toBeLessThan(2);
-  });
-
   test('draws its prose as GFM, a single `~` striking nothing, its ticket ids linked outside code, every link opening a new tab', async ({
     backendUrl,
     people,

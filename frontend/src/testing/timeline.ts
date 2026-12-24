@@ -1,6 +1,6 @@
 /** A timeline item as the API gives it, invented, each test's own fields over it. */
 
-import type { Block, TimelineConversation, TimelineItem, TimelineUser } from '@/hooks/use-timeline';
+import type { Attachment, Block, TimelineConversation, TimelineItem, TimelineUser } from '@/hooks/use-timeline';
 
 const LINK = 'https://pilot.example.com/projects/camping/items/1-which-tent';
 
@@ -44,6 +44,27 @@ export function item(over: Partial<TimelineItem> = {}): TimelineItem {
     work: null,
     ...over,
   };
+}
+
+/** A Markdown file attached to an item, named by its title. */
+export function attachment(title: string): Attachment {
+  const name = title.toLowerCase().replaceAll(' ', '-');
+  return {
+    id: `attachment-${name}`,
+    title,
+    filename: `${name}.md`,
+    content_type: 'text/markdown',
+    batch: 1,
+    copied_at: '2026-10-20T09:00:00Z',
+    link: `https://pilot.example.com/projects/camping/attachments/${name}`,
+    size: 24,
+    source: null,
+  };
+}
+
+/** What closed an item at 11:20 in Amsterdam, with no Undo, which would write for itself. */
+export function done(over: Partial<NonNullable<TimelineItem['done']>> = {}): NonNullable<TimelineItem['done']> {
+  return { at: '2026-10-20T09:20:00Z', by: null, cause: 'answered', undo: false, ...over };
 }
 
 /** Pilot, as an answer's or a stop's hand. */

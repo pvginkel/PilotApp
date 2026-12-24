@@ -26,7 +26,7 @@ import { BLOCK_MARGIN, ITEM_MARGIN } from '../support/landing';
 import { debriefAddress } from '../support/page-objects/debrief-page';
 import { documentAddress } from '../support/page-objects/overlay-page';
 import { sessionLogAddress } from '../support/page-objects/session-log-page';
-import { addressOf, attachmentAddress, dotsEndingARow, type TimelinePage } from '../support/page-objects/timeline-page';
+import { addressOf, attachmentAddress, type TimelinePage } from '../support/page-objects/timeline-page';
 import type { People } from '../support/people';
 import { projectAddress, type Projects } from '../support/projects';
 import { PHONE_ZOOM } from '../support/screen';
@@ -143,34 +143,6 @@ test.describe('An item’s address on a phone', () => {
     await expect(page).toHaveURL(await projects.linkAt(addressOf(id, decision)));
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
     await expect(item.said).toHaveText('Tunnel');
-  });
-
-  test('on the Timeline tab, Other’s console stays above the keyboard while it is typed in, and sends the words as the answer', async ({
-    page,
-    people,
-    projects,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Other'), members: [me.handle!] });
-    const decision = await projects.place(id, { kind: 'decision', title: 'Which shelter?', text: DECISION });
-    await notices(projects, id);
-    await timeline.openAt(id, decision);
-    const item = timeline.item(decision);
-    await expect.poll(async () => Math.abs((await timeline.topOf(item.root)) - ITEM_MARGIN * PHONE_ZOOM)).toBeLessThanOrEqual(1);
-
-    await item.block.other.tap();
-    await expect(item.block.field).toBeFocused();
-    // The keyboard opening: the page's viewport resizes its content to what the keyboard leaves.
-    await page.setViewportSize({ width: PHONE.width, height: 300 });
-    await expect(item.block.console).toBeInViewport({ ratio: 1 });
-    // And the block's Send with it, in the row under the console.
-    await expect(item.block.answerSend).toBeInViewport({ ratio: 1 });
-
-    await item.block.field.fill('A tent from the neighbours');
-    await item.block.answerSend.tap();
-    await expect(item.root).toHaveAttribute('data-state', 'done');
-    await expect(item.said).toHaveText('A tent from the neighbours');
   });
 
   test('a block’s address opens the Timeline tab at the block, its folded section opened, its section’s heading at the top of the view and the block flashed; a card’s opens its document at it; one naming no item leaves the Timeline at its end', async ({
@@ -381,62 +353,6 @@ test.describe('An item’s head on a phone', () => {
     await discussOnFirstLine(item.head, item.kind, item.link, item.discuss);
     const [request, link] = await Promise.all([box(item.wait.request), box(item.link)]);
     expect(request.x + request.width).toBeCloseTo(link.x, 0);
-  });
-
-  test('ends no row on a dot, each dot going with the part after it, a reason wider than the row wrapping behind its dot, on every kind', async ({
-    page,
-    people,
-    projects,
-    waits,
-    timeline,
-  }) => {
-    const { placed, wait } = await everyKind(people, projects, waits, timeline);
-    const confirmation = timeline.item(placed[1]);
-    const dot = confirmation.head.locator('.sep').last();
-    const rows = async () => {
-      const [kind, at, why] = await Promise.all([box(confirmation.kind), box(dot), box(confirmation.why)]);
-      return { kind, at, why };
-    };
-
-    for (const each of [...placed, wait]) expect(await dotsEndingARow(timeline.item(each).head)).toBe(0);
-    // The reason starts the head's second row behind its dot, on one line.
-    const wide = await rows();
-    expect(wide.at.y).toBeGreaterThanOrEqual(wide.kind.y + wide.kind.height - 1);
-    expect(wide.why.x).toBeGreaterThan(wide.at.x + wide.at.width);
-    expect(wide.why.height).toBeCloseTo(wide.at.height, 0);
-
-    // On the narrowest phone the reason is wider than the row: it wraps behind its dot, inside the card.
-    await page.setViewportSize({ width: 280, height: 653 });
-    await expect.poll(async () => (await rows()).why.height).toBeGreaterThan(wide.why.height + 20);
-    for (const each of [...placed, wait]) {
-      const item = timeline.item(each);
-      expect(await dotsEndingARow(item.head)).toBe(0);
-      expect(await item.head.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
-    }
-    const narrow = await rows();
-    expect(narrow.why.y).toBeCloseTo(narrow.at.y, 0);
-    expect(narrow.why.x).toBeGreaterThan(narrow.at.x + narrow.at.width);
-  });
-
-  test('stands Urgent’s triangle centred on the capitals of the head’s text, as the kind’s icon, at its chip’s size, on every kind', async ({
-    people,
-    projects,
-    waits,
-    timeline,
-  }) => {
-    const { placed } = await everyKind(people, projects, waits, timeline);
-
-    for (const each of placed) {
-      const item = timeline.item(each);
-      await expect(item.urgent).toBeVisible();
-      const [kind, triangle] = await Promise.all([box(item.kind.locator('.icon')), box(item.urgent.locator('.icon'))]);
-      // Level with the kind's icon, a whole number of the head's 28 px rows under it where the head wraps.
-      const under = triangle.y + triangle.height / 2 - (kind.y + kind.height / 2);
-      const row = 28 * PHONE_ZOOM;
-      expect(Math.abs(under - row * Math.round(under / row))).toBeLessThan(0.1);
-      expect(triangle.height).toBeCloseTo(12 * PHONE_ZOOM, 1);
-      expect(triangle.width).toBeCloseTo(12 * PHONE_ZOOM, 1);
-    }
   });
 
   test('of a work item keeps the link icon and Discuss at the end of its first line, Session log and Stop beside them, touching', async ({ people, projects, timeline }) => {

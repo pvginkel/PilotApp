@@ -1,8 +1,7 @@
 /**
  * The auto pilot mark (F4.4): on an open confirmation the switch would answer while the project's
- * auto pilot is off, the mockup's icon in the time's grey at a kind icon's size, its hover saying
- * auto pilot will handle it; in a confirmation card's head after the time and its dot, before the
- * why-label; in a confirmation block's head beside its kind, in a document inline and in the
+ * auto pilot is off, the mockup's icon, its hover saying auto pilot will handle it; in a confirmation
+ * card's head (src/components/timeline/item-head.browser.test.tsx); in a confirmation block's head beside its kind, in a document inline and in the
  * overlay; on a document's card a grey chip beside the counts, the mark and "<n> auto pilot may
  * take". An answer hides it, and so does auto pilot turned on; a confirmation that asks under auto
  * pilot too, or of an item closed unanswered (src/components/timeline/may-take.test.ts), carries none.
@@ -43,50 +42,6 @@ async function expectTheIcon(mark: Locator) {
 }
 
 test.describe('The auto pilot mark', () => {
-  test('stands in a confirmation card’s head after the time and its dot, before the why-label, in the time’s grey', async ({
-    people,
-    projects,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Card mark'), members: [me.handle!] });
-    const off = await projects.place(id, { kind: 'confirmation', title: 'Ship 1.2?', text: confirming('auto-pilot-off') });
-    const rider = await projects.place(id, { kind: 'confirmation', title: 'Push with the fix?', text: confirming('rider') });
-    const kept = [
-      await projects.place(id, { kind: 'confirmation', title: 'Drop the table?', text: confirming('irreversible') }),
-      await projects.place(id, { kind: 'confirmation', title: 'Grant the deploy key?', text: confirming('standing-grant') }),
-    ];
-    await timeline.open(id);
-
-    for (const confirmation of [off, rider]) {
-      const item = timeline.item(confirmation);
-      const mark = item.autopilotMark;
-      await expect(mark).toBeVisible();
-      await expect(mark).toHaveAttribute('title', HANDLES_THIS);
-      await expectTheIcon(mark);
-      const style = await mark.evaluate((element) => {
-        const { cursor, color } = getComputedStyle(element);
-        const icon = element.querySelector('svg')!.getBoundingClientRect();
-        return { cursor, color, width: icon.width, height: icon.height };
-      });
-      expect(style).toMatchObject({ cursor: 'help', width: 13.5, height: 13.5 });
-      expect(style.color).toBe(await item.time.evaluate((element) => getComputedStyle(element).color));
-
-      const [time, at, why] = await Promise.all([item.time, mark, item.why].map(async (part) => (await part.boundingBox())!));
-      expect(at.x).toBeGreaterThan(time.x + time.width);
-      expect(why.x).toBeGreaterThan(at.x + at.width);
-      const seps = item.head.locator('.sep');
-      await expect(seps).toHaveCount(3);
-      expect(await seps.evaluateAll((all) => all.map((sep) => getComputedStyle(sep).opacity))).toEqual(['0.75', '0.75', '0.75']);
-    }
-    for (const confirmation of kept) {
-      const item = timeline.item(confirmation);
-      await expect(item.why).toBeVisible();
-      await expect(item.autopilotMark).toHaveCount(0);
-      await expect(item.head.locator('.sep')).toHaveCount(2);
-    }
-  });
-
   test('stands in a confirmation block’s head beside its kind, in a document inline and in the overlay', async ({
     people,
     projects,
