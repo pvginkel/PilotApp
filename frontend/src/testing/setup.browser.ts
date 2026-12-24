@@ -30,9 +30,9 @@ declare module 'vitest/browser' {
 }
 
 // What the page had before a test could replace it: the console's own words, for the setup's, and the
-// clock, for the wait below.
+// clock and the frames, for the waits below.
 const { error: print } = console;
-const { setTimeout: later } = window;
+const { setTimeout: later, requestAnimationFrame: atFrame } = window;
 
 /** What fails the test that runs, each with the stack of where it arose. */
 const faults: Error[] = [];
@@ -99,6 +99,20 @@ async function failOnFaults(): Promise<void> {
 }
 
 locators.extend({ css: (selector: string) => selector });
+
+// Vitest's answers once the window is asked for, and the page hears of it at a frame of its own after
+// that: a component drawn in between has a phone's layout at the desktop's size (lib/zoom.ts), or the
+// other way round. At a frame the listeners of a media query run before the frame's own callbacks.
+const { viewport } = page;
+page.extend({
+  async viewport(width, height) {
+    await viewport(width, height);
+    const frame = () => new Promise((done) => atFrame(done));
+    do await frame();
+    while (innerWidth !== width || innerHeight !== height);
+    await frame();
+  },
+});
 configure({ reactStrictMode: true });
 startTheme();
 startSize();
