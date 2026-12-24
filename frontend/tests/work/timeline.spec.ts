@@ -13,7 +13,8 @@
  * its Session log (F26.3). Done, it is a quieter line, its Open the session log, with
  * no Undo and its attachments' indicator (F13.5, F26.6, F13.6), and so is every work item of a
  * finished project (F5.3); one whose session gave a debrief carries the Debrief from its turn's
- * end, which opens the debrief where the session log opens (F26.6, F26.9). A run of work items stands under its last member's dividers (F9.1).
+ * end, which opens the debrief where the session log opens (F26.6, F26.9). A run of work items under
+ * its last member's dividers (F9.1) is src/components/timeline/rows.test.ts's.
  */
 
 import type { Locator, Page } from '@playwright/test';
@@ -596,42 +597,5 @@ test.describe('A done work item', () => {
     await expect(timeline.item(work).root).toHaveClass(/\bquiet\b/);
     await expect(timeline.item(work).work.line).toHaveCount(0);
     await expect(timeline.finishedEnd).toBeVisible();
-  });
-});
-
-test.describe('A run of work items', () => {
-  test('stands under its last member’s step divider, placed before the run, with none between its members', async ({
-    people,
-    projects,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const project = await projects.makeWithSession({
-      name: makeUnique('Run'),
-      members: [me.handle!],
-      tasks: [
-        { id: 'build', title: 'Build the card', status: 'in_progress' },
-        { id: 'ship', title: 'Ship it', status: 'pending' },
-      ],
-    });
-    await projects.place(project, { kind: 'notice', title: 'Built one', text: '---\nstep: build\n---\n\nOne.\n' });
-    const brief = { brief: 'Survey.', cwd: '/work/Example' };
-    const building = await projects.startWork(project, { title: 'Building', step: 'build', ...brief });
-    const shipping = await projects.startWork(project, { title: 'Shipping', step: 'ship', ...brief });
-    // The route places the item by the session started last; placed while that session's start still
-    // writes, its insert can deadlock against the start (close-out B11).
-    for (const work of [building, shipping]) await expect.poll(async () => (await projects.work(project, work)).state).toBe('running');
-    await projects.place(project, { kind: 'notice', title: 'Shipped', text: '---\nstep: ship\n---\n\nTwo.\n' });
-    await timeline.open(project);
-
-    const rows = (await timeline.rowsRead()).filter(([kind]) => kind !== 'timeline.divider.day' && kind !== 'timeline.opening');
-    expect(rows).toEqual([
-      ['timeline.divider.step', 'Build the card'],
-      ['timeline.item', expect.stringContaining('Built one')],
-      ['timeline.divider.step', 'Ship it'],
-      ['timeline.item', expect.stringContaining('Building')],
-      ['timeline.item', expect.stringContaining('Shipping')],
-      ['timeline.item', expect.stringContaining('Shipped')],
-    ]);
   });
 });

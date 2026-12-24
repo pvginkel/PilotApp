@@ -1,8 +1,7 @@
 /**
  * A conversation with Pilot on its project's timeline (F150.24), where it opened and never moving:
- * no item, but among the rows, starting no step divider and ending no step, and splitting a run of
- * work items it stands in; before one of Pilot's jobs, which is no line, where that job falls among
- * the lines; on a finished project above the Finished divider when it opened before the finish,
+ * no item, but among the rows, its place there, among step dividers, a run of work items and
+ * Pilot's jobs, src/components/timeline/rows.test.ts's; on a finished project above the Finished divider when it opened before the finish,
  * under the archive question when after it. While open, a box as a running work item's: the
  * phone-incoming icon and "Conversation", the caller's environment in a work item's env chip, going
  * nowhere, on a phone its icon alone with its popover, the session, the pulse with the running time
@@ -17,7 +16,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
-import type { Projects } from '../support/projects';
 import { conversationAddress } from '../support/page-objects/conversation-page';
 
 const ZONE = 'Europe/Amsterdam';
@@ -44,18 +42,6 @@ const fontSize = (locator: Locator) => locator.evaluate((element) => getComputed
 /** The rows but the day dividers and the opening, each as its test id and its text. */
 async function rowsOf(timeline: { rowsRead: () => Promise<[string, string][]> }): Promise<[string, string][]> {
   return (await timeline.rowsRead()).filter(([kind]) => kind !== 'timeline.divider.day' && kind !== 'timeline.opening');
-}
-
-/** The job a close of Pilot's question placed, once placed. */
-async function jobIn(projects: Projects, project: string): Promise<string> {
-  const job = async () => (await projects.timeline(project)).items.find((item) => item.work?.pilots_own)?.id;
-  await expect.poll(job).toBeDefined();
-  return (await job())!;
-}
-
-/** Returns once Pilot no longer answers in the conversation, as the timeline reads it. */
-async function idle(projects: Projects, project: string, conversationId: string): Promise<void> {
-  await expect.poll(async () => (await projects.timeline(project)).conversations.find((each) => each.id === conversationId)?.answering).toBe(false);
 }
 
 test.describe('A conversation on the timeline', () => {
@@ -162,87 +148,6 @@ test.describe('A conversation on the timeline', () => {
     await box.open.click();
     await expect(page).toHaveURL(conversationAddress(project, id));
     await expect(conversation.state).toHaveText('· Closed');
-  });
-
-  test('stands where it opened among the rows, starting no step divider and ending no step, and splitting a run of work items it stands in', async ({
-    people,
-    projects,
-    timeline,
-    conversations,
-  }) => {
-    const me = await people.signIn();
-    const project = await projects.makeWithSession({
-      name: makeUnique('Rows'),
-      members: [me.handle!],
-      tasks: [
-        { id: 'build', title: 'Build the card', status: 'in_progress' },
-        { id: 'ship', title: 'Ship it', status: 'pending' },
-      ],
-    });
-    await projects.place(project, { kind: 'notice', title: 'Built one', text: '---\nstep: build\n---\n\nOne.\n' });
-    const brief = { brief: 'Survey.', cwd: '/work/Example' };
-    const building = await projects.startWork(project, { title: 'Building', step: 'build', ...brief });
-    // A start still writing can deadlock against the next placement (close-out B11).
-    await expect.poll(async () => (await projects.work(project, building)).state).toBe('running');
-    const { caller } = await conversations.caller('RecipeBox-2');
-    await caller.start(project, 'Is the build green?');
-    const shipping = await projects.startWork(project, { title: 'Shipping', step: 'ship', ...brief });
-    await expect.poll(async () => (await projects.work(project, shipping)).state).toBe('running');
-    // Between two lines of one step: the line after it starts no step divider.
-    await caller.start(project, 'Is it out yet?');
-    await projects.place(project, { kind: 'notice', title: 'Shipped', text: '---\nstep: ship\n---\n\nTwo.\n' });
-    await timeline.open(project);
-
-    expect(await rowsOf(timeline)).toEqual([
-      ['timeline.divider.step', 'Build the card'],
-      ['timeline.item', expect.stringContaining('Built one')],
-      ['timeline.item', expect.stringContaining('Building')],
-      ['timeline.conversation', expect.stringContaining('Is the build green?')],
-      ['timeline.divider.step', 'Ship it'],
-      ['timeline.item', expect.stringContaining('Shipping')],
-      ['timeline.conversation', expect.stringContaining('Is it out yet?')],
-      ['timeline.item', expect.stringContaining('Shipped')],
-    ]);
-  });
-
-  test('placed before one of Pilot’s jobs, which is no line, stands where the job falls among the lines, and a line that comes later comes in under it', async ({
-    people,
-    projects,
-    chats,
-    controller,
-    timeline,
-    conversations,
-    deploymentSse,
-  }) => {
-    const me = await people.signIn();
-    const project = await projects.make({ name: makeUnique('Before a job'), members: [me.handle!] });
-    const question = await projects.place(project, { kind: 'question', title: 'Which lake?', text: QUESTION, by_pilot: true });
-    const { caller } = await conversations.caller('RecipeBox-2');
-    const { conversation: id, session: talk } = await caller.start(project, 'Which lake did we pick?');
-    await controller.finish(chats.store, talk, 'success', 'Not yet.');
-    await idle(projects, project, id);
-    const started = await chats.opening(project);
-    await projects.answer(question, 'Q1', 'Lake Como');
-    const job = await started();
-    const jobId = await jobIn(projects, project);
-    expect((await projects.timeline(project)).conversations.map((each) => each.before)).toEqual([jobId]);
-    await timeline.open(project);
-    await deploymentSse.ensureConnected();
-
-    await expect(timeline.item(jobId).root).toHaveCount(0);
-    expect((await rowsOf(timeline)).slice(-2)).toEqual([
-      ['timeline.item', expect.stringContaining('Which lake?')],
-      ['timeline.conversation', expect.stringContaining('Which lake did we pick?')],
-    ]);
-
-    const later = await projects.place(project, { kind: 'notice', title: 'Later', text: 'Later.\n' });
-    await expect(timeline.item(later).root).toBeVisible();
-    expect((await rowsOf(timeline)).slice(-3)).toEqual([
-      ['timeline.item', expect.stringContaining('Which lake?')],
-      ['timeline.conversation', expect.stringContaining('Which lake did we pick?')],
-      ['timeline.item', expect.stringContaining('Later')],
-    ]);
-    await controller.finish(chats.store, job, 'success', 'Nothing is next.');
   });
 
   test('on a finished project, opened before the finish, stands at the rows’ end above the Finished divider, closed; opened after it, under the archive question', async ({

@@ -66,37 +66,6 @@ test.describe('The rows', () => {
     ]);
     expect(rows[0][0]).toBe('timeline.divider.day');
   });
-
-  test('start a step divider where the step changes, titled by the plan; an item serving none starts none', async ({
-    people,
-    projects,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({
-      name: makeUnique('Steps'),
-      members: [me.handle!],
-      tasks: [
-        { id: 'build', title: 'Build the card', status: 'in_progress' },
-        { id: 'ship', title: 'Ship it', status: 'pending' },
-      ],
-    });
-    await projects.place(id, { kind: 'notice', title: 'Built one', text: '---\nstep: build\n---\n\nOne.\n' });
-    await projects.place(id, { kind: 'notice', title: 'Aside', text: 'Two.\n' });
-    await projects.place(id, { kind: 'notice', title: 'Built two', text: '---\nstep: build\n---\n\nThree.\n' });
-    await projects.place(id, { kind: 'notice', title: 'Shipped', text: '---\nstep: ship\n---\n\nFour.\n' });
-    await timeline.open(id);
-
-    const rows = (await timeline.rowsRead()).filter(([kind]) => kind !== 'timeline.divider.day' && kind !== 'timeline.opening');
-    expect(rows).toEqual([
-      ['timeline.divider.step', 'Build the card'],
-      ['timeline.item', expect.stringContaining('Built one')],
-      ['timeline.item', expect.stringContaining('Aside')],
-      ['timeline.item', expect.stringContaining('Built two')],
-      ['timeline.divider.step', 'Ship it'],
-      ['timeline.item', expect.stringContaining('Shipped')],
-    ]);
-  });
 });
 
 test.describe('The opening', () => {

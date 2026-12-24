@@ -5,7 +5,7 @@
  * why-label; in a confirmation block's head beside its kind, in a document inline and in the
  * overlay; on a document's card a grey chip beside the counts, the mark and "<n> auto pilot may
  * take". An answer hides it, and so does auto pilot turned on; a confirmation that asks under auto
- * pilot too, or of an item closed unanswered, carries none.
+ * pilot too, or of an item closed unanswered (src/components/timeline/may-take.test.ts), carries none.
  */
 
 import type { Locator } from '@playwright/test';
@@ -178,21 +178,5 @@ test.describe('The auto pilot mark', () => {
     await expect(projectHead.autopilot).toHaveAttribute('aria-checked', 'false');
     await expect(marked).toBeVisible();
     await expect(chip).toHaveText('1 auto pilot may take');
-  });
-
-  test('stands on no confirmation of an item closed unanswered: a document Finish closed reads in the overlay without it', async ({
-    people,
-    projects,
-    overlay,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Closed'), members: [me.handle!] });
-    const release = await projects.place(id, { kind: 'document', title: 'The release', text: document('auto-pilot-off') });
-    await projects.transition(id, 'finished');
-
-    await overlay.open(id, release);
-    await expect(overlay.blockAt('C1').root).toBeVisible();
-    expect((await projects.item(id, release)).done).not.toBeNull();
-    await expect(overlay.blockAt('C1').autopilotMark).toHaveCount(0);
   });
 });

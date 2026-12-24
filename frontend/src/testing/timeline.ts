@@ -1,6 +1,6 @@
 /** A timeline item as the API gives it, invented, each test's own fields over it. */
 
-import type { TimelineItem } from '@/hooks/use-timeline';
+import type { Block, TimelineConversation, TimelineItem, TimelineUser } from '@/hooks/use-timeline';
 
 const LINK = 'https://pilot.example.com/projects/camping/items/1-which-tent';
 
@@ -42,6 +42,89 @@ export function item(over: Partial<TimelineItem> = {}): TimelineItem {
     word_count: null,
     words: null,
     work: null,
+    ...over,
+  };
+}
+
+/** Pilot, as an answer's or a stop's hand. */
+export const PILOT: TimelineUser = { kind: 'agent', handle: 'pilot', name: 'Pilot', initials: 'P', avatar_slot: null };
+
+/** An open decision block of an item's body, with no section of its own. */
+export function block(over: Partial<Block> = {}): Block {
+  return {
+    id: 'D1',
+    kind: 'decision',
+    confirmation: false,
+    options: [],
+    section: null,
+    answer: null,
+    at: null,
+    because: null,
+    by: null,
+    check: null,
+    claim: null,
+    default: null,
+    deferral: null,
+    done: null,
+    held: null,
+    in_chat: null,
+    link: null,
+    note: null,
+    pilots_note: null,
+    proposal: null,
+    via: null,
+    writer_asked: false,
+    ...over,
+  };
+}
+
+/** A decision's or an action's option, a bare label unless the test gives it its line. */
+export function option(label: string, over: Partial<Block['options'][number]> = {}): Block['options'][number] {
+  return { label, text: null, recommended: false, ...over };
+}
+
+type Work = NonNullable<TimelineItem['work']>;
+
+/** A work item's session while it runs, in the environment "example-1", with no line of its own yet. */
+export function work(over: Partial<Work> = {}): Work {
+  return {
+    state: 'running',
+    environment: { id: 'env-1', name: 'example-1' },
+    started_at: '2026-10-20T09:00:00Z',
+    autopilot: false,
+    current_line: null,
+    debriefed: false,
+    error: null,
+    estimate: null,
+    held_reason: null,
+    held_running: null,
+    note: null,
+    nudge_owed: false,
+    pilots_own: false,
+    progress: [],
+    retried: null,
+    setup: false,
+    stopped_at: null,
+    stopped_by: null,
+    stopped_cause: null,
+    waiting_on_documents: false,
+    ...over,
+  };
+}
+
+/** A conversation on the timeline, open, after its last item. */
+export function conversation(over: Partial<TimelineConversation> = {}): TimelineConversation {
+  return {
+    id: '00000000-0000-4000-8000-0000000000c1',
+    title: 'Is the build green?',
+    environment: { id: 'env-1', name: 'example-1' },
+    session: null,
+    opened_at: '2026-10-20T09:00:00Z',
+    closed_at: null,
+    close_cause: null,
+    before: null,
+    answering: false,
+    answering_since: null,
     ...over,
   };
 }

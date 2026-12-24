@@ -7,8 +7,9 @@
  * (F33) and the block's address (F97) open it too, a card's block address in the overlay at the
  * block; a click on its head folds it back to its line, at its address too (P-148's T6), the line
  * or the head pressed handing the keyboard focus to the one that replaces it. A person's
- * replacement opens it for good, and Undo leaves it open; the counts, the bar and *Send answers*
- * count it as the answered block it is.
+ * replacement opens it for good (src/components/timeline/sections.test.ts, with what is no settled
+ * section; its address, sections.browser.test.tsx); the counts, the bar and *Send answers* count it as
+ * the answered block it is.
  */
 
 import type { Locator } from '@playwright/test';
@@ -246,23 +247,6 @@ test.describe('A section Pilot settled', () => {
     await expect(item.settledHead('D1').root).not.toBeFocused();
   });
 
-  test('opens at its address and folds back there, the address standing', async ({ page, people, projects, timeline }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Fold at'), members: [me.handle!] });
-    const trip = await projects.place(id, { kind: 'document', title: 'The trip', text: TRIP });
-
-    await timeline.openAt(id, trip, 'Q1');
-    const item = timeline.item(trip);
-    await expect(item.blockAt('Q1').root).toBeVisible();
-    await item.settledHead('Q1').root.click();
-    await expect(item.settledLine('Q1').root).toBeVisible();
-    await expect(item.blockAt('Q1').root).toHaveCount(0);
-    await expect(page).toHaveURL(await projects.linkAt(addressOf(id, trip, 'Q1')));
-    await timeline.refocus();
-    await expect(item.settledLine('Q1').root).toBeVisible();
-    await expect(item.blockAt('Q1').root).toHaveCount(0);
-  });
-
   test('opens on a segment, which goes to its block and flashes it', async ({ page, people, projects, timeline }) => {
     await setDesktopViewport(page, { width: 1280, height: 520 });
     const me = await people.signIn();
@@ -278,77 +262,6 @@ test.describe('A section Pilot settled', () => {
     await expect.poll(() => timeline.topOf(item.settledHead('Q1').root)).toBe(BLOCK_MARGIN);
     await expect(item.settledLine('Q1').root).toHaveCount(0);
     await expect(item.settledLine('D1').root).toBeVisible();
-  });
-
-  test('opens for good once a person replaces Pilot’s answer, and Undo of the sent document leaves it open', async ({
-    page,
-    people,
-    projects,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Replaced'), members: [me.handle!] });
-    const trip = await projects.place(id, { kind: 'document', title: 'The trip', text: TRIP });
-    await timeline.open(id);
-    const item = timeline.item(trip);
-    await expect(item.settledLine('D1').root).toBeVisible();
-
-    await projects.answer(trip, 'D1', 'Tunnel');
-    await timeline.refocus();
-    await expect(item.blockAt('D1').option('Tunnel')).toHaveAttribute('data-chosen', 'true');
-    await expect(item.settledLine('D1').root).toHaveCount(0);
-    await expect(item.settledLine('Q1').root).toBeVisible();
-
-    // From the record, not the page: a fresh page draws it open.
-    await page.reload();
-    await expect(item.blockAt('D1').root).toBeVisible();
-    await expect(item.settledLine('D1').root).toHaveCount(0);
-
-    await projects.markDone(trip, 'A1');
-    await projects.send(trip);
-    await timeline.refocus();
-    await expect(item.root).toHaveAttribute('data-state', 'done');
-    await projects.undo(trip);
-    await timeline.refocus();
-    await expect(item.root).toHaveAttribute('data-state', 'open');
-    await expect(item.blockAt('D1').option('Tunnel')).toHaveAttribute('data-chosen', 'true');
-    await expect(item.settledLine('D1').root).toHaveCount(0);
-    await expect(item.settledLine('Q1').root).toBeVisible();
-    await expect(item.settledLine('D3').root).toBeVisible();
-  });
-
-  test('draws as any block where it is no settled section: before every heading, two blocks under one, a person’s answer', async ({
-    people,
-    projects,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Unsettled'), members: [me.handle!] });
-    const text = [TENT, '## Two asks\n', PITCH, BIKES, '## Book the van\n', VAN].join('\n');
-    const trip = await projects.place(id, { kind: 'document', title: 'The trip', text });
-    await projects.markDone(trip, 'A1');
-    await timeline.open(id);
-    const item = timeline.item(trip);
-
-    await expect(item.blocks).toHaveCount(4);
-    await expect(item.settledLines).toHaveCount(0);
-    await expect(item.blockAt('A1').said).toHaveText('Done');
-  });
-
-  test('draws as an open block where Pilot’s mark has no answer', async ({ people, projects, timeline }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Unanswered'), members: [me.handle!] });
-    const unanswered = `\`\`\`decision id=D1\noptions:\n  - Dome\n  - Tunnel\nby: agent\n${AT}\n\`\`\`\n`;
-    const text = ['## Which tent?\n', unanswered, '## Book the van\n', VAN].join('\n');
-    const trip = await projects.place(id, { kind: 'document', title: 'The trip', text });
-    await timeline.open(id);
-    const item = timeline.item(trip);
-
-    await expect(item.settledLines).toHaveCount(0);
-    await expect(item.blocks).toHaveCount(2);
-    await expect(item.blockAt('D1').root).toBeVisible();
-    await expect(item.document.locator('h2')).toHaveText(['Which tent?', 'Book the van']);
-    await expect(item.segment('D1')).not.toHaveClass(/\bdone\b/);
   });
 });
 

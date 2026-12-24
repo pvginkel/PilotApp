@@ -5,7 +5,7 @@
  * project's folder, short or with slugs, any other words kept (F186.6), cut by the app at 80
  * characters, the thing's icon before them wherever it is a link, never parted from their first word
  * nor from a "(" written against the link, a document's the icon the timeline draws for it, its most
- * common ask's (F186.3). A link to another project's thing is drawn the same way. One to what is
+ * common ask's (F186.3; src/components/timeline/kinds.test.ts). A link to another project's thing is drawn the same way. One to what is
  * gone, or to nothing, is a broken link in the destructive red with `Link2Off`, a gone thing by its
  * name, a link to nothing by its words; an address of the app's that names no thing, and a link
  * until it is read, stays as written (F186.5). A block of the same document, `[D2](#D2)`, is drawn
@@ -39,9 +39,6 @@ const ONE_WORD = 'firewood_for_the_whole_week_by_the_lake_split_and_stacked_unde
 const LONG = `${TENT}, which keeps us dry through the storms the forecast promises for the second week, and how we carry it down the trail`;
 const WORDS = Array.from({ length: 45 }, (_, index) => `word${index + 1}`);
 const PHONE = { width: 390, height: 844 };
-const DECIDE = (id: string) => `\`\`\`decision id=${id}\noptions:\n  - Dome\n  - Tunnel\n\`\`\`\n`;
-const ASK = (id: string) => `\`\`\`question id=${id}\n\`\`\`\n`;
-const ACT = (id: string) => `\`\`\`action id=${id}\n\`\`\`\n`;
 const FONT = 'We need a font.\n\n## Which font?\n\n```decision id=D2\noptions:\n  - Serif\n  - Sans\n```\n\nAs [D2](#D2) asks, and [the font question](#D2) too.\n';
 
 // Invented lines in `claude`'s shapes (backend/tests/fixtures/raw/), each naming its conversation.
@@ -673,41 +670,6 @@ test.describe('A link of Pilot’s own', () => {
     const placed = await placeOf(drawn.first(), pop);
     expect(placed.link.left + placed.box.width).toBeGreaterThan(placed.link.width - 8);
     expect(placed.box.x + placed.box.width).toBeCloseTo(placed.link.width - 8, 0);
-  });
-
-  test('to a document in a chat’s reply has the icon the timeline draws for it, its most common ask’s, a tie going to a decision or a question before an action', async ({
-    people,
-    projects,
-    controller,
-    timeline,
-    chat,
-    chats,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Asks'), members: [me.handle!] });
-    // Each document's first ask is another than its icon's, and a decision and a question share the bubble.
-    const documents = [
-      { title: 'Actions tie decisions', asks: [ACT('A1'), DECIDE('D1')], icon: 'message-circle-question' },
-      { title: 'Actions tie questions', asks: [ACT('A1'), ASK('Q1')], icon: 'message-circle-question' },
-      { title: 'Actions lead', asks: [DECIDE('D1'), ACT('A1'), ACT('A2')], icon: 'hand' },
-    ];
-    const placed: string[] = [];
-    for (const { title, asks } of documents) placed.push(await projects.place(id, { kind: 'document', title, text: asks.join('\n') }));
-    const links: string[] = [];
-    for (const item of placed) links.push(linkTo(id, `items/${(await projects.item(id, item)).seq}`));
-    await timeline.open(id);
-    const { session } = await chats.start(id, 'Which first?');
-
-    await controller.play(chats.store, session, [text('one', `See ${links.join(', ')}.`)]);
-    const drawn = references(chat.texts);
-    await expect(drawn).toHaveText(documents.map(({ title }) => title));
-    for (const [index, { icon }] of documents.entries()) {
-      const head = timeline.item(placed[index]!).kind.locator('svg.icon');
-      const linked = drawn.nth(index).locator('svg.ref-icon');
-      await expect(head).toHaveClass(new RegExp(`\\blucide-${icon}\\b`));
-      await expect(linked).toHaveClass(new RegExp(`\\blucide-${icon}\\b`));
-      expect(await linked.innerHTML()).toBe(await head.innerHTML());
-    }
   });
 
   test('off a phone has its popover under the mouse and with the keyboard’s focus: the thing’s icon and title, its first 43 words, another project’s name; none for what is gone or nothing', async ({

@@ -6,7 +6,7 @@
  * staying finished. Either way its done line stays under the divider, with no Undo. Opened at its
  * address, the overlay draws the open question's Archive and Keep in its block's place. Pilot's
  * Finish and archive places none (F5.4): the divider ends the timeline, and the question of a finish
- * before a Reopen keeps its place among the items.
+ * before a Reopen keeps its place among the items (src/components/timeline/rows.test.ts).
  */
 
 import { test, expect } from '../support/fixtures';
@@ -134,30 +134,5 @@ test.describe('The archive question', () => {
     await expect(item.root).toHaveAttribute('data-state', 'done');
     await expect(item.said).toHaveText('Archive');
     await expect(item.undo).toHaveCount(0);
-  });
-
-  test('after a Finish and archive none stands under the divider, an earlier finish’s question in its place', async ({
-    people,
-    projects,
-    chats,
-    projectHead,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Twice'), members: [me.handle!] });
-    await projects.transition(id, 'finished');
-    const question = (await projects.timeline(id)).items.at(-1)!;
-    await projects.transition(id, 'reopened');
-    await chats.start(id, 'Finish and archive it.');
-    await chats.finish(id, { archive: true });
-    await timeline.open(id);
-
-    await expect(projectHead.archived).toBeVisible();
-    await expect(timeline.finishedEnd).toBeVisible();
-    const item = timeline.item(question.id);
-    await expect(item.root).toHaveAttribute('data-kind', 'archive_question');
-    await expect(item.said).toHaveText('Keep');
-    const rows = await timeline.rowsRead();
-    expect(rows.at(-1)![0]).toBe('timeline.divider.finished');
   });
 });
