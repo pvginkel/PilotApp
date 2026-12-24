@@ -1,14 +1,15 @@
 /**
  * The Environments popup's lists (F177.1 to F177.5, F177.12, F177.13), on a new chat's page:
  * KubeCoder's icon beside New chat, pressed while the popup is open; the popup over the screen, how
- * it closes and that it opens on the default list every time; its head; KubeCoder's two lists in
- * its order, with the description's counts; a row, its state's icon and a managed one's "M"; a
- * row's tooltip, KubeCoder's hover; the rows live; the store's row; on a phone a screen of its own
+ * it closes and that it opens on the default list every time; its head; the description's counts; a
+ * row, its state's icon and a managed one's "M"; the rows live; the store's row; on a phone a screen of its own
  * over Chat's list, opened from its head.
  *
  * The worker's fleet holds what its earlier specs left there, its store running among yours
- * included, so a spec names its environments uniquely, reads their order among the rows and the
- * description's counts by their change; the empty default list's line is out of the suite's reach.
+ * included, so a spec names its environments uniquely and reads the description's counts by their
+ * change; the empty default list's line is out of the suite's reach. What each of KubeCoder's two
+ * lists holds, their order and a row's tooltip, its hover, are env-list, fleet and env-row.test.ts's
+ * in src/lib/.
  */
 
 import type { Locator } from '@playwright/test';
@@ -22,9 +23,6 @@ const PHONE = { width: 390, height: 844 };
 
 /** A unique stem for a spec's environments' ids and names, lower-case. */
 const stem = () => makeUnique('env').toLowerCase();
-
-/** The ids among `listed` that are `ours`, in the order listed. */
-const among = (listed: string[], ours: string[]) => listed.filter((id) => ours.includes(id));
 
 /** The box of `locator`, in the window's pixels. */
 const box = async (locator: Locator) => (await locator.boundingBox())!;
@@ -92,10 +90,12 @@ test.describe('The Environments popup', () => {
     await expect(chatScreen.list.envs).toHaveAttribute('aria-expanded', 'false');
     await expect(chatScreen.list.envs).not.toHaveClass(/\bon\b/);
 
-    // Esc on the hidden list; it opens on the default list again.
+    // Esc on the hidden list, the eye become Back and keeping the focus; it opens on the default list again.
     await chatScreen.list.envs.click();
     await popup.swap.click();
     await expect(popup.description).toHaveText('hidden');
+    await expect(popup.swap).toHaveAttribute('title', 'Back');
+    await expect(popup.swap).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(popup.root).toHaveCount(0);
     await chatScreen.list.envs.click();
@@ -145,64 +145,6 @@ test.describe('The Environments popup', () => {
     await page.setViewportSize(PHONE);
     await expect(chatScreen.title).toHaveText('New chat');
     await expect(chatScreen.popup.root).toHaveCount(0);
-  });
-});
-
-test.describe("The popup's two lists", () => {
-  test('the default list all but the cleanly stopped and the cleanly managed, the hidden list exactly those, its description counting them', async ({
-    people,
-    controller,
-    chatScreen,
-  }) => {
-    await people.signIn();
-    const at = stem();
-    await chatScreen.open();
-    await chatScreen.list.envs.click();
-    const popup = chatScreen.popup;
-    const before = await hiddenCounts(popup);
-
-    const cleanlyStopped = await add(controller, `${at}-a`, 'stopped');
-    const stoppedManaged = await add(controller, `${at}-b`, 'stopped', 'pilot');
-    const runningManaged = await add(controller, `${at}-c`, 'running', 'pilot');
-    const running = await add(controller, `${at}-d`, 'running');
-    const managedInError = await add(controller, `${at}-e`, 'error', 'pilot');
-    const stoppedWarned = await add(controller, `${at}-f`, 'stopped');
-    await controller.addIssue(stoppedWarned, { severity: 'warning', title: 'Its worker is outdated' });
-    const stoppedRecovery = await add(controller, `${at}-g`, 'stopped');
-    await controller.setMode(stoppedRecovery, 'recovery');
-    const managedWarned = await add(controller, `${at}-h`, 'running', 'pilot');
-    await controller.addIssue(managedWarned, { severity: 'warning', title: 'Its worker is outdated' });
-    const ours = [cleanlyStopped, stoppedManaged, runningManaged, running, managedInError, stoppedWarned, stoppedRecovery, managedWarned];
-
-    // A stopped managed one counted once, as managed.
-    await expect.poll(async () => among(await popup.ids(), ours)).toEqual([running, managedInError, stoppedWarned, stoppedRecovery, managedWarned]);
-    await expect.poll(() => hiddenCounts(popup)).toEqual({ stopped: before.stopped + 1, managed: before.managed + 2 });
-
-    // The eye shows the hidden list, "hidden" its description, the eye become Back and keeping the focus.
-    await popup.swap.click();
-    await expect(popup.description).toHaveText('hidden');
-    await expect(popup.swap).toHaveAttribute('title', 'Back');
-    await expect(popup.swap).toBeFocused();
-    await expect.poll(async () => among(await popup.ids(), ours)).toEqual([cleanlyStopped, stoppedManaged, runningManaged]);
-
-    await popup.swap.click();
-    await expect(popup.swap).toHaveAttribute('title', 'Show hidden environments');
-    await expect(popup.description).not.toHaveText('hidden');
-    await expect(popup.env(running)).toBeVisible();
-  });
-
-  test("both in KubeCoder's order: the label, its numbers as numbers, then the id", async ({ people, controller, chatScreen }) => {
-    await people.signIn();
-    const at = stem();
-    await controller.addEnvironment(`${at}-a`, 'example/Example', { name: `${at}-10` });
-    await controller.addEnvironment(`${at}-b`, 'example/Example', { name: `${at}-2` });
-    await controller.addEnvironment(`${at}-c`, 'example/Example', { name: null });
-    await controller.addEnvironment(`${at}-d`, 'example/Example', { name: `${at}-2`, managedBy: 'pilot', status: 'error' });
-    await chatScreen.open();
-    await chatScreen.list.envs.click();
-
-    const ours = [`${at}-a`, `${at}-b`, `${at}-c`, `${at}-d`];
-    await expect.poll(async () => among(await chatScreen.popup.ids(), ours)).toEqual([`${at}-b`, `${at}-d`, `${at}-a`, `${at}-c`]);
   });
 });
 
@@ -263,73 +205,6 @@ test.describe("The popup's rows", () => {
     await row.click();
     await expect(row).not.toBeFocused();
     await expect(popup.root).toBeVisible();
-  });
-
-  test("a row's tooltip is KubeCoder's hover, in its order", async ({ people, controller, chatScreen }) => {
-    await people.signIn();
-    const at = stem();
-    const named = `${at}-tip`;
-    await controller.addEnvironment(named, 'example/Tooltip', { name: `${at}-Tip`, managedBy: 'pilot' });
-    await controller.addIssue(named, {
-      severity: 'warning',
-      title: 'Its worker is outdated',
-      detail: 'Restart it to take the new one',
-      time: '2026-12-09T14:02:31Z',
-    });
-    await controller.setupSteps(named, [
-      { command: 'uv sync', status: 'succeeded' },
-      { command: 'cd /work/Tooltip && kc project setup', status: 'running' },
-    ]);
-    await controller.setPorts(named, [{ name: 'frontend', port: 3500, url: 'https://tooltip.example.invalid/' }], [{ name: 'postgres', exposed_ports: [{ port: 5432 }] }]);
-    const unnamed = `${at}-up`;
-    await controller.addEnvironment(unnamed, 'example/Example', { name: null, status: 'starting' });
-    await controller.setReason(unnamed, 'Starting pod');
-    const broken = `${at}-broken`;
-    await controller.addEnvironment(broken, 'example/Example', { name: `${at}-Broken`, status: 'error' });
-    await controller.setMode(broken, 'recovery');
-    await controller.addIssue(broken, { severity: 'error', title: 'The pod cannot start', detail: 'Its container keeps crashing' });
-    await chatScreen.open();
-    await chatScreen.list.envs.click();
-    const popup = chatScreen.popup;
-
-    await expect(popup.env(named)).toHaveAttribute(
-      'title',
-      [
-        'Running',
-        `${at}-Tip`,
-        named,
-        'example/Tooltip · main · default',
-        'Managed by pilot',
-        'Warning: Its worker is outdated — Restart it to take the new one (2026-12-09 14:02 UTC)',
-        'Setup running: cd /work/Tooltip && kc project setup',
-        '• frontend :3500 — https://tooltip.example.invalid/',
-        '• postgres :5432: :5432',
-      ].join('\n'),
-    );
-    await expect(popup.env(unnamed)).toHaveAttribute('title', ['Starting… — Starting pod', unnamed, 'example/Example · main · default'].join('\n'));
-    await expect(popup.env(broken)).toHaveAttribute(
-      'title',
-      [
-        'Error · Recovery mode — Its container keeps crashing',
-        `${at}-Broken`,
-        broken,
-        'example/Example · default',
-        'Error: The pod cannot start — Its container keeps crashing',
-      ].join('\n'),
-    );
-
-    // The setup as it ends: each failed step's command and its output's tail, or that it succeeded.
-    await controller.setupSteps(named, [
-      { command: 'uv sync', status: 'failed', output_tail: 'error: no lock file' },
-      { command: 'pnpm install', status: 'succeeded' },
-    ]);
-    await expect(popup.env(named)).toHaveAttribute('title', /\nSetup failed:\n• uv sync\nerror: no lock file\n• frontend/);
-    await controller.setupSteps(named, [{ command: 'uv sync', status: 'succeeded' }]);
-    await expect(popup.env(named)).toHaveAttribute('title', /\nSetup succeeded\n• frontend/);
-
-    // The ports only while it runs.
-    await controller.setStatus(named, 'stopping');
-    await expect(popup.env(named)).toHaveAttribute('title', /^Stopping…\n[^]*Warning: Its worker is outdated[^•]*$/);
   });
 
   test('the rows follow the fleet while the popup shows: a state, a name, an issue, one created and one deleted', async ({ people, controller, chatScreen }) => {

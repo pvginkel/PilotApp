@@ -1,14 +1,13 @@
 /**
  * Pilot's warnings in the Environments popup's questions (F177.9, F177.13), on a new chat's page,
  * said before KubeCoder's text and read from Pilot's record as the question opens: on an
- * environment where a work item's turn is running or starting, Stop, Kill, Restart, Reset and
- * Delete ask first, a line per work item, Stop's adding that it breaks the run; on one a work item
- * is bound to between its turns, Reset and Delete add its line, and Stop, Kill and Restart ask as
- * KubeCoder's do, Stop asking nothing; on the store, the five ask with the store's line.
+ * environment where a work item's turn is running, Stop, Kill, Restart, Reset and Delete ask first, a
+ * line per work item, Stop's adding that it breaks the run; on one a work item is bound to between its
+ * turns, Reset and Delete add its line, and Stop, Kill and Restart ask as KubeCoder's do, Stop asking
+ * nothing. The store's line on the five is src/lib/env-warnings.test.ts's.
  *
  * A work item's environment is one of Pilot's pool, managed by Pilot, on the hidden list while it is
- * clean. The store is the worker's, where its chats run, of yours: a spec that moves it puts it back
- * running.
+ * clean.
  */
 
 import type { Page, Request } from '@playwright/test';
@@ -29,17 +28,16 @@ const TEXTS = {
   delete: "This removes the pod, the environment's storage, its load-balancer address and its .home DNS name. The shared home folder is kept.",
 };
 const BREAKS = 'Stopping it breaks that run.';
-const STORE_LINE = "This is the environment Pilot's brain runs in. While it is down, Pilot answers no chat and runs no work.";
 
 const running = (name: string) => `${name} is running the work item “${TITLE}”.`;
 const holds = (name: string) => `${name} holds the work item “${TITLE}”; its next turn resumes there.`;
 
-/** A work item started in a project of the signed-in person's, once its session reads `state`: its id and its environment's. */
-async function startWork({ people, projects }: { people: People; projects: Projects }, state: 'running' | 'starting') {
+/** A work item started in a project of the signed-in person's, once it runs: its id and its environment's. */
+async function startWork({ people, projects }: { people: People; projects: Projects }) {
   const me = await people.signIn();
   const project = await projects.make({ name: makeUnique('Warned'), members: [me.handle!] });
   const work = await projects.startWork(project, { title: TITLE, brief: 'Move the sensors.', cwd: '/work/Example' });
-  await expect.poll(async () => (await projects.work(project, work)).state).toBe(state);
+  await expect.poll(async () => (await projects.work(project, work)).state).toBe('running');
   const { id } = await projects.environment(project, work);
   return { project, work, envId: id };
 }
@@ -119,7 +117,7 @@ test.describe("Pilot's warnings in the popup's questions", () => {
     chatScreen,
     page,
   }) => {
-    const { envId } = await startWork({ people, projects }, 'running');
+    const { envId } = await startWork({ people, projects });
     await chatScreen.open();
     await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
@@ -149,21 +147,6 @@ test.describe("Pilot's warnings in the popup's questions", () => {
     expect(sent).toEqual([`POST /api/environments/${envId}/stop`]);
   });
 
-  test("a work item's turn starting there: Kill asks with its line before KubeCoder's text", async ({ people, projects, controller, chatScreen, page }) => {
-    // The environment the start creates is held `provisioning`, the work item's turn starting there.
-    await controller.settleCreates(null);
-    const { envId } = await startWork({ people, projects }, 'starting');
-    await chatScreen.open();
-    await chatScreen.list.envs.click();
-    const popup = chatScreen.popup;
-    const name = await shown(popup, envId, true);
-    const sent = writes(page, envId);
-
-    await pressButton(popup, envId, 'kill');
-    await expectAsked(page, 'kill', name, [running(name), TEXTS.kill]);
-    expect(sent).toEqual([]);
-  });
-
   test('a work item bound there between its turns: Reset and Delete add its line, read as the question opens; Kill and Restart ask as KubeCoder\'s do, and Stop asks nothing', async ({
     people,
     projects,
@@ -171,7 +154,7 @@ test.describe("Pilot's warnings in the popup's questions", () => {
     chatScreen,
     page,
   }) => {
-    const { project, work, envId } = await startWork({ people, projects }, 'running');
+    const { project, work, envId } = await startWork({ people, projects });
     await chatScreen.open();
     await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
@@ -206,46 +189,5 @@ test.describe("Pilot's warnings in the popup's questions", () => {
     await pressButton(popup, envId, 'kill');
     await expectAsked(page, 'kill', name, [TEXTS.kill]);
     expect(sent).toEqual([`POST /api/environments/${envId}/stop`]);
-  });
-
-  test("the store: Stop, Kill, Restart, Reset and Delete ask with the store's line before KubeCoder's text", async ({
-    people,
-    controller,
-    chats,
-    chatScreen,
-    page,
-  }) => {
-    await people.signIn();
-    const store = chats.store;
-    await chatScreen.open();
-    await chatScreen.list.envs.click();
-    const popup = chatScreen.popup;
-    const name = await shown(popup, store, false);
-    const sent = writes(page, store);
-
-    try {
-      await expect.poll(() => popup.verbs(store)).toEqual(['stop']);
-      await pressButton(popup, store, 'stop');
-      await expectAsked(page, 'stop', name, [STORE_LINE]);
-      await pressMenu(popup, store, 'restart');
-      await expectAsked(page, 'restart', name, [STORE_LINE, TEXTS.restart]);
-      await pressMenu(popup, store, 'delete');
-      await expectAsked(page, 'delete', name, [STORE_LINE, TEXTS.delete]);
-
-      await controller.setStatus(store, 'starting');
-      await expect.poll(() => popup.verbs(store)).toEqual(['kill']);
-      await pressButton(popup, store, 'kill');
-      await expectAsked(page, 'kill', name, [STORE_LINE, TEXTS.kill]);
-
-      // Stopped cleanly, it stands on the hidden list.
-      await controller.setStatus(store, 'stopped');
-      await shown(popup, store, true);
-      await expect.poll(() => popup.verbs(store)).toEqual(['start']);
-      await pressMenu(popup, store, 'reset');
-      await expectAsked(page, 'reset', name, [STORE_LINE, TEXTS.reset]);
-      expect(sent).toEqual([]);
-    } finally {
-      await controller.setStatus(store, 'running');
-    }
   });
 });
