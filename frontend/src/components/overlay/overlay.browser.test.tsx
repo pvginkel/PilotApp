@@ -1,0 +1,195 @@
+/**
+ * What a document's frame keeps of its scroll (F28.1, F98.4): off a phone each tab of a project's line
+ * (use-doc-tabs.ts) stands where it was read while another shows, one closed and opened again at its
+ * top, and one read to its end shows its end where its body reaches less far by then, and stays there
+ * as its text grows; on a phone a view stands so once the view over it is taken off. The timeline
+ * under the tabs, and a tab whose read is gone from the page meanwhile, are tests/projects/doc-tabs.spec.ts's.
+ */
+
+import { useState, type ReactNode } from 'react';
+import { useLocation } from '@tanstack/react-router';
+import { describe, expect, test } from 'vitest';
+import { page } from 'vitest/browser';
+import { Overlay } from '@/components/overlay/overlay';
+import { DocTabContext, useDocTabs } from '@/hooks/use-doc-tabs';
+import { PhoneViewContext } from '@/hooks/use-phone-tab';
+import { ShownProjectContext } from '@/hooks/use-project-address';
+import type { DocTab } from '@/lib/browser-state';
+import { scrolled } from '@/testing/boxes';
+import { mount } from '@/testing/mount';
+import { AT_PROJECT } from '@/testing/on-timeline';
+
+const tab = (id: string): DocTab => ({ key: `document ${id}`, kind: 'document', id, path: `documents/${id}` });
+const LONG = tab('the-long-trip');
+const OTHER = tab('the-other-trip');
+
+const paragraphs = (count: number, of: string) =>
+  Array.from({ length: count }, (_, index) => (
+    <p key={index} className="mb-3">
+      Paragraph {index + 1} of {of}.
+    </p>
+  ));
+
+const Titled = ({ of, children }: { of: string; children: ReactNode }) => (
+  <Overlay showing={of} titles={<h2 data-testid="title">{of}</h2>} foot={null} onClose={() => undefined}>
+    {children}
+  </Overlay>
+);
+
+/** A project's tab line, a button to show each tab and one to close it, over the tab the address shows, `count` paragraphs long. */
+function Tabs({ count }: { count: number }) {
+  const { pathname } = useLocation();
+  const shown = [LONG, OTHER].find((each) => pathname === `${AT_PROJECT}/${each.path}`) ?? null;
+  const line = useDocTabs(shown);
+  return (
+    <div className="flex h-window flex-col">
+      <button type="button" onClick={() => line.show(null)}>
+        Timeline
+      </button>
+      {[LONG, OTHER].map((each) => (
+        <span key={each.key}>
+          <button type="button" onClick={() => line.show(each)}>
+            Show {each.id}
+          </button>
+          <button type="button" onClick={() => line.close(each.key)}>
+            Close {each.id}
+          </button>
+        </span>
+      ))}
+      <div className="stage">
+        {shown !== null && (
+          <DocTabContext key={shown.key} value={line.shown(shown.key)}>
+            <Titled of={shown.id!}>{paragraphs(count, shown.id!)}</Titled>
+          </DocTabContext>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const project = (id: string, count = 40) => (
+  <ShownProjectContext value={{ id, address: 'camping' }}>
+    <Tabs count={count} />
+  </ShownProjectContext>
+);
+
+/** Scrolled to `at`, a whole pixel of which the browser may round off. */
+const stands = (top: number, at: number) => expect(Math.abs(top - at)).toBeLessThanOrEqual(1);
+
+async function drawn(ui: ReactNode) {
+  const screen = await mount(ui, { at: AT_PROJECT });
+  const [body, title] = [screen.getByTestId('overlay.body'), screen.getByTestId('title')];
+  return {
+    screen,
+    top: () => scrolled(body).top,
+    end: () => scrolled(body).furthest,
+    press: (name: string) => screen.getByRole('button', { name }).click(),
+    titled: (words: string) => expect.element(title).toHaveTextContent(words),
+    /** Reads the body to `at`, which the frame hears as it scrolls. */
+    read: async (at: number) => {
+      const heard = new Promise((done) => body.element().addEventListener('scroll', done, { once: true }));
+      body.element().scrollTo({ top: at });
+      await heard;
+      stands(scrolled(body).top, at);
+    },
+  };
+}
+
+describe('A document’s tab', () => {
+  test('keeps its scroll while another shows; one closed and opened again starts at its top', async () => {
+    await page.viewport(1280, 520);
+    const { top, press, titled, read } = await drawn(project('00000000-0000-4000-8000-0000000000d1'));
+    await press('Show the-long-trip');
+    await titled('the-long-trip');
+    expect(top()).toBe(0);
+    await read(300);
+    await press('Show the-other-trip');
+    await titled('the-other-trip');
+    expect(top()).toBe(0);
+    await read(120);
+
+    await press('Show the-long-trip');
+    await titled('the-long-trip');
+    stands(top(), 300);
+    await press('Show the-other-trip');
+    await titled('the-other-trip');
+    stands(top(), 120);
+
+    await press('Close the-long-trip');
+    await press('Show the-long-trip');
+    await titled('the-long-trip');
+    expect(top()).toBe(0);
+  });
+
+  test('read to its end, shown again where its body reaches less far, shows its end, and stays there as its text grows', async () => {
+    await page.viewport(1280, 520);
+    const id = '00000000-0000-4000-8000-0000000000d2';
+    const { screen, top, end, press, titled, read } = await drawn(project(id));
+    await press('Show the-long-trip');
+    await titled('the-long-trip');
+    const was = end();
+    expect(was).toBeGreaterThan(0);
+    await read(was);
+
+    await press('Timeline');
+    await page.viewport(1280, 720);
+    await press('Show the-long-trip');
+    await titled('the-long-trip');
+    expect(end()).toBeLessThan(was);
+    stands(top(), end());
+
+    const shown = top();
+    await screen.rerender(project(id, 60));
+    await expect.element(screen.getByText('Paragraph 60 of the-long-trip.')).toBeInTheDocument();
+    expect(end()).toBeGreaterThan(shown);
+    expect(top()).toBe(shown);
+  });
+});
+
+test('A phone’s view shows its end, the view over it taken off, where it reads shorter by then than where it was read', async () => {
+  await page.viewport(390, 844);
+  const scrolls = new Map<string, number>();
+  /** The handbook's view, `count` paragraphs long, a link at its end, and over it the attachment's it opens, whose arrow back takes it off. */
+  function Views({ count }: { count: number }) {
+    const [over, setOver] = useState(false);
+    const shown = over ? 'Camp map' : 'How we travel';
+    return (
+      <div className="flex h-window flex-col">
+        <div className="project">
+          <PhoneViewContext
+            key={shown}
+            value={{ back: () => setOver(false), under: null, scroll: scrolls.get(shown) ?? 0, keep: (to) => void scrolls.set(shown, to) }}
+          >
+            <Overlay showing={shown} titles={<h2 data-testid="title">{shown}</h2>} foot={null} onClose={() => setOver(false)}>
+              {over ? (
+                <p>The camp is by the lake.</p>
+              ) : (
+                <>
+                  {paragraphs(count, 'the handbook')}
+                  <button type="button" onClick={() => setOver(true)}>
+                    The map
+                  </button>
+                </>
+              )}
+            </Overlay>
+          </PhoneViewContext>
+        </div>
+      </div>
+    );
+  }
+  const { screen, top, end, press, titled, read } = await drawn(<Views count={60} />);
+  await titled('How we travel');
+  const was = end();
+  await read(was);
+
+  await press('The map');
+  await titled('Camp map');
+  expect(top()).toBe(0);
+  await screen.rerender(<Views count={30} />);
+  await press('Back');
+  await titled('How we travel');
+  await expect.element(screen.getByText('Paragraph 31 of the handbook.')).not.toBeInTheDocument();
+  expect(end()).toBeGreaterThan(0);
+  expect(end()).toBeLessThan(was);
+  stands(top(), end());
+});
