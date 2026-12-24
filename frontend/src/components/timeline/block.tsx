@@ -248,7 +248,7 @@ interface BlockPanelProps {
   over?: ReactNode;
 }
 
-function BlockPanel({ field, block, solo, mayTake, answering, choosing, starts, settled, disabled, thing, asked, flash, held, note, offerAt, over }: BlockPanelProps) {
+export function BlockPanel({ field, block, solo, mayTake, answering, choosing, starts, settled, disabled, thing, asked, flash, held, note, offerAt, over }: BlockPanelProps) {
   const [opened, setOpened] = useState(false);
   // Its note's latest take's ask for the focus, on the field it filled.
   const [focusing, setFocusing] = useState<FocusAsk | null>(null);

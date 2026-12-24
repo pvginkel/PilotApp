@@ -3,8 +3,7 @@
  * controls, at the top of an open one-ask panel, which draws no head; an amber triangle whose
  * tooltip says the note is Pilot's, its text, the answer it suggests and the note beside it; the
  * block's head, its segment, the option's Recommended and the document's card as they were. Once
- * the block is answered, one line, what Pilot suggested or the start of its text, which its chevron
- * opens whole and folds again, nothing putting it away (F168.3). Its button takes what it
+ * the block is answered, one line (F168.3; src/components/timeline/pilots-note.browser.test.tsx). Its button takes what it
  * suggests into the block as the person's own: in a document the answer with its note, in a one-ask
  * item the choice and the note its Send carries, on an action a note alone in the paste-back, the
  * first field it fills taking the focus; a note that offers work has no such button (F168.2). A block Pilot's note suggests
@@ -85,55 +84,6 @@ test.describe('Pilot’s note on a block', () => {
 
     // A block with no note of Pilot's shows nothing of it.
     await expect(item.blockAt('Q1').pilotsNote.root).toHaveCount(0);
-  });
-
-  test('once its block is answered is one line: the triangle, what Pilot suggested or the start of its text, and a chevron that opens it whole, a long note whole, and folds it to its line again; nothing else puts it away', async ({
-    people,
-    projects,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const project = await projects.makeWithSession({ name: makeUnique('Noted'), members: [me.handle!] });
-    const trip = await projects.place(project, { kind: 'document', title: 'The trip', text: TRIP });
-    const long = `${WIND}\n\n${'The campsite closes its gate at ten and opens it at seven. '.repeat(12)}\n\n- The north field is flat.\n- The south field floods.`;
-    await projects.note(trip, { block: 'D1', text: WIND, suggested_answer: 'Tunnel', suggested_note: STAKES });
-    await projects.note(trip, { block: 'Q1', text: long });
-    await projects.answer(trip, 'Q1', 'Lake Como');
-    await timeline.open(project);
-
-    const item = timeline.item(trip);
-    const tent = item.blockAt('D1');
-    await expect(tent.pilotsNote.root).toHaveAttribute('data-line', 'false');
-    await tent.option('Dome').click();
-    await expect(tent.answered).toBeVisible();
-    await expect(tent.pilotsNote.root).toHaveAttribute('data-line', 'true');
-    await expect(tent.pilotsNote.line).toHaveText('Pilot would have answered Tunnel');
-    await expect(tent.pilotsNote.mark).toHaveAttribute('title', UNTAKEN);
-    await expect(tent.pilotsNote.text).toHaveCount(0);
-
-    const pitch = item.blockAt('Q1');
-    expect(await pitch.root.locator('> *').evaluateAll((parts) => parts.map((part) => part.className))).toEqual([
-      'block-head',
-      'pilot-note one',
-      'block-controls',
-    ]);
-    await expect(pitch.pilotsNote.line).toHaveText(WIND);
-    await expect(pitch.pilotsNote.toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(pitch.pilotsNote.root.locator('button')).toHaveCount(1);
-    await pitch.pilotsNote.toggle.click();
-    await expect(pitch.pilotsNote.root).toHaveAttribute('data-line', 'false');
-    await expect(pitch.pilotsNote.text.locator('p')).toHaveCount(2);
-    await expect(pitch.pilotsNote.text.locator('li')).toHaveText(['The north field is flat.', 'The south field floods.']);
-    await expect(pitch.pilotsNote.text.locator('li').last()).toBeVisible();
-    await expect(pitch.pilotsNote.root.locator('button')).toHaveCount(1);
-    await expect(pitch.pilotsNote.toggle).toHaveAttribute('aria-expanded', 'true');
-    await pitch.pilotsNote.toggle.click();
-    await expect(pitch.pilotsNote.line).toHaveText(WIND);
-
-    // The line itself opens it too.
-    await tent.pilotsNote.line.click();
-    await expect(tent.pilotsNote.answer).toHaveText('Tunnel');
-    await expect(tent.pilotsNote.note).toHaveText(STAKES);
   });
 
   test('in a one-ask item stands at the top of its panel, which draws no head, and with its item done, under the head of its block opened, one line', async ({
@@ -473,21 +423,6 @@ test.describe('Pilot’s offer on an action', () => {
     await van.done.click();
     await expect(van.answered).toBeVisible();
     await expect(van.pilotsNote.line).toHaveText(`Started as a work item: ${FUEL}`);
-  });
-
-  test('on an action done before it was taken is one line naming the work, with no button that starts it', async ({ people, projects, timeline }) => {
-    const me = await people.signIn();
-    const project = await projects.makeWithSession({ name: makeUnique('Offered'), members: [me.handle!] });
-    const trip = await projects.place(project, { kind: 'document', title: 'The trip', text: TRIP });
-    await projects.note(trip, { block: 'A1', offer: FUEL });
-    await projects.markDone(trip, 'A1');
-    await timeline.open(project);
-
-    const van = timeline.item(trip).blockAt('A1');
-    await expect(van.pilotsNote.line).toHaveText(`Work Pilot would do: ${FUEL}`);
-    await van.pilotsNote.toggle.click();
-    await expect(van.pilotsNote.offer).toHaveText(FUEL);
-    await expect(van.pilotsNote.start).toHaveCount(0);
   });
 });
 

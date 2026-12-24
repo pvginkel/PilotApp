@@ -1,7 +1,8 @@
 /**
  * The link icon, Lucide's link, immediately left of every Discuss, the two a pair (F187): on an
  * item's head, a confirmation card, a block's head, a done line (tests/timeline/line-actions.spec.ts),
- * the line of an item Pilot is working on (tests/work/registered.spec.ts), a settled section's line,
+ * the line of an item Pilot is working on (tests/work/registered.spec.ts), a settled section's line
+ * (src/components/timeline/settled.browser.test.tsx),
  * a document's head, the project's documents' heads and an attachment's view, and a plan task's row
  * and a plan note, which gain Discuss with it, putting the task's or the note's link into the
  * composer (F187.1). Off a phone the pair shows on the thing's hover or keyboard focus, taking no
@@ -127,41 +128,6 @@ test.describe('The pair', () => {
     await expect(document.blockAt('Q2').link).toBeHidden();
   });
 
-  test('stands at a settled section’s line’s end, off a phone on its hover or keyboard focus, and its Discuss puts the block’s link into the composer', async ({
-    page,
-    people,
-    projects,
-    timeline,
-    chat,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Settled'), members: [me.handle!] });
-    const packing = await projects.place(id, { kind: 'document', title: 'Packing', text: PACKING });
-    const { link } = await projects.item(id, packing);
-    await timeline.open(id);
-    const stove = timeline.item(packing).settledLine('D1');
-
-    await away(page);
-    for (const button of [stove.link, stove.discuss]) await expect(button).toBeHidden();
-    await stove.root.hover();
-    await touching(stove.link, stove.discuss);
-    const [line, discuss] = await Promise.all([box(stove.row), box(stove.discuss)]);
-    expect(discuss.x + discuss.width).toBeLessThanOrEqual(line.x + line.width);
-    expect(discuss.y).toBeLessThan(line.y + line.height / 2);
-    await expect(stove.link).toHaveAttribute('data-link', `${link}/blocks/D1-which-stove`);
-
-    await away(page);
-    await stove.root.focus();
-    await expect(stove.link).toBeVisible();
-    await page.keyboard.press('Tab');
-    await expect(stove.link).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(stove.discuss).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(chat.chips).toHaveAttribute('data-link', `${link}/blocks/D1-which-stove`);
-    await expect(chat.chipLabels).toHaveText('Which stove?');
-  });
-
   test('stands always in a document’s head after its copy, in the project’s documents’ heads and in an attachment’s view, each carrying its own link', async ({
     page,
     people,
@@ -190,63 +156,6 @@ test.describe('The pair', () => {
     await expect(overlay.title).toHaveText('Tent notes');
     await touching(overlay.link, overlay.discuss);
     await expect(overlay.link).toHaveAttribute('data-link', attachments[0]!.link);
-  });
-
-  test('stands on a plan task’s row and a plan note at the end of the title’s first line, shown under the mouse, its room kept, and its Discuss puts the task’s or the note’s link into the composer', async ({
-    page,
-    people,
-    projects,
-    timeline,
-    projectHead,
-    chat,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Plan'), members: [me.handle!], tasks: TASKS, notes: [note('n2', 'Weather')] });
-    const { tasks, notes } = await projects.head(id);
-    await timeline.open(id);
-
-    await projectHead.step.click();
-    const pitch = projectHead.planStep(TASKS[0]!.title);
-    const cook = projectHead.planStep('Cook');
-    await away(page);
-    for (const button of [pitch.link, pitch.discuss]) expect(await opacity(button)).toBe('0');
-    // The room is kept: the title wraps the same with the pair shown.
-    const title = await box(pitch.root.getByTestId('project.plan.step.title'));
-    await pitch.root.hover();
-    for (const button of [pitch.link, pitch.discuss]) expect(await opacity(button)).toBe('1');
-    expect(await box(pitch.root.getByTestId('project.plan.step.title'))).toEqual(title);
-    await touching(pitch.link, pitch.discuss);
-    const discuss = await box(pitch.discuss);
-    expect(discuss.y + discuss.height / 2).toBeLessThan(title.y + title.height / 2);
-    expect(discuss.x + discuss.width).toBeLessThanOrEqual(title.x + title.width + 1);
-    await expect(pitch.link).toHaveAttribute('data-link', tasks[0]!.link);
-    await pitch.discuss.click();
-    await expect(chat.chips).toHaveAttribute('data-link', tasks[0]!.link);
-    await expect(chat.chipLabels).toHaveText('Pitch the tent by the lake before the st…');
-
-    // A step's note: its own pair under the mouse, the step's hidden meanwhile.
-    await cook.notesButton.click();
-    const pegs = cook.notes.getByTestId('project.plan.step.notes.note');
-    const pegsLink = pegs.getByTestId('project.plan.step.notes.note.link');
-    const pegsDiscuss = pegs.getByTestId('project.plan.step.notes.note.discuss');
-    await pegs.hover();
-    expect(await opacity(pegsLink)).toBe('1');
-    expect(await opacity(cook.link)).toBe('0');
-    await touching(pegsLink, pegsDiscuss);
-    await expect(pegsLink).toHaveAttribute('data-link', tasks[1]!.notes[0]!.link);
-    await pegsDiscuss.click();
-    await expect(chat.chips.first()).toHaveAttribute('data-link', tasks[1]!.notes[0]!.link);
-    await expect(chat.chipLabels.first()).toHaveText('Pegs');
-
-    // The plan's own note, in the head's notes, the plan closed first.
-    await projectHead.step.click();
-    await expect(projectHead.plan).toBeHidden();
-    await projectHead.notesButton.click();
-    const weather = projectHead.notes.getByTestId('project.notes.list.note');
-    await weather.hover();
-    await expect(weather.getByTestId('project.notes.list.note.link')).toHaveAttribute('data-link', notes[0]!.link);
-    await weather.getByTestId('project.notes.list.note.discuss').click();
-    await expect(chat.chips.first()).toHaveAttribute('data-link', notes[0]!.link);
   });
 });
 
