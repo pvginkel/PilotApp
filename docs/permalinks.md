@@ -243,10 +243,14 @@ briefs' line in `tests/services/brief/`; a push's names in
 The browser suites are `frontend/tests/projects/landing.spec.ts` (every way in, the plan's landings,
 what is gone, a press again), `tests/work/clarification.spec.ts` (the box's address in the bar),
 `tests/timeline/references.spec.ts` (the reference, its look, its wrap, its popover and its Esc, a
-phone's tap), `tests/timeline/link-pair.spec.ts` and `copy.spec.ts` (the pair and the copies),
-`tests/shell/motion.spec.ts` (the jump's flash) and `tests/chat/discuss.spec.ts` (the chips). Each
-Playwright backend's `BASEURL` is its frontend's origin, so that the links a spec reads are on the
-page's stage. `projects.linkAt(address)` (`tests/support/projects.ts`) reads the full link of what
+phone's tap), `tests/timeline/link-pair.spec.ts` (the pair, and a block's link copied),
+`copy.spec.ts` (a document's copy) and `tests/chat/discuss.spec.ts` (the chips). The unit suite holds
+which words of a link stand for its thing's name (`frontend/src/lib/permalinks.test.ts`), the link
+icon's copies and its check (`src/components/shared/link-button.browser.test.tsx`) and the jump's
+flash (`src/components/timeline/item.browser.test.tsx`).
+
+Each Playwright backend's `BASEURL` is its frontend's origin, so that the links a spec reads are on
+the page's stage. `projects.linkAt(address)` (`tests/support/projects.ts`) reads the full link of what
 an address names, as a spec pins the bar. The `linkReads` fixture holds every read of links on the
 worker's backend, through `PUT /api/testing/permalink-reads`, until `linkReads.hold(false)` or the
 spec's end, for a spec that sees the page before a read answers; `projects.savePlan` saves

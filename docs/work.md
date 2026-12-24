@@ -636,15 +636,22 @@ The status, its event and the routes are pinned in `backend/tests/services/test_
 `test_work_item_use.py` and `test_job_use.py`, and
 `backend/tests/api/sessions/` and `testing_record/`. The browser suites are
 `frontend/tests/work/`: `harness.spec.ts`, `timeline.spec.ts`, `stop-resume.spec.ts`,
-`progress.spec.ts`, the progress button and its popover, a step's why among them,
-`full-debrief.spec.ts`, the full debrief, `session-log/`, `switch-warning.spec.ts`, `usage-halts.spec.ts`, `hard-stop.spec.ts` and
-`nudge.spec.ts`, the usage limits ([`usage.md`](usage.md)), and `registered.spec.ts`, the round trip of a
-registered document ([`round-trip.md`](round-trip.md)), with `clarification.spec.ts`, the
-clarification run and its reply, `claimed.spec.ts`, a claimed action, and `estimate.spec.ts`, the
-badge of the time it still takes, on the work item and the head, its figures, its alert and its
-read each minute. The estimate's rules and its figures are pinned in
-`backend/tests/services/step_estimate/`, a step's timing in `pilot_work_service/`, the status's `estimate` in `timeline/test_timeline_status.py`
-and the minute's read in `project/test_project_service_head.py` and `backend/tests/api/projects/`, on
+`progress.spec.ts`, the progress button and its open popover as the list moves,
+`full-debrief.spec.ts`, the full debrief, `session-log/`, `switch-warning.spec.ts`,
+`usage-halts.spec.ts`, `hard-stop.spec.ts` and `nudge.spec.ts`, the usage limits
+([`usage.md`](usage.md)), and `registered.spec.ts`, the round trip of a registered document
+([`round-trip.md`](round-trip.md)), with `clarification.spec.ts`, the clarification run and its
+reply, `claimed.spec.ts`, a claimed action, and `estimate.spec.ts`, the badge of the time it still
+takes, its place on the work item and in the head and its read each minute. What is drawn of a work
+item's data is the unit suite's: how its line and its log's tail read in each state
+(`frontend/src/lib/utils/status-labels.test.ts`), the line itself
+(`src/components/timeline/work-line.browser.test.tsx`), the popover of its steps, a step's why among
+them (`src/components/shared/steps-button.browser.test.tsx`), the estimate's figures and its alert
+(`eta-badge.browser.test.tsx` beside it), and, beside the chat's view code, what the records make of
+a turn (`src/lib/chat/`) and its reply as drawn (`src/components/chat/`). The estimate's rules and
+its figures are pinned in `backend/tests/services/step_estimate/`, a step's timing in
+`pilot_work_service/`, the status's `estimate` in `timeline/test_timeline_status.py` and the
+minute's read in `project/test_project_service_head.py` and `backend/tests/api/projects/`, on
 `backend/tests/support/estimates.py`'s `ESTIMATES`, `timed` and `listed`. A spec that needs an
 estimate publishes a kind's steps pending, then running, then done: a step first published running
 on a work item's first list leaves a timing whose listing is unknown, which counts in nothing.
@@ -652,17 +659,22 @@ Pilot's jobs are pinned in
 `backend/tests/services/job/` (their placement, the queue, the triggers, the
 withdrawal and Retry), `test_start_gate.py`, `brief/` and
 `backend/tests/models/work/test_work.py` (`retried_by`), and where each shows in `TestJobsOn`
-(`backend/tests/services/working_on/test_working_on_cancel.py`); the setup's line, its queue's and Retry's, and the
-pause at Create, in `frontend/tests/projects/create-project.spec.ts`; a job on the item it follows
-from, its forms, its Retry, an open card's head, the phone's row and a wait menu's, and the job in an
-opened document's head and a run's log's, in `frontend/tests/timeline/jobs.spec.ts`; and a withdrawn
-job, shown nowhere, in `frontend/tests/timeline/undo.spec.ts`. The session log's popover is pinned in
-`session-log/`, and what the log shows a turn was sent there too. The debrief's read and its
-sections are pinned in `TestDebrief` (`timeline/test_timeline_service_debrief.py`) and `TestGetItemDebrief`
-(`backend/tests/api/items/test_items_answers.py`), its brief in `brief/`; the Debrief on the line
-in `timeline.spec.ts`, `frontend/tests/timeline/line-actions.spec.ts` (it never moves as the actions
-show) and `phone-items.spec.ts`, and the debrief in the log's popover in `session-log/scroll-and-popover.spec.ts`. The
-debrief's notice, its placing and what it carries, its Read and Undo, is pinned in
+(`backend/tests/services/working_on/test_working_on_cancel.py`); the setup's line, its Retry and the
+pause at Create, in `frontend/tests/projects/create-project.spec.ts`; a job on the line of the item
+it follows from, its forms, its Retry, and the job in an opened document's head and a run's log's, on
+a phone too, in `frontend/tests/timeline/jobs.spec.ts`; a job in an open item's head, on a phone's
+row and in a wait's menu, in `item-head.browser.test.tsx` and `item.browser.test.tsx`
+(`frontend/src/components/timeline/`), and one held behind another in `job.browser.test.tsx` there;
+and a job the pause holds, on its line until the Undo that withdraws it and nowhere after, in
+`frontend/tests/timeline/undo.spec.ts`. The session log's popover is pinned in `session-log/`, and
+what the log shows a turn was sent there too. The debrief's read and its sections are pinned in
+`TestDebrief` (`timeline/test_timeline_service_debrief.py`) and `TestGetItemDebrief`
+(`backend/tests/api/items/test_items_answers.py`), its brief in `brief/`; the Debrief on the line in
+`timeline.spec.ts`, `frontend/tests/timeline/line-actions.spec.ts` (on a screen with no hover) and
+`phone-items.spec.ts`, and that it never moves as the actions show in
+`frontend/src/components/timeline/item.browser.test.tsx`; the debrief in the log's popover in
+`session-log/scroll-and-popover.spec.ts`. The debrief's notice, its placing and what it carries, its
+Read and Undo, is pinned in
 `TestRecordServiceDebriefNotice` and `TestRecordServiceDebriefNoticeRead`
 (`backend/tests/engine/record/`), Pilot's lines in `TestRecordServiceWriteNotable` there, the
 work items it carries and their stages' times in `TestOfNotice` and `TestStageTimes`
@@ -672,13 +684,15 @@ and each end of the pass that places it in `TestDebriefNoticeAtThePassEnd`,
 (`relay/test_relay_service_pass_end.py`), `TestPassEndsOffItsTurnsEnd`, `TestQuotaWallsPass` and the take-over's
 test (`session_start/`), `test_clarification_service.py` and
 `store_updater/`; the pass's brief, the full debrief and the journal, in
-`brief/`. Its box, the stages' times, Pilot's lines and Details, its links, its
-Read, Undo and line, its fold and Discuss, the badge and the status leaving it out, and its phone
+`brief/`. That it comes in live as the pass ends, its links, its Read, Undo and line, and its phone
 views are in `frontend/tests/timeline/debrief-notice.spec.ts`, whose specs run the pass after each
-work item to its end in the store (`chats.passing`), or hold it open (`chats.pass(project)`),
-since the notice waits on it. A spec that reads the badge or the project's status runs Pilot's job
-after each worker's turn in the store too, since that job left alone fails to start and waits on a
-person.
+work item to its end in the store (`chats.passing`), or hold it open (`chats.pass(project)`), since
+the notice waits on it; its box, the stages' times, Pilot's lines and Details in
+`frontend/src/components/timeline/debrief-notice.browser.test.tsx`, its fold and Discuss in
+`item-head.browser.test.tsx` beside it, and that the badge and the project's status leave it out in
+`timeline/test_timeline_status_badges.py`. A spec that reads the badge or the project's status runs
+Pilot's job after each worker's turn in the store too, since that job left alone fails to start and
+waits on a person.
 
 Each Playwright backend's controller is the fake it serves itself
 ([`controller.md`](controller.md)), which the `controller` fixture
