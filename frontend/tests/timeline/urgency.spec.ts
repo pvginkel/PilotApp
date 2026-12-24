@@ -2,7 +2,8 @@
  * Urgent items (F10.1, F10.2): tinted where they were placed, the first open one that is not
  * Pilot's with a banner pinned to the top, "+<n>" on it for the others, whose Show scrolls to that
  * item and flashes it; and the "N open above" chip (F11), counting the items that can be acted on
- * (src/hooks/use-timeline.test.ts) scrolled out above and scrolling to the nearest.
+ * (src/hooks/use-timeline.test.ts) scrolled out above and scrolling to the nearest, in a glide where
+ * motion is not reduced.
  */
 
 import type { Locator } from '@playwright/test';
@@ -257,7 +258,16 @@ test.describe('“N open above”', () => {
     // The jump lands at the item's top, its scroll margin clear of the chip (F11).
     await expect.poll(() => timeline.topOf(timeline.item(second).root)).toBe(ITEM_MARGIN);
     await expect(timeline.openAbove).toHaveText('1 open above');
-    await timeline.openAbove.click();
+    // Under no preference it glides there (src/lib/motion.ts): in the press's own task, where a jump
+    // is there at once, the timeline has not moved yet.
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const moved = await timeline.openAbove.evaluate((button: HTMLElement) => {
+      const feed = button.closest('.feed')!;
+      const before = feed.scrollTop;
+      button.click();
+      return feed.scrollTop - before;
+    });
+    expect(moved).toBe(0);
     await expect(timeline.item(first).root).toBeInViewport();
     await expect(timeline.openAbove).toHaveCount(0);
   });
