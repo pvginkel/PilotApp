@@ -8,7 +8,7 @@
  */
 
 import { useState } from 'react';
-import { expect, onTestFinished, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { userEvent, type Locator } from 'vitest/browser';
 import { UsageAhead } from '@/components/shell/usage-ahead';
 import { usePress } from '@/hooks/use-press';
@@ -82,8 +82,6 @@ test('is disabled as its press waits, the spinner in the check’s place, anothe
     writes.push(held());
     return writes.at(-1)!.promise;
   });
-  // A press left waiting would hold the app's one press over the tests after it.
-  onTestFinished(() => writes.forEach((each) => each.resolve()));
   const { screen, extension, runOut } = await drawn({ halt: FIRST, first: 'allowance', write });
   await expectGiven(extension, true);
   await expectGiven(runOut, false);
