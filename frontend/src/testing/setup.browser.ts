@@ -85,9 +85,12 @@ window.addEventListener('unhandledrejection', ({ reason }) => {
 // An image that did not load, whose event goes no further than its element.
 document.addEventListener('error', ({ target }) => target instanceof HTMLImageElement && asks(target.src, asks), { capture: true });
 
-/** Fails on what was told, each its own error in Vitest's report, once the page has had a turn to tell of the last. */
+/**
+ * Fails on what was told, each its own error in Vitest's report. It waits two turns first: the page
+ * tells of a refusal in a turn of its own, after the one that ends the test.
+ */
 async function failOnFaults(): Promise<void> {
-  await new Promise((done) => later(done));
+  await new Promise((done) => later(() => later(done)));
   const found = faults.splice(0);
   if (found.length > 0) throw new AggregateError(found);
 }
