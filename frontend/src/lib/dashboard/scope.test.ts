@@ -8,12 +8,15 @@
  * up puts back the By and the presentation the next level was drilled from; a drill and a step let
  * go of the sort and the drawer's row. A level is named by a lookup in the view's time and the
  * levels down to it, a chip's value in the view's time alone. In the path a level says only what no
- * level before it said; a chip's values are cut past three, before "n more".
+ * level before it said; a chip's values are cut past three, before "n more". A quick filter's name is
+ * filled with its chip's words, cut to the 60 characters the server takes.
  */
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import type { Catalogue } from '@/lib/dashboard/queries';
-import { chipText, chipWords, drilled, drills, pathWords, upTo, valuesNamed } from '@/lib/dashboard/scope';
+import { chipText, chipWords, drilled, drills, pathWords, QUICK_FILTER_NAME_LENGTH, quickFilterName, upTo, valuesNamed } from '@/lib/dashboard/scope';
 import { readState, writeState, type Chip } from '@/lib/dashboard/state';
 import { dimension } from '@/testing/dashboard';
 
@@ -118,5 +121,25 @@ describe('The scope’s words', () => {
     expect(many).toEqual({ on: 'Source', not: 'is not', what: ': A, B', more: '2 more', all: 'Source is not: A, B, C, D' });
     expect(chipText(many)).toBe('Source is not: A, B, 2 more');
     expect(chipWords(pin(['a']), label, words).all).toBeNull();
+  });
+});
+
+describe('A quick filter’s name', () => {
+  test('is its chip’s words whole up to the 60 characters a name takes, and past them cut to them with …', () => {
+    const sixty = 'Pilot session: #2 Tidy the ride notes, #2 Sort the spices, a';
+    expect(quickFilterName(sixty)).toBe(sixty);
+    const cut = quickFilterName('Pilot session: #2 Tidy the ride notes, #2 Sort the spices again');
+    expect(cut).toBe('Pilot session: #2 Tidy the ride notes, #2 Sort the spices a…');
+    expect(cut).toHaveLength(60);
+    // The space before the cut goes with it.
+    expect(quickFilterName('Pilot session: #2 Tidy the ride notes, #2 Sort the spices, Project chat')).toBe('Pilot session: #2 Tidy the ride notes, #2 Sort the spices,…');
+  });
+
+  test('is at most as long as the server takes one', () => {
+    const { components } = JSON.parse(readFileSync(join(import.meta.dirname, '../../../openapi-cache/openapi.json'), 'utf8')) as {
+      components: { schemas: Record<string, { properties: { label: { maxLength: number } } }> };
+    };
+    const [added] = Object.entries(components.schemas).flatMap(([name, schema]) => (name.startsWith('AddQuickFilterSchema') ? [schema] : []));
+    expect(QUICK_FILTER_NAME_LENGTH).toBe(added.properties.label.maxLength);
   });
 });
