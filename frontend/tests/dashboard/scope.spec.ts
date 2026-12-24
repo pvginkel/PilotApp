@@ -2,11 +2,11 @@
  * The view's scope above its card (F162.3, F162.4): a row of the view drills into its value, the
  * drill path one segmented bar, All first, then a segment per level, its kind small and muted before
  * its value's words; a parent's press goes back to it with its By, All's clears the drill, each a
- * new entry (F160.4); a tab is named by its drill's last level (F161.2). An attribute's row keeps its
- * value in a chip; a Call's row drills into nothing. A level and a chip opened cold are named by a
- * lookup. A chip: its sign, a funnel where it filters and a diamond where it marks, which a press
- * flips; its words, its values cut before "n more" and every value in its tooltip, which open its
- * pane; its ×; at most 300 px wide; of a negated chip only "is not" marked out. The filter picker
+ * new entry (F160.4); a tab is named by its drill's last level (F161.2). What a row of each By drills
+ * into is src/lib/dashboard/scope.test.ts's. A level and a chip opened cold are named by a lookup. A
+ * chip: its sign, a funnel where it filters and a diamond where it marks, which a press flips; its
+ * words, its values cut before "n more" and every value in its tooltip, which open its pane; its ×;
+ * at most 300 px wide; of a negated chip only "is not" marked out. The filter picker
  * lists the parts and the attributes, no time; a dimension's pane its values in scope, searched,
  * Is or Is not. The figures are the tally's, on two projects of the spec's own.
  */
@@ -111,25 +111,6 @@ test.describe('The drill path', () => {
     await expect(dashboard.labels).toHaveText(['Turn 1 · brief', 'Turn 2 · continuation']);
     await expect(dashboard.pathValues).toHaveText([recipes, '#2 Sort the spices']);
     await expect(dashboard.tab).toHaveText('#2 Sort the spices');
-  });
-
-  test('an attribute’s row keeps its value in a chip, the By back to the parts; a Call’s row drills into nothing', async ({ page, people, projects, collection, shell, dashboard }) => {
-    const { recipeBox, recipes, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=source&m=cost.sum&${chip}`)}`);
-    await expect(dashboard.row("Pilot's chats")).toHaveCount(1);
-
-    await dashboard.row("Pilot's chats").click();
-
-    await expect(dashboard.labels).toHaveText([recipes]);
-    await expect(dashboard.allValues).toHaveText(['$0.25']);
-    expect(stateOf(page)).toContain('by=project&');
-    expect(stateOf(page)).toContain('&c=source:chat&');
-    await expect(dashboard.chips.last()).toContainText("Source: Pilot's chats");
-    await expect(dashboard.pathSegments).toHaveText(['All']);
-
-    await dashboard.go(dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`));
-    await expect(dashboard.labels.first()).toHaveText('Call 1');
-    await expect(dashboard.rows.first()).not.toHaveAttribute('role', 'button');
   });
 });
 

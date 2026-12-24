@@ -24,8 +24,8 @@ export const dashboardAddress = (state: string, tab = 't1') => `#dash/${tab}/${s
  * the dialog the × asks, and the ratio's form, its name, its sides, each its figure, aggregate,
  * items and filters, its format and Save (F163.6); what the By refuses (F163.5); the
  * legend, the headings' row, the All row and a row per
- * value of the By, each its label, its time where it has one, and a figure per measure; the medians,
- * each with its hover's words, and the cut past 40 rows; the table, its headings, its All row and its rows, each its label, its
+ * value of the By, each its label, its time where it has one, and a figure per measure; the medians
+ * and the cut past 40 rows; the table, its headings, its All row and its rows, each its label, its
  * time and its cells.
  */
 export class DashboardPage {
@@ -148,7 +148,6 @@ export class DashboardPage {
   readonly labels: Locator;
   readonly times: Locator;
   readonly medians: Locator;
-  readonly medianTitles: Locator;
   readonly empty: Locator;
   readonly cut: Locator;
 
@@ -272,7 +271,6 @@ export class DashboardPage {
     this.labels = page.getByTestId('dashboard.row.label');
     this.times = page.getByTestId('dashboard.row.at');
     this.medians = page.getByTestId('dashboard.median');
-    this.medianTitles = page.locator('g:has(> [data-testid="dashboard.median"]) > title');
     this.empty = page.getByTestId('dashboard.empty');
     this.cut = page.getByTestId('dashboard.cut');
   }

@@ -1,10 +1,14 @@
 /**
  * What the dashboard reads as the API gives it, invented: a catalogue, and a dimension of one with a
- * test's own fields over it; and an answer of the rows route, from its measures and its rows.
+ * test's own fields over it; an answer of the rows route, from its measures and its rows; and the
+ * headings over one, which do nothing.
  */
 
+import { vi } from 'vitest';
+import type { Heads } from '@/hooks/use-measure-heads';
 import type { Catalogue } from '@/lib/dashboard/queries';
 import type { Rows } from '@/lib/dashboard/rows-layout';
+import { readState } from '@/lib/dashboard/state';
 
 type Dimension = NonNullable<Catalogue['dimensions']>[number];
 type Figure = NonNullable<Catalogue['figures']>[number];
@@ -91,6 +95,28 @@ export function answerOf(measures: Answered[], rows: Row[], over: Partial<Rows> 
     total_rows: rows.length,
     window: null,
     zone: 'Europe/Amsterdam',
+    ...over,
+  };
+}
+
+/** The headings over `rows`, each its measure's label, what they do as calls a test reads. */
+export function headsOf(rows: Rows, over: Partial<Heads> = {}): Heads {
+  const names = rows.measures.map(({ label }) => label);
+  return {
+    state: readState(rows.address),
+    rows,
+    names,
+    titles: names,
+    open: null,
+    toggle: vi.fn(),
+    close: vi.fn(),
+    dragged: null,
+    layer: { current: null },
+    sort: vi.fn(),
+    remove: vi.fn(),
+    press: vi.fn(),
+    change: vi.fn(),
+    filter: vi.fn(),
     ...over,
   };
 }

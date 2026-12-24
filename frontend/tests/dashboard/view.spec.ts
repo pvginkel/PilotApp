@@ -1,12 +1,11 @@
 /**
  * One view drawn (F163.3, F160.11): a dashboard address names a view, which the dashboard draws in
  * its card as Rows, a row per value of the By under the All row, each measure's figure in its
- * format, the color's split and its legend, the peers' median; a view that names a presentation
- * drawn elsewhere opens on its rows; the view's tab at the global toolbar's left, with no Refresh
- * (F160.7). A row of a Pilot session, a Pilot turn, a conversation or a Call reads its name, its
- * time on a second line in the engine's zone, not the browser's; a label is cut to its room; past
- * 40 rows Show all draws the rest. The card keeps its scroll through Projects and back (F160.2).
- * The figures are the tally's (`TALLY`), on two projects of the spec's own.
+ * format, the color's split and its legend; a view that names a presentation drawn elsewhere opens on
+ * its rows; the view's tab at the global toolbar's left, with no Refresh (F160.7). A label is cut to
+ * its room; past 40 rows Show all draws the rest. The card keeps its scroll through Projects and back
+ * (F160.2). The figures are the tally's (`TALLY`), on two projects of the spec's own; what a row's
+ * figure, its time and the peers' median read is src/lib/dashboard/rows-layout.test.ts's.
  */
 
 import { test, expect } from '../support/fixtures';
@@ -18,25 +17,11 @@ import type { Collection } from '../support/collection';
 import type { People } from '../support/people';
 import { setDesktopViewport } from '../support/screen';
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-/** An instant's day and time of day in Europe/Amsterdam, the engine's zone by default: "7 Nov 09:52". */
-function amsterdam(at: string): string {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Amsterdam', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
-      .formatToParts(new Date(at))
-      .map((part) => [part.type, part.value]),
-  );
-  const year = Number(parts.year) === new Date().getFullYear() ? '' : ` ${parts.year}`;
-  return `${Number(parts.day)} ${MONTHS[Number(parts.month) - 1]}${year} ${parts.hour}:${parts.minute}`;
-}
-
-/** The tally loaded on two projects of the person's, finished where asked: their ids, and the chip that keeps them. */
-async function tally(people: People, projects: Projects, collection: Collection, finished = false) {
+/** The tally loaded on two projects of the person's: their ids, and the chip that keeps them. */
+async function tally(people: People, projects: Projects, collection: Collection) {
   const me = await people.signIn();
-  const state = finished ? 'finished' : 'open';
-  const recipeBox = await projects.make({ name: makeUnique('Recipes'), state, members: [me.handle!] });
-  const bikeLog = await projects.make({ name: makeUnique('Bikes'), state, members: [me.handle!] });
+  const recipeBox = await projects.make({ name: makeUnique('Recipes'), members: [me.handle!] });
+  const bikeLog = await projects.make({ name: makeUnique('Bikes'), members: [me.handle!] });
   await collection.loadScenario('tally', { 'recipe-box': recipeBox, 'bike-log': bikeLog });
   return { recipeBox, bikeLog, chip: `c=project:${[recipeBox, bikeLog].sort().join(',')}` };
 }
@@ -67,59 +52,6 @@ test.describe('A view', () => {
 
     await expect(dashboard.tab).toHaveText('Project');
     await expect(dashboard.toolbar.getByRole('button', { name: /refresh/i })).toHaveCount(0);
-  });
-
-  test('draws each measure’s median of the ended peers in the measure’s format, its hover saying what the peers are', async ({ people, projects, collection, shell, dashboard }) => {
-    const { recipeBox, chip } = await tally(people, projects, collection, true);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&m=calls.count&m=turns.count&${chip}`)}`);
-
-    await expect(dashboard.medians).toHaveText(['median $1.14', 'median 8', 'median 2.5']);
-    await expect(dashboard.medianTitles).toHaveText(Array(3).fill("the peers' median, over 2 ended projects"));
-  });
-
-  test('of one measure gives each row its share of All, and Relative reads each figure as a multiple of the peers’ median, asking nothing', async ({
-    page,
-    people,
-    projects,
-    collection,
-    shell,
-    dashboard,
-  }) => {
-    const { recipeBox, chip } = await tally(people, projects, collection);
-    // The tally's three Pilot sessions have ended, so each is a peer of the others.
-    const state = `t=all&by=psession&m=cost.sum&${chip}&col=none`;
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(state)}`);
-    await expect(dashboard.values(dashboard.rows.first())).toHaveText(['$1.18 · 52%']);
-    await expect(dashboard.values(dashboard.rows.last())).toHaveText(['$0.25 · 11%']);
-    await expect(dashboard.medians).toHaveText(['median $0.86']);
-    const rowsReads = dashboard.rowsReads();
-
-    await dashboard.go(dashboardAddress(`${state}&rel=1`));
-
-    await expect(dashboard.values(dashboard.rows.first())).toHaveText(['1.4×']);
-    await expect(dashboard.all).toContainText('All · 3 (absolute)');
-    await expect(dashboard.allValues).toHaveText(['$2.29']);
-    await expect(dashboard.medians).toHaveText(['1× = $0.86']);
-    await page.evaluate(() => undefined);
-    expect(rowsReads()).toEqual([]);
-  });
-
-  test('by Pilot turn, conversation and Call reads each row’s name and time', async ({ people, projects, collection, shell, dashboard }) => {
-    const { recipeBox, chip } = await tally(people, projects, collection);
-
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=pturn&m=cost.sum&${chip}`)}`);
-    await expect(dashboard.labels).toHaveText(['Turn 1 · brief', 'Turn 1 · brief', 'Turn 2 · continuation', 'Turn 1 · person', 'Turn 2 · person']);
-    await expect(dashboard.times).toHaveCount(5);
-
-    await dashboard.go(dashboardAddress(`t=all&by=conversation&m=cost.sum&${chip}`));
-    await expect(dashboard.labels).toHaveText(['Main thread', 'Main thread', 'Main thread', 'Explore · Find where the jars are counted']);
-    await expect(dashboard.times).toHaveCount(4);
-
-    await dashboard.go(dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`));
-    await expect(dashboard.rows).toHaveCount(TALLY.calls);
-    await expect(dashboard.labels.first()).toHaveText('Call 1');
-    await expect(dashboard.values(dashboard.rows.first())).toHaveText(['$1.05 · 46%']);
-    await expect(dashboard.times).toHaveCount(TALLY.calls);
   });
 
   test('split by its color draws each bar in the color’s values, which the legend names with their amounts and shares', async ({ people, projects, collection, shell, dashboard }) => {
@@ -215,30 +147,5 @@ test.describe('A view', () => {
 
     expect(await dashboard.scrollTop()).toBe(left);
     expect(reads()).toEqual([]);
-  });
-});
-
-test.describe('A view read in a browser in another zone', () => {
-  test.use({ timezoneId: 'Pacific/Auckland' });
-
-  test('by Pilot session reads each its name, the work item’s or the job’s number and title or the chat’s kind, its start under it in the engine’s zone', async ({
-    page,
-    backendUrl,
-    people,
-    projects,
-    collection,
-    shell,
-    dashboard,
-  }) => {
-    const { recipeBox, chip } = await tally(people, projects, collection);
-    const state = `t=all&by=psession&m=cost.sum&m=calls.count&${chip}`;
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(state)}`);
-
-    await expect(dashboard.labels).toHaveText(['#2 Tidy the ride notes', '#2 Sort the spices', 'Project chat']);
-    const answer = (await (await page.request.get(`${backendUrl}/api/dashboard/rows`, { params: { state } })).json()) as { zone: string; rows: { at: string }[] };
-    expect(answer.zone).toBe('Europe/Amsterdam');
-    await expect(dashboard.times).toHaveText(answer.rows.map((row) => amsterdam(row.at)));
-    expect(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)).toBe('Pacific/Auckland');
-    await expect(dashboard.tab).toHaveText('Pilot session');
   });
 });
