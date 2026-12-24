@@ -1,7 +1,7 @@
 /**
  * A work item's session log (F69): at its own address, off a phone a popover over the tab showing,
- * in one place and of one size, closed by its cross, Esc, a press outside it or its own button,
- * with no Discuss (F69.1). A done work item's Debrief opens its debrief where the log opens, off a
+ * in one place and of one size, closed by its cross, Esc, a press outside it or its own button
+ * (src/components/shared/pop-sheet.browser.test.tsx), with no Discuss (F69.1). A done work item's Debrief opens its debrief where the log opens, off a
  * phone in the popover's place and of its frame, the log's own head carrying no Debrief there
  * (F26.9). How it sticks to its end is src/hooks/use-sticky-bottom.browser.test.tsx's.
  */
@@ -113,6 +113,14 @@ test.describe('Off a phone, the session log’s popover', () => {
     await timeline.item(second).work.sessionLog.click();
     await expect(sessionLog.item).toHaveText('Surveying the scripts');
     expect(await sessionLog.overlay.boundingBox()).toEqual(box);
+
+    // Another item's button shows that item's in its place, and its own closes it.
+    await timeline.item(first).work.sessionLog.click();
+    await expect(page).toHaveURL(sessionLogAddress(project, first));
+    await expect(sessionLog.item).toHaveText(TITLE);
+    await timeline.item(first).work.sessionLog.click();
+    await expect(sessionLog.overlay).toHaveCount(0);
+    await expect(page).toHaveURL(projectAddress(project));
   });
 
   test('gives way to a done work item’s debrief at its Debrief, in its place and of its frame, with no entry in the history, its own head carrying no Debrief; the Debrief again closes it, the item’s Open shows the log in its place again, and Esc gives the focus back to the Debrief', async ({
@@ -172,96 +180,6 @@ test.describe('Off a phone, the session log’s popover', () => {
     await expect(debrief.overlay).toHaveCount(0);
     await expect(page).toHaveURL(projectAddress(project));
     expect(await page.evaluate(() => history.length)).toBe(entries);
-  });
-
-  test('closes on a press outside it, the press doing what it does, and on its own button; another item’s button shows that item’s log in its place; Esc gives the focus back to the button that opened it', async ({
-    page,
-    people,
-    projects,
-    timeline,
-    panel,
-    sessionLog,
-  }) => {
-    const me = await people.signIn();
-    const project = await projects.makeWithSession({ name: makeUnique('Popover'), members: [me.handle!] });
-    // Enough above the items that the timeline, opened at its end, has them under the popover's foot.
-    for (let index = 0; index < 10; index += 1) {
-      await projects.place(project, { kind: 'notice', title: `Notice ${index + 1}`, text: 'A notice that takes\n\na few lines.\n' });
-    }
-    const first = await projects.startWork(project, { title: TITLE, brief: 'Survey the stylesheets.', cwd: '/work/Example' });
-    const second = await projects.startWork(project, { title: 'Surveying the scripts', brief: 'Survey the scripts.', cwd: '/work/Example' });
-    await timeline.open(project);
-    const [one, two] = [timeline.item(first).work.sessionLog, timeline.item(second).work.sessionLog];
-
-    await one.click();
-    await expect(sessionLog.item).toHaveText(TITLE);
-    await two.click();
-    await expect(page).toHaveURL(sessionLogAddress(project, second));
-    await expect(sessionLog.item).toHaveText('Surveying the scripts');
-    await two.click();
-    await expect(sessionLog.overlay).toHaveCount(0);
-    await expect(page).toHaveURL(projectAddress(project));
-
-    await one.click();
-    await expect(sessionLog.overlay).toBeVisible();
-    await panel.documentsTab.click();
-    await expect(sessionLog.overlay).toHaveCount(0);
-    await expect(page).toHaveURL(projectAddress(project));
-    await expect(panel.documentsTab).toHaveAttribute('aria-selected', 'true');
-    await expect(panel.documentsTab).toBeFocused();
-
-    await one.click();
-    await expect(sessionLog.overlay).toBeFocused();
-    await page.keyboard.press('Escape');
-    await expect(sessionLog.overlay).toHaveCount(0);
-    await expect(one).toBeFocused();
-  });
-
-  test('leaves the timeline where it was scrolled under it, closed by its cross, Esc or a press outside it, and a press on a card’s Open there opens the card', async ({
-    page,
-    people,
-    projects,
-    timeline,
-    sessionLog,
-  }) => {
-    const me = await people.signIn();
-    const project = await projects.makeWithSession({ name: makeUnique('Scrolled'), members: [me.handle!] });
-    const cards: string[] = [];
-    for (const title of ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot']) cards.push(await projects.place(project, { kind: 'document', title, text: card(title) }));
-    const work = await projects.startWork(project, { title: TITLE, brief: 'Survey the stylesheets.', cwd: '/work/Example' });
-    await timeline.open(project);
-    const opener = timeline.item(work).work.sessionLog;
-    // The timeline scrolled to its top under the popover, its opener off the stage.
-    const toTop = () => timeline.root.evaluate((feed) => (feed.scrollTop = 0));
-    const top = () => timeline.root.evaluate((feed) => feed.scrollTop);
-
-    await opener.click();
-    await toTop();
-    await sessionLog.close.click();
-    await expect(sessionLog.overlay).toHaveCount(0);
-    await expect(opener).toBeFocused();
-    expect(await top()).toBe(0);
-
-    await opener.click();
-    await toTop();
-    await page.keyboard.press('Escape');
-    await expect(sessionLog.overlay).toHaveCount(0);
-    await expect(opener).toBeFocused();
-    expect(await top()).toBe(0);
-
-    await opener.click();
-    await toTop();
-    const pop = (await sessionLog.overlay.boundingBox())!;
-    const stage = (await timeline.root.locator('xpath=..').boundingBox())!;
-    let below: string | null = null;
-    for (const id of cards) {
-      const box = (await timeline.item(id).card.open.boundingBox())!;
-      if (box.y > pop.y + pop.height && box.y + box.height < stage.y + stage.height) below = id;
-    }
-    expect(below).not.toBeNull();
-    await timeline.item(below!).card.open.click();
-    await expect(sessionLog.overlay).toHaveCount(0);
-    await expect(page).toHaveURL(await projects.linkAt(documentAddress(project, below!)));
   });
 
   test('lies over the tab showing, which keeps its place in the line, in the same place as over the timeline; closing it shows the tab again at its address; another project closes it, and the row brings back the tab under it', async ({
