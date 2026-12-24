@@ -9,6 +9,8 @@
 import { afterAll, afterEach, beforeEach } from 'vitest';
 import { commands, locators, page, utils, type Locator } from 'vitest/browser';
 import { cleanup, configure } from 'vitest-browser-react/pure';
+// Before any module of the app's, which reads the storage as it loads.
+import '@/testing/empty-storage';
 import '@/index.css';
 import { startTheme } from '@/lib/theme';
 import { startSize } from '@/lib/zoom';
@@ -16,6 +18,7 @@ import type { Media } from '@/testing/commands';
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
+    allowClipboard: (allowed: boolean) => Promise<void>;
     emulateMedia: (media: Media) => Promise<void>;
     freshPage: () => Promise<void>;
   }
