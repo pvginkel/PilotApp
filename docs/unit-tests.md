@@ -14,13 +14,24 @@ Its settings are `frontend/vitest.config.ts`, and what its tests share stands in
 | File | Holds |
 |---|---|
 | `mount.tsx` | `mount()`, which draws a component as the app does, and `newToasts()` |
-| `setup.browser.ts` | the page a browser test starts on, and what fails one |
+| `setup.browser.ts` | the page a browser test starts on, what is put back before each, and what fails one; its own are `tester.html`, that page, and `empty-storage.ts`, which empties the browser's storage before a module of the app's reads it |
 | `held.ts` | `held()`, a promise the test settles |
-| `clock.ts` | `advance()`, which moves the fake clock on |
-| `commands.ts` | what a test asks of Playwright's page, the media among it |
-| `touch.ts` | a finger's tap on the page |
-| `colours.ts` | an element's colours as the browser computes them, and the contrast between them |
-| `timeline.ts`, and a file for each other area | that area's data, invented, by builders, and what its components stand in |
+| `clock.ts` | `stopClock()`, `advance()` and `setDate()`, the one way a test stops the time |
+| `own.ts` | `own()`, a key or an id of the test's own |
+| `clipboard.ts` | `copies()`, what the page copies from there on |
+| `commands.ts` | what a test asks of Playwright's page: `emulateMedia()`, and `refuseClipboard()`, for a copy the browser refuses |
+| `touch.ts` | `tap()`, a finger's on the page |
+| `size.ts` | `pickSize()`, the UI's size as the person picks it |
+| `shell-keys.tsx` | `ShellKeys`, which draws nothing and has the shell's keys, for a component Esc closes |
+| `boxes.ts` | where elements stand and how far a box is scrolled: `boxOf()`, `underMiddle()`, `scrolled()`; and `textsOf()` |
+| `colours.ts` | an element's colours as the browser computes them, and a colour of the stylesheet's in the same words: `coloursOf()`, `computedColour()`, `cssColour()` |
+| `prose.ts` | a size of the type scale, and a heading's own size and room: `scaleOf()`, `headingOf()` |
+| `lines.ts` | `iconOf()`, a step line's icon against its words |
+| `on-timeline.tsx` | `OnTimeline`, a project's timeline around the items drawn, its people and the address a press leads to |
+| `panel.tsx` | `Panel`, a block's open panel in its item |
+| `chat.tsx` | `Transcript`, a chat's column pinned to its end, and `Box`, its composer |
+| `dash.tsx` | `Dash`, the dashboard's main area and card around a part of its view |
+| `timeline.ts`, `plan.ts`, `chat-lines.ts`, `dashboard.ts`, `fleet.ts` | an area's data, invented, by builders: the timeline's items, a plan's steps and notes, a chat's records, the dashboard's answers, the fleet's environments |
 | `listed-tests.ts` | the names a gate lists and runs again ([`slice-test-plan.md`](slice-test-plan.md#the-tests-that-went-red-run-again-alone)) |
 
 `capabilities.browser.test.tsx` there is the suite's own proof: what a browser test can lean on,
@@ -33,9 +44,10 @@ each on a piece of the app, and what fails one.
 | `unit` | `src/**/*.test.ts` | Node | logic, called with its arguments |
 | `browser` | `src/**/*.browser.test.tsx` | headless Chromium, the build Playwright's suite runs on | a component, drawn with its props, or a hook in one |
 
-**The file's name alone decides its project.** A `*.test.tsx` without the `.browser` is in neither:
-no run executes it, and neither the run nor lint says so. The first run of a new file is therefore
-read for its count of tests.
+**The file's name alone decides its project**, and no name leaves a file out: one with `.browser`
+before its `.test` runs in the browser, a `.ts` too, and every other `.test` or `.spec` under `src/`
+runs in Node. A component's test whose name lacks the `.browser` therefore fails as it loads, on
+`vitest/browser can be imported only inside the Browser Mode`.
 
 **A test file stands beside the module it tests** and takes its name, `src/lib/links.test.ts` beside
 `links.ts`. It never stands under `src/routes/`, where the route generator takes every file for a
@@ -73,6 +85,29 @@ person sees it.
 (`getByRole`, `getByTestId`), with `css(selector)` beside them for what has no role, text or test
 id. An assertion on one, `await expect.element(…)`, is tried again until it holds, for 5 s. A longer
 wait is given to it, `expect.element(x, { timeout })`, since the matcher takes none.
+
+**A text is compared whole or searched, by two matchers.** `toHaveTextContent('…')` holds for the
+whole text alone, and never for a regular expression. `toMatchTextContent()` takes a part of the text
+or a regular expression.
+
+**A second `mount()` in a test draws beside the first**, and both stay on the page. The test unmounts
+the first, or draws the second in its place with `screen.rerender()`.
+
+## What is there at once, and what comes
+
+What React draws stands on the page once `mount()`, `screen.rerender()`, `advance()` or a press has
+answered. What a frame, a transition, a size's observer or a scroll's event brings comes later, and
+later still on a loaded node, so that a value read straight after the act is the one before it:
+
+- **A value that comes is polled**, `await expect.poll(() => boxOf(row).top).toBe(0)`, and what else
+  the test reads of that moment is read after it.
+- **After a `scrollTo()` the test waits for the `scroll` event**, before it reads what follows the
+  scroll and before it draws the page anew.
+- **What must not be there yet is read at once**, by a locator's `query()` and a plain `expect()`,
+  and over a [stopped clock](#the-clock) where a timer brings it: a polled assertion that something
+  is absent holds at its first look, and says nothing of the next moment.
+- **What stands for a moment only**, a copy's check or the scrollbar after a scroll, is looked at
+  over a stopped clock too, since that moment may be over before the press has answered.
 
 ## What no test gets
 
@@ -133,34 +168,61 @@ test('a save on its way disables its button', async () => {
 `write.reject(new Error('…'))` in place of the resolve gives the refused look. Nothing is slowed,
 and nothing waits on real time.
 
+**A write still held at the test's end is let go there.** The app has one press that writes at a time
+(`src/hooks/use-press.ts`), for the whole page, and a write left waiting would hold the presses of
+the tests after it. A promise a test makes in another way it settles itself, in `onTestFinished()`.
+
+**A copy is read from its write**: `const copied = copies()` before the press, `await copied.text()`
+or `await copied.html()` after it. The clipboard itself, `navigator.clipboard.readText()`, is one for
+all the files of a run, and holds what the last of them copied.
+
 ## The clock
 
-`vi.useFakeTimers()` stops the clock, or the parts of it that `toFake` names, and
-`await advance(ms)` moves it and draws what that changed.
-After a bare `vi.advanceTimersByTime()` React has not drawn yet, and an assertion that something is
-not there yet passes though it is wrong. An `afterEach` puts the real clock back with
-`vi.useRealTimers()`, so that a test that fails leaves no stopped clock to the next.
+`stopClock()` stops the app's timers and its date, at the time it is given or at this moment, until
+the test's end, and `await advance(ms)` moves them on and draws what that changed. `setDate()` sets
+the date while no timer runs, as a phone's suspend does. Nothing else moves the clock: what the test
+itself waits for, a press, a polled assertion, a frame, goes by the real time beside it. A threshold
+is held from both sides:
 
-**Vitest moves a stopped clock on, too**, 50 ms at a time: all the while a locator's act, a click or
-a hover, waits for the browser, which comes to some hundreds of milliseconds, and at each look of a
-polled assertion that does not hold yet. Where the time is the test's subject, then, what happens
-between two calls of `advance()` is read at once, by a locator's `query()` or `element()` and a
-plain `expect()`, and a press is the element's own `click()` or a key, which move nothing.
+```tsx
+test('a press’s spinner shows at 333 ms, not before', async () => {
+  stopClock();
+  const screen = await mount(<BusyIcon busy>idle</BusyIcon>);
+  await advance(332);
+  expect(screen.css('.spinner').query()).toBeNull();
+  await advance(1);
+  await expect.element(screen.css('.spinner')).toBeVisible();
+});
+```
+
+Such a test is [proven](#proving-a-test) with the source's delay doubled and with it halved, and goes
+red at both.
+
+**`vi.useFakeTimers()` is not used, and lint refuses it.** Vitest moves a clock of its own on by
+itself, and has no setting against it: by 50 ms for every 50 that a click or a hover waits for the
+browser, and by 50 at each look of a polled assertion that does not hold yet, so that a test passes a
+threshold by looking at it. `stopClock()` stops one Vitest does not know, by `@sinonjs/fake-timers`,
+the library Vitest's own is made of. The frames, `performance.now()` and the CSS transitions run on
+under it.
 
 ## The window, the theme and the media
 
 Every browser test starts on a window of 1280 by 720, in the light theme, its motion reduced as a
-spec's is, with nothing in the browser's storage and the mouse off the page. A test sets what it
-needs, and nothing has to be put back:
+spec's is, with nothing in the browser's storage, the focus in the page and the mouse off it. A test
+sets what it needs, and nothing has to be put back. What it set is the page's once the call is
+awaited, and a component drawn after it stands in it:
 
 - **`page.viewport(390, 844)`** makes the page a phone's. The window is the screen as well, so the
   phone's layout and its size, 107 %, come with it, and a window under 600 px high reads as a
   phone's too. A figure read from a box is then the page's length times 32/30, as in a spec
   ([`ui.md`](ui.md#testing-it)).
-- **`commands.emulateMedia({ colorScheme: 'dark' })`** sets the scheme the page reads. The theme
-  follows a moment later, so a test waits for it before it reads a colour:
-  `await expect.poll(() => document.documentElement.dataset.theme).toBe('dark')`.
+- **`commands.emulateMedia({ colorScheme: 'dark' })`** sets the scheme the page reads, and the theme
+  with it.
+- **`pickSize(4)`** is a size the person picked, from 0, 97 %, to 4, 110 %.
 - **`commands.emulateMedia({ reducedMotion: 'no-preference' })`** lets a transition run.
+
+One thing is not put back: what a test sets over the browser's own protocol, `cdp()`, lasts for the
+other files on its worker too, and the test undoes it, in `onTestFinished()`.
 
 Several styles are compared as `getComputedStyle()` gives them. `toHaveStyle()` on more than one can
 answer a plain mismatch with "could not be parsed by the browser", which sends the reader after a
@@ -168,10 +230,16 @@ typo that is not there.
 
 ## What lasts from one test to the next
 
-- **A component stays drawn** after its test until the next one starts, when the setup takes it away
-  and then clears the storage.
-- **A module's own state lasts for the whole file**: an unsent text, a held press, what it read from
-  the browser's storage as it loaded. Each test uses ids and keys of its own.
+- **The setup puts back what it can**, in one place, `startOver()`. Before each test it takes away
+  what the last one drew, which stood until then, and restores the spies, what the app remembers of
+  the browser, its storage, the clipboard's permission, the window, the media, the mouse, the focus
+  and the selection. A stopped clock is started, and a held write let go, as its test ends.
+- **Any other state of a module lasts for the whole file**: a choice not sent, a tab's scroll, what
+  the module read as it loaded. Each test sets what it rests on at its own start, under keys and ids
+  of its own, which `own('kept/D1')` gives: the same all through a run of the test, and another in
+  the next. A gate that runs a red test again repeats it on the same page
+  ([`slice-test-plan.md`](slice-test-plan.md#the-tests-that-went-red-run-again-alone)), and one that
+  met its own leavings there would be red at each repeat.
 - **React gives each warning once a page**, and a file is a page. Of a file's tests that draw the
   same fault the first alone fails, so the file is run again once that one is mended.
 
@@ -194,7 +262,7 @@ Some things have no counterpart here, and a test of them is a spec:
 kc project test --project frontend-unit                                            # whole, as a gate runs it
 cexec modern-app sh -c 'cd frontend && pnpm test:unit --project unit'              # one project: unit, or browser
 cexec modern-app sh -c 'cd frontend && pnpm test:unit src/lib/links.test.ts'       # one file
-cexec modern-app sh -c 'cd frontend && pnpm test:unit src/testing/capabilities.browser.test.tsx -t "The clock > stands still"'   # one test
+cexec modern-app sh -c 'cd frontend && pnpm test:unit src/testing/capabilities.browser.test.tsx -t "The pointer > a link underlines"'   # one test
 ```
 
 `-t` takes a pattern over a test's describes and its title, joined by ` > `. The `test` verb first
@@ -208,8 +276,42 @@ phase changed, since a selection would save seconds alone
 stage `Test frontend`, before Playwright, its report `frontend-unit.xml`
 ([`ui.md`](ui.md#testing-it)).
 
+**The browser has five minutes to start**, `START` in the config, where Vitest gives it one. On a
+first run, as each of CI's is, the packages are bundled while the pages open, and on a loaded node
+that one minute has been outlasted. A run past it ends red with no test run, on `Failed to connect to
+the browser session`.
+
 **No test is retried**, so one that fails at all is red. `test.fails` is not used: the summary then
 counts an `expected fail`, a line the run loop's driver does not read as a count.
+
+## Proving a test
+
+A test is seen red before it is trusted: with what it holds broken in the source, it fails, and for
+the reason it names. In a checkout that other sessions work in, that is done in a copy, which no
+one else's run reads:
+
+```bash
+app=/work/PilotApp lab=/work/scratch/unit-lab
+mkdir -p $lab/backend/tests/fixtures && git init -q $lab && git -C $lab commit -q --allow-empty -m lab
+rsync -a --exclude /node_modules --exclude /test-results $app/frontend $lab/
+rsync -a $app/backend/openapi-cache $app/backend/dashboard-states $lab/backend/
+rsync -a $app/backend/tests/fixtures/raw $lab/backend/tests/fixtures/
+ln -s $app/frontend/node_modules $lab/frontend/node_modules
+cat > $lab/frontend/lab.config.ts <<'END'
+import { mergeConfig } from 'vitest/config';
+import base from './vitest.config';
+
+export default mergeConfig(base, { cacheDir: '.lab-cache', server: { fs: { strict: false } } });
+END
+cexec modern-app sh -c "cd $lab/frontend && pnpm vitest run --config lab.config.ts src/hooks/use-held.browser.test.tsx"
+```
+
+Its packages are the checkout's, linked, so it bundles them into a cache of its own and serves files
+from outside its folder. Some tests read the backend's files beside the frontend's, and the Vite
+config asks git for a commit.
+
+The copy is also where a test is tried on a slow page, by a line at the end of its setup's
+`beforeEach`: `await cdp().send('Emulation.setCPUThrottlingRate', { rate: 8 })`.
 
 ## Reading a failure
 
@@ -218,7 +320,9 @@ steps so far with their times too, and the page as the test failed, its roles an
 and then its HTML. What it leaves on disk is under `frontend/test-results/unit/`, which git ignores:
 
 - **A screenshot**, in `attachments/failure-screenshots/<file>/`, its path in the output. A test the
-  setup failed after its last line, on a `console.error` for one, has none.
+  setup failed after its last line, on a `console.error` for one, has none. The file has the test's
+  full name, its describes and its title, which together stay under some 200 characters: over about
+  230 the failure has a second error, `ENAMETOOLONG`, for the picture that could not be written.
 - **Playwright's trace**, in `traces/`, where the run was given `--browser.trace=retain-on-failure`.
   Playwright's own command reads it, with no window:
 
