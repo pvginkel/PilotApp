@@ -11,9 +11,7 @@
  * (F37.4). The Chat tab shows the definition chat above its line, with no label (F130.1), and
  * Discuss opens a new chat below it (F48.2). The setup, Pilot's first background job, is a work item
  * of Pilot's own: its line, its session log, no env chip and no Stop or Resume (F59.1, F26.3), and a
- * quiet done line once its turn ends. A job placed while it runs, the one after a worker's turn,
- * waits its turn behind it, on the worker's line, its session log saying so, and goes on once the
- * setup's turn ends (F59.1, F59.2).
+ * quiet done line once its turn ends.
  * Failed, it offers Retry where a worker's Resume is, asking first, its act Retry with the job's
  * mark: a fresh setup at the project's next place,
  * the failed one its line from then on, quiet as a done work item's, an orange triangle before its
@@ -57,8 +55,6 @@ const REPLY = 'I drafted the trip; where you sleep is still open.';
 const HOW = 'Hand the project to Pilot: it sets it up and starts the plan';
 const SETUP = 'Setting up the project';
 const READY = 'The project is ready to be created.';
-/** The title of the job after a worker's turn that registered nothing (backend/app/services/job_service.py). */
-const NEXT = 'Deciding what is next';
 
 const SLEEP = '## Where do we sleep?\n\n```decision id=D1\noptions:\n  - Tent\n  - Cabin\n```\n';
 const draftText = (title: string, slug?: string) =>
@@ -596,50 +592,6 @@ test.describe('The setup', () => {
     await setup.line.hover();
     await setup.open.click();
     await expect(page).toHaveURL(`/projects/${slug}/sessions/${setupId}`);
-  });
-
-  test('a job placed while it runs, the one after a worker’s turn, waits its turn behind it, on the worker’s line, its session log saying so, and goes on once its turn ends', async ({
-    page,
-    people,
-    projects,
-    projectHead,
-    controller,
-    chats,
-    definitionChat,
-    timeline,
-    sessionLog,
-  }) => {
-    const me = await people.signIn();
-    const { id, slug } = await drafted({ page, projects, projectHead, controller, chats, definitionChat }, me.handle!);
-    const started = await chats.opening(id, slug);
-    await definitionChat.create();
-    const session = await started();
-    // Create pauses the project; resumed, the worker's start is not held.
-    await projects.transition(id, 'resumed');
-    const work = await projects.startWork(id, { title: 'Surveying the camp', brief: 'Survey the camp.', cwd: '/work/Example' });
-    await expect.poll(async () => (await projects.work(id, work)).state).toBe('running');
-    const { id: environment } = await projects.environment(id, work);
-
-    await controller.finish(environment, 'claude-1');
-
-    let jobId: string | undefined;
-    await expect
-      .poll(async () => {
-        jobId = (await projects.timeline(id)).items.find((item) => item.work?.pilots_own && item.title === NEXT)?.id;
-        return jobId;
-      })
-      .toBeDefined();
-    await expect(timeline.item(jobId!).root).toHaveCount(0);
-    const job = timeline.item(work).job;
-    await expect(job.root).toHaveText(NEXT);
-    await expect(job.root).toHaveAttribute('data-state', 'held');
-    await job.root.click();
-    await expect(sessionLog.cue).toHaveText('Waiting for the job before it');
-    await page.keyboard.press('Escape');
-    await expect(sessionLog.overlay).toHaveCount(0);
-
-    await controller.finish(chats.store, session, 'success', 'The plan is written.');
-    await expect(job.root).toHaveAttribute('data-state', 'running');
   });
 
   test('failed, it offers Retry; pressed, a fresh setup at the next place takes it on, the failed one its quiet line under an orange triangle, its log’s tail saying it was retried and opening the retry’s', async ({

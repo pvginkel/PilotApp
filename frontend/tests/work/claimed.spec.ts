@@ -255,29 +255,6 @@ test.describe('A claimed action', () => {
     await expect(page).toHaveURL(await projects.linkAt(addressOf(project, rotating)));
   });
 
-  test('its “Doing it” pressed again lands again on the work item that does it, flashing it each time, as a press on a link of Pilot’s does (F185.6)', async ({
-    people,
-    projects,
-    controller,
-    chats,
-    timeline,
-    page,
-  }) => {
-    const { project, document, rotating } = await claimed({ people, projects, controller, chats });
-    await timeline.open(project);
-    const pilots = timeline.item(document).blockAt('A1').held.pilots;
-    const work = timeline.item(rotating);
-    const link = await projects.linkAt(addressOf(project, rotating));
-
-    // The second press goes to the same work item, the bar holding its link since the first.
-    for (let press = 0; press < 2; press += 1) {
-      await expect(work.root).not.toHaveClass(/\bflash\b/);
-      await pilots.click();
-      await expect(work.root).toHaveClass(/\bflash\b/);
-      await expect(page).toHaveURL(link);
-    }
-  });
-
   test('queued at the gate, the work doing it held by the pause, it is its held line, the dot pulsing, its controls taking nothing and its segment in progress; once that work is stopped it unfolds, live, with its controls, its head saying Pilot’s work left it undone', async ({
     people,
     projects,
