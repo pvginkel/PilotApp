@@ -2,8 +2,8 @@
  * A done line's actions under the mouse (F13.8): what the line says shows always, its actions — Open,
  * Undo, the link icon and Discuss, side by side with no gap (F187.2) — only while the mouse is on
  * the line or the focus in it, taking no room until then
- * and adding no height, and always on a screen with no hover wider than a phone, a done work item's
- * Debrief after them; its title opens the document behind the line in its tab. A work item's line,
+ * and adding no height; its title opens the document behind the line in its tab. That they show always
+ * on a screen with no hover is src/components/timeline/item.touch.test.tsx's. A work item's line,
  * its Debrief, which never moves as they show (F26.6, D158), and what its title opens are
  * src/components/timeline/item.browser.test.tsx's, and the focus back on its Open once the session log closes
  * src/components/shared/pop-sheet.browser.test.tsx's.
@@ -84,39 +84,6 @@ test.describe('A done line’s actions', () => {
     await expect(item.lineAttachment).toBeFocused();
     await expect(item.lineDiscuss).toBeVisible();
     expect(await height(item.line)).toBe(line.height);
-  });
-
-  test.describe('on a screen with no hover wider than a phone', () => {
-    test.use({ hasTouch: true });
-
-    test('show always', async ({ page, people, projects, timeline }) => {
-      const me = await people.signIn();
-      const id = await projects.makeWithSession({ name: makeUnique('No hover'), members: [me.handle!] });
-      const decision = await projects.place(id, { kind: 'decision', title: 'Which tent?', text: DECISION });
-      await projects.answer(decision, 'D1', 'Tunnel');
-      await timeline.open(id);
-      const item = timeline.item(decision);
-
-      expect(await page.evaluate(() => window.matchMedia('(hover: hover)').matches)).toBe(false);
-      await expect(item.root).toHaveAttribute('data-state', 'done');
-      for (const action of [item.open, item.undo, item.lineLink, item.lineDiscuss]) await expect(action).toBeVisible();
-    });
-
-    test('and a done work item’s Debrief after them', async ({ people, projects, timeline }) => {
-      const me = await people.signIn();
-      const id = await projects.make({ name: makeUnique('No hover'), members: [me.handle!] });
-      const work = await projects.startWork(id, { title: 'Surveying the stylesheets', brief: 'Survey the stylesheets.', cwd: '/work/Example' });
-      await expect.poll(async () => (await projects.work(id, work)).state).toBe('running');
-      await projects.debrief(work, 'It went well.');
-      await projects.transition(id, 'finished');
-      await timeline.open(id);
-      const item = timeline.item(work);
-
-      await expect(item.root).toHaveAttribute('data-state', 'done');
-      for (const shown of [item.open, item.lineLink, item.lineDiscuss, item.debrief]) await expect(shown).toBeVisible();
-      const [discuss, debrief] = await Promise.all([box(item.lineDiscuss), box(item.debrief)]);
-      expect(discuss.x + discuss.width).toBeCloseTo(debrief.x, 0);
-    });
   });
 });
 

@@ -8,56 +8,17 @@
 
 import { describe, expect, test, vi } from 'vitest';
 import { commands, page, userEvent, type Locator } from 'vitest/browser';
-import { Item } from '@/components/timeline/item';
 import type { BodyPart, PilotsWork, TimelineItem } from '@/hooks/use-timeline';
 import { boxOf, textsOf } from '@/testing/boxes';
+import { drawn, lineOf, surveyed, TENT } from '@/testing/item-line';
 import { mount } from '@/testing/mount';
-import { AT_PROJECT, ADA, OnTimeline } from '@/testing/on-timeline';
-import { attachment, block, done, item, work } from '@/testing/timeline';
+import { AT_PROJECT, OnTimeline } from '@/testing/on-timeline';
+import { attachment, done, item, work } from '@/testing/timeline';
 
 const JOB = '00000000-0000-4000-8000-0000000000b1';
 const NEXT = 'Deciding what is next';
 
-/** A decision answered Tunnel, its document behind its line. */
-const TENT = item({
-  body: [{ type: 'block', block: block({ answer: 'Tunnel', by: ADA, at: '2026-10-20T09:20:00Z' }) }],
-  done: done({ by: ADA }),
-});
-/** A work item whose turn ended, its session log behind its line. */
-const surveyed = (over: Partial<NonNullable<TimelineItem['work']>> = {}) =>
-  item({ kind: 'work', form: 'work', title: 'Surveying the stylesheets', work: work({ state: 'idle', ...over }), done: done({ cause: 'turn_ended' }) });
-
 const job = (state: 'running' | 'idle'): TimelineItem['job'] => ({ id: JOB, title: NEXT, work: work({ state, pilots_own: true, environment: null }) });
-
-const drawn = (which: TimelineItem, over: { fresh?: boolean; flash?: boolean; onFlashed?: () => void } = {}) => (
-  <Item item={which} fresh={over.fresh ?? false} flash={over.flash ?? false} onFlashed={over.onFlashed ?? (() => undefined)} onUndo={async () => undefined} />
-);
-
-/** The item on the timeline, by the parts of its line. */
-async function lineOf(which: TimelineItem, discuss?: (link: string) => void) {
-  const screen = await mount(<OnTimeline discuss={discuss}>{drawn(which)}</OnTimeline>);
-  const line = screen.getByTestId('timeline.line');
-  return {
-    redraw: (next: TimelineItem) => screen.rerender(<OnTimeline discuss={discuss}>{drawn(next)}</OnTimeline>),
-    root: screen.getByTestId('timeline.item'),
-    line,
-    icon: screen.getByTestId('timeline.line.kind'),
-    title: screen.getByTestId('timeline.line.title'),
-    time: screen.getByTestId('timeline.line.time'),
-    said: screen.getByTestId('timeline.line.said'),
-    open: screen.getByTestId('timeline.line.open'),
-    undo: screen.getByTestId('timeline.line.undo'),
-    link: screen.getByTestId('timeline.line.link'),
-    discuss: screen.getByTestId('timeline.line.discuss'),
-    debrief: screen.getByTestId('timeline.line.debrief'),
-    attachment: screen.getByTestId('timeline.line.attachment'),
-    job: screen.getByTestId('timeline.job'),
-    pulse: screen.getByTestId('timeline.job.pulse'),
-    pilots: screen.getByTestId('timeline.line.pilots'),
-    menu: screen.getByTestId('timeline.line.menu'),
-    address: screen.getByTestId('address'),
-  };
-}
 
 const heightOf = (locator: Locator) => boxOf(locator).height;
 
