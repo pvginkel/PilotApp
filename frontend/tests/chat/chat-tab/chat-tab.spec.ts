@@ -14,9 +14,8 @@
  * avatar, "· Stopped" by a stopped turn's and its reason in red and "· Failed" by a failed one's
  * (F44), and beside the time the copy of what Pilot said in the turn, as written (D7), on a reply
  * that said something; a date divider over each day's first message. A chat shorter than its column
- * stands at its top; at its end, a step list the reader opens grows downward, the view where it
- * stood. A chat that opens while the tab shows comes in; another person's turn streams to every
- * viewer alike.
+ * stands at its top. A chat that opens while the tab shows comes in; another person's turn streams
+ * to every viewer alike. How a chat keeps to its end is src/hooks/use-sticky-bottom.browser.test.tsx's.
  */
 
 import type { Page } from '@playwright/test';
@@ -25,8 +24,7 @@ import { allowClipboard, copied, expectCopied } from '../../support/clipboard';
 import { coloursOf, cssColour, hue, lightness } from '../../support/contrast';
 import { makeUnique } from '../../support/helpers';
 import { addressOf } from '../../support/page-objects/timeline-page';
-import { DrawnBar, expectDrawnBar } from '../../support/scroll-bar';
-import { ZONE, clock, line, text, linkTo, saidAsMarkdown, expectMarkdown, EMPTY, LONG } from './support';
+import { ZONE, clock, line, text, linkTo, saidAsMarkdown, expectMarkdown, EMPTY } from './support';
 
 test.use({ timezoneId: ZONE });
 
@@ -253,127 +251,6 @@ test.describe('The Chat tab', () => {
     const [body, first, message] = await Promise.all([chat.body, chat.days.first(), chat.messageTexts.first()].map(async (each) => (await each.boundingBox())!));
     expect(first.y - body.y).toBeLessThan(24);
     expect(message.y + message.height).toBeLessThan(body.y + body.height / 2);
-  });
-
-  test('at its end, opens a step list downward: the list’s line and the view stay where they stood, and the end is let go', async ({
-    people,
-    projects,
-    controller,
-    timeline,
-    chat,
-    chats,
-  }) => {
-    const me = await people.signIn();
-    const project = await projects.make({ name: makeUnique('Steps'), members: [me.handle!] });
-    await timeline.open(project);
-    const { session } = await chats.start(project, 'Which route do we take?');
-    const reads = ['a', 'b', 'c'].flatMap((name) => [
-      toolUse(`read_${name}`, 'Read', { file_path: `/work/Example/${name}.md` }),
-      toolResult(`read_${name}`, `Stage ${name}.`),
-    ]);
-    await controller.play(chats.store, session, [text('route', LONG), ...reads, text('end', 'The lake route it is.')]);
-    await controller.finish(chats.store, session, 'success', 'The lake route it is.');
-    const run = chat.root.getByTestId('chat.run');
-    await expect(chat.replyEnds).toHaveCount(1);
-    // The line's running words are held a moment (C1): what the run did stands before the view is measured.
-    await expect(run.getByRole('button', { expanded: false })).toHaveText('Read 3 files · 3 steps');
-    await expect(run).toBeInViewport();
-    const fromBottom = () => chat.body.evaluate((body) => body.scrollHeight - body.scrollTop - body.clientHeight);
-    await expect.poll(fromBottom).toBeLessThanOrEqual(1);
-    const scrollTop = () => chat.body.evaluate((body) => body.scrollTop);
-    const top = await scrollTop();
-    const before = (await run.boundingBox())!;
-
-    const letGo = chat.sticky(false);
-    await run.getByRole('button', { expanded: false }).click();
-    await letGo;
-    await expect(run.getByRole('button', { expanded: true })).toBeVisible();
-    expect(await scrollTop()).toBe(top);
-    expect(Math.abs((await run.boundingBox())!.y - before.y)).toBeLessThan(1);
-    expect(await fromBottom()).toBeGreaterThan(32);
-  });
-
-  test('lets go of its end on a drag of its drawn bar and under the wheel over the bar, what streams in after growing under the view; the bar runs down to the composer', async ({
-    page,
-    people,
-    projects,
-    controller,
-    timeline,
-    chat,
-    chats,
-  }) => {
-    const me = await people.signIn();
-    const project = await projects.make({ name: makeUnique('Bar'), members: [me.handle!] });
-    await timeline.open(project);
-    const { session } = await chats.start(project, 'Which route do we take?');
-    await controller.play(chats.store, session, [text('route', LONG)]);
-    await expect(chat.texts).toHaveCount(1);
-    const fromBottom = () => chat.body.evaluate((body) => body.scrollHeight - body.scrollTop - body.clientHeight);
-    await expect.poll(fromBottom).toBeLessThanOrEqual(1);
-    const bar = new DrawnBar(page, chat.body, 'chat.scrollbar');
-    await expectDrawnBar(chat.body);
-    const [track, composer] = await Promise.all([bar.root.boundingBox(), chat.composer.boundingBox()]);
-    expect(track!.y + track!.height).toBeCloseTo(composer!.y, 0);
-
-    await chat.body.hover();
-    const dragged = chat.sticky(false);
-    await bar.drag(page, -80);
-    await dragged;
-    await controller.play(chats.store, session, [text('back', LONG)]);
-    await expect(chat.texts).toHaveCount(2);
-    await expect.poll(fromBottom).toBeGreaterThan(300);
-
-    const stuck = chat.sticky(true);
-    await chat.body.hover();
-    await page.mouse.wheel(0, 100_000);
-    await stuck;
-    const { bar: box } = await bar.geometry();
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    const wheeled = chat.sticky(false);
-    await page.mouse.wheel(0, -300);
-    await wheeled;
-    await controller.play(chats.store, session, [text('lake', LONG)]);
-    await expect(chat.texts).toHaveCount(3);
-    await expect.poll(fromBottom).toBeGreaterThan(300);
-  });
-
-  test('a step list the reader opened at its end and closed again leaves the view at its end, following the reply streaming on', async ({
-    people,
-    projects,
-    controller,
-    timeline,
-    chat,
-    chats,
-  }) => {
-    const me = await people.signIn();
-    const project = await projects.make({ name: makeUnique('Steps closed'), members: [me.handle!] });
-    await timeline.open(project);
-    const { session } = await chats.start(project, 'Which route do we take?');
-    const reads = ['a', 'b', 'c'].flatMap((name) => [
-      toolUse(`read_${name}`, 'Read', { file_path: `/work/Example/${name}.md` }),
-      toolResult(`read_${name}`, `Stage ${name}.`),
-    ]);
-    await controller.play(chats.store, session, [text('route', LONG), ...reads]);
-    const run = chat.root.getByTestId('chat.run');
-    // The line's running words are held a moment (C1): what the run did stands before the click.
-    await expect(run.getByRole('button', { expanded: false })).toHaveText('Read 3 files · 3 steps');
-    await expect(run).toBeInViewport();
-    const fromBottom = () => chat.body.evaluate((body) => body.scrollHeight - body.scrollTop - body.clientHeight);
-    await expect.poll(fromBottom).toBeLessThanOrEqual(1);
-
-    const letGo = chat.sticky(false);
-    await run.getByRole('button', { expanded: false }).click();
-    await letGo;
-    const takenBack = chat.sticky(true);
-    await run.getByRole('button', { expanded: true }).click();
-    await expect(run.getByRole('button', { expanded: false })).toBeVisible();
-    await takenBack;
-    expect(await fromBottom()).toBeLessThanOrEqual(1);
-
-    const lines = Array.from({ length: 12 }, (_, index) => `${index + 1}. Camp ${index + 1}, by the river.`).join('\n');
-    await controller.play(chats.store, session, [text('camps', lines)]);
-    await expect(chat.texts.last()).toContainText('Camp 12, by the river.');
-    await expect.poll(fromBottom).toBeLessThanOrEqual(1);
   });
 
   test('shows another person’s message with their name before its time and their avatar, and streams their turn to the viewer as to them', async ({

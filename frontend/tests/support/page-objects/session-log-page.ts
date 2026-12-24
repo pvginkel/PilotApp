@@ -124,20 +124,6 @@ export class SessionLogPage {
     );
   }
 
-  /** The next change of its body's pinning to the bottom. */
-  sticky(stuck: boolean): Promise<UiStateTestEvent> {
-    return waitTestEvent<UiStateTestEvent>(
-      this.page,
-      'ui_state',
-      (event) => event.scope === 'session-log.sticky' && event.metadata?.stuck === stuck,
-    );
-  }
-
-  /** How far its body is from its bottom. */
-  async scroll(): Promise<{ fromBottom: number }> {
-    return this.body.evaluate((body) => ({ fromBottom: body.scrollHeight - body.scrollTop - body.clientHeight }));
-  }
-
   private read(scope: string) {
     return waitTestEvent<UiStateTestEvent>(
       this.page,

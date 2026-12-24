@@ -18,7 +18,6 @@ import type { Controller } from '../../support/controller';
 import { slowNetwork } from '../../support/network';
 import { DrawnBar } from '../../support/scroll-bar';
 import { projectAddress, type Projects } from '../../support/projects';
-import { PHONE_ZOOM } from '../../support/screen';
 import { ZONE, clock, text, linkTo, saidAsMarkdown, expectMarkdown, EMPTY, LONG } from './support';
 
 test.use({ timezoneId: ZONE });
@@ -489,52 +488,5 @@ test.describe('The Chat tab on a phone', () => {
     const [bubble, link] = await Promise.all([message.boundingBox(), message.getByRole('link', { name: long }).boundingBox()]);
     expect(bubble!.x + bubble!.width).toBeLessThanOrEqual(390);
     expect(link!.x + link!.width).toBeLessThanOrEqual(bubble!.x + bubble!.width);
-  });
-
-  test('stays at its end when its view gets shorter, as under the keyboard, a reply read to its last line still in view; a reader who scrolled away keeps their place', async ({
-    page,
-    people,
-    projects,
-    controller,
-    timeline,
-    chat,
-    chats,
-    phoneTabs,
-  }) => {
-    const me = await people.signIn();
-    const project = await projects.make({ name: makeUnique('Keyboard'), members: [me.handle!] });
-    const { session } = await chats.start(project, 'Which route do we take?');
-    await controller.play(chats.store, session, [text('route', LONG), text('end', 'The lake route it is.')]);
-    await controller.finish(chats.store, session, 'success', 'The lake route it is.');
-    await timeline.open(project);
-    await phoneTabs.tab('chat').click();
-    await expect(chat.replyEnds).toHaveCount(1);
-    const view = () => chat.body.evaluate((body) => ({ height: body.clientHeight, top: body.scrollTop, fromBottom: body.scrollHeight - body.scrollTop - body.clientHeight }));
-    await expect.poll(async () => (await view()).fromBottom).toBeLessThanOrEqual(1);
-    const tall = (await view()).height;
-
-    // The keyboard opens: the page, and the chat's view with it, is 300 px of the window's shorter.
-    await page.setViewportSize({ width: 390, height: 544 });
-    await expect.poll(async () => Math.abs((await view()).height - (tall - 300 / PHONE_ZOOM))).toBeLessThanOrEqual(1);
-    await expect.poll(async () => (await view()).fromBottom).toBeLessThanOrEqual(1);
-    await expect(chat.replyEnds.last()).toBeInViewport({ ratio: 1 });
-    // It closes: the view, taller again, is at its end still.
-    await page.setViewportSize({ width: 390, height: 844 });
-    await expect.poll(async () => (await view()).height).toBe(tall);
-    await expect.poll(async () => (await view()).fromBottom).toBeLessThanOrEqual(1);
-
-    // Scrolled away, the view keeps its place: its top line stays, and its end goes out of view.
-    await chat.body.hover();
-    const letGo = chat.sticky(false);
-    await page.mouse.wheel(0, -400);
-    await letGo;
-    const before = await view();
-    expect(before.fromBottom).toBeGreaterThan(300);
-    await page.setViewportSize({ width: 390, height: 544 });
-    await expect.poll(async () => Math.abs((await view()).height - (tall - 300 / PHONE_ZOOM))).toBeLessThanOrEqual(1);
-    await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
-    const after = await view();
-    expect(after.top).toBe(before.top);
-    expect(Math.abs(after.fromBottom - (before.fromBottom + 300 / PHONE_ZOOM))).toBeLessThanOrEqual(1);
   });
 });

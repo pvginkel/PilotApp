@@ -1,220 +1,23 @@
 /**
  * A work item's session log (F69): at its own address, off a phone a popover over the tab showing,
  * in one place and of one size, closed by its cross, Esc, a press outside it or its own button,
- * with no Discuss (F69.1). It sticks to its end until the reader scrolls up. A done work item's
- * Debrief opens its debrief where the log opens, off a phone in the popover's place and of its
- * frame, the log's own head carrying no Debrief there (F26.9).
+ * with no Discuss (F69.1). A done work item's Debrief opens its debrief where the log opens, off a
+ * phone in the popover's place and of its frame, the log's own head carrying no Debrief there
+ * (F26.9). How it sticks to its end is src/hooks/use-sticky-bottom.browser.test.tsx's.
  */
 
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '../../support/fixtures';
-import { cssColour } from '../../support/contrast';
 import { makeUnique } from '../../support/helpers';
 import { projectAddress } from '../../support/projects';
 import { debriefAddress } from '../../support/page-objects/debrief-page';
 import { documentAddress } from '../../support/page-objects/overlay-page';
 import { sessionLogAddress } from '../../support/page-objects/session-log-page';
-import { DrawnBar } from '../../support/scroll-bar';
-import { ZONE, TITLE, text, toolUse, toolResult, started, startIn } from './support';
+import { ZONE, TITLE, started, startIn } from './support';
 
 test.use({ timezoneId: ZONE });
 
 test.describe('A work item’s session log', () => {
-  test('sticks to its end while it grows, lets go when the reader scrolls up, and sticks again once they scroll back down', async ({
-    page,
-    people,
-    projects,
-    controller,
-    sessionLog,
-  }) => {
-    const { project, start } = await started({ people, projects });
-    const work = await start();
-    const { id: environment } = await projects.environment(project, work);
-    await sessionLog.open(project, work);
-    const long = (n: number) => Array.from({ length: 60 }, (_, i) => `Paragraph ${i + 1} of survey ${n}.`).join('\n\n');
-
-    await controller.play(environment, 'claude-1', [text('one', long(1))]);
-    await expect(sessionLog.texts).toHaveCount(1);
-    await expect.poll(async () => (await sessionLog.scroll()).fromBottom).toBeLessThanOrEqual(1);
-
-    await sessionLog.body.hover();
-    const unstuck = sessionLog.sticky(false);
-    await page.mouse.wheel(0, -600);
-    await unstuck;
-    await controller.play(environment, 'claude-1', [text('two', long(2))]);
-    await expect(sessionLog.texts).toHaveCount(2);
-    // Not pinned: the text grew under the view.
-    await expect.poll(async () => (await sessionLog.scroll()).fromBottom).toBeGreaterThan(1000);
-
-    const stuck = sessionLog.sticky(true);
-    await page.mouse.wheel(0, 100_000);
-    await stuck;
-    await controller.play(environment, 'claude-1', [text('three', long(3))]);
-    await expect(sessionLog.texts).toHaveCount(3);
-    await expect.poll(async () => (await sessionLog.scroll()).fromBottom).toBeLessThanOrEqual(1);
-  });
-
-  test('lets go of its end on a drag of its drawn bar and under the wheel over the bar, what streams in after growing under the view', async ({
-    page,
-    people,
-    projects,
-    controller,
-    sessionLog,
-  }) => {
-    const { project, start } = await started({ people, projects });
-    const work = await start();
-    const { id: environment } = await projects.environment(project, work);
-    await sessionLog.open(project, work);
-    const long = (n: number) => Array.from({ length: 60 }, (_, i) => `Paragraph ${i + 1} of survey ${n}.`).join('\n\n');
-    await controller.play(environment, 'claude-1', [text('one', long(1))]);
-    await expect(sessionLog.texts).toHaveCount(1);
-    await expect.poll(async () => (await sessionLog.scroll()).fromBottom).toBeLessThanOrEqual(1);
-    const bar = new DrawnBar(page, sessionLog.body, 'overlay.scrollbar');
-
-    await sessionLog.body.hover();
-    const dragged = sessionLog.sticky(false);
-    await bar.drag(page, -80);
-    await dragged;
-    await controller.play(environment, 'claude-1', [text('two', long(2))]);
-    await expect(sessionLog.texts).toHaveCount(2);
-    await expect.poll(async () => (await sessionLog.scroll()).fromBottom).toBeGreaterThan(1000);
-
-    const stuck = sessionLog.sticky(true);
-    await sessionLog.body.hover();
-    await page.mouse.wheel(0, 100_000);
-    await stuck;
-    const { bar: track } = await bar.geometry();
-    await page.mouse.move(track.x + track.width / 2, track.y + track.height / 2);
-    const wheeled = sessionLog.sticky(false);
-    await page.mouse.wheel(0, -600);
-    await wheeled;
-    await controller.play(environment, 'claude-1', [text('three', long(3))]);
-    await expect(sessionLog.texts).toHaveCount(3);
-    await expect.poll(async () => (await sessionLog.scroll()).fromBottom).toBeGreaterThan(1000);
-  });
-
-  test('at its end, opens a run of calls downward while its turn runs: the run’s line and the view stay where they stood, the end is let go, and what streams in after it grows under the view', async ({
-    people,
-    projects,
-    controller,
-    sessionLog,
-  }) => {
-    const { project, start } = await started({ people, projects });
-    const work = await start();
-    const { id: environment } = await projects.environment(project, work);
-    await sessionLog.open(project, work);
-    const long = (n: number) => Array.from({ length: 60 }, (_, i) => `Paragraph ${i + 1} of survey ${n}.`).join('\n\n');
-    const reads = ['a', 'b', 'c'].flatMap((name) => [
-      toolUse(`toolu_${name}`, 'Read', { file_path: `/work/Example/${name}.md` }),
-      toolResult(`toolu_${name}`, `Stage ${name}.`),
-    ]);
-    await controller.play(environment, 'claude-1', [text('one', long(1)), ...reads]);
-    const closed = sessionLog.runs.getByRole('button', { expanded: false });
-    // The line's running words are held a moment (C1): what the run did stands before the view is measured.
-    await expect(closed).toHaveText('Read 3 files · 3 steps');
-    await expect.poll(async () => (await sessionLog.scroll()).fromBottom).toBeLessThanOrEqual(1);
-    const top = () => sessionLog.body.evaluate((body) => body.scrollTop);
-    const lineTop = async () => (await sessionLog.runs.boundingBox())!.y;
-    const [view, run] = [await top(), await lineTop()];
-
-    const letGo = sessionLog.sticky(false);
-    await closed.click();
-    await letGo;
-    await expect(sessionLog.tools).toHaveCount(3);
-    expect(await top()).toBe(view);
-    expect(Math.abs((await lineTop()) - run)).toBeLessThan(1);
-    expect((await sessionLog.scroll()).fromBottom).toBeGreaterThan(32);
-
-    // The end let go, the turn's next text grows under the view.
-    await controller.play(environment, 'claude-1', [text('two', long(2))]);
-    await expect(sessionLog.texts).toHaveCount(2);
-    await expect.poll(async () => (await sessionLog.scroll()).fromBottom).toBeGreaterThan(1000);
-    expect(await top()).toBe(view);
-    expect(Math.abs((await lineTop()) - run)).toBeLessThan(1);
-  });
-
-  test('draws a call’s line in one colour, its code in the mono face: the muted words’, and a failed call’s the destructive words’ throughout', async ({
-    page,
-    people,
-    projects,
-    controller,
-    sessionLog,
-  }) => {
-    const { project, start } = await started({ people, projects });
-    const work = await start();
-    const { id: environment } = await projects.environment(project, work);
-    await sessionLog.open(project, work);
-    // Each call stands between two texts, a line of its own.
-    await controller.play(environment, 'claude-1', [
-      text('look', 'Looking.'),
-      toolUse('toolu_read', 'Read', { file_path: '/work/Example/README.md' }),
-      toolResult('toolu_read', '# Example'),
-      text('tree', 'Now the tree.'),
-      toolUse('toolu_status', 'Bash', { command: 'git status --short' }),
-      toolResult('toolu_status', 'fatal: not a git repository', true),
-      text('none', 'It is no repository.'),
-    ]);
-    await expect(sessionLog.tools).toHaveText(['Read …/Example/README.md', 'Ran git status --short — failed']);
-    const [read, failed] = [sessionLog.tools.first(), sessionLog.tools.last()];
-    await expect(read.locator('.mono')).toHaveText('…/Example/README.md');
-    await expect(failed.locator('.mono')).toHaveText('git status --short');
-
-    // The mouse off the lines: one under it takes the foreground.
-    await page.mouse.move(0, 0);
-    const [muted, destructive] = await Promise.all([
-      cssColour(page, 'hsl(var(--muted-foreground))'),
-      cssColour(page, 'hsl(var(--destructive-text))'),
-    ]);
-    for (const [call, colour] of [
-      [read, muted],
-      [failed, destructive],
-    ] as const) {
-      await expect(call.getByRole('button')).toHaveCSS('color', colour);
-      await expect(call.locator('.mono')).toHaveCSS('color', colour);
-      await expect(call.locator('.mono')).toHaveCSS('font-family', /monospace/);
-    }
-  });
-
-  test('stays at its end when its view gets shorter, as under the keyboard or in a window made shorter; a reader who scrolled away keeps their place', async ({
-    page,
-    people,
-    projects,
-    controller,
-    sessionLog,
-  }) => {
-    const { project, start } = await started({ people, projects });
-    const work = await start();
-    const { id: environment } = await projects.environment(project, work);
-    await sessionLog.open(project, work);
-    const long = Array.from({ length: 60 }, (_, i) => `Paragraph ${i + 1} of the survey.`).join('\n\n');
-    await controller.play(environment, 'claude-1', [text('one', long)]);
-    await expect(sessionLog.texts).toHaveCount(1);
-    const view = () => sessionLog.body.evaluate((body) => ({ height: body.clientHeight, top: body.scrollTop, fromBottom: body.scrollHeight - body.scrollTop - body.clientHeight }));
-    await expect.poll(async () => (await view()).fromBottom).toBeLessThanOrEqual(1);
-    // Made shorter, the window stays 600 px high or more, a desktop's.
-    const { width, height } = page.viewportSize()!;
-    const tall = (await view()).height;
-
-    await page.setViewportSize({ width, height: height - 100 });
-    await expect.poll(async () => (await view()).height).toBeLessThan(tall);
-    await expect.poll(async () => (await view()).fromBottom).toBeLessThanOrEqual(1);
-    await page.setViewportSize({ width, height });
-    await expect.poll(async () => (await view()).height).toBe(tall);
-    await expect.poll(async () => (await view()).fromBottom).toBeLessThanOrEqual(1);
-
-    await sessionLog.body.hover();
-    const unstuck = sessionLog.sticky(false);
-    await page.mouse.wheel(0, -600);
-    await unstuck;
-    const before = await view();
-    await page.setViewportSize({ width, height: height - 100 });
-    await expect.poll(async () => (await view()).height).toBeLessThan(tall);
-    await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
-    const after = await view();
-    expect(after.top).toBe(before.top);
-    expect(after.fromBottom).toBe(before.fromBottom + (before.height - after.height));
-  });
-
   test('an address that names no work item of the project reads "The session log did not load"', async ({
     page,
     people,
