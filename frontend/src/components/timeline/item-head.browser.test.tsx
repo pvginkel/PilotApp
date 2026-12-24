@@ -15,6 +15,7 @@ import { Edited, ItemHead } from '@/components/timeline/item-head';
 import type { Block, BodyPart, TimelineItem } from '@/hooks/use-timeline';
 import { cn } from '@/lib/utils';
 import { boxOf } from '@/testing/boxes';
+import { copies } from '@/testing/clipboard';
 import { computedColour } from '@/testing/colours';
 import { mount, newToasts } from '@/testing/mount';
 import { AT_PROJECT, BEN, OnTimeline } from '@/testing/on-timeline';
@@ -333,11 +334,12 @@ describe('An action’s copy', () => {
     await expect.element(copy).toHaveAttribute('data-copy-state', 'idle');
     await expect.element(copy.css('.lucide-copy')).toBeVisible();
 
+    const copied = copies();
     await copy.click();
     await expect.element(copy).toHaveAttribute('data-copy-state', 'success');
     expect(getComputedStyle(copy.css('.lucide-check').element()).color).toBe(`rgb(${computedColour('hsl(var(--success))').join(', ')})`);
     expect(toasts.showSuccess.mock.calls).toEqual([['Action’s text copied']]);
-    expect(await navigator.clipboard.readText()).toBe(`${BEFORE}\n\n${AFTER}`);
+    expect(await copied.text()).toBe(`${BEFORE}\n\n${AFTER}`);
     await expect.element(copy).toHaveAttribute('data-copy-state', 'idle');
     await expect.element(copy.css('.lucide-copy')).toBeVisible();
 
@@ -382,9 +384,10 @@ describe('An action’s copy', () => {
     expect(getComputedStyle(button.element()).opacity).toBe('1');
     expect(getComputedStyle(code.element()).paddingRight).toBe('36px');
     expect(boxOf(button).left).toBeGreaterThanOrEqual(boxOf(code).right - 36);
+    const copied = copies();
     await button.click();
     await expect.element(button).toHaveAttribute('data-copy-state', 'success');
-    expect(await navigator.clipboard.readText()).toBe(COMMAND);
+    expect(await copied.text()).toBe(COMMAND);
   });
 });
 

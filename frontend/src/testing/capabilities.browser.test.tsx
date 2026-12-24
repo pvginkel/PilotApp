@@ -9,6 +9,7 @@ import { ItemHead } from '@/components/timeline/item-head';
 import { usePhone } from '@/hooks/use-phone';
 import { usePress } from '@/hooks/use-press';
 import { linker } from '@/lib/links';
+import { copies } from '@/testing/clipboard';
 import { advance } from '@/testing/clock';
 import { held } from '@/testing/held';
 import { mount, newToasts } from '@/testing/mount';
@@ -68,11 +69,13 @@ describe('The clock', () => {
   });
 });
 
-test('a copy is on the clipboard, and its toast says so', async () => {
+test('a copy goes to the clipboard, and its toast says so', async () => {
+  const copied = copies();
   const toasts = newToasts();
   const screen = await mount(<CopyButton content="Plug it in." title="Copy" noun="action’s text" testId="copy" />, { toasts });
   await screen.getByTestId('copy').click();
-  await expect.poll(() => navigator.clipboard.readText()).toBe('Plug it in.');
+  await expect.element(screen.getByTestId('copy')).toHaveAttribute('data-copy-state', 'success');
+  expect(await copied.text()).toBe('Plug it in.');
   expect(toasts.showSuccess.mock.calls).toEqual([['Action’s text copied']]);
 });
 
