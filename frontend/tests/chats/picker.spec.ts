@@ -446,6 +446,8 @@ test.describe("A new chat's page on a phone", () => {
     expect(Math.abs(frame.width - (column.width - 24 * PHONE_ZOOM))).toBeLessThan(1);
     expect(frame.y).toBeGreaterThan((await box(chatScreen.head)).y);
     await expect(chatScreen.picker.back).toHaveCount(0);
+    // Nowhere to send to: the composer disabled whole.
+    await expect(chatScreen.chat.box).toHaveClass(/\boff\b/);
     expect(await box(chatScreen.conversation)).toEqual(await box(chatScreen.root));
     await expect(shell.homeTabs).toHaveCount(0);
     await expect(chatScreen.list.root).toBeHidden();

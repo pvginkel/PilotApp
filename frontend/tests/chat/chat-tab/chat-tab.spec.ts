@@ -13,15 +13,15 @@
  * record where it did not (C2), the phantom while a block streams (F40.4), then its time and
  * avatar, "· Stopped" by a stopped turn's and its reason in red and "· Failed" by a failed one's
  * (F44), and beside the time the copy of what Pilot said in the turn, as written (D7), on a reply
- * that said something; a date divider over each day's first message. A chat shorter than its column
- * stands at its top. A chat that opens while the tab shows comes in; another person's turn streams
- * to every viewer alike. How a chat keeps to its end is src/hooks/use-sticky-bottom.browser.test.tsx's.
+ * that said something; a date divider over each day's first message. A chat that opens while the tab
+ * shows comes in; another person's turn streams to every viewer alike. How a chat stands in its
+ * column and keeps to its end is chat-column.browser.test.tsx's and use-sticky-bottom.browser.test.tsx's,
+ * a message's bubble person-message.browser.test.tsx's, in src/.
  */
 
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/fixtures';
 import { allowClipboard, copied, expectCopied } from '../../support/clipboard';
-import { coloursOf, cssColour, hue, lightness } from '../../support/contrast';
 import { makeUnique } from '../../support/helpers';
 import { addressOf } from '../../support/page-objects/timeline-page';
 import { ZONE, clock, line, text, linkTo, saidAsMarkdown, expectMarkdown, EMPTY } from './support';
@@ -192,65 +192,6 @@ test.describe('The Chat tab', () => {
     expect(message.x).toBeGreaterThan(column.x + column.width * 0.09);
     expect(message.x + message.width).toBeGreaterThan(column.x + column.width - 32);
     expect(reply.x).toBeLessThan(column.x + 32);
-  });
-
-  for (const theme of ['light', 'dark'] as const) {
-    test(`draws a person’s words as the opening prompt is drawn, unframed, on the primary’s tint a step ${theme === 'light' ? 'darker' : 'lighter'}, the tail at the foot; Pilot’s mark in the primary blue, ${theme}`, async ({
-      page,
-      people,
-      projects,
-      controller,
-      timeline,
-      chat,
-      chats,
-    }) => {
-      await page.emulateMedia({ colorScheme: theme });
-      const me = await people.signIn();
-      const project = await projects.make({ name: makeUnique('Bubbles'), members: [me.handle!], opening: 'Let us plan the summer trip.' });
-      await timeline.open(project);
-      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-      const { session } = await chats.start(project, 'Which tent do we take?');
-      await controller.play(chats.store, session, [text('one', 'The dome is lighter.')]);
-      await controller.finish(chats.store, session, 'success', 'The dome is lighter.');
-      await expect(chat.replyEnds).toHaveCount(1);
-
-      const message = chat.messageTexts.first();
-      const prompt = timeline.opening.locator('.bubble');
-      await expect(message).toHaveCSS('border-top-width', '0px');
-      for (const [corner, radius] of [
-        ['top-left', '14px'],
-        ['top-right', '14px'],
-        ['bottom-right', '4px'],
-        ['bottom-left', '14px'],
-      ]) {
-        await expect(message).toHaveCSS(`border-${corner}-radius`, radius);
-      }
-      await expect(prompt).toHaveCSS('background-color', await cssColour(page, 'hsl(var(--primary-muted))'));
-      const [mine, opening] = await Promise.all([coloursOf(message), coloursOf(prompt)]);
-      expect(Math.abs(hue(mine.background) - hue(opening.background))).toBeLessThan(4);
-      if (theme === 'light') expect(lightness(mine.background)).toBeLessThan(lightness(opening.background));
-      else expect(lightness(mine.background)).toBeGreaterThan(lightness(opening.background));
-
-      // Pilot's mark under the reply: its lines the primary blue, the light theme's in its strong
-      // shade (D179), its circle grey.
-      const mark = chat.replyEnds.locator('.avatar.pilot');
-      const blue = await cssColour(page, theme === 'light' ? 'hsl(var(--primary-strong))' : 'hsl(var(--primary))');
-      await expect(mark).toHaveCSS('color', blue);
-      await expect(mark.locator('path').first()).toHaveCSS('stroke', blue);
-      await expect(mark).toHaveCSS('background-color', await cssColour(page, 'hsl(var(--avatar-pilot))'));
-    });
-  }
-
-  test('stands at the top of its column while it is shorter than that', async ({ people, projects, timeline, chat, chats }) => {
-    const me = await people.signIn();
-    const project = await projects.make({ name: makeUnique('Short chat'), members: [me.handle!] });
-    await timeline.open(project);
-    await chats.start(project, 'Which tent do we take?');
-    await expect(chat.messageTexts).toHaveText(['Which tent do we take?']);
-
-    const [body, first, message] = await Promise.all([chat.body, chat.days.first(), chat.messageTexts.first()].map(async (each) => (await each.boundingBox())!));
-    expect(first.y - body.y).toBeLessThan(24);
-    expect(message.y + message.height).toBeLessThan(body.y + body.height / 2);
   });
 
   test('shows another person’s message with their name before its time and their avatar, and streams their turn to the viewer as to them', async ({

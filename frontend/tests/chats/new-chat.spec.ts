@@ -3,8 +3,8 @@
  * chat over an open chat opens the picker as a modal over the column, its cross and Esc leaving
  * everything as it was, and a pick opens a new chat at `#chat/new`, a new entry, with nothing in
  * the column, no row selected, the text typed for a new chat before cleared and the focus in its
- * field. A new chat with nothing picked holds the page form and a composer disabled whole until a
- * pick; a reload forgets the pick and keeps the typed text. The `…` menu of the model and the
+ * field. A new chat with nothing picked is picker.spec.ts's, and its composer disabled whole
+ * src/components/chat/composer.browser.test.tsx's. The `…` menu of the model and the
  * effort, from the server's offer. Send makes the chat on the pick, the model and the effort: the
  * message at the column's end from the press, the chat the list's first row, its address in the new
  * chat's entry, the environment's start in the cue, then the session's, then the reply; a Send the
@@ -21,7 +21,6 @@
 
 import type { Locator, Page, Request } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
-import { cssColour } from '../support/contrast';
 import { makeUnique, waitForUiState } from '../support/helpers';
 import { slowNetwork } from '../support/network';
 import type { Controller } from '../support/controller';
@@ -146,58 +145,6 @@ test.describe('New chat', () => {
     expect(await kept(page)).toEqual({});
     await expect(view.field).toBeFocused();
     await expect(view.field).toHaveAccessibleName('Message Claude');
-  });
-
-  test('a new chat with nothing picked holds the page form and a composer disabled whole until a pick, which puts its line under "New chat" and the focus in the field; a reload forgets the pick and keeps the typed text', async ({
-    people,
-    chatScreen,
-    page,
-  }) => {
-    await people.signIn();
-    await chatScreen.open();
-    const view = chatScreen.chat;
-
-    // The page form with no cross; the composer at the foot disabled whole, on the muted tint.
-    await expect(chatScreen.picker.root).toBeVisible();
-    await expect(chatScreen.picker.close).toHaveCount(0);
-    await expect(chatScreen.line).toBeEmpty();
-    await expect(view.box).toHaveClass(/\boff\b/);
-    await expect(view.box).toHaveAttribute('aria-disabled', 'true');
-    await expect(view.box).toHaveCSS('background-color', await cssColour(page, 'hsl(var(--muted))'));
-    await expect(view.hint).toHaveCSS('opacity', '0.55');
-    await expect(view.runsOn).toHaveText('Opus · Extra');
-    await expect(view.runsOn).toHaveCSS('opacity', '0.55');
-    await expect(view.send).toBeDisabled();
-    await expect(view.send).toHaveAttribute('title', 'Pick an environment first');
-    await expect(view.menuButton).toBeDisabled();
-    // The field takes no text and no focus.
-    await expect(view.field).toHaveAttribute('contenteditable', 'false');
-    await expect(view.field).toHaveAttribute('aria-disabled', 'true');
-    await view.field.click({ force: true });
-    await expect(view.field).not.toBeFocused();
-    await page.keyboard.type('Lost');
-    await view.expectWords('');
-
-    // A pick on the page form: the picker gone, its line under "New chat", the composer enabled, the focus in the field.
-    await chatScreen.picker.pilot.click();
-    await expect(chatScreen.picker.root).toHaveCount(0);
-    await expect(chatScreen.linePilot).toHaveText('Pilot');
-    await expect(view.field).toBeFocused();
-    await expect(view.box).not.toHaveClass(/\boff\b/);
-    await expect(view.box).toHaveCSS('background-color', await cssColour(page, 'hsl(var(--background))'));
-    await expect(view.hint).toHaveCSS('opacity', '1');
-    await expect(view.menuButton).toBeEnabled();
-    await expect(view.send).toHaveAttribute('title', 'Send (Ctrl+Enter)');
-    await view.field.pressSequentially('Where do we camp?');
-    await expect(view.send).toBeEnabled();
-
-    // A reload: nothing picked, the typed text kept in the field it cannot send from.
-    await page.reload();
-    await expect(chatScreen.picker.root).toBeVisible();
-    await expect(chatScreen.line).toBeEmpty();
-    await view.expectWords('Where do we camp?');
-    await expect(view.box).toHaveClass(/\boff\b/);
-    await expect(view.send).toBeDisabled();
   });
 
   test('the … menu at the foot\'s left offers the model and the effort, a check on the chosen one and "Default" by the server\'s; a pick keeps it open, a press outside or Esc closes it; the first Send makes the chat on them and the menu goes', async ({

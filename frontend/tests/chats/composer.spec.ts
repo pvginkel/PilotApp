@@ -5,9 +5,8 @@
  * party; Send puts the message at the column's end at once, its record taking its place, the focus
  * staying in the field; while the party answers Stop stands in Send's place in every viewer's
  * composer, whoever sent the message, the field taking typing and Ctrl+Enter sending nothing, and
- * Stop ends the answer, the focus in the field; a stopped chat takes a message, which resumes it;
- * the words not sent kept in the browser by the chat until the server takes them, a send the server
- * refuses putting them back over what was typed since, the refusal toasted in the API's words. Seen
+ * Stop ends the answer, the focus in the field; a stopped chat takes a message, which resumes it.
+ * The words not sent, kept by the chat, are src/components/chat/composer.browser.test.tsx's. Seen
  * at its end: a reply's dot on its row while its chat is not shown at its end, gone once it is,
  * here and at once on the person's other device; a reply watched as it lands leaving none; a reply
  * below where the reader scrolled leaving its dot until they scroll to the end; a mark that fails
@@ -25,8 +24,6 @@ import { ChatScreenPage } from '../support/page-objects/chat-screen-page';
 import type { Controller } from '../support/controller';
 import { LONG, text } from '../chat/chat-tab/support';
 import { setDesktopViewport } from '../support/screen';
-
-const UNSENT_KEY = 'pilot.unsent';
 
 /** A unique stem for a spec's environments' ids and names, lower-case. */
 const stem = () => makeUnique('env').toLowerCase();
@@ -149,76 +146,6 @@ test.describe("Writing in a chat of Chat's", () => {
     await expect(chatScreen.list.part(chat.id, 'mark')).toHaveAttribute('title', 'Running');
     await controller.finish(env, resumed, 'success', 'Blue ones it is.');
     await expect(view.replyEnds).toHaveCount(4);
-  });
-
-  test("keeps the words not sent in the browser by the chat, after a reload too, until the server takes them; a send the server refuses puts its words back over what was typed since, the refusal toasted in the API's words", async ({
-    page,
-    people,
-    controller,
-    chats,
-    chatScreen,
-    standaloneChats,
-    storeUpdate,
-    toastHelper,
-    backendUrl,
-  }) => {
-    await people.signIn();
-    const one = await standaloneChats.pilot(makeUnique('Which stove?'));
-    await controller.finish(chats.store, one.session, 'success', 'The gas one.');
-    const two = await standaloneChats.pilot(makeUnique('Which pan?'));
-    await controller.finish(chats.store, two.session, 'success', 'The steel one.');
-    const kept = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, string>, UNSENT_KEY);
-    await chatScreen.open();
-    const list = chatScreen.list;
-    const view = chatScreen.chat;
-    await list.row(one.chat.id).click();
-    await expect(view.replyEnds).toHaveCount(1);
-    await expect(view.field).toHaveAccessibleName('Message Pilot');
-
-    // Kept by the chat: another chat's field holds its own; a reload finds them.
-    await view.field.fill('And the matches?');
-    expect(await kept()).toEqual({ [`chats/${one.chat.id}`]: 'And the matches?' });
-    await list.row(two.chat.id).click();
-    await expect(view.replyEnds).toHaveCount(1);
-    await view.expectWords('');
-    await list.row(one.chat.id).click();
-    await view.expectWords('And the matches?');
-    await page.reload();
-    await view.expectWords('And the matches?');
-
-    // Taken by the server, the words leave the browser.
-    const sent = view.acted('send');
-    await view.send.click();
-    await sent;
-    expect(await kept()).toEqual({});
-    await chats.working(one.session);
-    await controller.finish(chats.store, one.session, 'success', 'In the box.');
-    // The page shows no end for this answer to wait on, and a read of the chat that began while the turn was in flight puts Stop in Send's place as it lands: wait for the server to have ended the turn, then reload so that the page has its read from after the end.
-    await expect
-      .poll(async () => {
-        const response = await page.request.get(`${backendUrl}/api/standalone-chats/${one.chat.id}`);
-        expect(response.status(), await response.text()).toBe(200);
-        return ((await response.json()) as { answering: boolean }).answering;
-      })
-      .toBe(false);
-    await page.reload();
-    await expect(view.send).toBeVisible();
-
-    // While Pilot updates its store the server refuses the message, two seconds after the Send.
-    await storeUpdate.make();
-    await view.field.fill('And the lighter?');
-    const restore = await slowNetwork(page, 2_000);
-    await view.send.click();
-    await expect(view.standInTexts).toHaveText(['And the lighter?']);
-    await view.expectWords('');
-    expect(await kept()).toEqual({ [`chats/${one.chat.id}`]: 'And the lighter?' });
-    await view.field.pressSequentially('And the fuel?');
-    await toastHelper.expectErrorToast('Cannot send a message to Pilot because Pilot is updating');
-    await expect(view.standIns).toHaveCount(0);
-    await expect(view.messageTexts).toHaveText([one.chat.title, 'And the matches?']);
-    await view.expectWords('And the lighter?\nAnd the fuel?');
-    expect(await kept()).toEqual({ [`chats/${one.chat.id}`]: 'And the lighter?\nAnd the fuel?' });
-    await restore();
   });
 });
 

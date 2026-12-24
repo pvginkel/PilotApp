@@ -48,3 +48,6 @@ export function hue([r, g, b]: Rgb): number {
   const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
   return (h * 60 + 360) % 360;
 }
+
+/** A colour's lightness, from 0 to 1. */
+export const lightness = (colour: Rgb): number => (Math.max(...colour) + Math.min(...colour)) / 2 / 255;
