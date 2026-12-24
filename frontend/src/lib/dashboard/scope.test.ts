@@ -8,10 +8,10 @@
  * up puts back the By and the presentation the next level was drilled from; a drill and a step let
  * go of the sort and the drawer's row. A level is named by a lookup in the view's time and the
  * levels down to it, a chip's value in the view's time alone. In the path a level says only what no
- * level before it said; a chip's values are cut past three, before "n more". No browser, no backend.
+ * level before it said; a chip's values are cut past three, before "n more".
  */
 
-import { expect, test } from '@playwright/test';
+import { describe, expect, test } from 'vitest';
 import type { Catalogue } from '@/lib/dashboard/queries';
 import { chipText, chipWords, drilled, drills, pathWords, upTo, valuesNamed } from '@/lib/dashboard/scope';
 import { readState, writeState, type Chip } from '@/lib/dashboard/state';
@@ -48,7 +48,7 @@ const drill = (written: string, value: string | null) => {
   return next === null ? null : writeState(next);
 };
 
-test.describe('A drill', () => {
+describe('A drill', () => {
   test('into a part’s row pushes its level, drilled from the By, and moves the By one level down, letting go of the sort and the drawer’s row', () => {
     expect(drill('t=qw&by=project&m=cost.sum&col=none&o=asc,cost.sum&sel=p1', 'p1')).toBe('t=qw&by=psession&m=cost.sum&dr=project:p1@project&col=none');
     expect(drill('t=qw&by=psession&m=cost.sum&dr=project:p1@project&col=none', 's1')).toBe(
@@ -83,7 +83,7 @@ test.describe('A drill', () => {
   });
 });
 
-test.describe('A step back up the drill path', () => {
+describe('A step back up the drill path', () => {
   const deep = 't=qw&by=pturn&m=cost.sum&dr=project:p1@project&dr=psession:s1@psession&col=none&o=asc,cost.sum';
   const up = (written: string, index: number) => writeState(upTo(view(written), index, DIMENSIONS));
 
@@ -108,7 +108,7 @@ test('a level is looked up in the view’s time and the levels down to it, a chi
   ]);
 });
 
-test.describe('The scope’s words', () => {
+describe('The scope’s words', () => {
   test('a level in the path says only the parts of its label no level before it said, and all of them where none is new', () => {
     expect(pathWords(['030_self_hosting_bugs · PilotApp to GA', '030_self_hosting_bugs · Phase 3', 'Phase 3'])).toEqual(['030_self_hosting_bugs · PilotApp to GA', 'Phase 3', 'Phase 3']);
     expect(pathWords(['Recipes', '#2 Sort the spices', 'Turn 1 · brief'])).toEqual(['Recipes', '#2 Sort the spices', 'Turn 1 · brief']);
