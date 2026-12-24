@@ -3,16 +3,15 @@
  * (F196.5, F135.11): the week's next extension and running the quota out, in the words of the gold
  * bar's overrule, under a heading that names the halt. The one given is drawn as given, a press on
  * it takes it back, and a press on the other gives that one in its place; nothing moves at a press,
- * the popover stays open and no toast shows. At the second limit running it out is alone, in its
- * own half; and there is no section where nothing may be given. A press asks for what its button
- * shows, and is refused once that came or moved. At its halt the one given takes hold in the halt's
- * place, the gold bar silent. The readings are the fake controller's, on the backend's fleet stream.
+ * the popover stays open and no toast shows; and there is no section where nothing may be given. How
+ * a press's wait is drawn, and running it out alone at the second limit, are
+ * usage-ahead.browser.test.tsx's. A press asks for what its button shows, and is refused once that
+ * came or moved. At its halt the one given takes hold in the halt's place, the gold bar silent. The
+ * readings are the fake controller's, on the backend's fleet stream.
  */
 
 import type { Browser, Locator, Page } from '@playwright/test';
-import type { FormTestEvent } from '@/lib/test/test-events';
 import { expect, test } from '../support/fixtures';
-import { waitTestEvent } from '../support/helpers';
 import { AuthFactory } from '../support/helpers/auth-factory';
 import { createDeploymentSseHelper } from '../support/helpers/deployment-sse';
 import { slowNetwork } from '../support/network';
@@ -72,7 +71,7 @@ async function goldSeen(page: Page): Promise<() => Promise<string[]>> {
 }
 
 test.describe('The week’s next halt, pre-approved from the usage ring', () => {
-  test('gives the next extension or running the quota out, takes each back and gives each in the other’s place, on every person’s page, nothing moving and no toast', { tag: '@core' }, async ({
+  test('gives the next extension or running the quota out, takes each back and gives each in the other’s place, on every person’s page, nothing moving and no toast; its press still waits in the popover closed and opened again', { tag: '@core' }, async ({
     page,
     browser,
     frontendUrl,
@@ -126,90 +125,17 @@ test.describe('The week’s next halt, pre-approved from the usage ring', () => 
 
     for (const each of [page, other.page]) await expect(each.getByTestId('app-shell.toast.item')).toHaveCount(0);
     await other.close();
-  });
 
-  test('is disabled as its press waits, the spinner in the check’s place, another press doing nothing meanwhile, also in the popover closed and opened again, and has the keyboard’s focus back once it lands', async ({
-    page,
-    people,
-    controller,
-    conditions,
-    usage,
-  }) => {
-    await people.signIn();
-    await controller.usage({ seven_day: 0.62, five_hour: 0.1 });
-    await opened(page, '/profile');
-    await usage.extension.click();
-    await expectGiven(usage.extension, true);
-    await expect(usage.extension).toBeEnabled();
-    const parts = [usage.popover, usage.extension, usage.extension.getByText('Go on to 95%'), usage.runOut];
-    const at = await places(...parts);
-
+    // A press on its way still waits in the popover closed and opened again.
     const restore = await slowNetwork(page, 2_000);
-    const landed = waitTestEvent<FormTestEvent>(page, 'form', (event) => event.formId === 'shell.usage.take-back' && event.phase === 'success');
-    await usage.extension.press('Enter');
-    await expect(usage.extension).toBeDisabled();
-    const spinner = usage.extension.locator('.spinner');
-    await expect(spinner).toBeVisible();
-    await expect(usage.extension.locator('.lucide-check')).toHaveCount(0);
-    expect(await places(...parts)).toEqual(at);
-    // As it is laid out: the box of an icon that turns is another at each moment.
-    const laidOut = (icon: Locator) => icon.evaluate((svg) => [getComputedStyle(svg).right, getComputedStyle(svg).top, getComputedStyle(svg).width]);
-    const turning = await laidOut(spinner);
-
-    // One press that writes at a time: the other button's does nothing.
-    await expect(usage.runOut).toBeEnabled();
-    await usage.runOut.click();
+    await usage.extension.click();
     await page.keyboard.press('Escape');
     await expect(usage.popover).toHaveCount(0);
     await usage.ring.click();
     await expect(usage.extension).toBeDisabled();
-    await expect(spinner).toBeVisible();
     await restore();
-    await landed;
     await expect(usage.extension).toBeEnabled();
-    await expectGiven(usage.extension, false);
-    await expectGiven(usage.runOut, false);
-    expect((await conditions.usage()).ahead!.given).toBeNull();
-
-    // By the keyboard, there and back, the focus on the button pressed.
-    await usage.extension.press('Enter');
     await expectGiven(usage.extension, true);
-    await expect(usage.extension).toBeFocused();
-    expect(await laidOut(usage.extension.locator('.lucide-check'))).toEqual(turning);
-    await page.keyboard.press('Enter');
-    await expectGiven(usage.extension, false);
-    await expect(usage.extension).toBeFocused();
-  });
-
-  test('is running the quota out alone where the next halt is at the second limit, in its own half, where it stood', async ({ people, controller, shell, usage, deploymentSse }) => {
-    await people.signIn();
-    await controller.usage({ seven_day: 0.62, five_hour: 0.1 });
-    await shell.open('/profile');
-    await deploymentSse.ensureConnected();
-    await usage.ring.click();
-    await expect(usage.runOut).toBeVisible();
-    const [[x, , width, height]] = await places(usage.runOut);
-    await usage.ring.click();
-
-    // The halt at 93%, and its extension to the second limit, behind which one waits too.
-    await controller.usage({ seven_day: 0.93, five_hour: 0.1 });
-    await shell.goldBadge('week_halt').click();
-    await shell.goldOverrule(shell.goldPopover).click();
-    await expect(shell.goldBadge('week_halt')).toHaveCount(0);
-    await usage.ring.click();
-    await expect(usage.aheadHeading).toHaveText('When the week reaches 98%');
-    await expect(usage.extension).toHaveCount(0);
-    const [alone] = await places(usage.runOut);
-    expect([alone[0], alone[2], alone[3]]).toEqual([x, width, height]);
-
-    expect(await usage.notchAt()).toBe(98);
-    await usage.runOut.click();
-    await expectGiven(usage.runOut, true);
-    await expect(usage.notch).toHaveCount(0);
-    expect(await places(usage.runOut)).toEqual([alone]);
-    await usage.runOut.click();
-    await expectGiven(usage.runOut, false);
-    await expect.poll(() => usage.notchAt()).toBe(98);
   });
 
   test('has no section while the week’s halt holds, while the quota is being run out, and once a stale reading’s week counts as reset', async ({ page, people, controller, shell, usage }) => {
