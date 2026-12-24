@@ -189,7 +189,9 @@ describe('While its calls come', () => {
     const screen = await mount(steps(lines));
     const run = screen.getByTestId('chat.run');
     const head = run.getByRole('button').first();
-    await head.click();
+    // Its own click: the pointer's would move the fake clock on.
+    (head.element() as HTMLElement).click();
+    await advance(0);
     const tools = run.getByTestId('chat.tool');
     expect(tools.elements()).toHaveLength(2);
     return {
