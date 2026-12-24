@@ -18,6 +18,7 @@
  * session log, live, and fails that continuation's start with its reason (F125). A block whose
  * writer Pilot asked about it carries the mark in its head on the timeline, live, a one-ask item's
  * and a confirmation's in the item's head, and the mark opens the document at the questions (F52.2).
+ * Its line on a phone is src/components/timeline/item.browser.test.tsx's.
  */
 
 import { test, expect } from '../support/fixtures';
@@ -26,7 +27,7 @@ import { coloursOf, hue } from '../support/contrast';
 import type { Controller } from '../support/controller';
 import { makeUnique } from '../support/helpers';
 import type { People } from '../support/people';
-import { projectAddress, type Projects } from '../support/projects';
+import type { Projects } from '../support/projects';
 import { PHONE_ZOOM } from '../support/screen';
 import { clarificationAddress, documentAddress } from '../support/page-objects/overlay-page';
 import { sessionLogAddress } from '../support/page-objects/session-log-page';
@@ -219,49 +220,6 @@ test.describe('A registered document', () => {
     await expect(item.job.root).toHaveAttribute('data-form', 'ended');
     await expect(item.job.root).toHaveAttribute('href', sessionLogAddress(project, job));
     await expect(item.job.root).toBeVisible();
-  });
-
-  test.describe('on a phone', () => {
-    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
-
-    test('is Pilot’s line as a done line is there: no Open or Discuss on it, a tap on it before its read opening the menu of its Discuss, and once read its document as a view', async ({
-      people,
-      projects,
-      controller,
-      chats,
-      timeline,
-      overlay,
-      deploymentSse,
-      page,
-    }) => {
-      const { project, work, environment } = await running({ people, projects });
-      const survey = await registered(controller, projects, environment, work, SURVEY_PATH, SURVEY);
-      await timeline.open(project);
-      await deploymentSse.ensureConnected();
-      const item = timeline.item(survey);
-
-      await expect(item.root).toHaveAttribute('data-state', 'pilots');
-      await expect(item.lineTitle).toHaveText('survey.md');
-      await expect(item.open).toHaveCount(0);
-      await expect(item.lineLink).toHaveCount(0);
-      await expect(item.lineDiscuss).toHaveCount(0);
-      await item.lineKind.tap();
-      await expect(item.lineMenu.getByRole('menuitem')).toHaveText(['Copy link', 'Discuss']);
-      await expect(page).toHaveURL(projectAddress(project));
-      await item.lineKind.tap();
-      await expect(item.lineMenu).toHaveCount(0);
-
-      const pass = await chats.pass(project);
-      await endTurn(controller, environment);
-      await pass.running();
-      await expect(item.lineTitle).toHaveText('The survey');
-      await expect(item.open).toHaveCount(0);
-      await expect(item.lineDiscuss).toHaveCount(0);
-      await item.lineKind.tap();
-      await expect(page).toHaveURL(await projects.linkAt(documentAddress(project, survey)));
-      await expect(overlay.discuss).toBeVisible();
-      await expect(item.lineMenu).toHaveCount(0);
-    });
   });
 
   test('whose writer Pilot asked about a block carries the mark, live, in the block’s head inline, in the item’s head of a one-ask item and a confirmation, and none on a card nor any line under a title; the mark opens the document at the questions', async ({
@@ -533,19 +491,6 @@ test.describe('A registered document', () => {
 
 test.describe('A registered document on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
-
-  test('is Pilot’s line with what Pilot does on a row of its own under the title', async ({ people, projects, controller, timeline }) => {
-    const { project, work, environment } = await running({ people, projects });
-    const survey = await registered(controller, projects, environment, work, SURVEY_PATH, SURVEY);
-    await timeline.open(project);
-    const item = timeline.item(survey);
-    await expect(item.pilots.root).toHaveText('Awaiting the run');
-
-    const title = (await item.lineTitle.boundingBox())!;
-    const button = (await item.pilots.root.boundingBox())!;
-    expect(button.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
-    expect(button.x).toBeLessThan(title.x + 10);
-  });
 
   test('opened while its pass pre-rules it has the strip under its head across the screen, Stop and take over under its words at the right', async ({
     people,

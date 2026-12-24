@@ -4,7 +4,7 @@
  * triangle and *Edited* a pencil, their words kept for a screen reader, and the page scrolls no
  * wider than itself; on the narrowest an item's head, a work item's with its Session log and Stop
  * icons too, wraps rather than leave its card, Discuss staying at the end of its first row. A wide
- * window keeps every word.
+ * window keeps every word, an item's head's in src/components/timeline/item-head.browser.test.tsx.
  */
 
 import type { Locator } from '@playwright/test';

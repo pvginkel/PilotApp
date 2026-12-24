@@ -1,16 +1,14 @@
 /**
  * Pilot's jobs on the items they follow from (F59.1): no line of its own but the setup's; while it
  * is queued or runs, its button at the end of the item's line beside the time, the pulsing dot,
- * Pilot's mark and its title, shown always and adding no height, a work item's quiet line's
- * included, the job after its run's turn; once ended, Pilot's mark among the
+ * Pilot's mark and its title, shown always and adding no height; once ended, Pilot's mark among the
  * line's actions, first, under the mouse; failed or stopped, the button in the destructive colour
  * saying so, with Retry beside it, asking first in the app's one question (F26.8, F67.1), its act
  * Retry in the primary with the job's mark under the mouse (F59.3), whose job then stands in its
- * place. An open card carries it in
- * its head after the time, its dot going with it where the head wraps. Each opens the job's session log, which still opens at its address
- * reached cold. On a phone a running job's button takes a row under the line's title, the ended
- * mark is left to the item's view, and the menu of a line with nothing behind it offers the job
- * beside Discuss (F13.7, F13.9). An opened document's head carries the job and the item's Undo
+ * place. Each opens the job's session log, which still opens at its address
+ * reached cold. In an open card's head, on a quiet line and on a phone's line and its menu (F13.7,
+ * F13.9) it is item-head.browser.test.tsx's and item.browser.test.tsx's, in
+ * src/components/timeline. An opened document's head carries the job and the item's Undo
  * before Discuss, and a worker's run's session log's head the job after its turn (F28.10): off a
  * phone the job's log lies over the tab showing, or takes the log's place; on a phone a running
  * job takes a row under the view's top line, and its log is a view pushed over the one it opens
@@ -20,7 +18,7 @@
 import type { Locator, Page } from '@playwright/test';
 import type { FormTestEvent } from '@/lib/test/test-events';
 import { test, expect } from '../support/fixtures';
-import { expectConsoleError, makeUnique, makeUniqueToken, waitTestEvent } from '../support/helpers';
+import { expectConsoleError, makeUnique, waitTestEvent } from '../support/helpers';
 import type { Projects } from '../support/projects';
 import { documentAddress } from '../support/page-objects/overlay-page';
 import { sessionLogAddress } from '../support/page-objects/session-log-page';
@@ -233,112 +231,6 @@ test.describe('Pilot’s job on a line', () => {
     await expect(job.root).toHaveAttribute('data-form', 'failed');
     await expect(job.root).toHaveAttribute('href', sessionLogAddress(project, failedId));
     expect((await projects.work(project, failedId)).retried).toBeNull();
-  });
-});
-
-test.describe('Pilot’s job on a work item’s quiet line', () => {
-  test('after the run’s turn stands on its line, adding no height to it, running or ended', async ({
-    page,
-    people,
-    projects,
-    chats,
-    controller,
-    timeline,
-    deploymentSse,
-  }) => {
-    const me = await people.signIn();
-    const project = await projects.make({ name: makeUnique('Quiet job'), members: [me.handle!] });
-    const started = await chats.opening(project);
-    const work = await projects.startWork(project, { title: 'Surveying the camp', brief: 'Survey the camp.', cwd: '/work/Example' });
-    await expect.poll(async () => (await projects.work(project, work)).state).toBe('running');
-    const { id: environment } = await projects.environment(project, work);
-    await timeline.open(project);
-    await deploymentSse.ensureConnected();
-    const item = timeline.item(work);
-
-    await controller.finish(environment, 'claude-1');
-    const session = await started();
-    await expect(item.root).toHaveAttribute('data-state', 'done');
-    await expect(item.root).toHaveClass(/\bquiet\b/);
-    await expect(item.job.root).toHaveAttribute('data-form', 'running');
-    await expect(item.job.root).toHaveText(NEXT);
-    await away(page);
-    const running = await box(item.line);
-
-    await controller.finish(chats.store, session, 'success', 'Nothing is next.');
-    await expect(item.job.root).toHaveAttribute('data-form', 'ended');
-    await away(page);
-    expect((await box(item.line)).height).toBe(running.height);
-    await item.line.hover();
-    await expect(item.job.root).toBeVisible();
-    expect((await box(item.line)).height).toBe(running.height);
-  });
-});
-
-test.describe('Pilot’s job on a phone', () => {
-  test.use({ viewport: PHONE, hasTouch: true });
-
-  test('running, takes a row of its own under the line’s title, its dot near the title’s left edge; ended, leaves the line', async ({
-    people,
-    projects,
-    chats,
-    controller,
-    timeline,
-    deploymentSse,
-  }) => {
-    const me = await people.signIn();
-    const project = await projects.make({ name: makeUnique('Phone job'), members: [me.handle!] });
-    const started = await chats.opening(project);
-    const question = await projects.place(project, { kind: 'question', title: 'Which lake?', text: QUESTION, by_pilot: true });
-    await projects.answer(question, 'Q1', 'Lake Como');
-    const session = await started();
-    await timeline.open(project);
-    await deploymentSse.ensureConnected();
-    const item = timeline.item(question);
-
-    await expect(item.job.root).toHaveAttribute('data-form', 'running');
-    const [title, button, dot] = await Promise.all([box(item.lineTitle), box(item.job.root), box(item.job.pulse)]);
-    expect(button.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
-    expect(dot.x - title.x).toBeGreaterThanOrEqual(0);
-    expect(dot.x - title.x).toBeLessThanOrEqual(8);
-
-    await controller.finish(chats.store, session, 'success', 'Nothing is next.');
-    await expect(item.job.root).toHaveCount(0);
-  });
-
-  test('on a wait’s done line, its menu offers the job beside Discuss, opening its session log', async ({
-    page,
-    people,
-    projects,
-    chats,
-    controller,
-    timeline,
-    waits,
-    sessionLog,
-  }) => {
-    const me = await people.signIn();
-    const project = await projects.makeWithSession({ name: makeUnique('Menu job'), members: [me.handle!] });
-    const card = `W${makeUniqueToken(6).toUpperCase()}-1`;
-    const wait = await waits.add(project, { kind: 'card_wait', title: 'The card is done', cards: [card], states: ['Done'] });
-    expect(await waits.transition({ card, from: 'In Progress', to: 'Done', by: 'pieter' })).toBe(1);
-    const opened = await chats.opening(project);
-    const run = await waits.run(wait);
-    // Pilot closes the wait in its run's turn, which then ends.
-    const session = await opened();
-    await waits.close(wait, 'The card read Done');
-    await controller.finish(chats.store, session);
-    await expect.poll(async () => (await projects.item(project, wait)).job?.work.state).toBe('idle');
-    const { title } = (await projects.item(project, wait)).job!;
-    await timeline.open(project);
-    const item = timeline.item(wait);
-
-    await expect(item.root).toHaveAttribute('data-state', 'done');
-    await item.lineTitle.tap();
-    await expect(item.lineMenu.getByRole('menuitem')).toHaveText([title, 'Copy link', 'Discuss']);
-    await item.lineMenuJob.tap();
-    await expect(page).toHaveURL(sessionLogAddress(project, run));
-    await expect(sessionLog.item).toHaveText(title);
-    await expect(item.lineMenu).toHaveCount(0);
   });
 });
 

@@ -11,11 +11,9 @@
  * nothing. A done work item's Debrief stays on its line, its tap opening the debrief as a view,
  * and its session log's view carries it in its head, pushing the debrief over the log (F26.6,
  * F26.9). An item's head keeps Discuss at the end of its first line however the rest wraps, and
- * puts "for <user>" on a line of its own under the rest, led by its icon, on every kind; no row of
- * it ends on a dot, each dot going with the part after it, a part wider than the row wrapping
- * behind its dot; and Urgent's triangle stands centred on the capitals of the head's text, as the
- * kind's icon. Off a phone the line keeps its actions under the mouse, and the address is as it
- * was.
+ * puts "for <user>" on a line of its own under the rest, led by its icon, on every kind. Its dots
+ * and Urgent's triangle are item-head.browser.test.tsx's, and a done line's title as a link and the
+ * line off a phone item.browser.test.tsx's, in src/components/timeline.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -420,41 +418,6 @@ test.describe('A done line on a phone', () => {
     await expect(page).toHaveURL(projectAddress(id));
   });
 
-  test('has its title as its way in from the keyboard and a screen reader, a link named by the title that opens its document’s view; a work item’s its session log’s', async ({
-    page,
-    people,
-    projects,
-    timeline,
-    overlay,
-    sessionLog,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Keys'), members: [me.handle!] });
-    const decision = await projects.place(id, { kind: 'decision', title: 'Which shelter?', text: DECISION });
-    const work = await projects.startWork(id, { title: 'Surveying the stylesheets', brief: 'Survey the stylesheets.', cwd: '/work/Example' });
-    await projects.answer(decision, 'D1', 'Tunnel');
-    await projects.transition(id, 'finished');
-    await timeline.open(id);
-    const item = timeline.item(decision);
-
-    const link = item.line.getByRole('link', { name: 'Which shelter?' });
-    await expect(link).toHaveAttribute('href', documentAddress(id, decision));
-    await item.lineTitle.focus();
-    await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, decision)));
-    await expect(overlay.discuss).toBeVisible();
-    await overlay.back.tap();
-    await expect(overlay.root).toHaveCount(0);
-
-    const line = timeline.item(work);
-    await expect(line.root).toHaveAttribute('data-state', 'done');
-    await expect(line.line.getByRole('link', { name: 'Surveying the stylesheets' })).toHaveAttribute('href', sessionLogAddress(id, work));
-    await line.lineTitle.focus();
-    await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(sessionLogAddress(id, work));
-    await expect(sessionLog.discuss).toBeVisible();
-  });
-
   test('a work item’s opens its session log as a view, whose head carries Discuss', async ({ page, people, projects, timeline, sessionLog }) => {
     const me = await people.signIn();
     const id = await projects.make({ name: makeUnique('Logged'), members: [me.handle!] });
@@ -531,31 +494,5 @@ test.describe('A done line on a phone', () => {
     await sessionLog.overlay.getByTestId('overlay.back').tap();
     await expect(sessionLog.overlay).toHaveCount(0);
     await expect(page).toHaveURL(projectAddress(id));
-  });
-});
-
-test.describe('Off a phone', () => {
-  test('a done line keeps Open and Discuss under the mouse, and a click on it off its title opens nothing; an item’s address goes to the item in the timeline', async ({
-    page,
-    people,
-    projects,
-    timeline,
-    overlay,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Desk'), members: [me.handle!] });
-    const decision = await projects.place(id, { kind: 'decision', title: 'Which shelter?', text: DECISION });
-    await projects.answer(decision, 'D1', 'Tunnel');
-    await timeline.openAt(id, decision);
-    const item = timeline.item(decision);
-
-    await expect(overlay.root).toHaveCount(0);
-    await expect(item.root).toBeInViewport();
-    await item.line.hover();
-    await expect(item.open).toBeVisible();
-    await expect(item.lineDiscuss).toBeVisible();
-    await item.said.click();
-    await expect(page).toHaveURL(await projects.linkAt(addressOf(id, decision)));
-    await expect(overlay.root).toHaveCount(0);
   });
 });

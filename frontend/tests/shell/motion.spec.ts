@@ -1,11 +1,12 @@
 /**
  * Motion under the reduced-motion setting, which Remote Desktop reports (D2): what moves goes
  * instant — the chat's fades, a streamed text's included, the toast's slide-in, the transitions
- * such as the switch's knob and a step line's chevron, the smooth scrolls — and an arriving item's
- * flash, as a jump's, holds its ring for its time, with no fade, its end still clearing it; no reply is left
- * hidden. What says that something runs keeps moving: a work item's pulse, the chat's dancing dots,
+ * such as a step line's chevron — and no reply is left
+ * hidden. What says that something runs keeps moving: the chat's dancing dots,
  * a running call's spinner and the loading bar's stretch. Under no preference everything moves as
- * before. The suite's pages reduce motion (fixtures-infrastructure.ts), so each test here sets the
+ * before. The unit suite has the rest: the switch's knob and a smooth scroll in
+ * src/lib/motion.browser.test.tsx, an item's flash in src/components/timeline/item.browser.test.tsx
+ * and a run's pulse in work.browser.test.tsx beside it. The suite's pages reduce motion (fixtures-infrastructure.ts), so each test here sets the
  * setting itself, both ways.
  */
 
@@ -28,10 +29,6 @@ const toolUse = (id: string, name: string, input: object) =>
 const toolResult = (id: string, content: string) =>
   line({ type: 'user', message: { role: 'user', content: [{ tool_use_id: id, type: 'tool_result', content }] }, parent_tool_use_id: null });
 
-const QUESTION = '```question id=Q1\n```\n';
-const NOTICE = 'A notice.\n';
-const URGENT = '---\nurgent: true\n---\n\nA storm comes.\n';
-
 const reduce = (page: Page, reduced: boolean) => page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
 
 /** Whether anything in the element, its pseudo-elements included, runs an animation, a style's or a script's. */
@@ -43,42 +40,6 @@ const fades = (within: Locator) =>
   within
     .locator('.animate-fade-in')
     .evaluateAll((elements) => elements.map((element) => [getComputedStyle(element).animationDuration, getComputedStyle(element).opacity]));
-
-declare global {
-  interface Window {
-    nextRing?: Promise<string[]>;
-  }
-}
-
-/**
- * Reads the next flash of the animation `name` that starts on the page, an arrival's or a jump's:
- * its ring at each of the `times`, in milliseconds, by default its start and halfway through, the
- * flash held there to read it, then left to run to its end.
- */
-async function watchRing(page: Page, name = 'fresh', times = [0, 800]): Promise<() => Promise<string[]>> {
-  await page.evaluate(
-    ({ name, times }) => {
-      window.nextRing = new Promise<string[]>((resolve) => {
-        document.addEventListener('animationstart', function read(event) {
-          if (event.animationName !== name) return;
-          document.removeEventListener('animationstart', read);
-          const target = event.target as HTMLElement;
-          const flash = target.getAnimations().find((animation) => (animation as CSSAnimation).animationName === name)!;
-          flash.pause();
-          const at = (time: number) => {
-            flash.currentTime = time;
-            return getComputedStyle(target).boxShadow;
-          };
-          const ring = times.map(at);
-          flash.play();
-          resolve(ring);
-        });
-      });
-    },
-    { name, times },
-  );
-  return () => page.evaluate(() => window.nextRing!);
-}
 
 test.describe('Under reduced motion', () => {
   test('a reply in the chat stands at once, its fades and its chevron’s turn instant, while the cue’s dots and a running call’s spinner move; under no preference they fade and turn', async ({
@@ -129,126 +90,6 @@ test.describe('Under reduced motion', () => {
     await reduce(page, true);
     await expect(fresh).toHaveCSS('animation-duration', '0s');
     await expect(fresh).toHaveCSS('opacity', '1');
-  });
-
-  test.describe('on the timeline', () => {
-    // Short enough that fourteen done lines fill more than the timeline.
-    test.use({ viewport: { width: 1280, height: 600 } });
-
-    test('an arrival’s flash holds its ring with no fade, a scroll to an item jumps and the switch’s knob moves at once; under no preference the ring fades, the scroll glides and the knob slides', async ({
-      page,
-      people,
-      projects,
-      timeline,
-      projectHead,
-    }) => {
-      const me = await people.signIn();
-      const id = await projects.makeWithSession({ name: makeUnique('Motion'), members: [me.handle!] });
-      const ask = await projects.place(id, { kind: 'question', title: 'The ask', text: QUESTION });
-      for (let index = 0; index < 14; index += 1) {
-        const answered = await projects.place(id, { kind: 'question', title: `Answered ${index + 1}`, text: QUESTION });
-        await projects.answer(answered, 'Q1', 'Yes');
-      }
-      await timeline.open(id);
-      await expect.poll(() => timeline.fromEnd()).toBeLessThan(2);
-      const knob = projectHead.autopilot.locator('.knob');
-
-      let ring = await watchRing(page);
-      const still = await projects.place(id, { kind: 'notice', title: 'Still', text: NOTICE });
-      const [start, middle] = await ring();
-      expect(start).toMatch(/ 4px$/);
-      expect(middle).toBe(start);
-      await expect(timeline.item(still).root).not.toHaveClass(/\bfresh\b/);
-
-      // Read in the click's own task: a jump is there at once, a glide not yet.
-      const scrollToAsk = () =>
-        timeline.root.evaluate((feed) => {
-          const before = feed.scrollTop;
-          document.querySelector<HTMLElement>('[data-testid="timeline.open-above"]')!.click();
-          return feed.scrollTop - before;
-        });
-      await expect(timeline.openAbove).toHaveText('1 open above');
-      expect(await scrollToAsk()).toBeLessThan(0);
-      await expect(timeline.item(ask).root).toBeInViewport();
-      await expect(knob).toHaveCSS('transition-duration', '0s');
-
-      await reduce(page, false);
-      await timeline.root.evaluate((feed) => feed.scrollTo({ top: feed.scrollHeight }));
-      await expect.poll(() => timeline.fromEnd()).toBeLessThan(2);
-      ring = await watchRing(page);
-      const fading = await projects.place(id, { kind: 'notice', title: 'Fading', text: NOTICE });
-      // Faded towards the item's own shadow, a list padded to the ring's length.
-      const [from, halfway] = await ring();
-      expect(from).toContain(start);
-      expect(halfway).not.toContain(start);
-      await expect(timeline.item(fading).root).not.toHaveClass(/\bfresh\b/);
-
-      await expect(timeline.openAbove).toHaveText('1 open above');
-      expect(await scrollToAsk()).toBe(0);
-      await expect(timeline.item(ask).root).toBeInViewport();
-      await expect(knob).toHaveCSS('transition-duration', '0.15s');
-    });
-  });
-
-  test('a jump’s flash holds its ring for its time; under no preference its 2px ring holds half a second, then fades over 1.5 s, starting a light blue nearly opaque on the dark theme', async ({
-    page,
-    people,
-    projects,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Jump'), members: [me.handle!] });
-    const storm = await projects.place(id, { kind: 'notice', title: 'Storm', text: URGENT });
-    for (let index = 0; index < 8; index += 1) {
-      await projects.place(id, { kind: 'notice', title: `Notice ${index + 1}`, text: NOTICE });
-    }
-    await timeline.open(id);
-    const item = timeline.item(storm);
-    // The banner's Show jumps to the item, as every jump does: a ring read at its start, while it
-    // holds, and a third into its fade.
-    const jump = async () => {
-      const ring = await watchRing(page, 'jump', [0, 400, 1000]);
-      await timeline.banner(storm).click();
-      await expect(item.root).toHaveCSS('animation-duration', '2s');
-      return ring();
-    };
-
-    const [held, still, later] = await jump();
-    expect(held).toMatch(/ 0px 0px 0px 2px$/);
-    expect([still, later]).toEqual([held, held]);
-    await expect(item.root).not.toHaveClass(/\bflash\b/);
-
-    await reduce(page, false);
-    for (const [scheme, alpha] of [
-      ['light', '0.35'],
-      ['dark', '0.9'],
-    ] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
-      await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
-      const [start, holding, fading] = await jump();
-      expect(start).toMatch(new RegExp(`^rgba\\(\\d+, \\d+, \\d+, ${alpha}\\) 0px 0px 0px 2px$`));
-      expect(holding).toBe(start);
-      expect(fading).not.toBe(start);
-      expect(fading).toMatch(/ 0px 0px 0px 2px$/);
-      await expect(item.root).not.toHaveClass(/\bflash\b/);
-    }
-  });
-
-  test('a work item’s pulse keeps moving, as under no preference', async ({ page, people, projects, controller, timeline }) => {
-    const me = await people.signIn();
-    const project = await projects.make({ name: makeUnique('Motion'), members: [me.handle!] });
-    // The environment the start creates is held `provisioning`.
-    await controller.settleCreates(null);
-    await timeline.open(project);
-    const work = await projects.startWork(project, { title: 'Survey the stylesheets', brief: 'Survey.', cwd: '/work/Example' });
-    const pulse = timeline.item(work).work.live.locator('.pulse');
-    await expect(pulse).toBeVisible();
-
-    for (const reduced of [true, false]) {
-      await reduce(page, reduced);
-      await expect(pulse).toHaveCSS('animation-duration', '1.4s');
-      expect(await moving(pulse)).toBe(true);
-    }
   });
 
   test('a toast stands at once, while the loading bar’s stretch keeps moving; under no preference the toast slides in', async ({

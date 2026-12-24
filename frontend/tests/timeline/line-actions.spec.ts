@@ -2,17 +2,16 @@
  * A done line's actions under the mouse (F13.8): what the line says shows always, its actions — Open,
  * Undo, the link icon and Discuss, side by side with no gap (F187.2) — only while the mouse is on
  * the line or the focus in it, taking no room until then
- * and adding no height, and always on a screen with no hover wider than a phone; a done work
- * item's Debrief shows always, right of them and before the time, and never moves as they show
- * (F26.6, D158); its title opens what is behind the line, the document in its tab or a work item's
- * session log in its popover.
+ * and adding no height, and always on a screen with no hover wider than a phone, a done work item's
+ * Debrief after them; its title opens the document behind the line in its tab. A work item's line,
+ * its Debrief, which never moves as they show (F26.6, D158), and what its title opens are
+ * src/components/timeline/item.browser.test.tsx's.
  */
 
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import { documentAddress } from '../support/page-objects/overlay-page';
-import { sessionLogAddress } from '../support/page-objects/session-log-page';
 import { projectAddress } from '../support/projects';
 
 const DECISION = 'Which tent do we take?\n\n```decision id=D1\noptions:\n  - Dome\n  - Tunnel\n```\n';
@@ -84,72 +83,6 @@ test.describe('A done line’s actions', () => {
     await expect(item.lineAttachment).toBeFocused();
     await expect(item.lineDiscuss).toBeVisible();
     expect(await height(item.line)).toBe(line.height);
-  });
-
-  test('add no height to a work item’s quiet line', async ({ page, people, projects, timeline }) => {
-    const me = await people.signIn();
-    const id = await projects.make({ name: makeUnique('Quiet'), members: [me.handle!] });
-    const work = await projects.startWork(id, { title: 'Surveying the stylesheets', brief: 'Survey the stylesheets.', cwd: '/work/Example' });
-    await projects.transition(id, 'finished');
-    await timeline.open(id);
-    const item = timeline.item(work);
-
-    await away(page);
-    await expect(item.root).toHaveAttribute('data-state', 'done');
-    await expect(item.root).toHaveClass(/\bquiet\b/);
-    await expect(item.open).toBeHidden();
-    const line = await height(item.line);
-    await item.line.hover();
-    await expect(item.open).toBeVisible();
-    await expect(item.lineLink).toBeVisible();
-    await expect(item.lineDiscuss).toBeVisible();
-    expect(await height(item.line)).toBe(line);
-  });
-
-  test('leave a done work item’s Debrief shown always, right of them and before the time, where it never moves as they show and touches them while they do; the focus reaches it after them', async ({
-    page,
-    people,
-    projects,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.make({ name: makeUnique('Debriefed'), members: [me.handle!] });
-    const work = await projects.startWork(id, { title: 'Surveying the stylesheets', brief: 'Survey the stylesheets.', cwd: '/work/Example' });
-    await expect.poll(async () => (await projects.work(id, work)).state).toBe('running');
-    await projects.debrief(work, 'It went well.');
-    await projects.transition(id, 'finished');
-    await timeline.open(id);
-    const item = timeline.item(work);
-
-    await away(page);
-    await expect(item.root).toHaveAttribute('data-state', 'done');
-    await expect(item.open).toBeHidden();
-    await expect(item.lineDiscuss).toBeHidden();
-    await expect(item.debrief).toBeVisible();
-    const [line, debrief, time] = await Promise.all([box(item.line), box(item.debrief), box(item.lineTime)]);
-    expect(debrief.x + debrief.width).toBeLessThanOrEqual(time.x);
-
-    await item.line.hover();
-    for (const action of [item.open, item.lineLink, item.lineDiscuss]) await expect(action).toBeVisible();
-    expect(await box(item.debrief)).toEqual(debrief);
-    const discuss = await box(item.lineDiscuss);
-    expect(discuss.x + discuss.width).toBeCloseTo(debrief.x, 0);
-    expect(await height(item.line)).toBe(line.height);
-
-    await away(page);
-    await expect(item.lineDiscuss).toBeHidden();
-    expect(await box(item.debrief)).toEqual(debrief);
-
-    await item.lineTitle.focus();
-    await page.keyboard.press('Tab');
-    await expect(item.open).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(item.lineLink).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(item.lineDiscuss).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(item.debrief).toBeFocused();
-    expect(await box(item.debrief)).toEqual(debrief);
   });
 
   test('take the focus back from the session log Open opened, from the keyboard or the mouse', async ({ page, people, projects, timeline, sessionLog }) => {
@@ -239,20 +172,5 @@ test.describe('A done line’s title', () => {
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, decision)));
     await expect(docTabs.document(decision).root).toBeVisible();
-  });
-
-  test('of a work item opens its session log in the popover', async ({ page, people, projects, timeline, sessionLog }) => {
-    const me = await people.signIn();
-    const id = await projects.make({ name: makeUnique('Log'), members: [me.handle!] });
-    const work = await projects.startWork(id, { title: 'Surveying the stylesheets', brief: 'Survey the stylesheets.', cwd: '/work/Example' });
-    await projects.transition(id, 'finished');
-    await timeline.open(id);
-    const item = timeline.item(work);
-
-    await expect(item.lineTitle).toHaveAttribute('href', sessionLogAddress(id, work));
-    await item.lineTitle.click();
-    await expect(page).toHaveURL(sessionLogAddress(id, work));
-    await expect(sessionLog.overlay).toBeVisible();
-    await expect(sessionLog.item).toHaveText('Surveying the stylesheets');
   });
 });

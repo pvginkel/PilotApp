@@ -1,8 +1,8 @@
 /**
  * A work item on the timeline (F26): open, its head with the env chip once its start has one, its
  * name going nowhere, on a phone an icon whose tap shows the name in a popover, a pulse 8px from
- * what stands before it from its start, and the running time, "17m", beside it once its run began,
- * counted by the wall clock and again as the page comes back into view (F26.1, F12, W1), and its
+ * what stands before it from its start, and the running time, "17m", beside it once its run began
+ * (F26.1, F12; its count, src/components/timeline/work.browser.test.tsx), and its
  * one line (F26.2), live as the server moves it (F80.2) and standing still, the pulse the tile's one
  * motion (W2) — the server's own words while the session comes up or its environment restarts, the
  * call it runs alone, in the cue's colour, its code in the mono face and a command's description
@@ -10,14 +10,14 @@
  * which a phone puts under it — a call whose input streams in by its verb alone, a call that is no
  * status on its own by the verb it is given — why the gate holds its start (F141.5), a slot among it (F143.4),
  * "Stopped · <time>" with the cause of a stop made elsewhere (F71), a failure's error (F125) — and
- * its Session log (F26.3). Done, it is a quieter line, its Open the session log, with
- * no Undo and its attachments' indicator (F13.5, F26.6, F13.6), and so is every work item of a
+ * its Session log (F26.3). Done, it is a quieter line
+ * (F13.5, F26.6; src/components/timeline/item.browser.test.tsx), and so is every work item of a
  * finished project (F5.3); one whose session gave a debrief carries the Debrief from its turn's
  * end, which opens the debrief where the session log opens (F26.6, F26.9). A run of work items under
  * its last member's dividers (F9.1) is src/components/timeline/rows.test.ts's.
  */
 
-import type { Locator, Page } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import { heightOf, iconOf } from '../support/lines';
@@ -46,16 +46,11 @@ const blockStart = () =>
 const toolStart = (id: string, name: string) =>
   line({ type: 'stream_event', event: { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id, name, input: {} } }, parent_tool_use_id: null });
 
-const MINUTE = 60_000;
-
 /** The line moves nothing: no dancing dots, and no animation of any kind in it (W2). */
 async function expectStill(line: Locator): Promise<void> {
   await expect(line.getByTestId('chat.cue.dots')).toHaveCount(0);
   expect(await line.evaluate((element) => element.getAnimations({ subtree: true }).length)).toBe(0);
 }
-
-/** The page comes back into view, as a phone's does when it wakes. */
-const cameIntoView = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 
 interface Fixtures {
   people: People;
@@ -208,31 +203,6 @@ test.describe('An open work item', () => {
     await controller.play(environment, 'claude-1', delivered!.slice(0, 2));
     await expect(item.work.line).toHaveText('Thinking');
     await expect(item.work.detail).toHaveCount(0);
-  });
-
-  test('counts its running time by the wall clock, and again as the page comes back into view, a page that lived through a suspend among them', async ({
-    page,
-    people,
-    projects,
-    timeline,
-  }) => {
-    const project = await setUp({ people, projects });
-    const work = await startIn(projects, project);
-    const { started_at } = await projects.work(project, work);
-    await page.clock.install();
-    await timeline.open(project);
-    const item = timeline.item(work).work;
-    await expect(item.running).toHaveText('0m');
-
-    // The page's clock stands still from here; then its wall clock moves on while its monotonic one
-    // stands, as across a phone's suspend.
-    // eslint-disable-next-line no-restricted-properties -- The page's own clock, read to pause it.
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
-    await page.clock.setSystemTime(Date.parse(started_at!) + 20 * MINUTE + 10_000);
-    await expect(item.running).toHaveText('0m');
-    await cameIntoView(page);
-    await expect(item.running).toHaveText('20m');
-    await expect(item.running).toHaveAccessibleName('Running for 20m');
   });
 
   test('names the call whose input streams in by its running verb alone, its target once its line arrives, and a call that is no status on its own by the verb it is given', async ({
@@ -506,41 +476,6 @@ test.describe('An open work item on a phone', () => {
 });
 
 test.describe('A done work item', () => {
-  test('is a quieter line: the time its turn ended, its attachments’ indicator, Open the session log, and no Undo', async ({
-    people,
-    projects,
-    controller,
-    timeline,
-    sessionLog,
-    page,
-  }) => {
-    const project = await setUp({ people, projects });
-    const work = await startIn(projects, project);
-    const { id: environment } = await projects.environment(project, work);
-    const [attachment] = await projects.attach(work, [
-      { title: 'The survey', filename: 'survey.md', content_type: 'text/markdown', content: '# The survey\n' },
-    ]);
-    await controller.finish(environment, 'claude-1');
-    await expect.poll(async () => (await projects.item(project, work)).done?.cause).toBe('turn_ended');
-    const { done } = await projects.item(project, work);
-    await timeline.open(project);
-
-    const item = timeline.item(work);
-    await expect(item.root).toHaveAttribute('data-state', 'done');
-    await expect(item.root).toHaveClass(/\bquiet\b/);
-    await expect(item.lineTitle).toHaveText(TITLE);
-    await expect(item.lineTime).toHaveText(clock(done!.at));
-    await expect(item.lineAttachment).toHaveAttribute('data-attachment-id', attachment);
-    await expect(item.undo).toHaveCount(0);
-    await expect(item.debrief).toHaveCount(0);
-    await expect(item.open).toHaveAttribute('href', sessionLogAddress(project, work));
-
-    await item.line.hover();
-    await item.open.click();
-    await expect(page).toHaveURL(sessionLogAddress(project, work));
-    await expect(sessionLog.tail).toHaveText(`The turn ended · ${clock(done!.at)}`);
-  });
-
   test('whose session gave a debrief carries the Debrief from its turn’s end, an icon whose tooltip is its name, and nothing of the debrief on its line; it opens the debrief: “Debrief” over the item’s title and the time its turn ended, the stage session’s words as prose the frame’s full width', async ({
     people,
     projects,
