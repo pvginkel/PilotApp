@@ -80,6 +80,7 @@ test.describe('The head', () => {
     expect(notes.x).toBeGreaterThan(members.x + members.width);
     // Icon buttons side by side touch.
     expect(menu.x).toBeCloseTo(notes.x + notes.width, 0);
+    await expect(projectHead.menuButton).toHaveAccessibleName('The project’s menu');
   });
 
   test('stands 10 px above and below its tallest part, the step button, its name at the scale’s large size', async ({ page, people, projects, projectHead }) => {
