@@ -38,7 +38,8 @@ phase runs it with `--shipping NNN`, which counts slice NNN as shipped.
   ([`docs/collector.md`](docs/collector.md)); its walk's proof against the backend runs in the
   backend's suite, `backend/tests/collector/`.
 - **`frontend/`** — the React + Vite SPA (TypeScript, pnpm) with TanStack Router/Query, an
-  OpenAPI-generated client, and a Playwright E2E suite that boots the backend per worker.
+  OpenAPI-generated client, and two test suites: a Vitest unit suite beside the source, with no
+  backend and none faked, and a Playwright E2E suite that boots the backend per worker.
 - **`sidecar/`** — `pilot-sync`, the store environment's sync sidecar (Go), app-owned.
 
 Everything builds through `kc project build|test|lint|setup`, run **from the repo root** — those
@@ -84,7 +85,7 @@ template-owned file to add app behaviour; use the extension points instead:
 | Side effects after a request's commit | `after_commit()` from `backend/app/utils/after_commit.py` |
 | CLI commands, post-migration logic | `backend/app/startup.py` |
 | Listeners on the app's engine | `configure_engine()` in `backend/app/startup.py` |
-| Test fixtures | `backend/tests/conftest.py`, `frontend/tests/support/fixtures.ts` |
+| Test fixtures | `backend/tests/conftest.py`, `frontend/tests/support/fixtures.ts`; the unit suite's support, `frontend/src/testing/` |
 | Sidecars CI must wait for | `backend/scripts/wait-for-services.py` (the suite runner calls it) |
 | Vite plugins | `loadAppPlugins()` in `frontend/vite-plugin-extensions.ts` |
 | Settings of the Playwright backends | `loadAppBackendEnv()` in `frontend/tests/support/backend-env-extensions.ts` |
@@ -129,7 +130,9 @@ config's own count. It takes no test suite lock and starts at once. A run expect
 about 5 minutes is no targeted check and goes behind the lock, on its suite's workers: `-n 8`,
 `--workers=4`. A run on more than one worker takes the lock, and where another run holds it, exits
 with 75 having run nothing, unless `TEST_SUITE_LOCK_WAIT=1` stands before its `cexec`, as in a gate
-([`docs/slice-test-plan.md`](docs/slice-test-plan.md) §1).
+([`docs/slice-test-plan.md`](docs/slice-test-plan.md) §1). The frontend's unit suite takes no lock,
+whole or in part: its targeted check is one file or one test
+([`docs/unit-tests.md`](docs/unit-tests.md)).
 
 **A change to the plan starts as a proposal**, for as long as version 1 is built. The plan is the
 design record in `../PilotAppSpecs/design/`, the implementation plan included, and it is not
@@ -181,7 +184,8 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 
 ## Key documentation
 
-- [`docs/change-discipline.md`](docs/change-discipline.md): the rules every change obeys.
+- [`docs/change-discipline.md`](docs/change-discipline.md): the rules every change obeys, which layer a test belongs in among them.
+- [`docs/unit-tests.md`](docs/unit-tests.md): the frontend's unit suite and how a test is written for it.
 - [`docs/slice-test-plan.md`](docs/slice-test-plan.md): how a slice is verified, what a phase's gate runs and how a test is named.
 - [`docs/slice-test-deployed.md`](docs/slice-test-deployed.md): its push, the rollout on `pilot-dev` and the checks there.
 - [`docs/slice-doc-plan.md`](docs/slice-doc-plan.md): which doc surfaces a shipped slice updates.
