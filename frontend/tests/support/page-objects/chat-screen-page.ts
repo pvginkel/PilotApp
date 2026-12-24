@@ -90,8 +90,6 @@ export class EnvPopupPage {
   readonly body: Locator;
   /** The rows, in the list's order. */
   readonly rows: Locator;
-  readonly empty: Locator;
-  readonly emptyLink: Locator;
   /** The row's menu that is open, in the page's body. */
   readonly menu: Locator;
   /** The head's +, "Create Environment". */
@@ -117,8 +115,6 @@ export class EnvPopupPage {
     this.exit = page.getByTestId(`${testId}.exit`);
     this.body = page.getByTestId(`${testId}.body`);
     this.rows = page.getByTestId(`${testId}.env`);
-    this.empty = page.getByTestId(`${testId}.empty`);
-    this.emptyLink = page.getByTestId(`${testId}.empty.link`);
     this.menu = page.getByTestId(`${testId}.env.menu`);
     this.plus = page.getByTestId(`${testId}.plus`);
     this.create = page.getByTestId(`${testId}.create`);

@@ -170,9 +170,4 @@ export class ShellPage {
   async browserBarColour(): Promise<string | null> {
     return barColour(this.page, await pageThemeColours(this.page));
   }
-
-  /** The page's theme, as app-theme.css reads it. */
-  async pageTheme(): Promise<string | undefined> {
-    return this.page.evaluate(() => document.documentElement.dataset.theme);
-  }
 }

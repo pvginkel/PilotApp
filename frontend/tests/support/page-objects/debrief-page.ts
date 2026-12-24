@@ -15,7 +15,6 @@ export class DebriefPage {
   readonly overlay: Locator;
   readonly head: Locator;
   readonly title: Locator;
-  readonly sub: Locator;
   readonly item: Locator;
   /** The time the item's turn ended. */
   readonly ended: Locator;
@@ -42,7 +41,6 @@ export class DebriefPage {
     this.overlay = page.locator('[data-testid="overlay"][role="dialog"]');
     this.head = this.overlay.getByTestId('overlay.head');
     this.title = this.overlay.getByTestId('overlay.title');
-    this.sub = this.overlay.getByTestId('overlay.sub');
     this.item = this.overlay.getByTestId('debrief.item');
     this.ended = this.overlay.getByTestId('debrief.ended');
     this.close = this.overlay.getByTestId('overlay.close');

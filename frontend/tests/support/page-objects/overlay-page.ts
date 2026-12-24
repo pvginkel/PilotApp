@@ -41,7 +41,6 @@ export class OverlayPage {
   readonly unsent: Locator;
   readonly doneChip: Locator;
   readonly edited: Locator;
-  readonly editedTime: Locator;
   readonly maximize: Locator;
   readonly close: Locator;
   /** The head's link icon and Discuss, the pair, shown always (F187.1, F39.1). */
@@ -83,7 +82,6 @@ export class OverlayPage {
   };
   readonly foot: Locator;
   readonly done: Locator;
-  readonly doneTime: Locator;
   readonly send: Locator;
   readonly reviewed: Locator;
   /** The body's attachments' chips. */
@@ -121,7 +119,6 @@ export class OverlayPage {
     this.unsent = this.head.getByTestId('timeline.item.unsent');
     this.doneChip = this.root.getByTestId('overlay.done-chip');
     this.edited = this.head.getByTestId('timeline.item.edited');
-    this.editedTime = this.head.getByTestId('timeline.item.edited.time');
     this.maximize = this.root.getByTestId('overlay.maximize');
     this.close = this.root.getByTestId('overlay.close');
     this.link = this.head.getByTestId('overlay.link');
@@ -162,7 +159,6 @@ export class OverlayPage {
       ask: askOf(page, 'overlay.cancel-ask'),
     };
     this.done = this.root.getByTestId('overlay.done');
-    this.doneTime = this.root.getByTestId('overlay.done.time');
     this.send = this.foot.getByTestId('timeline.item.send');
     this.reviewed = this.root.getByTestId('overlay.reviewed');
     this.attachments = this.body.getByTestId('timeline.attachment');
@@ -223,24 +219,20 @@ export class OverlayPage {
   }
 
   /**
-   * The section of the pass that asked the writer `nth` (F52.2): its head, its stamp and the reply's,
-   * its questions, each by its block's id with its words, its part of the reply and that the reply
-   * is awaited, and the reply whole.
+   * The section of the pass that asked the writer `nth` (F52.2): its head, the reply's stamp,
+   * its questions, each by its block's id with its words, its part of the reply and that the reply is
+   * awaited, and the reply whole.
    */
   clarification(nth = 0) {
     const root = this.clarifications.nth(nth);
-    const questions = root.getByTestId('overlay.clarification.question');
     return {
       root,
       head: root.getByTestId('overlay.clarification.head'),
-      time: root.getByTestId('overlay.clarification.time'),
       replied: root.getByTestId('overlay.clarification.replied'),
-      questions,
+      questions: root.getByTestId('overlay.clarification.question'),
       question: (blockId: string) => {
         const question = root.locator(`[data-testid="overlay.clarification.question"][data-block="${blockId}"]`);
         return {
-          root: question,
-          block: question.getByTestId('overlay.clarification.block'),
           text: question.getByTestId('overlay.clarification.text'),
           reply: question.getByTestId('overlay.clarification.reply'),
           awaited: question.getByTestId('overlay.clarification.awaited'),

@@ -3,8 +3,7 @@
  * App-owned — extends infrastructure fixtures with domain page objects.
  *
  * `people` signs the spec in as a fresh person, `projects` puts projects on the record, `links` sets
- * what links in text, `linkReads` holds the reads of links, `controller` drives the worker's fake controller, `haltSettings` sets what the
- * backend's usage halts do to the work items, `outage` takes the page's stream down, `shell` is the frame every
+ * what links in text, `linkReads` holds the reads of links, `controller` drives the worker's fake controller, `outage` takes the page's stream down, `shell` is the frame every
  * screen sits in, `usage` its usage ring and the ring's popover, `handleStep` and `profile` the person's own pages, `projectList` the side column's
  * list, `projectHead` a project's head, `timeline` its timeline, `overlay` a document opened, in its
  * tab or its view, or the session log over the timeline,
@@ -43,7 +42,6 @@ import { Conditions, Controller } from './controller';
 import { DashboardBounds } from './dashboard-bounds';
 import { Device } from './device';
 import { infrastructureFixtures } from './fixtures-infrastructure';
-import { HaltSettings } from './halt-settings';
 import { LinkReads } from './link-reads';
 import { Links } from './links';
 import { ChatPage } from './page-objects/chat-page';
@@ -77,7 +75,6 @@ interface DomainFixtures {
   links: Links;
   linkReads: LinkReads;
   controller: Controller;
-  haltSettings: HaltSettings;
   outage: Outage;
   shell: ShellPage;
   usage: UsagePage;
@@ -143,13 +140,6 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
     const controller = new Controller(page, backendUrl, conditions);
     await use(controller);
     await controller.restore();
-  },
-  haltSettings: async ({ page, backendUrl, controller }, use) => {
-    const haltSettings = new HaltSettings(page, backendUrl);
-    await use(haltSettings);
-    // The usage under the limits first: no halt holds while its setting changes back.
-    await controller.restore();
-    await haltSettings.set({});
   },
   outage: async ({ page, backendUrl }, use) => {
     const outage = new Outage(page, backendUrl);

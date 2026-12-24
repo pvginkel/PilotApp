@@ -84,7 +84,6 @@ export class DashboardPage {
   readonly paneIsNot: Locator;
   readonly paneMark: Locator;
   readonly paneApply: Locator;
-  readonly paneRemove: Locator;
   readonly paneQuickFilter: Locator;
   readonly quickFilterName: Locator;
   readonly quickFilterSave: Locator;
@@ -147,7 +146,6 @@ export class DashboardPage {
   readonly times: Locator;
   readonly medians: Locator;
   readonly empty: Locator;
-  readonly cut: Locator;
 
   constructor(private readonly page: Page) {
     this.screen = page.getByTestId('dashboard');
@@ -205,7 +203,6 @@ export class DashboardPage {
     this.paneIsNot = page.getByTestId('dashboard.pane.is-not');
     this.paneMark = page.getByTestId('dashboard.pane.mark');
     this.paneApply = page.getByTestId('dashboard.pane.apply');
-    this.paneRemove = page.getByTestId('dashboard.pane.remove');
     this.paneQuickFilter = page.getByTestId('dashboard.pane.quick-filter');
     this.quickFilterName = page.getByTestId('dashboard.pane.quick-filter.name');
     this.quickFilterSave = page.getByTestId('dashboard.pane.quick-filter.save');
@@ -268,7 +265,6 @@ export class DashboardPage {
     this.times = page.getByTestId('dashboard.row.at');
     this.medians = page.getByTestId('dashboard.median');
     this.empty = page.getByTestId('dashboard.empty');
-    this.cut = page.getByTestId('dashboard.cut');
   }
 
   /** The row whose label is `label`. */

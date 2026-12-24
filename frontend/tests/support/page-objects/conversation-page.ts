@@ -25,7 +25,6 @@ export class ConversationPage {
   readonly state: Locator;
   readonly stop: Locator;
   readonly close: Locator;
-  readonly body: Locator;
   readonly transcript: Locator;
   readonly messageTexts: Locator;
   readonly names: Locator;
@@ -49,7 +48,6 @@ export class ConversationPage {
     this.state = this.head.getByTestId('conversation.state');
     this.stop = this.head.getByTestId('conversation.stop');
     this.close = this.overlay.getByTestId('overlay.close');
-    this.body = this.overlay.getByTestId('overlay.body');
     this.transcript = this.overlay.getByTestId('conversation');
     this.messageTexts = this.transcript.getByTestId('chat.person.text');
     this.names = this.transcript.getByTestId('chat.person.name');

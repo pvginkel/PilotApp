@@ -73,17 +73,16 @@ export function slugOf(projectId: string): string {
 /** An invented account of a debrief. */
 const AN_ENTRY: DebriefEntry = { section: 'P1 · The schema', round: 1, role: 'code-writer', duration: 540, words: 'The schema went in cleanly.' };
 
-/** Each project the worker's specs made, and each of the seed's they opened, by its id: its folder in the store's tree, as the testing route answered it or as the list reads it. */
+/** Each project the worker's specs made, by its id: its folder in the store's tree, as the testing route answered it or as the list reads it. */
 const folders = new Map<string, string>();
 
 /**
- * A project's own address (H3), of a project the worker's specs made or one of the seed's they
- * named (`Projects.seeded()`): `/projects/<slug>`, or a draft's `/projects/draft-<number>`, as it
- * was made; a draft created since is at its slug.
+ * A project's own address (H3), of a project the worker's specs made: `/projects/<slug>`, or a
+ * draft's `/projects/draft-<number>`, as it was made; a draft created since is at its slug.
  */
 export function projectAddress(projectId: string): string {
   const folder = folders.get(projectId);
-  if (folder === undefined) throw new Error(`Project ${projectId} was not made by the worker's specs, nor named of the seed's`);
+  if (folder === undefined) throw new Error(`Project ${projectId} was not made by the worker's specs`);
   return `/projects/${folder}`;
 }
 
@@ -311,19 +310,6 @@ export class Projects {
   }
 
   /**
-   * The file or the folder a work item's session wrote at `path` in its environment, attached as its
-   * worker attaches it, on the item `to` names, else on the work item; while the session's turn is in
-   * flight, the effect of the call `toolUseId` names, or of none. Answers the attachments' ids.
-   */
-  async workerAttach(workId: string, path: string, { to, toolUseId }: { to?: string; toolUseId?: string } = {}): Promise<string[]> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/items/${workId}/worker-attachments`, {
-      data: { path, to, tool_use_id: toolUseId },
-    });
-    expect(response.status(), await response.text()).toBe(201);
-    return ((await response.json()) as { ids: string[] }).ids;
-  }
-
-  /**
    * A work item's list of steps replaced, in order, as its session's `set_progress` replaces it while
    * its turn runs, `[]` removing it; answers the list as it stands.
    */
@@ -486,13 +472,6 @@ export class Projects {
   async bringBack(ids: string[]): Promise<void> {
     const response = await this.page.request.post(`${this.backendUrl}/api/testing/projects/bring-back`, { data: { projects: ids } });
     expect(response.status(), await response.text()).toBe(204);
-  }
-
-  /** A project of the backend's seed, by its name: its id, its address known as a made project's is. */
-  async seeded(name: string): Promise<string> {
-    const tab = (await this.list()).find((each) => each.name === name)!;
-    folders.set(tab.id, tab.address);
-    return tab.id;
   }
 
   /** A project's head, as the signed-in person reads it. */

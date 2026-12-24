@@ -51,8 +51,6 @@ export class ChatPage {
   /** Everything in the transcript, in its order: dividers, messages, replies, the button and the lines. */
   readonly lines: Locator;
   readonly composer: Locator;
-  /** The frosted glass the transcript scrolls under: its three blurs and its tint. */
-  readonly glass: Locator;
   /** The field over the foot inside one border. */
   readonly box: Locator;
   readonly field: Locator;
@@ -117,7 +115,6 @@ export class ChatPage {
     this.failed = this.root.getByTestId('chat.failed');
     this.lines = this.root.getByTestId('chat').locator(':scope > *');
     this.composer = this.root.getByTestId('chat.composer');
-    this.glass = this.composer.getByTestId('chat.composer.glass');
     this.box = this.composer.getByTestId('chat.composer.box');
     this.field = this.composer.getByTestId('chat.composer.field');
     this.hint = this.composer.getByTestId('chat.composer.hint');

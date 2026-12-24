@@ -112,11 +112,6 @@ export class PanelPage {
     await this.page.mouse.up();
   }
 
-  /** The panel's width as drawn. */
-  async width(): Promise<number> {
-    return (await this.root.boundingBox())!.width;
-  }
-
   /** How far under its body's top a part of it stands, in whole pixels. */
   async topOf(part: Locator): Promise<number> {
     return topUnder(this.body, part);

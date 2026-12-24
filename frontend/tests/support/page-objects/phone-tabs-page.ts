@@ -14,8 +14,6 @@ export class PhoneTabsPage {
   readonly tabs: Locator;
   readonly chatDot: Locator;
   readonly count: Locator;
-  /** What stands between the head and the tabs. */
-  readonly page: Locator;
   readonly plan: { root: Locator; heading: Locator; steps: Locator; none: Locator };
 
   constructor(page: Page) {
@@ -23,7 +21,6 @@ export class PhoneTabsPage {
     this.tabs = this.root.getByRole('tab');
     this.chatDot = this.root.getByTestId('project.tabs.chat.unread');
     this.count = this.root.getByTestId('project.tabs.documents.count');
-    this.page = page.getByTestId('project.phone-page');
     const plan = page.getByTestId('project.plan-page');
     this.plan = {
       root: plan,

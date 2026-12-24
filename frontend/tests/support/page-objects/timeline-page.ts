@@ -121,8 +121,6 @@ export class TimelinePage {
       discuss: root.getByTestId('timeline.item.discuss'),
       /** The head's copy of an action's prose; `data-copy-state` says once it is copied. */
       copy: root.getByTestId('timeline.item.copy'),
-      /** The copy of each code block in the item's prose. */
-      codeCopies: root.getByTestId('prose.code.copy'),
       /** The kind in an open item's head: on the timeline the button that folds it (F12.3). */
       kind: root.getByTestId('timeline.item.kind'),
       /** What an open item holds under its box, inert while it is folded; the box, `root`, says so in `data-folded`. */
@@ -158,7 +156,6 @@ export class TimelinePage {
        * its Discuss (F13.9, F187.2).
        */
       lineMenu: root.getByTestId('timeline.line.menu'),
-      lineMenuJob: root.getByTestId('timeline.line.menu.job'),
       lineMenuLink: root.getByTestId('timeline.line.menu.link'),
       lineMenuDiscuss: root.getByTestId('timeline.line.menu.discuss'),
       /** What Pilot does on an item that is Pilot's, its line's button, and its pulsing dot (F13.7). */
@@ -184,11 +181,8 @@ export class TimelinePage {
       /** The attachments' chips, and each by its attachment's id. */
       attachments: root.getByTestId('timeline.attachment'),
       attachment: (attachmentId: string) => root.locator(`[data-testid="timeline.attachment"][data-attachment-id="${attachmentId}"]`),
-      /** A done line's indicator: the one attachment, or the menu of several and its items. */
+      /** A done line's indicator of the one attachment. */
       lineAttachment: root.getByTestId('timeline.line.attachment'),
-      lineAttachments: root.getByTestId('timeline.line.attachments'),
-      lineAttachmentsMenu: root.getByTestId('timeline.line.attachments.menu'),
-      lineAttachmentItems: root.getByTestId('timeline.line.attachments.item'),
       block: blockParts(this.page, root.getByTestId('timeline.block')),
       confirm: this.confirm(root),
       /** The archive question's two buttons, which choose, and its Send (F5.6). */
@@ -198,7 +192,6 @@ export class TimelinePage {
         send: root.getByTestId('timeline.archive-question.send'),
       },
       edited: root.getByTestId('timeline.item.edited'),
-      editedTime: root.getByTestId('timeline.item.edited.time'),
       unsent: root.getByTestId('timeline.item.unsent'),
       /**
        * "Pilot asked the writer" in a one-ask item's or a confirmation's head, whose head is its
@@ -223,10 +216,9 @@ export class TimelinePage {
       settledHead: (blockId: string) => settledHeadParts(root, blockId),
       send: root.getByTestId('timeline.item.send'),
       work: {
-        /** The env chip, its name; on a phone its icon's button and the popover it opens with the name. */
+        /** The env chip, its name; on a phone its icon's button. */
         environment: root.getByTestId('timeline.work.environment'),
         environmentIcon: root.getByTestId('timeline.work.environment.icon'),
-        environmentPopover: root.getByTestId('timeline.work.environment.popover'),
         /** The head's pulse while its run is under way, and the running time beside it once the run began. */
         live: root.getByTestId('timeline.work.live'),
         running: root.getByTestId('timeline.work.running'),
@@ -246,12 +238,8 @@ export class TimelinePage {
         /** The progress button, its donut and its name, and the popover listing the steps. */
         progress: root.getByTestId('timeline.work.progress'),
         progressRing: root.getByTestId('timeline.work.progress.ring'),
-        progressName: root.getByTestId('timeline.work.progress.name'),
         steps: {
           root: root.getByTestId('timeline.work.steps'),
-          /** Its body, which scrolls. */
-          body: root.getByTestId('timeline.work.steps.body'),
-          heading: root.getByTestId('timeline.work.steps.heading'),
           items: root.getByTestId('timeline.work.steps.step'),
           /** The whys under the steps' labels, in the steps' order. */
           whys: root.getByTestId('timeline.work.steps.step.why'),
@@ -271,10 +259,9 @@ export class TimelinePage {
       wait: {
         /** The head's one button, *Check now* or *Skip wait* (F27.3). */
         request: root.getByTestId('timeline.wait.request'),
-        /** A card wait's cards and states, each card on its own, and the states. */
+        /** A card wait's cards and states, and each card on its own. */
         on: root.getByTestId('timeline.wait.on'),
         cards: root.getByTestId('timeline.wait.card'),
-        states: root.getByTestId('timeline.wait.states'),
         since: root.getByTestId('timeline.wait.since'),
         /** A timed wait's due time from now, and what Pilot did once it fired. */
         due: root.getByTestId('timeline.wait.due'),
@@ -323,7 +310,6 @@ export class TimelinePage {
       kind: root.getByTestId('timeline.conversation.kind'),
       environment: root.getByTestId('timeline.conversation.environment'),
       environmentIcon: root.getByTestId('timeline.conversation.environment.icon'),
-      environmentPopover: root.getByTestId('timeline.conversation.environment.popover'),
       session: root.getByTestId('timeline.conversation.session'),
       live: root.getByTestId('timeline.conversation.live'),
       running: root.getByTestId('timeline.conversation.running'),
@@ -416,15 +402,14 @@ function stageParts(within: Locator, workId: string) {
 }
 
 /**
- * A work item's part under a debrief's notice's Details, by its id (F26.13): its head's title and
- * the time its turn ended, its debrief, and Full debrief and Session log under it.
+ * A work item's part under a debrief's notice's Details, by its id (F26.13): its head's title, its
+ * debrief, and Full debrief and Session log under it.
  */
 function carriedParts(within: Locator, workId: string) {
   const root = within.locator(`[data-testid="timeline.debrief"][data-item-id="${workId}"]`);
   return {
     root,
     title: root.getByTestId('timeline.debrief.title'),
-    ended: root.getByTestId('timeline.debrief.ended'),
     text: root.getByTestId('timeline.debrief.text'),
     full: root.getByTestId('timeline.debrief.full'),
     sessionLog: root.getByTestId('timeline.debrief.session-log'),
@@ -434,7 +419,7 @@ function carriedParts(within: Locator, workId: string) {
 /**
  * The figures an ETA badge opens (F156.13) within `within`, by the badge's test id: the pop, a red
  * badge's sentence, the work item's title over a project's head's at rest, the table, its row per
- * running step and the run's, and the line under the table per running step.
+ * running step and the run's.
  */
 export function etaPopParts(within: Locator | Page, testId: string) {
   return {
@@ -444,7 +429,6 @@ export function etaPopParts(within: Locator | Page, testId: string) {
     table: within.getByTestId(`${testId}.figures`),
     steps: within.getByTestId(`${testId}.figures.step`),
     run: within.getByTestId(`${testId}.figures.run`),
-    red: within.getByTestId(`${testId}.figures.red`),
   };
 }
 
@@ -470,7 +454,7 @@ export function alertParts(within: Locator) {
 
 /**
  * A settled section's line (F31.5), by its block's id: Pilot's mark, the heading's words, the
- * answer, the note; beside it the link icon and Discuss, quoting the block (F187.1).
+ * answer, the note; beside it the link icon (F187.1).
  */
 export function settledParts(within: Locator, blockId: string) {
   const line = `[data-testid="timeline.settled.line"][data-section="${blockId}"]`;
@@ -480,7 +464,6 @@ export function settledParts(within: Locator, blockId: string) {
     root,
     row,
     link: row.getByTestId('timeline.settled.link'),
-    discuss: row.getByTestId('timeline.settled.discuss'),
     avatar: root.locator('.avatar'),
     heading: root.getByTestId('timeline.settled.heading'),
     answer: root.getByTestId('timeline.settled.answer'),
@@ -500,8 +483,8 @@ export function settledHeadParts(within: Locator, blockId: string) {
  * Pilot's work that left it undone; Other and its console; a confirmation block's proposal, Yes
  * and No, and No's console; a block Pilot's work holds as its section's line (F31.7); Pilot's note
  * inside it (F168.1). `answerSend`
- * is the block's own Send, a question's and a one-ask item's (F32.3); `send` and `noSend` are a
- * console's, which a one-ask item's console has none of.
+ * is the block's own Send, a question's and a one-ask item's (F32.3); `send` is a console's, which
+ * a one-ask item's console has none of.
  */
 export function blockParts(page: Page, root: Locator) {
   return {
@@ -581,6 +564,5 @@ export function blockParts(page: Page, root: Locator) {
     yes: root.getByTestId('timeline.confirm.yes'),
     no: root.getByTestId('timeline.confirm.no'),
     noField: root.getByTestId('timeline.confirm.console.field'),
-    noSend: root.getByTestId('timeline.confirm.console.send'),
   };
 }
