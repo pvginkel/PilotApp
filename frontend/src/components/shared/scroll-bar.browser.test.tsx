@@ -7,52 +7,13 @@
  * on a touch screen, are scrollbar.spec.ts's.
  */
 
-import { useRef } from 'react';
 import { describe, expect, test } from 'vitest';
 import { commands, userEvent } from 'vitest/browser';
-import { ScrollBar } from '@/components/shared/scroll-bar';
 import { advance, stopClock } from '@/testing/clock';
 import { cssColour } from '@/testing/colours';
-import { mount } from '@/testing/mount';
+import { opened, VIEW } from '@/testing/pane';
 
-const VIEW = 400;
 const CONTENT = 1200;
-
-/** A pane 400px a side in the window's middle, on `content` pixels of lines, a link among them. */
-function Pane({ content }: { content: number }) {
-  const view = useRef<HTMLDivElement>(null);
-  return (
-    <div data-testid="box" style={{ position: 'relative', width: VIEW, height: VIEW, margin: '100px auto', display: 'flex', flexDirection: 'column' }}>
-      <div ref={view} className="scroll-view" style={{ overflowY: 'auto' }} data-testid="pane">
-        <div data-testid="content" style={{ height: content, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
-          <p>A few lines of the pane</p>
-          <a href="#line">One of them</a>
-        </div>
-      </div>
-      <ScrollBar view={view} testId="bar" />
-    </div>
-  );
-}
-
-/** The pane at its end, as a timeline opens, with its bar. */
-async function opened(content = CONTENT) {
-  const screen = await mount(<Pane content={content} />);
-  const [pane, bar, thumb] = ['pane', 'bar', 'bar.thumb'].map((testId) => screen.getByTestId(testId));
-  const view = pane.element();
-  if (view.scrollHeight > view.clientHeight) {
-    // The bar has heard of it, and shows for its moment, once this answers.
-    const scrolled = new Promise((done) => view.addEventListener('scroll', done, { once: true }));
-    view.scrollTop = view.scrollHeight;
-    await scrolled;
-  }
-  const opacity = () => getComputedStyle(bar.element()).opacity;
-  /** The thumb's top and its middle, down the track; and the middle of the strip, across the window. */
-  const at = () => {
-    const [track, grip] = [bar, thumb].map((each) => each.element().getBoundingClientRect());
-    return { x: track.x + track.width / 2, top: grip.y - track.y, middle: grip.y + grip.height / 2, track, grip };
-  };
-  return { screen, pane, bar, thumb, view, opacity, at };
-}
 
 /** The mouse at a place of the window's. */
 const mouseTo = (x: number, y: number) => userEvent.pointer({ coords: { x, y } });
@@ -62,7 +23,7 @@ const gone = (opacity: () => string) => expect.poll(opacity).toBe('0');
 
 describe('A pane’s drawn scrollbar', () => {
   test('floats over its right edge, taking none of its width, hidden until the mouse is over the pane; its thumb as long as the view is of what scrolls, standing where the view does', async () => {
-    const { screen, pane, bar, view, opacity, at } = await opened();
+    const { screen, pane, bar, view, opacity, at } = await opened(CONTENT);
     await expect.element(bar).toBeInTheDocument();
     // The browser's own hidden, with no gutter kept for it.
     expect(getComputedStyle(view).scrollbarWidth).toBe('none');
@@ -104,7 +65,7 @@ describe('A pane’s drawn scrollbar', () => {
 
   test('shows for 800 ms after any scroll, the mouse elsewhere', async () => {
     stopClock();
-    const { bar, view, opacity } = await opened();
+    const { bar, view, opacity } = await opened(CONTENT);
     await advance(800);
     await gone(opacity);
 
@@ -119,7 +80,7 @@ describe('A pane’s drawn scrollbar', () => {
   });
 
   test('shows while the keyboard’s focus is in the pane, whose keys scroll it', async () => {
-    const { screen, bar, view, opacity } = await opened();
+    const { screen, bar, view, opacity } = await opened(CONTENT);
     // Tab from a line of the pane's: the focus in it from the keyboard.
     await screen.getByText('A few lines of the pane').click();
     await mouseTo(0, 0);
@@ -134,7 +95,7 @@ describe('A pane’s drawn scrollbar', () => {
   });
 
   test('drags with its thumb, pages towards a press on its track, and scrolls the pane under the wheel; its thumb widens under the mouse', async () => {
-    const { pane, bar, thumb, view, at } = await opened();
+    const { pane, bar, thumb, view, at } = await opened(CONTENT);
     const most = CONTENT - VIEW;
     const width = () => getComputedStyle(thumb.element()).width;
     await pane.hover();
@@ -170,7 +131,7 @@ describe('A pane’s drawn scrollbar', () => {
   });
 
   test('draws its thumb in the muted words’ colour in the light and the dark theme, and widens it with no transition under the reduced-motion setting', async () => {
-    const { thumb } = await opened();
+    const { thumb } = await opened(CONTENT);
     const style = () => getComputedStyle(thumb.element());
     const colours: string[] = [];
     for (const theme of ['light', 'dark'] as const) {
