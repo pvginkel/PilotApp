@@ -18,6 +18,7 @@ import type { DocTab } from '@/lib/browser-state';
 import { scrolled } from '@/testing/boxes';
 import { mount } from '@/testing/mount';
 import { AT_PROJECT } from '@/testing/on-timeline';
+import { own } from '@/testing/own';
 
 const tab = (id: string): DocTab => ({ key: `document ${id}`, kind: 'document', id, path: `documents/${id}` });
 const LONG = tab('the-long-trip');
@@ -68,7 +69,7 @@ function Tabs({ count }: { count: number }) {
 }
 
 const project = (id: string, count = 40) => (
-  <ShownProjectContext value={{ id, address: 'camping' }}>
+  <ShownProjectContext value={{ id: own(id), address: 'camping' }}>
     <Tabs count={count} />
   </ShownProjectContext>
 );

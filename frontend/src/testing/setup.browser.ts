@@ -16,6 +16,7 @@ import { browserState, rememberInBrowser } from '@/lib/browser-state';
 import { startTheme } from '@/lib/theme';
 import { startSize } from '@/lib/zoom';
 import type { Media } from '@/testing/commands';
+import { nextRun } from '@/testing/own';
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
@@ -126,6 +127,7 @@ const NOTHING_KEPT = browserState();
  * which a run's files share. The test's own clock is put back at its end (clock.ts).
  */
 async function startOver(): Promise<void> {
+  nextRun();
   // The library leaves a test's component standing until the next one draws, where it would write
   // into what is cleared here.
   await cleanup();

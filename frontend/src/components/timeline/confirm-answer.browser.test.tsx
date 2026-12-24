@@ -12,14 +12,16 @@ import { useChoice } from '@/hooks/use-choice';
 import type { Block } from '@/hooks/use-timeline';
 import { advance, stopClock } from '@/testing/clock';
 import { mount } from '@/testing/mount';
+import { own } from '@/testing/own';
 import { Panel } from '@/testing/panel';
 import { block } from '@/testing/timeline';
 
 const PUSH = block({ id: 'C1', confirmation: true, proposal: 'Push the release' });
 const SPINNER = '.lucide-loader-circle';
 
-/** The confirmation `field`, drawn; `draw()` draws it again as its block does while an answer saves, and once it is saved. */
-async function confirmation(field: string, { oneAsk = false } = {}) {
+/** The confirmation `name`, drawn; `draw()` draws it again as its block does while an answer saves, and once it is saved. */
+async function confirmation(name: string, { oneAsk = false } = {}) {
+  const field = own(name);
   const onAnswer = vi.fn<Answer>();
   function Confirm({ block, saving = null }: { block: Block; saving?: Saving | null }) {
     const choice = useChoice(field);

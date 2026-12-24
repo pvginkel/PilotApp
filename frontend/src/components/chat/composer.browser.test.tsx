@@ -23,6 +23,7 @@ import { Box } from '@/testing/chat';
 import { cssColour } from '@/testing/colours';
 import { held } from '@/testing/held';
 import { mount } from '@/testing/mount';
+import { own } from '@/testing/own';
 
 const HINT = 'At your service';
 /** The salute's arm, its hand at the cap: the path Pilot's mark at rest draws as its shoulders. */
@@ -199,7 +200,7 @@ test('keeps the words not sent in the browser by the chat until the server takes
       </>
     );
   }
-  const [stove, pan] = ['chats/stove', 'chats/pan'];
+  const [stove, pan] = [own('chats/stove'), own('chats/pan')];
   const drawn = (chatKey: string) => <Chat key={chatKey} chatKey={chatKey} />;
   const kept = () => JSON.parse(localStorage.getItem('pilot.unsent') ?? '{}') as Record<string, string>;
   let screen = await mount(drawn(stove));

@@ -15,6 +15,7 @@ import type { Block } from '@/hooks/use-timeline';
 import { boxOf } from '@/testing/boxes';
 import { advance, stopClock } from '@/testing/clock';
 import { mount } from '@/testing/mount';
+import { own } from '@/testing/own';
 import { Panel } from '@/testing/panel';
 import { block, option, PILOT } from '@/testing/timeline';
 
@@ -27,8 +28,9 @@ interface Drawn {
   saving?: string;
 }
 
-/** The decision `field`, drawn; `draw()` draws it again as its block does while an answer saves, and once it is saved. */
-async function decision(field: string, asked: Block, { oneAsk = false } = {}) {
+/** The decision `name`, drawn; `draw()` draws it again as its block does while an answer saves, and once it is saved. */
+async function decision(name: string, asked: Block, { oneAsk = false } = {}) {
+  const field = own(name);
   const onAnswer = vi.fn<Answer>();
   function Decision({ block, saving }: Drawn) {
     const choice = useChoice(field);

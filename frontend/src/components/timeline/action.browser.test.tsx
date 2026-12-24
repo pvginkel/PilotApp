@@ -13,6 +13,7 @@ import { useChoice } from '@/hooks/use-choice';
 import type { Block } from '@/hooks/use-timeline';
 import { advance, stopClock } from '@/testing/clock';
 import { mount } from '@/testing/mount';
+import { own } from '@/testing/own';
 import { Panel } from '@/testing/panel';
 import { block, option, PILOT } from '@/testing/timeline';
 
@@ -22,8 +23,9 @@ const OPTIONED = block({ id: 'A1', kind: 'action', options: [option('Works'), op
 /** What the browser keeps unsent, by its field. */
 const kept = () => JSON.parse(localStorage.getItem('pilot.unsent') ?? '{}') as Record<string, unknown>;
 
-/** The action `field`, drawn; `draw()` draws it again as its block does while an answer saves, and once it is saved. */
-async function action(field: string, asked: Block, { oneAsk = false, closable = false } = {}) {
+/** The action `name`, drawn; `draw()` draws it again as its block does while an answer saves, and once it is saved. */
+async function action(name: string, asked: Block, { oneAsk = false, closable = false } = {}) {
+  const field = own(name);
   const onAnswer = vi.fn<Answer>();
   const onDone = vi.fn<(sent: Sent) => void>();
   function Action({ block, saving = null }: { block: Block; saving?: Saving | null }) {
@@ -85,9 +87,9 @@ describe('An action without options', () => {
     await expect.element(paste).toHaveValue('It hums');
     await done.click();
     expect(onDone.mock.calls).toEqual([[{ note: 'It hums', onSaved: expect.any(Function) }]]);
-    expect(kept()).toHaveProperty(['kept/A1/paste'], 'It hums');
+    expect(kept()).toHaveProperty([`${own('kept/A1')}/paste`], 'It hums');
     onDone.mock.calls[0][0].onSaved!();
-    expect(kept()).not.toHaveProperty(['kept/A1/paste']);
+    expect(kept()).not.toHaveProperty([`${own('kept/A1')}/paste`]);
   });
 });
 
