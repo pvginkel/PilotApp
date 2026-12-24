@@ -1,16 +1,15 @@
 /**
  * Attachments, reader's material (F17.5, F36): a chip each on every item the timeline draws that
  * carries one — a one-ask item, a notice, the opening, an inline document, a confirmation's card,
- * a document's card — and in an opened document's body; a done line's indicator, a document icon
- * for the one and a documents icon opening a menu of several (F13.6). Each opens as a tab of its
+ * a document's card — and in an opened document's body. Each opens as a tab of its
  * own (F28.5), "Attachment of “<item>”" under its title, the document it hangs on a link there;
  * by its type a Markdown file read only, its fenced asks plain code,
  * an image inline, an SVG as an image that runs no script, plain text in a monospace block, and
- * anything else its title and size with Download, streamed.
+ * anything else its title and size with Download, streamed. A done line's indicator (F13.6) and a
+ * long title on a phone are src/components/timeline/attachments.browser.test.tsx's.
  */
 
 import { randomUUID } from 'node:crypto';
-import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import { documentAddress, documentAttachmentAddress } from '../support/page-objects/overlay-page';
@@ -19,7 +18,6 @@ import { projectAddress, type AttachedFile } from '../support/projects';
 
 const WORDS = (count: number) => Array.from({ length: count }, (_, index) => `word${index}`).join(' ');
 const DECISION = 'Which tent for the trip?\n\n```decision id=D1\noptions:\n  - Dome\n  - Tunnel\n```\n';
-const QUESTION = 'Where do we pitch?\n\n```question id=Q1\n```\n';
 const CONFIRMATION = 'The tag is cut.\n\n```decision id=C1\ntype: confirmation\nproposal: Push the release\nbecause: auto-pilot-off\n```\n';
 const TENT = '```decision id=D1\noptions:\n  - Dome\n  - Tunnel\n```\n';
 const PITCH = '```question id=Q1\n```\n';
@@ -228,49 +226,6 @@ test.describe('Attachments', () => {
     expect(download.url()).toMatch(new RegExp(`/api/attachments/${site}$`));
   });
 
-  test('carry a done line’s indicator: one attachment’s document icon opens it, several’s documents icon a menu of them', async ({
-    page,
-    people,
-    projects,
-    timeline,
-    overlay,
-    docTabs,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Attached'), members: [me.handle!] });
-    const one = await projects.place(id, { kind: 'decision', title: 'Which tent?', text: DECISION });
-    const several = await projects.place(id, { kind: 'question', title: 'Where do we pitch?', text: QUESTION });
-    const none = await projects.place(id, { kind: 'notice', title: 'Nothing attached', text: 'Just words.\n' });
-    const [notes] = await projects.attach(one, [NOTES]);
-    const [, map] = await projects.attach(several, [file('Lake map'), file('Route map')]);
-    await projects.answer(one, 'D1', 'Dome');
-    await projects.answer(several, 'Q1', 'By the lake');
-    await timeline.open(id);
-    await timeline.item(none).read.click();
-
-    await expect(timeline.item(one).line).toBeVisible();
-    await expect(timeline.item(one).attachments).toHaveCount(0);
-    await expect(timeline.item(one).lineAttachments).toHaveCount(0);
-    await expect(timeline.item(several).lineAttachment).toHaveCount(0);
-    await expect(timeline.item(none).line).toBeVisible();
-    await expect(timeline.item(none).lineAttachment).toHaveCount(0);
-    await expect(timeline.item(none).lineAttachments).toHaveCount(0);
-
-    await timeline.item(one).lineAttachment.click();
-    await expect(page).toHaveURL(await projects.linkAt(attachmentAddress(id, one, notes)));
-    await expect(overlay.title).toHaveText('Tent notes');
-    await expect(overlay.sub).toHaveText('Attachment of “Which tent?”');
-    await docTabs.first.click();
-
-    await timeline.item(several).lineAttachments.click();
-    await expect(timeline.item(several).lineAttachmentItems).toHaveText(['Lake map', 'Route map']);
-    await timeline.item(several).lineAttachmentItems.filter({ hasText: 'Route map' }).click();
-    await expect(timeline.item(several).lineAttachmentsMenu).toHaveCount(0);
-    await expect(page).toHaveURL(await projects.linkAt(attachmentAddress(id, several, map)));
-    await expect(overlay.title).toHaveText('Route map');
-    await expect(overlay.sub).toHaveText('Attachment of “Where do we pitch?”');
-  });
-
   test('that an address names under another item opens at its own link, its id deciding; one a document’s address names and no item has reads “The document did not load”', async ({
     page,
     people,
@@ -294,81 +249,5 @@ test.describe('Attachments', () => {
     await expect(overlay.failed).toHaveText('The document did not load.');
     await expect(docTabs.attachment(missing).title).toHaveText('Attachment');
     await expect(overlay.documentLink).toHaveCount(0);
-  });
-});
-
-test.describe('Attachments on a phone', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
-
-  const TITLE = 'Architecture decision record: an event-sourced timeline with append-only versions per turn';
-
-  /** A part lies on the screen, its left edge to its right. */
-  const onScreen = async (page: Page, part: Locator) => {
-    const box = (await part.boundingBox())!;
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
-  };
-  /** A text cut short, or a pane that scrolls sideways. */
-  const overflows = (part: Locator) => part.evaluate((element) => element.scrollWidth > element.clientWidth);
-
-  /** A chip with a long title: on the screen, its clip at its start, the title cut short inside it. */
-  const fits = async (page: Page, chip: Locator) => {
-    await expect(chip).toHaveAttribute('title', TITLE);
-    await onScreen(page, chip);
-    const [box, clip] = [(await chip.boundingBox())!, (await chip.locator('.icon').boundingBox())!];
-    expect(clip.x).toBeGreaterThanOrEqual(box.x);
-    expect(await chip.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-    expect(await overflows(chip.locator('.name'))).toBe(true);
-  };
-
-  test('cut a long title short inside its chip, on the timeline and in the overlay’s body, which do not scroll sideways', async ({
-    page,
-    people,
-    projects,
-    timeline,
-    overlay,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Attached'), members: [me.handle!] });
-    const decision = await projects.place(id, { kind: 'decision', title: 'Which tent?', text: DECISION });
-    const trip = await projects.place(id, { kind: 'document', title: 'The trip', text: LONG });
-    const [onItem] = await projects.attach(decision, [file(TITLE)]);
-    const [onTrip] = await projects.attach(trip, [file(TITLE)]);
-    await timeline.open(id);
-
-    await fits(page, timeline.item(decision).attachment(onItem));
-    await fits(page, timeline.item(trip).attachment(onTrip));
-    expect(await overflows(timeline.root)).toBe(false);
-
-    await overlay.open(id, trip);
-    await fits(page, overlay.attachmentChip(onTrip));
-    expect(await overflows(overlay.body)).toBe(false);
-  });
-
-  test('keep a done line’s menu of attachments on the screen under its button, a long title cut short and every entry in sight', async ({
-    page,
-    people,
-    projects,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Attached'), members: [me.handle!] });
-    const decision = await projects.place(id, { kind: 'decision', title: 'Which tent?', text: DECISION });
-    await projects.attach(decision, [file(TITLE), file('Short')]);
-    await projects.answer(decision, 'D1', 'Dome');
-    await timeline.open(id);
-
-    const item = timeline.item(decision);
-    await item.lineAttachments.click();
-    await expect(item.lineAttachmentItems).toHaveText([TITLE, 'Short']);
-    await onScreen(page, item.lineAttachmentsMenu);
-    for (const entry of await item.lineAttachmentItems.all()) await onScreen(page, entry);
-    const [long, short] = [item.lineAttachmentItems.first(), item.lineAttachmentItems.last()];
-    await expect(long.locator('.name')).toHaveAttribute('title', TITLE);
-    expect(await overflows(long.locator('.name'))).toBe(true);
-    expect(await overflows(short.locator('.name'))).toBe(false);
-    const button = (await item.lineAttachments.boundingBox())!;
-    expect((await item.lineAttachmentsMenu.boundingBox())!.y).toBeGreaterThanOrEqual(button.y + button.height);
-    expect(await overflows(timeline.root)).toBe(false);
   });
 });
