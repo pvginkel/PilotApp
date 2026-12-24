@@ -11,8 +11,8 @@
  * closes it, nor going to an item (F98.1, F98.2); on a phone its tabs are among the tabs at the
  * bottom (tests/projects/phone-tabs.spec.ts). Off a phone its divider is dragged, or moved by the
  * arrow keys, the width kept in the browser, every project's in pixels from 420 px and every
- * draft's as a share of the window from half, the one apart from the other, and held within its
- * bounds at every width, 744 px included, where they meet (R12). The tab's lists wait on its read, the timeline's and
+ * draft's as a share of the window from half, the one apart from the other (R12); its bounds at each
+ * width are src/components/panel/panel-divider.browser.test.tsx's. The tab's lists wait on its read, the timeline's and
  * the project document's: nothing under the headings while it is on its way, the project
  * document's row "Project document" until its title is read, and "The documents did not load" in
  * the lists' place where a read fails (F113).
@@ -472,54 +472,5 @@ test.describe('The side panel’s width', () => {
     await timeline.open(one);
     await expect(panel.divider).toHaveAttribute('aria-valuenow', '480');
     await besideIt(timeline.root, 480, 1240);
-  });
-
-  test('stands no narrower than 320 px and leaves 440 px to its left at every width off a phone that holds both, held at 320 px where one does not, 744 px included, a width held in for want of room kept as it was; the arrow keys move it; a phone has no divider', async ({
-    page,
-    people,
-    projects,
-    shell,
-    panel,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.make({ name: makeUnique('Bounds'), members: [me.handle!] });
-    const left = async () => (await panel.root.boundingBox())!.x - (await shell.centre.boundingBox())!.x;
-    await page.setViewportSize({ width: 1300, height: 800 });
-    await timeline.open(id);
-
-    await panel.drag(300);
-    await expect(panel.divider).toHaveAttribute('aria-valuenow', '320');
-    await expect(panel.divider).toHaveAttribute('aria-valuemin', '320');
-    expect(await panel.width()).toBeCloseTo(320, 0);
-    // The centre is the window less the project list's 300 px, the lists' width until set.
-    await panel.drag(-700);
-    await expect(panel.divider).toHaveAttribute('aria-valuenow', '560');
-    await expect(panel.divider).toHaveAttribute('aria-valuemax', '560');
-    expect(await left()).toBeCloseTo(440, 0);
-
-    // The narrow width gives the centre the whole window; at 744 px it holds no 440 px beside the
-    // panel's 320, and the panel stands at its least, its bounds meeting there.
-    await page.setViewportSize({ width: 744, height: 800 });
-    await expect(panel.divider).toHaveAttribute('aria-valuenow', '320');
-    await expect(panel.divider).toHaveAttribute('aria-valuemax', '320');
-    expect(await left()).toBeCloseTo(424, 0);
-    await panel.drag(0);
-    await page.setViewportSize({ width: 1600, height: 800 });
-    await expect(panel.divider).toHaveAttribute('aria-valuenow', '560');
-    expect(await panel.width()).toBeCloseTo(560, 0);
-
-    await panel.divider.focus();
-    await page.keyboard.press('ArrowLeft');
-    await expect(panel.divider).toHaveAttribute('aria-valuenow', '576');
-    await page.keyboard.press('ArrowRight');
-    await page.keyboard.press('ArrowRight');
-    await expect(panel.divider).toHaveAttribute('aria-valuenow', '544');
-    await page.reload();
-    await waitForUiState(page, 'project.head', 'ready');
-    await expect(panel.divider).toHaveAttribute('aria-valuenow', '544');
-
-    await page.setViewportSize({ width: 400, height: 800 });
-    await expect(panel.divider).toHaveCount(0);
   });
 });
