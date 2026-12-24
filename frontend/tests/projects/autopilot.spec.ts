@@ -3,8 +3,8 @@
  * in a dialog; Yes answers each, a confirmation item and a confirmation block in a document alike,
  * as the person's Yes through auto pilot; No, Esc or a click beside the dialog turns auto pilot on
  * and leaves them open, and turning it off and on again asks again; with none open, or only ones
- * that ask under auto pilot too, it asks nothing. What the dialog holds while its answer is on its way
- * is src/components/projects/autopilot-dialog.browser.test.tsx's.
+ * that ask under auto pilot too, it asks nothing. The dialog stands until its answer has come, what it
+ * holds meanwhile src/components/projects/autopilot-dialog.browser.test.tsx's.
  */
 
 import { test, expect } from '../support/fixtures';
@@ -77,7 +77,15 @@ test.describe('Auto pilot turning on', () => {
     await expect(dialog.yes.locator('.lucide-check')).toBeHidden();
     await expect(dialog.no.locator('.job-glyph')).toHaveCount(0);
 
-    await dialog.yes.click();
+    // The dialog stands while its answer is on its way, both buttons disabled: read as the press has
+    // been drawn, in its own task, before any answer can come.
+    const standing = await dialog.root.evaluate(async (question) => {
+      const [no, yes] = question.querySelectorAll<HTMLButtonElement>('.dialog-actions button');
+      yes.click();
+      await Promise.resolve();
+      return { shown: question.isConnected, no: no.disabled, yes: yes.disabled };
+    });
+    expect(standing).toEqual({ shown: true, no: true, yes: true });
     await expect(dialog.root).toHaveCount(0);
     await expect(projectHead.autopilot).toHaveAttribute('aria-checked', 'true');
     await expect(projectHead.autopilot).toBeFocused();
