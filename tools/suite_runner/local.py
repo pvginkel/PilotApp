@@ -9,8 +9,8 @@ Flow:
   3. run backend pytest
   4. install the frontend's npm deps (standalone pnpm project), build the
      frontend once with VITE_TEST_MODE=true, install the Playwright browser,
-     and run Playwright once on that build under `vite preview`
-     (PLAYWRIGHT_PREVIEW_MODE=true)
+     run the frontend's unit tests (Vitest), and run Playwright once on that
+     build under `vite preview` (PLAYWRIGHT_PREVIEW_MODE=true)
 
 Step 2 is the app's hook for sidecars that are slow to come up in CI (a search
 engine, a message broker): the script runs under the backend's uv venv and
@@ -24,6 +24,11 @@ build, such as the SSE SharedWorker's, and skip on the dev server. It leaves
 dist/ a test-mode build; .dockerignore keeps dist/ out of the image, whose
 build stays plain. A direct `pnpm playwright test` stays on the Vite dev
 server.
+
+Its unit tests are the frontend suite's too, in a report of their own. They
+run whole, whatever --frontend-args selects, and need no backend and no
+build: they wait for the browser, which part of them runs in, and for the
+API client the build generates. A red one does not stop Playwright.
 
 The build cache (--build-cache, or BUILD_CACHE=true, which CI sets) restores
 the frontend's pnpm store before the install and uploads it after a miss,
@@ -41,7 +46,8 @@ Output modes:
             reports in --junitxml-dir (for CI)
 
 Each test run writes a JUnit XML report, in either mode: into --junitxml-dir
-when given (backend.xml, frontend.xml), into a temporary directory otherwise.
+when given (backend.xml, frontend-unit.xml, frontend.xml), into a temporary
+directory otherwise.
 The counts come from those reports.
 """
 
@@ -84,7 +90,7 @@ class StepResult(NamedTuple):
     ok: bool
     detail: str
     peak_mb: float | None
-    # A test run (pytest, Playwright): its counts come from its JUnit
+    # A test run (pytest, Vitest, Playwright): its counts come from its JUnit
     # report, and are None when it wrote none (a crash, a timeout).
     suite: bool = False
     counts: Counts | None = None
@@ -97,7 +103,7 @@ class StepResult(NamedTuple):
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(
         description=f"Run the {APP_NAME} backend and frontend test suites, the frontend's "
-                    "once on a test-mode build under `vite preview`.",
+                    "Playwright tests once on a test-mode build under `vite preview`.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""\
 examples:
@@ -116,9 +122,11 @@ examples:
                         help='Extra pytest arguments (e.g., "tests/test_foo.py -k bar")')
     parser.add_argument("--frontend-args", default="",
                         help='Extra playwright arguments, a selection of spec files among them '
-                             '(e.g., "tests/foo.spec.ts"), for the run on the test-mode build')
+                             '(e.g., "tests/foo.spec.ts"), for the run on the test-mode build; '
+                             'the unit tests run whole')
     parser.add_argument("--max-failures", type=int, default=None,
-                        help="Max failures before stopping (pytest --maxfail / playwright --max-failures)")
+                        help="Max failures before stopping (pytest --maxfail / vitest --bail / "
+                             "playwright --max-failures)")
     parser.add_argument("--retries", type=int, default=None,
                         help="Playwright retry count for failed tests (default: Playwright config)")
     parser.add_argument("--workers", type=int,
@@ -131,7 +139,7 @@ examples:
                              "SUITE_RESULT markers when --junitxml-dir is given, for CI)")
     parser.add_argument("--junitxml-dir", default=None,
                         help="Directory to keep the JUnit XML reports in (backend.xml, "
-                             "frontend.xml), in either output mode "
+                             "frontend-unit.xml, frontend.xml), in either output mode "
                              "(default: a temporary directory)")
     parser.add_argument("--build-cache", action="store_true",
                         default=os.environ.get("BUILD_CACHE") == "true",
@@ -148,7 +156,7 @@ examples:
 
     args.full = args.output_mode == "full"
 
-    # Absolute: pytest and Playwright run in backend/ and frontend/.
+    # Absolute: pytest runs in backend/, Vitest and Playwright in frontend/.
     if args.junitxml_dir:
         args.junitxml_dir = str(Path(args.junitxml_dir).resolve())
         Path(args.junitxml_dir).mkdir(parents=True, exist_ok=True)
@@ -294,8 +302,8 @@ def _install_frontend(args, frontend, results):
 
 
 def _build_and_test_frontend(args, report_dir, frontend, extra, results):
-    """Build the frontend in test mode, install the Playwright browser and run Playwright
-    on the build, recording each step.
+    """Build the frontend in test mode, install the Playwright browser, run the unit tests
+    and run Playwright on the build, recording each step.
 
     Returns success.
     """
@@ -310,9 +318,10 @@ def _build_and_test_frontend(args, report_dir, frontend, extra, results):
     results.append(StepResult("frontend build", ok, detail, None))
 
     if not ok:
-        col = progress_start("Running frontend playwright tests")
-        progress_skip(col)
-        results.append(StepResult("frontend playwright", False, "Skipped (build failed)", None))
+        for step in ("unit", "playwright"):
+            col = progress_start(f"Running frontend {step} tests")
+            progress_skip(col)
+            results.append(StepResult(f"frontend {step}", False, "Skipped (build failed)", None))
         return False
 
     # Download the Chromium build the installed Playwright pins; a no-op
@@ -325,7 +334,29 @@ def _build_and_test_frontend(args, report_dir, frontend, extra, results):
     progress_end(ok_pw, col)
     results.append(StepResult("playwright install", ok_pw, detail_pw, None))
 
-    return _run_playwright(args, report_dir, frontend, extra, results)
+    ok_unit = _run_vitest(args, report_dir, frontend, results)
+    return _run_playwright(args, report_dir, frontend, extra, results) and ok_unit
+
+
+def _run_vitest(args, report_dir, frontend, results):
+    """Run the frontend's unit tests, in Node and in the Playwright browser, and record it.
+
+    The report's name begins with the suite's, by which CI counts it as the frontend's.
+    Returns success.
+    """
+    report = report_dir / "frontend-unit.xml"
+    report.unlink(missing_ok=True)
+    cmd = ["pnpm", "test:unit", "--reporter=default", "--reporter=junit",
+           f"--outputFile.junit={report}"]
+    if args.max_failures is not None:
+        cmd.append(f"--bail={args.max_failures}")
+
+    col = progress_start("Running frontend unit tests")
+    ok, detail, peak_mb = _run_cmd(cmd, cwd=frontend, timeout=900)
+    progress_end(ok, col)
+    results.append(StepResult("frontend unit", ok, detail, peak_mb, suite=True,
+                              counts=report_counts(report)))
+    return ok
 
 
 # ---------------------------------------------------------------------------
@@ -421,7 +452,7 @@ def run_tests(args, report_dir):
             results.append(StepResult("frontend build", False, f"Directory not found: {frontend}", None))
             exit_code = 1
         elif not pnpm_installed:
-            for step in ("build", "playwright"):
+            for step in ("build", "unit", "playwright"):
                 col = progress_start(f"Running frontend {step}" if step != "build" else "Building frontend")
                 progress_skip(col)
                 results.append(StepResult(f"frontend {step}", False, "Skipped (install failed)", None))
@@ -457,6 +488,10 @@ def _extract_pytest_failures(detail):
     return [line.strip() for line in detail.splitlines() if line.strip().startswith("FAILED ")]
 
 
+def _extract_vitest_failures(detail):
+    return [line.strip() for line in detail.splitlines() if line.strip().startswith("FAIL ")]
+
+
 def _extract_playwright_failures(detail):
     failed = []
     for line in detail.splitlines():
@@ -468,6 +503,14 @@ def _extract_playwright_failures(detail):
         elif stripped.endswith(" failed") and stripped.split()[0].isdigit():
             failed.append(stripped)
     return failed
+
+
+# What names the failed tests in the output of each test run.
+_FAILED_TESTS_OF = {
+    "backend pytest": _extract_pytest_failures,
+    "frontend unit": _extract_vitest_failures,
+    "frontend playwright": _extract_playwright_failures,
+}
 
 
 def _format_mem(peak_mb):
@@ -488,16 +531,8 @@ def _format_failure(s):
     mem = _format_mem(s.peak_mb)
     if "Skipped" in s.detail:
         lines.append(f"  {s.step}: {s.detail}")
-    elif s.step == "backend pytest":
-        extracted = _extract_pytest_failures(s.detail)
-        for line in extracted:
-            lines.append(f"  {line}")
-        if not extracted:
-            lines.append(f"  {s.step}: failed{mem} (see test_results.md)")
-        elif mem:
-            lines.append(f"  {mem.strip()}")
-    elif "playwright" in s.step:
-        extracted = _extract_playwright_failures(s.detail)
+    elif s.step in _FAILED_TESTS_OF:
+        extracted = _FAILED_TESTS_OF[s.step](s.detail)
         for line in extracted:
             lines.append(f"  {line}")
         if not extracted:

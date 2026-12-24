@@ -1,7 +1,7 @@
 """JUnit XML reports: a suite's passed, failed and skipped counts.
 
-pytest (``--junitxml``) and Playwright (the ``junit`` reporter) both write
-one. The suite runner reads them for its summary and test_results.md, and
+pytest (``--junitxml``), Vitest and Playwright (each its ``junit`` reporter)
+write one. The suite runner reads them for its summary and test_results.md, and
 for the ``===SUITE_RESULT:===`` markers CI parses, so the two always agree.
 """
 
@@ -24,7 +24,7 @@ def read_counts(xml_file: Path) -> Counts:
     """
     root = ET.parse(xml_file).getroot()
     # For a <testsuites> root, aggregate across all <testsuite> children
-    # (Playwright emits one per spec file). Sum children to stay robust
+    # (Vitest and Playwright emit one per test file). Sum children to stay robust
     # against reporters that only populate per-suite counts.
     suites = root.findall("testsuite") if root.tag == "testsuites" else [root]
     tests = sum(int(s.get("tests", 0)) for s in suites)
