@@ -1,6 +1,7 @@
 /**
  * A project's timeline (F8): its items in their order under their date and step dividers (F9); an
- * item's prose as GFM, linked, whole however long, with no Show more (F29.1, F23); a concept (F78); the done line (F13.1, F13.2); a step's name in the
+ * item's prose whole however long, with no Show more (F29.1, F23), its GFM and its links
+ * src/components/shared/markdown.browser.test.tsx's; a concept (F78); the done line (F13.1, F13.2); a step's name in the
  * page's face, its long name cut on a phone with the line after it as long as the one before it; a short timeline at its top, no band under its last item; opened at its end, following
  * what arrives there, a new item flashing, and at its end on each project (F8.2, F1.6); the reader's
  * own open growing downward. The opening and an item's head as they are drawn are
@@ -61,44 +62,6 @@ test.describe('The rows', () => {
 });
 
 test.describe('An open item', () => {
-  test('draws its prose as GFM, a single `~` striking nothing, its ticket ids linked outside code, every link opening a new tab', async ({
-    backendUrl,
-    people,
-    projects,
-    timeline,
-    links,
-  }) => {
-    await links.set({ ticket_url_template: `${backendUrl}/tickets/{id}` });
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Prose'), members: [me.handle!] });
-    const text = [
-      'Some **bold** words and a [page](https://example.com/page).',
-      '| Card | State |\n| --- | --- |\n| RB-12 | open |',
-      '- one\n- ~~two~~',
-      'It takes [!-~]+ before the colon and [!-~]+ after it.',
-      '`RB-13` stays code.',
-    ].join('\n\n');
-    const placed = await projects.place(id, { kind: 'notice', title: 'Prose', text });
-    await timeline.open(id);
-
-    const prose = timeline.item(placed).text;
-    await expect(prose.locator('strong')).toHaveText('bold');
-    const page = prose.getByRole('link', { name: 'page' });
-    await expect(page).toHaveAttribute('href', 'https://example.com/page');
-    await expect(page).toHaveAttribute('target', '_blank');
-    await expect(prose.locator('table tbody tr')).toHaveCount(1);
-    await expect(prose.locator('li')).toHaveCount(2);
-    // Only a double `~` strikes text out; two single ones are drawn as written.
-    await expect(prose.locator('del')).toHaveText(['two']);
-    await expect(prose.locator('p', { hasText: 'It takes' })).toHaveText('It takes [!-~]+ before the colon and [!-~]+ after it.');
-    const ticket = prose.locator('td').getByRole('link', { name: 'RB-12' });
-    await expect(ticket).toHaveAttribute('href', `${backendUrl}/tickets/RB-12`);
-    await expect(ticket).toHaveAttribute('target', '_blank');
-    await expect(ticket).toHaveClass(/\bmention\b/);
-    await expect(prose.locator('code')).toHaveText('RB-13');
-    await expect(prose.locator('code a')).toHaveCount(0);
-  });
-
   test('shows a long text whole, with no Show more, a notice’s Read alone under it', async ({ people, projects, timeline }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Whole'), members: [me.handle!] });

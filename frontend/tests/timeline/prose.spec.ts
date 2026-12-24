@@ -1,17 +1,15 @@
 /**
- * Prose headings (A7): a heading reads as one, the three steps of the type scale over the body's
- * for h1 to h3 and the body's size for h4 to h6, all of them bold; and it keeps its space above
- * wherever it falls, a heading that opens a later part of a text included, after a prose part, a
+ * Prose headings (A7): a heading reads as one, sized and bold as
+ * src/components/shared/markdown.browser.test.tsx says, and keeps its space above wherever it falls, a heading that opens a later part of a text included, after a prose part, a
  * block or an item's ask. Only a text's first part starts flush. A reply's texts after its steps are
- * src/components/chat/reply.browser.test.tsx's, and a writer's reply to a clarification is in
- * tests/work/clarification.spec.ts.
+ * src/components/chat/reply.browser.test.tsx's, and a writer's reply to a clarification is
+ * src/components/overlay/clarification.browser.test.tsx's.
  */
 
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
-import { headingOf, scaleOf } from '../support/prose';
+import { headingOf } from '../support/prose';
 
-const SIZES = 'Before them.\n\n# One\n\n## Two\n\n### Three\n\n#### Four\n\n##### Five\n\n###### Six\n\nAfter them.\n';
 const TENT = '```decision id=D1\noptions:\n  - Dome\n  - Tunnel\n```';
 // Two blocks, so that it is a document and no one-ask item; each block's section a part of its own.
 const PARTS = [
@@ -24,41 +22,8 @@ const PARTS = [
   '```question id=Q1\n```\n',
 ].join('\n');
 const ACTION = 'Plug the lamp in.\n\n```action id=A1\n```\n\n## Afterwards\n\nTell me what it says.\n';
-const PHONE = { width: 390, height: 844 };
 
 test.describe('A prose heading', () => {
-  test('is bold and sized by the type scale: h1 to h3 its three steps over the body’s, h4 to h6 the body’s, off a phone and on one', async ({
-    page,
-    people,
-    projects,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Sizes'), members: [me.handle!] });
-    const placed = await projects.place(id, { kind: 'document', title: 'The sizes', text: SIZES });
-    await timeline.open(id);
-    const document = timeline.item(placed).root.getByTestId('timeline.item.document');
-    const heading = (name: string) => headingOf(document.getByRole('heading', { name, exact: true }));
-    const words = document.getByText('After them.');
-
-    for (const viewport of [page.viewportSize()!, PHONE]) {
-      await page.setViewportSize(viewport);
-      const [base, lg, xl, xxl] = await Promise.all(['--text-base', '--text-lg', '--text-xl', '--text-2xl'].map((name) => scaleOf(document, name)));
-      expect(base).toBeLessThan(lg);
-      await expect(words).toHaveCSS('font-size', `${base}px`);
-      await expect(words).toHaveCSS('font-weight', '400');
-      const [one, two, three, four, five, six] = await Promise.all(['One', 'Two', 'Three', 'Four', 'Five', 'Six'].map(heading));
-      expect([one.size, two.size, three.size]).toEqual([xxl, xl, lg]);
-      expect([four.size, five.size, six.size]).toEqual([base, base, base]);
-      for (const each of [one, two, three, four, five, six]) {
-        expect(each.weight).toBe('600');
-        // Each stands under the heading before it by its own space.
-        expect(each.above).toBeGreaterThan(each.size);
-        expect(each.gap).toBeGreaterThanOrEqual(each.above - 0.5);
-      }
-    }
-  });
-
   test('that opens a later part of a document keeps its space above, after a prose part and after a block, inline and in the document’s tab; the first part starts flush', async ({
     people,
     projects,

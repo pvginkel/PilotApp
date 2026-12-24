@@ -37,8 +37,3 @@ export function headingOf(heading: Locator): Promise<Heading> {
     };
   });
 }
-
-/** A size of the type scale as the page has it, in pixels: `--text-lg`. */
-export function scaleOf(page: Locator, name: string): Promise<number> {
-  return page.evaluate((_, variable) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(variable)), name);
-}

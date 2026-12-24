@@ -1,10 +1,10 @@
 /**
  * Links in text (F91, F93): a ticket id by the deployment's pattern and URL template, a repo
  * written pvginkel/Name to GitHub, an environment by its id's form or by a name of the record's to
- * KubeCoder's Open; in the colour of the text around them, underlined under the mouse. A project's
+ * KubeCoder's Open, drawn as src/components/shared/linked-text.browser.test.tsx says. A project's
  * tab is the first text they show in: an <a> itself, so each is a span that opens it, and its ticket
  * ids, as a step button's name's, are plain text (the step button's in
- * tests/projects/project-head/project-head.spec.ts); the tab names no ticket of its own. Which text
+ * src/components/shared/steps-button.browser.test.tsx); the tab names no ticket of its own. Which text
  * links, a setting unset among it, is src/lib/links.test.ts's.
  *
  * The ticket and KubeCoder addresses are the backend's own, so a link opened in a popup loads.
@@ -85,28 +85,5 @@ test.describe('Links in text', () => {
     for (const part of ['name', 'status']) {
       await expect(tab.getByTestId(`projects.tab.${part}`).getByRole('link', { name: /PL-/ })).toHaveCount(0);
     }
-  });
-
-  test('a link has the colour of the text around it and underlines under the mouse', async ({
-    people,
-    projects,
-    projectList,
-    links,
-  }) => {
-    await links.set({});
-    const me = await people.signIn();
-    const name = `${makeUnique('Coloured')} on pvginkel/Example`;
-    const id = await projects.make({ name, members: [me.handle!] });
-    await projectList.open(id);
-
-    const around = projectList.tab(name).getByTestId('projects.tab.name');
-    const repo = around.getByRole('link', { name: 'pvginkel/Example' });
-    await expect(repo).toBeVisible();
-    const style = (property: string) =>
-      repo.evaluate((element, name) => getComputedStyle(element).getPropertyValue(name), property);
-    expect(await style('color')).toBe(await around.evaluate((element) => getComputedStyle(element).color));
-    expect(await style('text-decoration-line')).toBe('none');
-    await repo.hover();
-    await expect.poll(() => style('text-decoration-line')).toBe('underline');
   });
 });
