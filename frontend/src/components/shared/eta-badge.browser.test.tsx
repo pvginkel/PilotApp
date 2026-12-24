@@ -124,7 +124,7 @@ async function opensAndCloses({ screen, head, item }: Awaited<ReturnType<typeof 
 }
 
 describe('At rest', () => {
-  test('its figures open on hover and on a press: in the head the work item’s title first, then So far, Normal and Slow for the running step and the run, in minutes under an hour and hours and minutes from one, and the step’s longest under them, naming no kind', async () => {
+  test('its figures open on hover and on a press: in the head the work item’s title, then So far, Normal and Slow of the running step and the run, and the step’s longest, naming no kind', async () => {
     const both = await drawn({ of: estimate() });
     const { head, item } = both;
     for (const { badge, pop, says, table, steps, run, red } of [head, item]) {

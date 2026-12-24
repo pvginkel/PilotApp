@@ -98,7 +98,7 @@ test('a line’s icon stands on the middle of its words’ capitals, the cue’s
   expect(cue.height).toBe(plain.height);
 });
 
-test('a run’s line has a rounded box round it under the mouse, the line and what follows it where they stood, and none away from it; opened, the box stays away from the mouse, round the line and its calls, a divider under the line, as an agent’s open card', async () => {
+test('a run’s line has a rounded box round it under the mouse alone, moving nothing; opened, the box stays, round the line and its calls, a divider under the line, as an agent’s open card', async () => {
   const screen = await mount(steps([...readA, listB, answered('list_b', 'a.md'), said('One file.'), agent]));
   const run = screen.getByTestId('chat.run');
   const head = run.getByRole('button').first();
