@@ -64,7 +64,8 @@ describe('The opening', () => {
 
   test('breaks a long unbroken line within its bubble, the page growing no horizontal scroll', async () => {
     await page.viewport(390, 844);
-    const path = `example-env:/work/Example/handovers/${'a-long-folder-name/'.repeat(10)}the-handover_2026-11-14.md`;
+    // Its name has no place to break at: at a hyphen or a slash the browser breaks a line of itself.
+    const path = `example-env:/work/Example/${'a_long_name_of_a_handover_'.repeat(8)}2026.md`;
     const { words, bubble } = await opened({ words: `Start from ${path}` });
 
     await expect.element(words).toHaveTextContent(`Start from ${path}`);

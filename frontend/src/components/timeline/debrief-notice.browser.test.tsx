@@ -94,7 +94,7 @@ afterEach(() => {
 });
 
 describe('The debrief’s notice', () => {
-  test('has the Debrief’s notebook and “Notice” in its head, “Debrief · <subject>” its title, then each work item it carries, in timeline order, with the time its stage took, and Details, closed, right under them where Pilot wrote no lines; Details opens, per work item, its title, the time its turn ended, its debrief whole as prose, Full debrief and Session log, and Less closes them; Read under the whole', async () => {
+  test('is its title, each work item it carries with its stage’s time, Details, closed, which open to each one’s debrief whole, and Read under the whole', async () => {
     const box = await opened(PLANNING, RUN);
 
     await expect.element(box.kind).toHaveTextContent('Notice');

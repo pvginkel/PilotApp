@@ -304,7 +304,7 @@ describe('An action’s copy', () => {
   const lamp = (over: Partial<TimelineItem> = {}) =>
     item({ kind: 'action', title: 'Light the hall', body: [prose(`${BEFORE}\n\n`), ask({ id: 'A1', kind: 'action' }), prose(`\n${AFTER}\n`)], ...over });
 
-  test('stands in its head after the link icon and Discuss, touching them, and copies its prose as Pilot wrote it, without its block; the check in the success green shows for a moment, and a toast', async () => {
+  test('stands in its head after the link icon and Discuss, touching them, and copies its prose as Pilot wrote it, without its block, a check and a toast saying so', async () => {
     const [action, decision] = [lamp(), item({ body: [prose('Which tent?'), ask({})] })];
     const toasts = newToasts();
     const screen = await mount(
@@ -348,7 +348,7 @@ describe('An action’s copy', () => {
     await expect.element(other.copy).not.toBeInTheDocument();
   });
 
-  test('on a phone it, the link icon and Discuss stand side by side at the end of the head’s first row, clear of its other parts, and a code block’s copy shows always, the code keeping clear of it', async () => {
+  test('stands beside the link icon and Discuss at the end of the head’s first row on a phone, where a code block’s copy shows always, both clear of what is beside them', async () => {
     await page.viewport(390, 844);
     const action = lamp({ urgent: true, for_user: BEN });
     const screen = await mount(
