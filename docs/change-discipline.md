@@ -125,6 +125,29 @@ DSL as a pure library, and the UI through the Playwright suite against the backe
 worker. It is green from any environment with no credentials. Checks that need the real fleet belong
 to the slice's Acceptance ([`slice-test-plan.md`](slice-test-plan.md)), not to the suite.
 
+## What a plan owes the delivery
+
+The run loop's driver pushes what a slice committed, one repo after another by their paths, and
+follows each build to its end ([`slice-delivery.md`](slice-delivery.md)). Where that is not right
+for a slice, only its plan can say so, under `## Push order`, and nothing refuses a plan that leaves
+it out. So the plan-writer holds every repo the phases target against these rules, and the plan
+review does it again:
+
+- **PilotDeploy goes first in a slice that changes both PilotApp and PilotDeploy**, and the plan
+  always names the order: `- ../PilotDeploy`, then `- root`. By their paths PilotApp would go first,
+  and its build fails on a key that the chart on `origin` lacks. The image goes first only where the
+  chart needs the new image: `- root`, then `- ../PilotDeploy`.
+- **A slice that reaches a repo with no entry in the table is delivered by hand**: `- by hand —
+  <why>`, beside the order. The table is `.aiworkflowrc`'s `[delivery]`, with PilotApp's commands
+  and an entry for PilotDeploy, PilotProjects and AIWorkflow. Every other repo has none,
+  Architecture, which is public, and ArgoCDDeploy among them: no command of this project follows
+  what a push there starts. A push to those two needs the operator's ruling in the plan too, since
+  they are the estate's.
+- **A stage's first deploy is delivered by hand**, in its own order
+  ([`slice-delivery.md`](slice-delivery.md#a-stages-first-deploy)).
+- **A registry entry goes out only once what it names exists**, a producer's green build or a
+  stage's branch and images ([`slice-delivery.md`](slice-delivery.md#the-order-of-the-pushes)).
+
 ## Public code, private specs
 
 This repo is public; the spec repo is not. No secret or token, and no excerpt of a real project,
@@ -138,9 +161,17 @@ pvginkel/<repo> --json visibility` answers for any other), and the rule holds in
 into a private repository either, PilotDeploy among them.
 
 **The slice review reads the whole diff under this rule**, in every public repository the slice
-touched: code, tests, fixtures, comments, docs, and the messages of the commits (`git log <range>`),
-which the diff files do not carry. No session reads the slice for it again: the run loop's driver
-makes the push, behind a scan that knows the patterns of credentials and cannot know an excerpt
+touched: code, tests, fixtures, comments and docs in the diff files, and two things that a push
+publishes and the diff files do not carry, over the range of each of their sections:
+
+```bash
+git log <range>                    # the messages of the commits
+scripts/history-only.py <range>    # each line that one commit adds and a later one takes out again
+```
+
+In a sibling repo the second is `../PilotApp/scripts/history-only.py`, from that repo's root. No
+session reads the slice for it again: the run loop's driver makes the push, behind a scan that knows
+the patterns of credentials and cannot know an excerpt
 ([`slice-delivery.md`](slice-delivery.md#before-the-push)). A breach is:
 
 - a secret, a token or a literal key: a client secret, a generated value, or a fallback for one in

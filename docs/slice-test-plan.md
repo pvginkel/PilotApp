@@ -77,8 +77,9 @@ read off the run's log ([`suites.md`](suites.md#the-gate)). The full run's logs 
 folder's `sweeps/r<N>/`, one a row, `<Repo>_<component>_<verb>.log`, or, for a row the driver took
 from a phase's gate on the same tree, the gate's log the row names (`phases/<P>/gate_r<N>.log`),
 which in this repo is a build's or a lint's, since a phase's gate runs [a selection of the
-tests](suites.md#the-tests-a-gate-selects). A red that the driver accepted as older than the slice
-has its entry in the close-out report and settles no criterion. A test this session wants to see for
+tests](suites.md#the-tests-a-gate-selects). The gate's before the push are `delivery_gate_r<N>.log`
+in the slice folder itself, one a run, over every repo in turn. A red that the driver accepted as
+older than the slice has its entry in the close-out report and settles no criterion. A test this session wants to see for
 itself runs alone, on one process.
 
 ## 2. The local live check

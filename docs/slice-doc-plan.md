@@ -6,7 +6,8 @@ it", working from the whole slice's merged diff.
 
 **The docs are written before the push.** This phase comes after the slice review and the wrap-up,
 whose commits are in its diff, and before the slice is delivered: the driver pushes what it writes
-together with the code, in the slice's one push ([`slice-delivery.md`](slice-delivery.md)), and
+together with the code, in the slice's one push of each repo the slice changed
+([`slice-delivery.md`](slice-delivery.md)), and nothing pushes an edit of any other repo.
 Acceptance checks the deployed stage after that. So the merged tree is what this phase describes. It
 has no build, no rollout and no criterion's verdict to go by, and waits for none. A finding of
 Acceptance's that becomes a phase brings this phase back, for that phase's diff alone, and what the
@@ -76,7 +77,7 @@ and reconciles them, by the same rules. This phase edits none of the repos the s
 a slice that changed a surface they depend on, or anything a deployment has to follow, names it in
 the close-out report so the operator can file the change against its owner.
 
-One surface there is this phase's whatever the slice's phases touched: the skill
+One surface there this phase checks whatever the slice's phases touched: the skill
 `kubecoder:pilot-usage`, in KubeCoderConfig's `kubecoder` plugin
 (`kubecoder/skills/pilot-usage/SKILL.md`), which a session loads before it uses `pilot-projects`
 ([`mcp.md`](mcp.md#the-projects-surface)). It carries what the tools and the files do not say: what
@@ -84,18 +85,20 @@ a project and its items are, each path of a project's folder with what it holds,
 file gives, the done causes' among them, recipes by question, which data tool answers which
 question and a thing's token, the tutorial of a view's state, and when `start_project` is the call.
 A slice that changes any of it — a new path of a project's folder, a meaning a file does not carry,
-a new tool or a field a recipe would use — brings the skill in line, repeating none of the tools'
+a new tool or a field a recipe would use — owes the skill the change, repeating none of the tools'
 parameters, caps or errors, which their descriptions carry, nor a file's fields or codes, which a
-session reads off the file, and bumps the plugin's version with the change, as KubeCoderConfig's
-`CLAUDE.md` asks.
+session reads off the file. Where a phase of the slice changed KubeCoderConfig, this phase makes the
+edit there and bumps the plugin's version with it, as that repo's `CLAUDE.md` asks. Where none did,
+which is the rule, it edits nothing there: the close-out report gets an entry with the file, the
+passage and the new text whole, so that whoever takes it has only to make it.
 
 The tutorial of a view's state, the dashboard's query language the data tools read
 ([`dashboard.md`](dashboard.md#a-views-state), [`data-tools.md`](data-tools.md)), is held twice
 and taught the same: in that skill, for a session outside Pilot's store, and in PilotProjects'
 `rules/views.md`, for Pilot's own sessions. A slice that changes the state's grammar, a part, its
-form or its normal form, or how a data tool's answer hands a view back, brings both in line, the
-second too whatever the slice's phases touched. Neither lists a dimension, a measure, a value or a
-time range, which `describe_data` hands back at the call.
+form or its normal form, or how a data tool's answer hands a view back, owes both the change, each
+made here or entered in the report by the rule above. Neither lists a dimension, a measure, a value
+or a time range, which `describe_data` hands back at the call.
 
 ### 6. The feature ledger
 
@@ -103,7 +106,8 @@ time range, which `describe_data` hands back at the call.
 stands: a row per feature and sub-feature, the slices of `implementation-plan.md` §3 that build it,
 its status. **Every slice owes this surface**, whatever else it changed. From the diff and the
 slice's acceptance criteria, which have no verdict yet, for each row that names the slice: shipped
-in full and this was its last slice, `delivered <date>`, the day of this phase; shipped, with other
+in full and this was its last slice, `delivered <date>`, the day of this phase, which the ledger
+takes for the day the slice closes; shipped, with other
 slices still to come, `partial`. A feature the slice planned but did not ship is never left
 `planned` under a closed slice and never ticked: take it out of the slice's Features cell in §3
 (`(not …)`), set the row `unplanned`, and say in its note which slice left it out and that the

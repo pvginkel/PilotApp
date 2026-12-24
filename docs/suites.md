@@ -54,8 +54,10 @@ selection in place of the suite. The collector's and the sidecar's run whole.
 
 **The gates after the full test run select too** (`[doc_gate] selection`): the wrap-up's, the one
 before the push and the fixes pass's, by the same two variables. `DEV_CHANGED_FILES` then holds what
-changed since that suite's last full green, and `DEV_NAMED_TESTS` is empty. No whole run follows them
-here, so what they miss shows first in the push's build, and a red build deploys nothing. A plain
+changed since that suite's last full green, and `DEV_NAMED_TESTS` is empty. A whole run follows them
+here only where `origin` moved meanwhile: the driver takes it in and makes the full test run again
+([`slice-delivery.md`](slice-delivery.md#before-the-push)). Else what they miss shows first in the
+push's build, and a red build deploys nothing. A plain
 `kc project test`, [a full run by hand](#a-full-run-by-hand) and CI's build run the whole suites.
 
 **The backend's selection** (`backend/tests/support/select_tests.py`) is:

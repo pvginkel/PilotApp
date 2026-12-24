@@ -3,13 +3,16 @@ back after the roll's gap, down for too long or not back, the old pod still
 there, the build its push started ended and nothing to roll, red or green with no
 pin written, and each of them with a read that failed outside the gap; no check,
 and a push that failed. The stage and Jenkins are one server of the test's own,
-the pods a file, and the push a real one, to a repository beside."""
+the pods a file, and the push a real one, to a repository beside. A check that is
+run as a process has `cexec` or its pods as a command of the test's own."""
 
 import base64
-import importlib.util
 import re
+import signal
+import subprocess
 import sys
 import threading
+import time
 from collections import Counter
 from collections.abc import Callable, Generator, Iterable
 from datetime import UTC, datetime, timedelta
@@ -19,7 +22,7 @@ from typing import Any, NamedTuple
 
 import pytest
 
-from tests.scripts.support import ROOT, git
+from tests.scripts.support import ROOT, Command, ends, git, load, says
 from tests.support.serving import Serving
 
 SERVING = "pilot-old   Running   true,true,true   True   <none>   <none>\n"
@@ -27,6 +30,12 @@ LEAVING = "pilot-old   Running   true,true,true   True   2026-12-23T11:51:19Z   
 STARTING = "pilot-new   Pending   false,false,false   False   <none>   <none>\n"
 READY = "pilot-new   Running   true,true,true   True   <none>   <none>\n"
 NEWER = READY.replace("pilot-new", "pilot-newer")
+EVICTED = "pilot-evicted   Failed   <none>   False   <none>   <none>\n"
+COMPLETED = (
+    "pilot-completed   Succeeded   false,false,false   False   <none>   <none>\n"
+)
+CRASHING = "pilot-old   Running   false,true,true   False   <none>   <none>\n"
+STUCK = "pilot-stuck   Running   true,true,true   True   2026-12-23T11:51:19Z   70\n"
 SECOND_ROLL = [LEAVING.replace("pilot-old", "pilot-new"), "", NEWER]
 """The pods as `kubectl` lists them for the check: name, phase, its containers'
 readiness, its own, and its deletion's time and grace."""
@@ -36,7 +45,8 @@ UI_ALONE = {"/": "200 OK", "/api/auth/self": "502 BAD GATEWAY"}
 DOWN = {"/": "502 BAD GATEWAY", "/api/auth/self": "502 BAD GATEWAY"}
 
 NEVER = 30
-"""Seconds the check may watch where the test expects it to end by itself."""
+"""Seconds the check may watch where the test expects it to end by itself, and
+that a command takes which hangs."""
 
 
 class Step(NamedTuple):
@@ -192,14 +202,7 @@ def stage(tmp_path: Path) -> Stage:
 
 @pytest.fixture
 def script(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
-    spec = importlib.util.spec_from_file_location(
-        "roll_check", ROOT / "scripts" / "roll-check.py"
-    )
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    monkeypatch.setitem(sys.modules, "roll_check", module)
-    spec.loader.exec_module(module)
-    return module
+    return load("roll-check", monkeypatch)
 
 
 @pytest.fixture
@@ -272,6 +275,7 @@ def test_a_green_build_that_pinned_is_watched_until_the_site_is_back(
 
     printed = capsys.readouterr().out
     assert "pilot-old is gone; the new pod: pilot-new" in printed
+    assert "wrote its pins: the roll has 900 s" in printed
     assert ("reads failed outside a roll's gap" in printed) == bool(failed)
     down = re.search(r"site was down for \d+\.\d s, from \S+ to (\S+)$", printed, re.M)
     assert down is not None
@@ -372,7 +376,7 @@ def test_an_old_pod_that_stays_terminating_outlives_the_check(
     before: list[Step],
     failed: int,
 ) -> None:
-    stage.play(*before, Step(SERVING), Step(LEAVING, DOWN))
+    stage.play(*before, Step(SERVING), Step(LEAVING), Step(LEAVING, DOWN))
 
     assert check() == 2 + failed
 
@@ -404,7 +408,7 @@ def test_the_gap_opens_two_seconds_before_the_old_pod_stops_serving(
         return datetime.fromisoformat(f"2026-12-23T{clock}Z").astimezone(UTC)
 
     leaving = LEAVING.replace("2026-12-23T11:51:19Z", deletion or "")
-    roll = script.Roll("pilot-old", standing=at("11:49:00"))
+    roll = script.Roll("pilot-old", {"pilot-old"}, standing=at("11:49:00"))
 
     roll.listed([script._pod(SERVING)], at("11:50:01"), at("11:50:02"))
     assert roll.opened is None
@@ -465,15 +469,35 @@ def test_an_old_pod_that_outlives_the_window_ends_the_check(
     stage: Stage, check: Callable[..., int], before: list[Step], failed: int
 ) -> None:
     stage.play(*before, Step(SERVING))
-    stage.console = PIN_LINE
 
-    assert check(stage.tracker(0, "SUCCESS"), window=1) == 2 + failed
+    assert check(stage.tracker(3), window=1) == 2 + failed
 
 
-def test_a_build_not_followed_does_not_end_the_check(
-    stage: Stage, check: Callable[..., int]
+@pytest.mark.parametrize(
+    ("tracked", "console", "longest"),
+    [
+        pytest.param((0, "SUCCESS"), PIN_LINE, NEVER, id="that wrote its pins"),
+        pytest.param((0, "SUCCESS"), None, NEVER, id="whose console is not read"),
+        pytest.param((3,), None, 0, id="that is not followed, and its own time"),
+    ],
+)
+def test_a_roll_that_never_comes_has_its_time_from_the_builds_end(
+    stage: Stage,
+    script: ModuleType,
+    check: Callable[..., int],
+    monkeypatch: pytest.MonkeyPatch,
+    tracked: tuple[Any, ...],
+    console: str | None,
+    longest: int,
 ) -> None:
-    assert check(stage.tracker(3), window=1) == 2
+    monkeypatch.setattr(script, "BUILD_LONGEST", longest)
+    monkeypatch.setattr(script, "ROLL_WINDOW", 1)
+    stage.console = console
+    began = time.monotonic()
+
+    assert check(stage.tracker(*tracked)) == 2
+
+    assert time.monotonic() - began < NEVER
 
 
 def test_a_console_not_read_leaves_the_roll_to_end_the_check(
@@ -497,23 +521,198 @@ def test_a_push_that_leaves_main_alone_follows_no_build(
     assert not stage.tracked.exists()
 
 
-@pytest.mark.parametrize(
-    "pods",
-    [
-        pytest.param(None, id="the listing failed"),
-        pytest.param("", id="no pod"),
-        pytest.param(SERVING + READY, id="two pods"),
-    ],
-)
-def test_without_one_pod_nothing_is_pushed(
-    stage: Stage, check: Callable[..., int], pods: str | None
-) -> None:
-    stage.play(Step(pods))
+class TestThePodToWatch:
+    """The first listing, in each state that a Deployment of one replica under
+    `Recreate` can be in."""
 
-    assert check() == 4
+    @pytest.mark.parametrize(
+        ("pods", "watched"),
+        [
+            pytest.param(SERVING, "pilot-old", id="one that is ready"),
+            pytest.param(EVICTED + SERVING, "pilot-old", id="beside an evicted one"),
+            pytest.param(COMPLETED + SERVING, "pilot-old", id="beside a completed one"),
+            pytest.param(STUCK + SERVING, "pilot-old", id="beside a terminating one"),
+            pytest.param(CRASHING, "pilot-old", id="one that crashes"),
+            pytest.param(EVICTED + CRASHING, "pilot-old", id="an evicted one, too"),
+            pytest.param(STARTING, "pilot-new", id="one that never starts"),
+            pytest.param(STUCK, "pilot-stuck", id="one that terminates"),
+        ],
+    )
+    def test_is_the_one_that_serves_or_the_only_one_there_is(
+        self, stage: Stage, check: Callable[..., int], pods: str, watched: str
+    ) -> None:
+        stage.play(Step(pods))
 
-    assert git(stage.origin, "rev-parse", "main") != stage.pushed
+        check(stage.tracker(1, "FAILURE"))
+
+        assert git(stage.origin, "rev-parse", "main") == stage.pushed
+        assert (stage.out / "old").read_text() == f"{watched}\n"
+
+    @pytest.mark.parametrize(
+        "pods",
+        [
+            pytest.param(None, id="the listing failed"),
+            pytest.param("", id="no pod"),
+            pytest.param(EVICTED, id="an evicted one"),
+            pytest.param(COMPLETED, id="a completed one"),
+            pytest.param(STUCK + STARTING, id="one that terminates and its successor"),
+        ],
+    )
+    def test_is_missing_and_nothing_is_pushed(
+        self, stage: Stage, check: Callable[..., int], pods: str | None
+    ) -> None:
+        stage.play(Step(pods))
+
+        assert check() == 4
+
+        assert git(stage.origin, "rev-parse", "main") != stage.pushed
+
+    def test_gives_way_to_a_new_one_that_no_pod_beside_it_is_taken_for(
+        self, stage: Stage, check: Callable[..., int]
+    ) -> None:
+        beside = EVICTED + STUCK
+        stage.play(*(Step(beside + (step.pods or ""), step.site) for step in GAP))
+
+        assert check() == 12
+
+        assert (stage.out / "new").read_text() == "pilot-new\n"
+
+
+class TestWhateverHangs:
+    def test_a_listing_is_no_check(
+        self,
+        stage: Stage,
+        script: ModuleType,
+        check: Callable[..., int],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setattr(script, "LIST_PODS", ["sleep", str(NEVER)])
+        monkeypatch.setattr(script, "LIST_LIMIT", 0.1)
+        began = time.monotonic()
+
+        assert check() == 4
+
+        assert time.monotonic() - began < NEVER
+        assert git(stage.origin, "rev-parse", "main") != stage.pushed
+
+    def test_the_sites_first_read_is_no_check(
+        self,
+        stage: Stage,
+        script: ModuleType,
+        check: Callable[..., int],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setattr(script.Probes, "_read", lambda *_: None)
+        monkeypatch.setattr(script, "MEASURING_WITHIN", 0.1)
+
+        assert check() == 4
+
+        assert git(stage.origin, "rev-parse", "main") != stage.pushed
+
+    def test_the_push_is_one_that_failed(
+        self,
+        script: ModuleType,
+        check: Callable[..., int],
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        monkeypatch.setattr(script, "LIMIT", 4)
+
+        assert check(push=["sleep", str(NEVER)]) == 5
+
+        assert "the push was cut off after 4 s" in capsys.readouterr().out
 
 
 def test_a_failed_push_ends_the_check(check: Callable[..., int]) -> None:
     assert check(push=["false"]) == 5
+
+
+def test_a_listing_that_fails_during_the_watch_is_kept_and_asked_again(
+    stage: Stage, check: Callable[..., int]
+) -> None:
+    stage.play(Step(SERVING), Step(None), *ROLL[1:])
+
+    assert check() == 0
+
+    assert re.search(r"^\S+ no listing: cat: ", (stage.out / "pods").read_text(), re.M)
+
+
+def test_a_check_that_breaks_has_an_exit_that_no_roll_has(
+    stage: Stage, check: Callable[..., int], capsys: pytest.CaptureFixture[str]
+) -> None:
+    stage.play(Step(SERVING), Step("No pods, but words\n"))
+
+    assert check() == 14
+
+    assert "Traceback" in capsys.readouterr().err
+
+
+def test_the_build_has_the_jenkinsfiles_own_cap(script: ModuleType) -> None:
+    cap = re.search(
+        r"timeout\(time: (\d+), unit: 'MINUTES'\)", (ROOT / "Jenkinsfile").read_text()
+    )
+
+    assert cap is not None
+    assert int(cap[1]) * 60 == script.BUILD_LONGEST
+
+
+class TestAsAProcess:
+    @pytest.fixture(autouse=True)
+    def alone(
+        self, tmp_path: Path, script: ModuleType, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The check's files are the test's own, and its environment `load`'s."""
+        monkeypatch.setenv("DEV_DELIVERY_DIR", str(tmp_path))
+        monkeypatch.delenv("PYTHONUNBUFFERED", raising=False)
+
+    def test_it_ends_with_its_verdict(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        Command(tmp_path, "cexec", monkeypatch).answers("get pods", says(""))
+
+        ended = ends("roll-check", "--", "touch", str(tmp_path / "pushed"))
+
+        assert ended.returncode == 4
+        assert "the push was not run" in ended.stdout
+        assert not (tmp_path / "pushed").exists()
+
+    def test_ended_from_outside_it_leaves_what_it_said_and_read(
+        self, tmp_path: Path, stage: Stage
+    ) -> None:
+        served = Serving(stage)
+        patches = {
+            "LIST_PODS": stage.list_pods(),
+            "PROBES": {f"{served.url}/": 200, f"{served.url}/api/auth/self": 401},
+        }
+        runner = tmp_path / "check.py"
+        runner.write_text(_RUNNER.format(patches=patches))
+        pods = stage.out / "pods"
+
+        with (tmp_path / "said").open("w") as said:
+            check = subprocess.Popen(
+                [sys.executable, str(runner), "--", "true"], stdout=said
+            )
+            deadline = time.monotonic() + NEVER
+            while time.monotonic() < deadline and not pods.exists():
+                time.sleep(0.01)
+            check.terminate()
+        served.close()
+
+        assert check.wait() == -signal.SIGTERM
+        lines = (tmp_path / "said").read_text()
+        assert "the old pod is pilot-old" in lines
+        assert "measuring since" in lines
+        assert f" 401 {served.url}/api/auth/self" in (stage.out / "probes").read_text()
+
+
+_RUNNER = f"""\
+import sys
+from importlib.util import module_from_spec, spec_from_file_location
+
+spec = spec_from_file_location("roll_check", {str(ROOT / "scripts/roll-check.py")!r})
+check = sys.modules["roll_check"] = module_from_spec(spec)
+spec.loader.exec_module(check)
+vars(check).update({{patches!r}})
+sys.exit(check.main())
+"""
+"""The check with some of its settings the test's own."""

@@ -1,334 +1,432 @@
 """What a push started, followed to its end (`scripts/follow-delivery.py`): the exit
-that the run loop's driver reads, the green build that takes a red one's place, and
-the list of a red build's failed tests, which is whole or not there. Jenkins is a
-server of the test's own, `track_build.py` a command that gives the exit and the
-summary of its real one, and the repositories are real ones."""
+that the run loop's driver reads, the build that says how the push ended, and an end
+within the driver's time whatever hangs."""
 
-import base64
-import json
+import re
 import shutil
-from collections.abc import Callable, Generator, Iterable
-from dataclasses import dataclass, field
-from functools import cached_property
+from collections.abc import Generator
 from pathlib import Path
-from types import ModuleType
-from typing import Any
 
 import pytest
 
-from tests.scripts.support import Command, Repo, git, load, run, says
-from tests.support.serving import Serving
-
-MAIN = "PilotApp/Build-Main"
-MODEL = "AaC/PilotApp"
-DEPLOY_MODEL = "AaC/PilotDeployDev"
-
-TREE = {
-    "backend/tests/services/test_lamp.py": "",
-    "backend/packages/pilot-dsl/tests/test_reader.py": "",
-    "frontend/tests/shell/lamp.spec.ts": "",
-}
-"""The test files of the app's repository."""
-
-LEFT_OUT = 'Stage "Write image pins" skipped due to earlier failure(s)\n'
-"""As a console says it of a stage that Jenkins gives as failed."""
-
-
-def _case(file: str, name: str, status: str = "FAILED") -> dict[str, Any]:
-    return {"className": file, "name": name, "status": status}
-
-
-LAMP = _case("tests.services.test_lamp.TestLamp", "test_it_burns")
-"""A failed test of the backend's."""
-
-
-@dataclass
-class Build:
-    """A build of a job as Jenkins knows it."""
-
-    number: int
-    commit: str
-    result: str | None = "FAILURE"
-    description: str | None = None
-    red: list[str] = field(default_factory=lambda: ["Test backend"])
-    """The stages that Jenkins gives as failed, beside the one left out."""
-    backend: list[dict[str, Any]] = field(default_factory=lambda: [LAMP])
-    frontend: list[dict[str, Any]] = field(default_factory=list)
-    console: str = LEFT_OUT
-
-    def answers(self, job: str, repo: str) -> dict[str, Any]:
-        """What Jenkins answers of it, by the path behind its own."""
-        library = {"lastBuiltRevision": {"SHA1": "0" * 40}} | _remote("Library")
-        checkout = {"lastBuiltRevision": {"SHA1": self.commit}} | _remote(repo)
-        stages = ["Checkout", "Test backend", "Test frontend", "Test sidecar"]
-        files = ["test-results/junit.xml", "validation-summary.log", "validation.log"]
-        suites = ["pilot-backend-validation", "pilot-frontend-validation"]
-        return {
-            "api/json": {
-                "number": self.number,
-                "result": self.result,
-                "description": self.description,
-                "actions": [{}, library, {}, checkout],
-                "artifacts": [
-                    {"relativePath": f"{suite}/{file}"}
-                    for suite in suites
-                    for file in files
-                ],
-            },
-            "wfapi/describe": {
-                "stages": [
-                    {
-                        "name": stage,
-                        "status": "FAILED" if stage in self.red else "SUCCESS",
-                    }
-                    for stage in stages
-                ]
-                + [{"name": "Write image pins", "status": "FAILED"}]
-            },
-            "consoleText": f"Started by GitHub push\n{self.console}",
-            "testReport/api/json": {
-                "suites": [
-                    {
-                        "enclosingBlockNames": [stage, "Test and build images"],
-                        "cases": cases,
-                    }
-                    for stage, cases in (
-                        ("Test backend", self.backend),
-                        ("Test frontend", self.frontend),
-                    )
-                ]
-            },
-        } | {
-            f"artifact/{suite}/validation.log": f"What {suite} said.\n"
-            for suite in suites
-        }
-
-
-def _remote(repo: str) -> dict[str, list[str]]:
-    return {"remoteUrls": [f"https://git.invalid/ada/{repo}.git"]}
-
-
-class Jenkins:
-    """Its answers, by their path: a text as it is, and anything else as JSON."""
-
-    def __init__(self) -> None:
-        self.answers: dict[str, Any] = {}
-
-    def has(self, job: str, *builds: Build) -> None:
-        """Gives the job these builds and no other."""
-        path = "".join(f"/job/{part}" for part in job.split("/"))
-        repo = "PilotDeploy" if job == DEPLOY_MODEL else "PilotApp"
-        known = {build.number: build.answers(job, repo) for build in builds}
-        self.answers[f"{path}/api/json"] = {
-            "builds": [answers["api/json"] for answers in known.values()]
-        }
-        for number, answers in known.items():
-            for behind, answer in answers.items():
-                self.answers[f"{path}/{number}/{behind}"] = answer
-
-    def forgets(self, behind: str) -> None:
-        """Fails every read of a path that ends so."""
-        self.answers = {
-            path: answer
-            for path, answer in self.answers.items()
-            if not path.endswith(behind)
-        }
-
-    def __call__(
-        self, environ: dict[str, Any], start_response: Callable[..., Any]
-    ) -> Iterable[bytes]:
-        account = base64.b64encode(b"ada:a-token").decode()
-        if environ.get("HTTP_AUTHORIZATION") != f"Basic {account}":
-            start_response("403 FORBIDDEN", [])
-            return []
-        answer = self.answers.get(environ["PATH_INFO"])
-        if answer is None:
-            start_response("503 SERVICE UNAVAILABLE", [])
-            return []
-        start_response("200 OK", [])
-        return [(answer if isinstance(answer, str) else json.dumps(answer)).encode()]
-
-
-def _summary(*rows: tuple[str, int, str]) -> str:
-    """The tracker's, of builds by their job, number and result."""
-    lines = [
-        f"{job}  #{number}  {result:<8}   39m53s  https://jenkins.invalid/{number}/\n"
-        "                      ↳ queued ?  started ?  ended ?\n"
-        for job, number, result in rows
-    ]
-    return f"=== Build tracking summary ===\n{''.join(lines)}\nResult: its words.\n"
-
-
-class Followed:
-    """The two repositories, Jenkins and the tracker, and the follow of a push."""
-
-    def __init__(
-        self,
-        folder: Path,
-        script: ModuleType,
-        monkeypatch: pytest.MonkeyPatch,
-        capsys: pytest.CaptureFixture[str],
-    ) -> None:
-        self.folder = folder
-        self.app = Repo(folder, "PilotApp", TREE)
-        self.commit = self.app.commit()
-        """The commit pushed to PilotApp."""
-        self.jenkins = Jenkins()
-        self.tracker = Command(folder, "track_build.py", monkeypatch)
-        self.out = folder / "delivery"
-        self.list = folder / "failed-tests.txt"
-        self.script = script
-        self._monkeypatch = monkeypatch
-        self._capsys = capsys
-        self.printed = ""
-        monkeypatch.setattr(
-            script, "__file__", str(self.app.root / "scripts" / "follow.py")
-        )
-        self.tracks(MODEL, 0, (MODEL, 51, "SUCCESS"))
-
-    @cached_property
-    def deploy(self) -> Repo:
-        return Repo(self.folder, "PilotDeploy")
-
-    def tracks(
-        self, asked: str, end: int, *rows: tuple[str, int, str], of: str = "--hash"
-    ) -> None:
-        """How the tracker ends on a job's build of the commit, or on another
-        build of its by number."""
-        self.tracker.answers(f"{asked} {of}", says(_summary(*rows), end))
-
-    def is_red(self, *others: Build, **what: Any) -> None:
-        """The commit's build, #342, is red, beside other builds of the job."""
-        self.tracks(MAIN, 1, (MAIN, 342, "FAILURE"))
-        self.jenkins.has(MAIN, Build(342, self.commit, **what), *others)
-
-    def is_green(self, description: str | None = None) -> None:
-        self.tracks(MAIN, 0, (MAIN, 342, "SUCCESS"))
-        self.jenkins.has(MAIN, Build(342, self.commit, "SUCCESS", description))
-
-    def follow(self, repo: Repo | None = None, pushed: str | None = None) -> int:
-        """The exit, as the driver runs it for a push of the commit, or of a range
-        in another repository."""
-        root = (repo or self.app).root
-        pushed = pushed or f"{self.app.first}..{self.commit}"
-        self._monkeypatch.setenv("DEV_PUSH_REPO", str(root))
-        self._monkeypatch.setenv("DEV_PUSH_RANGE", pushed)
-        self._monkeypatch.setenv("DEV_PUSH_COMMIT", pushed.partition("..")[2])
-        self._monkeypatch.setenv("DEV_DELIVERY_DIR", str(self.out))
-        self._monkeypatch.setenv("DEV_FAILED_TESTS", str(self.list))
-        return self.by_hand(root=root)
-
-    def by_hand(self, *arguments: str, root: Path | None = None) -> int:
-        self._monkeypatch.chdir(root or self.app.root)
-        end = run(self.script, self._monkeypatch, *arguments)
-        self.printed = self._capsys.readouterr().out
-        return end
+from tests.scripts.followed import (
+    DEPLOY_MODEL,
+    LAMPS_NAME,
+    MAIN,
+    MODEL,
+    NOTHING_HANDED_OVER,
+    SKIPPED,
+    Build,
+    Followed,
+    following,
+    report,
+)
+from tests.scripts.support import ROOT, Repo, ends, load, says
 
 
 @pytest.fixture
 def followed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> Generator[Followed]:
-    script = load("follow-delivery", monkeypatch)
-    followed = Followed(tmp_path, script, monkeypatch, capsys)
-    served = Serving(followed.jenkins)
-    monkeypatch.setenv("JENKINS_URL", f"{served.url}/")
-    monkeypatch.setenv("JENKINS_USER", "ada")
-    monkeypatch.setenv("JENKINS_TOKEN", "a-token")
-    yield followed
-    served.close()
+    with following(tmp_path, monkeypatch, capsys) as followed:
+        yield followed
 
 
 class TestTheExit:
     @pytest.mark.parametrize(
-        ("tracked", "end"),
-        [(0, 0), (1, 1), (3, 3), (4, 3), (5, 2), (6, 2), (7, 2), (8, 0), (97, 3)],
+        ("result", "roll", "end", "said"),
+        [
+            pytest.param("SUCCESS", 0, 0, "delivered: ", id="delivered"),
+            pytest.param("FAILURE", 0, 1, "a build is red: ", id="a red build"),
+            pytest.param(
+                "SUCCESS", 5, 2, "the roll failed or never came: ", id="a roll"
+            ),
+            pytest.param("SUCCESS", 3, 3, "it could not tell: ", id="not told"),
+        ],
     )
-    def test_is_the_trackers_in_the_drivers_terms(
+    def test_is_the_commands_own(
+        self, followed: Followed, result: str, roll: int, end: int, said: str
+    ) -> None:
+        followed.has(MAIN, Build(342, followed.commit, result, roll=roll))
+        followed.pushes()
+
+        ran = ends("follow-delivery")
+
+        assert ran.returncode == end
+        last = ran.stdout.splitlines()[-1]
+        assert last.startswith(f"follow-delivery: {said}{MAIN} #342")
+
+    @pytest.mark.parametrize(
+        ("tracked", "end"),
+        [(0, 0), (1, 3), (3, 3), (4, 3), (5, 2), (6, 2), (7, 2), (8, 0), (97, 3)],
+    )
+    def test_of_a_green_build_is_its_rolls_by_the_tracker(
         self, followed: Followed, tracked: int, end: int
     ) -> None:
-        result = "FAILURE" if tracked == 1 else "SUCCESS"
-        followed.jenkins.has(MAIN, Build(342, followed.commit, result))
-        followed.tracks(MAIN, tracked, (MAIN, 342, result))
+        followed.is_green(roll=tracked)
 
         assert followed.follow() == end
 
-        asked = f"--hash {followed.commit} --appear-timeout 120 --diagnose"
         assert followed.tracker.calls() == [
-            f"{job} {asked} --log-dir {followed.out}" for job in (MAIN, MODEL)
+            f"{MAIN} --buildnr 342 --log-dir {followed.out}"
         ]
+
+    @pytest.mark.parametrize(
+        "said",
+        [
+            pytest.param(NOTHING_HANDED_OVER, id="no pin"),
+            pytest.param("Result: nothing to wait for.", id="no Application"),
+        ],
+    )
+    def test_of_a_green_build_that_rolled_nothing_is_a_roll_that_never_came(
+        self, followed: Followed, said: str
+    ) -> None:
+        followed.is_green()
+        followed.tracker.answers(f"{MAIN} --buildnr 342", says(report(MAIN, end=said)))
+
+        assert followed.follow() == 2
 
     @pytest.mark.parametrize(
         ("main", "model", "end"),
         [
-            pytest.param(0, 0, 0, id="both green"),
-            pytest.param(0, 1, 1, id="the model red"),
-            pytest.param(0, 3, 3, id="the model not told"),
-            pytest.param(5, 1, 2, id="the roll failed, the model red"),
-            pytest.param(3, 1, 3, id="the build not told, the model red"),
-            pytest.param(1, 3, 1, id="the build red, the model not told"),
+            pytest.param({}, "SUCCESS", 0, id="both green"),
+            pytest.param({}, "FAILURE", 1, id="the model red"),
+            pytest.param({}, "", 3, id="the model not told"),
+            pytest.param({"roll": 5}, "FAILURE", 2, id="the roll failed"),
+            pytest.param({"roll": 3}, "FAILURE", 3, id="the roll not told"),
+            pytest.param({"result": "FAILURE"}, "", 1, id="the build red"),
         ],
     )
-    def test_is_the_builds_and_the_models_where_that_is_green(
-        self, followed: Followed, main: int, model: int, end: int
+    def test_is_the_builds_and_the_models_where_that_is_well(
+        self, followed: Followed, main: dict[str, str], model: str, end: int
     ) -> None:
-        results = {1: "FAILURE"}
-        followed.jenkins.has(MAIN, Build(342, followed.commit, results.get(main)))
-        followed.jenkins.has(MODEL, Build(51, followed.commit, results.get(model)))
-        followed.tracks(MAIN, main, (MAIN, 342, results.get(main, "SUCCESS")))
-        followed.tracks(MODEL, model, (MODEL, 51, results.get(model, "SUCCESS")))
+        followed.has(MAIN, Build(342, followed.commit, **{"result": "SUCCESS"} | main))
+        followed.has(MODEL, *([Build(51, followed.commit, model)] if model else []))
 
         assert followed.follow() == end
 
-    @pytest.mark.parametrize(
-        ("description", "said"),
-        [
-            pytest.param("Skipped: only docs changed since #341.", True, id="skipped"),
-            pytest.param("exit=0; backend 9 passed", False, id="ran"),
-            pytest.param(None, False, id="no description"),
-        ],
-    )
-    def test_of_a_build_that_skipped_its_work_is_green_and_says_so(
-        self, followed: Followed, description: str | None, said: bool
+    def test_behind_a_red_model_alone_says_that_the_stage_runs_the_push(
+        self, followed: Followed
     ) -> None:
-        followed.is_green(description)
+        followed.is_green()
+        followed.has(MODEL, Build(51, followed.commit))
+
+        assert followed.follow() == 1
+
+        assert followed.last_line == (
+            f"follow-delivery: a build is red: {MODEL} #51. It is the architecture"
+            " model's job alone, and the stage does run the push:"
+            f" {MAIN} #342 is green, and pilot-dev runs it"
+        )
+
+
+def _numbers(followed: Followed) -> list[str]:
+    """What the tracker was asked of PilotApp/Build-Main, each wait by its number."""
+    asked = [call.split()[1:3] for call in followed.tracker.calls(MAIN)]
+    return [what if how == "--buildnr" else how for how, what in asked]
+
+
+class TestTheBuildThatSaysHowThePushEnded:
+    @pytest.mark.parametrize(("roll", "end"), [(0, 0), (5, 2)])
+    def test_is_the_green_one_that_did_its_work_not_a_later_one_that_skipped(
+        self, followed: Followed, roll: int, end: int
+    ) -> None:
+        followed.has(
+            MAIN,
+            Build(342, followed.commit),
+            Build(343, followed.commit, "SUCCESS", roll=roll),
+            Build(344, followed.later, "SUCCESS", SKIPPED),
+        )
+
+        assert followed.follow() == end
+
+        assert _numbers(followed) == ["343"]
+        assert "no deployed check is owed" not in followed.printed
+
+    def test_is_found_among_all_that_jenkins_holds(self, followed: Followed) -> None:
+        later = [Build(number, followed.later) for number in range(343, 384)]
+        followed.has(MAIN, Build(342, followed.commit, "SUCCESS"), *later)
 
         assert followed.follow() == 0
 
-        assert ("#342 skipped its work: nothing rolled" in followed.printed) == said
+        assert _numbers(followed) == ["342"]
+
+    @pytest.mark.parametrize("carries", ["the very commit", "a later one"])
+    def test_is_the_newest_green_one(self, followed: Followed, carries: str) -> None:
+        commit = followed.commit if carries == "the very commit" else followed.later
+        followed.has(
+            MAIN,
+            Build(341, followed.app.first, "SUCCESS"),
+            Build(342, followed.commit),
+            Build(343, commit, "SUCCESS"),
+            Build(344, commit, "SUCCESS"),
+        )
+
+        assert followed.follow() == 0
+
+        assert _numbers(followed) == ["344"]
+        assert not followed.list.exists()
+
+    @pytest.mark.parametrize("result", ["FAILURE", None], ids=["red", "running"])
+    def test_is_a_green_one_whatever_came_after_it(
+        self, followed: Followed, result: str | None
+    ) -> None:
+        followed.has(
+            MAIN,
+            Build(342, followed.commit, "SUCCESS"),
+            Build(343, followed.commit, result),
+        )
+
+        assert followed.follow() == 0
+
+        assert _numbers(followed) == ["342"]
+
+    @pytest.mark.parametrize("number", [341, 343])
+    def test_is_none_that_lacks_the_commit(
+        self, followed: Followed, number: int
+    ) -> None:
+        followed.has(
+            MAIN,
+            Build(342, followed.commit),
+            Build(number, followed.app.first, "SUCCESS"),
+        )
+
+        assert followed.follow() == 1
+
+    def test_of_the_model_is_found_the_same_way(self, followed: Followed) -> None:
+        followed.is_green()
+        followed.has(
+            MODEL,
+            Build(51, followed.commit),
+            Build(52, followed.commit, "SUCCESS"),
+        )
+
+        assert followed.follow() == 0
+
+
+class TestABuildThatRuns:
+    @pytest.mark.parametrize("result", [None, "FAILURE"], ids=["", "a stage red"])
+    @pytest.mark.parametrize(
+        "runs", ["the very commit", "a later one", "nothing yet", "the queue"]
+    )
+    def test_is_waited_for_before_an_earlier_red_one_is_told(
+        self, followed: Followed, runs: str, result: str | None
+    ) -> None:
+        red = Build(342, followed.commit)
+        commits = {"the very commit": followed.commit, "a later one": followed.later}
+        if runs == "the queue":
+            followed.has(MAIN, red, queued=343)
+        else:
+            running = Build(343, commits.get(runs, ""), result, building=True)
+            followed.has(MAIN, red, running)
+        commit = commits.get(runs, followed.later)
+        followed.then(f"{MAIN} --buildnr 343", MAIN, red, Build(343, commit, "SUCCESS"))
+
+        assert followed.follow() == 0
+
+        assert _numbers(followed) == ["343", "343"]
+        assert ["--no-follow-argocd" in call for call in followed.tracker.calls()] == [
+            True,
+            False,
+        ]
+        assert not followed.list.exists()
+
+    def test_and_is_superseded_is_followed_into_the_newer_one(
+        self, followed: Followed
+    ) -> None:
+        followed.has(MAIN, Build(342, followed.commit, None))
+        followed.then(
+            f"{MAIN} --buildnr 342",
+            MAIN,
+            Build(342, followed.commit, "NOT_BUILT", superseded_by=343),
+            Build(343, followed.later, None),
+        )
+        followed.then(
+            f"{MAIN} --buildnr 343",
+            MAIN,
+            Build(342, followed.commit, "NOT_BUILT", superseded_by=343),
+            Build(343, followed.later, "SUCCESS"),
+        )
+
+        assert followed.follow() == 0
+
+        assert _numbers(followed) == ["342", "343", "343"]
+
+    def test_and_that_the_tracker_gives_up_on_leaves_the_push_untold(
+        self, followed: Followed
+    ) -> None:
+        followed.has(
+            MAIN, Build(342, followed.commit), Build(343, followed.later, None)
+        )
+
+        assert followed.follow() == 3
+
+        assert _numbers(followed) == ["343"]
+        assert not followed.list.exists()
+        assert "before its checkout" not in followed.printed
+
+    def test_has_two_minutes_to_appear(self, followed: Followed) -> None:
+        followed.has(MAIN, Build(341, followed.app.first, "SUCCESS"))
+        wait = f"{MAIN} --hash {followed.commit} --appear-timeout 120"
+        followed.then(wait, MAIN, Build(342, followed.commit, "SUCCESS"))
+
+        assert followed.follow() == 0
+
+        assert _numbers(followed) == ["--hash", "342"]
+
+    def test_and_never_appears_leaves_the_push_untold(self, followed: Followed) -> None:
+        followed.has(MAIN, Build(341, followed.app.first, "SUCCESS"))
+
+        assert followed.follow() == 3
+
+        assert _numbers(followed) == ["--hash"]
+
+
+class TestABuildThatSkippedItsWork:
+    def test_leaves_nothing_to_roll(self, followed: Followed) -> None:
+        followed.has(
+            MAIN,
+            Build(342, followed.commit, "SUCCESS", SKIPPED),
+            Build(343, followed.later, "SUCCESS", SKIPPED),
+        )
+
+        assert followed.follow() == 0
+
+        assert followed.last_line == (
+            f"follow-delivery: delivered: {MAIN} #342 skipped its work: nothing"
+            " rolled, no deployed check is owed"
+        )
+
+    @pytest.mark.parametrize(
+        "other",
+        [
+            pytest.param({"result": "NOT_BUILT", "superseded_by": 343}, id="own"),
+            pytest.param({"commit": "later"}, id="a red one of a later commit"),
+            pytest.param({"number": 344}, id="a red one of the commit after it"),
+            pytest.param(
+                {"number": 344, "commit": "later"}, id="a red one of a later push"
+            ),
+        ],
+    )
+    def test_counts_whatever_is_red_beside_it(
+        self, followed: Followed, other: dict[str, str]
+    ) -> None:
+        commits = {"later": followed.later}
+        what = {"number": 342, "commit": "", "result": "FAILURE"} | other
+        what["commit"] = commits.get(what["commit"], followed.commit)
+        followed.has(
+            MAIN, Build(343, followed.later, "SUCCESS", SKIPPED), Build(**what)
+        )
+
+        assert followed.follow() == 0
+
+    def test_and_was_red_all_the_same_is_red(self, followed: Followed) -> None:
+        followed.is_red(description=SKIPPED)
+
+        assert followed.follow() == 1
+
+    def test_does_not_count_after_a_red_one_of_the_very_commit(
+        self, followed: Followed
+    ) -> None:
+        followed.has(
+            MAIN,
+            Build(342, followed.commit),
+            Build(343, followed.later, "SUCCESS", SKIPPED),
+        )
+
+        assert followed.follow() == 1
+
+        assert followed.list.read_text() == f"{LAMPS_NAME}\n"
+
+
+class TestTheRedBuildThatIsTold:
+    @pytest.mark.parametrize(
+        ("builds", "told", "said"),
+        [
+            pytest.param([("own", 342), ("own", 343)], 343, "", id="the newest"),
+            pytest.param([("aborted", 342)], 342, "", id="one that ran out of time"),
+            pytest.param(
+                [("own", 342), ("later", 343), ("later", 344)],
+                342,
+                "; #344, of a later commit, is red too",
+                id="the commit's own before a later one's",
+            ),
+            pytest.param(
+                [("superseded", 342), ("later", 343), ("later", 344)],
+                343,
+                ", the first one that carries {commit} and went red; #344, of a"
+                " later commit, is red too",
+                id="the first one after a superseded one",
+            ),
+        ],
+    )
+    def test_is(
+        self,
+        followed: Followed,
+        builds: list[tuple[str, int]],
+        told: int,
+        said: str,
+    ) -> None:
+        kinds = {
+            "own": {"commit": followed.commit},
+            "aborted": {"commit": followed.commit, "result": "ABORTED"},
+            "later": {"commit": followed.later},
+            "superseded": {
+                "commit": followed.commit,
+                "result": "NOT_BUILT",
+                "superseded_by": 343,
+            },
+        }
+        followed.has(MAIN, *(Build(number, **kinds[kind]) for kind, number in builds))
+
+        assert followed.follow() == 1
+
+        said = said.format(commit=followed.commit[:12])
+        assert (
+            followed.last_line
+            == f"follow-delivery: a build is red: {MAIN} #{told}{said}"
+        )
+        assert f"follow-delivery: #{told}'s 1 failed tests, in " in followed.printed
+        assert followed.tracker.calls(MAIN) == [
+            f"{MAIN} --buildnr {told} --diagnose --log-dir {followed.out}"
+        ]
+
+
+class TestABuildThatEndedBeforeItsCheckout:
+    def test_leaves_the_push_untold_and_is_named_with_its_console(
+        self, followed: Followed
+    ) -> None:
+        followed.has(
+            MAIN,
+            Build(339, ""),
+            Build(340, followed.app.first, "SUCCESS"),
+            Build(341, "", "NOT_BUILT", superseded_by=342),
+            Build(342, "", console="No such DSL method.\n"),
+        )
+
+        assert followed.follow() == 3
+
+        log = followed.out / "PilotApp_Build-Main_342.log"
+        assert re.findall(
+            r"#(\d+) ended (\w+) before its checkout", followed.printed
+        ) == [("342", "FAILURE")]
+        assert str(log) in followed.printed
+        assert log.read_text() == "Started by GitHub push\nNo such DSL method.\n"
+        assert [file.name for file in followed.out.iterdir()] == [log.name]
+
+    def test_does_not_hide_one_that_carries_the_commit(
+        self, followed: Followed
+    ) -> None:
+        followed.has(MAIN, Build(342, followed.commit), Build(343, ""))
+
+        assert followed.follow() == 1
 
 
 class TestItCouldNotTell:
     """What is not known is exit 3: 1 and 2 say that a build is red and that the
     roll failed, and Python ends a crash with 1."""
 
-    @pytest.mark.parametrize(
-        "rows",
-        [
-            pytest.param([], id="no build"),
-            pytest.param([(MAIN, 342, "SUCCESS")], id="a green one"),
-        ],
-    )
-    def test_where_a_red_tracker_names_no_red_build(
-        self, followed: Followed, rows: list[tuple[str, int, str]]
-    ) -> None:
-        followed.tracks(MAIN, 1, *rows)
-
-        assert followed.follow() == 3
-
-    def test_where_the_tracker_outlives_its_time(
-        self, followed: Followed, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setattr(followed.script, "BUILD_WAIT", 0.05)
-        followed.tracker.answers(f"{MAIN} --hash", "exec sleep 5")
-
-        assert followed.follow() == 3
-
-        assert "the tracker did not end within 0.05 s" in followed.printed
-
-    def test_where_jenkins_does_not_say_whether_a_later_build_is_green(
-        self, followed: Followed
-    ) -> None:
+    def test_where_jenkins_stays_away(self, followed: Followed) -> None:
         followed.is_red()
         followed.jenkins.forgets("/job/Build-Main/api/json")
 
@@ -350,16 +448,20 @@ class TestItCouldNotTell:
     def test_with_no_tracker(
         self, followed: Followed, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
+        followed.is_green()
         (tmp_path / "bin" / "track_build.py").unlink()
         (tmp_path / "bin" / "git").symlink_to(str(shutil.which("git")))
         monkeypatch.setenv("PATH", str(tmp_path / "bin"))
 
         assert followed.follow() == 3
 
+        assert "it could not tell: FileNotFoundError" in followed.last_line
+
     @pytest.mark.parametrize(
         "arguments",
         [
             ["--build"],
+            ["--build", "9"],
             ["--latest"],
             ["HEAD", "HEAD"],
             pytest.param(["gone"], id="no such commit"),
@@ -369,6 +471,8 @@ class TestItCouldNotTell:
     def test_with_arguments_that_name_no_push(
         self, followed: Followed, arguments: list[str]
     ) -> None:
+        followed.is_green()
+
         assert followed.by_hand(*arguments) == 3
 
         assert followed.tracker.calls() == []
@@ -379,6 +483,107 @@ class TestItCouldNotTell:
         other = Repo(tmp_path, "PilotProjects")
 
         assert followed.by_hand(root=other.root) == 3
+
+        assert "nothing here follows a push of PilotProjects" in followed.last_line
+
+
+class TestAReadOfJenkins:
+    def test_that_is_not_answered_is_made_again(self, followed: Followed) -> None:
+        followed.is_red()
+        followed.jenkins.away = 3
+
+        assert followed.follow() == 1
+
+        assert followed.list.exists()
+
+    def test_that_is_refused_is_not(
+        self, followed: Followed, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        followed.is_red()
+        monkeypatch.setenv("JENKINS_TOKEN", "another")
+
+        assert followed.follow() == 3
+
+        assert len(followed.jenkins.asked) == 1
+
+
+class TestTheTimeItTakes:
+    @pytest.mark.parametrize(
+        ("limit", "result"), [("BUILD_WAIT", None), ("ROLL_WAIT", "SUCCESS")]
+    )
+    def test_of_one_wait_is_limited(
+        self,
+        followed: Followed,
+        monkeypatch: pytest.MonkeyPatch,
+        limit: str,
+        result: str | None,
+    ) -> None:
+        followed.has(MAIN, Build(342, followed.commit, result))
+        followed.tracker.answers(f"{MAIN} --buildnr 342", "exec sleep 30")
+        monkeypatch.setattr(followed.script, limit, 0.1)
+
+        assert followed.follow() == 3
+
+        assert "the tracker did not end within 0.1 s" in followed.printed
+
+    def test_of_a_read_of_jenkins_is_limited(
+        self, followed: Followed, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        followed.is_green()
+        followed.jenkins.slow = 0.5
+        monkeypatch.setattr(followed.script, "JENKINS_WAIT", 0.05)
+        monkeypatch.setattr(followed.script, "PATIENCE", 0)
+
+        assert followed.follow() == 3
+
+        assert "it could not tell: TimeoutError" in followed.last_line
+
+    def test_of_a_question_to_git_is_limited(
+        self, followed: Followed, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        followed.has(MAIN, Build(343, followed.later, "SUCCESS"))
+        hangs = tmp_path / "bin" / "git"
+        hangs.write_text(
+            '#!/bin/sh\ncase " $* " in *" fetch "*) exec sleep 30 ;; esac\n'
+            f'exec {shutil.which("git")} "$@"\n'
+        )
+        hangs.chmod(0o755)
+        monkeypatch.setattr(followed.script, "GIT_WAIT", 0.5)
+
+        assert followed.follow() == 3
+
+        assert "it could not tell: TimeoutExpired" in followed.last_line
+
+    def test_in_all_is_limited_whatever_hangs(
+        self, followed: Followed, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        followed.is_green()
+        followed.tracker.answers(f"{MAIN} --buildnr 342", "exec sleep 30")
+        monkeypatch.setattr(followed.script, "WHOLE", 0.5)
+
+        assert followed.follow() == 3
+
+        assert "it was not over within 0.5 s" in followed.last_line
+
+    def test_has_room_for_a_build_superseded_in_its_last_minute_and_its_roll(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        script = load("follow-delivery", monkeypatch)
+        cap = re.search(
+            r"timeout\(time: (\d+), unit: 'MINUTES'\)",
+            (ROOT / "Jenkinsfile").read_text(),
+        )
+        assert cap is not None
+        appears, sees, rolls = 120, 120, 600
+        assert appears + 2 * int(cap[1]) * 60 < script.BUILD_WAIT
+        assert sees + rolls < script.ROLL_WAIT
+        assert script.BUILD_WAIT + 2 * script.ROLL_WAIT < script.WHOLE
+        assert script.WHOLE < 3 * 3600
+
+    def test_has_two_minutes_for_a_jenkins_that_is_away(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        assert load("follow-delivery", monkeypatch).PATIENCE == 120
 
 
 class TestTheCommitFollowed:
@@ -415,78 +620,22 @@ class TestTheCommitFollowed:
             "second": followed.commit,
             "last": followed.app.commit(),
         }
-        followed.is_green()
+        followed.has(MAIN)
         for name, value in variables.items():
             monkeypatch.setenv(name, value.format(**commits))
 
         named = [argument.format(**commits) for argument in arguments]
-        assert followed.by_hand(*named) == 0
+        followed.by_hand(*named)
 
         assert f"--hash {commits[followed_one]} " in followed.tracker.calls(MAIN)[0]
 
-
-class TestAGreenBuildAfterARedOne:
-    @pytest.mark.parametrize("builds", ["the commit again", "a later push"])
-    def test_that_carries_the_commit_is_followed_in_its_place(
-        self, followed: Followed, tmp_path: Path, builds: str
+    def test_is_one_of_the_repository_that_the_driver_names(
+        self, followed: Followed, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
-        commit = followed.commit
-        if builds == "a later push":
-            commit = _pushed_by_another(followed.app, tmp_path)
-        followed.is_red(
-            Build(343, followed.commit, "FAILURE"), Build(344, commit, "SUCCESS")
-        )
-        followed.tracks(MAIN, 0, (MAIN, 344, "SUCCESS"), of="--buildnr 344")
-
-        assert followed.follow() == 0
-
-        assert not followed.list.exists()
-
-    def test_whose_roll_failed_is_a_failed_roll(self, followed: Followed) -> None:
-        followed.is_red(Build(344, followed.commit, "SUCCESS"))
-        followed.tracks(MAIN, 6, (MAIN, 344, "SUCCESS"), of="--buildnr 344")
-
-        assert followed.follow() == 2
-
-    def test_of_the_model_takes_its_red_ones_place(self, followed: Followed) -> None:
         followed.is_green()
-        followed.tracks(MODEL, 1, (MODEL, 51, "FAILURE"))
-        followed.jenkins.has(
-            MODEL,
-            Build(51, followed.commit),
-            Build(52, followed.commit, "SUCCESS"),
-        )
-        followed.tracks(MODEL, 0, (MODEL, 52, "SUCCESS"), of="--buildnr 52")
+        monkeypatch.setenv("DEV_PUSH_REPO", str(followed.app.root))
 
-        assert followed.follow() == 0
-
-    @pytest.mark.parametrize(
-        ("number", "result", "carries"),
-        [
-            pytest.param(344, "SUCCESS", False, id="without the commit"),
-            pytest.param(341, "SUCCESS", True, id="from before"),
-            pytest.param(344, None, True, id="still running"),
-        ],
-    )
-    def test_is_the_only_one_that_takes_its_place(
-        self, followed: Followed, number: int, result: str | None, carries: bool
-    ) -> None:
-        commit = followed.commit if carries else followed.app.first
-        followed.is_red(Build(number, commit, result))
-
-        assert followed.follow() == 1
-
-        assert followed.tracker.calls("--buildnr") == []
-
-
-def _pushed_by_another(repo: Repo, folder: Path) -> str:
-    """A commit on the repository's own, which its checkout has not fetched."""
-    git(repo.root, "push", "--quiet", "origin", "main")
-    clone = folder / "clone"
-    git(folder, "clone", "--quiet", str(repo.origin), str(clone))
-    git(clone, "commit", "--quiet", "--allow-empty", "-m", "Another's change")
-    git(clone, "push", "--quiet", "origin", "main")
-    return git(clone, "rev-parse", "HEAD")
+        assert followed.by_hand(root=Repo(tmp_path, "PilotProjects").root) == 0
 
 
 class TestAPushOfPilotDeploy:
@@ -496,7 +645,7 @@ class TestAPushOfPilotDeploy:
         commits = [followed.deploy.commit() for _ in range(3)][::-1]
         for commit in commits:
             followed.tracker.answers(f"--deploy PilotDeploy main {commit}", says(""))
-        followed.tracks(DEPLOY_MODEL, 0, (DEPLOY_MODEL, 9, "SUCCESS"))
+        followed.has(DEPLOY_MODEL, Build(9, commits[0], "SUCCESS"))
         return commits
 
     def _follow(self, followed: Followed, commits: list[str]) -> int:
@@ -505,179 +654,66 @@ class TestAPushOfPilotDeploy:
         )
 
     def _asked(self, followed: Followed) -> list[str]:
-        """The commits the tracker was asked for, and the job behind them."""
-        words = [call.split() for call in followed.tracker.calls()]
-        return [asked[3] if asked[0] == "--deploy" else asked[0] for asked in words]
+        """The commits the tracker was asked for, in their order."""
+        return [call.split()[3] for call in followed.tracker.calls("--deploy")]
 
     def test_is_followed_commit_by_commit_the_newest_first_and_then_its_model(
         self, followed: Followed, commits: list[str]
     ) -> None:
         assert self._follow(followed, commits) == 0
 
-        assert self._asked(followed) == [*commits, DEPLOY_MODEL]
-        assert f"--hash {commits[0]} " in followed.tracker.calls(DEPLOY_MODEL)[0]
+        assert self._asked(followed) == commits
+        assert followed.jenkins.asked == ["/job/AaC/job/PilotDeployDev/api/json"]
 
+    @pytest.mark.parametrize(("tracked", "end"), [(6, 2), (3, 3), (1, 3)])
     def test_stops_at_the_first_commit_that_is_not_delivered(
-        self, followed: Followed, commits: list[str]
+        self, followed: Followed, commits: list[str], tracked: int, end: int
     ) -> None:
-        followed.tracker.answers(f"--deploy PilotDeploy main {commits[1]}", says("", 6))
+        followed.tracker.answers(
+            f"--deploy PilotDeploy main {commits[1]}", says("", tracked)
+        )
 
-        assert self._follow(followed, commits) == 2
+        assert self._follow(followed, commits) == end
 
         assert self._asked(followed) == commits[:2]
+        assert followed.jenkins.asked == []
 
-    def test_with_a_red_model_is_red(
+    def test_with_a_red_model_is_red_on_a_stage_that_has_it(
         self, followed: Followed, commits: list[str]
     ) -> None:
-        followed.tracks(DEPLOY_MODEL, 1, (DEPLOY_MODEL, 9, "FAILURE"))
-        followed.jenkins.has(DEPLOY_MODEL, Build(9, commits[0]))
+        followed.has(DEPLOY_MODEL, Build(9, commits[0]))
 
         assert self._follow(followed, commits) == 1
 
+        assert "the architecture model's job alone" in followed.last_line
         assert not followed.list.exists()
-
-
-class TestTheListOfFailedTests:
-    def test_has_both_suites_by_the_names_a_rerun_takes_sorted_and_once_each(
-        self, followed: Followed
-    ) -> None:
-        unit = "tests.services.test_lamp"
-        followed.is_red(
-            red=["Test backend", "Test frontend"],
-            backend=[
-                _case(f"{unit}.TestLamp.TestWick", "test_burns[a/b.c::d › e-[1]]"),
-                _case(unit, "test_is_lit", "REGRESSION"),
-                _case(unit, "test_is_lit"),
-                _case(unit, "test_is_out", "PASSED"),
-                _case(unit, "test_is_blown", "FIXED"),
-                _case(unit, "test_is_sold", "SKIPPED"),
-                _case("packages.pilot-dsl.tests.test_reader.TestRead", "test_a_page"),
-            ],
-            frontend=[
-                _case("shell/lamp.spec.ts", "A lamp › “On › off” › is read, live"),
-                _case("shell/lamp.spec.ts", "A lamp › is dark", "PASSED"),
-            ],
-        )
-
-        assert followed.follow() == 1
-
-        assert followed.list.read_text().splitlines() == [
-            "packages/pilot-dsl/tests/test_reader.py::TestRead::test_a_page",
-            "tests/services/test_lamp.py::TestLamp::TestWick"
-            "::test_burns[a/b.c::d › e-[1]]",
-            "tests/services/test_lamp.py::test_is_lit",
-            "tests/shell/lamp.spec.ts › A lamp › “On › off” › is read, live",
-        ]
-
-    @pytest.mark.parametrize("clock", ["", "[2026-12-22T19:55:14.021Z] "])
-    def test_does_not_mind_a_stage_left_out_after_the_red_one(
-        self, followed: Followed, clock: str
-    ) -> None:
-        followed.is_red(console=f"{clock}{LEFT_OUT}")
-
-        assert followed.follow() == 1
-
-        listed = "tests/services/test_lamp.py::TestLamp::test_it_burns\n"
-        assert followed.list.read_text() == listed
-
-    @pytest.mark.parametrize(
-        ("what", "reason"),
-        [
-            pytest.param(
-                {"red": ["Test backend", "Test sidecar"]},
-                "red beside a suite: Test sidecar",
-                id="a red stage that is no suite",
-            ),
-            pytest.param(
-                {"console": ""},
-                "red beside a suite: Write image pins",
-                id="a last stage red by itself",
-            ),
-            pytest.param(
-                {"red": ["Test backend", "Test frontend"]},
-                "Test frontend is red and reported no failed test",
-                id="a suite that was killed",
-            ),
-            pytest.param(
-                {"backend": [LAMP, _case("", "tests.services.test_lamp")]},
-                "no test file of the backend's has the case",
-                id="a file that does not load",
-            ),
-            pytest.param(
-                {
-                    "red": ["Test frontend"],
-                    "frontend": [_case("gone.spec.ts", "A lamp › is lit")],
-                },
-                "no spec has the case",
-                id="a spec that is not there",
-            ),
-            pytest.param({"red": []}, "no stage of it is red", id="no red stage"),
-        ],
-    )
-    def test_is_not_written_where_it_would_not_be_whole(
-        self, followed: Followed, what: dict[str, Any], reason: str
-    ) -> None:
-        followed.list.write_text("An earlier run's\n")
-        followed.is_red(**what)
-
-        assert followed.follow() == 1
-
-        assert not followed.list.exists()
-        assert f"no list of #342's failed tests: {reason}" in followed.printed
-
-    def test_is_not_written_where_the_model_is_red_too(
-        self, followed: Followed
-    ) -> None:
-        followed.is_red()
-        followed.tracks(MODEL, 1, (MODEL, 51, "FAILURE"))
-        followed.jenkins.has(MODEL, Build(51, followed.commit))
-
-        assert followed.follow() == 1
-
-        assert not followed.list.exists()
-        reason = "no list of #342's failed tests: AaC/PilotApp is red too"
-        assert reason in followed.printed
-        assert (followed.out / "pilot-backend-validation.log").exists()
-
-    @pytest.mark.parametrize(
-        "read", ["wfapi/describe", "consoleText", "testReport/api/json"]
-    )
-    def test_is_not_written_where_jenkins_does_not_answer(
-        self, followed: Followed, read: str
-    ) -> None:
-        followed.is_red()
-        followed.jenkins.forgets(read)
-
-        assert followed.follow() == 1
-
-        assert not followed.list.exists()
-        assert "no list of #342's failed tests: HTTP Error 503" in followed.printed
-
-
-def test_a_red_suites_output_is_kept(followed: Followed) -> None:
-    followed.is_red()
-
-    followed.follow()
-
-    assert [file.name for file in followed.out.iterdir()] == [
-        "pilot-backend-validation.log"
-    ]
-    said = (followed.out / "pilot-backend-validation.log").read_text()
-    assert said == "What pilot-backend-validation said.\n"
 
 
 class TestABuildByItsNumber:
-    @pytest.mark.parametrize(("result", "end"), [("SUCCESS", 0), ("FAILURE", 1)])
-    def test_is_read_alone(self, followed: Followed, result: str, end: int) -> None:
-        followed.jenkins.has(
+    @pytest.mark.parametrize(
+        ("number", "end", "told"),
+        [
+            pytest.param(340, 1, 340, id="red"),
+            pytest.param(341, 0, 341, id="green"),
+            pytest.param(342, 0, None, id="skipped"),
+            pytest.param(343, 1, 344, id="superseded"),
+        ],
+    )
+    def test_is_read_alone(
+        self, followed: Followed, number: int, end: int, told: int | None
+    ) -> None:
+        followed.has(
             MAIN,
-            Build(340, followed.commit, result),
+            Build(340, followed.commit),
             Build(341, followed.commit, "SUCCESS"),
+            Build(342, followed.later, "SUCCESS", SKIPPED),
+            Build(343, followed.commit, "NOT_BUILT", superseded_by=344),
+            Build(344, followed.later),
         )
-        followed.tracks(MAIN, end, (MAIN, 340, result), of="--buildnr 340")
 
-        assert followed.by_hand("--build", "340") == end
+        assert followed.by_hand("--build", str(number)) == end
 
-        assert len(followed.tracker.calls()) == 1
+        assert _numbers(followed) == ([str(told)] if told else [])
+        assert followed.tracker.calls(MODEL) == []
         listed = followed.app.root / "tmp" / "delivery" / "failed-tests"
-        assert listed.exists() == (result == "FAILURE")
+        assert listed.exists() == (end == 1)

@@ -1,29 +1,42 @@
 """A push made for the run loop's driver (`scripts/push-delivery.py`): which go
-through the roll check, what it is given and what is kept of it, and which are
-plain. The pushes are real ones, to a repository beside. The cluster and helm are
-a command of the test's own, whose render is the chart's templates with the image
-of the values it is given; the roll check is one of the test's own too, but for
-its listing of the pods."""
+through the roll check, what it is given, which are plain, and that each ends
+whatever hangs. The pushes are real ones, to a repository beside. The cluster and
+helm are a command of the test's own, whose render is the chart's templates with
+the image of the dev stage's values; the roll check is one of the test's own too,
+but for what it makes of the pods."""
 
 import json
+import re
+import shutil
 import sys
+import tempfile
+import time
 from functools import cached_property
 from pathlib import Path
 from types import ModuleType
 
 import pytest
 
-from tests.scripts.support import ROOT, Command, Repo, git, load, run, says
+from tests.scripts.support import ROOT, Command, Repo, ends, git, load, run, says
 
 SERVING = "pilot-old   Running   true,true,true   True   <none>   <none>\n"
 LEAVING = "pilot-old   Running   true,true,true   True   2026-12-23T11:51:19Z   70\n"
-STARTING = "pilot-new   Pending   false,false,false   False   <none>   <none>\n"
+CRASHING = "pilot-old   Running   false,true,true   False   <none>   <none>\n"
+STARTING = "pilot-new   Pending   <none>   <none>   <none>   <none>\n"
 READY = "pilot-new   Running   true,true,true   True   <none>   <none>\n"
+EVICTED = "pilot-evicted   Failed   <none>   False   <none>   <none>\n"
 """The pods as `kubectl` lists them for the roll check."""
+
+PODS = "iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot --no-headers"
+STAGE = "iac kubectl -n argocd-prd get application pilot-dev"
+CHART_DEPS = "aac-tools chart-deps --repo"
+HELM = "iac helm template"
+"""What the script asks of the tool containers."""
 
 NEVER = 30
 """Seconds the wait for a pod may take where the test expects it to end by
-itself."""
+itself, and that a command takes which hangs."""
+HANGS = f"exec sleep {NEVER}"
 
 DEPLOYMENT = """\
 ---
@@ -49,33 +62,54 @@ CHART = {
     "config/prd/values.yaml": "image: pilot:dev-1\n",
 }
 
-RENDER = """\
-while [ $# -gt 1 ]; do
-    if [ "$1" = --values ]; then values=$2; fi
-    shift
-done
-image=$(sed -n 's/^image: //p' "$values")
-sed "s/IMAGE/$image/" "$1"/templates/*.yaml
+FILL = """\
+for folder; do :; done
+case $folder in
+    /tmp/pilot-render.*) mkdir "$folder/chart/charts" ;;
+    *) echo "no folder the containers share: $folder" >&2; exit 1 ;;
+esac
 exit 0
 """
+"""`chart-deps`, which gives the chart in the folder its dependencies. The tool
+containers share /tmp with this one."""
+
+RENDER = f"""\
+for chart; do :; done
+folder=${{chart%/chart}}
+asked="iac helm template pilot-dev --namespace pilot-dev\\
+ --set hook.repo=https://github.com/pvginkel/PilotDeploy.git\\
+ --set hook.revision={"0" * 40} --set hook.stage=dev\\
+ --set hook.namespace=pilot-dev --values $folder/config/dev/values.yaml $chart"
+if [ "$*" != "$asked" ]; then echo "not Argo CD's render: $*" >&2; exit 1; fi
+if [ ! -d "$chart/charts" ]; then echo "no dependencies in charts/" >&2; exit 1; fi
+image=$(sed -n 's/^image: //p' "$folder/config/dev/values.yaml")
+sed "s/IMAGE/$image/" "$chart"/templates/*.yaml
+exit 0
+"""
+"""`helm`, which renders with what the stage's Application passes and no other
+parameters, and as the real one only a chart whose dependencies are there."""
 
 _CHECK = """\
 #!/usr/bin/env python3
 import subprocess
 import sys
+from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 
 if __name__ != "__main__":
     exec(compile(Path({real!r}).read_text(), {real!r}, "exec"))
 else:
-    rolled = Path({rolled!r})
-    rolled.mkdir(parents=True)
-    (rolled / "asked").write_text(" ".join(sys.argv[1:]))
+    spec = spec_from_file_location("roll_check", {real!r})
+    check = sys.modules["roll_check"] = module_from_spec(spec)
+    spec.loader.exec_module(check)
+    if check._old_pod(check._first_listing()) is None:
+        sys.exit(4)
+    Path({asked!r}).write_text(" ".join(sys.argv[1:]))
     subprocess.run(sys.argv[sys.argv.index("--") + 1 :], check=True)
     sys.exit({end})
 """
-"""The real check's listing as a module. Run, it notes what it was asked in its
-folder, makes the push and ends as it is told."""
+"""The real check as a module. Run, it takes a pod to watch as the real one does,
+notes what it was asked, makes the push and ends as it is told."""
 
 
 class Delivery:
@@ -85,19 +119,18 @@ class Delivery:
         self, folder: Path, script: ModuleType, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         self.folder = folder
-        self.kept = folder / "delivery" / "roll"
         self.script = script
         self._monkeypatch = monkeypatch
-        self._rolled = folder / "tmp" / "roll"
+        self._asked = folder / "asked"
         self._check = folder / "roll-check.py"
         self.check_ends(0)
         monkeypatch.setattr(script, "ROLL_CHECK", self._check)
-        monkeypatch.setattr(script, "ROLLED", self._rolled)
         monkeypatch.setattr(script, "POD_INTERVAL", 0)
         monkeypatch.setenv("DEV_DELIVERY_DIR", str(folder / "delivery"))
         self.cexec = Command(folder, "cexec", monkeypatch)
-        self.cexec.answers("chart-deps", "exit 0")
-        self.cexec.answers("helm template", RENDER)
+        self.cexec.answers(PODS, says(SERVING))
+        self.cexec.answers(CHART_DEPS, FILL)
+        self.cexec.answers(HELM, RENDER)
 
     @cached_property
     def app(self) -> Repo:
@@ -107,34 +140,41 @@ class Delivery:
     def deploy(self) -> Repo:
         """Whose first commit is the one the stage last synced."""
         deploy = Repo(self.folder, "PilotDeploy", CHART)
-        history = [{"revision": "0" * 40}, {"revision": deploy.first}]
-        synced = json.dumps({"status": {"history": history}})
-        self.cexec.answers("get application pilot-dev", says(synced))
+        self.cexec.answers(STAGE, says(self.synced(deploy.first)))
         return deploy
+
+    def synced(self, commit: str) -> str:
+        """What the stage's Application says once it synced the commit."""
+        history = [{"revision": "0" * 40}, {"revision": commit}]
+        return json.dumps({"status": {"history": history}})
 
     def check_ends(self, end: int) -> None:
         """Has the roll check end so."""
         real = str(ROOT / "scripts" / "roll-check.py")
-        text = _CHECK.format(real=real, rolled=str(self._rolled), end=end)
+        text = _CHECK.format(real=real, asked=str(self._asked), end=end)
         self._check.write_text(text)
         self._check.chmod(0o755)
+
+    def asks_for(self, repo: Repo, commit: str) -> None:
+        """Sets the push the driver asks for."""
+        self._monkeypatch.setenv("DEV_PUSH_REPO", str(repo.root))
+        self._monkeypatch.setenv("DEV_PUSH_BRANCH", "main")
+        self._monkeypatch.setenv("DEV_PUSH_COMMIT", commit)
+        self._monkeypatch.chdir(self.folder)
 
     def push(self, repo: Repo, commit: str, *listings: str, within: int = NEVER) -> int:
         """The exit of a push as the driver asks for it, with what the listings
         of the pods give in turn, the last one ever after."""
-        self.cexec.answers("-n pilot-dev get pods", *(listings or [says(SERVING)]))
+        if listings:
+            self.cexec.answers(PODS, *listings)
         self._monkeypatch.setattr(self.script, "STANDS_WITHIN", within)
-        self._monkeypatch.setenv("DEV_PUSH_REPO", str(repo.root))
-        self._monkeypatch.setenv("DEV_PUSH_BRANCH", "main")
-        self._monkeypatch.setenv("DEV_PUSH_COMMIT", commit)
-        self._monkeypatch.chdir(repo.root)
+        self.asks_for(repo, commit)
         return run(self.script, self._monkeypatch)
 
     @property
     def checked(self) -> str | None:
         """What the roll check was asked, or None where it was not run."""
-        asked = self._rolled / "asked"
-        return asked.read_text() if asked.exists() else None
+        return self._asked.read_text() if self._asked.exists() else None
 
 
 @pytest.fixture
@@ -159,30 +199,35 @@ class TestAPushOfPilotApp:
             f"-- git -C {delivery.app.root} push origin {gated}:refs/heads/main"
         )
 
+    def test_goes_to_the_branch_the_driver_names(
+        self, delivery: Delivery, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        commit = delivery.app.commit()
+        delivery.asks_for(delivery.app, commit)
+        monkeypatch.setenv("DEV_PUSH_BRANCH", "aside")
+
+        assert run(delivery.script, monkeypatch) == 0
+
+        assert git(delivery.app.origin, "rev-parse", "aside") == commit
+        assert delivery.app.on_origin() == delivery.app.first
+
     def test_by_hand_is_of_the_head_of_main(
         self, delivery: Delivery, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         head = delivery.app.commit()
         git(delivery.app.root, "checkout", "--quiet", "-b", "aside")
         delivery.app.commit()
-        monkeypatch.delenv("DEV_DELIVERY_DIR")
-        delivery.cexec.answers("-n pilot-dev get pods", says(SERVING))
         monkeypatch.chdir(delivery.app.root)
 
         assert run(delivery.script, monkeypatch) == 0
 
         assert delivery.app.on_origin() == head
-        assert not delivery.kept.exists()
 
     @pytest.mark.parametrize("end", [0, 3, 12])
-    def test_ends_as_the_roll_check_does_whose_files_are_kept(
-        self, delivery: Delivery, end: int
-    ) -> None:
+    def test_ends_as_the_roll_check_does(self, delivery: Delivery, end: int) -> None:
         delivery.check_ends(end)
 
         assert delivery.push(delivery.app, delivery.app.commit()) == end
-
-        assert (delivery.kept / "asked").read_text() == delivery.checked
 
 
 class TestAPushOfPilotDeploy:
@@ -202,7 +247,7 @@ class TestAPushOfPilotDeploy:
             ),
         ],
     )
-    def test_that_changes_the_pod_goes_through_the_roll_check_for_a_shorter_while(
+    def test_that_changes_the_pod_goes_through_the_roll_check_for_a_rolls_time(
         self, delivery: Delivery, change: dict[str, str]
     ) -> None:
         commit = delivery.deploy.commit(change)
@@ -211,8 +256,8 @@ class TestAPushOfPilotDeploy:
 
         assert delivery.deploy.on_origin() == commit
         assert delivery.checked == (
-            f"--timeout {delivery.script.DEPLOY_WINDOW} --"
-            f" git -C {delivery.deploy.root} push origin {commit}:refs/heads/main"
+            f"--timeout 900 -- git -C {delivery.deploy.root}"
+            f" push origin {commit}:refs/heads/main"
         )
 
     @pytest.mark.parametrize(
@@ -237,8 +282,13 @@ class TestAPushOfPilotDeploy:
         ],
     )
     def test_that_leaves_the_pod_is_a_plain_push(
-        self, delivery: Delivery, change: dict[str, str]
+        self,
+        delivery: Delivery,
+        monkeypatch: pytest.MonkeyPatch,
+        change: dict[str, str],
     ) -> None:
+        # A folder the tool containers do not have.
+        monkeypatch.setattr(tempfile, "tempdir", str(delivery.folder))
         commit = delivery.deploy.commit(change)
         delivery.deploy.commit(message="Gained since")
 
@@ -258,6 +308,24 @@ class TestAPushOfPilotDeploy:
 
         assert delivery.checked is not None
 
+    def test_is_judged_once_the_roll_under_way_has_ended(
+        self, delivery: Delivery
+    ) -> None:
+        theirs = {"config/dev/values.yaml": "image: pilot:dev-2\n"}
+        synced = delivery.deploy.commit(theirs)
+        git(delivery.deploy.root, "push", "--quiet", "origin", "main")
+        commit = delivery.deploy.commit({"README.md": "Another page.\n"})
+        stage = delivery.folder / "stage"
+        stage.write_text(delivery.synced(delivery.deploy.first))
+        delivery.cexec.answers(STAGE, f"cat {stage}; exit 0")
+        (delivery.folder / "then").write_text(delivery.synced(synced))
+        lands = f"cp {delivery.folder}/then {stage}; {says(READY)}"
+
+        assert delivery.push(delivery.deploy, commit, says(LEAVING), lands) == 0
+
+        assert delivery.deploy.on_origin() == commit
+        assert delivery.checked is None
+
     def test_refused_by_origin_gives_gits_exit(self, delivery: Delivery) -> None:
         theirs = delivery.deploy.commit({"README.md": "Theirs.\n"})
         git(delivery.deploy.root, "push", "--quiet", "origin", "main")
@@ -269,61 +337,186 @@ class TestAPushOfPilotDeploy:
         assert delivery.deploy.on_origin() == theirs
 
     @pytest.mark.parametrize(
-        ("fails", "change"),
+        ("fails", "answer", "change"),
         [
-            pytest.param("chart-deps", {}, id="its dependencies"),
-            pytest.param("helm template", {}, id="helm"),
+            pytest.param(STAGE, "exit 1", {}, id="the stage"),
+            pytest.param(STAGE, says("Sorry\n"), {}, id="the stage, with no JSON"),
+            pytest.param(STAGE, says('{"status": {}}'), {}, id="one never synced"),
+            pytest.param(CHART_DEPS, "exit 1", {}, id="its dependencies"),
+            pytest.param(HELM, "exit 1", {}, id="helm"),
+            pytest.param(HELM, says("a: b: c"), {}, id="helm, with no YAML"),
             pytest.param(
-                None, {"chart/templates/deployment.yaml": OTHER}, id="no Deployment"
+                None,
+                "",
+                {"chart/templates/deployment.yaml": OTHER},
+                id="no Deployment",
             ),
         ],
     )
-    def test_whose_render_fails_is_not_made(
-        self, delivery: Delivery, fails: str | None, change: dict[str, str]
+    def test_that_cannot_be_judged_is_not_made(
+        self,
+        delivery: Delivery,
+        capsys: pytest.CaptureFixture[str],
+        fails: str | None,
+        answer: str,
+        change: dict[str, str],
     ) -> None:
         commit = delivery.deploy.commit(change)
         if fails:
-            delivery.cexec.answers(fails, "exit 1")
+            delivery.cexec.answers(fails, answer)
 
         assert delivery.push(delivery.deploy, commit) == 4
 
         assert delivery.deploy.on_origin() == delivery.deploy.first
+        assert "nothing is pushed" in capsys.readouterr().out
 
 
 class TestAPodToWatch:
-    def test_is_waited_for_while_a_roll_is_under_way(self, delivery: Delivery) -> None:
-        roll = [LEAVING, "", STARTING, READY + LEAVING, READY]
-        commit = delivery.app.commit()
-
-        assert delivery.push(delivery.app, commit, *map(says, roll)) == 0
-
-        assert len(delivery.cexec.calls("get pods")) == len(roll)
-        assert delivery.checked is not None
-
-    def test_that_never_comes_leaves_a_plain_push(self, delivery: Delivery) -> None:
-        commit = delivery.app.commit()
-
-        assert delivery.push(delivery.app, commit, says(""), within=0) == 0
-
-        assert delivery.app.on_origin() == commit
-        assert delivery.checked is None
+    """Each state that a Deployment of one replica under `Recreate` can be in. A
+    push may be what mends it, so each lets one out at the first try."""
 
     @pytest.mark.parametrize(
-        "listing",
+        "beside",
         [
-            pytest.param(says("", 1), id="no answer"),
-            pytest.param(says(SERVING + READY), id="two pods"),
-            pytest.param(says(STARTING), id="one that is not ready"),
+            pytest.param("", id="alone"),
+            pytest.param(EVICTED, id="beside an evicted one"),
+            pytest.param(LEAVING, id="beside one that terminates"),
         ],
     )
-    def test_not_told_by_the_end_is_the_checks_to_say(
-        self, delivery: Delivery, listing: str
+    def test_that_is_ready_is_watched_at_once(
+        self, delivery: Delivery, beside: str
     ) -> None:
         commit = delivery.app.commit()
 
-        delivery.push(delivery.app, commit, listing, within=0)
+        assert delivery.push(delivery.app, commit, says(beside + READY)) == 0
 
+        assert delivery.app.on_origin() == commit
         assert delivery.checked is not None
+
+    def test_is_waited_for_while_a_roll_is_under_way(self, delivery: Delivery) -> None:
+        roll = [LEAVING, "", STARTING, LEAVING + STARTING, READY]
+        listings = [says("", 1), *map(says, roll)]
+        commit = delivery.app.commit()
+
+        assert delivery.push(delivery.app, commit, *listings) == 0
+
+        # The roll check's own listing follows them.
+        assert len(delivery.cexec.calls(PODS)) == len(listings) + 1
+        assert delivery.checked is not None
+
+    @pytest.mark.parametrize("evicted", ["", EVICTED], ids=["alone", "evicted beside"])
+    @pytest.mark.parametrize(
+        ("pods", "watched"),
+        [
+            pytest.param("", False, id="no pod"),
+            pytest.param(STARTING, True, id="one that does not start"),
+            pytest.param(CRASHING, True, id="one that crashes"),
+            pytest.param(LEAVING, True, id="one that does not end"),
+            pytest.param(LEAVING + STARTING, False, id="that one and its successor"),
+        ],
+    )
+    def test_that_never_gets_ready_holds_no_push(
+        self, delivery: Delivery, pods: str, watched: bool, evicted: str
+    ) -> None:
+        commit = delivery.app.commit()
+
+        assert delivery.push(delivery.app, commit, says(evicted + pods), within=0) == 0
+
+        assert delivery.app.on_origin() == commit
+        assert (delivery.checked is not None) == watched
+
+    def test_that_no_listing_told_of_holds_the_push(
+        self, delivery: Delivery, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        commit = delivery.app.commit()
+
+        assert delivery.push(delivery.app, commit, says("", 1), within=0) == 4
+
+        assert delivery.app.on_origin() == delivery.app.first
+        assert "nothing is pushed" in capsys.readouterr().out
+
+    def test_is_told_by_the_last_listing_that_answered(
+        self, delivery: Delivery
+    ) -> None:
+        commit = delivery.app.commit()
+
+        assert delivery.push(delivery.app, commit, says(""), says("", 1), within=1) == 0
+
+        assert delivery.app.on_origin() == commit
+
+    def test_cannot_be_asked_for_without_cexec(
+        self,
+        delivery: Delivery,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        commit = delivery.app.commit()
+        found = delivery.folder / "git-alone"
+        found.mkdir()
+        (found / "git").symlink_to(str(shutil.which("git")))
+        monkeypatch.setenv("PATH", str(found))
+        began = time.monotonic()
+
+        assert delivery.push(delivery.app, commit) == 4
+
+        assert time.monotonic() - began < NEVER
+
+        assert delivery.app.on_origin() == delivery.app.first
+        assert "nothing is pushed" in capsys.readouterr().out
+
+
+class TestWhateverHangs:
+    @pytest.mark.parametrize("asked", [STAGE, CHART_DEPS, HELM])
+    def test_before_the_push_holds_it(self, delivery: Delivery, asked: str) -> None:
+        commit = delivery.deploy.commit()
+        delivery.cexec.answers(asked, HANGS)
+        vars(delivery.script).update(LIMIT=2)
+        began = time.monotonic()
+
+        assert delivery.push(delivery.deploy, commit) == 4
+
+        assert time.monotonic() - began < NEVER
+        assert delivery.deploy.on_origin() == delivery.deploy.first
+
+    def test_in_a_plain_push_ends_it(
+        self, delivery: Delivery, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        commit = delivery.deploy.commit()
+        hook = delivery.deploy.root / ".git" / "hooks" / "pre-push"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text(f"#!/bin/sh\n{HANGS}\n")
+        hook.chmod(0o755)
+        vars(delivery.script).update(LIMIT=4)
+
+        assert delivery.push(delivery.deploy, commit) == 5
+
+        assert "the push was cut off after 4 s" in capsys.readouterr().out
+
+    def test_it_all_ends_well_before_the_drivers_three_hours(
+        self, delivery: Delivery
+    ) -> None:
+        script, check = delivery.script, delivery.script._roll_check()
+        listing = check.LIST_LIMIT + check.LIST_INTERVAL
+        waits = script.STANDS_WITHIN + listing
+        before = check.FIRST_LISTING_TRIES * listing + check.MEASURING_WITHIN
+        pushes = 3 * check.LIMIT
+        watches = check.WINDOW + listing + check.CONSOLE_TIMEOUT
+        ends = 2 * (check.PROBE_TIMEOUT + 1)
+
+        of_pilot_app = 2 * script.LIMIT + waits + before + pushes + watches + ends
+
+        assert of_pilot_app <= 2.75 * 3600
+
+    def test_no_wait_is_shorter_than_what_it_waits_for(
+        self, delivery: Delivery
+    ) -> None:
+        check = delivery.script._roll_check()
+        argo_sees, argo_rolls = 120, 600
+        roll = argo_sees + argo_rolls + check.SETTLE
+
+        assert delivery.script.STANDS_WITHIN > argo_rolls
+        assert roll < check.ROLL_WINDOW
+        assert check.APPEARS_WITHIN + 2 * check.BUILD_LONGEST + roll < check.WINDOW
 
 
 def test_arguments_push_nothing(
@@ -335,3 +528,28 @@ def test_arguments_push_nothing(
     assert run(delivery.script, monkeypatch, "main") == 2
 
     assert delivery.app.on_origin() == delivery.app.first
+
+
+class TestAsAProcess:
+    """With the real roll check, which ends before it reads a site where it has no
+    pod to watch."""
+
+    def test_it_ends_as_a_plain_push_does(self, delivery: Delivery) -> None:
+        delivery.asks_for(delivery.deploy, delivery.deploy.commit())
+
+        assert ends("push-delivery").returncode == 0
+
+        git(delivery.deploy.root, "reset", "--quiet", "--hard", delivery.deploy.first)
+        delivery.asks_for(delivery.deploy, delivery.deploy.commit(message="Late"))
+
+        assert ends("push-delivery").returncode == 1
+
+    def test_it_ends_as_the_roll_check_does(self, delivery: Delivery) -> None:
+        delivery.asks_for(delivery.app, delivery.app.commit())
+        delivery.cexec.answers(PODS, says(SERVING), says(""))
+
+        ended = ends("push-delivery")
+
+        assert ended.returncode == 4
+        assert re.search(r"^roll-check: no check", ended.stdout, re.M)
+        assert delivery.app.on_origin() == delivery.app.first

@@ -7,7 +7,10 @@ reads and executes: its §4 sends the session here, and once the checks are done
 ## 4. The deployed checks
 
 After every push that deployed to `pilot-dev` (a roll, a PilotDeploy sync, a first deploy), all of
-them; a push whose build skipped its work owes none. [A first
+them; a push whose build skipped its work owes none, nor does a slice of PilotProjects or AIWorkflow
+alone, whose push deploys nothing. A criterion of such a slice that a chat or another session of the
+store shows is still checked on `pilot-dev`, behind the store's update (step 7), which alone brings
+PilotProjects' `main` to that store. [A first
 deploy's](slice-delivery.md#a-stages-first-deploy) run after its step 5: until PilotApp's build pins
 `dev-<n>`, the stage runs the seed pins and the registry holds no `dev-*` tag for step 2 to find.
 Steps 1 to 5 and 8 only read, through the read-only kubeconfig (`cexec iac kubectl`), which cannot
@@ -23,10 +26,11 @@ POD=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot -o
 1. **The Applications.** `pilot-dev`'s revision is the head of PilotDeploy's `origin/main`, which
    carries the pins of build `<n>` (step 2), `Synced` and `Healthy`; the namespace is the chart's,
    as Argo CD tracks it (`pilot-dev:/Namespace:pilot-dev/pilot-dev`), not Terraform's. `pilot-prd`
-   is where the push found it: on `prd`, `Synced` at `origin/prd`'s tip, its pod and images the ones
-   the driver recorded before the push. `<recorded>` below is the file `production` in the folder
-   the dispatch gives for the check `scripts/production-record.py`; where it gives one for each repo
-   pushed, compare each:
+   is on `prd`, `Synced` at `origin/prd`'s tip, and nothing of the slice moved it: it runs the images
+   the driver recorded before the push, or those of a promotion since, which is the operator's to
+   make when they like and no finding. The comparison tells the two apart and says which it is.
+   `<recorded>` below is the file `production` in the folder the dispatch gives for the check
+   `scripts/production-record.py`; where it gives one for each repo pushed, compare each:
 
    ```bash
    git -C ../PilotDeploy fetch -q && git -C ../PilotDeploy log -1 --format='%H %s' origin/main
@@ -36,7 +40,8 @@ POD=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot -o
    git -C ../PilotDeploy rev-parse origin/prd
    cexec iac kubectl -n argocd-prd get application pilot-prd \
      -o jsonpath='{.spec.source.targetRevision} {.status.sync.revision} {.status.sync.status} {.status.health.status}{"\n"}'
-   scripts/production-record.py --compare <recorded>; echo "exit $?"   # 0: pilot-prd is as it was
+   scripts/production-record.py --compare <recorded>; echo "exit $?"
+   # 0: the images recorded, or a promotion's; 1: any others, or no pod, a finding; 2: it could not tell
    ```
 
 2. **The pod and its images.** One pod, `3/3 Running`; `migrate` terminated `Completed`; `backend`,
@@ -293,7 +298,8 @@ POD=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot -o
 
 8. **The builds.** Each of `PilotApp/Build-Main` and `AaC/PilotApp` has a green latest build, and
    `AaC/PilotDeploy` too where a first deploy pushed `prd` (its step 2). `PilotApp/Promote-PRD` has
-   no build the run started: its last build, if it has one, is older than the push:
+   no build that this run started. One newer than the push is the operator's and no finding, and
+   step 1's comparison says whether production runs what it pinned:
 
    ```bash
    for j in job/PilotApp/job/Build-Main job/AaC/job/PilotApp job/AaC/job/PilotDeploy; do

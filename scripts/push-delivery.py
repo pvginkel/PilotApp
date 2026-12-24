@@ -11,30 +11,36 @@ no other, whatever the branch has gained since that commit was gated and
 scanned, to DEV_PUSH_BRANCH of DEV_PUSH_REPO. A session that pushes by hand
 sets none of them, and pushes the head of the repository's `main`.
 
-1. Whether the push rolls pilot-dev's pod. One of PilotApp's does, or its build
-   ends the check (scripts/roll-check.py). One of PilotDeploy's does where the
-   chart, rendered for the dev stage as Argo CD renders it, gives the Deployment
+1. A roll under way ends first. The push waits, eleven minutes at most, until a
+   ready pod stands for the check to watch. After that it watches the only pod
+   there is, however that one is. With none, or with one that does not end
+   beside its successor, nothing serves and nothing is watched. So no state of
+   the stage holds back the push that may mend it.
+2. Whether the push rolls the pod. One of PilotApp's does, or its build ends the
+   check (scripts/roll-check.py). One of PilotDeploy's does where the chart,
+   rendered for the dev stage as Argo CD renders it, gives the Deployment
    `pilot` another pod than the commit the stage last synced gives it: nothing
-   else in that repository replaces the pod. One that does not is a plain push,
-   since the check would wait for a roll that never comes.
-2. A roll under way ends first: the check needs one pod to watch, so the push
-   waits, eleven minutes at most, until one ready pod stands. A stage that has no
-   pod at all by then has nothing to watch, and the push that may mend it goes
-   out plainly.
-3. The roll check makes the push, and its files, which the next check wipes, are
-   copied from tmp/roll to `roll` in the folder DEV_DELIVERY_DIR names.
+   else in that repository replaces the pod. For one that does not, the check
+   would wait for a roll that never comes.
+3. The roll check makes the push, and its files are in `roll` in the folder
+   DEV_DELIVERY_DIR names. With nothing to watch, or nothing that rolls, it is a
+   plain `git push`, and the output says so.
 
-The exit is the roll check's, or a plain push's own. Where the chart does not
-render, or the stage does not say what it runs, nothing is pushed, and it is 4,
-the roll check's own for no check and no push. It does not say whether a push
-went out: the driver asks origin.
+Exit status, which does not say whether a push went out: the driver asks origin.
+    0 to 14  the roll check's own, or git's from a plain push
+    4        nothing was pushed: no listing of the pods was answered, the chart
+             does not render, or the stage does not say what it runs
+    5        a push that failed, or was cut off after two minutes, in which case
+             it may have gone out
+
+It ends by itself within two and three quarter hours, whatever hangs: the driver
+ends a command after three, and stops the run.
 """
 
 import importlib.util
 import io
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tarfile
@@ -46,9 +52,7 @@ from typing import Any, NamedTuple
 
 import yaml
 
-ROOT = Path(__file__).resolve().parents[1]
-ROLL_CHECK = ROOT / "scripts" / "roll-check.py"
-ROLLED = ROOT / "tmp" / "roll"
+ROLL_CHECK = Path(__file__).resolve().with_name("roll-check.py")
 
 PILOT_DEV = [
     "cexec", "iac", "kubectl", "-n", "argocd-prd", "get", "application", "pilot-dev",
@@ -70,13 +74,13 @@ STANDS_WITHIN = 660
 """How many seconds a roll under way may still take: Argo CD's ten minutes, and
 one over."""
 
-DEPLOY_WINDOW = 900
-"""How many seconds the check watches a PilotDeploy push, which has no build
-before its roll: the 120 s Argo CD may take to see the commit, its ten minutes
-for the roll and the 15 s the site settles in, with room."""
+LIMIT = 120
+"""How many seconds each command has that this runs, a plain push among them. The
+roll check has limits of its own."""
 
 NO_PUSH = 4
-"""The roll check's exit where it did not push."""
+CUT_OFF = 5
+"""The roll check's exits where it did not push, and where its push failed."""
 
 
 class Push(NamedTuple):
@@ -95,17 +99,22 @@ def _say(text: str) -> None:
 
 
 def _out(command: list[str]) -> bytes:
-    return subprocess.run(command, stdout=subprocess.PIPE, check=True).stdout
+    ran = subprocess.run(command, stdout=subprocess.PIPE, check=True, timeout=LIMIT)
+    return ran.stdout
+
+
+def _git(*arguments: str) -> str:
+    return _out(["git", *arguments]).decode().strip()
 
 
 def _push() -> Push:
-    here = _out(["git", "rev-parse", "--show-toplevel"]).decode().strip()
-    repo = Path(os.environ.get("DEV_PUSH_REPO") or here)
+    """The driver's push, or what a session's by hand has in its place."""
+    repo = os.environ.get("DEV_PUSH_REPO") or _git("rev-parse", "--show-toplevel")
     branch = os.environ.get("DEV_PUSH_BRANCH") or "main"
-    head = ["git", "-C", str(repo), "rev-parse", "--verify", f"refs/heads/{branch}"]
-    return Push(
-        repo, branch, os.environ.get("DEV_PUSH_COMMIT") or _out(head).decode().strip()
+    commit = os.environ.get("DEV_PUSH_COMMIT") or _git(
+        "-C", repo, "rev-parse", "--verify", f"refs/heads/{branch}"
     )
+    return Push(Path(repo), branch, commit)
 
 
 def _pod_template(repo: Path, commit: str) -> Any:
@@ -128,8 +137,7 @@ def _pod_template(repo: Path, commit: str) -> Any:
 
 
 def _rolls(push: Push) -> bool:
-    if push.repo.name != "PilotDeploy":
-        return True
+    """Whether a push of PilotDeploy changes the pod."""
     synced = json.loads(_out(PILOT_DEV))["status"]["history"][-1]["revision"]
     rolls: bool = _pod_template(push.repo, synced) != _pod_template(
         push.repo, push.commit
@@ -142,7 +150,7 @@ def _rolls(push: Push) -> bool:
 
 
 def _roll_check() -> ModuleType:
-    """The roll check as a module, for its listing of the pods."""
+    """The roll check as a module, for its listing of the pods and a roll's time."""
     spec = importlib.util.spec_from_file_location("roll_check", ROLL_CHECK)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -152,49 +160,68 @@ def _roll_check() -> ModuleType:
 
 
 def _has_a_pod(check: ModuleType) -> bool:
-    """Whether there is a pod to watch, once one stands ready or the wait is
-    over. A listing that fails until then counts as one: the check says so."""
+    """Whether there is a pod to watch, by the last listing that was answered: a
+    ready one as soon as it stands, the only one there is once the wait is
+    over."""
     deadline = time.monotonic() + STANDS_WITHIN
+    answered: list[Any] | None = None
     waiting = False
     while True:
-        pods = check._pods()
-        if pods is not None and len(pods) == 1 and pods[0].ready:
+        over = time.monotonic() >= deadline
+        try:
+            answered = check._pods()
+        except subprocess.SubprocessError:
+            if over and answered is None:
+                raise
+        pods = answered or []
+        if any(pod.ready for pod in pods):
             return True
-        if time.monotonic() >= deadline:
-            return pods is None or len(pods) > 0
+        if over:
+            return len(pods) == 1
         if not waiting:
-            _say("no one ready pod stands: waiting for the roll under way")
+            _say("no ready pod stands: waiting for the roll under way")
             waiting = True
         time.sleep(POD_INTERVAL)
+
+
+def _is_watched(push: Push, check: ModuleType) -> bool:
+    """Whether the push goes through the roll check."""
+    if not _has_a_pod(check):
+        _say("pilot-dev has no pod to watch: a plain push, with no roll check")
+        return False
+    if push.repo.name == "PilotDeploy" and not _rolls(push):
+        _say("nothing rolls: a plain push, with no roll check")
+        return False
+    return True
+
+
+def _push_plainly(push: Push) -> int:
+    try:
+        return subprocess.run(push.command, check=False, timeout=LIMIT).returncode
+    except subprocess.TimeoutExpired:
+        _say(f"the push was cut off after {LIMIT} s")
+        return CUT_OFF
 
 
 def main() -> int:
     if sys.argv[1:]:
         print(__doc__)
         return 2
-    push = _push()
     try:
-        rolls = _rolls(push)
-    except (
-        subprocess.CalledProcessError, OSError, LookupError, ValueError, yaml.YAMLError,
-    ) as error:  # fmt: skip
-        _say(f"nothing is pushed: whether it rolls pilot-dev is not known: {error}")
+        push, check = _push(), _roll_check()
+        watched = _is_watched(push, check)
+    except Exception as error:
+        # Whatever it is, the push was not begun.
+        said = getattr(error, "stderr", None)
+        _say(f"nothing is pushed: {type(error).__name__}: {said or error}")
         return NO_PUSH
-    if not rolls:
-        _say("nothing rolls: a plain push, with no roll check")
-        return subprocess.run(push.command, check=False).returncode
-    if not _has_a_pod(_roll_check()):
-        _say("pilot-dev has no pod to watch: a plain push, with no roll check")
-        return subprocess.run(push.command, check=False).returncode
+    if not watched:
+        return _push_plainly(push)
     window = (
-        ["--timeout", str(DEPLOY_WINDOW)] if push.repo.name == "PilotDeploy" else []
+        ["--timeout", str(check.ROLL_WINDOW)] if push.repo.name == "PilotDeploy" else []
     )
     command = [str(ROLL_CHECK), *window, "--", *push.command]
-    end = subprocess.run(command, check=False).returncode
-    if folder := os.environ.get("DEV_DELIVERY_DIR"):
-        kept = shutil.copytree(ROLLED, Path(folder) / "roll", dirs_exist_ok=True)
-        _say(f"the roll check's files are in {kept}")
-    return end
+    return subprocess.run(command, check=False).returncode
 
 
 if __name__ == "__main__":

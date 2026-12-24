@@ -96,6 +96,17 @@ def run(script: ModuleType, monkeypatch: pytest.MonkeyPatch, *arguments: str) ->
     return status
 
 
+def ends(name: str, *arguments: str) -> subprocess.CompletedProcess[str]:
+    """A script of `scripts/` run as the run loop's driver runs it, a process of
+    its own to its exit, in the environment the test has set (`load`)."""
+    return subprocess.run(
+        [str(ROOT / "scripts" / f"{name}.py"), *arguments],
+        capture_output=True,
+        check=False,
+        text=True,
+    )
+
+
 def says(text: str, end: int = 0) -> str:
     """An answer of a `Command`: what it prints, and its exit."""
     return f"printf %s {shlex.quote(text)}; exit {end}"
