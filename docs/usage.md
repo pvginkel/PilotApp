@@ -495,8 +495,12 @@ turn at the wall, and `turn_resumed.jsonl` beside it an invented turn that carri
 
 The browser suites are `frontend/tests/shell/gold-bar.spec.ts` and `quota-overrule.spec.ts`,
 `usage-ring.spec.ts`, `usage-popover.spec.ts` and `usage-ahead.spec.ts` beside them, and
-`frontend/tests/work/usage-halts.spec.ts`, `hard-stop.spec.ts` and `nudge.spec.ts`; a setup at the
-wall is in `frontend/tests/projects/create-project.spec.ts`. The `controller` fixture's
+`frontend/tests/work/usage-halts.spec.ts`, `hard-stop.spec.ts` and `nudge.spec.ts`. The unit suite
+has the gold bar's lines as their conditions give them and a pre-approval's press on its way
+(`gold-bar.browser.test.tsx` and `usage-ahead.browser.test.tsx`, in
+`frontend/src/components/shell/`), how a start that a halt holds reads
+(`src/lib/utils/status-labels.test.ts`), and that a job dead at the wall offers no Retry while its
+nudge is owed (`src/hooks/use-work-acts.test.ts`). The `controller` fixture's
 `usage({seven_day?, five_hour?}, {answer?, weekResetsAt?, weekLifted?})` has the fake's poll answer
 with those shares, taken now, a window given none left out, and with `answer`, by default an
 invented one that lists those shares (`usageAnswer()`, `frontend/tests/support/usage-answer.ts`),

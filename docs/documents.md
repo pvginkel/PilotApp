@@ -452,7 +452,11 @@ The browser suites are `frontend/tests/timeline/overlay.spec.ts`, `attachments.s
 `project-documents.spec.ts`, and `tests/projects/doc-tabs.spec.ts` (the tab line, its addresses and
 what the browser keeps of it), `panel.spec.ts` (its width among the rest), `draft-panel.spec.ts`
 and, for the views on a phone, `phone-views.spec.ts`; a document's tab that waits for its document
-in `tests/shell/screen-switch.spec.ts`.
+in `tests/shell/screen-switch.spec.ts`. The unit suite has the scroll a document's frame keeps while
+another tab or view shows (`frontend/src/components/overlay/overlay.browser.test.tsx`), the one tab
+of an attachment reached at another of its addresses (`src/hooks/use-doc-tabs.browser.test.tsx`),
+the panel's bounds at every width (`src/components/panel/panel-divider.browser.test.tsx`), and a done
+line's attachments and their menu (`src/components/timeline/attachments.browser.test.tsx`).
 
 A spec hangs files on an item with `projects.attach(itemId, files)`, or on nothing in a draft with
 `projects.attachToDraft(projectId, files)`, saves the handbook, the journal or the project document

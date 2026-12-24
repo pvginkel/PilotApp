@@ -960,10 +960,15 @@ tabs in `phone-tabs.spec.ts`, its views and Back in `phone-views.spec.ts`, and i
 `phone-home.spec.ts`, where the bare address is the home (`shell.home`, `shell.homeList`, the arrow
 `shell.homeButton`), `projectList.tab()` reading the home's list where no side column shows, and a
 project's address reached by `page.goto` has the home under it, so that Back from its Timeline is
-`/`. Each Playwright
-worker's database is a clone of the dev seed ([`record.md`](record.md)), so every spec's list holds
-the seed's projects beside its own, and, since no worker's database is reset, those of every spec
-the worker ran before it. A spec that needs the list empty, as "No projects yet" in
-`project-list.spec.ts`, archives them with `archiveListed()` and brings them back with
+`/`. How a project's plan reads in the head and on a tab is in the unit suite's
+`frontend/src/lib/utils/status-labels.test.ts`, the button of steps and its popover in
+`src/components/shared/steps-button.browser.test.tsx`, and what the plan opens, its notes, a phone's
+Plan page and its tabs, and the switch's question while its answer is on its way beside their
+components in `src/components/projects/`.
+
+Each Playwright worker's database is a clone of the dev seed ([`record.md`](record.md)), so every
+spec's list holds the seed's projects beside its own, and, since no worker's database is reset,
+those of every spec the worker ran before it. A spec that needs the list empty, as "No projects yet"
+in `project-list.spec.ts`, archives them with `archiveListed()` and brings them back with
 `bringBack(ids)` after, one call each way whatever ran before it, so that its time does not grow
 with the tests before it (D280).

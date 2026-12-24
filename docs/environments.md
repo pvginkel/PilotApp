@@ -299,7 +299,10 @@ The backend's are `backend/tests/api/test_environments.py`, and in `backend/test
 `test_environment_acts.py` and `test_environment_warnings.py`. The browser's are in
 `frontend/tests/chats/`: `picker.spec.ts`, `folders.spec.ts`, `popup.spec.ts`,
 `popup-buttons.spec.ts`, `popup-menu.spec.ts`, `popup-warnings.spec.ts`, `popup-create.spec.ts` and
-`popup-rename.spec.ts`, with the one repository's picker in `gone.spec.ts`. The fixture `chatScreen`
+`popup-rename.spec.ts`, with the one repository's picker in `gone.spec.ts`. The rules that need no
+page are the unit suite's, in `frontend/src/lib/`: KubeCoder's order (`fleet.test.ts`), the two
+lists (`env-list.test.ts`), a row's tooltip (`env-row.test.ts`) and which of Pilot's warnings a verb
+asks with (`env-warnings.test.ts`). The fixture `chatScreen`
 (`frontend/tests/support/page-objects/chat-screen-page.ts`, [`chat-screen.md`](chat-screen.md#testing-it))
 opens Chat (`open()`) and reads `picker`, `modal` and `gonePicker`, each an `EnvPickerPage`, the list's
 `newChat` and `envs`, KubeCoder's icon, and `popup`, an `EnvPopupPage`. The `controller` fixture drives the fake's environments

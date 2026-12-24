@@ -285,10 +285,12 @@ page's reads of the engine (`rowsReads()`, `dashboardReads()`). The rules that n
 unit suite's ([`unit-tests.md`](unit-tests.md)), beside their modules in `lib/dashboard/`:
 `state.test.ts` holds `state.ts` to the file of states (`backend/dashboard-states/states.json`,
 [`dashboard.md`](dashboard.md#a-views-state)), each normal form read and written back as it is,
-each refused one thrown as a `StateFormError` or read for the server to refuse. A spec reads exact
-figures on the tally loaded on projects of its own (`collection.loadScenario('tally', …)`,
-[`collection.md`](collection.md#testing-it)), over a time that holds the 4,040 s before its load,
-and keeps the dashboard current with `collection.walk()`. `dashboardBounds` sets the engine's
-timeout and hold on the worker's backend ([`dashboard.md`](dashboard.md#testing-it)), `savedViews`
-and `customRatios` make what a spec needs through the API under names of its own, the workflow's
-ratios loaded by a service user of the spec's, since every spec of a worker shares its record.
+each refused one thrown as a `StateFormError` or read for the server to refuse. What the chart, the
+table, the headings and the banner draw of an answer is there too, beside the components in
+`components/dashboard/`. A spec reads exact figures on the tally loaded on projects of its own
+(`collection.loadScenario('tally', …)`, [`collection.md`](collection.md#testing-it)), over a time
+that holds the 4,040 s before its load, and keeps the dashboard current with `collection.walk()`.
+`dashboardBounds` sets the engine's timeout and hold on the worker's backend
+([`dashboard.md`](dashboard.md#testing-it)), `savedViews` and `customRatios` make what a spec needs
+through the API under names of its own, the workflow's ratios loaded by a service user of the
+spec's, since every spec of a worker shares its record.
