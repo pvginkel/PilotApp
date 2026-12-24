@@ -1,7 +1,7 @@
 """What the `test:` verbs of `.kubecoder/project.yaml` run by the driver's
 variables: a gate's selection is on as many workers as the whole suite, and so
 takes the test suite lock, and a list of tests alone is on one process and takes
-none."""
+none. The frontend's unit suite never takes it, and runs whole."""
 
 import re
 import subprocess
@@ -24,13 +24,13 @@ _STUBS = {
 @pytest.fixture
 def run_verb(tmp_path: Path) -> Callable[..., str]:
     """Runs a component's verb with the variables given it, and gives the
-    command that runs its tests."""
+    command that runs its tests, which waits for the lock as `waits` says."""
     for name, text in _STUBS.items():
         stub = tmp_path / name
         stub.write_text(f"#!/bin/sh\n{text}\n")
         stub.chmod(0o755)
 
-    def run(component: str, **variables: str) -> str:
+    def run(component: str, *, waits: str = "1", **variables: str) -> str:
         verb = yaml.safe_load(_PROJECT.read_text())["projects"][component]["test"]
         ended = subprocess.run(
             ["sh", "-c", verb],
@@ -39,8 +39,8 @@ def run_verb(tmp_path: Path) -> Callable[..., str]:
             text=True,
             check=True,
         )
-        command, waits = ended.stdout.splitlines()[-1].split(", waits: ")
-        assert waits == "1"
+        command, waited = ended.stdout.splitlines()[-1].split(", waits: ")
+        assert waited == waits
         return command
 
     return run
@@ -76,3 +76,13 @@ def test_playwrights_selection_is_on_the_suites_workers_and_its_list_on_one(
     assert run_verb("frontend", DEV_RERUN_TESTS="/red") == (
         f"{whole} --workers=1 --pass-with-no-tests"
     )
+
+
+@pytest.mark.parametrize(
+    "variables", [{}, {"DEV_CHANGED_FILES": "/changed"}, {"DEV_RERUN_TESTS": "/red"}]
+)
+def test_the_unit_suite_is_one_command_whatever_the_driver_says_and_waits_for_no_lock(
+    run_verb: Callable[..., str], variables: dict[str, str]
+) -> None:
+    # Its config takes the list of tests (frontend/src/testing/listed-tests.ts).
+    assert run_verb("frontend-unit", waits="", **variables) == "pnpm test:unit"

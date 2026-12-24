@@ -15,8 +15,8 @@ projects:
     # No `test:` here on purpose. The root project owns `run-suite`
     # (tools/suite_runner), which is CI's single entry point and runs the
     # backend and frontend suites itself — declaring it here would make
-    # `kc project test` run both suites two extra times. The per-component
-    # verbs below are those same two suites, once each. CI keeps using
+    # `kc project test` run the suites two extra times. The per-component
+    # verbs below are those same suites, once each. CI keeps using
     # `uv run run-suite` because it also needs the JUnit XML, the retries
     # and the ===SUITE_RESULT:=== markers the Jenkinsfile parses.
 
@@ -94,6 +94,21 @@ projects:
     # Both generated again first, so that a pulled or rebased checkout is not
     # checked against a client or a route tree of the commit before.
     lint: cexec modern-app sh -c 'pnpm generate:api:build && pnpm generate:routes && pnpm check'
+
+  # The frontend's other suite, a component of its own so that a gate and a sweep
+  # give it a row beside Playwright's: a changed file under frontend/ is that of
+  # every component there. The frontend's own verbs set it up, build it and lint it.
+  frontend-unit:
+    description: >-
+      The frontend's unit suite: Vitest, in Node and in headless Chromium, with
+      no backend.
+    cwd: frontend
+    # Whole, whatever the driver says changed. It starts no backend and no
+    # database, so it takes no test suite lock and waits for none.
+    # vitest.config.ts takes the driver's DEV_FAILED_TESTS and DEV_RERUN_TESTS
+    # (src/testing/listed-tests.ts). The API client first, which git ignores and
+    # the components import.
+    test: cexec modern-app sh -c 'pnpm generate:api:build && pnpm test:unit'
 
   sidecar:
     description: >-

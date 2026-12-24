@@ -4,6 +4,7 @@ import { playwright } from '@vitest/browser-playwright';
 import { dependencies } from './package.json';
 import appConfig from './vite.config';
 import { emulateMedia, freshPage } from './src/testing/commands';
+import { listedTests } from './src/testing/listed-tests';
 
 // The zone the tests read their clocks in, Node's and the browser's.
 const ZONE = 'Europe/Amsterdam';
@@ -11,6 +12,10 @@ const ZONE = 'Europe/Amsterdam';
 // Beside Playwright's own: git and the image's build leave the folder out, and the run loop's driver
 // keeps what a red gate wrote in it.
 const RESULTS = 'test-results/unit';
+
+// The tests that went red, listed where DEV_FAILED_TESTS names a file, and run again alone where
+// DEV_RERUN_TESTS names such a list.
+const listed = listedTests();
 
 /** The app's plugins but the one that asks after a backend, which no test here has. */
 const withoutBackend = (plugin: PluginOption): boolean =>
@@ -45,6 +50,7 @@ export default defineConfig({
     api: { host: '127.0.0.1' },
     // The suite takes no test suite lock, so it keeps to Playwright's four on the node it shares.
     maxWorkers: 4,
+    ...listed.settings,
     attachmentsDir: `${RESULTS}/attachments`,
     projects: [
       {
@@ -52,7 +58,7 @@ export default defineConfig({
           name: 'unit',
           environment: 'node',
           env: { TZ: ZONE },
-          include: ['src/**/*.test.ts'],
+          include: listed.files?.filter((file) => file.endsWith('.ts')) ?? ['src/**/*.test.ts'],
         },
       },
       {
@@ -69,7 +75,7 @@ export default defineConfig({
         },
         test: {
           name: 'browser',
-          include: ['src/**/*.browser.test.tsx'],
+          include: listed.files?.filter((file) => file.endsWith('.tsx')) ?? ['src/**/*.browser.test.tsx'],
           setupFiles: ['./src/testing/setup.browser.ts'],
           // Vitest's own is 1 s, which a node loaded by other environments outlasts.
           expect: { poll: { timeout: 5_000 } },
