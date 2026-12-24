@@ -130,7 +130,9 @@ describe('The rows', () => {
     const cut = screen.getByTestId('dashboard.cut');
     await expect.element(rows).toHaveLength(40);
     await expect.element(cut).toMatchTextContent(/^The first 40 of 1,203 rows, in this order/);
-    await cut.getByRole('button').click();
+    // Its own click, which returns with the rows drawn: a thousand take a loaded node longer than a
+    // press of the mouse waits for its answer.
+    (cut.getByRole('button').element() as HTMLElement).click();
     await expect.element(rows).toHaveLength(1_000);
     await expect.element(cut).toMatchTextContent('(show all: at most 1,000)');
   });
