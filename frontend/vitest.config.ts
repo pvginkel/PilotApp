@@ -1,4 +1,4 @@
-import type { Plugin, PluginOption } from 'vite';
+import type { DepOptimizationOptions, Plugin, PluginOption } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
 import { dependencies } from './package.json';
@@ -48,6 +48,21 @@ const inBrowser = (file: string): boolean => file.includes('.browser.');
 const BUILD_ONLY = new Set(['@tailwindcss/vite', '@tanstack/router-cli', 'postcss', 'tailwindcss']);
 
 /**
+ * Gives a page Node's `timers` as a module with nothing in it, which the clock's library
+ * (src/testing/clock.ts) asks for: Vite's own stand-in for a module of Node's writes a warning into the
+ * run at each look of the library's at it.
+ */
+const noTimersModule: NonNullable<DepOptimizationOptions['esbuildOptions']>['plugins'] = [
+  {
+    name: 'no-timers-module',
+    setup(build) {
+      build.onResolve({ filter: /^timers(\/promises)?$/ }, ({ path }) => ({ path, namespace: 'empty' }));
+      build.onLoad({ filter: /./, namespace: 'empty' }, () => ({ contents: '' }));
+    },
+  },
+];
+
+/**
  * The unit tests, beside the code they test: `*.test.ts` in Node, for logic called with its
  * arguments, and `*.browser.test.tsx` in headless Chromium, for a component drawn with its props.
  * They have no backend: of the app's Vite config they take the plugins, the alias and the defines,
@@ -86,6 +101,7 @@ export default defineConfig({
             'vitest-browser-react/pure',
             '@sinonjs/fake-timers',
           ],
+          esbuildOptions: { plugins: noTimersModule },
         },
         test: {
           name: 'browser',
