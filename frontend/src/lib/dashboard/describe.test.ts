@@ -5,9 +5,10 @@
  * the part's noun, its own filters after it; a ratio's name.
  */
 
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { describe as describeView, measureWords, timeWords, type Words } from '@/lib/dashboard/describe';
 import { readState } from '@/lib/dashboard/state';
+import { stopClock } from '@/testing/clock';
 import { dimension, DIMENSIONS, figure, MEASURES } from '@/testing/dashboard';
 
 describe('A measure’s name', () => {
@@ -82,11 +83,7 @@ describe.each([
   { year: 2027, of: (day: string) => `${day} 2026` },
 ])('In $year, over days of 2026', ({ year, of }) => {
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${year}-11-15T12:00:00Z`) });
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
+    stopClock(`${year}-11-15T12:00:00Z`);
   });
 
   test('a view’s time reads its quota weeks by their numbers, a week cut short by its first day, and a range day first', () => {

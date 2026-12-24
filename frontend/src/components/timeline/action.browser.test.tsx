@@ -5,13 +5,13 @@
  * saves (F148) and once it is saved.
  */
 
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { ActionAnswer } from '@/components/timeline/action';
 import type { Answer, Saving, Sent } from '@/hooks/use-answer';
 import { useChoice } from '@/hooks/use-choice';
 import type { Block } from '@/hooks/use-timeline';
-import { advance } from '@/testing/clock';
+import { advance, stopClock } from '@/testing/clock';
 import { mount } from '@/testing/mount';
 import { Panel } from '@/testing/panel';
 import { block, option, PILOT } from '@/testing/timeline';
@@ -107,18 +107,13 @@ test('An action’s paste-back holds a reload on what is pasted in it where Pilo
 });
 
 describe('While Done saves', () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   test('it reads Done in its block, not boxed, Done standing disabled under it, its icon the spinner once it has waited', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    stopClock();
     const { said, done, draw } = await action('saving/A1', PLAIN);
     expect(said.query()).toBeNull();
     await expect.element(done).toBeEnabled();
 
     await draw(PLAIN, { answer: null, note: null });
-    // Read at once up to the spinner: a look of expect.element() that fails moves the fake clock.
     await advance(332);
     expect(done.css('.lucide-check').query()).not.toBeNull();
     expect(done.css('.lucide-loader-circle').query()).toBeNull();

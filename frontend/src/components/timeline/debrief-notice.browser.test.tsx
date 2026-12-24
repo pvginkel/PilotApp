@@ -5,11 +5,12 @@
  * which writes for itself, is the test's own button in its place.
  */
 
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import type { Locator } from 'vitest/browser';
 import { DebriefNotice } from '@/components/timeline/debrief-notice';
 import type { TimelineItem } from '@/hooks/use-timeline';
 import { boxOf, textsOf } from '@/testing/boxes';
+import { stopClock } from '@/testing/clock';
 import { mount } from '@/testing/mount';
 import { AT_PROJECT, OnTimeline } from '@/testing/on-timeline';
 import { item } from '@/testing/timeline';
@@ -86,11 +87,7 @@ const idsOf = (locator: Locator) => locator.elements().map((element) => element.
 
 beforeEach(() => {
   // The day the work ended, whose times stand as the clock alone.
-  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-20T12:00:00Z') });
-});
-
-afterEach(() => {
-  vi.useRealTimers();
+  stopClock('2026-10-20T12:00:00Z');
 });
 
 describe('The debrief’s notice', () => {

@@ -6,14 +6,14 @@
  * turn's first record where no person sent the turn its message.
  */
 
-import { afterEach, expect, test, vi } from 'vitest';
+import { expect, test } from 'vitest';
 import { commands, type Locator } from 'vitest/browser';
 import { PILOT } from '@/components/chat/party';
 import { ReplyBody, ReplyCue } from '@/components/chat/reply';
 import { WorkingCue } from '@/components/chat/working-cue';
 import type { Phantom } from '@/lib/chat/stream-state';
 import { answered, called, said, STARTED, turnOf } from '@/testing/chat';
-import { advance } from '@/testing/clock';
+import { advance, setDate, stopClock } from '@/testing/clock';
 import { mount } from '@/testing/mount';
 
 const read = called('read', 'Read', { file_path: '/work/Example/README.md' });
@@ -99,17 +99,13 @@ test('a heading that opens a text after its steps keeps its space above; the rep
   expect(found.gap).toBeGreaterThanOrEqual(found.above - 0.5);
 });
 
-afterEach(() => {
-  vi.useRealTimers();
-});
-
 test('counts Thinking from its turn’s first record, where no person sent the turn its message', async () => {
-  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now: Date.parse(STARTED) + 4_000 });
+  stopClock(Date.parse(STARTED) + 4_000);
   const turn = turnOf([said('Looking.'), read, answered('read', '# Example')]);
   const screen = await mount(<ReplyCue sessionId="session-1" party={PILOT} turn={turn} phantom={phantom({ block: 'thinking' })} />);
   const cue = screen.getByTestId('chat.cue');
   expect(cue.element().textContent).toBe('Thinking · 4 s');
-  vi.setSystemTime(Date.parse(STARTED) + 2 * 60_000);
+  setDate(Date.parse(STARTED) + 2 * 60_000);
   document.dispatchEvent(new Event('visibilitychange'));
   await advance(0);
   expect(cue.element().textContent).toBe('Thinking · 2 min');

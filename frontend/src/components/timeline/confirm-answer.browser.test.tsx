@@ -5,12 +5,12 @@
  * saves (F148).
  */
 
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { ConfirmAnswer } from '@/components/timeline/confirm-answer';
 import type { Answer, Saving } from '@/hooks/use-answer';
 import { useChoice } from '@/hooks/use-choice';
 import type { Block } from '@/hooks/use-timeline';
-import { advance } from '@/testing/clock';
+import { advance, stopClock } from '@/testing/clock';
 import { mount } from '@/testing/mount';
 import { Panel } from '@/testing/panel';
 import { block } from '@/testing/timeline';
@@ -77,19 +77,14 @@ test('A confirmation in a document is answered No through its button, with the r
 });
 
 describe('While its answer saves', () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   test('a document’s Yes, a button with no icon, has the spinner at its start once it has waited', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    stopClock();
     const { yes, onAnswer, draw } = await confirmation('yes/C1');
     expect(yes.css('svg').query()).toBeNull();
     await yes.click();
     expect(onAnswer.mock.calls).toEqual([['Yes']]);
 
     await draw(PUSH, { answer: 'Yes', note: null });
-    // Read at once up to the spinner: a look of expect.element() that fails moves the fake clock.
     await advance(332);
     expect(yes.css('svg').query()).toBeNull();
     await advance(1);
@@ -105,7 +100,7 @@ describe('While its answer saves', () => {
   });
 
   test('a one-ask item’s Send has the spinner, the block’s buttons standing disabled, the one chosen still chosen', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    stopClock();
     const { yes, no, send, onAnswer, draw } = await confirmation('send/C1', { oneAsk: true });
     await yes.click();
     expect(onAnswer).not.toHaveBeenCalled();

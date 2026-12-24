@@ -1,20 +1,16 @@
 /** A line's text held for a moment (use-held.ts), at the one place its uses' own tests cannot reach: a wait that ends while the next text waits to be drawn. What it holds otherwise is reply-steps.browser.test.tsx's, on a run's line. */
 
-import { afterEach, expect, test, vi } from 'vitest';
+import { expect, test } from 'vitest';
 import { useState } from 'react';
 import { useHeld } from '@/hooks/use-held';
-import { advance } from '@/testing/clock';
+import { advance, stopClock } from '@/testing/clock';
 import { mount } from '@/testing/mount';
 
 /** `useHeld`'s `HOLD_MS`. */
 const HOLD = 200;
 
-afterEach(() => {
-  vi.useRealTimers();
-});
-
 test('moves on from a wait that ends between a text’s arrival and its drawing: the text drawn before it shows, and the arrival’s after a wait of its own', async () => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  stopClock();
   let arrive!: (text: string) => void;
   function Line() {
     const [text, setText] = useState('List the files');

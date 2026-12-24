@@ -1,19 +1,16 @@
 /** The Table presentation as it is drawn (rows-table.tsx; F163.3), its columns table.test.ts's: a row's name, and its time under it where the By's values have one. */
 
 import { createRef } from 'react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { expect, test } from 'vitest';
 import { RowsTable } from '@/components/dashboard/rows-table';
 import { boxOf, textsOf } from '@/testing/boxes';
+import { stopClock } from '@/testing/clock';
 import { Dash } from '@/testing/dash';
 import { answered, answerOf, headsOf, row } from '@/testing/dashboard';
 import { mount } from '@/testing/mount';
 
-afterEach(() => {
-  vi.useRealTimers();
-});
-
 test('by a timed part reads each row’s name and its time under it', async () => {
-  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-26T12:00:00Z') });
+  stopClock('2026-11-26T12:00:00Z');
   const rows = answerOf(
     [answered('cost.sum', 'Cost')],
     [

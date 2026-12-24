@@ -10,14 +10,14 @@
  * step lines', and a line is as high with code in its words as without.
  */
 
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { userEvent, type Locator } from 'vitest/browser';
 import { ReplySteps } from '@/components/chat/reply-steps';
 import { WorkingCue } from '@/components/chat/working-cue';
 import type { ClaudeLine } from '@/lib/chat/claude-lines';
 import { boxOf, textsOf } from '@/testing/boxes';
 import { answered, called, said, turnOf } from '@/testing/chat';
-import { advance } from '@/testing/clock';
+import { advance, stopClock } from '@/testing/clock';
 import { computedColour } from '@/testing/colours';
 import { iconOf } from '@/testing/lines';
 import { mount } from '@/testing/mount';
@@ -158,25 +158,18 @@ test('a run’s line has a rounded box round it under the mouse, the line and wh
 });
 
 describe('While its calls come', () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  // Read at once: a check that waits moves the fake clock on each time it asks again.
   const reads = (part: Locator) => part.element().textContent;
 
   /** A run opened over its calls, the clock standing still; `next` draws the reply with more lines. */
   async function openRun(first: ClaudeLine[]) {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    stopClock();
     const lines = [...first];
     const screen = await mount(steps(lines));
     const run = screen.getByTestId('chat.run');
     const head = run.getByRole('button').first();
-    // Its own click: the pointer's would move the fake clock on.
-    (head.element() as HTMLElement).click();
-    await advance(0);
+    await head.click();
     const tools = run.getByTestId('chat.tool');
-    expect(tools.elements()).toHaveLength(2);
+    await expect.element(tools).toHaveLength(2);
     return {
       screen,
       run,

@@ -5,12 +5,12 @@
  * holds a reload on a new version.
  */
 
-import { afterEach, expect, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { QuestionAnswer } from '@/components/timeline/question';
 import type { Answer, Saving } from '@/hooks/use-answer';
 import type { Block } from '@/hooks/use-timeline';
 import { boxOf } from '@/testing/boxes';
-import { advance } from '@/testing/clock';
+import { advance, stopClock } from '@/testing/clock';
 import { mount } from '@/testing/mount';
 import { Panel } from '@/testing/panel';
 import { block, PILOT } from '@/testing/timeline';
@@ -45,10 +45,6 @@ async function question(field: string, asked: Block = LAKE, { closable = false }
   };
 }
 
-afterEach(() => {
-  vi.useRealTimers();
-});
-
 test('reads “Default: …” from its default, which Send gives while the field is empty', async () => {
   const { field, send, onAnswer } = await question('default/Q1', { ...LAKE, default: 'Lake Garda' });
   await expect.element(field).toHaveAttribute('placeholder', 'Default: Lake Garda');
@@ -59,7 +55,7 @@ test('reads “Default: …” from its default, which Send gives while the fiel
 });
 
 test('boxes the answer in its field’s place while it saves, beside its Send, disabled, whose icon, Lucide’s send, is the spinner once it has waited', async () => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  stopClock();
   const { field, send, said, onAnswer, save } = await question('saving/Q1');
   await field.fill('The north shore');
   await expect.element(send.css('.lucide-send')).toBeVisible();
@@ -67,7 +63,6 @@ test('boxes the answer in its field’s place while it saves, beside its Send, d
   expect(onAnswer.mock.calls).toEqual([['The north shore', { note: '', onSaved: expect.any(Function) }]]);
 
   await save('The north shore');
-  // Read at once up to the spinner: a look of expect.element() that fails moves the fake clock.
   await advance(332);
   expect(send.css('.lucide-send').query()).not.toBeNull();
   expect(send.css('.lucide-loader-circle').query()).toBeNull();

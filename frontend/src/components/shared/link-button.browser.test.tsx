@@ -5,11 +5,11 @@
  * and no check. Where the icon stands is tests/timeline/link-pair.spec.ts's.
  */
 
-import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
-import { commands, userEvent } from 'vitest/browser';
+import { describe, expect, onTestFinished, test } from 'vitest';
+import { commands } from 'vitest/browser';
 import { LinkButton } from '@/components/shared/link-button';
 import { copies } from '@/testing/clipboard';
-import { advance } from '@/testing/clock';
+import { advance, stopClock } from '@/testing/clock';
 import { computedColour, coloursOf } from '@/testing/colours';
 import { mount, newToasts } from '@/testing/mount';
 
@@ -22,10 +22,6 @@ async function drawn(name = 'Which tent?') {
 }
 
 describe('A press on the link icon', () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   for (const [name, words] of [
     ['Which tent?', 'Which tent?'],
     ['Pegs & <rope>', 'Pegs &amp; &lt;rope&gt;'],
@@ -43,18 +39,12 @@ describe('A press on the link icon', () => {
   }
 
   test('its icon is the check in the success green for 1.5 s, then the link again', async () => {
-    const copied = copies();
     const { button } = await drawn();
-    // The browser copies for a page that has the focus, which the first press gives it. No look below
-    // waits: one that looks again would move the clock.
-    await userEvent.click(document.body);
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    stopClock();
     const element = button.element() as HTMLElement;
     const shown = () => [element.dataset.copyState, element.querySelector('svg')!.classList.contains('lucide-check')];
-    element.click();
-    await copied.text();
-    await advance(0);
-    expect(shown()).toEqual(['success', true]);
+    await button.click();
+    await expect.poll(shown).toEqual(['success', true]);
     expect(coloursOf(element.querySelector('.lucide-check')!).text).toEqual(computedColour('hsl(var(--success))'));
     await advance(1_499);
     expect(shown()).toEqual(['success', true]);

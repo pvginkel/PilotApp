@@ -8,6 +8,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Measure } from '@/lib/dashboard/clip';
 import { layOut, type Layout, type Rows } from '@/lib/dashboard/rows-layout';
+import { stopClock } from '@/testing/clock';
 import { answered, answerOf, row } from '@/testing/dashboard';
 
 /** Every character 6 pixels wide. */
@@ -20,12 +21,11 @@ const figures = (layout: Layout) => layout.rows.map(({ cells }) => cells.map(({ 
 const COST = answered('cost.sum', 'Cost');
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-26T12:00:00Z') });
+  stopClock('2026-11-26T12:00:00Z');
 });
 
 afterEach(() => {
   vi.unstubAllEnvs();
-  vi.useRealTimers();
 });
 
 describe('The peers’ median', () => {

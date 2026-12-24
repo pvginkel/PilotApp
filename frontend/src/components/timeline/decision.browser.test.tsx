@@ -6,14 +6,14 @@
  * over a phone's keyboard.
  */
 
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { DecisionOptions } from '@/components/timeline/decision';
 import type { Answer } from '@/hooks/use-answer';
 import { useChoice } from '@/hooks/use-choice';
 import type { Block } from '@/hooks/use-timeline';
 import { boxOf } from '@/testing/boxes';
-import { advance } from '@/testing/clock';
+import { advance, stopClock } from '@/testing/clock';
 import { mount } from '@/testing/mount';
 import { Panel } from '@/testing/panel';
 import { block, option, PILOT } from '@/testing/timeline';
@@ -103,12 +103,8 @@ describe('An option’s line sits under its label, Recommended at the label’s 
 });
 
 describe('In a document of more than one ask', () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   test('the row pressed has the spinner at its end while it saves, chosen, the others faded', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    stopClock();
     const { dome, tunnel, onAnswer, draw } = await decision('row/D1', TENTS);
     await tunnel.click();
     expect(onAnswer.mock.calls).toEqual([['Tunnel']]);
@@ -117,7 +113,6 @@ describe('In a document of more than one ask', () => {
     await advance(332);
     expect(tunnel.css(SPINNER).query()).toBeNull();
     await advance(1);
-    // Read at once: a look of expect.element() that fails moves the fake clock.
     expect(tunnel.css(SPINNER).query()).not.toBeNull();
     expect(tunnel.element().lastElementChild).toBe(tunnel.css(SPINNER).element());
     await expect.element(tunnel.css(SPINNER)).toBeVisible();

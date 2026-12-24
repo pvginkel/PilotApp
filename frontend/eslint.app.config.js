@@ -49,6 +49,11 @@ export default [
           message: `No vi.mock(), vi.doMock() or vi.stubGlobal(). ${NO_BACKEND}`,
         },
         {
+          // Vitest runs a clock of its own on while a locator acts and a polled assertion looks again.
+          selector: "CallExpression[callee.object.name='vi'][callee.property.name=/^(useFakeTimers|useRealTimers|setSystemTime|advanceTimers)/]",
+          message: 'A test stops its clock with stopClock() of src/testing/clock.ts, which nothing moves but the test.',
+        },
+        {
           // vi.spyOn(window, 'fetch') and Object.defineProperty(window, 'fetch', …) alike.
           selector: 'CallExpression > Literal[value=/^(fetch|EventSource)$/]',
           message: NO_BACKEND,

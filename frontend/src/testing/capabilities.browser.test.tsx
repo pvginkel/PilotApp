@@ -1,6 +1,6 @@
 /** What a browser test can lean on, shown on the app's own pieces: the pointer, the keyboard's focus, the clock, the clipboard, a write on its way, the window, cut text and motion; and what fails one. */
 
-import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
+import { describe, expect, onTestFinished, test } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import { BusyIcon } from '@/components/shared/busy-icon';
 import { CopyButton } from '@/components/shared/copy-button';
@@ -10,7 +10,7 @@ import { usePhone } from '@/hooks/use-phone';
 import { usePress } from '@/hooks/use-press';
 import { linker } from '@/lib/links';
 import { copies } from '@/testing/clipboard';
-import { advance } from '@/testing/clock';
+import { advance, stopClock } from '@/testing/clock';
 import { held } from '@/testing/held';
 import { mount, newToasts } from '@/testing/mount';
 import { item } from '@/testing/timeline';
@@ -54,19 +54,18 @@ test('the keyboard’s focus shows as focus-visible, a press of the mouse’s no
   expect(button.element().matches(':focus-visible')).toBe(false);
 });
 
-describe('The clock', () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  test('stands still until the test moves it: a press’s spinner shows at 333 ms, not before', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-    const screen = await mount(<BusyIcon busy>idle</BusyIcon>);
-    await advance(332);
-    expect(screen.css('.spinner').query()).toBeNull();
-    await advance(1);
-    expect(screen.css('.spinner').query()).not.toBeNull();
-  });
+test('the clock stands still until the test moves it, whatever waits meanwhile: a press’s spinner shows at 333 ms, not before', async () => {
+  stopClock('2026-10-20T09:00:00Z');
+  const screen = await mount(<BusyIcon busy>idle</BusyIcon>);
+  const spinner = screen.css('.spinner');
+  await advance(332);
+  // An act that waits for the browser, and an assertion that looks again until it gives up.
+  await screen.getByText('idle').hover();
+  await expect(expect.element(spinner, { timeout: 300 }).toBeInTheDocument()).rejects.toThrow();
+  expect(new Date().toISOString()).toBe('2026-10-20T09:00:00.332Z');
+  expect(spinner.query()).toBeNull();
+  await advance(1);
+  expect(spinner.query()).not.toBeNull();
 });
 
 test('a copy goes to the clipboard, and its toast says so', async () => {

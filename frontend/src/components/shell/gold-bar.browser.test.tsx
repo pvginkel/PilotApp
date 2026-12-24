@@ -7,12 +7,12 @@
  * gold-bar.spec.ts's, usage-halts.spec.ts's and quota-overrule.spec.ts's.
  */
 
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { GoldBadges, GoldBar } from '@/components/shell/gold-bar';
 import type { Condition } from '@/hooks/use-conditions';
 import { textsOf } from '@/testing/boxes';
-import { advance } from '@/testing/clock';
+import { advance, setDate, stopClock } from '@/testing/clock';
 import { mount } from '@/testing/mount';
 
 const MINUTE = 60_000;
@@ -61,10 +61,7 @@ const HALTED =
 describe('The gold bar', () => {
   beforeEach(() => {
     // The afternoon of the day the conditions began.
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now: new Date('2026-10-20T14:00:00Z') });
-  });
-  afterEach(() => {
-    vi.useRealTimers();
+    stopClock('2026-10-20T14:00:00Z');
   });
 
   for (const { what, given, badge, title } of [
@@ -108,7 +105,7 @@ describe('The gold bar', () => {
     const dated = { text: 'Controller unreachable since 20 Oct, 12:00', title: line('20 Oct, 12:00') };
 
     test('on the badge and in its title, on a page left open past its midnight', async () => {
-      vi.setSystemTime(new Date('2026-10-20T21:58:00Z'));
+      setDate('2026-10-20T21:58:00Z');
       const badge = (await badges(OUTAGE)).element();
       await advance(MINUTE);
       expect(own(badge)).toEqual({ text: 'Controller unreachable since 12:00', title: line('12:00') });
@@ -117,12 +114,12 @@ describe('The gold bar', () => {
     });
 
     test('on the badge and in its title, on a page opened on a later day', async () => {
-      vi.setSystemTime(new Date('2026-10-22T06:00:00Z'));
+      setDate('2026-10-22T06:00:00Z');
       expect(own((await badges(OUTAGE)).element())).toEqual(dated);
     });
 
     test('in a phone’s flyout', async () => {
-      vi.setSystemTime(new Date('2026-10-22T06:00:00Z'));
+      setDate('2026-10-22T06:00:00Z');
       const { line: strip, text } = await lines(OUTAGE);
       await strip('Controller unreachable').click();
       await expect.element(text).toHaveTextContent(line('20 Oct, 12:00'));

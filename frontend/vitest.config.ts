@@ -71,6 +71,7 @@ export default defineConfig({
             'react-dom/client',
             'vitest-browser-react',
             'vitest-browser-react/pure',
+            '@sinonjs/fake-timers',
           ],
         },
         test: {

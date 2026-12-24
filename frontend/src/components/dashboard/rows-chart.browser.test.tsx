@@ -6,11 +6,12 @@
  * tooltip, the headings in sight while the rows scroll, an empty scope, and past 40 rows Show all.
  */
 
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { RowsChart } from '@/components/dashboard/rows-chart';
 import type { Rows } from '@/lib/dashboard/rows-layout';
 import { boxOf, textsOf } from '@/testing/boxes';
+import { stopClock } from '@/testing/clock';
 import { Dash } from '@/testing/dash';
 import { answered, answerOf, headsOf, row } from '@/testing/dashboard';
 import { mount } from '@/testing/mount';
@@ -31,11 +32,7 @@ const draw = (rows: Rows, onDrill?: (index: number) => void) =>
 
 describe('A view’s rows', () => {
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-26T12:00:00Z') });
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
+    stopClock('2026-11-26T12:00:00Z');
   });
 
   test('draw each row’s time under its name, and each measure’s median under the rows, its hover saying what the peers are', async () => {

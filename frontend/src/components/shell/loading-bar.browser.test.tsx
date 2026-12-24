@@ -6,10 +6,10 @@
  */
 
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { LoadingBar } from '@/components/shell/loading-bar';
 import { boxOf } from '@/testing/boxes';
-import { advance } from '@/testing/clock';
+import { advance, stopClock } from '@/testing/clock';
 import { held } from '@/testing/held';
 import { mount } from '@/testing/mount';
 
@@ -71,10 +71,7 @@ async function atTheLake() {
 
 describe('The loading bar', () => {
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-  });
-  afterEach(() => {
-    vi.useRealTimers();
+    stopClock();
   });
 
   test('shows once a wait has lasted 200 ms, under the top bar, across the page, over the screen left, until the next one comes', async () => {
