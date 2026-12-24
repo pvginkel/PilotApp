@@ -82,6 +82,8 @@ test.describe('A view', () => {
     const { recipeBox, chip } = await tally(people, projects, collection);
     await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`)}`);
     await expect(dashboard.rows).toHaveCount(TALLY.calls);
+    // A Call drills into nothing, so its row is no button.
+    await expect(dashboard.rows.first()).not.toHaveAttribute('role', 'button');
     await dashboard.main.evaluate((main) => (main.scrollTop = 150));
     const left = await dashboard.scrollTop();
     expect(left).toBeGreaterThan(100);
