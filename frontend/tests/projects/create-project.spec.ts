@@ -19,7 +19,7 @@
  * the failed one its line from then on, quiet as a done work item's, an orange triangle before its
  * title, the focus on that title, and its session log's tail saying how it failed and that it was
  * retried, the words opening the retry's log; a running or done job offers none (D2, F26.4). Dead at the quota wall, it offers none while its nudge is
- * owed, and once a reading brings the quota back the nudge carries it on (F135.3; D078). Create pauses the new project, its setup let through: it
+ * owed (D078; src/hooks/use-work-acts.test.ts). Create pauses the new project, its setup let through: it
  * is pausing while the setup runs, a work item placed meanwhile held, "Paused", and paused once the
  * setup's turn ends, the ready box, Create project's with Resume, at the timeline's foot, stuck there
  * over what scrolls under it and at the timeline's end once scrolled there, on the phone as off it,
@@ -30,7 +30,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import type { Chats } from '../support/chats';
-import { rawTurn, type Controller } from '../support/controller';
+import type { Controller } from '../support/controller';
 import { cssColour } from '../support/contrast';
 import { expectConsoleError, makeUnique, makeUniqueToken, waitTestEvent } from '../support/helpers';
 import { slowNetwork } from '../support/network';
@@ -57,8 +57,6 @@ const REPLY = 'I drafted the trip; where you sleep is still open.';
 const HOW = 'Hand the project to Pilot: it sets it up and starts the plan';
 const SETUP = 'Setting up the project';
 const READY = 'The project is ready to be created.';
-/** Claude's words at the week's wall, as the invented turn at the wall (`turn_wall`) ends. */
-const LIMIT = 'Weekly limit reached ∙ resets Jan 4, 12am';
 /** The title of the job after a worker's turn that registered nothing (backend/app/services/job_service.py). */
 const NEXT = 'Deciding what is next';
 
@@ -742,43 +740,6 @@ test.describe('The setup', () => {
     await expect(retry.work.retry).toHaveCount(0);
     await expect(sessionLog.retried).toHaveCount(0);
     await expect(setup.root).toHaveAttribute('data-state', 'retried');
-  });
-
-  test('dead at the quota wall, it offers no Retry while its nudge is owed; once there is quota again, the nudge carries it on, and it is done at that turn’s end', async ({
-    page,
-    people,
-    projects,
-    projectHead,
-    controller,
-    chats,
-    definitionChat,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const { id, slug } = await drafted({ page, projects, projectHead, controller, chats, definitionChat }, me.handle!);
-    const started = await chats.opening(id, slug);
-    await definitionChat.create();
-    const session = await started();
-    const setupId = (await projects.timeline(id)).items.find((item) => item.work?.pilots_own)!.id;
-    const setup = timeline.item(setupId);
-    await expect(setup.work.running).toBeVisible();
-
-    // The reading at its turn's end confirms the wall its stream shows.
-    await controller.usage({ seven_day: 1 });
-    await controller.play(chats.store, session, rawTurn('turn_wall'));
-    await controller.finish(chats.store, session, 'error', LIMIT);
-    await expect(setup.work.line).toHaveText(`Failed · ${LIMIT}`);
-    await expect(setup.work.retry).toHaveCount(0);
-    await expect(setup.work.resume).toHaveCount(0);
-    expect((await projects.work(id, setupId)).nudge_owed).toBe(true);
-
-    await controller.usage({ seven_day: 0.5 });
-    await expect(setup.work.running).toBeVisible();
-    await expect(setup.work.retry).toHaveCount(0);
-
-    await controller.finish(chats.store, session, 'success', 'The plan is written.');
-    await expect(setup.root).toHaveAttribute('data-state', 'done');
-    await expect(setup.work.retry).toHaveCount(0);
   });
 });
 

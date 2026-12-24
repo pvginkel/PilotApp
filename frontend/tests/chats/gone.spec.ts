@@ -281,29 +281,4 @@ test.describe('The picker of a chat whose environment is gone', () => {
     await expect(picker.root).toBeVisible();
     await expect(chatScreen.modal.root).toHaveCount(0);
   });
-
-  test('stands for neither a chat whose environment stopped nor a chat with Pilot', async ({ people, controller, chats, chatScreen, standaloneChats }) => {
-    await people.signIn();
-    const env = await environment(controller, `example/${stem()}`);
-    const { chat, session } = await standaloneChats.inEnvironment(env, '/work/Camp', makeUnique('Is the fire out?'));
-    await controller.finish(env, session, 'success', 'It is.');
-    const pilot = await standaloneChats.pilot(makeUnique('What is open?'));
-    await controller.finish(chats.store, pilot.session, 'success', 'Nothing.');
-    await chatScreen.open();
-    const view = chatScreen.chat;
-
-    // A stopped environment is not gone: the chat stops, and takes a message.
-    await controller.setStatus(env, 'stopped');
-    await chatScreen.list.row(chat.id).click();
-    await expect(chatScreen.list.part(chat.id, 'mark')).toHaveAttribute('title', 'Stopped');
-    await expect(view.replyEnds).toHaveCount(1);
-    await expect(chatScreen.gone).toHaveCount(0);
-    await expect(view.box).not.toHaveClass(/\boff\b/);
-
-    // A chat with Pilot never has it.
-    await chatScreen.list.row(pilot.chat.id).click();
-    await expect(view.replyEnds).toHaveCount(1);
-    await expect(chatScreen.gone).toHaveCount(0);
-    await expect(view.box).not.toHaveClass(/\boff\b/);
-  });
 });

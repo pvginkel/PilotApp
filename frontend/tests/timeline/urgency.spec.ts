@@ -2,12 +2,12 @@
  * Urgent items (F10.1, F10.2): tinted where they were placed, the first open one that is not
  * Pilot's with a banner pinned to the top, "+<n>" on it for the others, whose Show scrolls to that
  * item and flashes it; and the "N open above" chip (F11), counting the items that can be acted on
- * scrolled out above and scrolling to the nearest.
+ * (src/hooks/use-timeline.test.ts) scrolled out above and scrolling to the nearest.
  */
 
 import type { Locator } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
-import { makeUnique, makeUniqueToken } from '../support/helpers';
+import { makeUnique } from '../support/helpers';
 import { ITEM_MARGIN } from '../support/landing';
 import type { Projects } from '../support/projects';
 import { PHONE_ZOOM } from '../support/screen';
@@ -259,93 +259,6 @@ test.describe('“N open above”', () => {
     await expect(timeline.openAbove).toHaveText('1 open above');
     await timeline.openAbove.click();
     await expect(timeline.item(first).root).toBeInViewport();
-    await expect(timeline.openAbove).toHaveCount(0);
-  });
-
-  test('counts a notice that is not urgent, another member’s item and stopped work; never work that runs, nor a wait', async ({
-    people,
-    projects,
-    timeline,
-    waits,
-  }) => {
-    const ben = makeUnique('ben', 8);
-    await people.other(ben, 'Ben Example');
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Acted'), members: [me.handle!, ben] });
-    const notice = await projects.place(id, { kind: 'notice', title: 'The bikes are in', text: 'The bikes are in the shed.\n' });
-    await answered(projects, id, 6);
-    const hers = await projects.place(id, { kind: 'question', title: 'Which bike?', text: `---\nfor: ${ben}\n---\n\n${QUESTION}` });
-    await answered(projects, id, 6);
-    const stopped = await projects.startWork(id, { title: 'Surveying the shed', brief: 'Survey the shed.', cwd: '/work/Example' });
-    await expect.poll(async () => (await projects.work(id, stopped)).state).toBe('running');
-    expect((await projects.stop(stopped)).state).toBe('stopped');
-    const going = await projects.startWork(id, { title: 'Surveying the camp', brief: 'Survey the camp.', cwd: '/work/Example' });
-    await expect.poll(async () => (await projects.work(id, going)).state).toBe('running');
-    const key = `W${makeUniqueToken(6).toUpperCase()}`;
-    const wait = await waits.add(id, { kind: 'card_wait', title: 'The shed’s card', cards: [`${key}-1`], states: ['Done'] });
-    await answered(projects, id, 14);
-    await timeline.open(id);
-    await expect.poll(() => timeline.fromEnd()).toBeLessThan(2);
-
-    for (const open of [notice, hers, stopped, going, wait]) {
-      await expect(timeline.item(open).root).toHaveAttribute('data-state', 'open');
-      await expect(timeline.item(open).root).not.toBeInViewport();
-    }
-    await expect(timeline.openAbove).toHaveText('3 open above');
-    await timeline.openAbove.click();
-    await expect(timeline.item(stopped).root).toBeInViewport();
-    await expect(timeline.openAbove).toHaveText('2 open above');
-    await timeline.openAbove.click();
-    await expect(timeline.item(hers).root).toBeInViewport();
-    await expect(timeline.openAbove).toHaveText('1 open above');
-    await timeline.openAbove.click();
-    await expect(timeline.item(notice).root).toBeInViewport();
-    await expect(timeline.openAbove).toHaveCount(0);
-  });
-
-  test('counts a failed job’s Retry above, on a done line, as the badge does', async ({ people, projects, timeline, chats, controller }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Retried line'), members: [me.handle!] });
-    // A done line, Pilot's job after its answer failed.
-    const asked = await projects.place(id, { kind: 'question', title: 'Which lake?', text: QUESTION, by_pilot: true });
-    const started = await chats.opening(id);
-    await projects.answer(asked, 'Q1', 'Lake Como');
-    await controller.finish(chats.store, await started(), 'error', 'The model is overloaded.');
-    await answered(projects, id, 14);
-    await timeline.open(id);
-    await expect.poll(() => timeline.fromEnd()).toBeLessThan(2);
-
-    await expect(timeline.item(asked).root).toHaveAttribute('data-state', 'done');
-    await expect(timeline.item(asked).job.retry).toHaveCount(1);
-    await expect(timeline.item(asked).root).toHaveAttribute('data-actionable', 'true');
-    await expect(timeline.item(asked).root).not.toBeInViewport();
-    await expect(timeline.openAbove).toHaveText('1 open above');
-    await timeline.openAbove.click();
-    await expect(timeline.item(asked).root).toBeInViewport();
-    await expect(timeline.openAbove).toHaveCount(0);
-  });
-
-  test('counts a failed job’s Retry above, on a wait, as the badge does', async ({ people, projects, timeline, waits, chats, controller }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Retried wait'), members: [me.handle!] });
-    // A wait, the run its firing took failed.
-    const key = `W${makeUniqueToken(6).toUpperCase()}`;
-    const wait = await waits.add(id, { kind: 'card_wait', title: 'The lake’s card', cards: [`${key}-1`], states: ['Done'] });
-    expect(await waits.transition({ card: `${key}-1`, from: 'In Progress', to: 'Done', by: 'pieter' })).toBe(1);
-    const opened = await chats.opening(id);
-    await waits.run(wait);
-    await controller.finish(chats.store, await opened(), 'error', 'The model is overloaded.');
-    await answered(projects, id, 14);
-    await timeline.open(id);
-    await expect.poll(() => timeline.fromEnd()).toBeLessThan(2);
-
-    await expect(timeline.item(wait).root).toHaveAttribute('data-state', 'open');
-    await expect(timeline.item(wait).job.retry).toHaveCount(1);
-    await expect(timeline.item(wait).root).toHaveAttribute('data-actionable', 'true');
-    await expect(timeline.item(wait).root).not.toBeInViewport();
-    await expect(timeline.openAbove).toHaveText('1 open above');
-    await timeline.openAbove.click();
-    await expect(timeline.item(wait).root).toBeInViewport();
     await expect(timeline.openAbove).toHaveCount(0);
   });
 
