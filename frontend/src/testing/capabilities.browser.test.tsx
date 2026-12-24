@@ -109,7 +109,8 @@ test('a long title is cut, the whole of it its tooltip', async () => {
   const screen = await mount(<article className="item open"><div className="item-title" title={title}>{title}</div></article>);
   const cut = screen.getByTitle(title).element();
   expect(cut.scrollWidth).toBeGreaterThan(cut.clientWidth);
-  expect(getComputedStyle(cut).textOverflow).toBe('ellipsis');
+  const { overflow, textOverflow } = getComputedStyle(cut);
+  expect({ overflow, textOverflow }).toEqual({ overflow: 'hidden', textOverflow: 'ellipsis' });
 });
 
 test('a fade is instant where motion is reduced, and runs where it is not', async () => {
