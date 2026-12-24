@@ -372,7 +372,10 @@ def test_an_old_pod_that_stays_terminating_outlives_the_check(
     before: list[Step],
     failed: int,
 ) -> None:
-    stage.play(*before, Step(SERVING), Step(LEAVING, DOWN))
+    # Listed leaving while the site is still up, as in GAP: a read in flight when
+    # the site goes down then began after the last listing that had the pod
+    # standing, where the gap opens.
+    stage.play(*before, Step(SERVING), Step(LEAVING), Step(LEAVING, DOWN))
 
     assert check() == 2 + failed
 
