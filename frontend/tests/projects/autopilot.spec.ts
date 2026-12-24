@@ -110,6 +110,7 @@ test.describe('Auto pilot turning on', () => {
     projects,
     projectHead,
     timeline,
+    shell,
   }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('No'), members: [me.handle!] });
@@ -140,6 +141,12 @@ test.describe('Auto pilot turning on', () => {
 
     await turnOff();
     await projectHead.autopilot.click();
+    await expect(dialog.root).toBeVisible();
+    // The keys list opens over the dialog, and Esc closes it alone first.
+    await page.keyboard.press('?');
+    await expect(shell.keys).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(shell.keys).toHaveCount(0);
     await expect(dialog.root).toBeVisible();
     await page.keyboard.press('Escape');
     await leaves();

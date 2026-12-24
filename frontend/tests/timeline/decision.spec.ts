@@ -294,6 +294,7 @@ test.describe('Other’s console', () => {
     people,
     projects,
     timeline,
+    usage,
   }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Kept'), members: [me.handle!] });
@@ -316,6 +317,19 @@ test.describe('Other’s console', () => {
     await block.field.press('Escape');
     await expect(block.console).toHaveCount(0);
     expect(await kept()).toMatchObject({ [`${decision}/D1/other`]: 'Not yet' });
+
+    // Esc elsewhere closes it after everything else, the usage ring's popover too, though that opened
+    // first: by the keyboard, since a press on Other would close the popover, being outside it.
+    await usage.ring.click();
+    await expect(usage.popover).toBeVisible();
+    await block.other.press('Enter');
+    await expect(block.console).toBeVisible();
+    await block.field.blur();
+    await page.keyboard.press('Escape');
+    await expect(usage.popover).toHaveCount(0);
+    await expect(block.console).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(block.console).toHaveCount(0);
 
     await timeline.open(id);
     await block.other.click();

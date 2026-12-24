@@ -62,6 +62,7 @@ test.describe('The usage halts', () => {
     timeline,
     sessionLog,
     shell,
+    usage,
     page,
   }) => {
     const project = await setUp({ people, projects });
@@ -75,7 +76,15 @@ test.describe('The usage halts', () => {
     await expect(item.environment).toHaveCount(0);
     await item.sessionLog.click();
     await expect(sessionLog.cue).toHaveText('Halted at the week’s limit');
+    // The ring's popover is Esc's after the session log's, though opened last: by the keyboard, since
+    // a press on the ring would close the session log, being outside it.
+    await usage.ring.press('Enter');
+    await expect(usage.popover).toBeVisible();
     await page.keyboard.press('Escape');
+    await expect(sessionLog.overlay).toHaveCount(0);
+    await expect(usage.popover).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(usage.popover).toHaveCount(0);
 
     await expect(shell.goldBadge('week_halt')).toHaveText(WEEK_BADGE);
     await expect(shell.goldBadge('five_hour_halt')).toHaveCount(0);
