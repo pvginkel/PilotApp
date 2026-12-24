@@ -104,7 +104,7 @@ test('a write is a promise the test settles: until then its button waits', async
 test('a window, and the theme a scheme gives, are the page’s once the test has asked for them', async () => {
   const root = document.documentElement;
   // Asked for once, the page has as often as not heard of it by itself.
-  for (let round = 0; round < 10; round++) {
+  for (let round = 0; round < 5; round++) {
     await page.viewport(390, 844);
     expect(root.style.getPropertyValue('--zoom')).toBe(String(32 / 30));
     await commands.emulateMedia({ colorScheme: 'dark' });

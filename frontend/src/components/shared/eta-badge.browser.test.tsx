@@ -124,9 +124,8 @@ async function opensAndCloses({ screen, head, item }: Awaited<ReturnType<typeof 
 }
 
 describe('At rest', () => {
-  test('its figures open on hover and on a press: in the head the work item’s title, then So far, Normal and Slow of the running step and the run, and the step’s longest, naming no kind', async () => {
-    const both = await drawn({ of: estimate() });
-    const { head, item } = both;
+  test('its figures are, in the head after the work item’s title, So far, Normal and Slow of the running step and the run, in minutes under an hour and hours and minutes from one, and the step’s longest, naming no kind', async () => {
+    const { head, item } = await drawn({ of: estimate() });
     for (const { badge, pop, says, table, steps, run, red } of [head, item]) {
       await expect.element(badge).toHaveTextContent('20 min');
       await expect.element(badge).toHaveRole('button');
@@ -154,9 +153,10 @@ describe('At rest', () => {
     expect(pop!.top).toBeGreaterThanOrEqual(badge!.bottom);
     expect(pop!.left).toBeCloseTo(badge!.left, 0);
     expect(title!.width).toBeLessThanOrEqual(table!.width + 0.5);
-    await userEvent.unhover(head.badge);
+  });
 
-    await opensAndCloses(both);
+  test('its figures open on hover and on a press, the keyboard’s too, and close on Esc and on a press elsewhere, in both places', async () => {
+    await opensAndCloses(await drawn({ of: estimate() }));
   });
 
   test('two steps running have a row each by its label and a line each, in the list’s order, in both places', async () => {
