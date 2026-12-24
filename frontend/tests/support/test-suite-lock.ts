@@ -2,9 +2,11 @@
  * The test suite lock: one Playwright run at a time across the project's KubeCoder environments.
  * Every environment runs on one 8-core node, and two suites at four workers each saturate it:
  * their tests fail on timeouts and every session on the node lags (P-221). A run on one worker,
- * `--workers 1` as a targeted run is, takes none, as a backend run on one process takes none: one
- * worker is no such load, and the wait for a full run was most of a one-spec run's time (P-538). A
- * run that finds the lock held runs nothing and stops at once, unless it asked to wait.
+ * `--workers 1` as a targeted run is, takes none, as a backend run on one process takes none: for a
+ * few minutes one worker is no such load, and the wait for a full run was most of a one-spec run's
+ * time (P-538). A run expected to take more than about 5 minutes is a load on one worker too, so it
+ * is given the suite's four and takes the lock (D384). A run that finds the lock held runs nothing
+ * and stops at once, unless it asked to wait.
  *
  * The lock is a flock on a file in the spec repo, whose checkout every environment of the project
  * mounts from one directory on that node: one kernel, so the flock reaches across their pods.
@@ -26,9 +28,10 @@ const SPEC_REPO = '/work/PilotAppSpecs';
 // The spec repo's git ignores /.locks/.
 const LOCK_FILE = join(SPEC_REPO, '.locks', 'test-suite.lock');
 
-// Set to `1`, it asks a run to wait for the lock, in both suites. The full gates set it: the `test`
-// verbs of .kubecoder/project.yaml and the direct full runs of docs/suites.md. `cexec`
-// hands its caller's variables on, so it stands before the `cexec` of a command.
+// Set to `1`, it asks a run to wait for the lock, in both suites. Every gate sets it, one that runs a
+// selection of the suite as much as one that runs it whole: the `test` verbs of
+// .kubecoder/project.yaml, and the direct runs of docs/suites.md. `cexec` hands its caller's
+// variables on, so it stands before the `cexec` of a command.
 export const WAIT_VARIABLE = 'TEST_SUITE_LOCK_WAIT';
 
 // How long a run has waited when it first says so.

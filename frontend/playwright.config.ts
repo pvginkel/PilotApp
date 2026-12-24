@@ -32,8 +32,8 @@ export default defineConfig({
   retries: flakes.retries,
   failOnFlakyTests: flakes.failOnFlakyTests,
   // A plain run, a targeted one, is on one worker and takes no test suite lock
-  // (tests/support/test-suite-lock.ts). A whole run gives its own count: the test verb's
-  // --workers=4, and CI's PLAYWRIGHT_WORKERS, which run-suite passes on.
+  // (tests/support/test-suite-lock.ts). A whole run and a gate's selection give their own count:
+  // the test verb's --workers=4, and CI's PLAYWRIGHT_WORKERS, which run-suite passes on.
   workers: 1,
   repeatEach: listed.repeatEach,
   // Exclude @slow tests by default unless INCLUDE_SLOW_TESTS=true
