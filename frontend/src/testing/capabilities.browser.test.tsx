@@ -9,6 +9,7 @@ import { ItemHead } from '@/components/timeline/item-head';
 import { usePhone } from '@/hooks/use-phone';
 import { usePress } from '@/hooks/use-press';
 import { linker } from '@/lib/links';
+import { advance } from '@/testing/clock';
 import { held } from '@/testing/held';
 import { mount, newToasts } from '@/testing/mount';
 import { item } from '@/testing/timeline';
@@ -60,10 +61,10 @@ describe('The clock', () => {
   test('stands still until the test moves it: a press’s spinner shows at 333 ms, not before', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     const screen = await mount(<BusyIcon busy>idle</BusyIcon>);
-    vi.advanceTimersByTime(332);
+    await advance(332);
     expect(screen.css('.spinner').query()).toBeNull();
-    vi.advanceTimersByTime(1);
-    await expect.element(screen.css('.spinner')).toBeInTheDocument();
+    await advance(1);
+    expect(screen.css('.spinner').query()).not.toBeNull();
   });
 });
 
