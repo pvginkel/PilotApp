@@ -67,15 +67,18 @@ test('boxes the answer in its field’s place while it saves, beside its Send, d
   expect(onAnswer.mock.calls).toEqual([['The north shore', { note: '', onSaved: expect.any(Function) }]]);
 
   await save('The north shore');
+  // Read at once up to the spinner: a look of expect.element() that fails moves the fake clock.
+  await advance(332);
+  expect(send.css('.lucide-send').query()).not.toBeNull();
+  expect(send.css('.lucide-loader-circle').query()).toBeNull();
+  await advance(1);
+  expect(send.element().firstElementChild).toBe(send.css('.lucide-loader-circle').query());
+  expect(send.css('.lucide-send').query()).toBeNull();
+  await expect.element(send.css('.lucide-loader-circle')).toBeVisible();
+  await expect.element(send).toBeDisabled();
   expect(field.query()).toBeNull();
   await expect.element(said).toHaveTextContent('The north shore');
   await expect.element(said).toHaveClass('boxed');
-  await expect.element(send).toBeDisabled();
-  await advance(332);
-  expect(send.css('.lucide-send').query()).not.toBeNull();
-  await advance(1);
-  expect(send.element().firstElementChild).toBe(send.css('.lucide-loader-circle').element());
-  expect(send.css('.lucide-send').query()).toBeNull();
 });
 
 test('keeps what was typed when drawn again, until its Send is saved', async () => {

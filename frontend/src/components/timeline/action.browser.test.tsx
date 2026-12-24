@@ -118,15 +118,17 @@ describe('While Done saves', () => {
     await expect.element(done).toBeEnabled();
 
     await draw(PLAIN, { answer: null, note: null });
-    await expect.element(said).toHaveTextContent('Done');
-    await expect.element(said).not.toHaveClass('boxed');
-    await expect.element(done).toBeDisabled();
+    // Read at once up to the spinner: a look of expect.element() that fails moves the fake clock.
     await advance(332);
     expect(done.css('.lucide-check').query()).not.toBeNull();
     expect(done.css('.lucide-loader-circle').query()).toBeNull();
     await advance(1);
-    await expect.element(done.css('.lucide-loader-circle')).toBeVisible();
+    expect(done.css('.lucide-loader-circle').query()).not.toBeNull();
     expect(done.css('.lucide-check').query()).toBeNull();
+    await expect.element(done.css('.lucide-loader-circle')).toBeVisible();
+    await expect.element(done).toBeDisabled();
+    await expect.element(said).toHaveTextContent('Done');
+    await expect.element(said).not.toHaveClass('boxed');
   });
 });
 

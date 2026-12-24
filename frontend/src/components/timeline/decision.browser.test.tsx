@@ -117,9 +117,11 @@ describe('In a document of more than one ask', () => {
     await advance(332);
     expect(tunnel.css(SPINNER).query()).toBeNull();
     await advance(1);
-    await expect.element(tunnel).toHaveClass('chosen');
-    await expect.element(tunnel.css(SPINNER)).toBeVisible();
+    // Read at once: a look of expect.element() that fails moves the fake clock.
+    expect(tunnel.css(SPINNER).query()).not.toBeNull();
     expect(tunnel.element().lastElementChild).toBe(tunnel.css(SPINNER).element());
+    await expect.element(tunnel.css(SPINNER)).toBeVisible();
+    await expect.element(tunnel).toHaveClass('chosen');
     await expect.element(dome).toHaveClass('faded');
     await expect.element(dome).toBeDisabled();
     expect(dome.css(SPINNER).query()).toBeNull();

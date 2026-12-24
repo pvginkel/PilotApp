@@ -89,13 +89,15 @@ describe('While its answer saves', () => {
     expect(onAnswer.mock.calls).toEqual([['Yes']]);
 
     await draw(PUSH, { answer: 'Yes', note: null });
-    await expect.element(yes).toBeDisabled();
+    // Read at once up to the spinner: a look of expect.element() that fails moves the fake clock.
     await advance(332);
     expect(yes.css('svg').query()).toBeNull();
     await advance(1);
-    await expect.element(yes.css(SPINNER)).toBeVisible();
+    expect(yes.css(SPINNER).query()).not.toBeNull();
     // The words are the button's text, after it.
     expect(yes.element().firstChild).toBe(yes.css(SPINNER).element());
+    await expect.element(yes.css(SPINNER)).toBeVisible();
+    await expect.element(yes).toBeDisabled();
 
     await draw({ ...PUSH, answer: 'Yes' });
     expect(yes.css(SPINNER).query()).toBeNull();
@@ -111,10 +113,14 @@ describe('While its answer saves', () => {
     expect(onAnswer.mock.calls).toEqual([['Yes', { onSaved: expect.any(Function) }]]);
 
     await draw(PUSH, { answer: 'Yes', note: null });
-    await advance(333);
-    await expect.element(send).toBeDisabled();
-    await expect.element(send.css(SPINNER)).toBeVisible();
+    await advance(332);
+    expect(send.css('.lucide-send').query()).not.toBeNull();
+    expect(send.css(SPINNER).query()).toBeNull();
+    await advance(1);
+    expect(send.css(SPINNER).query()).not.toBeNull();
     expect(send.css('.lucide-send').query()).toBeNull();
+    await expect.element(send.css(SPINNER)).toBeVisible();
+    await expect.element(send).toBeDisabled();
     await expect.element(yes).toBeDisabled();
     await expect.element(yes).toHaveAttribute('data-chosen', 'true');
     await expect.element(no).toBeDisabled();
