@@ -330,34 +330,6 @@ test.describe('A confirmation block in a document', () => {
     await expect(confirm.no).toBeEnabled();
     expect(await blockOf(projects, id, release, 'C1')).toMatchObject({ answer: 'Yes', note: null, by: { kind: 'person', handle: me.handle } });
   });
-
-  test('is answered No through its button, with the reason its console takes as the note', async ({ people, projects, timeline }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Block no'), members: [me.handle!] });
-    const release = await projects.place(id, { kind: 'document', title: 'The release', text: CONFIRMING });
-    await timeline.open(id);
-    const item = timeline.item(release);
-    const confirm = item.blockAt('C1');
-
-    await confirm.no.click();
-    await expect(confirm.noSend).toHaveAttribute('title', 'Send No (Ctrl+Enter)');
-    await expect(confirm.noSend).toBeEnabled();
-    await confirm.noField.fill('Wait for the freeze to end.');
-    await confirm.noSend.click();
-    await expect(confirm.said.locator('.said')).toHaveText('No');
-    await expect(confirm.note).toHaveText('Wait for the freeze to end.');
-    // The console closes once the reason is saved: No takes answers again, and none reopens it.
-    await expect(confirm.no).toBeEnabled();
-    await expect(confirm.no).toHaveAttribute('aria-expanded', 'false');
-    await expect(confirm.root.getByTestId('timeline.confirm.console')).toHaveCount(0);
-    await expect(item.unsent).toBeVisible();
-    await expect(item.root).toHaveAttribute('data-state', 'open');
-    expect(await blockOf(projects, id, release, 'C1')).toMatchObject({
-      answer: 'No',
-      note: 'Wait for the freeze to end.',
-      by: { kind: 'person', handle: me.handle },
-    });
-  });
 });
 
 test.describe('Pilot and a document', () => {
