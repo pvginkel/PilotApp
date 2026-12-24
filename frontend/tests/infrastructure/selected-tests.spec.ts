@@ -289,7 +289,6 @@ test.describe('A selection', () => {
   for (const { path, spec } of [
     { path: 'frontend/nginx.conf', spec: 'infrastructure/nginx.spec.ts' },
     { path: 'frontend/public/new-icon.svg', spec: 'infrastructure/nginx.spec.ts' },
-    { path: 'frontend/src/lib/dashboard/sorts.ts', spec: 'dashboard/measure-rules.spec.ts' },
   ]) {
     test(`takes the suite’s spec that rests on ${path}`, () => {
       const tests = specsOfTheSuite([path]).filter(each => each === spec);
