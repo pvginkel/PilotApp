@@ -336,16 +336,19 @@ test.describe('The Chat tab’s composer', () => {
     timeline,
     chat,
     chats,
+    shell,
     storeUpdate,
     toastHelper,
   }) => {
     const me = await people.signIn();
     const name = makeUnique('Updating');
     const project = await projects.make({ name, members: [me.handle!] });
+    await storeUpdate.make();
     const read = chat.read();
     await timeline.open(project);
     await read;
-    await storeUpdate.make();
+    // The gold bar says so while it holds (F144.4).
+    await expect(shell.goldBadge('store_update')).toHaveText(/^Pilot is updating since \d\d:\d\d$/);
     const kept = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, string>, UNSENT_KEY);
 
     // The refusal comes two seconds after the Send.
@@ -367,6 +370,7 @@ test.describe('The Chat tab’s composer', () => {
     expect((await chats.list(project)).chats).toEqual([]);
 
     await storeUpdate.lift();
+    await expect(shell.goldBadge('store_update')).toHaveCount(0);
     // The chat starts in the store the update reset: `opening()` puts back what its tree held.
     const opened = await chats.opening(project);
     await chat.send.click();
