@@ -929,7 +929,7 @@ journal or the project document that changes its text or takes it for the sessio
 document it lets go. The Playwright suite's `projects` fixture (`frontend/tests/support/projects.ts`)
 wraps them (`make`, `makeWithSession`, `makeDraft`, which answers `{id, folder}`, `place`, `save`,
 `saveProjectDocument`, `endTurn`, `doneByPilot`, `attach`, `attachToDraft`, `draft`, `register`,
-`workerAttach`, `askWriter`, `clarify`, `note`, `alert`, `writeNotable`, `list`, `seeded`, `head`, `transition`, `archiveListed`, `bringBack`, `sightings`, `loadScenario`, the item writes of
+`askWriter`, `clarify`, `note`, `alert`, `writeNotable`, `list`, `head`, `transition`, `archiveListed`, `bringBack`, `sightings`, `loadScenario`, the item writes of
 [`timeline.md`](timeline.md), and the work item's of [`work.md`](work.md)), and the page objects
 `projectList` and `projectHead` drive the screens, a spec building a project's URLs with
 `projectAddress(id)`, the folder the testing route answered (a draft created since is at its slug,

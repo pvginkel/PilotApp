@@ -875,7 +875,7 @@ address (`openAt`), and reads its items, blocks, segments, cards, settled lines,
 the urgent banner (`banners`, one or none, and `bannerMore`) and done lines, their
 title (`lineTitle`, a link), Open, Undo and Discuss, shown in a desktop spec only after
 `item.line.hover()` or the focus in the line, and *In the chat*, Pilot's job on an item
-(`item(id).job`: `root`, `pulse`, `retry`, `retryAsk`; on a phone a line's menu, `lineMenu`, `lineMenuJob` and
+(`item(id).job`: `root`, `pulse`, `retry`, `retryAsk`; on a phone a line's menu, `lineMenu` and
 `lineMenuDiscuss`), an opened settled section's head (`settledHead(blockId)`), an item's head that says Pilot asked its writer
 (`item(id).writerAsked`, pinned in `frontend/tests/work/registered.spec.ts`), a block's head that
 says so, a claimed action's line and its work item's link, and the mark of Pilot's work that left

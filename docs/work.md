@@ -735,10 +735,8 @@ steps as its session's `set_progress` does while its turn runs, and `projects.de
 entries?, {subject?, completes?})` gives its debrief as its session's `register_debrief` does, one
 invented entry where none are given (`DebriefEntry` their type), with no subject and completing
 where left out, and `projects.writeNotable(work, text)` writes Pilot's lines on it as the pass's
-`write_notable` does, with no pass; `projects.seeded(name)` answers the id of a project of the dev
-seed, whose address it then knows as a made project's; `projects.register(work, path, toolUseId?)` and
-`projects.workerAttach(work, path, {to?, toolUseId?})` make its worker's calls, each its effect
-while its turn is in flight, `projects.askWriter(document, [{block, question}])` the pass's
+`write_notable` does, with no pass; `projects.register(work, path, toolUseId?)` makes its worker's
+call, its effect while its turn is in flight, `projects.askWriter(document, [{block, question}])` the pass's
 question, and `projects.clarify(document, reply?)` its clarification run, ended with the reply, or
 with none started in the writer's environment, where `controller.finish(env, <its session>,
 'success', reply)` ends it ([`projects.md`](projects.md)). The `sessionLog` fixture's `steps` reads

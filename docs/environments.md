@@ -307,7 +307,7 @@ asks with (`env-warnings.test.ts`). The fixture `chatScreen`
 opens Chat (`open()`) and reads `picker`, `modal` and `gonePicker`, each an `EnvPickerPage`, the list's
 `newChat` and `envs`, KubeCoder's icon, and `popup`, an `EnvPopupPage`. The `controller` fixture drives the fake's environments
 ([`controller.md`](controller.md#the-fake)): `addEnvironment`, `rename`, `settleStarts`, `setFolders`,
-`addIssue`, `setMode`, `setReason`, `setupSteps`, `setPorts`, `repositories`, `recentRepositories`,
+`addIssue`, `repositories`, `recentRepositories`,
 `githubUnreachable`, `notWhitelisted`, `holdSearch`, `holdFolders`, `unreadable`, `noLimit`, and
 `restore()`, which releases what a spec left held; `status()` reads an environment's status as the
 fake has it. A worker's fleet holds what its earlier specs left, so a spec names its
