@@ -7,7 +7,7 @@
  * icon alone with its popover, the session where the call named one and "Open" or "Closed", and Stop while Pilot answers, taken at once with no question
  * first; never Discuss. Its body is the transcript as a chat's, streamed: the caller's messages on
  * the right under the environment's name, their words Markdown (F186.2), Pilot's replies with the cue, the phantom and each
- * reply's end, ending on "Conversation closed · <time>". An address that names no conversation of the project reads "The
+ * reply's end, ending on "Conversation closed · <time>", at whose end it stays as they come in. An address that names no conversation of the project reads "The
  * conversation did not load", and so does the transcript whose timeline read fails, until a later
  * read lands (F113).
  */
@@ -33,6 +33,9 @@ const blockStart = () =>
   line({ type: 'stream_event', event: { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }, parent_tool_use_id: null });
 const delta = (words: string) =>
   line({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: words } }, parent_tool_use_id: null });
+
+/** An answer longer than the popover's view. */
+const LONG = ['Clean, file by file:', '', ...Array.from({ length: 80 }, (_, index) => `${index + 1}. File ${index + 1}, no finding.`)].join('\n');
 
 test.describe('A conversation’s transcript', () => {
   // Tall enough that the popover stands at its full height.
@@ -127,15 +130,18 @@ test.describe('A conversation’s transcript', () => {
     await expect(conversation.messageTexts.last().locator('strong')).toHaveText('lint');
     await expect(conversation.names).toHaveText(['RecipeBox-2', 'RecipeBox-2']);
     await chats.working(session);
-    await controller.play(chats.store, session, [text('two', 'Clean.')]);
+    await controller.play(chats.store, session, [text('two', LONG)]);
     await controller.finish(chats.store, session, 'success', 'Clean.');
-    await expect(conversation.texts).toHaveText(['Two tests to go.', 'Clean.']);
+    await expect(conversation.texts).toHaveText(['Two tests to go.', /^Clean, file by file:/]);
     await conversations.idle(project, id);
 
     await caller.end(id);
     await expect(conversation.state).toHaveText('· Closed');
     const closedAt = (await projects.timeline(project)).conversations.find((each) => each.id === id)!.closed_at!;
     await expect(conversation.closed).toHaveText(`Conversation closed · ${clock(closedAt)}`);
+    // The answer is longer than the view: the transcript stayed at its end as it came in.
+    await expect(conversation.closed).toBeInViewport();
+    await expect(conversation.messageTexts.first()).not.toBeInViewport();
     await expect(conversation.stop).toHaveCount(0);
   });
 

@@ -8,7 +8,9 @@
  * "Stopped by you · <time>", the environment stopped under it or in error, "The turn ended ·
  * <time>" or "Failed · <time>" under the error (F69.2, F125). Before each turn's reply stands what
  * the server sent it, as Pilot's message, cut after its first lines until Show more, Show less once
- * opened (T5): the brief, a Resume's. It follows the item through a Resume, and Esc closes it. How
+ * opened (T5): the brief, a Resume's. It stays at its end as its records come in
+ * (src/hooks/use-sticky-bottom.browser.test.tsx has what lets go of it), follows the item through a
+ * Resume, and Esc closes it. How
  * its records make the turns, a wait in the background, an effect of a call (F41) and a quote
  * streaming in among them, is src/lib/chat/'s tests', what Thinking counts from
  * src/components/chat/reply.browser.test.tsx's, and the tail's words
@@ -26,6 +28,9 @@ test.use({ timezoneId: ZONE });
 const clock = (at: string) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: ZONE }).format(new Date(at));
 
 const KUBECODER = 'https://kubecoder.example';
+
+/** A text longer than the log's view. */
+const LONG = Array.from({ length: 40 }, (_, index) => `${index + 1}. Rule ${index + 1}, by the margin.`).join('\n');
 
 const blockStart = () =>
   line({ type: 'stream_event', event: { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }, parent_tool_use_id: null });
@@ -101,11 +106,15 @@ test.describe('A work item’s session log', () => {
     await expect(sessionLog.phantom).toHaveCount(0);
     await expect(sessionLog.texts.last()).toHaveText('The readme is a two-line stub.');
 
+    // A text longer than the view: the log stays at its end as it comes in.
+    await controller.play(environment, 'claude-1', [text('long', LONG)]);
     await controller.finish(environment, 'claude-1');
     await expect.poll(async () => (await projects.item(project, work)).done?.cause).toBe('turn_ended');
     const { done } = await projects.item(project, work);
     await expect(sessionLog.tail).toHaveText(`The turn ended · ${clock(done!.at)}`);
     await expect(sessionLog.cue).toHaveCount(0);
+    await expect(sessionLog.tail).toBeInViewport();
+    await expect(sessionLog.sentTexts).not.toBeInViewport();
   });
 
   test('shows the message of a turn the gate holds before it is sent, a Resume made elsewhere while the project is paused: in a log open through it, and in one opened again onto the Turns it read before', async ({
