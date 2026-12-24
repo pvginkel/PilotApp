@@ -1,7 +1,6 @@
 /**
- * The frame every screen sits in. A phone is a window under 744 px, or a screen under 600 px
- * either way (F98.3): on its side it stays one, never at the narrow width, and a desktop window
- * takes its frame only below 744 px, however short. Off a phone the top bar over the side column,
+ * The frame every screen sits in, which of the three by src/hooks/use-phone.browser.test.tsx's
+ * widths and screens (F98.2, F98.3). Off a phone the top bar over the side column,
  * which stands beside the centre; at the narrow width, from 744 px and below 1200 px on a screen
  * that is no phone's (F98.2, F111), the side column is a drawer, opened from the top bar's toggle,
  * its first part, and lying under the top bar over the centre, behind its scrim, with no head of
@@ -14,8 +13,8 @@
  * the top bar's block of colour, a project head's height, its avatar opening the profile menu
  * (F98.6). The browser's own bar takes the bottom tabs' tint on a phone, by the theme-colors the page
  * is served with, and the top bar's off it; that a head and the tabs are that tint is
- * tab-line.browser.test.tsx's. The project list's head is at base size and its icons 16px at every width. On a phone, the
- * keyboard shrinks the app rather than panning it.
+ * tab-line.browser.test.tsx's. The project list's head is at base size and its icons 16px at every width. That a phone's
+ * keyboard shrinks the app rather than panning it is src/index-html.test.ts's.
  */
 
 import type { Locator, Page } from '@playwright/test';
@@ -24,7 +23,7 @@ import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import type { ShellPage } from '../support/page-objects/shell-page';
 import { projectAddress } from '../support/projects';
-import { PHONE_ZOOM, setDesktopViewport } from '../support/screen';
+import { PHONE_ZOOM } from '../support/screen';
 
 const PHONE = { width: 390, height: 844 };
 /** The top bar's blue, #568ed2, as the browser computes it. */
@@ -361,57 +360,5 @@ test.describe('The frame on a phone', () => {
       await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
       expect(await barColour(page, served)).toBe(TOP_BAR_COLOUR);
     }
-  });
-});
-
-test.describe('A phone on its side', () => {
-  const SIDEWAYS = { width: 915, height: 412 };
-  test.use({ viewport: SIDEWAYS, hasTouch: true });
-
-  test('is a phone, as it is upright, and never at the narrow width', async ({ page, people, shell }) => {
-    await people.signIn();
-    await shell.open('/profile');
-    await expect(shell.homeButton).toBeVisible();
-    await expect(shell.topBar).toHaveCount(0);
-    await expect(shell.drawerToggle).toHaveCount(0);
-
-    // Turned upright and back, the screen turning with the window.
-    await page.setViewportSize({ width: SIDEWAYS.height, height: SIDEWAYS.width });
-    await expect(shell.homeButton).toBeVisible();
-    await expect(shell.topBar).toHaveCount(0);
-    await page.setViewportSize(SIDEWAYS);
-    await expect(shell.homeButton).toBeVisible();
-    await expect(shell.topBar).toHaveCount(0);
-    await expect(shell.drawerToggle).toHaveCount(0);
-  });
-});
-
-test.describe('A desktop window', () => {
-  test('takes the phone’s frame below 744 px and the narrow width’s from 744 px, and none of the phone’s however short', async ({ page, people, shell }) => {
-    await people.signIn();
-    await setDesktopViewport(page, { width: 743, height: 800 });
-    await shell.open('/profile');
-    await expect(shell.homeButton).toBeVisible();
-    await expect(shell.topBar).toHaveCount(0);
-
-    await setDesktopViewport(page, { width: 744, height: 800 });
-    await expect(shell.drawerToggle).toBeVisible();
-    await expect(shell.homeButton).toHaveCount(0);
-
-    await setDesktopViewport(page, { width: 1280, height: 420 });
-    await expect(shell.topBar).toBeVisible();
-    await expect(shell.side).toBeVisible();
-    await expect(shell.drawerToggle).toHaveCount(0);
-    await expect(shell.homeButton).toHaveCount(0);
-  });
-});
-
-test.describe('The phone’s keyboard', () => {
-  test('shrinks the app, the viewport resizing its content, where Chrome would pan the page', async ({ people, shell, page }) => {
-    await people.signIn();
-    await shell.open('/profile');
-
-    const viewport = await page.locator('meta[name="viewport"]').getAttribute('content');
-    expect(viewport!.split(',').map((part) => part.trim())).toContain('interactive-widget=resizes-content');
   });
 });

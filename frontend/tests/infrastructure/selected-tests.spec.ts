@@ -286,16 +286,10 @@ test.describe('A selection', () => {
     return [...output.matchAll(/^ {2}\[chromium\] › (\S+?):\d+:\d+ › /gm)].map(([, spec]) => spec);
   }
 
-  for (const { path, spec } of [
-    { path: 'frontend/nginx.conf', spec: 'infrastructure/nginx.spec.ts' },
-    { path: 'frontend/public/new-icon.svg', spec: 'infrastructure/nginx.spec.ts' },
-    { path: 'frontend/src/lib/config/new-version.ts', spec: 'infrastructure/deployment/deployment-banner.spec.ts' },
-  ]) {
-    test(`takes the suite’s spec that rests on ${path}`, () => {
-      // By the path alone, since no spec of infrastructure has a test in the core (below).
-      expect(specsOfTheSuite([path])).toContain(spec);
-    });
-  }
+  test('takes the suite’s own spec that imports a value from a changed module', () => {
+    // By the path alone, since no spec of infrastructure has a test in the core (below).
+    expect(specsOfTheSuite(['frontend/src/lib/config/new-version.ts'])).toContain('infrastructure/deployment/deployment-banner.spec.ts');
+  });
 
   test('has a core of one test a spec, with one of every folder of screens and none of infrastructure', () => {
     const specs = specsOfTheSuite([]);

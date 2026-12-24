@@ -1,5 +1,5 @@
 /**
- * The PWA shell (F95): the page's title; the manifest the page head names and its icons, with no
+ * The PWA shell (F95), its title src/index-html.test.ts's: the manifest the page head names and its icons, with no
  * colour for the browser's bar, the page head's own (layout.spec.ts); and the service worker that
  * caches nothing, answers a navigation the network does not with one line, and never answers a
  * request under /api/.
@@ -38,10 +38,6 @@ test.describe('The PWA shell', () => {
   test.beforeEach(async ({ people, shell }) => {
     await people.signIn();
     await shell.open('/profile');
-  });
-
-  test('is titled “Pilot - AI powered work orchestration”', async ({ page }) => {
-    await expect(page).toHaveTitle('Pilot - AI powered work orchestration');
   });
 
   test('serves the manifest the page head names, with its icons and no colour for the browser’s bar', async ({ page }) => {

@@ -6,9 +6,8 @@
  */
 
 import { readFileSync, readdirSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { test, expect } from '@playwright/test';
+import { join } from 'node:path';
+import { describe, expect, test } from 'vitest';
 
 interface Directive {
   name: string;
@@ -16,7 +15,7 @@ interface Directive {
   block: Directive[];
 }
 
-const frontendRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const FRONTEND = join(import.meta.dirname, '..');
 
 function tokenize(text: string): string[] {
   const tokens: string[] = [];
@@ -81,7 +80,7 @@ function only(directives: Directive[], name: string): Directive {
   return found[0];
 }
 
-const config = parse(tokenize(readFileSync(resolve(frontendRoot, 'nginx.conf'), 'utf8')));
+const config = parse(tokenize(readFileSync(join(FRONTEND, 'nginx.conf'), 'utf8')));
 const locations = only(only(config, 'http').block, 'server').block.filter(
   d => d.name === 'location'
 );
@@ -110,7 +109,7 @@ function values(l: Directive, name: string): string[][] {
   return l.block.filter(d => d.name === name).map(d => d.args);
 }
 
-test.describe('The production nginx', () => {
+describe('The production nginx', () => {
   test('proxies every path under /api/ to the backend, whatever its extension', () => {
     const paths = [
       '/api/sync/files/reference.json',
@@ -144,7 +143,7 @@ test.describe('The production nginx', () => {
   });
 
   test('has the browser revalidate every file of the root', () => {
-    const files = readdirSync(resolve(frontendRoot, 'public'));
+    const files = readdirSync(join(FRONTEND, 'public'));
 
     expect(files).not.toHaveLength(0);
     for (const file of files) {
