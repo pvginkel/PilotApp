@@ -57,8 +57,8 @@ describe('Esc closes the top-most open thing, one per press:', () => {
     test(what, async () => {
       const screen = await mount(<Page things={opened} />);
       const things = () => screen.getByRole('listitem').elements().map((item) => item.textContent);
-      for (const thing of opened) await screen.getByRole('button', { name: thing }).click();
-      expect(things()).toEqual(opened);
+      for (const thing of opened) (screen.getByRole('button', { name: thing }).element() as HTMLElement).click();
+      await expect.poll(things).toEqual(opened);
 
       for (const [index, thing] of closed.entries()) {
         await userEvent.keyboard('{Escape}');
