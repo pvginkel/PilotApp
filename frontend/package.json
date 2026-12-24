@@ -18,7 +18,8 @@
     "generate:api:build": "node scripts/generate-api.js --cache-only",
     "generate:api:with-backend": "python3 ../scripts/regenerate-openapi.py --frontend",
     "verify:build": "node scripts/verify-production-build.cjs",
-    "playwright": "playwright"
+    "playwright": "playwright",
+    "test:unit": "vitest run"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.15",
@@ -53,6 +54,7 @@
     "@types/react": "^19.1.10",
     "@types/react-dom": "^19.1.7",
     "@vitejs/plugin-react": "^5.0.0",
+    "@vitest/browser-playwright": "5.1.2",
     "dotenv": "^17.2.2",
     "eslint": "^9.33.0",
     "eslint-plugin-react-hooks": "^7.1.1",
@@ -62,9 +64,12 @@
     "knip": "^5.85.0",
     "openapi-typescript": "^7.0.0",
     "pg": "^8.23.1",
+    "playwright": "1.60.0",
     "split2": "^4.2.0",
     "typescript": "~5.9.0",
     "typescript-eslint": "^8.39.1",
-    "vite": "^7.1.2"
+    "vite": "^7.1.2",
+    "vitest": "5.1.2",
+    "vitest-browser-react": "2.3.0"
   }
 }

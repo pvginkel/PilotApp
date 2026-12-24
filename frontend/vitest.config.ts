@@ -1,0 +1,96 @@
+import type { Plugin, PluginOption } from 'vite';
+import { defineConfig } from 'vitest/config';
+import { playwright } from '@vitest/browser-playwright';
+import { dependencies } from './package.json';
+import appConfig from './vite.config';
+import { emulateMedia, freshPage } from './src/testing/commands';
+
+// The zone the tests read their clocks in, Node's and the browser's.
+const ZONE = 'Europe/Amsterdam';
+
+// Beside Playwright's own: git and the image's build leave the folder out, and the run loop's driver
+// keeps what a red gate wrote in it.
+const RESULTS = 'test-results/unit';
+
+/** The app's plugins but the one that asks after a backend, which no test here has. */
+const withoutBackend = (plugin: PluginOption): boolean =>
+  !(plugin && typeof plugin === 'object' && 'name' in plugin && plugin.name === 'backend-proxy-status');
+
+/** Answers the API's addresses with an error, where Vite's own answer is the page's HTML, with a 200. */
+const noBackend: Plugin = {
+  name: 'no-backend',
+  configureServer(server) {
+    server.middlewares.use('/api', (_req, res) => {
+      res.statusCode = 501;
+      res.end('A unit test has no backend');
+    });
+  },
+};
+
+// What runs in no page: Tailwind's and the router's build tools.
+const BUILD_ONLY = new Set(['@tailwindcss/vite', '@tanstack/router-cli', 'postcss', 'tailwindcss']);
+
+/**
+ * The unit tests, beside the code they test: `*.test.ts` in Node, for logic called with its
+ * arguments, and `*.browser.test.tsx` in headless Chromium, for a component drawn with its props.
+ * They have no backend: of the app's Vite config they take the plugins, the alias and the defines,
+ * never its server, whose proxy would hand a request to whatever listens on the backend's port.
+ */
+export default defineConfig({
+  plugins: [noBackend, ...(appConfig.plugins ?? []).filter(withoutBackend)],
+  resolve: appConfig.resolve,
+  define: appConfig.define,
+  test: {
+    // Chromium's tests open a port on the loopback alone: open to the network, Vitest turns off CDP and its writes.
+    api: { host: '127.0.0.1' },
+    // The suite takes no test suite lock, so it keeps to Playwright's four on the node it shares.
+    maxWorkers: 4,
+    attachmentsDir: `${RESULTS}/attachments`,
+    projects: [
+      {
+        test: {
+          name: 'unit',
+          environment: 'node',
+          env: { TZ: ZONE },
+          include: ['src/**/*.test.ts'],
+        },
+      },
+      {
+        // Every package a page takes, bundled before the first test: one met later, on a cold cache as
+        // CI's or in a new test, reloads the page under the tests that run, which fails them.
+        optimizeDeps: {
+          include: [
+            ...Object.keys(dependencies).filter((name) => !BUILD_ONLY.has(name)),
+            'react/jsx-dev-runtime',
+            'react-dom/client',
+            'vitest-browser-react',
+            'vitest-browser-react/pure',
+          ],
+        },
+        test: {
+          name: 'browser',
+          include: ['src/**/*.browser.test.tsx'],
+          setupFiles: ['./src/testing/setup.browser.ts'],
+          // Vitest's own is 1 s, which a node loaded by other environments outlasts.
+          expect: { poll: { timeout: 5_000 } },
+          browser: {
+            enabled: true,
+            headless: true,
+            provider: playwright({
+              actionTimeout: 5_000,
+              contextOptions: { timezoneId: ZONE, permissions: ['clipboard-read', 'clipboard-write'] },
+            }),
+            // The suite's window; a test sizes its own with page.viewport().
+            viewport: { width: 1280, height: 720 },
+            testerHtmlPath: './src/testing/tester.html',
+            commands: { emulateMedia, freshPage },
+            screenshotDirectory: `${RESULTS}/screenshots`,
+            // `--browser.trace=retain-on-failure` keeps Playwright's trace of each failed test here.
+            trace: { mode: 'off', tracesDir: `${RESULTS}/traces` },
+            instances: [{ browser: 'chromium', name: 'browser' }],
+          },
+        },
+      },
+    ],
+  },
+});

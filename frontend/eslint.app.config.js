@@ -1,18 +1,64 @@
-// The app's own ESLint config blocks. The template's eslint.config.js
+// This app's own ESLint blocks, flat config objects: eslint.config.js
 // (template-owned) spreads this array after its own blocks, so a block here
 // can add an app's rules or override the template's. This file is app-owned:
 // copier writes it once and never updates it.
-//
-// For example, a local rule in scripts/eslint-rules/:
-//
-//   import myRule from './scripts/eslint-rules/my-rule.js'
-//
-//   export default [
-//     {
-//       files: ['src/**/*.{ts,tsx}'],
-//       plugins: { app: { rules: { 'my-rule': myRule } } },
-//       rules: { 'app/my-rule': 'error' },
-//     },
-//   ]
 
-export default []
+const NO_BACKEND =
+  'A unit test has no backend and fakes none: give the presentational part its props and callbacks, or prove it in a Playwright spec.'
+
+export default [
+  {
+    // The unit tests (vitest.config.ts) and what they share. setup.browser.ts holds the same line as
+    // a test runs.
+    files: ['src/**/*.test.{ts,tsx}', 'src/testing/**/*.{ts,tsx}'],
+    rules: {
+      'react-refresh/only-export-components': 'off',
+      // The query client, the API's client and hooks, the stream and the providers that fetch. The
+      // API's types stay open: a test's data is typed by them.
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            { name: '@tanstack/react-query', message: NO_BACKEND },
+            { name: 'msw', message: NO_BACKEND },
+            { name: '@/components/shared/linked-text', importNames: ['LinksProvider'], message: NO_BACKEND },
+          ],
+          patterns: [
+            { group: ['**/lib/api/**'], allowTypeImports: true, message: NO_BACKEND },
+            {
+              group: [
+                '**/providers',
+                '**/providers/**',
+                '**/contexts/auth-*',
+                '**/contexts/deployment-*',
+                '**/contexts/sse-*',
+                '**/contexts/toast-context-provider',
+                '**/lib/query-client',
+                'msw/*',
+              ],
+              message: NO_BACKEND,
+            },
+          ],
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          // No module is replaced: what a component reads for itself is split from it.
+          selector: "CallExpression[callee.object.name='vi'][callee.property.name=/^(mock|doMock|stubGlobal)$/]",
+          message: `No vi.mock(), vi.doMock() or vi.stubGlobal(). ${NO_BACKEND}`,
+        },
+        {
+          // vi.spyOn(window, 'fetch') and Object.defineProperty(window, 'fetch', …) alike.
+          selector: 'CallExpression > Literal[value=/^(fetch|EventSource)$/]',
+          message: NO_BACKEND,
+        },
+        {
+          selector:
+            'AssignmentExpression > MemberExpression.left:matches([property.name=/^(fetch|EventSource)$/], [property.value=/^(fetch|EventSource)$/])',
+          message: NO_BACKEND,
+        },
+      ],
+    },
+  },
+]
