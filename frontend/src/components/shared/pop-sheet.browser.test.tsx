@@ -47,7 +47,7 @@ function Log() {
   );
 }
 
-const drawn = (which: TimelineItem) => <Item key={which.id} item={which} fresh={false} flash={false} onFlashed={() => undefined} />;
+const drawn = (which: TimelineItem) => <Item key={which.id} item={which} fresh={false} flash={false} onFlashed={() => undefined} onUndo={async () => undefined} />;
 
 /** The timeline with its done items at its foot, `above` over them and `under` them, beside a tab of the side panel's. */
 async function project({ above = null, under = null }: { above?: ReactNode; under?: ReactNode } = {}) {

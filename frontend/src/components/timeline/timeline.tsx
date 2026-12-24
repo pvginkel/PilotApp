@@ -35,7 +35,7 @@
  * flash on the block or the item, a jump's, which an arrival's is not (F185.7).
  */
 
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { flushSync } from 'react-dom';
 import { ArrowDown, ArrowUp, Flag, TriangleAlert } from 'lucide-react';
 import { LinkedText } from '@/components/shared/linked-text';
@@ -50,6 +50,7 @@ import { ProjectReady } from '@/components/timeline/project-ready';
 import { placedOf, rowsOf, type Row } from '@/components/timeline/rows';
 import { landingOf, SectionsContext, useSections } from '@/components/timeline/sections';
 import { GONE, useSayGone } from '@/hooks/use-landing';
+import { useUndo } from '@/hooks/use-marks';
 import { useOwnGrowth } from '@/hooks/use-own-growth';
 import { useBadgeRing } from '@/hooks/use-projects';
 import { useReached } from '@/hooks/use-reached';
@@ -253,7 +254,7 @@ export function Timeline({ projectId, address, inert }: TimelineProps) {
                     </div>
                   )}
                   {question && (
-                    <Item item={question} fresh={fresh.has(question.id)} flash={flashing.has(question.id)} onFlashed={() => flashed(question.id)} />
+                    <FeedItem item={question} fresh={fresh.has(question.id)} flash={flashing.has(question.id)} onFlashed={() => flashed(question.id)} />
                   )}
                   {placed?.under.map((conversation) => (
                     <ConversationItem
@@ -373,8 +374,14 @@ function TimelineRow({ row, fresh, flashing, flashed }: TimelineRowProps) {
   return row.item.kind === 'opening' ? (
     <Opening item={row.item} fresh={fresh.has(row.item.id)} flash={flashing.has(row.item.id)} onFlashed={() => flashed(row.item.id)} />
   ) : (
-    <Item item={row.item} fresh={fresh.has(row.item.id)} flash={flashing.has(row.item.id)} onFlashed={() => flashed(row.item.id)} />
+    <FeedItem item={row.item} fresh={fresh.has(row.item.id)} flash={flashing.has(row.item.id)} onFlashed={() => flashed(row.item.id)} />
   );
+}
+
+/** An item with its Undo's write, a component of its own so that the write draws nothing else anew. */
+function FeedItem(props: Omit<ComponentProps<typeof Item>, 'onUndo'>) {
+  const undo = useUndo();
+  return <Item {...props} onUndo={() => undo(props.item.id)} />;
 }
 
 interface Seen {

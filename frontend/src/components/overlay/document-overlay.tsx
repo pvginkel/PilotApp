@@ -55,7 +55,7 @@ import { SendAlert } from '@/components/timeline/send-alert';
 import { ToClarificationContext } from '@/components/timeline/to-clarification';
 import { PilotWriting } from '@/components/timeline/writing';
 import { useItemDocument, type ItemDocument } from '@/hooks/use-document';
-import { useReviewed } from '@/hooks/use-marks';
+import { useReviewed, useUndo } from '@/hooks/use-marks';
 import { useOverlayClose } from '@/hooks/use-overlay-close';
 import { useShownProject } from '@/hooks/use-project-address';
 import { useArchived, type ProjectHead } from '@/hooks/use-projects';
@@ -129,10 +129,11 @@ export function DocumentOverlay({ projectId, project, documentId, block, press, 
 
 /** The head's buttons: Pilot's job on the item in whichever form it stands, its Undo while the record offers it, its text's copy, the link icon and Discuss (F28.10, F187.2). */
 function Acts({ item }: { item: ItemDocument }) {
+  const undo = useUndo();
   return (
     <>
       {item.job !== null && <JobOn job={item.job} testId="overlay.job" />}
-      {item.done?.undo && <Undo itemId={item.id} testId="overlay.undo" />}
+      {item.done?.undo && <Undo onUndo={() => undo(item.id)} testId="overlay.undo" />}
       {item.text !== null && <CopyButton content={item.text} title="Copy the document’s text" noun="document’s text" testId="overlay.copy" />}
       <DiscussPair link={item.link} name={titleOf(item)} testId="overlay" />
     </>

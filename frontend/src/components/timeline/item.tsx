@@ -72,7 +72,7 @@ import { useNoChoice } from '@/hooks/use-choice';
 import { useDiscuss } from '@/hooks/use-discuss';
 import { useDismiss } from '@/hooks/use-dismiss';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
-import { useRead, useUndo } from '@/hooks/use-marks';
+import { useMarkPress, useRead } from '@/hooks/use-marks';
 import { usePhone } from '@/hooks/use-phone';
 import { useShownProject } from '@/hooks/use-project-address';
 import { useArchived } from '@/hooks/use-projects';
@@ -98,9 +98,11 @@ interface ItemProps {
   /** Gone to: it flashes once, a jump's flash (F185.7). */
   flash: boolean;
   onFlashed: () => void;
+  /** Writes the item's Undo, and is refused where the record refuses it. */
+  onUndo: () => Promise<void>;
 }
 
-export function Item({ item, fresh, flash, onFlashed }: ItemProps) {
+export function Item({ item, fresh, flash, onFlashed, onUndo }: ItemProps) {
   const done = item.done !== null;
   const [asked] = blocksOf(item);
   useNoChoice(done && isOneAsk(item) && asked !== undefined ? blockKey(item.id, asked.id) : null);
@@ -154,7 +156,7 @@ export function Item({ item, fresh, flash, onFlashed }: ItemProps) {
     >
       <ProseOfContext.Provider value={item.link}>
         {done || retried ? (
-          <DoneLine item={item} lineFocus={lineFocus} />
+          <DoneLine item={item} lineFocus={lineFocus} onUndo={onUndo} />
         ) : pilots !== null ? (
           <PilotsItem item={item} pilots={pilots} />
         ) : (
@@ -360,14 +362,15 @@ function inChatOf(item: TimelineItem) {
  * link icon and Discuss leave it, and a tap on it anywhere but on a control of its own opens what its title
  * opens, or the menu of a line with nothing behind it (F13.9).
  */
-function DoneLine({ item, lineFocus }: { item: TimelineItem; lineFocus: LineFocus }) {
+function DoneLine(props: Omit<LineProps, 'onTap'>) {
+  const { item } = props;
   const phone = usePhone();
   const openView = useOpenLine(item);
-  if (!phone) return <Line item={item} lineFocus={lineFocus} />;
+  if (!phone) return <Line {...props} />;
   return hasBehind(item) ? (
-    <Line item={item} lineFocus={lineFocus} onTap={openView} />
+    <Line {...props} onTap={openView} />
   ) : (
-    <MenuLine item={item} job={item.job} line={(onTap) => <Line item={item} lineFocus={lineFocus} onTap={onTap} />} />
+    <MenuLine item={item} job={item.job} line={(onTap) => <Line {...props} onTap={onTap} />} />
   );
 }
 
@@ -426,10 +429,11 @@ function MenuLine({ item, job, line }: MenuLineProps) {
 interface LineProps {
   item: TimelineItem;
   lineFocus: LineFocus;
+  onUndo: () => Promise<void>;
   onTap?: (event: MouseEvent) => void;
 }
 
-function Line({ item, lineFocus, onTap }: LineProps) {
+function Line({ item, lineFocus, onUndo, onTap }: LineProps) {
   const me = usePerson();
   const phone = usePhone();
   const closes = item.work?.waiting_on_documents ?? false;
@@ -456,7 +460,7 @@ function Line({ item, lineFocus, onTap }: LineProps) {
       <span className="line-acts">
         {!phone && ended && <JobMark job={job} />}
         {!phone && hasBehind(item) && <Open item={item} />}
-        {item.done?.undo && <Undo itemId={item.id} testId="timeline.line.undo" />}
+        {item.done?.undo && <Undo onUndo={onUndo} testId="timeline.line.undo" />}
         {closes && <LineClose item={item} focus={lineFocus} />}
         {!phone && <DiscussPair link={item.link} name={title} testId="timeline.line" />}
       </span>
@@ -645,8 +649,8 @@ function useOpenLine(item: TimelineItem) {
 }
 
 /** Undo, whoever answered, until a session has taken the answer (F14.1): in a done line, and in an opened document's head (F28.10). */
-export function Undo({ itemId, testId }: { itemId: string; testId: string }) {
-  const { mark, pending } = useUndo(itemId);
+export function Undo({ onUndo, testId }: { onUndo: () => Promise<void>; testId: string }) {
+  const { mark, pending } = useMarkPress(onUndo);
   return (
     <button
       type="button"

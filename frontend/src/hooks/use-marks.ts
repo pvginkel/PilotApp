@@ -7,6 +7,7 @@
  * `timeline.send`'s, `timeline.reviewed`'s and `timeline.undo`'s.
  */
 
+import { useState } from 'react';
 import { usePress } from '@/hooks/use-press';
 import {
   usePostItemsDoneByItemId,
@@ -22,24 +23,42 @@ type Mutation =
   | ReturnType<typeof usePostItemsReviewedByItemId>
   | ReturnType<typeof usePostItemsUndoByItemId>;
 
-/** `onMarked` runs once the record holds the mark. */
-function useMark(mutation: Mutation, form: string, itemId: string, onMarked?: () => void) {
-  const press = usePress();
+/** Writes the item's mark, its form's events with it; the promise of a refused one is refused. */
+function written(mutation: Mutation, form: string, itemId: string): Promise<void> {
   const fields = { item: itemId };
+  trackFormSubmit(form, fields);
+  return mutation.mutateAsync({ path: { item_id: itemId } }).then(
+    () => trackFormSuccess(form, fields),
+    (error) => {
+      trackFormError(form, fields);
+      throw error;
+    },
+  );
+}
+
+/**
+ * A mark's press, whose button waits from the click until the screens read the item back, or until
+ * the write is refused; `write` keeps the mark, and `onMarked` runs once the record holds it.
+ */
+export function useMarkPress(write: () => Promise<void>, onMarked?: () => void) {
+  const press = usePress();
+  const [marked, setMarked] = useState(false);
   const mark = () => {
-    press.run(() => {
-      trackFormSubmit(form, fields);
-      return mutation.mutateAsync({ path: { item_id: itemId } }).then(
+    press.run(() =>
+      write().then(
         () => {
-          trackFormSuccess(form, fields);
+          setMarked(true);
           onMarked?.();
         },
-        () => trackFormError(form, fields),
-      );
-    });
+        () => undefined,
+      ),
+    );
   };
-  // From the click until the screens read the item back.
-  return { mark, pending: press.held !== null || mutation.isPending || mutation.isSuccess };
+  return { mark, pending: press.held !== null || marked };
+}
+
+function useMark(mutation: Mutation, form: string, itemId: string, onMarked?: () => void) {
+  return useMarkPress(() => written(mutation, form, itemId), onMarked);
 }
 
 export function useRead(itemId: string) {
@@ -54,6 +73,8 @@ export function useReviewed(itemId: string) {
   return useMark(usePostItemsReviewedByItemId(), 'timeline.reviewed', itemId);
 }
 
-export function useUndo(itemId: string) {
-  return useMark(usePostItemsUndoByItemId(), 'timeline.undo', itemId);
+/** The write of an Undo, whose button takes it (`Undo`, item.tsx). */
+export function useUndo() {
+  const undo = usePostItemsUndoByItemId();
+  return (itemId: string) => written(undo, 'timeline.undo', itemId);
 }

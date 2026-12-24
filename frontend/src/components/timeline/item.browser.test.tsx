@@ -30,7 +30,7 @@ const surveyed = (over: Partial<NonNullable<TimelineItem['work']>> = {}) =>
 const job = (state: 'running' | 'idle'): TimelineItem['job'] => ({ id: JOB, title: NEXT, work: work({ state, pilots_own: true, environment: null }) });
 
 const drawn = (which: TimelineItem, over: { fresh?: boolean; flash?: boolean; onFlashed?: () => void } = {}) => (
-  <Item item={which} fresh={over.fresh ?? false} flash={over.flash ?? false} onFlashed={over.onFlashed ?? (() => undefined)} />
+  <Item item={which} fresh={over.fresh ?? false} flash={over.flash ?? false} onFlashed={over.onFlashed ?? (() => undefined)} onUndo={async () => undefined} />
 );
 
 /** The item on the timeline, by the parts of its line. */
