@@ -150,16 +150,18 @@ fraction of a second, and pays it again at every run.
   comes from the API that feeds it, that a press reaches the server, and that the page shows the
   answer. What the component then draws, for each shape of its data, is the unit tests'. A spec that
   seeds five shapes of data to show five states of one component is five unit tests and one spec.
-- **No layer mocks the backend.** A unit test never has a query client, an API client, a replaced
-  `fetch` or `EventSource`, a mocked module, a request interceptor or a recorded answer: a test fed
-  so proves the answers its author imagined, and stays green when the server's change. Lint and a
+- **No layer mocks the backend.** A unit test never has a query client, an empty one included
+  (D389), an API client, a replaced `fetch` or `EventSource`, a mocked module, a request interceptor
+  or a recorded answer: a test fed so proves the answers its author imagined, and stays green when
+  the server's change. Nor is a context made for tests to fill, in place of a read (D390). Lint and a
   guard at run time fail one that tries ([`unit-tests.md`](unit-tests.md#what-no-test-gets)). The
   guards are never weakened and never switched off for a file, and a comment that disables the lint
   rule needs the operator's approval, as a faked request in a spec does.
 - **A component that cannot be mounted without the backend is split, not fed.** The part that
-  fetches stays, a thin container; the part that draws takes data and callbacks, and the test takes
-  that part. Where the split is more than the change at hand can carry, the behaviour is proven in
-  Playwright and the split is carded: the test is not bent to do without it.
+  fetches stays, a thin container; the part that draws takes data and callbacks, a read among them
+  where it is the component's own ([`unit-tests.md`](unit-tests.md#what-a-component-may-be-handed)),
+  and the test takes that part. Where the split is more than the change at hand can carry, the
+  behaviour is proven in Playwright and the split is carded: the test is not bent to do without it.
 - **Hand-built data is typed by the API's generated types**, through the shared builders, so that a
   changed schema fails the type check. A test states what the component does with an answer, never
   what the server would answer, which is pytest's.

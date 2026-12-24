@@ -75,7 +75,7 @@ machine.
 The setup gives the page the app's stylesheet, theme and size as the shell starts them, and React's
 strict mode, so a length, a font and a colour are the app's own. What a parent in the app hands down
 by another context, the project shown or its Discuss, the test hands down by that context's
-provider, around the component.
+provider, around the component ([which ones](#what-a-component-may-be-handed)).
 
 **A component is drawn in the markup its styles are keyed on.** The rules of a timeline's item hold
 inside its `<article className="item open">` alone, and a head drawn outside it is laid out as no
@@ -112,9 +112,11 @@ later still on a loaded node, so that a value read straight after the act is the
 ## What no test gets
 
 **A test has no query client, no API client and no stream**, and the app's own toast is out of its
-reach too, since that one reads who is signed in. A component that reads or writes for itself so
-does not draw: `No QueryClient set` is its error, and the component is split into a part that
-fetches and a part that draws, and the test takes the second. Two guards hold the line:
+reach too, since that one reads who is signed in. An empty query client counts as one (D389), so that
+nobody has to judge a use of it and no later test fills it. A component with a hook that reads or
+writes therefore does not draw, though the hook may do nothing before a press: `No QueryClient set`
+is its error, and the component is first split into a part that fetches and a part that draws, and
+the test takes the second. Two guards hold the line:
 
 - **Lint**, by a block of `frontend/eslint.app.config.js` over the test files and `src/testing/`. It
   refuses an import of the query client, of the API's client and hooks, of the providers that fetch
@@ -134,6 +136,23 @@ has no list of known ones. In Node, lint is the one guard.
 through. A comment that disables the lint rule needs the operator's approval, as a faked request in
 a spec does. A guard in the way of a test says that the component is to be split, or that the test
 is Playwright's.
+
+## What a component may be handed
+
+The part of a component that draws takes its data as props and its writes as callbacks. Beside those
+a test may hand it a read and a context, each within a bound (D390):
+
+- **A read, as a callback that is the component's own prop**, typed in the component's terms: what it
+  asks and what it draws of the answer, not the request and its response, as `foldersOf(environment)`
+  would be a picker's. The test answers it with data built by hand, and states what the component does
+  with an answer, never what the server would answer.
+- **A context the app has for reasons of its own**, which a parent there fills with what it already
+  holds: the project shown, or what links in text. The test fills it as that parent does.
+
+**A context made so that tests can fill it is not allowed**, one that answers a lookup by the server's
+identity of a thing: a permalink's name, the record of an id. That is a query cache under another
+name. Where a component's children fetch, the test takes the parts of the children that draw, and
+that the whole comes together is a spec's to show.
 
 ## The data
 
