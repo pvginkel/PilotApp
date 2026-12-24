@@ -11,7 +11,8 @@
  * stops the pass, shown stopped with Retry in the head
  * of each document it covers, and hands every one of them to the person, live. A read that
  * fails keeps its file's name and no text, *Did not load* beside it: it opens to "The document did
- * not load", closes with Reviewed, and its work item's session log says why (ruling D1). Its close
+ * not load", closes with Reviewed, and its work item's session log says why (ruling D1), under the
+ * line of the registration, "Registered · inbox/<n>", which goes to the document's item (F41). Its close
  * is written back to its file, and the close that leaves none of the run's documents open
  * continues the conversation as a new work item after the answered ones, from when Undo is gone
  * from every document of the run (review 1); a write-back the controller refuses is in the run's
@@ -365,11 +366,13 @@ test.describe('A registered document', () => {
     page,
   }) => {
     const { project, work, environment } = await running({ people, projects });
+    // The log is open as the registration comes, whose line the server writes of the call (F41), and
+    // as the word of the read does, after the run's last turn.
+    await sessionLog.open(project, work);
     const survey = await registered(controller, projects, environment, work, SURVEY_PATH, SURVEY);
+    await expect(sessionLog.effects).toHaveText([`Registered · inbox/${(await projects.item(project, survey)).seq}`]);
     // The file is moved after it was registered.
     await controller.removeFile(environment, SURVEY_PATH);
-    // The log is open as the word comes, after the run's last turn.
-    await sessionLog.open(project, work);
     await expect(sessionLog.notices).toHaveCount(0);
     await endRun(controller, chats, project, environment);
     await expect.poll(async () => (await projects.item(project, survey)).awaiting_read).toBe(false);
@@ -378,7 +381,10 @@ test.describe('A registered document', () => {
 
     await expect(sessionLog.notices).toHaveText([`Could not read ${SURVEY_PATH} because ${failure.reason}`]);
 
-    await timeline.open(project);
+    // The registration's line goes to its item, the log giving way to it.
+    await sessionLog.effects.getByRole('button').click();
+    await expect(page).toHaveURL(await projects.linkAt(addressOf(project, survey)));
+    await expect(sessionLog.overlay).toHaveCount(0);
     const item = timeline.item(survey);
     await expect(item.title).toHaveText('survey.md');
     await expect(item.card.root).toHaveAttribute('data-read', 'failed');
