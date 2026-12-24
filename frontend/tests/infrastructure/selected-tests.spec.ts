@@ -289,19 +289,19 @@ test.describe('A selection', () => {
   for (const { path, spec } of [
     { path: 'frontend/nginx.conf', spec: 'infrastructure/nginx.spec.ts' },
     { path: 'frontend/public/new-icon.svg', spec: 'infrastructure/nginx.spec.ts' },
+    { path: 'frontend/src/lib/config/new-version.ts', spec: 'infrastructure/deployment/deployment-banner.spec.ts' },
   ]) {
     test(`takes the suite’s spec that rests on ${path}`, () => {
-      const tests = specsOfTheSuite([path]).filter(each => each === spec);
-
-      // More than the one test that a spec may have in the core.
-      expect(tests.length).toBeGreaterThan(1);
+      // By the path alone, since no spec of infrastructure has a test in the core (below).
+      expect(specsOfTheSuite([path])).toContain(spec);
     });
   }
 
-  test('has a core of one test a spec, with one of every folder of screens', () => {
+  test('has a core of one test a spec, with one of every folder of screens and none of infrastructure', () => {
     const specs = specsOfTheSuite([]);
 
     expect([...new Set(specs)]).toEqual(specs);
+    expect(specs.filter(spec => spec.startsWith('infrastructure/'))).toEqual([]);
     const files = readdirSync(join(FRONTEND, TEST_DIR), { recursive: true, encoding: 'utf8' });
     const folders = new Set(files.filter(file => file.endsWith('.spec.ts')).map(file => file.split('/')[0]));
     folders.delete('infrastructure');
