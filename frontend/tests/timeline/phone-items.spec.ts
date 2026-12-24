@@ -1,21 +1,21 @@
 /**
  * An item on a phone (F94.2, F13.9). Its address opens the project's Timeline tab at the item, as
- * off a phone: its top at the top of the view and flashed, its option rows a thumb's height and
- * Other's console kept above the keyboard while it is typed in, answered in place; a notification's
- * link reached cold lies over the home, and an item's address followed on the project's screen, a
- * quote's chip on the Chat tab and a claimed action's link among them, goes back to the Timeline's
- * entry and takes its place, so that Back past the home leaves the app (F98.5). A block's address
- * opens the Timeline tab at the block, its section's heading at the top of the view, or a card's
- * document at it; one naming no item leaves the Timeline at its end. A done line shows Undo alone
- * among its actions, and a tap on it opens its view, whose head carries Discuss, its title the way
- * in from the keyboard; Undo undoes and opens nothing. A done work item's Debrief stays on its
- * line, its tap opening the debrief as a view, and its session log's view carries it in its head,
- * pushing the debrief over the log (F26.6, F26.9). An item's head keeps Discuss at the end of its
- * first line however the rest wraps, and puts "for <user>" on a line of its own under the rest, led
- * by its icon, on every kind; no row of it ends on a dot, each dot going with the part after it, a
- * part wider than the row wrapping behind its dot; and Urgent's triangle stands centred on the
- * capitals of the head's text, as the kind's icon. Off a phone the line keeps its actions under the
- * mouse, and the address is as it was.
+ * off a phone: its top at the top of the view and flashed, its option rows a thumb's height,
+ * answered in place; a notification's link reached cold lies over the home, and an item's address
+ * followed on the project's screen, a quote's chip on the Chat tab and a claimed action's link
+ * among them, goes back to the Timeline's entry and takes its place, so that Back past the home
+ * leaves the app (F98.5). A block's address opens the Timeline tab at the block, its section's
+ * heading at the top of the view, or a card's document at it; one naming no item leaves the
+ * Timeline at its end. A done line shows Undo alone among its actions, and a tap on it opens its
+ * view, whose head carries Discuss, its title the way in from the keyboard; Undo undoes and opens
+ * nothing. A done work item's Debrief stays on its line, its tap opening the debrief as a view,
+ * and its session log's view carries it in its head, pushing the debrief over the log (F26.6,
+ * F26.9). An item's head keeps Discuss at the end of its first line however the rest wraps, and
+ * puts "for <user>" on a line of its own under the rest, led by its icon, on every kind; no row of
+ * it ends on a dot, each dot going with the part after it, a part wider than the row wrapping
+ * behind its dot; and Urgent's triangle stands centred on the capitals of the head's text, as the
+ * kind's icon. Off a phone the line keeps its actions under the mouse, and the address is as it
+ * was.
  */
 
 import { randomUUID } from 'node:crypto';

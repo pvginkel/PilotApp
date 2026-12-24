@@ -284,7 +284,7 @@ function Read({ item }: { item: TimelineItem }) {
 }
 
 /** The prose before the first block, the ask in that block's place, and the prose after it. */
-function ItemText({ body, ask }: { body: BodyPart[]; ask: ReactNode }) {
+export function ItemText({ body, ask }: { body: BodyPart[]; ask: ReactNode }) {
   const first = body.findIndex((part) => part.type === 'block');
   const lead = (first < 0 ? body : body.slice(0, first)).filter(isProse);
   const after = (first < 0 ? [] : body.slice(first + 1)).filter(isProse);

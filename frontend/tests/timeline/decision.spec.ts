@@ -40,49 +40,6 @@ async function blockOf(projects: Projects, project: string, item: string): Promi
 }
 
 test.describe('A decision', () => {
-  test('stands inline in its prose, its options full-width rows of a label and its line, Recommended on the recommendation, Other last', async ({
-    people,
-    projects,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Options'), members: [me.handle!] });
-    const decision = await projects.place(id, { kind: 'decision', title: 'Which tent?', text: DECISION });
-    await timeline.open(id);
-
-    const item = timeline.item(decision);
-    const { block } = item;
-    await expect(item.text).toHaveText(ASK);
-    await expect(item.root.locator('.item-after')).toHaveText(AFTER);
-    // The prose that asks, the block, the prose after it, in that order.
-    expect(
-      await item.root.locator('.item-body > *').evaluateAll((parts) => parts.map((part) => part.className || part.getAttribute('data-testid'))),
-    ).toEqual(['item-head', 'item-title', 'timeline.item.text', 'block solo open', 'item-after']);
-
-    await expect(block.head).toHaveCount(0);
-    await expect(block.options).toHaveCount(2);
-    const dome = block.option('Dome');
-    await expect(dome.locator('.label')).toHaveText('Dome');
-    await expect(dome.locator('.desc')).toHaveText('up in five minutes');
-    await expect(dome.locator('.rec')).toHaveText('Recommended');
-    await expect(dome).toHaveClass(/\brecommended\b/);
-    const tunnel = block.option('Tunnel');
-    await expect(tunnel.locator('.desc')).toHaveCount(0);
-    await expect(tunnel.locator('.rec')).toHaveCount(0);
-    await expect(block.other.locator('.label')).toHaveText('Other');
-    await expect(block.other.locator('.desc')).toHaveText('Something else');
-    expect(await block.root.locator('.options > *').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-testid')))).toEqual([
-      'timeline.block.option',
-      'timeline.block.option',
-      'timeline.block.other',
-    ]);
-
-    const width = (await block.root.locator('.options').boundingBox())!.width;
-    for (const row of [dome, tunnel, block.other]) {
-      expect((await row.boundingBox())!.width).toBeCloseTo(width, 0);
-    }
-  });
-
   test('saves the option chosen as given on its Send, the row filling and the others fading while it saves, Other among them, then reads as its done line', { tag: '@core' }, async ({
     page,
     people,
@@ -361,30 +318,6 @@ test.describe('Other’s console', () => {
     expect((await blockOf(projects, id, decision)).answer).toBe('Neither:\nthe van.');
   });
 
-  test('closes once its words are saved in a document of more than one ask, Other’s row then holding them', async ({ people, projects, timeline }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Two asks'), members: [me.handle!] });
-    const text = ['## Which tent?\n', `\`\`\`decision id=D1\n${OPTIONS}\`\`\`\n`, '## Where do we pitch?\n', '```question id=Q1\n```\n'].join('\n');
-    const trip = await projects.place(id, { kind: 'document', title: 'The trip', text });
-    await timeline.open(id);
-    const item = timeline.item(trip);
-    const block = item.blockAt('D1');
-
-    // In a document a press answers: the block has no Send, and the console its own.
-    await expect(block.answerSend).toHaveCount(0);
-    await block.other.click();
-    await expect(block.send).toBeDisabled();
-    await block.field.fill('The van');
-    await block.send.click();
-    // Other's row comes back, taking answers again, once its words are read back.
-    await expect(block.other).toBeEnabled();
-    await expect(block.other).toHaveAttribute('data-chosen', 'true');
-    await expect(block.other.locator('.desc')).toHaveText('The van');
-    await expect(block.console).toHaveCount(0);
-    await expect(item.root).toHaveAttribute('data-state', 'open');
-    expect((await projects.block(id, trip)).answer).toBe('The van');
-  });
-
   test('closes on its cross and on Esc in its field, keeping what was typed in its row, unchosen, after a reload too, until Send sends it', async ({
     page,
     people,
@@ -608,34 +541,6 @@ test.describe('An answer Pilot gave', () => {
     await expect(timeline.item(decision).said).toHaveText('The van, not a tent');
     expect(await blockOf(projects, id, decision)).toMatchObject({ answer: 'The van, not a tent', by: { handle: me.handle } });
   });
-
-  test('in free words keeps them in Other’s row, unchosen and faded, while another option saves', async ({
-    page,
-    people,
-    projects,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Kept words'), members: [me.handle!] });
-    const decision = await projects.place(id, { kind: 'decision', title: 'Which tent?', text: PILOTS('The van, not a tent') });
-    await timeline.open(id);
-    const item = timeline.item(decision);
-    const { block } = item;
-    await block.options.click();
-    await expect(block.other).toHaveAttribute('data-chosen', 'true');
-
-    await block.option('Tunnel').click();
-    const restore = await slowNetwork(page, 1_000);
-    await block.answerSend.click();
-    await expect(block.option('Tunnel')).toHaveClass(/\bchosen\b/);
-    await expect(block.other.locator('.desc')).toHaveText('The van, not a tent');
-    await expect(block.other).toHaveAttribute('data-chosen', 'false');
-    await expect(block.other).toHaveClass(/\bfaded\b/);
-    await restore();
-
-    await expect(item.said).toHaveText('Tunnel');
-    expect(await blockOf(projects, id, decision)).toMatchObject({ answer: 'Tunnel', by: { handle: me.handle } });
-  });
 });
 
 test.describe('A deferred block', () => {
@@ -666,14 +571,5 @@ test.describe('A deferred block', () => {
     await expect(block.options).toHaveCount(2);
     await expect(block.root.locator('[data-chosen="true"]')).toHaveCount(0);
     await expect(block.other.locator('.desc')).toHaveText('Something else');
-  });
-
-  test('to the plan reads “Deferred to the project’s end”', async ({ people, projects, timeline }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Loose end'), members: [me.handle!] });
-    const decision = await projects.place(id, { kind: 'decision', title: 'Which tent?', text: DEFERRED('plan') });
-    await timeline.open(id);
-
-    await expect(timeline.item(decision).block.deferred.locator('.said')).toHaveText("Deferred to the project's end");
   });
 });

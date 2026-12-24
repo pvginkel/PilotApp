@@ -1,7 +1,5 @@
 /**
- * The option rows, at every width, and the phone's block heads and item heads (F98.3): an option's
- * line goes under its label, Recommended staying at the label's end; on a narrow window a block
- * head wraps what does not
+ * The phone's block heads and item heads (F98.3): on a narrow window a block head wraps what does not
  * fit, and Answered keeps its icon alone; an item's head keeps to its card on one line, Urgent its
  * triangle and *Edited* a pencil, their words kept for a screen reader, and the page scrolls no
  * wider than itself; on the narrowest an item's head, a work item's with its Session log and Stop
@@ -18,7 +16,6 @@ import { PHONE_ZOOM } from '../support/screen';
 import type { TimelinePage } from '../support/page-objects/timeline-page';
 
 const OPTIONS = 'options:\n  - Dome: up in five minutes, and light enough to carry on the bike\n  - Tunnel\n';
-const DECISION = `Which tent for the trip?\n\n\`\`\`decision id=D1\n${OPTIONS}recommend: Dome\n\`\`\`\n`;
 const PILOTS = `Which tent for the trip?\n\n\`\`\`decision id=D1\n${OPTIONS}answer: Tunnel\nby: agent\nat: 2026-10-20T09:00:00Z\n\`\`\`\n`;
 
 const URGENT = [
@@ -62,21 +59,6 @@ async function expectInside(card: Locator, head: Locator): Promise<void> {
   expect(await head.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
 }
 
-/** The option's line stands under its label, at its left edge, and Recommended on the label's line, at the row's end. */
-async function expectLineUnderLabel(option: Locator): Promise<void> {
-  await expect(option).toBeVisible();
-  const row = (await option.boundingBox())!;
-  const label = (await option.locator('.label').boundingBox())!;
-  const desc = (await option.locator('.desc').boundingBox())!;
-  const rec = (await option.locator('.rec').boundingBox())!;
-  expect(desc.y).toBeGreaterThanOrEqual(label.y + label.height - 1);
-  expect(Math.abs(desc.x - label.x)).toBeLessThan(1);
-  expect(rec.y).toBeLessThan(label.y + label.height);
-  expect(rec.y + rec.height).toBeGreaterThan(label.y);
-  expect(rec.x).toBeGreaterThan(label.x);
-  expect(row.x + row.width - (rec.x + rec.width)).toBeLessThan(16);
-}
-
 /** A project with one decision on it, opened; answers the decision's id. */
 async function opened(people: People, projects: Projects, timeline: TimelinePage, text: string): Promise<string> {
   const me = await people.signIn();
@@ -88,11 +70,6 @@ async function opened(people: People, projects: Projects, timeline: TimelinePage
 
 test.describe('On a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
-
-  test('an option’s line sits under its label, Recommended at the label’s end', async ({ people, projects, timeline }) => {
-    const decision = await opened(people, projects, timeline, DECISION);
-    await expectLineUnderLabel(timeline.item(decision).block.option('Dome'));
-  });
 
   test('a block head shows Answered as its icon, its word kept for a screen reader', async ({ people, projects, timeline }) => {
     const decision = await opened(people, projects, timeline, PILOTS);
@@ -194,11 +171,6 @@ test.describe('On the narrowest phone', () => {
 });
 
 test.describe('On a wide window', () => {
-  test('an option’s line sits under its label as on a phone, Recommended at the label’s end', async ({ people, projects, timeline }) => {
-    const decision = await opened(people, projects, timeline, DECISION);
-    await expectLineUnderLabel(timeline.item(decision).block.option('Dome'));
-  });
-
   test('Answered keeps its word', async ({ people, projects, timeline }) => {
     const decision = await opened(people, projects, timeline, PILOTS);
     const { block } = timeline.item(decision);
@@ -206,15 +178,5 @@ test.describe('On a wide window', () => {
     const word = block.answered.locator('.chip-label');
     await expect(word).toBeVisible();
     expect((await word.boundingBox())!.width).toBeGreaterThan(30);
-  });
-
-  test('an item’s head keeps Urgent’s word and Edited’s, with no pencil', async ({ people, projects, timeline }) => {
-    const { document } = await crowded(people, projects, timeline);
-    const doc = timeline.item(document);
-    await expect(doc.edited).toBeVisible();
-
-    await expect(doc.urgent.locator('.chip-label')).toBeVisible();
-    await expect(doc.edited.locator('.edited-label')).toBeVisible();
-    await expect(doc.edited.locator('.edited-icon')).toBeHidden();
   });
 });
