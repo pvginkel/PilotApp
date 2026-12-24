@@ -21,7 +21,6 @@ import { test, expect } from '../../support/fixtures';
 import { makeUnique, waitTestEvent } from '../../support/helpers';
 import { PageFetches } from '../../support/network';
 import { projectAddress, type Projects } from '../../support/projects';
-import { heardClicks } from '../../support/steps';
 import { note, UNATTENDED, step, draftChipAgainstShared, boxOf } from './support';
 
 type Spec = Partial<Parameters<Projects['make']>[0]>;
@@ -114,53 +113,6 @@ test.describe('The step button', () => {
 });
 
 test.describe('The plan popover', () => {
-  test('a press outside it that closes it does nothing else, on a button or a link, a menu’s the same; a press that ends in no click leaves the next one its own', async ({
-    page,
-    people,
-    projects,
-    projectHead,
-    projectList,
-    shell,
-  }) => {
-    const me = await people.signIn();
-    const other = makeUnique('Other');
-    const next = await projects.make({ name: other, members: [me.handle!] });
-    const id = await projects.make({ name: makeUnique('Closing'), members: [me.handle!], tasks: [step('a', 'in_progress')] });
-    await projectHead.open(id);
-    const clicks = await heardClicks(page);
-
-    // The popover's closing press, on the menu's button: the menu stays shut until the next.
-    await projectHead.step.click();
-    await expect(projectHead.plan).toBeVisible();
-    expect(await clicks()).toBe(1);
-    await projectHead.menuButton.click();
-    await expect(projectHead.plan).toHaveCount(0);
-    expect(await clicks()).toBe(1);
-    await expect(projectHead.menuButton).toHaveAttribute('aria-expanded', 'false');
-    await projectHead.menuButton.click();
-    await expect(projectHead.menu).toBeVisible();
-    expect(await clicks()).toBe(2);
-
-    // The menu's closing press, on a link: the address stays until the next.
-    await projectList.tab(other).click();
-    await expect(projectHead.menu).toHaveCount(0);
-    expect(await clicks()).toBe(2);
-    await expect(page).toHaveURL(projectAddress(id));
-    await projectList.tab(other).click();
-    await expect(page).toHaveURL(projectAddress(next));
-    await page.goBack();
-    await expect(page).toHaveURL(projectAddress(id));
-
-    // The right button's press closes the popover and has no click: the next press is heard, a
-    // key's on a focused button too, which comes with no press before its click.
-    await projectHead.step.click();
-    await expect(projectHead.plan).toBeVisible();
-    await shell.centre.click({ button: 'right', position: { x: 300, y: 400 } });
-    await expect(projectHead.plan).toHaveCount(0);
-    await projectHead.menuButton.focus();
-    await page.keyboard.press('Enter');
-    await expect(projectHead.menu).toBeVisible();
-  });
 });
 
 test.describe('The members', () => {

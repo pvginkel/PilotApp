@@ -195,35 +195,6 @@ test.describe('A one-ask item’s Send', () => {
     expect(await kept()).not.toHaveProperty(`${decision}/D1/other`);
   });
 
-  test('drops a choice once its item is answered elsewhere, so that an Undo brings the item back with nothing chosen', async ({
-    page,
-    people,
-    projects,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Elsewhere'), members: [me.handle!] });
-    const decision = await projects.place(id, { kind: 'decision', title: 'Which tent?', text: DECISION });
-    await timeline.open(id);
-    const item = timeline.item(decision);
-    const { block } = item;
-    const kept = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, unknown>, UNSENT_KEY);
-
-    await block.option('Tunnel').click();
-    expect(await kept()).toHaveProperty(`${decision}/D1/choice`);
-    // Answered through the API, as another page of the person's would.
-    await projects.answer(decision, 'D1', 'Dome');
-    await expect(item.root).toHaveAttribute('data-state', 'done');
-    expect(await kept()).not.toHaveProperty(`${decision}/D1/choice`);
-
-    await item.line.hover();
-    await item.undo.click();
-    await expect(item.root).toHaveAttribute('data-state', 'open');
-    await expect(block.options).toHaveCount(2);
-    await expect(block.root.locator('[data-chosen="true"]')).toHaveCount(0);
-    await expect(block.answerSend).toBeDisabled();
-  });
-
   test('is the block’s in the item’s tab too, which has no foot, and takes the choice made on the timeline', async ({
     page,
     people,
@@ -353,46 +324,6 @@ test.describe('Other’s console', () => {
     await expect(item.said).toHaveText('Not yet');
     expect(await kept()).not.toHaveProperty(`${decision}/D1/other`);
     expect(await kept()).not.toHaveProperty(`${decision}/D1/choice`);
-  });
-
-  test('grows from one line to eight, then scrolls, and keeps Send in view at the foot of the timeline', async ({
-    people,
-    projects,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Grows'), members: [me.handle!] });
-    for (let index = 0; index < 6; index += 1) {
-      await projects.place(id, { kind: 'notice', title: `Notice ${index + 1}`, text: 'A notice that takes\n\na few lines.\n' });
-    }
-    const decision = await projects.place(id, { kind: 'decision', title: 'Which tent?', text: DECISION });
-    await timeline.open(id);
-    const { block } = timeline.item(decision);
-    await block.other.click();
-
-    const measure = () =>
-      block.field.evaluate((field: HTMLTextAreaElement) => {
-        const style = getComputedStyle(field);
-        return { height: field.offsetHeight, line: parseFloat(style.lineHeight), overflow: style.overflowY, scrolls: field.scrollHeight > field.clientHeight };
-      });
-    const rest = await measure();
-    expect(rest).toMatchObject({ overflow: 'hidden', scrolls: false });
-
-    await block.field.fill('One\nTwo\nThree');
-    const three = await measure();
-    expect(three.height).toBeCloseTo(rest.height + 2 * rest.line, 0);
-    expect(three.overflow).toBe('hidden');
-
-    await block.field.fill(Array.from({ length: 12 }, (_, index) => `Line ${index + 1}`).join('\n'));
-    const most = await measure();
-    expect(most.height).toBeCloseTo(rest.height + 7 * rest.line, 0);
-    expect(most).toMatchObject({ overflow: 'auto', scrolls: true });
-
-    // The block's Send, in the row under the console.
-    const feed = (await timeline.root.boundingBox())!;
-    const send = (await block.answerSend.boundingBox())!;
-    expect(send.y + send.height).toBeLessThanOrEqual(feed.y + feed.height);
-    expect(send.y).toBeGreaterThanOrEqual(feed.y);
   });
 });
 

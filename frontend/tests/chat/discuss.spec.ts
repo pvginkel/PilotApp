@@ -9,9 +9,9 @@
  * field. The head has none (F2.3; tests/projects/panel.spec.ts).
  *
  * The unread dot (F43) stands on the Chat tab while a reply of Pilot's came
- * after the person last saw the chat to its end; the chat shown at its end is marked seen, so a
- * reply watched arriving leaves none, one arriving below where the reader scrolled stands until they
- * scroll to the end, and another device of the person drops its dot at its next read of the list.
+ * after the person last saw the chat to its end; the chat shown at its end is marked seen, and
+ * another device of the person drops its dot at its next read of the list. A reply watched arriving,
+ * and one below where the reader scrolled, are src/hooks/use-seen.browser.test.tsx's.
  */
 
 import type { Page } from '@playwright/test';
@@ -42,8 +42,6 @@ const GEAR =
   'What we take.\n\n```question id=Q1\n```\n\n## Gear\n\n```decision id=D1\noptions:\n  - Dome\n  - Tunnel\n```\n\n```decision id=D2\noptions:\n  - Wool\n  - Down\n```\n\n## Stove\n\n```decision id=D3\noptions:\n  - Gas\n  - Spirit\n```\n';
 const CONFIRM = 'The tag is cut.\n\n```decision id=C1\ntype: confirmation\nproposal: Push the release\nbecause: auto-pilot-off\n```\n';
 const NOTES = { title: 'Tent notes', filename: 'tent-notes.md', content_type: 'text/markdown', content: '# Tent notes\n\nThe dome is lighter.\n' };
-
-const ROUTE = Array.from({ length: 40 }, (_, index) => `Stage ${index + 1}, by the lake.`).join('\n\n');
 
 test.describe('Discuss', () => {
   test('on an item’s head shows the Chat tab, the item’s link a chip at the field’s start, the focus in it; its cross leaves it out, and the message sent carries the link, drawn as the item’s name', async ({
@@ -574,69 +572,5 @@ test.describe('The unread dot', () => {
     await new TimelinePage(other).refocus();
     await expect(otherChat.tabDot).toHaveCount(0);
     await other.close();
-  });
-
-  test('leaves none after a reply watched arriving at the chat’s end', async ({
-    people,
-    projects,
-    controller,
-    timeline,
-    panel,
-    chat,
-    chats,
-    deploymentSse,
-  }) => {
-    const me = await people.signIn();
-    const project = await projects.make({ name: makeUnique('Watched'), members: [me.handle!] });
-    await timeline.open(project);
-    await deploymentSse.ensureConnected();
-    await expect(chat.tab).toHaveAttribute('aria-selected', 'true');
-
-    const { session } = await chats.start(project, 'Which stove?');
-    const marked = chat.acted('read');
-    await controller.play(chats.store, session, [text('gas', 'The gas one.')]);
-    await controller.finish(chats.store, session, 'success', 'The gas one.');
-    await marked;
-    await expect(chat.texts).toHaveText(['The gas one.']);
-    expect((await chats.list(project)).unread).toBe(false);
-    await panel.documentsTab.click();
-    await expect(chat.tabDot).toHaveCount(0);
-  });
-
-  test('stands on the Chat tab while a reply came below where the reader scrolled, and goes once they scroll to the chat’s end', async ({
-    page,
-    people,
-    projects,
-    controller,
-    timeline,
-    chat,
-    chats,
-    deploymentSse,
-  }) => {
-    const me = await people.signIn();
-    const project = await projects.make({ name: makeUnique('Scrolled'), members: [me.handle!] });
-    await timeline.open(project);
-    await deploymentSse.ensureConnected();
-    const { session } = await chats.start(project, 'Plan the route.');
-    const seen = chat.acted('read');
-    await controller.play(chats.store, session, [text('route', ROUTE)]);
-    await controller.finish(chats.store, session, 'success', 'The route.');
-    await seen;
-
-    const up = chat.sticky(false);
-    await chat.body.hover();
-    await page.mouse.wheel(0, -600);
-    await up;
-    await chats.send(project, 'And the tent?');
-    await chats.working(session);
-    await controller.play(chats.store, session, [text('tent', 'The dome.')]);
-    await controller.finish(chats.store, session, 'success', 'The dome.');
-    await expect(chat.tabDot).toBeVisible();
-
-    const marked = chat.acted('read');
-    await page.mouse.wheel(0, 100_000);
-    await marked;
-    await expect(chat.tabDot).toHaveCount(0);
-    expect((await chats.list(project)).unread).toBe(false);
   });
 });

@@ -6,8 +6,9 @@
  * and the middle button closing it, *Close all* at its far right, the line scrolling where the
  * tabs do not fit — and hidden once the last one closes. Closing the tab showing shows the one
  * that showed before it; Done closes its tab; Esc closes none; a tab has no maximize, backdrop or
- * cross. An attachment is a tab of its own, its document a link in its head. Each tab keeps its
- * scroll while another shows, the timeline's included. The address follows the tab showing, a
+ * cross. An attachment is a tab of its own (tests/timeline/attachments.spec.ts), one at each of its
+ * addresses (src/hooks/use-doc-tabs.browser.test.tsx). Each tab keeps its
+ * scroll while another shows (src/components/overlay/overlay.browser.test.tsx), the timeline's included. The address follows the tab showing, a
  * tab's change replacing the browser's entry, an item's document's tab at the item's link
  * (F185.4), and a document's address reached cold opens its tab, the bar then holding that link.
  * A draft's first tab is its definition chat. Each project's line, its tab showing and the order
@@ -25,7 +26,7 @@ import { cssColour } from '../support/contrast';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import { documentAddress, documentAttachmentAddress, handbookAddress, journalAddress, projectDocumentAddress } from '../support/page-objects/overlay-page';
-import { addressOf, attachmentAddress } from '../support/page-objects/timeline-page';
+import { addressOf } from '../support/page-objects/timeline-page';
 import { projectAddress, type AttachedFile } from '../support/projects';
 import { setDesktopViewport } from '../support/screen';
 
@@ -34,8 +35,6 @@ const TENT = '```decision id=D1\noptions:\n  - Dome\n  - Tunnel\n```\n';
 const PITCH = '```question id=Q1\n```\n';
 /** A document long enough to be a card on the timeline, whose Open opens it. */
 const card = (title: string) => `---\ntitle: ${title}\n---\n\n${WORDS(160)}\n\n## Which tent?\n\n${TENT}\n## Where do we pitch?\n\n${PITCH}`;
-const LONG_TEXT = (title: string) =>
-  `---\ntitle: ${title}\n---\n\n${Array.from({ length: 40 }, (_, index) => `Paragraph ${index + 1} of ${title}.`).join('\n\n')}\n`;
 const NOTES: AttachedFile = { title: 'Tent notes', filename: 'tent-notes.md', content_type: 'text/markdown', content: '# The tents we looked at\n' };
 
 /** The order the project's tabs last showed in, as the browser keeps its line (F133). */
@@ -244,89 +243,6 @@ test.describe('Documents in tabs', () => {
     await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, route)));
   });
 
-  test('each tab keeps its scroll while another shows, the timeline’s included; one closed and opened again starts at its top', async ({
-    page,
-    people,
-    projects,
-    timeline,
-    overlay,
-    docTabs,
-    panel,
-  }) => {
-    await setDesktopViewport(page, { width: 1280, height: 520 });
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Scroll'), members: [me.handle!] });
-    const items: string[] = [];
-    for (const title of ['One', 'Two', 'Three', 'Four', 'Five']) items.push(await projects.place(id, { kind: 'document', title, text: card(title) }));
-    const long = await projects.place(id, { kind: 'document', title: 'The long trip', text: LONG_TEXT('The long trip') });
-    const other = await projects.place(id, { kind: 'document', title: 'The other trip', text: LONG_TEXT('The other trip') });
-    await timeline.open(id);
-    const scrollOf = () => timeline.root.evaluate((feed) => feed.scrollTop);
-    await timeline.root.evaluate((feed) => feed.scrollTo({ top: 400 }));
-    await expect.poll(scrollOf).toBe(400);
-
-    await timeline.item(items[1]).card.open.click();
-    await docTabs.first.click();
-    expect(await scrollOf()).toBe(400);
-    await panel.documentsTab.click();
-    await panel.document(long).root.click();
-    await expect(overlay.document).toContainText('Paragraph 40 of The long trip.');
-    await overlay.body.evaluate((body) => body.scrollTo({ top: 300 }));
-    await expect.poll(() => overlay.scrollTop()).toBe(300);
-    await panel.document(other).root.click();
-    await expect(overlay.document).toContainText('Paragraph 40 of The other trip.');
-    await overlay.body.evaluate((body) => body.scrollTo({ top: 120 }));
-    await expect.poll(() => overlay.scrollTop()).toBe(120);
-
-    await docTabs.document(long).show.click();
-    await expect(overlay.title).toHaveText('The long trip');
-    expect(await overlay.scrollTop()).toBe(300);
-    await docTabs.document(other).show.click();
-    await expect(overlay.title).toHaveText('The other trip');
-    expect(await overlay.scrollTop()).toBe(120);
-    await docTabs.first.click();
-    expect(await scrollOf()).toBe(400);
-
-    await docTabs.document(long).close.click();
-    await panel.document(long).root.click();
-    await expect(overlay.title).toHaveText('The long trip');
-    expect(await overlay.scrollTop()).toBe(0);
-  });
-
-  test('a tab read to its end, shown again where its body reaches less far, shows its end, and stays there as its text grows', async ({
-    page,
-    people,
-    projects,
-    overlay,
-    docTabs,
-  }) => {
-    await setDesktopViewport(page, { width: 1280, height: 520 });
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Reach'), members: [me.handle!] });
-    const paragraphs = (count: number) => Array.from({ length: count }, (_, index) => `Paragraph ${index + 1} of the handbook.`).join('\n\n');
-    await projects.saveProjectDocument(id, 'handbook', `# How we travel\n\n${paragraphs(40)}\n`);
-    await projects.endTurn(id);
-    await overlay.openProjectDocument(id, 'handbook');
-    await expect(overlay.document).toContainText('Paragraph 40 of the handbook.');
-    await overlay.body.evaluate((body) => body.scrollTo({ top: body.scrollHeight }));
-    await expect.poll(() => overlay.scrollTop()).toBeGreaterThan(0);
-    const read = await overlay.scrollTop();
-    const end = () => overlay.body.evaluate((body) => body.scrollHeight - body.clientHeight);
-
-    await docTabs.first.click();
-    await page.setViewportSize({ width: 1280, height: 720 });
-    await docTabs.tab('handbook').show.click();
-    await expect(overlay.title).toHaveText('How we travel');
-    expect(await end()).toBeLessThan(read);
-    expect(await overlay.scrollTop()).toBe(await end());
-
-    const shown = await overlay.scrollTop();
-    await projects.saveProjectDocument(id, 'handbook', `# How we travel\n\n${paragraphs(60)}\n`);
-    await expect(overlay.document).toContainText('Paragraph 60 of the handbook.');
-    await expect(overlay.writing).toBeVisible();
-    expect(await overlay.scrollTop()).toBe(shown);
-  });
-
   test('an attachment’s tab keeps its scroll while another shows for longer than what its body reads is kept unread, at its item’s address and at its document’s', async ({
     page,
     people,
@@ -349,9 +265,12 @@ test.describe('Documents in tabs', () => {
     await expect(overlay.attachment.root).toContainText('Paragraph 80 of the map.');
     await overlay.body.evaluate((body) => body.scrollTo({ top: 300 }));
     await expect.poll(() => overlay.scrollTop()).toBe(300);
-    // At its document's address, with the document's own tab closed.
+    // At its document's address, with the document's own tab closed. The timeline, under the tabs, keeps its scroll too.
     await docTabs.first.click();
     await timeline.item(trip).card.open.click();
+    const feedTop = () => timeline.root.evaluate((feed) => feed.scrollTop);
+    await timeline.root.evaluate((feed) => feed.scrollTo({ top: 40 }));
+    await expect.poll(feedTop).toBe(40);
     await overlay.attachmentChip(route).click();
     await expect(page).toHaveURL(documentAttachmentAddress(id, trip, route));
     await expect(overlay.attachment.root).toContainText('Paragraph 80 of the route.');
@@ -361,6 +280,7 @@ test.describe('Documents in tabs', () => {
 
     // Past the five minutes a query no one reads is kept for.
     await docTabs.first.click();
+    expect(await feedTop()).toBe(40);
     await page.clock.fastForward('06:00');
     await docTabs.attachment(map).show.click();
     await expect(overlay.attachment.root).toContainText('Paragraph 80 of the map.');
@@ -368,50 +288,6 @@ test.describe('Documents in tabs', () => {
     await docTabs.attachment(route).show.click();
     await expect(overlay.attachment.root).toContainText('Paragraph 80 of the route.');
     expect(await overlay.scrollTop()).toBe(200);
-  });
-
-  test('an attachment is a tab of its own, “Attachment of <item>” in its head, its document a link there that shows the document’s tab', async ({
-    page,
-    people,
-    projects,
-    timeline,
-    overlay,
-    docTabs,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Attachment'), members: [me.handle!] });
-    const trip = await projects.place(id, { kind: 'document', title: 'The trip', text: card('The trip') });
-    const notice = await projects.place(id, { kind: 'notice', title: 'The camp', text: 'What we saw.\n' });
-    const [notes] = await projects.attach(trip, [NOTES]);
-    const [map] = await projects.attach(notice, [{ ...NOTES, title: 'Camp map', filename: 'camp-map.md', content: '# The camp\n' }]);
-    await timeline.open(id);
-
-    await timeline.item(trip).card.open.click();
-    await overlay.attachmentChip(notes).click();
-    await expect(page).toHaveURL(documentAttachmentAddress(id, trip, notes));
-    expect(await docTabs.keys()).toEqual([`document ${trip}`, `attachment ${notes}`]);
-    await expect(docTabs.attachment(notes).title).toHaveText('Tent notes');
-    await expect(overlay.title).toHaveText('Tent notes');
-    await expect(overlay.sub).toHaveText('Attachment of “The trip”');
-    await expect(overlay.back).toHaveCount(0);
-    await expect(overlay.documentLink).toHaveAttribute('title', 'Open the document');
-    await overlay.documentLink.click();
-    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, trip)));
-    await expect(docTabs.document(trip).show).toHaveAttribute('aria-selected', 'true');
-    expect(await docTabs.keys()).toEqual([`document ${trip}`, `attachment ${notes}`]);
-
-    // Its chip on the card opens the same tab, at the attachment's address under the item's.
-    await docTabs.first.click();
-    await timeline.item(trip).attachment(notes).click();
-    await expect(page).toHaveURL(await projects.linkAt(attachmentAddress(id, trip, notes)));
-    expect(await docTabs.keys()).toEqual([`document ${trip}`, `attachment ${notes}`]);
-    await expect(overlay.documentLink).toBeVisible();
-
-    // An item with no document names it, with no link.
-    await docTabs.first.click();
-    await timeline.item(notice).attachment(map).click();
-    await expect(overlay.sub).toHaveText('Attachment of “The camp”');
-    await expect(overlay.documentLink).toHaveCount(0);
   });
 
   test('the handbook, the journal and the project document each open as a tab of their own from the Documents tab', async ({

@@ -1,8 +1,8 @@
 /**
  * A busy button (F148): a press that writes disables its button at once and, once the write has
  * waited a third of a second, turns its icon into the spinner, Lucide's loader turning, until the
- * server answers, so that a quick write never flashes one. One press that writes at a time: another
- * while one waits does nothing.
+ * server answers, so that a quick write never flashes one. That one press writes at a time is
+ * src/hooks/use-press.browser.test.tsx's.
  */
 
 import type { Page } from '@playwright/test';
@@ -58,33 +58,5 @@ test.describe('A busy button', () => {
     await restore();
 
     await expect(notice.root).toHaveAttribute('data-state', 'done');
-  });
-
-  test('takes one press that writes at a time: another while one waits does nothing', async ({ page, people, projects, timeline }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('One press'), members: [me.handle!] });
-    const firstId = await projects.place(id, { kind: 'notice', title: 'First', text: NOTICE });
-    const secondId = await projects.place(id, { kind: 'notice', title: 'Second', text: NOTICE });
-    const first = timeline.item(firstId);
-    const second = timeline.item(secondId);
-    await timeline.open(id);
-    const writes: string[] = [];
-    page.on('request', (request) => {
-      const { pathname } = new URL(request.url());
-      if (request.method() === 'POST' && pathname.startsWith('/api/items/')) writes.push(pathname);
-    });
-
-    const restore = await slowNetwork(page, 1_500);
-    await first.read.click();
-    await expect(first.read).toBeDisabled();
-    await second.read.click();
-    await expect(second.read).toBeEnabled();
-    await restore();
-
-    await expect(first.root).toHaveAttribute('data-state', 'done');
-    await expect(second.root).toHaveAttribute('data-state', 'open');
-    expect(writes).toEqual([`/api/items/${firstId}/read`]);
-    await second.read.click();
-    await expect(second.root).toHaveAttribute('data-state', 'done');
   });
 });
