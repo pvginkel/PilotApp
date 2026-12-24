@@ -867,9 +867,9 @@ The turns a test plays are invented, in `backend/tests/fixtures/raw/turn_text.js
 `turn_resumed.jsonl`, a turn that carries `turn_text.jsonl`'s conversation on, and
 `turn_background.jsonl`, a turn the worker holds open: the model's turn that leaves a command in
 the background, its answer to the worker's nudge and the turn the command's notification starts,
-read by `raw_turn(name)`, and in the browser suite by `rawTurn(name)`, with `modelTurns(name)` its
-lines by the model's turns in it, each ending on `claude`'s own `result` line
-(`frontend/tests/support/controller.ts`): bare `claude` lines in the shapes of its stream-json, which the fake frames as
-the controller does, each `result` line with its `modelUsage` and each `rate_limit_event` with its
-`unifiedWindows` ([`usage.md`](usage.md)). No line of them is a real
+read by `raw_turn(name)`, in the Playwright suite by `rawTurn(name)`
+(`frontend/tests/support/controller.ts`) and, `turn_background.jsonl` alone, in the frontend's unit
+suite (`frontend/src/lib/chat/view.test.ts`): bare `claude` lines in the shapes of its stream-json,
+which the fake frames as the controller does, each `result` line with its `modelUsage` and each
+`rate_limit_event` with its `unifiedWindows` ([`usage.md`](usage.md)). No line of them is a real
 session's.

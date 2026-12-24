@@ -270,7 +270,7 @@ gate included, `tests/api/items/test_items_live.py`'s `TestRequest` and
 `tests/api/testing_record/test_testing_record_pilot_waits.py`. The deliveries are invented, in
 `tests/support/youtrack.py`.
 
-The browser suite's backends wait a day before the batcher places a run
+The Playwright suite's backends wait a day before the batcher places a run
 (`WAIT_QUIET_WINDOW_SECONDS` in `frontend/tests/support/backend-env-extensions.ts`), so a firing
 stays pending there until a spec places its run. The `waits` fixture (`frontend/tests/support/waits.ts`)
 wraps the routes: `add`, `transition`, `due`, `run` and `close`. A run starts in the fake

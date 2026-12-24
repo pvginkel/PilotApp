@@ -288,8 +288,10 @@ revisions' tests, `tests/migrations/test_0043_conversations.py` and
 closes one.
 
 The browser's specs are `frontend/tests/timeline/conversations.spec.ts`, the box and the line,
-and `frontend/tests/chat/conversation-transcript.spec.ts`, the transcript. The `conversations`
-fixture (`frontend/tests/support/conversations.ts`) gives a spec a calling session:
+and `frontend/tests/chat/conversation-transcript.spec.ts`, the transcript. The unit suite has the
+environment's icon in the box on a phone (`conversation.browser.test.tsx`) and a conversation's
+place among the timeline's rows (`rows.test.ts`), both in `frontend/src/components/timeline/`. The
+`conversations` fixture (`frontend/tests/support/conversations.ts`) gives a spec a calling session:
 `conversations.caller(<environment name>, <session>)`, a service user of its own on a connection of
 its own, calling from an environment the record names, which opens a conversation as the surface
 does (`start`), sends its next message (`send`) and ends it (`end`); the conversation's session
