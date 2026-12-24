@@ -926,7 +926,7 @@ posted, Pilot's Done, a wait's firing and attachments hung each raise `project_c
 engine, so an
 open screen follows them ([`timeline.md`](timeline.md)), and so do a save of the handbook, the
 journal or the project document that changes its text or takes it for the session, and a turn's end, for each
-document it lets go. The frontend suite's `projects` fixture (`frontend/tests/support/projects.ts`)
+document it lets go. The Playwright suite's `projects` fixture (`frontend/tests/support/projects.ts`)
 wraps them (`make`, `makeWithSession`, `makeDraft`, which answers `{id, folder}`, `place`, `save`,
 `saveProjectDocument`, `endTurn`, `doneByPilot`, `attach`, `attachToDraft`, `draft`, `register`,
 `workerAttach`, `askWriter`, `clarify`, `note`, `alert`, `writeNotable`, `list`, `seeded`, `head`, `transition`, `archiveListed`, `bringBack`, `sightings`, `loadScenario`, the item writes of

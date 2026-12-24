@@ -281,8 +281,9 @@ at rest, short of its controls under the pointer.
 
 The screen's specs are `frontend/tests/dashboard/`, through the page object
 `tests/support/page-objects/dashboard-page.ts` (the `dashboard` fixture), which also counts the
-page's reads of the engine (`rowsReads()`, `dashboardReads()`). `state.spec.ts` runs with no page:
-it holds `lib/dashboard/state.ts` to the file of states (`backend/dashboard-states/states.json`,
+page's reads of the engine (`rowsReads()`, `dashboardReads()`). The rules that need no page are the
+unit suite's ([`unit-tests.md`](unit-tests.md)), beside their modules in `lib/dashboard/`:
+`state.test.ts` holds `state.ts` to the file of states (`backend/dashboard-states/states.json`,
 [`dashboard.md`](dashboard.md#a-views-state)), each normal form read and written back as it is,
 each refused one thrown as a `StateFormError` or read for the server to refuse. A spec reads exact
 figures on the tally loaded on projects of its own (`collection.loadScenario('tally', …)`,

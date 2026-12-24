@@ -308,16 +308,16 @@ class that replaced a `text-[Npx]`, which set no line, keeps the body's with it,
 
 **The avatars.** The palette is `--avatar-1` to `--avatar-6`, each with its `-text`: the primary
 tint, pink, green, amber, violet and teal. A person's avatar slot counts from 1 and slot *n* takes
-colour (*n* − 1) modulo 6, plus 1; `tests/shell/avatars.spec.ts` measures every pair at 4.5:1 or
-better in both themes. Pilot's avatar is outside the palette: its circle `--avatar-pilot`, a grey,
-and its mark's lines the primary blue, `--avatar-pilot-text` (D118), wherever it shows, the
-timeline, the session log, settled lines and the chat. In the light theme the blue is the primary's
-strong shade, `--primary-strong`, at about 4.3:1 on the grey, where the primary stands at 2.5:1,
-under the 3:1 WCAG asks of a graphic; the dark theme's primary stands at 3.1:1 (D179). The spec pins
-the mark's colour in each theme and its contrast at 3:1 or better. `Avatar`
-(`components/shared/avatar.tsx`) shows a person's initials with their full name as its tooltip, or
-a user icon for a name without initials. It is 38px, `sm` 29px and `xs`, an answer's, 24px, its
-initials 14.5, 12 and 10.2px, and Pilot's mark 13/20 of the circle.
+colour (*n* − 1) modulo 6, plus 1; `src/components/shared/avatar.browser.test.tsx` measures every
+pair at 4.5:1 or better in both themes. Pilot's avatar is outside the palette: its circle
+`--avatar-pilot`, a grey, and its mark's lines the primary blue, `--avatar-pilot-text` (D118),
+wherever it shows, the timeline, the session log, settled lines and the chat. In the light theme the
+blue is the primary's strong shade, `--primary-strong`, at about 4.3:1 on the grey, where the
+primary stands at 2.5:1, under the 3:1 WCAG asks of a graphic; the dark theme's primary stands at
+3.1:1 (D179). The test pins the mark's colour in each theme and its contrast at 3:1 or better.
+`Avatar` (`components/shared/avatar.tsx`) shows a person's initials with their full name as its
+tooltip, or a user icon for a name without initials. It is 38px, `sm` 29px and `xs`, an answer's,
+24px, its initials 14.5, 12 and 10.2px, and Pilot's mark 13/20 of the circle.
 
 **The gold bar's** are `--gold`, `--gold-foreground` and `--gold-edge`, its surface, its text and
 the rule under each line, light and dark; a badge redeclares the light theme's three on
@@ -713,8 +713,8 @@ dialog (`ConfirmDialog`, above) stays where an act asks in one: Finish, Archive 
 
 Test ids: `<testId>` the popover, a `dialog` named by `label`, `<testId>.yes`, `<testId>.cancel`
 and `<testId>.layer`; specs reach them through `askOf(page, testId)`
-(`frontend/tests/support/ask.ts`), which reads `head` and `lines` too, and `tests/shell/ask.spec.ts`
-pins the question on the desktop and the phone.
+(`frontend/tests/support/ask.ts`), which reads `head` and `lines` too, and
+`src/components/shared/ask.browser.test.tsx` pins the question on the desktop and the phone.
 
 ## The keys
 
@@ -858,27 +858,36 @@ sync's `/api/sync/files/*.json` among them. Both are in the template-owned `ngin
 
 ## Testing it
 
-A whole run of the frontend suite is on one production build in test mode (D278). The frontend test
-verb builds it with `VITE_TEST_MODE=true pnpm build-fast`, the lint verb running the check
-`pnpm build` adds, and `run-suite`, CI's entry point, with `VITE_TEST_MODE=true pnpm build`, its
-check included; then each runs the suite once on it under `PLAYWRIGHT_PREVIEW_MODE=true`, the whole
-suite, or for `run-suite` the selection `--frontend-args` gives it, its report `frontend.xml`.
-Under that setting each worker's frontend is `vite preview` on `dist/`
-(`frontend/scripts/testing-server.sh`), which refuses a `dist/` without the Playwright bridges that
-`VITE_TEST_MODE` puts into the bundle; the image's own build stays plain. The verb is one
-statement, so that a failed build runs no test on the `dist/` an earlier build left. A phase's gate
-has it run a selection of the suite on the same build, at as many workers: the specs the phase
-changed, the tests it named and the core, the tests tagged `@core`, one a spec at most and at least
-one in every folder of screens
-([`slice-test-plan.md`](slice-test-plan.md#the-tests-a-phases-gate-runs)).
-A direct `pnpm playwright test`, as on one spec, stays on the Vite dev server and builds nothing.
-The build is the lighter load: at four workers a run peaks at 4.0 to 4.3 GiB on it, at 6.0 to 6.3 on the dev
+The frontend has two suites. A component's looks and states, and the logic under it, are the unit
+suite's, which has no backend ([`unit-tests.md`](unit-tests.md)). The test of either stands beside
+the component or the module, under its name, and is looked for there: a page here names the specs of
+its subject and seldom a unit test. What only the whole app shows is the Playwright suite's, which
+this section is on
+([`change-discipline.md`](change-discipline.md#a-behaviour-is-proven-at-the-lowest-layer-that-can-show-it)).
+`run-suite`, CI's entry point, runs the two as its one frontend suite: the unit tests first, whole
+whatever it was asked to select, their report `frontend-unit.xml`, and then Playwright, whether they
+passed or not.
+
+A whole run of the Playwright suite is on one production build in test mode (D278). The frontend
+test verb builds it with `VITE_TEST_MODE=true pnpm build-fast`, the lint verb running the check
+`pnpm build` adds, and `run-suite` with `VITE_TEST_MODE=true pnpm build`, its check included; then
+each runs the suite once on it under `PLAYWRIGHT_PREVIEW_MODE=true`, the whole suite, or for
+`run-suite` the selection `--frontend-args` gives it, its report `frontend.xml`. Under that setting
+each worker's frontend is `vite preview` on `dist/` (`frontend/scripts/testing-server.sh`), which
+refuses a `dist/` without the Playwright bridges that `VITE_TEST_MODE` puts into the bundle; the
+image's own build stays plain. The verb is one statement, so that a failed build runs no test on the
+`dist/` an earlier build left. A phase's gate has it run a selection of the suite on the same build,
+at as many workers: the specs the phase changed, the tests it named and the core, the tests tagged
+`@core`, one a spec at most and at least one in every folder of screens
+([`slice-test-plan.md`](slice-test-plan.md#the-tests-a-phases-gate-runs)). A direct
+`pnpm playwright test`, as on one spec, stays on the Vite dev server and builds nothing. The build
+is the lighter load: at four workers a run peaks at 4.0 to 4.3 GiB on it, at 6.0 to 6.3 on the dev
 servers. What the dev server alone shows, a direct run alone sees: React's StrictMode is inert in
 the build, so its development warnings never reach a spec's console check, and
 `tests/infrastructure/dev-server.spec.ts` skips on the preview. A test that needs the build, the
 SharedWorker's, carries the `@preview` tag and skips on the dev server.
 
-The frontend suite's fixtures (`frontend/tests/support/fixtures.ts`):
+The Playwright suite's fixtures (`frontend/tests/support/fixtures.ts`):
 
 - `people`: `signIn({name?, handle?, subject?})` signs in a person with a handle, chosen through
   the API, the same `subject` signing the same person in again; `firstSignIn({name?, subject?})`
@@ -932,8 +941,9 @@ The frontend suite's fixtures (`frontend/tests/support/fixtures.ts`):
   `localStorage`'s `pilot` before they load, `tests/shell/size.spec.ts` pinning the steps, the slider
   and the phone's default, and `size-measures.spec.ts` the measures written back under the zoom.
 - `DrawnBar` and `expectDrawnBar` (`tests/support/scroll-bar.ts`) read a pane's drawn scrollbar,
-  `tests/shell/scrollbar.spec.ts` pinning it; a popover's scroll is read in its body,
-  `<testId>.body`. `tests/timeline/busy-press.spec.ts` pins a busy button and
+  `tests/shell/scrollbar.spec.ts` pinning that every pane has one, and
+  `src/components/shared/scroll-bar.browser.test.tsx` what it does; a popover's scroll is read in
+  its body, `<testId>.body`. `tests/timeline/busy-press.spec.ts` pins a busy button and
   `tests/timeline/starts-work.spec.ts` the mark: a marked button holds two svgs, its icon and
   `.job-glyph`.
 - `browserPush` gives the spec's browser its notifications permission and a subscription from the

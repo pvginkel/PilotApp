@@ -153,7 +153,7 @@ user. That user, `Local Admin` with the subject `local-user`, meets the handle s
 the dev seed does not hold it, so recreating the database takes its handle with it.
 
 In testing mode a test session (`POST /api/testing/auth/session`) is checked like a token, by the
-API and the event stream alike: it passes only if its roles include `editor`. The frontend suite's
+API and the event stream alike: it passes only if its roles include `editor`. The Playwright suite's
 `auth.createSession()` gives a session no roles unless told, so a test that signs in passes
 `roles: ['editor']`. A spec that swaps a signed-in page's session for one without the role, to see
 a read refused, does it through `people.withoutRole()`, which waits for the page's fetches under the
