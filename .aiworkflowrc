@@ -25,9 +25,9 @@ selection = true
 [doc_gate]
 # The gates after the full test run select by the same statements, from what
 # changed since each suite's last full green: the wrap-up's, the one before the
-# push and the fixes pass's. A full run follows them here only where origin moved
-# meanwhile, so what they miss shows first in the push's build, and a red build
-# deploys nothing.
+# push and the fixes pass's. A full run follows them here only where a run takes
+# in an origin that moved, and never in the fixes pass, so what they miss shows
+# first in the push's build, and a red build deploys nothing.
 selection = true
 
 [doc_phase]

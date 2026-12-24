@@ -1,9 +1,8 @@
 # Slice delivery: the push, the build and the rollout
 
 How what a slice's run committed reaches `origin` and `pilot-dev`. The run loop's driver does it,
-with no session: once the slice is reviewed, wrapped up and documented, the driver gates the tree,
-runs this project's checks, takes `origin` in and the devlock, pushes once and follows the build and
-the rollout to their end. A short session, Acceptance, then rules the criteria on what was delivered
+with no session: it runs this project's checks, pushes once and follows the build and the rollout to
+their end. A short session, Acceptance, then rules the criteria on what was delivered
 ([`slice-test-plan.md`](slice-test-plan.md)).
 
 The commands are this project's own. `.aiworkflowrc`'s `[delivery]` table names them for each repo
@@ -16,71 +15,55 @@ the driver delivers, and each script's own text says what it does and what its e
 | `scripts/push-delivery.py`, [the push](#the-roll-check) | yes | yes | no, a plain `git push` |
 | `scripts/follow-delivery.py`, [after it](#following-a-build) | yes | yes | no, `true`: a push starts nothing |
 
-The driver runs each from the root of the repo it pushes and hands it the push in the environment,
-the range, the commit and a folder of its own for its files. What a command prints is in the slice
-folder, `delivery/r<N>/<Repo>_<command>.log`, `<N>` the round of delivery and `<command>`
-`before-1`, `before-2`, `push` or `follow`, and its folder is beside that, named the same. A command
-that runs again in one round, as a check does over a range that changed, has `_2` behind both names,
-then `_3`. Of a check or a follow over the same commit the last counts; every push that went out
-does, a round that pushes a repo twice having two. Each runs by hand too, as [where the session
-delivers](#where-the-session-delivers). The driver ends a command after three hours. The two checks
-stand under a `timeout` of 15 minutes, and the push and the follow end by themselves inside those
-three hours.
+Each runs by hand too, as [where the session delivers](#where-the-session-delivers). The two checks
+stand under a `timeout` of 15 minutes, and the push and the follow end by themselves inside the three
+hours after which the driver ends a command.
 
-This page says what the commands do, the order the pushes hold, and what a session does in the few
-cases where it delivers in the driver's place. What a slice's plan has to say for its delivery is in
+**The fixes pass delivers with the same commands and has no Acceptance.** It pushes what the operator
+had fixed once they answered the close-out report. No session looks at the stage behind it, so nobody
+rules on the exit of the push command there, runs [the deployed checks](slice-test-deployed.md) or
+compares production with its record.
+
+This page has what PilotApp alone knows: what the commands do, what their exits mean, the order the
+pushes hold and what a session does where it delivers in the driver's place. What the driver does
+around them, what holds a push, what it makes of each exit and where it stops, is in the `dev`
+plugin's docs: `docs/run-loop.md`, § After the last phase and § The fixes pass, and
+`docs/project-contract.md`, § Delivery. What a slice's plan has to say for its delivery is in
 [`change-discipline.md`](change-discipline.md#what-a-plan-owes-the-delivery), which the plan-writer
 and the plan review are handed.
 
 ## Before the push
 
-The driver does four things, in this order, and pushes nothing while one of them holds it. It goes
-over them again before each repo's push and does again what changed since: a build it followed can
-have committed in the next repo.
+Two checks of this project's run over the range about to be pushed, and one that fails holds the push:
 
-1. **The gate.** Build and lint of every repo of the run, and the tests over what was written since
-   the full test run that the slice review started on ([`suites.md`](suites.md#the-gate)). A red
-   holds the push, but for one that the full test run noted already and one shown to be older than
-   what the slice wrote since that run: each has its entry in the close-out report. Its log is
-   `delivery_gate_r<N>.log` in the slice folder, `<N>` counting the gates of the run and not its
-   rounds.
-2. **This project's checks**, each over the range about to be pushed. One that fails holds the push,
-   and the run stops and asks the operator, since the driver takes no commit out of merged history.
-   - **The scan for credentials**, `scripts/scan-credentials.py`, in every repo the slice reaches:
-     those of the table, and by its key `others` any that has no entry there, as Architecture, which
-     is public. It reads all that the push adds, as `git log -p` shows it, the commit
-     messages and the paths included, and a line that a later commit of the range takes out again.
-     It looks for the patterns of tokens and keys, for a generated value written as a literal, and
-     for the values of this environment's own secrets, the two credentials of the test account among
-     them. It names where a hit is and never prints what it found. [A hit](#a-hit-of-the-scan) is
-     always a stop. What has no pattern, an excerpt of a real project, chat or decision document, is
-     the slice review's to find
-     ([`change-discipline.md`](change-discipline.md#public-code-private-specs)).
-   - **Production as it stands**, `scripts/production-record.py`, before a push of PilotApp or
-     PilotDeploy. Production's pod and its images, the commit PilotDeploy's `prd` is at and the
-     release that moved it there are recorded in the file `production` in the command's folder, for
-     Acceptance, which compares them once the stage has rolled
-     ([`slice-test-deployed.md`](slice-test-deployed.md), step 1).
-3. **`origin`.** Where another slice or a build's pin commit moved it, the driver takes it in and
-   runs the full test run again in the repos it came into. It leaves a repo to the session where the
-   rebase conflicts or the tree is dirty, and PilotApp too where both `origin` and the slice add
-   migrations.
-4. **The devlock** (D024). `.aiworkflowrc` names a lease, `slices/.devlock.lock` in the spec repo,
-   the mount every environment of the project shares. The driver takes it before the first push and
-   keeps it until Acceptance is over, so two slices never push, roll and check `pilot-dev` at once.
-   It lets it go at every stop, before a red is looked into and while the run writes, as for the phase
-   a finding of Acceptance's becomes, and takes it again for the next push. A run that waits for it
-   names the holder in its log, from the `dev-holder` note the driver writes beside the lease. No
-   session takes or frees it.
+- **The scan for credentials**, `scripts/scan-credentials.py`, in every repo the slice reaches: those
+  of the table, and by its key `others` any that has no entry there, as Architecture, which is
+  public. It reads all that the push adds, as `git log -p` shows it, the commit messages and the
+  paths included, and a line that a later commit of the range takes out again. It looks for the
+  patterns of tokens and keys, for a generated value written as a literal, and for the values of this
+  environment's own secrets, the two credentials of the test account among them. It names where a hit
+  is and never prints what it found. [A hit](#a-hit-of-the-scan) is always a stop. What has no
+  pattern, an excerpt of a real project, chat or decision document, is the slice review's to find
+  ([`change-discipline.md`](change-discipline.md#public-code-private-specs)).
+- **Production as it stands**, `scripts/production-record.py`, before a push of PilotApp or
+  PilotDeploy. Production's pod and its images, the commit PilotDeploy's `prd` is at and the release
+  that moved it there are recorded in the file `production` in the command's folder, for Acceptance,
+  which compares them once the stage has rolled ([`slice-test-deployed.md`](slice-test-deployed.md),
+  step 1).
+
+**The devlock** (D024) is the lease `slices/.devlock.lock` in the spec repo, the mount every
+environment of the project shares, so that two slices never push, roll and check `pilot-dev` at once.
+The driver takes it and lets it go, and no session does either.
 
 ### A hit of the scan
 
 **A hit always stops the run, and the operator alone clears it.** Nothing that a slice commits or
-leaves in the tree does: the driver runs the scan as PilotApp's `origin/main` has it, not the tree's,
+leaves in the tree does: the scan that runs is the one PilotApp's `origin/main` has, not the tree's,
 and no list of exceptions stands anywhere. A change of the scan itself, or of its line in
-`.aiworkflowrc`, is a hit too, since the next push would run it.
+`.aiworkflowrc`, is a hit too, since later pushes are scanned with it.
 
-The stop is a document with the scan's output, a line a hit with its place, its rule and an id. Then:
+The stop is a document with the end of the scan's output, a line a hit with its place, its rule and
+an id. Then:
 
 1. **The operator says what each hit is.** They look at the line in the commit named, or have
    somebody look, and answer the document:
@@ -92,15 +75,14 @@ The stop is a document with the scan's output, a line a hit with its place, its 
      slice's unpushed commits. A secret that was anywhere else meanwhile is revoked too.
    - **Some are none and others are secrets:** `Clear it`, with a note that begins `accept <id>`,
      with one id or several, for those that are none. What to do with the others goes behind a full
-     stop, with no id in it.
-2. **The run-slice session resumes the run.** It enters nothing anywhere: Pilot writes the answer
-   into the document in the slice's `asks/`, and the scan reads it there. It rewrites history only
-   where the operator's words hand it to that session.
-3. **The scan runs again.** It lets a hit pass that a person's answer accepts, never Pilot's own
-   (`by: agent`), and prints it as `ACCEPTED`, with the document and the words, in the output that
-   Acceptance is given. An answer that leaves in doubt what it accepts clears nothing, and the output
-   names it: one whose reason says so of some of the hits alone ("only the second is invented"),
-   sets a condition, or does not say that they are none.
+     stop, with no id in it. **An id clears its hit at once, whatever the note says behind it**:
+     `accept <id>, once it is revoked` waits for nothing. So the id of a secret goes into no note.
+2. **The scan runs again and reads the answer** in the slice's `asks/`, where Pilot writes it, so
+   nobody enters it anywhere. It lets a hit pass that a person's answer accepts, never Pilot's own
+   (`by: agent`), and prints it as `ACCEPTED`, with the document and the words. An answer that leaves
+   in doubt what it accepts clears nothing, and the output names it: one without ids whose reason
+   says so of some of the hits alone ("only the second is invented"), sets a condition, or does not
+   say that they are none.
 
 An acceptance covers what was looked at: that value under that rule in that file. Another value in
 the file, or the same one elsewhere, is a new hit. A private key is looked at whole, so a key whose
@@ -108,11 +90,10 @@ lines change is another. It holds for this slice alone.
 
 ## The order of the pushes
 
-The driver pushes one repo at a time and follows each to its end before the next. `plan.md` names
-the order where the slice needs one, under `## Push order`, and says there where the slice is
-delivered by hand ([what a plan owes](change-discipline.md#what-a-plan-owes-the-delivery)); with
-neither, the repos go in the order of their paths, PilotApp before PilotDeploy. A repo under the
-plan's `## Push holds` is not pushed. The reasons behind the order:
+The driver pushes one repo at a time and follows each to its end before the next, in the order that
+`plan.md` names, or else in that of their paths, PilotApp before PilotDeploy.
+[`change-discipline.md`](change-discipline.md#what-a-plan-owes-the-delivery) says what a plan has to
+name, for these reasons:
 
 - **PilotDeploy goes first in a slice that changes both**, so its plan always names the order. A
   build of PilotApp pins its images in PilotDeploy (`cicd.writeVersionPins`): it edits
@@ -121,18 +102,20 @@ plan's `## Push holds` is not pushed. The reasons behind the order:
   `origin/main` does not already hold. A key the slice adds there has to be on `origin` before that
   build, and so does what the new image needs of the chart. Where neither side needs the other it
   still goes first, because every green build that did not [skip its work](#following-a-build)
-  commits its pins to PilotDeploy's `main`, which the driver then has to take in and test again
-  before it can push there.
+  commits its pins to PilotDeploy's `main`, which then has to be taken in and tested again before a
+  push there.
 - **The image first, where the chart needs the new image**: the order is `- root`, then
   `- ../PilotDeploy`. The driver follows PilotApp's build to its end and takes in the pin commit it
   made before it pushes the chart.
 - **A slice that reaches a repo with no entry in the table is delivered by hand**, since no command
   here follows what a push there starts, and the driver would go on to the next repo at once.
   ArgoCDDeploy and Architecture are such: no environment of the project declares them, and preflight
-  fails every run on an entry whose clone is not there. The driver still runs the scan over them,
-  before that session starts. They are the estate's, and a push there needs the operator's ruling in
-  the plan too. Where the plan left `by hand` out, the driver pushes the repo and follows nothing,
-  and Acceptance follows the build ([`slice-test-plan.md`](slice-test-plan.md#0-preconditions)).
+  fails every run on an entry whose clone is not there. The scan runs over them all the same, before
+  that session starts. They are the estate's, and a push there needs the operator's ruling in the
+  plan too. Where the plan left `by hand` out, the driver pushes the repo and follows nothing, and
+  Acceptance follows the build ([`slice-test-plan.md`](slice-test-plan.md#0-preconditions)). The
+  fixes pass has no session to deliver by hand, so there the driver always pushes such a repo itself,
+  and nobody follows what that starts.
 - **A registry entry only once what it names exists.** A producer's entry in Architecture's
   `pipeline-producers.yaml` waits until its `AaC/<Repo>` job has a green build: a registered
   producer with no artifact fails `AaC/Architecture`'s collector. A stage of Pilot's in
@@ -185,7 +168,8 @@ not wait for it: it follows an `AaC/*` build to that build's own result alone.
   it. The pin commit starts `AaC/PilotDeployDev` alone, which is not followed.
 - **PilotDeploy's**: every commit of the pushed range into `pilot-dev`, the newest first, since
   `track_build.py --deploy` goes by one commit's own diff and a commit of docs may stand on one of
-  the chart's; then `AaC/PilotDeployDev`.
+  the chart's; then `AaC/PilotDeployDev`. An empty commit has Argo CD [run a failed sync
+  again](#a-sync-run-again), so the newest commit of the stage's under it is followed in its place.
 
 **Which build says how the push ended.** The command asks Jenkins for every build a job still has
 and goes by those that carry the pushed commit: checked out at it, or at one that stands on it,
@@ -220,50 +204,69 @@ check's `BUILD_LONGEST` with it.
 | The command | What it saw | What it is for the slice |
 |-------------|-------------|--------------------------|
 | `0`, delivered | Every build is green and `pilot-dev` rolled the commit, or nothing had to roll | The deployed checks are next. The roll check ended before the follow began, which it does once the site has been back for 15 s. A build that skipped its work, which the last line says, owes no deployed check. |
-| | `track_build.py`'s `8`: the stage rolled the commit and is unhealthy by a CronJob's run from before the sync alone | As above. The push did not cause it; Acceptance reports it to the operator. |
+| | `track_build.py`'s `8`: the stage rolled the commit and is unhealthy by a CronJob's run from before the sync alone | As above. The push did not cause it, and Acceptance reports it to the operator. |
 | `1`, the build is red | A build failed or was aborted, and nothing was followed into Argo CD | [A red build](#a-red-build). |
 | | `AaC/PilotApp` or `AaC/PilotDeployDev` alone is red, which the last line says | The stage does run the slice. The architecture model is what the fix is for. |
-| `2`, the rollout failed or never came | `track_build.py`'s `5`: the sync failed, an error condition, or the Application settled `Degraded` or `Missing` | A finding, the first fact of Acceptance's dispatch. The diagnosis written into the command's folder names the failing resources and holds the PreSync hook's log. |
+| `2`, the rollout failed or never came | `track_build.py`'s `5`: the sync failed, an error condition, or the Application settled `Degraded` or `Missing` | The diagnosis written into the command's folder names the failing resources and holds the PreSync hook's log. What a cause outside the slice broke, [a sync run again](#a-sync-run-again) mends. |
 | | Its `6`: the Application had not rolled the commit ten minutes after Argo CD saw it | As for `5`, its diagnosis beside it. |
 | | Its `7`: Argo CD never saw the commit (a lost webhook), or the sync is not automated | As for `5`. This kubeconfig cannot sync or refresh an Application, and waiting longer does not help. |
 | | A green build that did its work and gave no Application a commit to roll | As for `5`: it wrote no pin, or nothing follows the pin it wrote. |
-| `3`, it could not tell | Jenkins or the cluster did not answer for two minutes, a fetch failed, there is no clone of PilotDeploy, or its time ran out, the last line naming a build that still runs | The driver runs it once more, then stops the run. The cause is put right and the run resumed; the build is not run again. |
-| | A build ended before its checkout, so that Jenkins has no commit for it, or none ever came. The output names each one that may be the push's, and its console is kept in the command's folder | The build is lost, and is [made again by a push](#a-build-made-again). |
+| `3`, it could not tell | Jenkins or the cluster did not answer for two minutes, a fetch failed, there is no clone of PilotDeploy, or its time ran out, the last line naming a build that still runs | The cause is put right, and the command is run again on the same commit, which starts no build. |
+| | A build ended before its checkout, so that Jenkins has no commit for it, or none ever came. The output names each one that may be the push's, and its console is kept in the command's folder | The build is lost, and is [made again by a push](#a-build-made-again) of an empty commit, which the last line gives as a command. |
 
 Where the first of a repo's jobs is green, the second's red or silence is the command's exit.
 
 ### A build made again
 
 **Nobody starts one by hand for a slice**, by Rebuild or by Build Now: its roll would come with the
-devlock free and no roll check. An empty commit goes on top, and the driver pushes it, so that its
-roll is under both as any other. Its build does all that the one before it left undone, since
+devlock free and no roll check. An empty commit goes on top and is pushed as any other, so that its
+roll is under both. Its build does all that the one before it left undone, since
 `scripts/skip-build.py` judges everything since the last green one.
 
-- **After a red build**, the driver makes the commit itself, where the run stopped on the red and is
-  told to build it again.
-- **After a lost build**, one that ended before its checkout or never came, the run stops with the
-  follow's `3`. Once the cause is gone, the run-slice session makes the commit and resumes the run:
+**After a red build** the driver makes that commit. **After a lost build**, one that ended before its
+checkout or never came, it is made by the session that resumes the run or the fixes pass, which
+stopped on the follow's `3`:
 
-  ```bash
-  git -C <the repo> commit --allow-empty -m "Build it again: the last push's build was lost"
-  ```
+1. Find why the build was lost, from the console that the follow kept of one that did start, and see
+   that the cause is gone.
+2. `git fetch` in the repo whose build was lost. Where `origin/main` has moved on past the pushed
+   commit, no commit is needed: the later push's build carries this one too, and the resume finds it.
+3. Otherwise make the commit there, on `main`, as the follow's last line has it:
 
-  The commit is made before the resume. Without one the resume follows the same commit again, for
-  which there is still no build. A session that [delivers in the driver's
-  place](#where-the-session-delivers) makes the commit too and pushes it with the driver's command.
+   ```bash
+   git -C <the repo> commit --allow-empty -m "Build it again: the last push's build was lost"
+   ```
+
+4. Then resume. **A resume without the commit stops again**: it follows the same commit, for which
+   there is still no build.
+
+A session that [delivers in the driver's place](#where-the-session-delivers) makes the commit too, and
+pushes it with `scripts/push-delivery.py`.
 
 A build that somebody did start by hand counts all the same, as a later push's does: started again
-on the same commit, the command goes by [the build that counts now](#following-a-build).
+on the same commit, the follow goes by [the build that counts now](#following-a-build).
+
+### A sync run again
+
+**Argo CD tries a sync that failed a few times more, and then never again for that commit.** Once a
+cause outside the slice is gone, as a provider's download that timed out in the PreSync hook, one of
+two things has it try again:
+
+- **The operator presses Sync** on `pilot-dev` in Argo CD, which this environment's kubeconfig cannot.
+- **An empty commit on PilotDeploy's `main`**, which is a new revision to sync, as `4fb3fb3` was for
+  `b8cdb6c`. It is made and pushed as one after a lost build, with a message that says what it runs
+  again. Only a run that reaches PilotDeploy pushes there. An empty commit in PilotApp does nothing
+  for it: its build has no work and pins nothing.
+
+The follow, run again on the commit whose rollout failed, then says how that ended.
 
 ### A red build
 
 **The failing tests are listed by name**, in the file `DEV_FAILED_TESTS` names, as
 [`suites.md`](suites.md#a-tests-name) has them: the command reads them from the reports the
-backend's and Playwright's suites give Jenkins. The driver runs them in the environment, on the
-slice's tree and on the commit before it
-([`suites.md`](suites.md#the-tests-that-went-red-run-again-alone)), and settles the red as it
-settles one of the full test run's. A test that Playwright's retries in CI passed is not red there,
-and is in no list.
+backend's and Playwright's suites give Jenkins. What the driver does with the list, and with a red
+that has none, is the plugin's `docs/run-loop.md`'s to say. A test that Playwright's retries in CI
+passed is not red there, and is in no list.
 
 **The list is all that is red, or there is none**, since the driver takes a part for the whole.
 There is none where a stage beside the two suites is red (the sidecar's tests, the collector's, an
@@ -306,7 +309,8 @@ later one, and decides whether it has a roll check:
   leaves one, counts nowhere.
 
 The check itself is `scripts/roll-check.py`, which makes the push once it is measuring. Its exit is
-the command's, and Acceptance's to rule on; whether the push went out the driver asks `origin`.
+the command's, and Acceptance's to rule on. The driver does not go by it: it asks `origin` whether the
+push went out. So in the fixes pass, which has no Acceptance, nobody rules on it.
 
 Its files are in `roll` in the command's folder, and in `tmp/roll` for a run by hand, which the next
 such run wipes:
@@ -375,8 +379,8 @@ Its exit status says how the roll went:
 | `1` | As `0`, but a read failed outside the gap, a finding; the summary gives the first and last such read's time. |
 | `2` | The old pod outlived the check, a finding: no roll came in its time, 15 minutes after a build that wrote its pins or a PilotDeploy push, or the old pod's termination did not end within ten. |
 | `3` | As `2`, and a read failed outside the gap, a finding too. |
-| `4` | No check, and no push: no listing was answered, or the last one named no pod to watch, the site's first reads hung, or whether a PilotDeploy push rolls the pod could not be told. The driver tries the push again, three times in all. |
-| `5` | The push failed, and nothing was measured. One that was cut off after its two minutes may have gone out, a plain one too. Fix the push and run it again. |
+| `4` | No check, and no push: no listing was answered, or the last one named no pod to watch, the site's first reads hung, or whether a PilotDeploy push rolls the pod could not be told. |
+| `5` | The push failed, and nothing was measured. One that was cut off after its two minutes may have gone out, a plain one too. |
 | `6` | The build the push started ended other than green, failed or aborted, so nothing rolled. The finding is the build's, the follow's exit `1`; the push that fixes it gets a check of its own. |
 | `7` | As `6`, and a read failed, a finding too. |
 | `8` | The build the push started ended green and wrote no pin, so nothing rolled. Where its description opens with `Skipped:` it had nothing to build, which is no finding, and no deployed check is owed; any other is a finding. |
@@ -387,19 +391,28 @@ Its exit status says how the roll went:
 | `13` | As `12`, and a read failed outside the gap, a finding too. |
 | `14` | The check itself broke, its error in the output. Whether the push went out and what it rolled is not known from it: the driver asks `origin`, and the follow says how the roll ended. |
 
+**The check can say less than is so.** The follow asks Jenkins and Argo CD, so where it says more,
+its word holds:
+
+- `2` or `3` is a lost build's end too, some 77 minutes after the push: two for the build to appear
+  and 75 for a roll. The follow then ends in `3` and says how [the build is made
+  again](#a-build-made-again). That is no finding of its own: the push that has it built again gets a
+  check too.
+- `3` ends a good roll where the cluster answered no listing from the push on, and one that was taken
+  back before its pod was ready.
+- `5` can be a push that did go out: the connection dropped once `origin` had the commit.
+
 One roll at a time: a push waits until the check of the one before it has ended. A plain push has
 git's own exit, and its output says that it had no check. After an exit `2`, `3`, `12` or `13` the
-stage may be down, and then the push that mends it ends in a failed read whatever its own roll does,
-since the reads before that roll fail.
+stage may be down, and after a `7` or a `9` too where an eviction came just before it. Then the push
+that mends it ends in a failed read whatever its own roll does, since the reads before that roll
+fail.
 
 ## Where the session delivers
 
-In two cases Acceptance's session pushes and waits in the driver's place, and its dispatch says so:
-
-- **the plan says the slice is delivered by hand**, for one of the reasons
-  [above](#the-order-of-the-pushes), with the order it goes in;
-- **the driver left `origin` out of a repo**, the rebase conflicting or both sides adding
-  migrations.
+Acceptance's session pushes and waits in the driver's place where its dispatch says so: the plan has
+the slice delivered by hand, for one of the reasons [above](#the-order-of-the-pushes), or the driver
+could not take `origin` into a repo.
 
 The gate, the project's checks and the devlock came before it as in any slice, so production's pod
 and images are on record too. The session does the rest at step 3 of

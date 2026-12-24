@@ -175,8 +175,8 @@ tree, which has no history. Its range here is `<base>..<head>`, `<base>` from it
 merge of `<base>` and `<origin's>`".
 
 **Whoever commits after that review reads each commit, its message too, under this rule before
-making it**: the wrap-up, a test-fixer, the doc phase and Acceptance. Nobody reads it for that
-afterwards: the run loop's driver makes the push, behind a scan that knows the patterns of
+making it**: the wrap-up, a test-fixer, the doc phase, Acceptance and the fixes pass. Nobody reads it
+for that afterwards: the run loop's driver makes the push, behind a scan that knows the patterns of
 credentials and cannot know an excerpt
 ([`slice-delivery.md`](slice-delivery.md#before-the-push)).
 

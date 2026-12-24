@@ -7,10 +7,10 @@ reads and executes: its §4 sends the session here, and once the checks are done
 ## 4. The deployed checks
 
 After every push that deployed to `pilot-dev` (a roll, a PilotDeploy sync, a first deploy), all of
-them; a push whose build skipped its work owes none, nor does a slice of PilotProjects or AIWorkflow
-alone, whose push deploys nothing. A criterion of such a slice that a chat or another session of the
-store shows is still checked on `pilot-dev`, behind the store's update (step 7), which alone brings
-PilotProjects' `main` to that store. [A first
+them; a push whose build skipped its work owes none, nor does a slice of PilotProjects, AIWorkflow or
+KubeCoderConfig alone, whose push deploys nothing. A criterion of such a slice that a chat or another
+session of the store shows is still checked on `pilot-dev`, behind the store's update (step 7), which
+alone brings PilotProjects' `main` to that store. [A first
 deploy's](slice-delivery.md#a-stages-first-deploy) run after its step 5: until PilotApp's build pins
 `dev-<n>`, the stage runs the seed pins and the registry holds no `dev-*` tag for step 2 to find.
 Steps 1 to 5 and 8 only read, through the read-only kubeconfig (`cexec iac kubectl`), which cannot
@@ -31,13 +31,13 @@ pod with its images, its events and `migrate`'s log, and the backend's readiness
 diagnosis the follow left in its folder. No result they expect is taken for granted then.
 
 - **The pod does not run the slice's images or its chart, or is not ready**: steps 4 to 7 show
-  nothing of the slice, and are not run. A criterion that only the stage shows is `fail` where the
-  slice broke the rollout, whose finding becomes the phase, and `owed` where a repo not pushed yet
-  is what mends it. Where the cause lies elsewhere, the stage says nothing of the criterion: the
-  cause goes as a note on the event the driver entered in the close-out report, and the session
-  answers `blocked`.
+  nothing of the slice, and are not run. What the operator has to read of it is the cause, what the
+  stage runs meanwhile, and what mends it, as [a sync run
+  again](slice-delivery.md#a-sync-run-again).
 - **The pod runs the slice's images and its chart, and is ready**, as after a sync that failed on
-  another resource or ended late: every step is made, and what failed is a finding beside them.
+  another resource or ended late: every step is made.
+
+What either makes of a criterion, and how the cause reaches the operator, the dispatch says.
 
 **The images do not tell which chart the stage runs**: after a push of PilotDeploy that failed, the
 old pod may run the same ones and be ready. The commit `pilot-dev` last synced does. The

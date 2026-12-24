@@ -17,15 +17,14 @@ docs or environment configuration alone builds and rolls nothing
 `https://pilot.ginbov.nl`, which the operator and their wife use, follows PilotDeploy's `prd` branch,
 which only `PilotApp/Promote-PRD` moves, and only the operator starts it.
 
-**The slice is delivered before this session starts.** The run loop's driver ran the suites, made
-the push and followed the build and the rollout to their end
+**The run loop's driver delivers the slice before this session starts**
 ([`slice-delivery.md`](slice-delivery.md)). This session neither pushes nor waits for a build, but
-in the two cases of [step 3](#3-the-push-where-this-session-delivers) and for a push that [no
+where [step 3](#3-the-push-where-this-session-delivers) has it deliver and for a push that [no
 command followed](#0-preconditions). It proves what the suites and a green build cannot: that the
 deployed stage runs what was pushed and works, and that each of the slice's acceptance criteria is
 met.
 
-Three things follow:
+Two things follow:
 
 - **A check may write on dev, and signs in.** `pilot-dev` is the slices' own: no one's work is in
   its database or its fleet. A deployed check signs in through Keycloak's login page as the test
@@ -36,9 +35,6 @@ Three things follow:
   first promotion included: the promotion is the operator's, and the close-out names it as theirs
   ([the operator gate](#the-operator-gate)). Production is only read, to show that the push left it
   where it was (step 4.1).
-- **The devlock is held throughout** (D024). The driver took it before the push and lets it go once
-  this session is over, so no other slice rolls `pilot-dev` under these checks
-  ([`slice-delivery.md`](slice-delivery.md#before-the-push)). Nothing in this doc takes or frees it.
 
 What the checks cannot show from here is reported as *not verified*: production after a promotion,
 its store included, and YouTrack's deliveries, which reach production alone. On the dev stage a
@@ -54,16 +50,13 @@ reads the controller unreachable, and what the check would prove is *not verifie
 
 ## 0. Preconditions
 
-The dispatch carries what the driver recorded of the delivery: per repo each commit it pushed and how
-its build and its rollout ended, the exit and the output of the command that pushed, which are [the
-roll check's](slice-delivery.md#the-roll-check), and those of the project's checks before the push.
-Read it first. The stage runs what all of a repo's pushes brought, so a log that says that nothing
-rolled, or that no deployed check is owed, speaks of its own push alone.
+The dispatch carries what the driver recorded of the delivery. Read it first. The exit of the command
+that pushed is [the roll check's](slice-delivery.md#the-roll-check), whose table says which exits are
+a finding.
 
-**A rollout that failed, and a read that failed under the roll check, are findings already**, and are
-looked into before anything below: the read by the times in the check's files, the rollout by [what
-the stage runs](slice-test-deployed.md#after-a-rollout-that-failed). The dispatch says what each
-cause makes of it.
+**A rollout that failed, and a read that failed under the roll check, are looked into before anything
+below**: the read by the times in the check's files, the rollout by [what the stage
+runs](slice-test-deployed.md#after-a-rollout-that-failed).
 
 **A push of which the dispatch says that no command follows it is followed here**, to the end of the
 build it started. It is of a repo that `.aiworkflowrc`'s `[delivery]` has no entry for, as
@@ -71,9 +64,6 @@ Architecture, in a slice whose plan did not have it delivered by hand. [The
 table](slice-delivery.md#following-a-build) names the job, if the repo has one, and `timeout 900
 track_build.py <job> --hash <commit> --appear-timeout 120 --diagnose` follows it. A red build is a
 finding.
-
-A repo the dispatch lists as not pushed yet goes out behind this session, with a round of its own
-after it. A criterion that needs it is ruled then (step 5), and nothing here waits for it.
 
 Confirm that each code repo's tree is clean (`git status --short`). The spec repo
 (`../PilotAppSpecs`) is not checked: the driver keeps the slice's run files (`log.txt`,
@@ -88,14 +78,10 @@ Every verb below runs from the repo root, because `kc project` is cwd-bound.
 **The driver's runs are this session's evidence** (D281), and no suite is run again here. Three runs
 hold it: the full test run the slice review started on, the gate before the push, and the push's own
 build. A criterion a test settles is ruled on that test and on the run that held it, with the count
-read off the run's log ([`suites.md`](suites.md#the-gate)). The full run's logs are in the slice
-folder's `sweeps/r<N>/`, one a row, `<Repo>_<component>_<verb>.log`, or, for a row the driver took
-from a phase's gate on the same tree, the gate's log the row names (`phases/<P>/gate_r<N>.log`),
-which in this repo is a build's or a lint's, since a phase's gate runs [a selection of the
-tests](suites.md#the-tests-a-gate-selects). The gate's before the push are `delivery_gate_r<N>.log`
-in the slice folder itself, one a run, over every repo in turn. A red that the driver accepted as
-older than the slice has its entry in the close-out report and settles no criterion. A test this session wants to see for
-itself runs alone, on one process.
+read off the run's log ([`suites.md`](suites.md#the-gate)). The dispatch names the full run's logs. The
+gate's before the push are `delivery_gate_r<N>.log` in the slice folder, one a run, over every repo in
+turn. A red that the driver let stand settles no criterion. A test this session wants to see for itself
+runs alone, on one process.
 
 ## 2. The local live check
 
@@ -521,10 +507,9 @@ cexec modern-app sh -c 'cd backend && uv run cli upgrade-db --recreate --yes-i-a
 
 ## 3. The push, where this session delivers
 
-Skip this step, unless the dispatch says that this session pushes: the plan has the slice delivered
-by hand, or the driver left `origin` out of a repo. Then read
-[Where the session delivers](slice-delivery.md#where-the-session-delivers) and execute it here,
-pushing nothing over a blocking finding of step 2, and go on to step 4.
+Skip this step, unless the dispatch says that this session pushes. Then read [Where the session
+delivers](slice-delivery.md#where-the-session-delivers) and execute it here, pushing nothing over a
+blocking finding of step 2, and go on to step 4.
 
 ## 4. The deployed checks
 
@@ -537,20 +522,10 @@ Mark each acceptance criterion with the evidence that settled it: the command ru
 returned, or the call made and what it answered. A criterion nothing in steps 1–4 exercised has not
 passed by inspection. It is either an untested criterion (a finding) or a check this doc is missing.
 
-Two kinds are `owed` in place of `pass` or `fail`: one marked `owed_after`, once what the run can
-prove of it is proven, the rationale saying what that was; and one that needs a repo not pushed yet,
-the rationale naming that push. The round after that push rules the second kind for good.
-
-## Findings
-
-A blocking finding comes back as an appended phase. The driver lets go of the devlock, works the
-phase, has it reviewed and documented and delivers again, and a fresh session runs this doc on the
-result. A finding below the bar goes in the close-out report. The run's wrap-up is over by then, so
-what this session enters there reaches the operator as it is written.
-
 A check that cannot run at all (no credential, a port already held, a service unreachable) is
-reported as *not verified*, never as passed. The session may end with a criterion unproven if it
-says so. It may not end with one assumed.
+reported as *not verified*, never as passed. A criterion that only such a check settles is not left
+open for it, since the driver lets no slice land with one that nobody ruled on. The session hands
+back `action` where a step of a person's makes the check run, and `blocked` where none does.
 
 ## The operator gate
 

@@ -17,17 +17,17 @@ kc project lint
 
 It covers PilotApp, `../PilotDeploy`, whose `test` reads
 `../PilotApp/docs/architecture/architecture.yaml` and so needs this checkout beside it, and a
-registry repo a slice changed in `/work/scratch/` (ArgoCDDeploy, Architecture).
+registry repo a slice changed in `/work/scratch/` (ArgoCDDeploy, Architecture). A slice's run gates
+`../PilotProjects`, `../AIWorkflow` and `../KubeCoderConfig` too where the slice reaches them, each by
+the verbs its own `.kubecoder/project.yaml` declares.
 
-**In a slice's run the gate is the driver's** (D281). The run loop's driver runs it, and no session
-runs a green row again to confirm it. It runs after each phase, on that phase's work; in full once,
-the full test run, before the slice review reads the code; and after that over what was written
-since, by the wrap-up and before the push
-([`slice-delivery.md`](slice-delivery.md#before-the-push)). Every run but the full one is on [a
-selection of the tests](#the-tests-a-gate-selects), whose green is never taken for a full run's. The
-build of the push, `PilotApp/Build-Main`, is the second full run. A session that reads a count reads
-it off the log of the driver's run, which the row it is given names, so that a suite that collected
-nothing is not taken for a green one. A test log ends on its suite's count: the backend's and the
+**In a slice's run the gate is the driver's** (D281), and no session runs a green row again to confirm
+it. When it runs, and over what, is in the `dev` plugin's `docs/run-loop.md`. In full it runs once, the
+full test run before the slice review reads the code. Every other run is on [a selection of the
+tests](#the-tests-a-gate-selects), whose green is never taken for a full run's. The build of the
+push, `PilotApp/Build-Main`, is the second full run. A session that reads a count reads it off the log
+of the driver's run, which the row it is given names, so that a suite that collected nothing is not
+taken for a green one. A test log ends on its suite's count: the backend's and the
 collector's `N passed in …`, Playwright's `N skipped` and `N passed (…)`, and the sidecar's a line
 per package, `ok`, or `?` for `cmd/pilot-sync`, which has no tests. No gate is known red, so a red
 is the work's own until a run on an earlier commit shows it older. A row that says `nothing ran`
@@ -52,13 +52,11 @@ The driver sets two variables on the `kc project test` of a phase's gate, each t
 named in their verdicts, one a line. The backend's and the frontend's `test` verbs then run their
 selection in place of the suite. The collector's and the sidecar's run whole.
 
-**The gates after the full test run select too** (`[doc_gate] selection`): the wrap-up's, the one
-before the push and the fixes pass's, by the same two variables. `DEV_CHANGED_FILES` then holds what
-changed since that suite's last full green, and `DEV_NAMED_TESTS` is empty. A whole run follows them
-here only where `origin` moved meanwhile: the driver takes it in and makes the full test run again
-([`slice-delivery.md`](slice-delivery.md#before-the-push)). Else what they miss shows first in the
-push's build, and a red build deploys nothing. A plain
-`kc project test`, [a full run by hand](#a-full-run-by-hand) and CI's build run the whole suites.
+**The gates after the full test run select too** (`[doc_gate] selection`), by the same two variables,
+`DEV_NAMED_TESTS` empty. A whole run follows them here only where a run takes in an `origin` that
+moved, and never in the fixes pass. Else what they miss shows first in the push's build, and a red
+build deploys nothing. A plain `kc project test`, [a full run by hand](#a-full-run-by-hand) and CI's
+build run the whole suites.
 
 **The backend's selection** (`backend/tests/support/select_tests.py`) is:
 
@@ -124,8 +122,8 @@ turns nothing red, so a wrong one is easily missed.
 
 Two more variables of the driver's, read by the same two verbs, let it measure a red gate on the
 tests that failed, on the tree that was red and on the commit before it, in place of two more full
-runs. It measures a red build of the push the same way, on the tests the build lists
-([`slice-delivery.md`](slice-delivery.md#a-red-build)):
+runs. The tests that a red build of the push lists it measures the same way, where they are few enough
+to run here ([`slice-delivery.md`](slice-delivery.md#a-red-build)):
 
 - **`DEV_FAILED_TESTS=<file>`**: a run that completes, a whole one or a selection, adds the name of
   each test that went red to the file, one that passed only on a rerun too. Where none did, it
