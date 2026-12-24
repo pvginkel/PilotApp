@@ -1,14 +1,13 @@
 /**
  * A question answered inline (F20): the growing field (F115), "Your answer", and Send, Enter
- * breaking the line and Ctrl+Enter sending (F110), its window whole lines once it scrolls and its
- * height its text's again when its width changes; the answer saved as given, the item's done
+ * breaking the line and Ctrl+Enter sending (F110), its height
+ * src/components/shared/text-field.browser.test.tsx's; the answer saved as given, the item's done
  * (F32.1, F32.3); Pilot's boxed (F20.2) and closed until opened; done, its answer with no chevron,
  * which would open to nothing more (F31.2); and either person answering one meant for the other
  * (F107.1).
  */
 
 import { test, expect } from '../support/fixtures';
-import { windowOf } from '../support/fields';
 import { makeUnique } from '../support/helpers';
 
 const ZONE = 'Europe/Amsterdam';
@@ -56,111 +55,6 @@ test.describe('A question', () => {
       via: 'app',
       by: { kind: 'person', handle: me.handle },
     });
-  });
-
-  test('shows whole lines once it scrolls past eight: its window eight lines tall, the lines typed past it leaving none cut at its top', async ({
-    people,
-    projects,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Whole lines'), members: [me.handle!] });
-    const question = await projects.place(id, { kind: 'question', title: 'Which lake?', text: QUESTION });
-    await timeline.open(id);
-    const { block } = timeline.item(question);
-
-    await block.answerField.pressSequentially(Array.from({ length: 10 }, () => 'A').join('\n'));
-    const window = await block.answerField.evaluate(windowOf);
-    expect(window.height).toBe(8 * window.line);
-    expect(window.top).toBeGreaterThan(window.line);
-    // The caret's text is brought into view, not its line's leading: the window's top lies within
-    // the leading between two lines of text, cutting none.
-    expect(window.cut).toBeLessThanOrEqual(window.leading);
-  });
-
-  test('sizes its field again when its width changes, as the panel beside it widens, its wrapped lines never cut off', async ({
-    people,
-    projects,
-    timeline,
-    panel,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Narrowed'), members: [me.handle!] });
-    const question = await projects.place(id, { kind: 'question', title: 'Which lake?', text: QUESTION });
-    await timeline.open(id);
-    const { block } = timeline.item(question);
-    const lines = () =>
-      block.answerField.evaluate((field: HTMLTextAreaElement) => ({
-        width: field.offsetWidth,
-        shown: Math.round(field.clientHeight / parseFloat(getComputedStyle(field).lineHeight)),
-        cut: field.scrollHeight - field.clientHeight,
-      }));
-
-    await panel.drag(300);
-    await block.answerField.fill('The lake with the shortest drive of the three, a shop at the gate and room for the van. '.repeat(2).trim());
-    const wide = await lines();
-    expect(wide.cut).toBe(0);
-    await panel.drag(-300);
-    await expect.poll(lines).toMatchObject({ cut: 0 });
-    const narrow = await lines();
-    expect(narrow.width).toBeLessThan(wide.width);
-    expect(narrow.shown).toBeGreaterThan(wide.shown);
-  });
-
-  test('sizes its field again when the window is made narrower and when a phone is turned, its wrapped lines never cut off and no line left empty under them', async ({
-    page,
-    people,
-    projects,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Turned'), members: [me.handle!] });
-    const question = await projects.place(id, { kind: 'question', title: 'Which lake?', text: QUESTION });
-    await timeline.open(id);
-    const { block } = timeline.item(question);
-    const lines = () =>
-      block.answerField.evaluate((field: HTMLTextAreaElement) => {
-        const style = getComputedStyle(field);
-        const line = parseFloat(style.lineHeight);
-        const text = field.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-        const cut = field.scrollHeight - field.clientHeight;
-        // The height its text takes, read as the field reads it to size itself, its own put back
-        // before anything is drawn.
-        const height = field.style.height;
-        field.style.height = 'auto';
-        const needed = field.scrollHeight;
-        field.style.height = height;
-        return { width: field.offsetWidth, shown: Math.round(text / line), cut, empty: Math.round((field.clientHeight - needed) / line) };
-      });
-    /**
-     * The field once it is `narrower` or wider than `than` and holds its lines whole, none empty
-     * under them: a field made wider keeps its height until the next frame sizes it.
-     */
-    const sized = async (narrower: boolean, than: { width: number }) => {
-      await expect.poll(async () => Math.sign((await lines()).width - than.width)).toBe(narrower ? -1 : 1);
-      await expect.poll(lines).toMatchObject({ cut: 0, empty: 0 });
-      return lines();
-    };
-
-    // A window made narrower, at the widths that leave the panel out: a phone's, under 744 px.
-    const { height } = page.viewportSize()!;
-    await page.setViewportSize({ width: 700, height });
-    await block.answerField.fill('The lake with the shortest drive of the three, a shop at the gate, room for the van and a pier.');
-    const wide = await lines();
-    expect(wide.cut).toBe(0);
-    await page.setViewportSize({ width: 560, height });
-    const narrow = await sized(true, wide);
-    expect(narrow.shown).toBeGreaterThan(wide.shown);
-
-    // A phone lying on its side, turned upright and back.
-    await page.setViewportSize({ width: 844, height: 390 });
-    const lying = await sized(false, narrow);
-    expect(lying.shown).toBeLessThan(narrow.shown);
-    await page.setViewportSize({ width: 390, height: 844 });
-    const upright = await sized(true, lying);
-    expect(upright.shown).toBeGreaterThan(lying.shown);
-    await page.setViewportSize({ width: 844, height: 390 });
-    expect(await sized(false, upright)).toEqual(lying);
   });
 
   test('answered by Pilot reads boxed and closed, and opens to the field holding it, for the person’s answer to replace', async ({

@@ -3,7 +3,7 @@
  * while Pilot writes or while the draft names no slug, never held back by an ask the draft leaves
  * open, and never in the head; once the project can be created, a box with a border, as wide as what
  * it holds and centred, scrolling with the chat, the button left of its muted line at the small size
- * off a phone and above it on one. Pressed, it asks first, in the app's one question (F67.1), its act
+ * off a phone and above it on one (src/components/shared/ready-box.browser.test.tsx). Pressed, it asks first, in the app's one question (F67.1), its act
  * Create project in the primary with the job's mark under the mouse (F59.3), Cancel, Esc and a
  * press outside only dismissing it, and one standing as Pilot starts writing going with the button. Its act pressed, the timeline opens at once with the opening first, the person's words, the draft's copy
  * and the material the definition chat attached on it (F48.2, F18.1, F18.2), the head the open
@@ -19,9 +19,8 @@
  * retried, the words opening the retry's log; a running or done job offers none (D2, F26.4). Dead at the quota wall, it offers none while its nudge is
  * owed (D078; src/hooks/use-work-acts.test.ts). Create pauses the new project, its setup let through: it
  * is pausing while the setup runs, a work item placed meanwhile held, "Paused", and paused once the
- * setup's turn ends, the ready box, Create project's with Resume, at the timeline's foot, stuck there
- * over what scrolls under it and at the timeline's end once scrolled there, on the phone as off it,
- * gone for good at its Resume, which lets the held work item go on; a person's pause shows none
+ * setup's turn ends, the ready box, Create project's with Resume, the timeline's last row, stuck at
+ * its foot (src/components/shared/ready-box.browser.test.tsx), gone for good at its Resume, which lets the held work item go on; a person's pause shows none
  * (F48.3).
  */
 
@@ -37,7 +36,6 @@ import type { ChatPage } from '../support/page-objects/chat-page';
 import type { TimelinePage } from '../support/page-objects/timeline-page';
 import type { ProjectHeadPage } from '../support/page-objects/project-head-page';
 import type { Projects } from '../support/projects';
-import { PHONE_ZOOM } from '../support/screen';
 import type { FormTestEvent } from '@/lib/test/test-events';
 
 // Invented lines in `claude`'s shapes (backend/tests/fixtures/raw/), each naming its conversation.
@@ -289,23 +287,6 @@ test.describe('Create project', () => {
     expect((await projects.head(id)).state).toBe('draft');
   });
 
-  test('stands at the chat’s end, scrolling with it: a box with a border, as wide as what it holds and centred, the button left of its muted line at the small size', async ({
-    page,
-    people,
-    projects,
-    projectHead,
-    controller,
-    chats,
-    definitionChat,
-  }) => {
-    const me = await people.signIn();
-    await drafted({ page, projects, projectHead, controller, chats, definitionChat }, me.handle!);
-    await expectReady(page, definitionChat);
-    const { button, line } = await boxes(definitionChat);
-    expect(button.x + button.width).toBeLessThanOrEqual(line.x);
-    expect(Math.abs(button.y + button.height / 2 - (line.y + line.height / 2))).toBeLessThan(2);
-  });
-
   test('stands nowhere while the definition chat’s read is on its way, and shows once it lands', async ({
     page,
     people,
@@ -524,24 +505,6 @@ test.describe('Create project on a phone', () => {
     await expect(definitionChat.root).toHaveCount(0);
     expect((await projects.head(id)).state).toBe('open');
   });
-
-  test('at 743 px wide, where the page is the phone’s, the button stands above its line', async ({
-    page,
-    people,
-    projects,
-    projectHead,
-    controller,
-    chats,
-    definitionChat,
-    phoneTabs,
-  }) => {
-    await page.setViewportSize({ width: 743, height: 844 });
-    const me = await people.signIn();
-    await drafted({ page, projects, projectHead, controller, chats, definitionChat }, me.handle!);
-    await expect(phoneTabs.root).toBeVisible();
-    const { button, line } = await boxes(definitionChat);
-    expect(button.y + button.height).toBeLessThanOrEqual(line.y);
-  });
 });
 
 test.describe('The setup', () => {
@@ -745,6 +708,8 @@ test.describe('The pause at Create', () => {
     await expect(timeline.ready.line).toHaveCSS('color', await cssColour(page, 'hsl(var(--muted-foreground))'));
     await expect(timeline.ready.root).toHaveCSS('border-top-style', 'solid');
     await expect(timeline.ready.root).toHaveCSS('border-top-width', '1px');
+    // Stuck to the timeline's foot while it scrolls (src/components/shared/ready-box.browser.test.tsx).
+    await expect(timeline.ready.root).toHaveCSS('position', 'sticky');
     const { box, button, line, feed } = await readyBoxes(timeline);
     const column = (await timeline.root.locator('.feed-inner').boundingBox())!;
     expect(Math.abs(box.x + box.width / 2 - (column.x + column.width / 2))).toBeLessThan(1);
@@ -779,70 +744,5 @@ test.describe('The pause at Create', () => {
     await expect(icon.root).toHaveAttribute('data-status', /^paus/);
     expect((await projects.timeline(id)).ready_after).toBeNull();
     await expect(timeline.ready.root).toHaveCount(0);
-  });
-
-  test('the ready box sticks to the timeline’s foot, lifted by a shadow over what scrolls under it, and stands at the timeline’s end once scrolled there; on a phone too, its button above its line', async ({
-    page,
-    people,
-    projects,
-    projectHead,
-    controller,
-    chats,
-    definitionChat,
-    timeline,
-    phoneTabs,
-  }) => {
-    const me = await people.signIn();
-    const { id, slug } = await drafted({ page, projects, projectHead, controller, chats, definitionChat }, me.handle!);
-    const started = await chats.opening(id, slug);
-    await definitionChat.create();
-    const session = await started();
-    await controller.finish(chats.store, session, 'success', 'The plan is written.');
-    await expect(timeline.ready.root).toBeVisible();
-    const notices: string[] = [];
-    for (let index = 0; index < 12; index += 1) {
-      notices.push(await projects.place(id, { kind: 'notice', title: `Notice ${index + 1}`, text: 'A notice that takes\n\na few lines\n\nof the timeline.\n' }));
-    }
-    const last = timeline.item(notices[11]);
-    await expect(last.root).toBeAttached();
-
-    // At the timeline's end the box stands there, under the last item, over the column's padding.
-    await expect.poll(() => timeline.fromEnd()).toBeLessThan(2);
-    await expect(timeline.rows.last()).toHaveAttribute('data-testid', 'timeline.ready');
-    let { box, feed } = await readyBoxes(timeline);
-    let under = (await last.root.boundingBox())!;
-    expect(box.y).toBeGreaterThanOrEqual(under.y + under.height);
-    expect(Math.abs(feed.y + feed.height - (box.y + box.height) - 20)).toBeLessThan(1.5);
-    await expect(timeline.ready.root).not.toHaveCSS('box-shadow', 'none');
-    await expect(timeline.ready.root).toHaveCSS('background-color', await cssColour(page, 'hsl(var(--background))'));
-
-    // Scrolled away from the end it stays at the foot, 12px up, over the items that scroll under it.
-    await timeline.scrollToTop();
-    await expect.poll(async () => (await readyBoxes(timeline)).box.y + (await readyBoxes(timeline)).box.height).toBeCloseTo(feed.y + feed.height - 12, 0);
-    await expect(timeline.ready.resume).toBeInViewport();
-    await expect(last.root).not.toBeInViewport();
-    ({ box } = await readyBoxes(timeline));
-    const covered = await page.evaluate(
-      ([x, y]) => document.elementFromPoint(x, y)?.closest('[data-testid="timeline.ready"]') !== null,
-      [box.x + box.width / 2, box.y + box.height / 2],
-    );
-    expect(covered).toBe(true);
-
-    // On a phone: the same box, its button above its line, 12px over the timeline's foot at its end and away from it.
-    await page.setViewportSize({ width: 390, height: 844 });
-    await expect(phoneTabs.root).toBeVisible();
-    await timeline.scrollToTop();
-    await expect.poll(async () => {
-      const now = await readyBoxes(timeline);
-      return now.feed.y + now.feed.height - (now.box.y + now.box.height);
-    }).toBeCloseTo(12 * PHONE_ZOOM, 0);
-    const phone = await readyBoxes(timeline);
-    expect(phone.button.y + phone.button.height).toBeLessThanOrEqual(phone.line.y);
-    await timeline.root.evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
-    await expect.poll(() => timeline.fromEnd()).toBeLessThan(2);
-    ({ box, feed } = await readyBoxes(timeline));
-    under = (await last.root.boundingBox())!;
-    expect(box.y).toBeGreaterThanOrEqual(under.y + under.height);
-    expect(Math.abs(feed.y + feed.height - (box.y + box.height) - 12 * PHONE_ZOOM)).toBeLessThan(1.5);
   });
 });
