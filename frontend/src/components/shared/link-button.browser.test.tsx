@@ -27,6 +27,8 @@ describe('A press on the link icon', () => {
     ['Pegs & <rope>', 'Pegs &amp; &lt;rope&gt;'],
   ] as const) {
     test(`copies the thing’s full link as plain text and, as HTML, under the thing’s name: ${name}`, async () => {
+      // The check stands until the clock moves, as long as the test looks at it.
+      stopClock();
       const copied = copies();
       const { toasts, button } = await drawn(name);
       await expect.element(button).toHaveAttribute('title', 'Copy the link');

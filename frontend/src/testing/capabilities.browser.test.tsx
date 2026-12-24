@@ -73,6 +73,8 @@ test('the clock stands still until the test moves it, whatever waits meanwhile: 
 });
 
 test('a copy goes to the clipboard, and its toast says so', async () => {
+  // The check stands for 1.5 s: until the clock moves, as long as the test looks at it.
+  stopClock();
   const copied = copies();
   const toasts = newToasts();
   const screen = await mount(<CopyButton content="Plug it in." title="Copy" noun="action’s text" testId="copy" />, { toasts });

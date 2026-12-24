@@ -13,6 +13,7 @@ import { Markdown } from '@/components/shared/markdown';
 import { linker } from '@/lib/links';
 import { boxOf, textsOf } from '@/testing/boxes';
 import { copies } from '@/testing/clipboard';
+import { stopClock } from '@/testing/clock';
 import { computedColour, coloursOf } from '@/testing/colours';
 import { mount, newToasts } from '@/testing/mount';
 import { headingOf, scaleOf } from '@/testing/prose';
@@ -103,6 +104,8 @@ test('A code block’s copy stands at its top right under the mouse or with the 
   expect(at.top - block.top).toBeCloseTo(4, 0);
   expect(block.right - at.right).toBeCloseTo(4, 0);
 
+  // The check stands for 1.5 s: until the clock moves, as long as the test looks at it.
+  stopClock();
   await button.click();
   await expect.element(button).toHaveAttribute('data-copy-state', 'success');
   expect(coloursOf(button.css('.lucide-check').element()).text).toEqual(computedColour('hsl(var(--success))'));

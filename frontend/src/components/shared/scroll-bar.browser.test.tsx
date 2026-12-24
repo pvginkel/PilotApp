@@ -11,6 +11,7 @@ import { useRef } from 'react';
 import { describe, expect, test } from 'vitest';
 import { commands, userEvent } from 'vitest/browser';
 import { ScrollBar } from '@/components/shared/scroll-bar';
+import { advance, stopClock } from '@/testing/clock';
 import { cssColour } from '@/testing/colours';
 import { mount } from '@/testing/mount';
 
@@ -38,7 +39,12 @@ async function opened(content = CONTENT) {
   const screen = await mount(<Pane content={content} />);
   const [pane, bar, thumb] = ['pane', 'bar', 'bar.thumb'].map((testId) => screen.getByTestId(testId));
   const view = pane.element();
-  view.scrollTop = view.scrollHeight;
+  if (view.scrollHeight > view.clientHeight) {
+    // The bar has heard of it, and shows for its moment, once this answers.
+    const scrolled = new Promise((done) => view.addEventListener('scroll', done, { once: true }));
+    view.scrollTop = view.scrollHeight;
+    await scrolled;
+  }
   const opacity = () => getComputedStyle(bar.element()).opacity;
   /** The thumb's top and its middle, down the track; and the middle of the strip, across the window. */
   const at = () => {
@@ -96,18 +102,25 @@ describe('A pane’s drawn scrollbar', () => {
     expect((view as HTMLElement).offsetWidth - view.clientWidth).toBe(0);
   });
 
-  test('shows for a moment after any scroll, the mouse elsewhere, and while the keyboard’s focus is in the pane, whose keys scroll it', async () => {
-    const { screen, bar, view, opacity } = await opened();
+  test('shows for 800 ms after any scroll, the mouse elsewhere', async () => {
+    stopClock();
+    const { bar, view, opacity } = await opened();
+    await advance(800);
     await gone(opacity);
 
     view.scrollBy({ top: -200 });
     await expect.element(bar).toHaveAttribute('data-scrolled', '');
     await expect.poll(opacity).toBe('1');
+    await advance(799);
+    await expect.element(bar).toHaveAttribute('data-scrolled', '');
+    await advance(1);
     await expect.element(bar).not.toHaveAttribute('data-scrolled');
     await expect.poll(opacity).toBe('0');
+  });
 
+  test('shows while the keyboard’s focus is in the pane, whose keys scroll it', async () => {
+    const { screen, bar, view, opacity } = await opened();
     // Tab from a line of the pane's: the focus in it from the keyboard.
-    view.scrollTop = view.scrollHeight;
     await screen.getByText('A few lines of the pane').click();
     await mouseTo(0, 0);
     await gone(opacity);
