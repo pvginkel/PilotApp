@@ -329,7 +329,7 @@ measures the bar's text at 4.5:1 or better and its hue gold in each theme, and
 
 **The dividers and the fields' edges** are `--border` and `--input`: in the dark theme 26 % and
 36 % lightness, so that an unfocused field stands apart from a divider, and in the light theme
-both 91 % (`tests/shell/theme.spec.ts`). A focused field's ring is the primary.
+both 91 % (`src/styles/app-theme.browser.test.tsx`). A focused field's ring is the primary.
 
 ## The UI's size
 
@@ -854,7 +854,7 @@ year and has the browser revalidate the root's files — the icons, the logo, th
 — on every load, so a changed icon shows under its name. It hands every path under `/api/` to the
 backend, whatever its extension, so the cache rule never answers one from the static root, the
 sync's `/api/sync/files/*.json` among them. Both are in the template-owned `nginx.conf`, which
-`tests/infrastructure/nginx.spec.ts` pins.
+`src/nginx.test.ts` pins.
 
 ## Testing it
 
@@ -914,7 +914,7 @@ The Playwright suite's fixtures (`frontend/tests/support/fixtures.ts`):
   (`tests/support/fixtures-infrastructure.ts`), so that the app's own rule makes its transitions
   and fades instant and its smooth scrolls jumps, the drawer opening at once; a flash still runs its
   1.6 s. A spec that measures the slide or a fade asks for `reducedMotion: 'no-preference'` first,
-  as `tests/shell/motion.spec.ts` does, each of its tests under both settings.
+  as `tests/shell/motion.spec.ts` does, which looks at a toast under both settings.
 - `usage` is the usage ring and its popover: `ring`, `drawing`, `filled()`, how much of it is filled
   as it is drawn, and `notchAt()`, where its notch stands, both in per cent; `limit(index)` and
   `product(index)` a line's parts, `barFill(bar)` how far its bar is filled; and the pre-approvals'
@@ -943,8 +943,10 @@ The Playwright suite's fixtures (`frontend/tests/support/fixtures.ts`):
 - `DrawnBar` and `expectDrawnBar` (`tests/support/scroll-bar.ts`) read a pane's drawn scrollbar,
   `tests/shell/scrollbar.spec.ts` pinning that every pane has one, and
   `src/components/shared/scroll-bar.browser.test.tsx` what it does; a popover's scroll is read in
-  its body, `<testId>.body`. `tests/timeline/busy-press.spec.ts` pins a busy button and
-  `tests/timeline/starts-work.spec.ts` the mark: a marked button holds two svgs, its icon and
+  its body, `<testId>.body`. `tests/timeline/busy-press.spec.ts` pins a busy button on a notice's
+  Read, the unit tests of the timeline's components (`src/components/timeline/`) the others', and
+  `src/hooks/use-press.browser.test.tsx` that one press writes at a time.
+  `tests/timeline/starts-work.spec.ts` pins the mark: a marked button holds two svgs, its icon and
   `.job-glyph`.
 - `browserPush` gives the spec's browser its notifications permission and a subscription from the
   worker's fake push service, and reads the pushes it took; `device` hands a push to the page's

@@ -842,5 +842,5 @@ seeds timings, which a spec writes by `…/progress`'s steps going done; `…/wr
 document's writer as the pass does, `…/notable` writes Pilot's lines on a debrief as
 `write_notable` does, with no pass, and `…/notes` and `…/alerts` write Pilot's note and alert as
 `note` and `alert` do
-([`projects.md`](projects.md)). `frontend/tests/infrastructure/nginx.spec.ts` pins that the UI's
-nginx forwards no path under `/tools/`, whatever its extension.
+([`projects.md`](projects.md)). `frontend/src/nginx.test.ts` pins that the UI's nginx forwards no
+path under `/tools/`, whatever its extension.
