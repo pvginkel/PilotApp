@@ -77,6 +77,35 @@ class TestWhatIsListed:
             f"{commit[:12]} ***.txt:1: The token ***."
         ]
 
+    @pytest.mark.parametrize(
+        ("path", "manifest"),
+        [
+            ("db.yaml", "kind: Secret\ndata:\n  name: QWRh\n"),
+            ("db.yaml.j2", "- kind: 'Secret'\n  data: {name: QWRh}\n"),
+            ("db.json", '{"kind": "Secret",\n "data": {"name": "QWRh"}}\n'),
+        ],
+        ids=["yaml", "template", "json"],
+    )
+    def test_a_line_beside_a_secrets_data_by_its_place_alone(
+        self, repo: Repo, path: str, manifest: str
+    ) -> None:
+        commit = repo.commit({path: manifest})
+        git(repo.root, "rm", "--quiet", path)
+        repo.commit()
+
+        assert _listed(f"{repo.first}..main") == [
+            f"{commit[:12]} {path}:{number}: (withheld: the file has a Secret)"
+            for number, line in enumerate(manifest.splitlines(), 1)
+        ]
+
+    def test_a_line_of_a_page_that_speaks_of_a_secret(self, repo: Repo) -> None:
+        commit = repo.commit({"page.md": "A manifest of `kind: Secret`.\n"})
+        repo.commit({"page.md": "One\n"})
+
+        assert _listed(f"{repo.first}..main") == [
+            f"{commit[:12]} page.md:1: A manifest of `kind: Secret`."
+        ]
+
 
 class TestWhatIsNot:
     def test_a_line_that_stays(self, repo: Repo) -> None:
@@ -106,6 +135,19 @@ class TestWhatIsNot:
 
         assert _listed(f"{repo.first}..main") == []
 
+    def test_what_origin_has_already(self, repo: Repo) -> None:
+        git(repo.root, "checkout", "--quiet", "-b", "phase")
+        own = repo.commit({"own.txt": f"{EXCERPT}\n"})
+        git(repo.root, "checkout", "--quiet", "main")
+        repo.commit({"page.txt": "A line of origin's\n"})
+        repo.commit({"page.txt": "One\n"})
+        git(repo.root, "push", "--quiet", "origin", "main")
+        git(repo.root, "checkout", "--quiet", "phase")
+        git(repo.root, "merge", "--quiet", "--no-edit", "main")
+        repo.commit({"own.txt": "One\n"})
+
+        assert _listed(f"{repo.first}..phase") == [f"{own[:12]} own.txt:1: {EXCERPT}"]
+
 
 @pytest.mark.parametrize("of", ["a sibling", "a folder within it"])
 def test_it_reads_the_repository_it_is_run_in(
@@ -127,6 +169,18 @@ def test_what_is_no_range_ends_it_with_2(repo: Repo, span: str) -> None:
 
     assert ended.returncode == 2
     assert ended.stdout == f"history-only: {span} is no range, <base>..<head>\n"
+
+
+def test_a_range_that_starts_at_a_tree_ends_it_with_2(repo: Repo) -> None:
+    tree = git(repo.root, "rev-parse", "main^{tree}")[:12]
+
+    ended = ends("history-only", f"{tree}..main")
+
+    assert ended.returncode == 2
+    assert ended.stdout == (
+        f"history-only: {tree} is a tree and no commit: name <base>..main, the <base> "
+        "of the section's note, \"git's own merge of <base> and <origin's>\"\n"
+    )
 
 
 @pytest.mark.parametrize(

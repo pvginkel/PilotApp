@@ -22,14 +22,17 @@ Of a job it asks Jenkins for every build there is, and goes by those that carry
 the commit: checked out at it, or at one that stands on it, whoever started
 them. The first of these that there is says how the push ended:
 
-1. The newest green one that did its work. Build-Main's is followed into Argo CD.
-2. One that runs, or waits in the queue. It is waited for, and Jenkins is asked
-   again. A push that no build carries yet is given two minutes for one.
-3. A green one that skipped its work (scripts/skip-build.py): nothing had to be
-   built. It does not count after a red build of the very commit. That one ran
-   because it had work to do, and a build skips after it only where the work is
-   out of the tree again.
-4. The newest red one of the very commit. Where that commit has none, as after a
+1. The first one that no newer one superseded, where it is green and skipped its
+   work (scripts/skip-build.py): the push gave it nothing to build, whatever the
+   builds after it do.
+2. The newest green one that did its work. Build-Main's is followed into Argo CD.
+3. One that runs, or waits in the queue. It is waited for until its time is over,
+   again where the tracker broke off, and Jenkins is asked again. A push that no
+   build carries yet is given two minutes for one.
+4. A green one further on that skipped its work. It does not count after a red
+   build of the very commit. That one ran because it had work to do, and a build
+   skips after it only where the work is out of the tree again.
+5. The newest red one of the very commit. Where that commit has none, as after a
    newer build superseded its own, it is the first red one that carries it.
 
 So it can be run again on the same commit at any time, and a red build is passed
@@ -42,7 +45,7 @@ DEV_RERUN_TESTS (docs/suites.md § A test's name). They are the whole of what is
 red or there is no list: none is written where a stage that is no suite is red,
 where a red suite reported no failed test, as one that was killed or never
 started, where Playwright met an error that belongs to no test, or where
-AaC/PilotApp is red too. Then the logs say what failed, which are in
+AaC/PilotApp is known to be red too. Then the logs say what failed, which are in
 DEV_DELIVERY_DIR, a red suite's own among them.
 
 Exit status:
@@ -51,8 +54,9 @@ Exit status:
        architecture model's alone, behind a stage that does run the push
     2  the roll failed or never came, or a green build rolled nothing
     3  it could not tell: Jenkins or the cluster did not answer, no build of the
-       commit appeared, it was not over within 2 h 45 min, or something this did
-       not foresee. A build that ended before its checkout has no commit in
+       commit appeared, one still runs at the end of its time, which the last
+       line names, it was not over within 2 h 45 min, or something this did not
+       foresee. A build that ended before its checkout has no commit in
        Jenkins, so it can be any push's: each that may be this one's is named,
        and its console kept in DEV_DELIVERY_DIR
 """
@@ -98,12 +102,16 @@ DEPLOY_MODEL = "AaC/PilotDeployDev"
 
 WHOLE = 9900
 """How many seconds the follow has in all, whatever hangs. The driver ends a
-command after three hours and does not run it again, so it ends before that."""
+command after three hours, and it ends before that by itself, with a 3. The driver
+runs a 3 once more, so what hangs both times costs twice this."""
 
 BUILD_WAIT = 7800
 """How many seconds a wait for a build of PilotApp's has. The longest is for one
 that a newer build supersedes in its last minute: 120 s until it appears, the
 Jenkinsfile's 60-minute cap and the newer one's, with eight minutes over."""
+
+APPEAR_WAIT = 120
+"""How many seconds a build has to appear in."""
 
 ROLL_WAIT = 900
 """How many seconds a roll has: the 120 s Argo CD may take to see the commit and
@@ -319,7 +327,7 @@ def _builds(job: str, repo: Path) -> list[Build]:
     return sorted(builds, key=lambda build: -build.number)
 
 
-def _track(*arguments: str, seconds: int) -> tuple[int, str]:
+def _track(*arguments: str, seconds: float) -> tuple[int, str]:
     """One wait of the tracker's, its progress and its report passed through: what
     its exit says of a roll, and the report."""
     command = ["track_build.py", *arguments, "--log-dir", str(_out())]
@@ -329,7 +337,7 @@ def _track(*arguments: str, seconds: int) -> tuple[int, str]:
             command, stdout=subprocess.PIPE, text=True, check=False, timeout=seconds
         )
     except subprocess.TimeoutExpired:
-        _say(f"the tracker did not end within {seconds} s")
+        _say(f"the tracker did not end within {seconds:g} s")
         return UNTOLD, ""
     print(result.stdout, flush=True)
     return ROLLED.get(result.returncode, UNTOLD), result.stdout
@@ -351,36 +359,54 @@ def _carrying(job: str, push: Push) -> list[Build]:
     ]
 
 
+def _skipped_first(builds: list[Build]) -> bool:
+    """Whether the first build that no newer one superseded skipped its work: the
+    push gave it nothing to build."""
+    lasted = [build for build in builds if build.superseded_by is None]
+    return bool(lasted) and lasted[-1].skipped
+
+
 def _ended(job: str, push: Push, seconds: int) -> list[Build]:
-    """The builds that carry the push, once one of them did its work or none runs
-    any more. None at all where a wait left things as they were: a red build says
-    nothing as long as a later one runs."""
-    waited = None
+    """The builds that carry the push, once they say how it ended or the time is
+    over: `seconds` for one that runs and APPEAR_WAIT for one to appear, whatever
+    ends the tracker before that."""
+    waited, since = None, 0.0
     while True:
         builds = _carrying(job, push)
         runs = [str(build.number) for build in builds if build.result is None]
-        if any(build.worked for build in builds) or (builds and not runs):
+        told = _skipped_first(builds) or any(build.worked for build in builds)
+        if told or (builds and not runs):
             return builds
-        search = ("--hash", push.commit, "--appear-timeout", "120")
+        search = ("--hash", push.commit, "--appear-timeout", str(APPEAR_WAIT))
         wait = ("--buildnr", runs[0]) if runs else search
-        if wait == waited:
-            return []
-        _track(job, *wait, "--no-follow-argocd", seconds=seconds)
-        waited = wait
+        now = time.monotonic()
+        if wait != waited:
+            waited, since = wait, now
+        elif now - since >= (seconds if runs else APPEAR_WAIT):
+            return builds
+        else:
+            time.sleep(PAUSE)
+        left = seconds - (now - since)
+        _track(job, *wait, "--no-follow-argocd", seconds=left)
 
 
 def _outcome(job: str, push: Push, seconds: int) -> Verdict:
-    """How the push ended, by the builds of a job: the order is the docstring's."""
+    """How the push ended, by the builds of a job: the order is the docstring's. A
+    red one says nothing as long as a later one runs."""
     builds = _ended(job, push, seconds)
     worked = [build for build in builds if build.worked]
-    if worked:
-        return _green(job, worked[0])
+    runs = [build for build in builds if build.result is None]
+    skipped = [build for build in builds if build.skipped]
     red = [build for build in builds if build.red]
     own = [build for build in red if build.commit == push.commit]
-    skipped = min((build.number for build in builds if build.skipped), default=None)
-    if skipped is not None and not any(build.number < skipped for build in own):
+    if not _skipped_first(builds):
+        if worked:
+            return _green(job, worked[0])
+        if runs:
+            return Verdict(UNTOLD, f"{job} #{runs[0].number} still runs")
+    if skipped and not any(build.number < skipped[-1].number for build in own):
         said = "skipped its work: nothing rolled, no deployed check is owed"
-        return Verdict(GREEN, f"{job} #{skipped} {said}")
+        return Verdict(GREEN, f"{job} #{skipped[-1].number} {said}")
     if red:
         return _red(job, push, own[0] if own else red[-1], red[0])
     _name_the_lost(job, push)
@@ -534,7 +560,13 @@ def _and_the_model(stage: Verdict, model: Verdict) -> Verdict:
 
 def _app(push: Push) -> Verdict:
     main = _outcome(BUILD_MAIN, push, BUILD_WAIT)
-    model = _outcome(APP_MODEL, push, ROLL_WAIT)
+    try:
+        model = _outcome(APP_MODEL, push, ROLL_WAIT)
+    except Exception as error:  # What the stage says stands without the model.
+        if main.end == GREEN:
+            raise
+        _say(f"{APP_MODEL} could not be read: {error}")
+        model = Verdict(UNTOLD, "")
     if main.red:
         _list(main.red, push.repo, APP_MODEL if model.end == RED else None)
     return main if main.end != GREEN else _and_the_model(main, model)

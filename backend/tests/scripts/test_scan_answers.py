@@ -3,6 +3,7 @@ the answer of a person to the document the run loop's driver stopped with, and
 nothing that the slice has in its tree. And the script as the driver runs it, a
 process of its own to its exit."""
 
+import re
 import subprocess
 import tomllib
 from collections.abc import Callable
@@ -10,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.scripts.scanned import GITHUB, JENKINS, Pushed, pushed_to
+from tests.scripts.scanned import GENERATED, GITHUB, JENKINS, Pushed, pushed_to
 from tests.scripts.support import ROOT, Repo, ends, git
 
 
@@ -76,6 +77,51 @@ BY = "by: ada"
 CLEAR = "answer: Clear it"
 
 
+TAKEN_BACK = [
+    "if it is invented",
+    "Not until I have looked",
+    "assuming it is invented",
+    "as long as it is invented",
+    "Provided it is invented",
+    "maybe",
+    "It might be real",
+    "I am not sure",
+    "This is a mistake I made",
+    "The repository is public!",
+    "Test account's real password, revoke it",
+    "Not yet",
+    "wait",
+    "stop",
+    "It should go",
+    "This was a mistake",
+    "Sorry, the wrong button",
+    "no idea",
+    "later",
+    "Pending a look",
+    "Subject to a look",
+    "It needs a look",
+    "It is one of ours",
+    "To be rotated",
+    "revoked tomorrow",
+    "Remove it",
+    "Take it out",
+    "For now",
+    "this once",
+    "Once it is gone",
+    "After the change",
+    "I don't know",
+    "I did not look at it",
+    "do not push this",
+    "No",
+    "nope, it goes",
+    "is it fake?",
+    "It is real",
+    "That's a live one",
+    "Mine!",
+]
+"""Reasons that set a condition, put a question or take the acceptance back."""
+
+
 class TestAnAnswer:
     @pytest.mark.parametrize(
         "lines",
@@ -87,7 +133,11 @@ class TestAnAnswer:
             ["note: accept them, both are invented"],
             ["note: accept - the tests invent them"],
             ["note: accept (the tests')"],
-            ["note: 'accept: it''s an invented one'"],
+            ["note: accept; invented"],
+            ["note: accept! They are invented."],
+            ["note: accept – invented"],
+            ["note: accept them — invented"],
+            ["note: 'accept: it''s an invented value'"],
             ['note: "accept\\nThe tests\\x27 own."'],
             ["note: |", "    accept", "", "    They are the tests' own."],
             ["note: |4-", "    accept them", "    They are the tests' own."],
@@ -105,17 +155,178 @@ class TestAnAnswer:
     ) -> None:
         assert stopped.answered(f"answer: '{answer}'", BY) == set()
 
+    @pytest.mark.parametrize(
+        "note",
+        [
+            "The tests' own.",
+            "These are not secrets.",
+            "They aren't real secrets, just what the tests invent.",
+            "None of these is a secret",
+            "Not real",
+            "Invented values, only used in the tests.",
+            "Nothing but test data",
+            "They look like secrets but are not.",
+            "They look like tokens but they aren't",
+            "Fine",
+            "A false alarm: these are digests.",
+            "I made these up",
+            "Not a secret but a test value",
+            "Both are invented, for slice 104.",
+            "They do not open anything.",
+            "Made when the test runs, and no action needed",
+            "I'd accept these any day: invented",
+        ],
+    )
     def test_accepts_every_hit_by_that_option_with_a_reason(
+        self, stopped: Stopped, note: str
+    ) -> None:
+        assert stopped.answered("answer: Accept it", BY, f'note: "{note}"') == set()
+
+    @pytest.mark.parametrize(
+        "note",
+        [
+            "These are not secrets, the second is.",
+            "The last isn't invented",
+            "One of them is real",
+            "Three of them are real",
+            "I know the others",
+            "The lower is real",
+            "Just the former",
+            "Some are invented",
+            "not all of them",
+            "They aren't all invented",
+            "All but one",
+            "not the real key",
+            "but not those that work",
+            "Not for those in use",
+            "All invented but these",
+            "They aren’t all invented",
+            "Mostly invented",
+            "Just the invented",
+            "Only the fake ones",
+            "Invented, that key not.",
+            "This is a test's, that isn't",
+            "Invented, though I doubt it",
+            "All bar that",
+            "Everything else is invented",
+            "The Jenkins token is real.",
+            "Leave out the GitHub tokens",
+            "two.txt has a real one",
+            "What stands at 1 is invented",
+            "Not yet",
+            "Not until I have looked",
+            "if they are invented",
+            "except what works",
+            "without the account's",
+        ],
+    )
+    def test_accepts_no_hit_where_the_reason_holds_one_back(
+        self, stopped: Stopped, note: str
+    ) -> None:
+        left = stopped.answered("answer: Accept it", BY, f'note: "{note}"')
+
+        assert left == {stopped.one, stopped.two}
+        assert f'{note}". Under the hits' in stopped.pushed.scan()[1]
+
+    @pytest.mark.parametrize(
+        ("note", "open_"),
+        [
+            pytest.param("The tests invent them", False, id="a reason"),
+            pytest.param("Only the tests' own", True, id="those in the tests alone"),
+            pytest.param("All but tests", True, id="all but those"),
+            pytest.param("At 12 it is real", True, id="a line"),
+            pytest.param("Docs' is real", True, id="a folder"),
+            pytest.param("Slice 104 invented them for its pages", False, id="neither"),
+            pytest.param("Both GitHub tokens are invented", False, id="what both are"),
+            pytest.param("One of the pair is real", True, id="one of them"),
+            pytest.param("Neither is a real one.", False, id="none of them"),
+            pytest.param("The ones in use are real", True, id="those of them"),
+            pytest.param("Not allowed in anywhere", False, id="a longer word"),
+        ],
+    )
+    def test_reads_a_reason_against_the_places_of_the_hits(
+        self, stopped: Stopped, note: str, open_: bool
+    ) -> None:
+        stopped.pushed.commit(
+            {
+                "tests/a.py": f"{GITHUB}a\n",
+                "docs/a.md": "\n" * 11 + f"{GITHUB}b\n",
+            }
+        )
+        both = [f"HIT {hit} [{id}]" for id, hit in stopped.pushed.found().items()][2:]
+        lines = ("answer: Accept it", BY, f'note: "{note}"')
+        document = stopped.asks / "4-delivery.md"
+        document.write_text(stopped.asked(*lines, hits="\n".join(both)))
+
+        assert len(stopped.pushed.found()) == (4 if open_ else 2)
+
+    @pytest.mark.parametrize(
+        ("note", "open_"),
+        [
+            pytest.param(
+                "No secret or credential: the line, its message and this change have"
+                " a value of the tests' own",
+                False,
+                id="words of a hit's place that say nothing of which",
+            ),
+            pytest.param("The URL is real", True, id="a short word"),
+            pytest.param("What signs in is real", True, id="a part of a file's name"),
+        ],
+    )
+    def test_reads_a_reason_against_hits_of_all_kinds(
+        self,
+        stopped: Stopped,
+        monkeypatch: pytest.MonkeyPatch,
+        note: str,
+        open_: bool,
+    ) -> None:
+        monkeypatch.setenv("OTHER_SECRET", "sixteen of words")
+        stopped.pushed.commit(
+            {
+                "scripts/scan-credentials.py": "One\n",
+                "a.txt": "sixteen of words\n",
+                "test_sign_in.py": f"redis://:{GENERATED}@cache.invalid\n",
+            },
+            message=f"With {GITHUB}",
+        )
+        hits = [f"HIT {hit} [{id}]" for id, hit in stopped.pushed.found().items()][2:]
+        lines = ("answer: Accept it", BY, f'note: "{note}"')
+        document = stopped.asks / "4-delivery.md"
+        document.write_text(stopped.asked(*lines, hits="\n".join(hits)))
+
+        assert len(hits) == 4
+        assert len(stopped.pushed.found()) == (6 if open_ else 2)
+
+    def test_accepts_the_one_hit_there_is_whatever_its_reason_says(
         self, stopped: Stopped
     ) -> None:
-        left = stopped.answered("answer: Accept it", BY, "note: The tests' own.")
+        [hit] = [
+            f"HIT {hit} [{id}]"
+            for id, hit in stopped.pushed.found().items()
+            if id == stopped.two
+        ]
+        lines = ("answer: Accept it", BY, "note: Only the first of two examples")
+        document = stopped.asks / "4-delivery.md"
+        document.write_text(stopped.asked(*lines, hits=hit))
 
-        assert left == set()
+        assert set(stopped.pushed.found()) == {stopped.one}
+
+    def test_accepts_not_even_one_hit_where_the_reason_takes_it_back(
+        self, stopped: Stopped
+    ) -> None:
+        hit = f"HIT {stopped.pushed.hits()[0]} [{stopped.one}]"
+        for number, note in enumerate(TAKEN_BACK):
+            lines = ("answer: Accept it", BY, f'note: "{note}"')
+            document = stopped.asks / f"{number}-delivery.md"
+            document.write_text(stopped.asked(*lines, hits=hit))
+
+        printed = stopped.pushed.scan()[1].splitlines()
+        assert [line for line in printed if line.startswith("ACCEPTED")] == []
 
     def test_accepts_by_that_option_those_its_note_gives(
         self, stopped: Stopped
     ) -> None:
-        left = stopped.answered("answer: Accept it", BY, f"note: accept {stopped.one}")
+        left = stopped.answered("answer: Accept it", BY, f"note: Accept {stopped.one}")
 
         assert left == {stopped.two}
 
@@ -127,6 +338,7 @@ class TestAnAnswer:
             pytest.param("accept `{two}`. Invented.", {"one"}, id="as code"),
             pytest.param("accept {one}, {two}", set(), id="two"),
             pytest.param("accept {one} and {two}", set(), id="one and one"),
+            pytest.param("accept [{one}], [{two}]", set(), id="each in brackets"),
         ],
     )
     def test_accepts_those_whose_ids_it_gives(
@@ -145,7 +357,9 @@ class TestAnAnswer:
             pytest.param([CLEAR, BY, "note: Both are invented."], id="another note"),
             pytest.param([CLEAR, "note: accept"], id="by nobody"),
             pytest.param([CLEAR, "by: agent", "note: accept"], id="by Pilot"),
+            pytest.param([CLEAR, 'by: ""', "note: accept"], id="by no name"),
             pytest.param([BY, "note: accept"], id="no answer"),
+            pytest.param([BY, "answer: Stop the slice"], id="another answer"),
         ],
     )
     def test_accepts_nothing_where_no_person_says_so(
@@ -153,6 +367,11 @@ class TestAnAnswer:
     ) -> None:
         assert stopped.answered(*lines) == {stopped.one, stopped.two}
         assert "not understood" not in stopped.pushed.scan()[1]
+
+    def test_is_none_that_the_words_of_a_note_give(self, stopped: Stopped) -> None:
+        lines = ("answer: Stop the slice", BY, "note: |", "  answer: Accept it")
+
+        assert stopped.answered(*lines) == {stopped.one, stopped.two}
 
     @pytest.mark.parametrize(
         ("answer", "note"),
@@ -163,18 +382,25 @@ class TestAnAnswer:
             ("Clear it", "acceptable"),
             ("Clear it", "I accept them"),
             ("Clear it", "accept, for {one} is invented"),
+            ("Clear it", "accept, for {upper} is invented"),
+            ("Clear it", "accept {one}, 0123456789ab"),
+            ("Clear it", '"accept'),
             ("Clear it", "accept {one}, and later {two}"),
             ("Clear it", "accept 0123456789ab"),
             ("Clear it", "accept\n  all but the second"),
             ("Accept them", "but the second"),
             ("Accept it", "accept all but the second"),
             ("Accept the first", ""),
+            ("Stop the slice", "accept"),
+            ("Not cleared", "accept"),
+            ("deferred", "accept them"),
         ],
     )
     def test_that_is_not_understood_accepts_nothing_and_is_named(
         self, stopped: Stopped, answer: str, note: str
     ) -> None:
-        note = note.format(one=stopped.one, two=stopped.two)
+        ids = {"one": stopped.one, "two": stopped.two, "upper": stopped.one.upper()}
+        note = note.format(**ids)
 
         left = stopped.answered(f"answer: {answer}", BY, f"note: {note}")
 
@@ -184,8 +410,9 @@ class TestAnAnswer:
         )
         assert (
             "scan-credentials: not understood, so it accepts nothing:"
-            f' asks/4-delivery.md, ada: "{said}". Write `accept` alone, or `accept` and'
-            " the ids of those it is about.\n"
+            f' asks/4-delivery.md, ada: "{said}". Under the hits as they are'
+            " printed, answer `Accept it` with no note, or `Clear it` with the note"
+            " `accept` and the ids of those it is about.\n"
         ) in stopped.pushed.scan()[1]
 
     def test_that_is_not_understood_is_not_named_once_its_hits_are_clear(
@@ -198,17 +425,51 @@ class TestAnAnswer:
 
         assert "not understood" not in stopped.pushed.scan()[1]
 
-    def test_accepts_none_that_another_section_quotes(self, stopped: Stopped) -> None:
-        first = stopped.asked("answer: Stop the slice", BY)
-        named = f"See [{stopped.one}]"
-        second = stopped.asked(CLEAR, BY, "note: accept", hits=named)
+    @pytest.mark.parametrize("kind", ["decision", "question", "action"])
+    @pytest.mark.parametrize(
+        "named", ["See [{one}]", "It was HIT {hit}", "HIT {hit} is another's"]
+    )
+    def test_accepts_none_that_another_section_quotes(
+        self, stopped: Stopped, kind: str, named: str
+    ) -> None:
+        hit = f"{stopped.pushed.hits()[0]} [{stopped.one}]"
+        first = stopped.asked("answer: Stop the slice", BY).replace("decision", kind)
+        hits = named.format(one=stopped.one, hit=hit)
+        second = stopped.asked(CLEAR, BY, "note: accept", hits=hits)
         (stopped.asks / "4-delivery.md").write_text(first + second)
 
-        assert set(stopped.pushed.found()) == {stopped.one, stopped.two}
+        _, printed = stopped.pushed.scan()
+        assert len(re.findall("^HIT ", printed, re.MULTILINE)) == 2
+        assert "not understood, so it accepts nothing: asks/4-delivery.md" in printed
+
+    @pytest.mark.parametrize(
+        "line",
+        [
+            "- {}",
+            "  * {}",
+            "+ {}",
+            "1. {}",
+            "1) {}",
+            "`{}`",
+            "- `{}`",
+            "> - {}",
+            "\t{}",
+        ],
+    )
+    def test_accepts_the_hits_that_a_list_or_code_quotes(
+        self, stopped: Stopped, line: str
+    ) -> None:
+        hits = [f"HIT {hit} [{id}]" for id, hit in stopped.pushed.found().items()]
+        text = stopped.asked("answer: Accept it", BY, hits="{hits}")
+        quoted = "\n".join(line.format(hit) for hit in hits)
+        document = stopped.asks / "4-delivery.md"
+        document.write_text(text.replace("> {hits}", quoted))
+
+        assert stopped.pushed.found() == {}
 
     @pytest.mark.parametrize("around", ["`````markdown", "~~~"])
     def test_in_a_code_block_is_none(self, stopped: Stopped, around: str) -> None:
-        shown = stopped.asked(CLEAR, BY, "note: accept")
+        shown = stopped.asked(CLEAR, BY, "note: accept") * 2
         end = around.removesuffix("markdown")
         (stopped.asks / "4-delivery.md").write_text(f"{around}\n{shown}{end}\n")
 
@@ -220,25 +481,88 @@ class TestAnAnswer:
 
         assert set(stopped.pushed.found()) == {stopped.one, stopped.two}
 
+    def test_in_a_block_with_no_end_is_none(self, stopped: Stopped) -> None:
+        lines = stopped.asked(CLEAR, BY, "note: accept").rpartition("```")[0]
+        (stopped.asks / "4-delivery.md").write_text(lines)
+
+        assert set(stopped.pushed.found()) == {stopped.one, stopped.two}
+
+    @pytest.mark.parametrize(
+        "above", ["```one``` and ```two```", "    ```"], ids=["code", "an indented one"]
+    )
+    def test_is_read_behind_what_opens_no_fence(
+        self, stopped: Stopped, above: str
+    ) -> None:
+        document = stopped.asked(CLEAR, BY, "note: accept")
+        (stopped.asks / "4-delivery.md").write_text(f"{above}\n\n{document}")
+
+        assert stopped.pushed.found() == {}
+
+    def test_is_read_from_a_block_that_is_indented(self, stopped: Stopped) -> None:
+        text, fence, block = stopped.asked(CLEAR, BY, "note: accept").partition("```")
+        block = "".join(f"  {line}\n" for line in f"{fence}{block}".splitlines())
+        (stopped.asks / "4-delivery.md").write_text(text + block)
+
+        assert stopped.pushed.found() == {}
+
+    def test_is_none_in_a_file_that_is_no_document(self, stopped: Stopped) -> None:
+        answered = stopped.asked(CLEAR, BY, "note: accept")
+        (stopped.asks / "4-delivery.md.old").write_text(answered)
+
+        assert set(stopped.pushed.found()) == {stopped.one, stopped.two}
+
+    def test_about_a_hit_that_is_gone_changes_nothing(self, stopped: Stopped) -> None:
+        stopped.answered(CLEAR, BY, "note: accept")
+        git(stopped.pushed.repo.root, "reset", "--quiet", "--hard", "HEAD~1")
+        stopped.pushed.commit({"page.txt": f"{GITHUB}\n"})
+
+        assert len(stopped.pushed.found()) == 1
+
     def test_accepts_no_other_hit(self, stopped: Stopped) -> None:
         assert stopped.answered(CLEAR, BY, "note: accept") == set()
         commit = stopped.pushed.commit({"one.txt": f"{GITHUB}a\n"})
 
         assert stopped.pushed.hits() == [f"{commit[:12]} one.txt:1: a GitHub token"]
 
+    def test_accepts_no_private_key_that_takes_an_accepted_ones_place(
+        self, stopped: Stopped
+    ) -> None:
+        key = "-----BEGIN " + "PRIVATE KEY-----\nOne\n-----END " + "PRIVATE KEY-----\n"
+        stopped.pushed.commit({"key.pem": key})
+        assert stopped.answered("answer: Accept it", BY) == set()
+        commit = stopped.pushed.commit({"key.pem": key.replace("One", "Two")})
+
+        assert stopped.pushed.hits() == [f"{commit[:12]} key.pem:1: a private key"]
+
     def test_is_shown_with_what_it_accepts(self, stopped: Stopped) -> None:
         commit = git(stopped.pushed.repo.root, "rev-parse", "HEAD")
-        note = f"note: accept {stopped.one}, {GITHUB} is invented"
+        note = f"note: accept {stopped.one}, {GITHUB} is invented, so is {GENERATED}"
         assert stopped.answered(CLEAR, BY, note) == {stopped.two}
 
         printed = stopped.pushed.scan()[1].splitlines()
 
         assert printed[:2] == [
             f"ACCEPTED {commit[:12]} one.txt:1: a GitHub token [{stopped.one}] and 1"
-            f' more: asks/4-delivery.md, ada: "accept {stopped.one}, *** is invented"',
+            f' more: asks/4-delivery.md, ada: "accept {stopped.one}, *** is invented,'
+            ' so is ***"',
             f"HIT {commit[:12]} two.txt:1: a Jenkins token [{stopped.two}]",
         ]
         assert printed[2].endswith(": hits 1, accepted 1")
+
+    @pytest.mark.parametrize(
+        "around",
+        ["({})", "<{}>", "${}", "/{}", "~{}", "https://a.invalid/{}", "a.{}.b"],
+    )
+    def test_is_shown_without_a_value_whatever_stands_around_it(
+        self, stopped: Stopped, around: str
+    ) -> None:
+        stopped.answered(
+            CLEAR, BY, f"note: accept, invented {around.format(GENERATED)}"
+        )
+
+        printed = stopped.pushed.scan()[1]
+        assert printed.count("ACCEPTED ") == 2
+        assert GENERATED not in printed
 
     @pytest.mark.parametrize("named", ["4-delivery.md", "."])
     def test_is_read_from_what_is_named(
@@ -249,6 +573,15 @@ class TestAnAnswer:
 
         assert set(stopped.pushed.found()) == {stopped.one, stopped.two}
         assert stopped.pushed.found("--answers", str(stopped.asks / named)) == {}
+
+    def test_is_none_where_a_slice_has_no_folder_of_asks(
+        self, stopped: Stopped
+    ) -> None:
+        stopped.answered(CLEAR, BY, "note: accept")
+
+        left = stopped.pushed.found("--answers", str(stopped.asks.parent / "gone"))
+
+        assert set(left) == {stopped.one, stopped.two}
 
 
 TABLE = tomllib.loads((ROOT / ".aiworkflowrc").read_text())["delivery"]

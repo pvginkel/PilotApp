@@ -47,8 +47,9 @@ enabled = true
 # the tree's, which has the slice's own commits: a slice clears no hit of its own.
 #
 # The push and the follow have no `timeout`: each ends by itself within three
-# hours, where the driver ends a command. One that `timeout` ended would read as
-# one that could not tell, which the driver runs again, with the lease held.
+# hours, where the driver ends a command and stops the run. A follow that ends so
+# could not tell, and the driver runs it once more with the lease held, as it
+# would one that `timeout` ended.
 [delivery]
 before = [
     'S=$(git -C "$DEV_PROJECT_ROOT" show origin/main:scripts/scan-credentials.py) && timeout 900 python3 -I -c "$S"',
@@ -72,7 +73,7 @@ before = [
 push = '"$DEV_PROJECT_ROOT/scripts/push-delivery.py"'
 follow = '"$DEV_PROJECT_ROOT/scripts/follow-delivery.py"'
 
-# Public, and a push of either starts nothing, which `true` says for the follow.
+# A push of any of these starts nothing, which `true` says for the follow.
 [[delivery.repos]]
 path = "../PilotProjects"
 before = [
@@ -82,6 +83,13 @@ follow = "true"
 
 [[delivery.repos]]
 path = "../AIWorkflow"
+before = [
+    'S=$(git -C "$DEV_PROJECT_ROOT" show origin/main:scripts/scan-credentials.py) && timeout 900 python3 -I -c "$S"',
+]
+follow = "true"
+
+[[delivery.repos]]
+path = "../KubeCoderConfig"
 before = [
     'S=$(git -C "$DEV_PROJECT_ROOT" show origin/main:scripts/scan-credentials.py) && timeout 900 python3 -I -c "$S"',
 ]

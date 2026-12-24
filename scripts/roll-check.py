@@ -24,10 +24,13 @@ roll a push causes, and holds the push until it is measuring. Its files are in
 3. Once both URLs have answered, it runs the push command, its output passed
    through. A push that fails, or takes over two minutes, ends the check.
 4. It lists the pods every 5 s, appended to `pods` with the time: name, phase,
-   each container's readiness, the pod's own, and its deletion's time and grace.
-   No pod of the first listing is taken for the new one. It goes on until the
-   site has been back for 15 s, or for ten minutes from the gap's start where it
-   does not come back, and never longer than --timeout (8220 s) after the push.
+   each container's readiness, the pod's own, its deletion's time and grace, and
+   its template's hash. No pod of the first listing is taken for the new one, nor
+   any of the old pod's template, which every roll changes: an old pod that is
+   evicted or deleted has one like it from its ReplicaSet, which is then the one
+   to watch. Once the gap has opened it goes on until the site has been back for
+   15 s, or for ten minutes from the gap's start where it does not come back.
+   Where none opens it ends --timeout (8220 s) after the push at the latest.
 5. Beside that, where the push moved this checkout's origin/main, a
    `track_build.py` of its own follows the PilotApp/Build-Main build of the
    commit, its progress in `build` and its summary in `summary`. A build another
@@ -61,7 +64,8 @@ The gap, in which a failed read is the strategy's and no failure:
     The site is back once both URLs are and a listing showed the new pod ready.
     It was down from when the first failed read in the gap began until both URLs
     were back.
-    With no termination there is no gap, and every failed read is a failure.
+    With no roll there is no gap, and every failed read is a failure: the end of
+    an old pod whose own ReplicaSet replaces it opens none.
 
 Exit status, where a failed read is one outside the gap with another status than
 its URL's own (000 is no answer):
@@ -124,7 +128,8 @@ LIST_PODS = [
     "-o", "custom-columns=NAME:.metadata.name,PHASE:.status.phase,"
     "CONTAINERS:.status.containerStatuses[*].ready,"
     'READY:.status.conditions[?(@.type=="Ready")].status,'
-    "DELETION:.metadata.deletionTimestamp,GRACE:.metadata.deletionGracePeriodSeconds",
+    "DELETION:.metadata.deletionTimestamp,GRACE:.metadata.deletionGracePeriodSeconds,"
+    "TEMPLATE:.metadata.labels.pod-template-hash",
 ]  # fmt: skip
 """One line a pod, `<none>` for a column it has no value for."""
 
@@ -157,8 +162,8 @@ Argo CD may take to see it, its ten-minute deadline, which holds the old pod's
 termination and the new pod's start, and SETTLE after it, with room."""
 
 WINDOW = APPEARS_WITHIN + 2 * BUILD_LONGEST + ROLL_WINDOW
-"""How long after the push the check goes on at most: a build that a newer one
-supersedes at its very end, that newer one, and its roll
+"""How long after the push the check waits for a roll to begin: a build that a
+newer one supersedes at its very end, that newer one, and all its roll has
 (docs/slice-delivery.md)."""
 
 SERVES = timedelta(seconds=15)
@@ -347,22 +352,23 @@ class Probes:
 @dataclass(frozen=True)
 class Pod:
     """One pod of a listing: its line, its name, its phase, whether it is ready,
-    and when its termination started."""
+    when its termination started, and the pod template its ReplicaSet makes it of."""
 
     line: str
     name: str
     phase: str
     ready: bool
     terminating: datetime | None
+    template: str
 
 
 def _pod(line: str) -> Pod:
-    name, phase, _, ready, deletion, grace = line.split()
+    name, phase, _, ready, deletion, grace, template = line.split()
     terminating = None
     if deletion != "<none>":
         terminating = datetime.fromisoformat(deletion) - timedelta(seconds=int(grace))
     serves = ready == "True" and terminating is None
-    return Pod(line, name, phase, serves, terminating)
+    return Pod(line, name, phase, serves, terminating, template)
 
 
 def _pods() -> list[Pod]:
@@ -389,12 +395,12 @@ def _first_listing() -> list[Pod]:
     return []
 
 
-def _old_pod(pods: list[Pod]) -> str | None:
+def _old_pod(pods: list[Pod]) -> Pod | None:
     """The pod to watch: the ready one, or the only one there is."""
     ready = [pod for pod in pods if pod.ready]
     if not ready and len(pods) != 1:
         return None
-    return (ready or pods)[0].name
+    return (ready or pods)[0]
 
 
 def _origin_main() -> str:
@@ -474,6 +480,8 @@ class Roll:
     a build that ended and rolls nothing."""
 
     old: str
+    template: str
+    """The old pod's, which every roll changes."""
     before: set[str]
     """The names of the first listing's pods, none of which is the new one."""
     standing: datetime
@@ -485,12 +493,15 @@ class Roll:
     ready: bool = False
     """Whether a listing showed a new pod ready."""
     new: list[str] = field(default_factory=list)
-    """The last listing's pods that the first one did not have."""
+    """The last listing's pods that the first one did not have, of another
+    template."""
     no_roll: NoRoll | None = None
 
     def listed(self, pods: list[Pod], began: datetime, ended: datetime) -> None:
         """Takes in one listing, asked for and answered at these times."""
+        added = [pod for pod in pods if pod.name not in self.before]
         old = next((pod for pod in pods if pod.name == self.old), None)
+        old = old or self._replaced(added)
         if old is not None and old.terminating is None:
             self.standing = began
         elif self.opened is None:
@@ -499,9 +510,23 @@ class Roll:
                 self.opened = max(self.standing, old.terminating + SERVES - CLOCKS)
         if old is None and self.gone is None:
             self.gone = ended
-        new = [pod for pod in pods if pod.name not in self.before]
+        new = [pod for pod in added if pod.template != self.template]
         self.new = [pod.name for pod in new]
         self.ready = self.ready or any(pod.ready for pod in new)
+
+    def _replaced(self, pods: list[Pod]) -> Pod | None:
+        """The pod that takes the place of an old one that is gone, where its
+        ReplicaSet made it another: that end was no roll's, and opened no gap."""
+        for pod in pods:
+            if pod.template == self.template:
+                _say(
+                    f"{self.old} ended outside a roll: {pod.name}, of the same"
+                    " ReplicaSet, is watched in its place"
+                )
+                self.old = pod.name
+                self.opened = self.gone = None
+                return pod
+        return None
 
     def over(self, reads: Reads) -> bool:
         """Whether an opened gap needs no more watching: the site is back and has
@@ -529,10 +554,11 @@ def _watch(
     roll: Roll, probes: Probes, tracker: subprocess.Popen[bytes] | None, timeout: int
 ) -> None:
     """Lists the pods until the roll is over, the build has ended and rolls
-    nothing, or the window has passed, which the build's end can cut short."""
+    nothing, or the window has passed with no roll begun, which the build's end can
+    cut short."""
     deadline = time.monotonic() + timeout
     with (OUT / "pods").open("a", buffering=1) as log:
-        while time.monotonic() < deadline:
+        while roll.opened is not None or time.monotonic() < deadline:
             _list(roll, log)
             if roll.over(probes.against(roll.opened, roll.gone)):
                 return
@@ -615,10 +641,10 @@ def _check(push: list[str], timeout: int) -> int:
         listed = "".join(f"\n{pod.line}" for pod in pods)
         _say(f"no check, and the push was not run: no pod to watch{listed}")
         return NO_CHECK
-    (OUT / "old").write_text(f"{old}\n")
-    _say(f"the old pod is {old}")
+    (OUT / "old").write_text(f"{old.name}\n")
+    _say(f"the old pod is {old.name}")
 
-    roll = Roll(old, {pod.name for pod in pods}, standing=began)
+    roll = Roll(old.name, old.template, {pod.name for pod in pods}, standing=began)
     probes = Probes()
     probes.start()
     tracker = None

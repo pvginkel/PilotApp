@@ -24,6 +24,16 @@ GENERATED = "".join(
 GITHUB = "ghp_" + MIXED * 12
 JENKINS = "11" + "0a" * 16
 
+KEY = "-----BEGIN {}" + "PRIVATE KEY-----"
+"""The header of a private key of a kind, `RSA ` say, or of none."""
+
+
+def key(*body: str, end: bool = True) -> str:
+    """A private key of these lines."""
+    start = KEY.format("")
+    lines = [start, *body, *([start.replace("BEGIN", "END")] if end else [])]
+    return "".join(f"{line}\n" for line in lines)
+
 
 class Pushed:
     """A repository with commits to push, and the scan of them."""
@@ -79,3 +89,15 @@ def pushed_to(
     repo = Repo(folder, "PilotApp")
     monkeypatch.chdir(repo.root)
     return Pushed(repo, script, monkeypatch, capsys)
+
+
+def merge(pushed: Pushed, theirs: str, own: str, mine: str = "Mine\n") -> str:
+    """A merge into what is to be pushed of what origin has gained, both of which
+    wrote `page.txt`, with a line of its own between the two."""
+    root = pushed.repo.root
+    pushed.commit({"page.txt": f"{theirs}\n"})
+    git(root, "push", "--quiet", "origin", "main")
+    git(root, "reset", "--quiet", "--hard", pushed.repo.first)
+    pushed.commit({"page.txt": mine})
+    git(root, "merge", "--quiet", "--strategy=ours", "--no-commit", "origin/main")
+    return pushed.commit({"page.txt": f"Mine\n{own}\n{theirs}\n"})

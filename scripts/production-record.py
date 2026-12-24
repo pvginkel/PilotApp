@@ -6,18 +6,26 @@ Usage:
     scripts/production-record.py --compare <file>   # against such a record
 
 No push of a slice's reaches production, which follows PilotDeploy's `prd`
-branch: the operator's promotion alone moves it. This shows it. The run loop's
-driver records before every push of PilotApp and PilotDeploy (`before` in
-.aiworkflowrc's [delivery] table, docs/slice-delivery.md § Before the push),
-into `production` in the folder DEV_DELIVERY_DIR names, `tmp/delivery` without
-one, and Acceptance compares (docs/slice-test-deployed.md, step 1). Both print
-what they read: a line for each of pilot-prd's pods, its name and its
-containers' images. A pod that ended, `Failed` or `Succeeded`, has none: it runs
-nothing, and an eviction leaves one that nothing deletes.
+branch: the operator's promotion alone moves it. This shows whether that is so.
+The run loop's driver records before every push of PilotApp and PilotDeploy
+(`before` in .aiworkflowrc's [delivery] table, docs/slice-delivery.md § Before the
+push), into `production` in the folder DEV_DELIVERY_DIR names, `tmp/delivery`
+without one, and Acceptance compares (docs/slice-test-deployed.md, step 1). Both
+print what they read:
 
-The comparison goes by the images. The operator promotes when they like, so
-other images are no finding where they are the ones that PilotDeploy's `prd` on
-origin pins now, which it fetches in the clone beside this checkout.
+- a line for each of pilot-prd's pods, its name and its containers' images. A pod
+  that ended, `Failed` or `Succeeded`, has none: it runs nothing, and an eviction
+  leaves one that nothing deletes.
+- a line on the commit `prd` is at on origin, fetched in the clone beside this
+  checkout, and on the release that moved it there: the promotion job tags each
+  such commit `release-<m>`. One with no such tag has its committer's name
+  instead. Where `prd` is not read, a record has the pods alone, and does not
+  fail: that would hold the push.
+
+The operator promotes when they like, a rollback among it, so neither other
+images that `prd` pins are a finding, nor a `prd` that moved, as long as a release
+records its commit. With none, the promotion job did not move it, or has not come
+to its tag.
 
 A promotion may be rolling production meanwhile, and its old pod is gone before
 the new one is there, so a reading waits, eleven minutes at most, for one pod
@@ -26,9 +34,10 @@ that is not terminating, and then takes what is there.
 Exit status:
     0  recorded; or production runs the images it ran, or those of a promotion
        since, and the output says which
-    1  production runs other images, and no promotion's, or it has no pod
+    1  production runs other images, and no promotion's, or it has no pod; or
+       `prd` moved, whatever it pins, and no release records the commit
     2  it could not tell: no listing of the pods was answered, the record is not
-       read, or PilotDeploy is not fetched where it is needed
+       read, or production runs other images and PilotDeploy is not fetched
 """
 
 import json
@@ -37,6 +46,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import NamedTuple
 
 import yaml
 
@@ -53,7 +63,13 @@ LIST_LIMIT = 30
 ROLL_WAIT = 660
 """How many seconds a roll may still take: Argo CD's ten minutes, and one over."""
 
-GIT_LIMIT = 120
+GIT_LIMIT = 60
+"""How many seconds git has, twice in a record, which the driver ends after 15
+minutes."""
+
+PRD = "# PilotDeploy's prd: "
+"""What the line on `prd` begins with, after which no pod's comes."""
+
 NO_POD = "no pod\n"
 
 ENDED = ("Failed", "Succeeded")
@@ -110,43 +126,91 @@ def _images(lines: str) -> set[str]:
     return {image for line in lines.splitlines() for image in line.split()[1:]}
 
 
-def _promoted() -> set[str]:
-    """The pod's images as the commit production follows pins them."""
-    git = ["git", "-C", str(ROOT.parent / "PilotDeploy")]
-    subprocess.run([*git, "fetch", "--quiet", "origin"], check=True, timeout=GIT_LIMIT)
-    show = [*git, "show", "origin/prd:config/prd/values.yaml"]
-    values = subprocess.run(
-        show, stdout=subprocess.PIPE, check=True, timeout=GIT_LIMIT
+class Prd(NamedTuple):
+    """The commit `prd` is at, its release tags, "" for none, and its committer."""
+
+    commit: str
+    release: str
+    committer: str
+
+    @property
+    def line(self) -> str:
+        by = self.release or f"no release, committed by {self.committer}"
+        return f"{PRD}{self.commit}, {by}\n"
+
+
+def _git(*arguments: str) -> str:
+    """What git says of the clone of PilotDeploy."""
+    command = ["git", "-C", str(ROOT.parent / "PilotDeploy"), *arguments]
+    return subprocess.run(
+        command, stdout=subprocess.PIPE, text=True, check=True, timeout=GIT_LIMIT
     ).stdout
-    pins = yaml.safe_load(values)["images"]
+
+
+def _prd() -> Prd | None:
+    """Where `prd` is on origin, or None where that is not read."""
+    form = ["--format=%H%n%cn%n%D", "--decorate-refs=refs/tags/release-*"]
+    try:
+        _git("fetch", "--quiet", "origin")
+        commit, committer, tags = _git("log", "-1", *form, "origin/prd").splitlines()
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        _say(f"PilotDeploy's prd was not read: {error}")
+        return None
+    return Prd(commit, tags.replace("tag: ", ""), committer)
+
+
+def _pinned(commit: str) -> set[str]:
+    """The pod's images as the commit pins them for production."""
+    pins = yaml.safe_load(_git("show", f"{commit}:config/prd/values.yaml"))["images"]
     return {f"{image}{pins[key]}" for key, image in PINS.items()}
 
 
 def _record() -> int:
-    now = _read()
+    now, prd = _read(), _prd()
+    line = prd.line if prd else ""
     out = Path(os.environ.get("DEV_DELIVERY_DIR") or ROOT / "tmp" / "delivery")
     out.mkdir(parents=True, exist_ok=True)
-    (out / "production").write_text(now)
-    _say(f"production's pod, in {out / 'production'}:\n{now or NO_POD}")
+    (out / "production").write_text(now + line)
+    _say(f"production's pod, in {out / 'production'}:\n{now or NO_POD}{line}")
     return 0
 
 
-def _compare(file: Path) -> int:
-    recorded, now = file.read_text(), _read()
-    if now == recorded:
-        _say(f"pilot-prd is as it was:\n{now or NO_POD}")
+def _moved(prd: Prd) -> int:
+    """The comparison's exit where `prd` moved, by whether a release records it."""
+    if prd.release:
+        _say(f"the operator promoted meanwhile: {prd.release}")
         return 0
-    _say(f"pilot-prd was:\n{recorded or NO_POD}and is:\n{now or NO_POD}")
-    if _images(now) == _images(recorded):
-        _say("the same images, in a pod started anew")
-        return 0
-    promoted = _promoted()
-    pinned = f"PilotDeploy's prd pins {', '.join(sorted(promoted))}"
-    if _images(now) == promoted:
-        _say(f"the operator promoted meanwhile: {pinned}")
-        return 0
-    _say(f"no promotion's images: {pinned}")
+    _say(
+        "no release records prd's commit: it was moved by hand, or by a promotion"
+        " that has not come to its tag"
+    )
     return 1
+
+
+def _compare(file: Path) -> int:
+    # The pods first: a promotion tags its commit while they roll.
+    recorded, now, prd = file.read_text(), _read(), _prd()
+    before, _, was = recorded.partition(PRD)
+    same = _images(now) == _images(before)
+    if now == before:
+        _say(f"pilot-prd is as it was:\n{now or NO_POD}")
+    else:
+        _say(f"pilot-prd was:\n{before or NO_POD}and is:\n{now or NO_POD}")
+        _say("the same images, in a pod started anew" if same else "other images")
+    if prd is None:
+        return 0 if same else 2
+    _say(prd.line.removeprefix("# "))
+    if same:
+        if not was or was.startswith(prd.commit):
+            return 0
+        _say(f"prd moved from {was}")
+        return _moved(prd)
+    pinned = _pinned(prd.commit)
+    if _images(now) != pinned:
+        _say(f"no promotion's images: prd pins {', '.join(sorted(pinned))}")
+        return 1
+    _say(f"prd pins them: {', '.join(sorted(pinned))}")
+    return _moved(prd)
 
 
 def main() -> int:

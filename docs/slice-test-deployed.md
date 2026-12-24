@@ -30,13 +30,24 @@ Steps 1 to 3 come first, and say what the stage runs and why: the Application's 
 pod with its images, its events and `migrate`'s log, and the backend's readiness, beside the
 diagnosis the follow left in its folder. No result they expect is taken for granted then.
 
-- **The pod does not run the slice's images, or is not ready**: steps 4 to 7 show nothing of the
-  slice, and are not run. A criterion that only the stage shows is `fail` where the slice broke the
-  rollout, whose finding becomes the phase, and `owed` where a repo not pushed yet is what mends it.
-  Where the cause lies elsewhere, the stage says nothing of the criterion: the cause goes as a note
-  on the event the driver entered in the close-out report, and the session answers `blocked`.
-- **The pod runs the slice's images and is ready**, as after a sync that failed on another resource
-  or ended late: every step is made, and what failed is a finding beside them.
+- **The pod does not run the slice's images or its chart, or is not ready**: steps 4 to 7 show
+  nothing of the slice, and are not run. A criterion that only the stage shows is `fail` where the
+  slice broke the rollout, whose finding becomes the phase, and `owed` where a repo not pushed yet
+  is what mends it. Where the cause lies elsewhere, the stage says nothing of the criterion: the
+  cause goes as a note on the event the driver entered in the close-out report, and the session
+  answers `blocked`.
+- **The pod runs the slice's images and its chart, and is ready**, as after a sync that failed on
+  another resource or ended late: every step is made, and what failed is a finding beside them.
+
+**The images do not tell which chart the stage runs**: after a push of PilotDeploy that failed, the
+old pod may run the same ones and be ready. The commit `pilot-dev` last synced does. The
+Application's `status.sync.revision` does not, since it is the commit to be synced:
+
+```bash
+SYNCED=$(cexec iac kubectl -n argocd-prd get application pilot-dev -o jsonpath='{.status.history[-1:].revision}')
+git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDeploy> "$SYNCED"; echo "exit $?"
+# 0: the stage has the slice's chart; 1: it has the one before it, or a part of the slice's alone
+```
 
 ### The steps
 
@@ -45,7 +56,10 @@ diagnosis the follow left in its folder. No result they expect is taken for gran
    as Argo CD tracks it (`pilot-dev:/Namespace:pilot-dev/pilot-dev`), not Terraform's. `pilot-prd`
    is on `prd`, `Synced` at `origin/prd`'s tip, and nothing of the slice moved it: it runs the images
    the driver recorded before the push, or those of a promotion since, which is the operator's to
-   make when they like and no finding. The comparison tells the two apart and says which it is.
+   make when they like and no finding. The comparison goes by the release tag that the promotion job
+   puts on each commit it moves `prd` to, says where `prd` was and is, and holds a commit with no
+   such tag for one that somebody moved it to by hand. A promotion that still runs has none yet:
+   with one under way, compare again once it has ended.
    `<recorded>` below is the file `production` in the folder the dispatch gives for the check
    `scripts/production-record.py`; where it gives one for each repo pushed, compare each:
 
@@ -58,7 +72,8 @@ diagnosis the follow left in its folder. No result they expect is taken for gran
    cexec iac kubectl -n argocd-prd get application pilot-prd \
      -o jsonpath='{.spec.source.targetRevision} {.status.sync.revision} {.status.sync.status} {.status.health.status}{"\n"}'
    scripts/production-record.py --compare <recorded>; echo "exit $?"
-   # 0: the images recorded, or a promotion's; 1: any others, or no pod, a finding; 2: it could not tell
+   # 0: the images recorded, or a promotion's; 2: it could not tell
+   # 1, a finding: any other images, no pod, or a prd that moved to a commit no release records
    ```
 
 2. **The pod and its images.** One pod, `3/3 Running`; `migrate` terminated `Completed`; `backend`,

@@ -20,9 +20,10 @@ which only `PilotApp/Promote-PRD` moves, and only the operator starts it.
 **The slice is delivered before this session starts.** The run loop's driver ran the suites, made
 the push and followed the build and the rollout to their end
 ([`slice-delivery.md`](slice-delivery.md)). This session neither pushes nor waits for a build, but
-in the two cases of [step 3](#3-the-push-where-this-session-delivers). It proves what the suites and
-a green build cannot: that the deployed stage runs what was pushed and works, and that each of the
-slice's acceptance criteria is met.
+in the two cases of [step 3](#3-the-push-where-this-session-delivers) and for a push that [no
+command followed](#0-preconditions). It proves what the suites and a green build cannot: that the
+deployed stage runs what was pushed and works, and that each of the slice's acceptance criteria is
+met.
 
 Three things follow:
 
@@ -63,6 +64,13 @@ rolled, or that no deployed check is owed, speaks of its own push alone.
 looked into before anything below: the read by the times in the check's files, the rollout by [what
 the stage runs](slice-test-deployed.md#after-a-rollout-that-failed). The dispatch says what each
 cause makes of it.
+
+**A push of which the dispatch says that no command follows it is followed here**, to the end of the
+build it started. It is of a repo that `.aiworkflowrc`'s `[delivery]` has no entry for, as
+Architecture, in a slice whose plan did not have it delivered by hand. [The
+table](slice-delivery.md#following-a-build) names the job, if the repo has one, and `timeout 900
+track_build.py <job> --hash <commit> --appear-timeout 120 --diagnose` follows it. A red build is a
+finding.
 
 A repo the dispatch lists as not pushed yet goes out behind this session, with a round of its own
 after it. A criterion that needs it is ruled then (step 5), and nothing here waits for it.

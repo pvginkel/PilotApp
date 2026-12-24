@@ -6,6 +6,8 @@ of each of those builds; and the repositories, which are real ones."""
 import base64
 import json
 import re
+import socket
+import struct
 import time
 from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
@@ -86,7 +88,7 @@ class Build:
 
     def answers(self, repo: str) -> dict[str, Any]:
         """What Jenkins answers of it, by the path behind its own."""
-        library = {"lastBuiltRevision": {"SHA1": "0" * 40}} | _remote("Library")
+        library = {"lastBuiltRevision": {"SHA1": "0" * 40}} | _remote(f"Not{repo}")
         checkout = {"lastBuiltRevision": {"SHA1": self.commit}} | _remote(repo)
         causes = ["Started by GitHub push by ada"]
         if self.superseded_by:
@@ -162,8 +164,41 @@ def _only(fields: dict[str, Any], answer: Any) -> Any:
     return answer
 
 
+Unanswered = Callable[[dict[str, Any], Callable[..., Any]], list[bytes]]
+
+
+def fails(status: str) -> Unanswered:
+    """A read answered with an error of the server's."""
+
+    def _fails(_: dict[str, Any], start_response: Callable[..., Any]) -> list[bytes]:
+        start_response(status, [])
+        return []
+
+    return _fails
+
+
+def hangs_up(_: dict[str, Any], start_response: Callable[..., Any]) -> list[bytes]:
+    """A connection that is closed with no answer."""
+    raise ConnectionError
+
+
+def resets(environ: dict[str, Any], _: Callable[..., Any]) -> list[bytes]:
+    """A connection that is reset, as by a server that was killed."""
+    connection = environ["werkzeug.socket"]
+    connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+    socket.close(connection.detach())
+    raise ConnectionError
+
+
+def breaks_off(_: dict[str, Any], start_response: Callable[..., Any]) -> list[bytes]:
+    """An answer that ends before it is whole."""
+    start_response("200 OK", [("Content-Length", "9")])
+    return [b"{"]
+
+
 class Jenkins:
-    """Its answers, by their path: a text as it is, and anything else as JSON."""
+    """Its answers, by their path: a text as it is, a byte that is no text as Python
+    escapes it, and anything else as JSON."""
 
     def __init__(self) -> None:
         self.answers: dict[str, Any] = {}
@@ -171,6 +206,8 @@ class Jenkins:
         """The path of each read, in their order."""
         self.away = 0
         """How many reads it still leaves unanswered."""
+        self.unanswered = fails("503 SERVICE UNAVAILABLE")
+        """What such a read gets."""
         self.slow = 0.0
         """How many seconds it takes over an answer."""
         self.changes: list[tuple[Callable[[], object], Callable[[], None]]] = []
@@ -214,13 +251,12 @@ class Jenkins:
             change[1]()
         self.away -= 1
         if self.away >= 0 or path not in self.answers:
-            start_response("503 SERVICE UNAVAILABLE", [])
-            return []
+            return self.unanswered(environ, start_response)
         answer = self.answers[path]
         [tree] = parse_qs(environ["QUERY_STRING"]).get("tree", [""])
         start_response("200 OK", [])
         if isinstance(answer, str):
-            return [answer.encode()]
+            return [answer.encode(errors="surrogateescape")]
         return [json.dumps(_only(_fields(tree), answer) if tree else answer).encode()]
 
 
@@ -341,9 +377,13 @@ class Followed:
 def following(
     folder: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> Generator[Followed]:
+    """A follow that hardly pauses, searches once for a build that is not there, and
+    ends soon where it waits for what never comes."""
     script = load("follow-delivery", monkeypatch)
     monkeypatch.setattr(script, "PATIENCE", 0.2)
     monkeypatch.setattr(script, "PAUSE", 0.01)
+    monkeypatch.setattr(script, "APPEAR_WAIT", 0)
+    monkeypatch.setattr(script, "WHOLE", 20)
     followed = Followed(folder, script, monkeypatch, capsys)
     served = Serving(followed.jenkins)
     monkeypatch.setenv("JENKINS_URL", f"{served.url}/")

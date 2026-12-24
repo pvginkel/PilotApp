@@ -6,6 +6,7 @@ import re
 import shutil
 from collections.abc import Generator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -18,8 +19,13 @@ from tests.scripts.followed import (
     SKIPPED,
     Build,
     Followed,
+    Unanswered,
+    breaks_off,
+    fails,
     following,
+    hangs_up,
     report,
+    resets,
 )
 from tests.scripts.support import ROOT, Repo, ends, load, says
 
@@ -63,7 +69,7 @@ class TestTheExit:
     def test_of_a_green_build_is_its_rolls_by_the_tracker(
         self, followed: Followed, tracked: int, end: int
     ) -> None:
-        followed.is_green(roll=tracked)
+        followed.is_green(roll=tracked, description="dev-342 | 9 passed, 1 skipped")
 
         assert followed.follow() == end
 
@@ -181,6 +187,14 @@ class TestTheBuildThatSaysHowThePushEnded:
 
         assert _numbers(followed) == ["342"]
 
+    def test_is_found_with_no_origin_where_the_clone_has_its_commit(
+        self, followed: Followed
+    ) -> None:
+        followed.is_green()
+        shutil.rmtree(followed.app.origin)
+
+        assert followed.follow() == 0
+
     @pytest.mark.parametrize("number", [341, 343])
     def test_is_none_that_lacks_the_commit(
         self, followed: Followed, number: int
@@ -224,10 +238,9 @@ class TestABuildThatRuns:
 
         assert followed.follow() == 0
 
-        assert _numbers(followed) == ["343", "343"]
-        assert ["--no-follow-argocd" in call for call in followed.tracker.calls()] == [
-            True,
-            False,
+        assert followed.tracker.calls() == [
+            f"{MAIN} --buildnr 343 --no-follow-argocd --log-dir {followed.out}",
+            f"{MAIN} --buildnr 343 --log-dir {followed.out}",
         ]
         assert not followed.list.exists()
 
@@ -252,27 +265,56 @@ class TestABuildThatRuns:
 
         assert _numbers(followed) == ["342", "343", "343"]
 
-    def test_and_that_the_tracker_gives_up_on_leaves_the_push_untold(
-        self, followed: Followed
+    @pytest.mark.parametrize("appears", [True, False], ids=["", "to appear"])
+    def test_is_waited_for_again_where_the_tracker_broke_off(
+        self, followed: Followed, monkeypatch: pytest.MonkeyPatch, appears: bool
+    ) -> None:
+        red = Build(342, followed.commit)
+        if appears:
+            followed.has(MAIN, red, Build(343, followed.later, None))
+        else:
+            followed.has(MAIN)
+            monkeypatch.setattr(followed.script, "APPEAR_WAIT", 120)
+        followed.jenkins.changes.append(
+            (
+                lambda: len(followed.tracker.calls(MAIN)) == 3,
+                lambda: followed.has(MAIN, red, Build(343, followed.later, "SUCCESS")),
+            )
+        )
+
+        assert followed.follow() == 0
+
+        assert _numbers(followed) == ["343" if appears else "--hash"] * 3 + ["343"]
+
+    def test_and_does_not_end_in_its_time_leaves_the_push_untold(
+        self, followed: Followed, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         followed.has(
             MAIN, Build(342, followed.commit), Build(343, followed.later, None)
         )
+        monkeypatch.setattr(followed.script, "BUILD_WAIT", 0.1)
 
         assert followed.follow() == 3
 
-        assert _numbers(followed) == ["343"]
+        assert set(_numbers(followed)) == {"343"}
+        assert followed.last_line == (
+            f"follow-delivery: it could not tell: {MAIN} #343 still runs"
+        )
         assert not followed.list.exists()
         assert "before its checkout" not in followed.printed
 
     def test_has_two_minutes_to_appear(self, followed: Followed) -> None:
         followed.has(MAIN, Build(341, followed.app.first, "SUCCESS"))
-        wait = f"{MAIN} --hash {followed.commit} --appear-timeout 120"
-        followed.then(wait, MAIN, Build(342, followed.commit, "SUCCESS"))
+        search = f"{MAIN} --hash {followed.commit} --appear-timeout 120"
+        followed.then(search, MAIN, Build(342, followed.commit, "SUCCESS"))
+        followed.pushes()
 
-        assert followed.follow() == 0
+        assert ends("follow-delivery").returncode == 0
 
-        assert _numbers(followed) == ["--hash", "342"]
+        assert followed.tracker.calls() == [
+            f"{search} --no-follow-argocd --log-dir {followed.out}",
+            f"{MAIN} --buildnr 342 --log-dir {followed.out}",
+        ]
 
     def test_and_never_appears_leaves_the_push_untold(self, followed: Followed) -> None:
         followed.has(MAIN, Build(341, followed.app.first, "SUCCESS"))
@@ -296,6 +338,45 @@ class TestABuildThatSkippedItsWork:
             f"follow-delivery: delivered: {MAIN} #342 skipped its work: nothing"
             " rolled, no deployed check is owed"
         )
+
+    @pytest.mark.parametrize(
+        "later",
+        [
+            pytest.param({"result": None}, id="runs"),
+            pytest.param({"result": "SUCCESS", "roll": 5}, id="did not roll"),
+        ],
+    )
+    @pytest.mark.parametrize("first", [True, False], ids=["", "after a superseded one"])
+    def test_and_is_the_first_one_says_it_whatever_a_later_pushs_does(
+        self, followed: Followed, first: bool, later: dict[str, Any]
+    ) -> None:
+        superseded = Build(341, followed.commit, "NOT_BUILT", superseded_by=342)
+        followed.has(
+            MAIN,
+            *([] if first else [superseded]),
+            Build(
+                342, followed.commit if first else followed.later, "SUCCESS", SKIPPED
+            ),
+            Build(343, followed.later, **later),
+        )
+
+        assert followed.follow() == 0
+
+        assert _numbers(followed) == []
+        assert f"{MAIN} #342 skipped its work" in followed.last_line
+
+    def test_after_a_red_one_says_nothing_while_a_later_one_runs(
+        self, followed: Followed
+    ) -> None:
+        ended = (
+            Build(342, followed.later),
+            Build(343, followed.later, "SUCCESS", SKIPPED),
+        )
+        followed.has(MAIN, *ended, Build(344, followed.later, None))
+        rolled_not = Build(344, followed.later, "SUCCESS", roll=5)
+        followed.then(f"{MAIN} --buildnr 344", MAIN, *ended, rolled_not)
+
+        assert followed.follow() == 2
 
     @pytest.mark.parametrize(
         "other",
@@ -435,6 +516,21 @@ class TestItCouldNotTell:
         assert not followed.list.exists()
 
     @pytest.mark.parametrize(
+        ("roll", "end"),
+        [
+            pytest.param(0, 3, id="that rolled"),
+            pytest.param(5, 2, id="that did not roll"),
+        ],
+    )
+    def test_where_the_models_job_cannot_be_read_behind_a_green_build(
+        self, followed: Followed, roll: int, end: int
+    ) -> None:
+        followed.is_green(roll=roll)
+        followed.jenkins.forgets("/job/AaC/job/PilotApp/api/json")
+
+        assert followed.follow() == end
+
+    @pytest.mark.parametrize(
         "missing", ["JENKINS_URL", "JENKINS_USER", "JENKINS_TOKEN"]
     )
     def test_with_a_variable_missing(
@@ -488,9 +584,22 @@ class TestItCouldNotTell:
 
 
 class TestAReadOfJenkins:
-    def test_that_is_not_answered_is_made_again(self, followed: Followed) -> None:
+    @pytest.mark.parametrize(
+        "unanswered",
+        [
+            pytest.param(fails("503 SERVICE UNAVAILABLE"), id="503"),
+            pytest.param(fails("500 INTERNAL SERVER ERROR"), id="500"),
+            hangs_up,
+            resets,
+            breaks_off,
+        ],
+    )
+    def test_that_is_not_answered_is_made_again(
+        self, followed: Followed, unanswered: Unanswered
+    ) -> None:
         followed.is_red()
         followed.jenkins.away = 3
+        followed.jenkins.unanswered = unanswered
 
         assert followed.follow() == 1
 
@@ -662,7 +771,10 @@ class TestAPushOfPilotDeploy:
     ) -> None:
         assert self._follow(followed, commits) == 0
 
-        assert self._asked(followed) == commits
+        assert followed.tracker.calls() == [
+            f"--deploy PilotDeploy main {commit} --log-dir {followed.out}"
+            for commit in commits
+        ]
         assert followed.jenkins.asked == ["/job/AaC/job/PilotDeployDev/api/json"]
 
     @pytest.mark.parametrize(("tracked", "end"), [(6, 2), (3, 3), (1, 3)])
@@ -697,6 +809,8 @@ class TestABuildByItsNumber:
             pytest.param(341, 0, 341, id="green"),
             pytest.param(342, 0, None, id="skipped"),
             pytest.param(343, 1, 344, id="superseded"),
+            pytest.param(339, 1, 344, id="superseded by one that was too"),
+            pytest.param(338, 3, None, id="ended before its checkout"),
         ],
     )
     def test_is_read_alone(
@@ -704,6 +818,8 @@ class TestABuildByItsNumber:
     ) -> None:
         followed.has(
             MAIN,
+            Build(338, ""),
+            Build(339, followed.app.first, "NOT_BUILT", superseded_by=343),
             Build(340, followed.commit),
             Build(341, followed.commit, "SUCCESS"),
             Build(342, followed.later, "SUCCESS", SKIPPED),

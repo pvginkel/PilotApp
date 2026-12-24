@@ -9,8 +9,8 @@ the rollout to their end. A short session, Acceptance, then rules the criteria o
 The commands are this project's own. `.aiworkflowrc`'s `[delivery]` table names them for each repo
 the driver delivers, and each script's own text says what it does and what its exits mean:
 
-| Command | PilotApp | PilotDeploy | PilotProjects, AIWorkflow |
-|---------|----------|-------------|---------------------------|
+| Command | PilotApp | PilotDeploy | PilotProjects, AIWorkflow, KubeCoderConfig |
+|---------|----------|-------------|--------------------------------------------|
 | `scripts/scan-credentials.py`, [before the push](#before-the-push) | yes | yes | yes, and every other repo |
 | `scripts/production-record.py`, [before the push](#before-the-push) | yes | yes | no |
 | `scripts/push-delivery.py`, [the push](#the-roll-check) | yes | yes | no, a plain `git push` |
@@ -21,15 +21,16 @@ the range, the commit and a folder of its own for its files. What a command prin
 folder, `delivery/r<N>/<Repo>_<command>.log`, `<N>` the round of delivery and `<command>`
 `before-1`, `before-2`, `push` or `follow`, and its folder is beside that, named the same. A command
 that runs again in one round, as a check does over a range that changed, has `_2` behind both names,
-then `_3`; the last is the one that counts. Each runs by hand too, as [where the session
+then `_3`. Of a check or a follow over the same commit the last counts; every push that went out
+does, a round that pushes a repo twice having two. Each runs by hand too, as [where the session
 delivers](#where-the-session-delivers). The driver ends a command after three hours. The two checks
 stand under a `timeout` of 15 minutes, and the push and the follow end by themselves inside those
 three hours.
 
 This page says what the commands do, the order the pushes hold, and what a session does in the few
 cases where it delivers in the driver's place. What a slice's plan has to say for its delivery is in
-[`change-discipline.md`](change-discipline.md#what-a-plan-owes-the-delivery), which every role of the
-planning is handed.
+[`change-discipline.md`](change-discipline.md#what-a-plan-owes-the-delivery), which the plan-writer
+and the plan review are handed.
 
 ## Before the push
 
@@ -41,7 +42,8 @@ have committed in the next repo.
    the full test run that the slice review started on ([`suites.md`](suites.md#the-gate)). A red
    holds the push, but for one that the full test run noted already and one shown to be older than
    what the slice wrote since that run: each has its entry in the close-out report. Its log is
-   `delivery_gate_r<N>.log` in the slice folder.
+   `delivery_gate_r<N>.log` in the slice folder, `<N>` counting the gates of the run and not its
+   rounds.
 2. **This project's checks**, each over the range about to be pushed. One that fails holds the push,
    and the run stops and asks the operator, since the driver takes no commit out of merged history.
    - **The scan for credentials**, `scripts/scan-credentials.py`, in every repo the slice reaches:
@@ -55,18 +57,21 @@ have committed in the next repo.
      the slice review's to find
      ([`change-discipline.md`](change-discipline.md#public-code-private-specs)).
    - **Production as it stands**, `scripts/production-record.py`, before a push of PilotApp or
-     PilotDeploy. Production's pod and its images are recorded in the file `production` in the
-     command's folder, for Acceptance, which compares them once the stage has rolled
+     PilotDeploy. Production's pod and its images, the commit PilotDeploy's `prd` is at and the
+     release that moved it there are recorded in the file `production` in the command's folder, for
+     Acceptance, which compares them once the stage has rolled
      ([`slice-test-deployed.md`](slice-test-deployed.md), step 1).
 3. **`origin`.** Where another slice or a build's pin commit moved it, the driver takes it in and
    runs the full test run again in the repos it came into. It leaves a repo to the session where the
-   rebase conflicts, and PilotApp too where both `origin` and the slice add migrations.
+   rebase conflicts or the tree is dirty, and PilotApp too where both `origin` and the slice add
+   migrations.
 4. **The devlock** (D024). `.aiworkflowrc` names a lease, `slices/.devlock.lock` in the spec repo,
    the mount every environment of the project shares. The driver takes it before the first push and
    keeps it until Acceptance is over, so two slices never push, roll and check `pilot-dev` at once.
-   It lets it go while the run writes, as for the phase a finding of Acceptance's becomes, and takes
-   it again for the next push. A run that waits for it names the holder in its log, from the
-   `dev-holder` note the driver writes beside the lease. No session takes or frees it.
+   It lets it go at every stop, before a red is looked into and while the run writes, as for the phase
+   a finding of Acceptance's becomes, and takes it again for the next push. A run that waits for it
+   names the holder in its log, from the `dev-holder` note the driver writes beside the lease. No
+   session takes or frees it.
 
 ### A hit of the scan
 
@@ -80,7 +85,8 @@ The stop is a document with the scan's output, a line a hit with its place, its 
 1. **The operator says what each hit is.** They look at the line in the commit named, or have
    somebody look, and answer the document:
    - **None is a secret**, a test's invented key say: `Accept it`. That covers every hit the
-     document lists.
+     document lists, and needs no note. A note with it is the reason, and has to say that they are
+     none: "These are not secrets", "Invented for the tests".
    - **It is a secret:** `Clear it`, and in the note who takes it out. The commit that has it has to
      change, since a later one does not take it back out of the history, so somebody rewrites the
      slice's unpushed commits. A secret that was anywhere else meanwhile is revoked too.
@@ -93,10 +99,12 @@ The stop is a document with the scan's output, a line a hit with its place, its 
 3. **The scan runs again.** It lets a hit pass that a person's answer accepts, never Pilot's own
    (`by: agent`), and prints it as `ACCEPTED`, with the document and the words, in the output that
    Acceptance is given. An answer that leaves in doubt what it accepts clears nothing, and the output
-   names it.
+   names it: one whose reason says so of some of the hits alone ("only the second is invented"),
+   sets a condition, or does not say that they are none.
 
 An acceptance covers what was looked at: that value under that rule in that file. Another value in
-the file, or the same one elsewhere, is a new hit. It holds for this slice alone.
+the file, or the same one elsewhere, is a new hit. A private key is looked at whole, so a key whose
+lines change is another. It holds for this slice alone.
 
 ## The order of the pushes
 
@@ -123,7 +131,8 @@ plan's `## Push holds` is not pushed. The reasons behind the order:
   ArgoCDDeploy and Architecture are such: no environment of the project declares them, and preflight
   fails every run on an entry whose clone is not there. The driver still runs the scan over them,
   before that session starts. They are the estate's, and a push there needs the operator's ruling in
-  the plan too.
+  the plan too. Where the plan left `by hand` out, the driver pushes the repo and follows nothing,
+  and Acceptance follows the build ([`slice-test-plan.md`](slice-test-plan.md#0-preconditions)).
 - **A registry entry only once what it names exists.** A producer's entry in Architecture's
   `pipeline-producers.yaml` waits until its `AaC/<Repo>` job has a green build: a registered
   producer with no artifact fails `AaC/Architecture`'s collector. A stage of Pilot's in
@@ -147,7 +156,7 @@ Each push starts its repo's jobs, and each is followed to its end:
 | PilotDeploy's `prd`, which a promotion moves | `AaC/PilotDeploy` (generates and publishes the `pilot-deploy` model, production's) |
 | Architecture | `AaC/Architecture` |
 | ArgoCDDeploy | `AaC/ArgoCDDeploy` |
-| PilotProjects, AIWorkflow | nothing |
+| PilotProjects, AIWorkflow, KubeCoderConfig | nothing |
 
 **A PilotApp push of docs alone builds nothing.** Where only docs or environment configuration
 changed since the last green build (`docs/`, the root's Markdown, `.kubecoder/`, `.vscode/`, the
@@ -182,12 +191,14 @@ not wait for it: it follows an `AaC/*` build to that build's own result alone.
 and goes by those that carry the pushed commit: checked out at it, or at one that stands on it,
 whoever started them. The first of these that there is counts:
 
-1. **The newest green one that did its work.** It is followed into Argo CD.
-2. **One that runs, or waits in the queue.** It is waited for, and Jenkins is asked again. A commit
-   that no build carries yet is given two minutes for one.
-3. **A green one that skipped its work**: nothing had to be built. It does not count after a red
-   build of the very commit, which had work to do.
-4. **The newest red one of the very commit**, or, where a newer build superseded the commit's own,
+1. **The first one that no newer one superseded, where it is green and skipped its work**: the push
+   gave it nothing to build, whatever a later push's build does.
+2. **The newest green one that did its work.** It is followed into Argo CD.
+3. **One that runs, or waits in the queue.** It is waited for until its time is over, and Jenkins is
+   asked again. A commit that no build carries yet is given two minutes for one.
+4. **A green one further on that skipped its work.** It does not count after a red build of the very
+   commit, which had work to do.
+5. **The newest red one of the very commit**, or, where a newer build superseded the commit's own,
    the first red one that carries it.
 
 So the command can be started again on the same commit at any time, days later too, and a red build
@@ -216,19 +227,35 @@ check's `BUILD_LONGEST` with it.
 | | Its `6`: the Application had not rolled the commit ten minutes after Argo CD saw it | As for `5`, its diagnosis beside it. |
 | | Its `7`: Argo CD never saw the commit (a lost webhook), or the sync is not automated | As for `5`. This kubeconfig cannot sync or refresh an Application, and waiting longer does not help. |
 | | A green build that did its work and gave no Application a commit to roll | As for `5`: it wrote no pin, or nothing follows the pin it wrote. |
-| `3`, it could not tell | Jenkins or the cluster did not answer for two minutes, a build never appeared, a fetch failed, there is no clone of PilotDeploy, or its time ran out | The driver runs it once more, then stops the run. The cause is put right and the run resumed; the build is not run again. |
-| | A build ended before its checkout, so that Jenkins has no commit for it. The output names each one that may be the push's, and its console is kept in the command's folder | As above, but for that build: once its cause is gone, somebody builds it again. |
+| `3`, it could not tell | Jenkins or the cluster did not answer for two minutes, a fetch failed, there is no clone of PilotDeploy, or its time ran out, the last line naming a build that still runs | The driver runs it once more, then stops the run. The cause is put right and the run resumed; the build is not run again. |
+| | A build ended before its checkout, so that Jenkins has no commit for it, or none ever came. The output names each one that may be the push's, and its console is kept in the command's folder | The build is lost, and is [made again by a push](#a-build-made-again). |
 
 Where the first of a repo's jobs is green, the second's red or silence is the command's exit.
 
-### A red build
+### A build made again
 
-**A red build that was built again is over**, by a later push that carries the commit, by Rebuild or
-by Build Now: started again on the same commit, the command goes by [the build that counts
-now](#following-a-build), and waits for it where it still runs. A run that stopped on a red build and
-is told to build it again has the driver push an empty commit on top, so that the roll is under the
-devlock and the roll check as any other. That build does all the red one left undone, since
+**Nobody starts one by hand for a slice**, by Rebuild or by Build Now: its roll would come with the
+devlock free and no roll check. An empty commit goes on top, and the driver pushes it, so that its
+roll is under both as any other. Its build does all that the one before it left undone, since
 `scripts/skip-build.py` judges everything since the last green one.
+
+- **After a red build**, the driver makes the commit itself, where the run stopped on the red and is
+  told to build it again.
+- **After a lost build**, one that ended before its checkout or never came, the run stops with the
+  follow's `3`. Once the cause is gone, the run-slice session makes the commit and resumes the run:
+
+  ```bash
+  git -C <the repo> commit --allow-empty -m "Build it again: the last push's build was lost"
+  ```
+
+  The commit is made before the resume. Without one the resume follows the same commit again, for
+  which there is still no build. A session that [delivers in the driver's
+  place](#where-the-session-delivers) makes the commit too and pushes it with the driver's command.
+
+A build that somebody did start by hand counts all the same, as a later push's does: started again
+on the same commit, the command goes by [the build that counts now](#following-a-build).
+
+### A red build
 
 **The failing tests are listed by name**, in the file `DEV_FAILED_TESTS` names, as
 [`suites.md`](suites.md#a-tests-name) has them: the command reads them from the reports the
@@ -241,9 +268,9 @@ and is in no list.
 **The list is all that is red, or there is none**, since the driver takes a part for the whole.
 There is none where a stage beside the two suites is red (the sidecar's tests, the collector's, an
 image), where a red suite reported no failed test, as one that ran out of its time does, where
-Playwright met an error that belongs to no test, and where `AaC/PilotApp` is red too. The output says why, and the test-fixer goes by it and by the logs in the
-command's folder: the build's console, and each red suite's own output, which the console does not
-have.
+Playwright met an error that belongs to no test, and where `AaC/PilotApp` is known to be red too. The
+output says why, and the test-fixer goes by it and by the logs in the command's folder: the build's
+console, and each red suite's own output, which the console does not have.
 
 ## The roll check
 
@@ -288,7 +315,7 @@ such run wipes:
 |------|-------|
 | `old`, `new` | The pod that stood before the push, and the one the roll produced, empty where the last listing had none |
 | `probes` | Each answer of the site: its time (UTC), status and URL |
-| `pods` | Each listing of the pods, to set beside it: name and phase, each container's readiness and the pod's own, and its deletion's time and grace, `<none>` until its termination starts, through which its phase stays `Running` |
+| `pods` | Each listing of the pods, to set beside it: name and phase, each container's readiness and the pod's own, its deletion's time and grace, `<none>` until its termination starts, through which its phase stays `Running`, and the hash of its template |
 | `build`, `summary` | How the check followed the push's build, and what that came to, with a failed build's console beside them |
 
 1. **It lists `pilot-dev`'s pods**, in up to three tries, and takes the one to watch: the ready one,
@@ -302,7 +329,10 @@ such run wipes:
    that reached a pod while it was not ready, a draining one included, and a `000` no answer at all.
 3. **It lists the pods every 5 s**, and ends once a listing had the new pod ready and the site has
    been back for 15 s, which it still reads. Where the site does not come back, it ends ten minutes
-   after the gap opened, as long as `track_build.py` gives Argo CD for the whole roll.
+   after the gap opened, as long as `track_build.py` gives Argo CD for the whole roll. A pod of the
+   old one's template is no roll's, since every roll changes it: where the old pod is evicted or
+   deleted, the one its ReplicaSet makes in its place is the pod to watch, and the check goes on to
+   the push's own roll.
 4. **It follows the push's `PilotApp/Build-Main` build** beside that, with a `track_build.py` of its
    own, where the push moved this checkout's `origin/main`; a build that a newer one superseded is
    followed into that one. What the build comes to ends the check, or cuts its time, while the old
@@ -311,10 +341,10 @@ such run wipes:
    minutes, so that a sync that fails does not hold the stage for the rest of the time, and one that
    is not followed leaves 75. A roll that has started is always watched to its end.
 
-It goes on for 137 minutes after a PilotApp push at most: the build's two minutes to appear, a build
-superseded at the end of its 60, the 60 of the one that replaced it, and 15 for the roll. A
-PilotDeploy push has no build before its roll, and 15 minutes. Every command it runs has a limit of
-its own, so that the whole push ends within two and three quarter hours whatever hangs. [The
+It waits for a roll to begin for 137 minutes after a PilotApp push at most: the build's two minutes
+to appear, a build superseded at the end of its 60, the 60 of the one that replaced it, and 15 for
+the roll. A PilotDeploy push has no build before its roll, and 15 minutes. Every command it runs has
+a limit of its own, so that the whole push ends within two hours and 55 minutes whatever hangs. [The
 follow](#following-a-build) comes after it, which diagnoses the build and follows the pin commit
 into Argo CD.
 
@@ -330,7 +360,8 @@ The check tells them apart:
 - It closes for each URL by itself, at its first good read after the old pod is gone. The front door
   may need a moment after the new pod is ready, and one URL may be back before the other: a read
   that fails until then is the gap's, and one that fails after its URL came back is a finding.
-- With no roll there is no gap, and every failed read is a finding.
+- With no roll there is no gap, and every failed read is a finding. An eviction
+  opens none either: the reads that failed meanwhile are a finding, whatever the roll comes to.
 
 It prints how long the site was down, from when the first failed read in the gap began until both
 URLs were back. Two minutes hold the old pod's longest drain, 55 s of its grace, and a start of the
@@ -398,9 +429,12 @@ own commands, each run from the root of the repo it is about:
      python3 -I -c "$S" --answers <slice>/asks origin/main..main; echo "exit $?"   # 0
    ```
 
-   A hit, or an excerpt, is never pushed, and no session clears one: this one hands back `blocked`
-   with the scan's lines, so that the run stops and [the operator answers](#a-hit-of-the-scan). The
-   answer is then in `<slice>/asks`, where `--answers` has the scan find it.
+   A hit, or an excerpt, is never pushed, and no session clears one: this one hands back `blocked`,
+   which ends the run with no document of the hit. Its summary has the scan's lines and says to
+   resume the run: the driver's own scan then finds the hit and puts it to
+   [the operator](#a-hit-of-the-scan), whose answer is in `<slice>/asks`, where `--answers` has the
+   scan find it. An excerpt no scan finds, so for one the summary names the commit and the path, and
+   says that the operator has to rule before the run is resumed.
 
 4. **Push in [the order above](#the-order-of-the-pushes)**, a repo at a time, and follow each to its
    end before the next. The range is read before the push, since `origin/main` moves with it. From
@@ -417,7 +451,8 @@ own commands, each run from the root of the repo it is about:
    one superseded late. Where a command is ended by it, nothing is lost: `git fetch` says whether
    the push went out, and the follow is started again on the same range, as often as it takes. The
    check's files are then in `tmp/roll`, and the follow's logs in `tmp/delivery`, of PilotApp.
-   PilotProjects and AIWorkflow are a plain `git push origin main`, with nothing to follow. A push
+   PilotProjects, AIWorkflow and KubeCoderConfig are a plain `git push origin main`, with nothing to
+   follow. A push
    to Architecture or ArgoCDDeploy is followed by its job, and ArgoCDDeploy's into the registry too,
    as [a stage's first deploy](#a-stages-first-deploy), step 3, has it. A red build or a rollout
    that failed is a finding here, and [what the exits mean](#following-a-build) holds.

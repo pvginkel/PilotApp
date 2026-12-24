@@ -104,6 +104,7 @@ def ends(name: str, *arguments: str) -> subprocess.CompletedProcess[str]:
         capture_output=True,
         check=False,
         text=True,
+        timeout=60,
     )
 
 

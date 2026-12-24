@@ -866,10 +866,10 @@ suite, or for `run-suite` the selection `--frontend-args` gives it, its report `
 Under that setting each worker's frontend is `vite preview` on `dist/`
 (`frontend/scripts/testing-server.sh`), which refuses a `dist/` without the Playwright bridges that
 `VITE_TEST_MODE` puts into the bundle; the image's own build stays plain. The verb is one
-statement, so that a failed build runs no test on the `dist/` an earlier build left. A phase's gate
-has it run a selection of the suite on the same build, at as many workers: the specs the phase
-changed, the tests it named and the core, the tests tagged `@core`, one a spec at most and at least
-one in every folder of screens
+statement, so that a failed build runs no test on the `dist/` an earlier build left. A phase's gate,
+and every gate after the full test run, has it run a selection of the suite on the same build, at as
+many workers: the specs the work changed, the tests a phase named and the core, the tests tagged
+`@core`, one a spec at most and at least one in every folder of screens
 ([`suites.md`](suites.md#the-tests-a-gate-selects)).
 A direct `pnpm playwright test`, as on one spec, stays on the Vite dev server and builds nothing.
 The build is the lighter load: at four workers a run peaks at 4.0 to 4.3 GiB on it, at 6.0 to 6.3 on the dev

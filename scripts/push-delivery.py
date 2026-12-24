@@ -33,8 +33,8 @@ Exit status, which does not say whether a push went out: the driver asks origin.
     5        a push that failed, or was cut off after two minutes, in which case
              it may have gone out
 
-It ends by itself within two and three quarter hours, whatever hangs: the driver
-ends a command after three, and stops the run.
+It ends by itself within two hours and 55 minutes, whatever hangs: the driver ends
+a command after three hours, and stops the run.
 """
 
 import importlib.util

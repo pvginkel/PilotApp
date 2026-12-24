@@ -22,7 +22,8 @@ history. In each it looks for:
 
 - the patterns of RULES: what a kind of token or key looks like, whoever's it
   is, and those of LITERALS: a generated value written as the literal of a
-  password, a token or a key;
+  password, a token or a key. A private key is its lines, any of which a commit
+  can change alone, so it is looked for in the whole of each file changed;
 - the values of the secrets in this environment: the test account's name and
   password, and what every other variable holds that is named a token, a
   password or a secret; as they are, percent-encoded, escaped or in base64.
@@ -40,15 +41,17 @@ value, in that file of that repository. A rebase leaves it as it is, and another
 value has another.
 
 Only a person clears a hit that is no secret, by answering the document the
-driver stopped with: a decision's section that quotes the HIT line, whose `by`
-is not Pilot's `agent`, and whose `answer` begins with `accept`, as the driver's
-option `Accept it` does, or whose `note` does. Alone, or as `accept it`, `accept
-them` or `accept all`, that takes in every hit its section quotes; followed by ids,
-those alone. A reason may follow, behind a comma or a full stop. Where both speak of
-accepting, the note says what. An answer that leaves in doubt what it accepts accepts nothing, and
-is named. The documents are those in the slice's `asks/`, which the scan finds from
-DEV_DELIVERY_DIR, or what --answers names. Each hit cleared so is printed as
-ACCEPTED, with the document and the answer.
+driver stopped with: a decision whose section quotes the HIT line and whose `by`
+is not Pilot's `agent`. `Accept it`, the driver's option, takes in every hit the
+section quotes, and its note is the reason. `Clear it` with a note that begins
+with `accept` does too, or takes in the ids that follow the word alone; a reason
+may follow behind a comma or a full stop. A reason has to say that the hits are
+none, `These are not secrets` or `Invented for the tests`. One that says so of
+some of them alone, sets a condition or says something else leaves in doubt what
+it accepts: such an answer accepts nothing, and is named. The documents are those in
+the slice's `asks/`, which the scan finds from DEV_DELIVERY_DIR, or what
+--answers names. Each hit cleared so is printed as ACCEPTED, with the document
+and the answer.
 
 Exit status:
     0  nothing found, or every hit accepted
@@ -61,6 +64,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import functools
 import hashlib
 import json
 import math
@@ -70,7 +74,8 @@ import subprocess
 import sys
 import textwrap
 from collections import Counter
-from collections.abc import Iterable, Iterator
+from collections.abc import Collection, Iterable, Iterator
+from itertools import chain, zip_longest
 from pathlib import Path
 from typing import NamedTuple
 
@@ -93,13 +98,17 @@ escape (`\\n`), a percent escape (`%3A`) or a colour code (`\\x1b[32m`)."""
 KEYS = {
     "a private key": r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----",
     "a private key in base64": (
-        r"LS0tLS1CRUdJTi[A-Za-z0-9+/]{0,24}?"
+        r"(?:LS0tLS1CRUdJTi|0tLS0tQkVHSU4g|tLS0tLUJFR0lOI)[A-Za-z0-9+/]{0,24}?"
         r"(?:UFJJVkFURSBLRV|BSSVZBVEUgS0VZ|QUklWQVRFIEtFW)[A-Za-z0-9+/=]*"
     ),
 }
 """The header of a key, which the key's lines follow. In base64, as a Secret of
-Kubernetes holds it, `PRIVATE KEY` reads in one of three ways, by where it
-starts."""
+Kubernetes holds it, both ends of the header read in one of three ways, by where
+they start."""
+
+KEY_LINES = re.compile(r".*(?:\n[^\w\n]*+\w[\w+/=-]*+[^\w\n]*+$)*", re.M)
+"""The lines of a key that has no end marker, as one in base64: the rest of its
+header's, and those of one word that follow it."""
 
 RULES = KEYS | {
     "a GitHub token": r"gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,}",
@@ -121,25 +130,41 @@ RULES = KEYS | {
 """What each kind of credential looks like. Their issuers give most a prefix for
 exactly this."""
 
-NAMED = r"""(?:passw(?:or)?d|secret|token|api[_-]?key|private[_-]?key
-    |access[_-]?key|credentials?)"""
+NAMED = r"""(?:passw(?:or)?d|passphrase|\bpwd|_pass\b|secret|token|credentials?
+    |(?:api|private|access|account|encryption|signing)[_-]?key)"""
 QUOTE = r"""\\*["'`]"""
-VALUE = rf"""(?: {QUOTE} ([^"'`\s\\]{{16,}}) {QUOTE}
-    | ([A-Za-z0-9+/_=-]{{16,}}) (?=[\s,;&)}}\]"'`\\<]|$) )"""
+VALUE = rf"""(?: (?:[bfu@$](?=["']))? (?:{QUOTE}){{1,3}}
+      ((?:[^"'`\s\\]|\\+[^"'`\s\\]){{16,}}+) {QUOTE}
+    | ([^\s"'`\\,;&(){{}}\[\]<>]{{16,}}+) (?=[\s,;&)}}\]"'`\\<]|$) )"""
 
 LITERAL = "a literal password, token or key"
 LITERALS = [
-    # `token = "…"`, `token: str = "…"`, `"token": "…"`, `${TOKEN:-…}`,
-    # `env["TOKEN"] or "…"`, `get("TOKEN", "…")`.
+    # `token = "…"`, `token: str = "…"`, `"token": "…"`, `token == "…"`,
+    # `${TOKEN:-…}`, `env["TOKEN"] or "…"`, `get("TOKEN", "…")`, `SecretStr("…")`,
+    # `tokens = ["…"]`, `<password>…</password>`, `The password is …`,
+    # `**Password:** …`, `| password | … |`, and `password: |` or `tokens:` with
+    # the value or the list below it.
     (
         LITERAL,
         rf"""(?ix) {NAMED} [\w.-]{{0,24}} (?<!id)
-        (?: {QUOTE} \s*+ , | (?:{QUOTE})? [\])]? \s*+
-            (?: :[\w.|\[\] ]{{1,40}}= | :=|:-|=>|[:=] | \?\?=?|\|\||\bor\b ) )
-        \s*+ \(? \s*+ {VALUE}""",
+        (?: {QUOTE} \s*+ , | (?:{QUOTE})? [\])*|]{{0,2}} \s*+
+            (?: :[\w.|\[\] ]{{1,40}}= | :=|:-|=>|={{2,3}} | [:=(>|]\*{{0,2}}
+              | \?\?=?|\|\| | \bor\b|\bis\b ) )
+        \s*+ (?: [(\[] | -[ ] | [|>][-+\d]*+ )? \s*+ {VALUE}""",
     ),
-    # `--password …`
-    (LITERAL, rf"(?ix) --[\w-]{{0,24}} {NAMED} [\w-]{{0,24}} [ ]++ {VALUE}"),
+    # `--password …`, a Dockerfile's `ENV API_TOKEN …`, `set API_TOKEN …`,
+    # `WITH PASSWORD '…'`.
+    (
+        LITERAL,
+        rf"""(?ix) (?: --[\w-]{{0,24}} | \b(?:ENV|setx?(?:[ ]-x)?)[ ]++\w{{0,40}}
+            | \bWITH[ ] ) {NAMED} [\w-]{{0,24}} [ ]++ {VALUE}""",
+    ),
+    # `curl -u name:…`
+    (
+        LITERAL,
+        rf"""(?x) (?<![\w-]) (?:-u|--user) (?:{QUOTE},)? [ =]*+ (?:{QUOTE})?
+        [^\s:"'`]{{1,60}} : ([^\s"'`\\]{{12,}})""",
+    ),
     # A container's variable, `name: TOKEN` and `value: …`.
     (
         LITERAL,
@@ -270,18 +295,35 @@ def _message(commit: Commit) -> list[Text]:
     ]
 
 
-def _changed(commit: Commit) -> dict[str, bool]:
-    """The paths the commit changes, a merge's beside each of its parents, and
-    whether it still has a file there."""
-    sides = []
+class File(NamedTuple):
+    """What a tree has at a path, as git lists it."""
+
+    mode: str
+    blob: str
+
+    @property
+    def there(self) -> bool:
+        return self.mode != "000000"
+
+
+def _changed(commit: Commit) -> dict[str, list[File]]:
+    """The paths the commit changes, a merge's beside each of its parents: each with
+    the file it has there, and after it the one it had in each parent, under its
+    old name where it moved."""
+    sides: list[dict[str, list[File]]] = []
     for parent in commit.parents:
-        listed = _git(
-            "diff-tree", "-r", "--name-status", "--no-renames", "-z", parent, commit.id
-        ).split("\0")
-        sides.append(dict(zip(listed[1::2], listed[::2], strict=False)))
+        raw = ("diff-tree", "-r", "--raw", "--find-renames", "-z", parent, commit.id)
+        listed = iter(_git(*raw).split("\0"))
+        sides.append({})
+        for entry in filter(None, listed):
+            old_mode, new_mode, old, new, how = entry.removeprefix(":").split()
+            path = next(listed)
+            if how.startswith("R"):
+                path = next(listed)
+            sides[-1][path] = [File(new_mode, new), File(old_mode, old)]
     return {
-        path: status != "D"
-        for path, status in sides[0].items()
+        path: [files[0], *(side[path][1] for side in sides)]
+        for path, files in sides[0].items()
         if all(path in side for side in sides[1:])
     }
 
@@ -289,11 +331,19 @@ def _changed(commit: Commit) -> dict[str, bool]:
 # What is looked for.
 
 
+REFERENCE = re.compile(
+    r"""(?x) ^\$ | \$[{(] | \$[A-Z_]{3} | \{\w*\} | <[\w-]+> | ^[\w.]+\(.*\)$
+    | \.\.\. | :// | ^[/.~] | ^\w{1,20}(?:\.\w{1,20})+$"""
+)
+"""What stands for a value: a variable, a placeholder, a call, an address, a path or
+a dotted name."""
+
+
 def _generated(value: str) -> bool:
     """Whether a value looks made by a machine and not written: letters and
     digits mixed throughout, with none of the words and separators of a name, a
     path or a placeholder."""
-    if re.search(r"[${}()<>]|\.\.\.|://|^[/.~]|^\w+(?:\.\w+)+$", value):
+    if REFERENCE.search(value):
         return False
     runs = re.findall(r"[a-z]+|[A-Z]+|\d+", value)
     if not any(run.isdigit() for run in runs) or len(value) / len(runs) > 3.5:
@@ -360,9 +410,14 @@ def _literals(line: str, above: str) -> Iterator[tuple[str, str]]:
                 break
 
 
-def found_in(line: str, secrets: Secrets, above: str = "") -> list[tuple[str, str]]:
-    """The rules and the variables a line has a hit of, each with what was found.
-    A value in a literal that is a credential of a known kind is that one alone."""
+Found = tuple[str, str]
+"""A rule or a variable, and what was found by it."""
+
+
+def found_in(line: str, secrets: Secrets, above: str = "") -> list[Found]:
+    """The rules and the variables a line has a hit of, each with what was found:
+    of a private key its header alone. A value in a literal that is a credential of
+    a known kind is that one alone."""
     found = [
         (f"the value of {name}", match[0])
         for name, forms in secrets.items()
@@ -382,17 +437,45 @@ def found_in(line: str, secrets: Secrets, above: str = "") -> list[tuple[str, st
     return found
 
 
-def _whole_key(texts: list[Text], at: int, header: str) -> str:
-    """The key behind a header: up to its end marker, or without one to the last
-    of the lines added with it."""
-    first = texts[at]
-    lines = []
-    for number, text in enumerate(texts[at:], first.line):
-        if (text.path, text.line) != (first.path, number):
-            break
-        lines.append(text.text)
-    whole = "\n".join(lines).replace("\0", "")
-    return whole[whole.index(header) :].partition("-----END ")[0]
+Keys = dict[tuple[str, str], int]
+"""Private keys, each by its rule and the whole of it, with its header's line."""
+
+
+def _keys_in(text: str) -> Keys:
+    """The private keys of a text, each up to its end marker."""
+    text = text.replace("\0", "")
+    keys: Keys = {}
+    for rule, header in KEYS.items():
+        headers = list(re.finditer(header, text))
+        for begun, following in zip_longest(headers, headers[1:]):
+            after = text[begun.end() : following.start() if following else None]
+            body, marker, _ = after.partition("-----BEGIN ")[0].partition("-----END ")
+            if not marker:
+                body = KEY_LINES.match(after)[0]  # type: ignore[index]
+            line = text.count("\n", 0, begun.start()) + 1
+            keys.setdefault((rule, begun[0] + body), line)
+    return keys
+
+
+@functools.cache
+def _keys_of(file: File) -> Keys:
+    """Those of a file, of which a submodule is none."""
+    if file.mode in ("000000", "160000"):
+        return {}
+    return _keys_in(_git("cat-file", "blob", file.blob))
+
+
+def _new_keys(
+    message: list[Text], changed: dict[str, list[File]]
+) -> Iterator[tuple[Text, Found]]:
+    """The private keys of a commit's message, and those of a file that it had in no
+    parent."""
+    for key, line in _keys_in("\n".join(text.text for text in message)).items():
+        yield Text(None, line, ""), key
+    for path, (file, *before) in changed.items():
+        for key, line in _keys_of(file).items():
+            if not any(key in _keys_of(old) for old in before):
+                yield Text(path, line, ""), key
 
 
 class Hit(NamedTuple):
@@ -414,27 +497,26 @@ def _id(repo: str, path: str | None, rule: str, value: str) -> str:
     return hashlib.sha256(said.encode()).hexdigest()[:12]
 
 
-def masked(text: str, found: Iterable[tuple[str, str]]) -> str:
-    for _, value in found:
+def masked(text: str, found: Iterable[Found]) -> str:
+    for _, value in sorted(found, key=lambda one: -len(one[1])):
         text = text.replace(value, "***")
     return text
 
 
 def _hits(
-    repo: str, commit: Commit, texts: list[Text], secrets: Secrets
+    repo: str,
+    commit: Commit,
+    found: Iterable[tuple[Text, list[Found]]],
+    secrets: Secrets,
 ) -> Iterator[Hit]:
-    """The hits in the texts of a commit. A value of the environment's goes into no
-    id, where a short one could be guessed from it: its variable does."""
-    for at, text in enumerate(texts):
-        found = found_in(text.text, secrets, text.above)
-        if not found:
-            continue
+    """The hits of a commit, of what was found in each of its texts. A value of the
+    environment's goes into no id, where a short one could be guessed from it: its
+    variable does."""
+    for text, values in found:
         path = text.path
-        if path is not None:
-            path = masked(path, [*found, *found_in(path, secrets)])
-        for rule, value in found:
-            if rule in KEYS:
-                value = _whole_key(texts, at, value)
+        if values and path is not None:
+            path = masked(path, [*values, *found_in(path, secrets)])
+        for rule, value in values:
             for name, forms in secrets.items():
                 value = forms.sub(name, value)
             where = text._replace(path=path).where
@@ -475,11 +557,16 @@ class Answer(NamedTuple):
     words: str
     accepts: set[str]
     """The ids it covers, none of them where it is not understood."""
-    quoted: set[str]
-    """The ids of the hits its section quotes."""
+    named: set[str]
+    """The ids its section has."""
 
     def told(self, secrets: Secrets) -> str:
-        words = masked(self.words, found_in(self.words, secrets))
+        """The answer, without what looks like a credential in it, by itself too."""
+        found = found_in(self.words, secrets)
+        for word in re.findall(r"[\w+=-]+", self.words):
+            if _generated(word) and not ID.fullmatch(word):
+                found.append((LITERAL, word))
+        words = masked(self.words, found)
         return f'{self.document}, {self.by}: "{textwrap.shorten(words, 160)}"'
 
 
@@ -540,7 +627,10 @@ def _value(first: str, rest: list[str]) -> str:
     return value
 
 
-QUOTED = re.compile(r"^(?:> ?)?HIT .* \[([0-9a-f]{12})\](?: and \d+ more)?$", re.M)
+QUOTED = re.compile(
+    r"^[ \t>*+`\d.)-]*HIT \S+ (.*) \[([0-9a-f]{12})\](?: and \d+ more)?[ \t`]*$", re.M
+)
+"""A hit as it is printed, its place and its id, in a quote, a list or as code."""
 ID = re.compile(r"\b[0-9a-f]{12}\b", re.I)
 ACCEPT = re.compile(
     r"""(?isx) accept :?
@@ -548,39 +638,119 @@ ACCEPT = re.compile(
       | (?P<ids> (?: (?: [\s,`\[\]] | \band\b )+ [0-9a-f]{12} \b )+ [`\]]* ) )?
     (?P<reason> [ \t]* (?: [-\n.,;:!(–—] .* )? )"""
 )
-RESERVE = re.compile(r"\b(?:but|except|not|only|without|unless)\b", re.I)
+
+NONE = (
+    r"(?:invented|made\s+(?:(?:\w+\s+)?up|by|for|of|when|while)|fakes?|dummy|dummies|examples?"
+    r"|samples?|tests?|fixtures?|placeholders?|defaults?|random|generated|repeated"
+    r"|noise|false\s+(?:alarm|positive)s?|hash(?:es)?|digests?|checksums?|ids?|uuids?"
+    r"|local|harmless|scan)"
+)
+SAYS_NONE = re.compile(
+    rf"""(?ix) \b {NONE} \b
+    | (?: \b (?: no | not | none | nothing | never | neither | nobody | cannot )
+        | n['’]t ) \b [^,.;:!?]* \b (?: real | live | secrets? | credentials? | keys?
+        | passwords? | tokens? | sensitive | works? | worked | used? | open | sign
+        | exist(?:s|ed)? | needed | anything | anywhere ) \b
+    | \b (?: used | open | belongs? | belong\s+to ) \s+ (?: nowhere | nothing ) \b
+    | \b (?: none | nothing ) \s+ works \b
+    | \b but\s+(?:they\s+)?are (?: \s+not | n['’]t ) \b"""
+)
+"""What a reason says of a hit that is no secret. Of the scan's own change that is
+`scan`."""
+
+AGREES = re.compile(r"\W*(?:yes|ok|okay|fine|all good|expected|approved)?\W*", re.I)
+
+TAKES_BACK = re.compile(
+    rf"""(?isx) \? | \b (?: if | unless | until | till | assum\w+ | provid(?:ed|ing)
+        | long\s+as | might | may | maybe | perhaps | probably | guess | hope\w* | doubt\w*
+        | but\s+(?:check|ask|look) ) \b
+    | (?: \b not | n['’]t ) \s+ (?: an?\s+ )? (?: {NONE} | ok | fine | yet | sure
+        | certain | push | accept | know | look | check | open\s+the ) \b
+    | (?<! but\sare ) (?<! but\sthey\sare ) (?: \s+not | n['’]t ) \s* (?: $ | [.,;] )
+    | \A (?! .* (?: \b (?: no | not | none | nothing | never | neither ) | n['’]t ) \b )
+        .* \b (?: real | live | mine | ours ) \b"""
+)
+"""A condition, a doubt, or that a hit is a secret after all."""
+
+PART = re.compile(
+    r"""(?ix) \b (?: \d | first | second | third | fourth | fifth | last | two | three
+        | ones | one (?=\s+\w) | others? | another | (?<!nowhere\s) else | rest | some | most
+        | mostly | nearly | almost | half | upper | lower | top | bottom | former
+        | latter | except\w* | exclud\w+ | without | besides | apart | bar ) \b
+    | (?: \b (?: but | not ) | n['’]t ) (?: \s+ (?: not | for | in | from | with ) )*
+        \s+ (?: the | that | this | those | these | all | both | every\w* | each | one
+        | mine | what ) \b
+    | \b (?: only | just ) \s+ (?: the | those ) \b (?! \s+ (?: scan | tests? ) \b )"""
+)
+"""A word for a part of several hits."""
+
+ONLY_TESTS = re.compile(r"\b(?:but|only|just)\s+(?:the\s+)?tests?\b", re.I)
+CLAUSE = re.compile(r"[,;:!\n]|\.(?=\s|$)|\bbut\b|\band(?=\s+the\b)", re.I)
+COMMON = set("the thi it and line message change value secret credential".split())
+"""The words of a hit's place and rule, without a last `s`, that a reason has without
+pointing at it."""
 
 
-def _accepted(words: str, quoted: set[str]) -> set[str]:
-    """The hits that an answer accepts, of those its section quotes. An answer that
-    leaves in doubt which it means accepts none: one with an id in its reason or
-    one its section has not, and one over several hits whose reason holds back."""
+def _words(text: str) -> set[str]:
+    found = re.findall(r"\d+|[^\W\d_]{3,}", text.lower())
+    return {word.removesuffix("s") for word in found} - COMMON
+
+
+def _is_plain(reason: str, places: Collection[str]) -> bool:
+    """Whether a reason beside an acceptance leaves it whole. It says that the hits
+    are no secrets, and sets no condition. Over several it speaks of no part of them:
+    where it names a file or a kind that the places of some have and others have not,
+    it says of that one, in the same clause, that it is none."""
+    if AGREES.fullmatch(reason):
+        return True
+    if TAKES_BACK.search(reason) or not SAYS_NONE.search(reason):
+        return False
+    of = [_words(place) for place in places]
+    named = set.union(*of) - set.intersection(*of)
+    if len(of) > 1 and PART.search(reason):
+        return False
+    if "test" in named and ONLY_TESTS.search(reason):
+        return False
+    return all(
+        SAYS_NONE.search(clause)
+        for clause in CLAUSE.split(reason)
+        if named & _words(clause)
+    )
+
+
+def _accepted(words: str, quoted: dict[str, str]) -> set[str]:
+    """The hits that an answer accepts, of those its section quotes, given by their
+    ids and places. An answer that leaves in doubt which it means accepts none: one
+    with an id in its reason or one its section has not, and one whose reason does
+    not say of all of them that they are none."""
     said = ACCEPT.fullmatch(words)
-    if said is None or ID.search(said["reason"]):
+    if said is None or not quoted or ID.search(said["reason"]):
         return set()
     if said["ids"]:
         named = set(ID.findall(said["ids"].lower()))
-        return named if named <= quoted else set()
-    if len(quoted) > 1 and RESERVE.search(said["reason"]):
-        return set()
-    return quoted
+        return named if named <= quoted.keys() else set()
+    return set(quoted) if _is_plain(said["reason"], quoted.values()) else set()
 
 
 def _answers(documents: list[Path]) -> Iterator[Answer]:
-    """What persons answered about hits: by the note, or by an answer that is an
-    acceptance itself, with a note that does not say of what as its reason."""
+    """What persons answered about hits: by an answer that is an acceptance itself,
+    whose note is its reason, or by a note that begins with one, beside that or
+    beside `Clear it`."""
     for document in documents:
         name = f"{document.parent.name}/{document.name}"
         for section, keys in _blocks(document.read_text("utf-8", "replace")):
             answer, note = keys.get("answer", ""), keys.get("note", "")
-            if "accept" in answer.lower() and "accept" not in note.lower():
+            if "accept" in answer.lower() and not note.lower().startswith("accept"):
                 words = f"{answer}\n{note}".strip()
             else:
                 words = note
-            by = keys.get("by", "agent")
-            quoted = set(QUOTED.findall(section))
-            if answer and by != "agent" and quoted and "accept" in words.lower():
-                yield Answer(name, by, words, _accepted(words, quoted), quoted)
+            by = keys.get("by") or "agent"
+            named = set(ID.findall(section))
+            if answer and by != "agent" and named and "accept" in words.lower():
+                clears = answer.lower().startswith(("accept", "clear"))
+                quoted = {id: place for place, id in QUOTED.findall(section)}
+                accepts = _accepted(words, quoted) if clears else set()
+                yield Answer(name, by, words, accepts, named)
 
 
 def _documents(named: str | None) -> list[Path]:
@@ -590,17 +760,20 @@ def _documents(named: str | None) -> list[Path]:
         return sorted((Path(own).parents[2] / "asks").glob("*.md"))
     if named is None:
         return []
+    if not named.endswith(".md"):  # A slice that asked nothing has no such folder.
+        return sorted(Path(named).glob("*.md"))
     if not Path(named).exists():
         raise Failed(f"no document {named}")
-    return sorted(Path(named).glob("*.md")) if Path(named).is_dir() else [Path(named)]
+    return [Path(named)]
 
 
 ADVICE = """\
 Each HIT looks like a password, a token or a key that this push would publish, or \
 changes this check itself. A real one has to come out of the commit that has it, and \
 has to be revoked if it ever was anywhere else.
-If none of them is a secret, answer `Accept it`. If only some are none, answer `Clear \
-it` with the note `accept <id>` for those: the id is what stands in brackets.
+If none of them is a secret, answer `Accept it`: it needs no note. If only some are \
+none, answer `Clear it` with the note `accept <id>` for those: the id is what stands \
+in brackets.
 Only you can clear one."""
 
 
@@ -608,17 +781,28 @@ def _say(line: str) -> None:
     print(f"scan-credentials: {line}")
 
 
+def _in_line(text: Text, secrets: Secrets) -> list[Found]:
+    """What a text has by itself: a private key's header is none, the key is."""
+    found = found_in(text.text, secrets, text.above)
+    return [(rule, value) for rule, value in found if rule not in KEYS]
+
+
 def _scan(repo: str, pushed: list[Commit], secrets: Secrets) -> tuple[int, Hits]:
     """How many lines the commits have to read, and what is found in them."""
     read = 0
     hits: Hits = {}
     for commit in pushed:
-        paths = [Text(path, 0, path) for path, held in _changed(commit).items() if held]
-        texts = [*_message(commit), *paths, *added(commit)]
+        message, changed = _message(commit), _changed(commit)
+        paths = [
+            Text(path, 0, path) for path, (file, *_) in changed.items() if file.there
+        ]
+        texts = [*message, *paths, *added(commit)]
         read += len(texts)
-        for hit in _hits(repo, commit, texts, secrets):
-            hits.setdefault(hit.id, {})[hit] = None
-        for hit in _changes_of_the_scan(repo, commit):
+        found = [(text, _in_line(text, secrets)) for text in texts]
+        found += [(text, [key]) for text, key in _new_keys(message, changed)]
+        for hit in chain(
+            _hits(repo, commit, found, secrets), _changes_of_the_scan(repo, commit)
+        ):
             hits.setdefault(hit.id, {})[hit] = None
     return read, hits
 
@@ -637,10 +821,11 @@ def _report(hits: Hits, answers: list[Answer], secrets: Secrets) -> tuple[int, i
     for id in held:
         print(f"HIT {told[id]}")
     for answer in answers:
-        if not answer.accepts and not answer.quoted.isdisjoint(held):
+        if not answer.accepts and not answer.named.isdisjoint(held):
             _say(
-                f"not understood, so it accepts nothing: {answer.told(secrets)}. Write"
-                " `accept` alone, or `accept` and the ids of those it is about."
+                f"not understood, so it accepts nothing: {answer.told(secrets)}. Under"
+                " the hits as they are printed, answer `Accept it` with no note,"
+                " or `Clear it` with the note `accept` and the ids of those it is about."
             )
     return len(held), len(accepted)
 

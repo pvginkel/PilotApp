@@ -87,6 +87,13 @@ class TestTheList:
 
         assert followed.list.read_text() == f"{LAMPS_NAME}\n"
 
+    def test_does_not_mind_a_byte_that_is_no_text(self, followed: Followed) -> None:
+        followed.is_red(console=f"\udcff\n{LEFT_OUT}", said="\udcff\n1 failed\n")
+
+        assert followed.follow() == 1
+
+        assert followed.list.read_text() == f"{LAMPS_NAME}\n"
+
     @pytest.mark.parametrize(
         ("what", "reason"),
         [
@@ -99,6 +106,11 @@ class TestTheList:
                 {"console": ""},
                 "red beside a suite: Write image pins",
                 id="a last stage red by itself",
+            ),
+            pytest.param(
+                {"console": f"It printed: {LEFT_OUT}"},
+                "red beside a suite: Write image pins",
+                id="one that another's output calls left out",
             ),
             pytest.param(
                 {"red": _red("Test backend", "Test frontend")},
@@ -161,6 +173,24 @@ class TestTheList:
         reason = "no list of #342's failed tests: AaC/PilotApp is red too"
         assert reason in followed.printed
         assert (followed.out / "pilot-backend-validation.log").exists()
+
+    @pytest.mark.parametrize("model", ["not there", "not answering", "no JSON"])
+    def test_is_written_where_the_model_is_not_known_to_be_red(
+        self, followed: Followed, model: str
+    ) -> None:
+        followed.is_red()
+        read = "/job/AaC/job/PilotApp/api/json"
+        if model == "not there":
+            followed.has(MODEL)
+        elif model == "not answering":
+            followed.jenkins.forgets(read)
+        else:
+            followed.jenkins.answers[read] = "<html>"
+
+        assert followed.follow() == 1
+
+        assert followed.list.read_text() == f"{LAMPS_NAME}\n"
+        assert followed.last_line.endswith("a build is red: PilotApp/Build-Main #342")
 
     @pytest.mark.parametrize(
         "read", ["wfapi/describe", "consoleText", "testReport/api/json"]

@@ -21,8 +21,8 @@ const flakes = detectFlakes();
 // retried (tests/support/listed-tests.ts). With neither set, the settings are Playwright's own.
 const listed = listedTests();
 
-// A selection of the suite, where a phase's gate names what it changed in DEV_CHANGED_FILES
-// (tests/support/selected-tests.ts).
+// A selection of the suite, where a gate names what changed in DEV_CHANGED_FILES: a phase's, and
+// every one after the full test run (tests/support/selected-tests.ts).
 const selected = selectedTests();
 
 export default defineConfig({

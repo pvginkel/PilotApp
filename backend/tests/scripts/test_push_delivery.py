@@ -19,16 +19,18 @@ import pytest
 
 from tests.scripts.support import ROOT, Command, Repo, ends, git, load, run, says
 
-SERVING = "pilot-old   Running   true,true,true   True   <none>   <none>\n"
-LEAVING = "pilot-old   Running   true,true,true   True   2026-12-23T11:51:19Z   70\n"
-CRASHING = "pilot-old   Running   false,true,true   False   <none>   <none>\n"
-STARTING = "pilot-new   Pending   <none>   <none>   <none>   <none>\n"
-READY = "pilot-new   Running   true,true,true   True   <none>   <none>\n"
-EVICTED = "pilot-evicted   Failed   <none>   False   <none>   <none>\n"
+SERVING = "pilot-old   Running   true,true,true   True   <none>   <none>   5d8f\n"
+LEAVING = SERVING.replace("<none>   <none>", "2026-12-23T11:51:19Z   70")
+CRASHING = SERVING.replace("true,true,true   True", "false,true,true   False")
+STARTING = "pilot-new   Pending   <none>   <none>   <none>   <none>   77c9\n"
+READY = "pilot-new   Running   true,true,true   True   <none>   <none>   77c9\n"
+EVICTED = "pilot-evicted   Failed   <none>   False   <none>   <none>   5d8f\n"
 """The pods as `kubectl` lists them for the roll check."""
 
 PODS = "iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot --no-headers"
-STAGE = "iac kubectl -n argocd-prd get application pilot-dev"
+STAGE = (
+    "iac kubectl -n argocd-prd get application pilot-dev --request-timeout=10s -o json"
+)
 CHART_DEPS = "aac-tools chart-deps --repo"
 HELM = "iac helm template"
 """What the script asks of the tool containers."""
@@ -57,6 +59,7 @@ spec:
 """
 CHART = {
     "chart/templates/deployment.yaml": DEPLOYMENT,
+    "chart/templates/absent.yaml": "---\n# Nothing on this stage.\n",
     "chart/templates/other.yaml": OTHER,
     "config/dev/values.yaml": "image: pilot:dev-1\n",
     "config/prd/values.yaml": "image: pilot:dev-1\n",
@@ -297,6 +300,17 @@ class TestAPushOfPilotDeploy:
         assert delivery.deploy.on_origin() == commit
         assert delivery.checked is None
 
+    def test_by_hand_is_judged_from_any_folder_of_it(
+        self, delivery: Delivery, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        commit = delivery.deploy.commit({"README.md": "Another page.\n"})
+        monkeypatch.chdir(delivery.deploy.root / "chart")
+
+        assert run(delivery.script, monkeypatch) == 0
+
+        assert delivery.deploy.on_origin() == commit
+        assert delivery.checked is None
+
     def test_is_judged_from_the_commit_the_stage_last_synced(
         self, delivery: Delivery
     ) -> None:
@@ -344,6 +358,7 @@ class TestAPushOfPilotDeploy:
             pytest.param(STAGE, says('{"status": {}}'), {}, id="one never synced"),
             pytest.param(CHART_DEPS, "exit 1", {}, id="its dependencies"),
             pytest.param(HELM, "exit 1", {}, id="helm"),
+            pytest.param(HELM, f"({RENDER}); exit 1", {}, id="helm, part of it"),
             pytest.param(HELM, says("a: b: c"), {}, id="helm, with no YAML"),
             pytest.param(
                 None,
@@ -435,14 +450,17 @@ class TestAPodToWatch:
         assert delivery.app.on_origin() == delivery.app.first
         assert "nothing is pushed" in capsys.readouterr().out
 
+    @pytest.mark.parametrize(("pods", "end"), [("", 0), (CRASHING, 4)])
     def test_is_told_by_the_last_listing_that_answered(
-        self, delivery: Delivery
+        self, delivery: Delivery, pods: str, end: int
     ) -> None:
         commit = delivery.app.commit()
+        listings = [says(pods), says("", 1)]
 
-        assert delivery.push(delivery.app, commit, says(""), says("", 1), within=1) == 0
+        # The roll check's own listing does not answer.
+        assert delivery.push(delivery.app, commit, *listings, within=1) == end
 
-        assert delivery.app.on_origin() == commit
+        assert (delivery.app.on_origin() == commit) == (end == 0)
 
     def test_cannot_be_asked_for_without_cexec(
         self,
@@ -492,20 +510,26 @@ class TestWhateverHangs:
 
         assert "the push was cut off after 4 s" in capsys.readouterr().out
 
-    def test_it_all_ends_well_before_the_drivers_three_hours(
-        self, delivery: Delivery
+    def test_it_all_ends_before_the_drivers_three_hours(
+        self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        script, check = delivery.script, delivery.script._roll_check()
+        script = load("push-delivery", monkeypatch)
+        check = load("roll-check", monkeypatch)
         listing = check.LIST_LIMIT + check.LIST_INTERVAL
-        waits = script.STANDS_WITHIN + listing
-        before = check.FIRST_LISTING_TRIES * listing + check.MEASURING_WITHIN
+        waits = script.STANDS_WITHIN + listing + check.LIST_LIMIT
+        first = check.FIRST_LISTING_TRIES * check.LIST_LIMIT + check.MEASURING_WITHIN
         pushes = 3 * check.LIMIT
-        watches = check.WINDOW + listing + check.CONSOLE_TIMEOUT
-        ends = 2 * (check.PROBE_TIMEOUT + 1)
+        # The gap opens in the window's last listing, and the site comes back in the
+        # last one that waits for it.
+        opens = check.WINDOW + check.LIST_LIMIT + (check.SERVES - check.CLOCKS).seconds
+        ends = check.BACK_WITHIN + listing + check.SETTLE + listing
+        reads_end = len(check.PROBES) * (check.PROBE_TIMEOUT + 1)
 
-        of_pilot_app = 2 * script.LIMIT + waits + before + pushes + watches + ends
+        by_hand = 2 * script.LIMIT
+        in_all = by_hand + waits + first + pushes + opens + ends + reads_end
 
-        assert of_pilot_app <= 2.75 * 3600
+        assert script.POD_INTERVAL == check.LIST_INTERVAL
+        assert in_all == ((2 * 60) + 53) * 60 + 55
 
     def test_no_wait_is_shorter_than_what_it_waits_for(
         self, delivery: Delivery

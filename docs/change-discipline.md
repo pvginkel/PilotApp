@@ -139,8 +139,8 @@ review does it again:
   chart needs the new image: `- root`, then `- ../PilotDeploy`.
 - **A slice that reaches a repo with no entry in the table is delivered by hand**: `- by hand —
   <why>`, beside the order. The table is `.aiworkflowrc`'s `[delivery]`, with PilotApp's commands
-  and an entry for PilotDeploy, PilotProjects and AIWorkflow. Every other repo has none,
-  Architecture and ArgoCDDeploy among them: the driver scans a push there, but no command of this
+  and an entry for PilotDeploy, PilotProjects, AIWorkflow and KubeCoderConfig. Every other repo has
+  none, Architecture and ArgoCDDeploy among them: the driver scans a push there, but no command of this
   project follows what it starts. A push to those two needs the operator's ruling in the plan too,
   since they are the estate's.
 - **A stage's first deploy is delivered by hand**, in its own order
@@ -162,17 +162,25 @@ into a private repository either, PilotDeploy among them.
 
 **The slice review reads the whole diff under this rule**, in every public repository the slice
 touched: code, tests, fixtures, comments and docs in the diff files, and two things that a push
-publishes and the diff files do not carry, over the range of each of their sections:
+publishes and the diff files do not carry, over the range of each of their sections and from the
+root of its repo:
 
 ```bash
-git log <range>                    # the messages of the commits
-scripts/history-only.py <range>    # each line that one commit adds and a later one takes out again
+git log <range> --not --remotes=origin          # the messages of the commits
+/work/PilotApp/scripts/history-only.py <range>  # each line that one commit adds and a later one takes out again
 ```
 
-In a sibling repo the second is `../PilotApp/scripts/history-only.py`, from that repo's root. No
-session reads the slice for it again: the run loop's driver makes the push, behind a scan that knows
-the patterns of credentials and cannot know an excerpt
-([`slice-delivery.md`](slice-delivery.md#before-the-push)). A breach is:
+Both leave out what `origin` has already. The section of a phase that merged `origin` starts at a
+tree, which has no history. Its range here is `<base>..<head>`, `<base>` from its note: "git's own
+merge of `<base>` and `<origin's>`".
+
+**Whoever commits after that review reads each commit, its message too, under this rule before
+making it**: the wrap-up, a test-fixer, the doc phase and Acceptance. Nobody reads it for that
+afterwards: the run loop's driver makes the push, behind a scan that knows the patterns of
+credentials and cannot know an excerpt
+([`slice-delivery.md`](slice-delivery.md#before-the-push)).
+
+A breach is:
 
 - a secret, a token or a literal key: a client secret, a generated value, or a fallback for one in
   the code;
