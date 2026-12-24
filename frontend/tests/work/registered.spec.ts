@@ -15,7 +15,8 @@
  * is written back to its file, and the close that leaves none of the run's documents open
  * continues the conversation as a new work item after the answered ones, from when Undo is gone
  * from every document of the run (review 1); a write-back the controller refuses is in the run's
- * session log, live, and fails that continuation's start with its reason (F125). A block whose
+ * session log (src/lib/chat/view.test.ts) and fails that continuation's start with its reason
+ * (F125). A block whose
  * writer Pilot asked about it carries the mark in its head on the timeline, live, a one-ask item's
  * and a confirmation's in the item's head, and the mark opens the document at the questions (F52.2).
  * Its line on a phone is src/components/timeline/item.browser.test.tsx's.
@@ -367,12 +368,14 @@ test.describe('A registered document', () => {
     const survey = await registered(controller, projects, environment, work, SURVEY_PATH, SURVEY);
     // The file is moved after it was registered.
     await controller.removeFile(environment, SURVEY_PATH);
+    // The log is open as the word comes, after the run's last turn.
+    await sessionLog.open(project, work);
+    await expect(sessionLog.notices).toHaveCount(0);
     await endRun(controller, chats, project, environment);
     await expect.poll(async () => (await projects.item(project, survey)).awaiting_read).toBe(false);
     const failure = await fileEvent(projects, work, 'read-failed');
     expect(failure).toMatchObject({ item: survey, path: SURVEY_PATH });
 
-    await sessionLog.open(project, work);
     await expect(sessionLog.notices).toHaveText([`Could not read ${SURVEY_PATH} because ${failure.reason}`]);
 
     await timeline.open(project);
@@ -454,38 +457,6 @@ test.describe('A registered document', () => {
     await continued(projects, project, continuation);
     expect(await controller.fileText(environment, SURVEY_PATH)).toBe(SURVEY);
     expect(await controller.fileText(environment, PITCH_PATH)).toContain('answer: The lake');
-  });
-
-  test('whose write-back the controller refuses says why in its session log, live, and fails the continuation’s start with the reason', async ({
-    people,
-    projects,
-    controller,
-    chats,
-    timeline,
-    sessionLog,
-  }) => {
-    const { project, work, environment } = await running({ people, projects });
-    const survey = await registered(controller, projects, environment, work, SURVEY_PATH, SURVEY);
-    await endRun(controller, chats, project, environment);
-    await expect.poll(async () => (await projects.item(project, survey)).title).toBe('The survey');
-    // Its path is a folder by the time it is closed.
-    await controller.removeFile(environment, SURVEY_PATH);
-    await controller.putFile(environment, `${SURVEY_PATH}/notes.md`, 'A note.\n');
-
-    await sessionLog.open(project, work);
-    await expect(sessionLog.notices).toHaveCount(0);
-    await projects.reviewed(survey);
-    await expect(sessionLog.notices).toHaveCount(1);
-    const refusal = await fileEvent(projects, work, 'write-back-refused');
-    expect(refusal).toMatchObject({ item: survey, path: SURVEY_PATH });
-    await expect(sessionLog.notices).toHaveText([`Could not write ${SURVEY_PATH} back because ${refusal.reason}`]);
-
-    const continuation = await continuationOf(projects, project, work);
-    await expect.poll(async () => (await projects.work(project, continuation)).state).toBe('failed');
-    await timeline.open(project);
-    await expect(timeline.item(continuation).work.line).toHaveText(
-      `Failed · Cannot write ${SURVEY_PATH} back because ${refusal.reason}`,
-    );
   });
 });
 

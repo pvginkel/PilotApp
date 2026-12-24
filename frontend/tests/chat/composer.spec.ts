@@ -1,26 +1,22 @@
 /**
- * The Chat tab's composer (F44; the chat mockup's decision 7), over the transcript's foot with no
- * divider, the transcript scrolling under its frosted glass and padded by its height, the glass in
- * a draft the column's width and starting over the box (mockup M3; composer-box.spec.ts has the
- * box, F44.2): the growing field to five lines (F115), Enter breaking the line and Ctrl+Enter
- * sending (F110), the field's name "Message Pilot", Send disabled
- * while the field is empty and while a message is on its way; a message with no
- * chat open starts one, shown in the tab. A message sent stands at the chat's end from its Send,
+ * The Chat tab's composer (F44; the chat mockup's decision 7): Enter breaking the line and
+ * Ctrl+Enter sending (F110), the field's name "Message Pilot", Send disabled while the field is
+ * empty and while a message is on its way; a message with no chat open starts one, shown in the tab. A message sent stands at the chat's end from its Send,
  * its words out of the field, which takes the next ones, until its record takes its place, shown
  * once throughout and with no fade; a send the server refuses takes it away and puts the words back,
  * over what was typed since (R21). While Pilot answers Send's place is Stop, in every member's
  * composer whoever sent the message, the field not waiting; Stop ends the turn where it is, one
- * stopped before it was sent "· Stopped" too (C13). The focus stays in the field after Send and
+ * stopped before it was sent "· Stopped" too (C13; src/lib/chat/view.test.ts). The focus stays in the field after Send and
  * after Stop, and a message sent takes the chat back to its
  * end, wherever the reader had scrolled. The words are kept in the browser until the server takes
  * them, keyed by the project (F133, D171). In an archived project it takes no message and says why
- * over the box (F128.5).
- * While Pilot updates its store it takes none, the refusal toasted in the API's words and the words
- * kept, and after the update's lift the message starts the chat (F144.2).
+ * over the box (F128.5). While Pilot updates its store it takes none, the refusal toasted in the API's words and the words
+ * kept, and after the update's lift the message starts the chat (F144.2). Its box, its glass over the
+ * transcript's foot and the field growing to five lines are composer.browser.test.tsx's and
+ * chat-column.browser.test.tsx's, in src/components/chat/.
  */
 
 import { test, expect } from '../support/fixtures';
-import { windowOf } from '../support/fields';
 import { makeUnique } from '../support/helpers';
 import { slowNetwork } from '../support/network';
 
@@ -39,92 +35,6 @@ const ROUTE = Array.from({ length: 40 }, (_, index) => `Stage ${index + 1}, by t
 const ARCHIVED = 'The project is archived: bring it back to message Pilot.';
 
 test.describe('The Chat tab’s composer', () => {
-  test('shows whole lines once it scrolls past five: its window five lines tall, the line typed past it leaving none cut at its top', async ({
-    people,
-    projects,
-    timeline,
-    chat,
-  }) => {
-    const me = await people.signIn();
-    const project = await projects.make({ name: makeUnique('Whole lines'), members: [me.handle!] });
-    const read = chat.read();
-    await timeline.open(project);
-    await read;
-
-    await chat.field.pressSequentially(Array.from({ length: 6 }, () => 'A').join('\n'));
-    const window = await chat.field.evaluate(windowOf);
-    expect(window.height).toBe(5 * window.line);
-    expect(window.top).toBeGreaterThan(0);
-    // The caret's text is brought into view, not its line's leading: the window's top lies within
-    // the leading between two lines of text, cutting none.
-    expect(window.cut).toBeLessThanOrEqual(window.leading);
-  });
-
-  test('lies over the transcript’s foot with no divider, under frosted glass, across it: the transcript padded by its height, its end clear of it, and kept at its end as the field grows', async ({
-    people,
-    projects,
-    controller,
-    timeline,
-    chat,
-    chats,
-  }) => {
-    const me = await people.signIn();
-    const project = await projects.make({ name: makeUnique('Glass'), members: [me.handle!] });
-    await timeline.open(project);
-    const { session } = await chats.start(project, 'Plan the route.');
-    await controller.play(chats.store, session, [text('route', ROUTE)]);
-    await controller.finish(chats.store, session, 'success', 'The route.');
-    await expect(chat.send).toBeVisible();
-
-    await expect(chat.composer).toHaveCSS('border-top-width', '0px');
-    // Three blurs stacked, each over its band, a tint under them.
-    const blurs = chat.glass.locator('i');
-    await expect(blurs).toHaveCount(3);
-    expect(await blurs.evaluateAll((each) => each.map((blur) => getComputedStyle(blur).backdropFilter))).toEqual([
-      'blur(1.5px)',
-      'blur(2px)',
-      'blur(2px) saturate(1.4)',
-    ]);
-
-    const measure = () =>
-      chat.root.evaluate((root) => {
-        const body = root.querySelector<HTMLElement>('[data-testid="chat.body"]')!;
-        const composer = root.querySelector<HTMLElement>('[data-testid="chat.composer"]')!;
-        const transcript = root.querySelector<HTMLElement>('[data-testid="chat"]')!;
-        const [view, over, last] = [body, composer, transcript.lastElementChild!].map((each) => each.getBoundingClientRect());
-        return {
-          left: over.left - view.left,
-          short: view.left + body.clientWidth - over.right,
-          foot: view.bottom - over.bottom,
-          height: composer.offsetHeight,
-          padding: parseFloat(getComputedStyle(transcript).paddingBottom),
-          toEnd: body.scrollHeight - body.scrollTop - body.clientHeight,
-          clear: over.top - last.bottom,
-        };
-      });
-    const at = await measure();
-    // Over the transcript's view at its foot, across it.
-    expect(at.left).toBeCloseTo(0, 0);
-    expect(at.short).toBeCloseTo(0, 0);
-    expect(at.foot).toBeCloseTo(0, 0);
-    expect(at.padding).toBe(16 + at.height);
-    expect(at.toEnd).toBeLessThan(2);
-    expect(Math.abs(at.clear - 16)).toBeLessThanOrEqual(1);
-
-    // Four lines typed: the composer three lines taller, the transcript's end still clear of it.
-    await chat.field.fill('One\nTwo\nThree\nFour');
-    await expect.poll(async () => (await measure()).height).toBe(at.height + 3 * 24);
-    // The padding follows the height through a ResizeObserver, a frame after it: wait for it to catch up.
-    await expect.poll(async () => {
-      const now = await measure();
-      return now.padding - now.height;
-    }).toBe(16);
-    const grown = await measure();
-    expect(grown.padding).toBe(16 + grown.height);
-    expect(grown.toEnd).toBeLessThan(2);
-    expect(Math.abs(grown.clear - 16)).toBeLessThanOrEqual(1);
-  });
-
   test('sends with Ctrl+Enter and with Send, Enter breaking the line; the first message starts the chat in the tab, standing in it from its Send under its day, its words out of the field; Send waits while the field is empty and while the message is on its way; the field grows to five lines; the focus stays in it', { tag: '@core' }, async ({
     page,
     people,
@@ -264,40 +174,6 @@ test.describe('The Chat tab’s composer', () => {
     await controller.play(chats.store, session, [text('second', 'The lakeside ones, then.')]);
     await controller.finish(chats.store, session, 'success', 'The lakeside ones, then.');
     await expect(chat.replyEnds).toHaveCount(2);
-  });
-
-  test('stops a message whose session is still coming up, its turn ending “· Stopped” with nothing of it sent', async ({
-    people,
-    projects,
-    controller,
-    timeline,
-    chat,
-    chats,
-  }) => {
-    const me = await people.signIn();
-    const project = await projects.make({ name: makeUnique('Unsent'), members: [me.handle!] });
-    const read = chat.read();
-    await timeline.open(project);
-    await read;
-    await chats.ready(project);
-    // The controller unreachable, the chat's start waits at the gate.
-    await controller.outage(true, 'ingress');
-
-    const { chat: id } = await chats.send(project, 'Survey the campsites.');
-    await expect(chat.messageTexts).toHaveText(['Survey the campsites.']);
-    await expect(chat.stop).toBeVisible();
-    const stopped = chat.acted('stop');
-    await chat.stop.click();
-    await stopped;
-
-    const { records } = await projects.records(id);
-    expect(records.map((record) => [record.kind, record.kind === 'server' ? record.payload : null])).toEqual([
-      ['send', null],
-      ['server', { type: 'stopped-unsent' }],
-    ]);
-    await expect(chat.replyEnds).toHaveText([/^\d\d:\d\d· Stopped$/]);
-    await expect(chat.stop).toHaveCount(0);
-    await expect(chat.cue).toHaveCount(0);
   });
 
   test('shows a message at the chat’s end from its Send, after Pilot’s last reply, and its record in its place with no fade, ahead of the server’s answer to the send, the message shown once throughout; the field takes the next words meanwhile, kept in the browser after the ones on their way, and Send waits', async ({
@@ -533,37 +409,5 @@ test.describe('The Chat tab’s composer', () => {
     await expect(chat.archived).toHaveCount(0);
     await expect(chat.field).toBeEnabled();
     await expect(chat.send).toBeEnabled();
-  });
-});
-
-test.describe('A draft’s composer', () => {
-  // Wide enough that the chat beside the draft's panel, half the window, is wider than the column.
-  test.use({ viewport: { width: 2600, height: 900 } });
-
-  test('lies over the definition chat’s foot in the timeline’s column, its glass the column’s width alone', async ({
-    people,
-    projects,
-    projectList,
-    definitionChat,
-  }) => {
-    const me = await people.signIn();
-    const { id } = await projects.makeDraft({ members: [me.handle!] });
-    const read = definitionChat.read();
-    await projectList.open(id);
-    await read;
-
-    const [view, column, composer, glass, box] = await Promise.all(
-      [definitionChat.body, definitionChat.root.getByTestId('chat'), definitionChat.composer, definitionChat.glass, definitionChat.box].map(
-        async (each) => (await each.boundingBox())!,
-      ),
-    );
-    expect(column.width).toBeCloseTo(820, 0);
-    expect(composer.width).toBeGreaterThan(column.width + 100);
-    expect(composer.y + composer.height).toBeCloseTo(view.y + view.height, 0);
-    expect(glass.x).toBeCloseTo(column.x, 0);
-    expect(glass.width).toBeCloseTo(column.width, 0);
-    // It starts over the box, by as far as the line scrolling down blurs.
-    expect(box.y - glass.y).toBeCloseTo(20, 0);
-    expect(box.x).toBeCloseTo(column.x + 24, 0);
   });
 });
