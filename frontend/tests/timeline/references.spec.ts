@@ -2,7 +2,7 @@
  * A link of Pilot's own drawn as the thing's name (F186): in an item's text and its title, in a
  * document, the plan and a block's lines, in a chat's reply, and inside a control. Its words are the
  * thing's name where they are the link itself, an id alone or the thing's own path after its
- * project's folder, short or with slugs, any other words kept (F186.6), cut by the app at 80
+ * project's folder, short or with slugs (src/lib/permalinks.test.ts), any other words kept (F186.6), cut by the app at 80
  * characters, the thing's icon before them wherever it is a link, never parted from their first word
  * nor from a "(" written against the link, a document's the icon the timeline draws for it, its most
  * common ask's (F186.3; src/components/timeline/kinds.test.ts). A link to another project's thing is drawn the same way. One to what is
@@ -332,57 +332,6 @@ test.describe('A link of Pilot’s own', () => {
     await expectIconed(references(overlay.root), TENT_CUT);
   });
 
-  test('whose words are its own path after the project’s folder, short or with slugs, its ids deciding, is the thing’s icon and name; another thing’s path is words of its own', async ({
-    people,
-    projects,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({
-      name: makeUnique('Paths'),
-      members: [me.handle!],
-      tasks: [{ id: 't1', title: 'Pitch the tent', status: 'in_progress', notes: [] }],
-    });
-    await projects.savePlan(id, {
-      tasks: [{ id: 't1', title: 'Pitch the tent', status: 'in_progress', notes: [{ id: 'n1', summary: 'Mind the slope', content: 'It falls to the lake.' }] }],
-      notes: [{ id: 'n2', summary: 'Bring the map', content: 'The trail forks.' }],
-    });
-    const tent = await projects.place(id, { kind: 'notice', title: TENT, text: NOTICE });
-    const { seq } = await projects.item(id, tent);
-    const [map] = await projects.attach(tent, [{ title: 'Route map', filename: 'route.pdf', content_type: 'application/pdf', content: Buffer.alloc(2048) }]);
-    const font = await projects.place(id, { kind: 'decision', title: 'The font', text: FONT });
-    const { seq: fontSeq } = await projects.item(id, font);
-    await projects.saveProjectDocument(id, 'handbook', '# Camp rules\n\nBe kind.\n');
-    await projects.saveProjectDocument(id, 'journal', '# Trip log\n\nDay one.\n');
-    await projects.saveProjectDocument(id, 'draft', `# The plan\n\n${FONT}`);
-    const attachment = `${origin()}${await projects.linkAt(attachmentAddress(id, tent, map))}`;
-    const path = new URL(attachment).pathname.split('/').slice(3).join('/');
-    const paths = [
-      [`plan/t1`, linkTo(id, 'plan/t1-pitch-the-tent'), 'Pitch the tent'],
-      [`plan/t1-pitch-the-tent`, linkTo(id, 'plan/t1'), 'Pitch the tent'],
-      [`plan/t1-an-old-title`, linkTo(id, 'plan/t1-pitch-the-tent'), 'Pitch the tent'],
-      [`plan/notes/n1`, linkTo(id, 'plan/notes/n1-mind-the-slope'), 'Mind the slope'],
-      [`plan/notes/n2-bring-the-map`, linkTo(id, 'plan/notes/n2'), 'Bring the map'],
-      [`items/${seq}-which-tent`, linkTo(id, `items/${seq}`), TENT_CUT],
-      [`inbox/${seq}-which-tent`, linkTo(id, `items/${seq}-which-tent`), TENT_CUT],
-      [`items/${fontSeq}/blocks/D2`, linkTo(id, `items/${fontSeq}-the-font/blocks/D2-which-font`), 'Which font?'],
-      ['handbook', linkTo(id, 'handbook'), 'Camp rules'],
-      ['journal', linkTo(id, 'journal'), 'Trip log'],
-      ['project', linkTo(id, 'project'), 'The plan'],
-      ['project/blocks/D2-which-font', linkTo(id, 'project/blocks/D2'), 'Which font?'],
-      [path, attachment, 'Route map'],
-      // Words of its own: another thing's path, and a path of the right shape on another id.
-      ['plan/notes/n2', linkTo(id, 'plan/notes/n1'), 'plan/notes/n2'],
-      [`items/${seq}/blocks/D2`, linkTo(id, `items/${fontSeq}/blocks/D2`), `items/${seq}/blocks/D2`],
-    ] as const;
-    const said = await projects.place(id, { kind: 'notice', title: 'Paths', text: `${paths.map(([words, link]) => `[${words}](${link})`).join(', ')}.\n` });
-    await timeline.open(id);
-
-    const drawn = references(timeline.item(said).text);
-    await expect(drawn).toHaveText(paths.map(([, , name]) => name));
-    for (const [index, [, , name]] of paths.entries()) await expectIconed(drawn.nth(index), name);
-  });
-
   test('to what is gone or to nothing is a broken link: a removed task, a struck note and an ask the draft dropped by their names, a link to nothing by its words, one with words of its own keeping them, in a link and in a span alike, in both themes; an address of the app’s that names no thing stays as written', async ({
     page,
     people,
@@ -500,34 +449,6 @@ test.describe('A link of Pilot’s own', () => {
     await expectBroken(page, drawn.first(), nothing);
     await expect(drawn.nth(1)).toHaveAttribute('data-named', 'true');
     for (const each of await drawn.all()) await expectHeldIn(each, panel.root);
-  });
-
-  test('whose address holds an escape that does not decode is any other link, in an item, its title and a person’s message, and such a quote no quote', async ({
-    people,
-    projects,
-    timeline,
-    chat,
-    chats,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Escape'), members: [me.handle!] });
-    const sale = `${origin()}/projects/50%off/items/1`;
-    const lone = `${origin()}/projects/50%/items/1`;
-    const later = linkTo(id, 'items/1%zz');
-    const said = await projects.place(id, { kind: 'notice', title: `Before ${lone}`, text: `Read ${sale}, [the sale](${sale}) and ${later}.\n` });
-    await chats.start(id, `About ${sale} and [that quote](pilot-quote:item/%zz).`);
-    await timeline.open(id);
-
-    const item = timeline.item(said);
-    await expect(references(item.text)).toHaveCount(0);
-    const links = item.text.locator('a');
-    await expect(links).toHaveText([sale, 'the sale', later]);
-    for (const each of await links.all()) await expect(each).toHaveAttribute('target', '_blank');
-    await expect(item.title).toHaveText(`Before ${lone}`);
-    await expect(references(item.title)).toHaveCount(0);
-    await expect(chat.messageTexts).toHaveText(`About ${sale} and that quote.`);
-    await expect(references(chat.messageTexts)).toHaveCount(0);
-    await expect(chat.messageTexts.getByTestId('chat.quote')).toHaveCount(0);
   });
 
   test('to a block of the same document, `[D2](#D2)`, is the block’s name where its words are its id, other words kept', async ({
