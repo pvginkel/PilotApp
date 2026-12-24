@@ -475,7 +475,8 @@ function span(ms: number): string {
   return `${Math.round(hours / 24)}d`;
 }
 
-function Line({ work }: { work: Work }) {
+/** The item's one line (`workLine`). */
+export function Line({ work }: { work: Work }) {
   const line = workLine(work);
   if (line === null) return null;
   const shared = { 'data-testid': 'timeline.work.line', 'data-state': work.state };

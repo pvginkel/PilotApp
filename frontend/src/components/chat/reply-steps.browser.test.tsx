@@ -19,6 +19,7 @@ import { boxOf, textsOf } from '@/testing/boxes';
 import { answered, called, said, turnOf } from '@/testing/chat';
 import { advance } from '@/testing/clock';
 import { computedColour } from '@/testing/colours';
+import { iconOf } from '@/testing/lines';
 import { mount } from '@/testing/mount';
 
 /** How long a run's line holds a text it shows (`useHeld`'s `HOLD_MS`). */
@@ -36,24 +37,6 @@ const steps = (lines: readonly ClaudeLine[]) => (
 );
 
 const styleOf = (part: Locator) => getComputedStyle(part.element());
-
-/**
- * Where a line's icon stands: `off`, its middle from the middle of the capitals of the words after
- * it, in pixels, negative above it (the capitals' middle is half a capital's height over the
- * words' baseline); `left`, its left edge on the page; `inLine`, its middle from the line's top.
- */
-function iconOf(line: Locator): { off: number; left: number; inLine: number } {
-  const svg = line.element().querySelector('svg')!;
-  const icon = svg.getBoundingClientRect();
-  const words = svg.parentElement!.nextElementSibling!;
-  const probe = document.createElement('span');
-  probe.style.cssText = 'display: inline-block; width: 0; height: 1cap;';
-  words.prepend(probe);
-  const capital = probe.getBoundingClientRect();
-  probe.remove();
-  const middle = (icon.top + icon.bottom) / 2;
-  return { off: middle - (capital.top + capital.bottom) / 2, left: icon.left, inLine: middle - boxOf(line).top };
-}
 
 const readA = [called('read_a', 'Read', { file_path: '/work/Example/a.md' }), answered('read_a', 'A.')];
 const listB = called('list_b', 'Bash', { command: 'ls', description: 'List the files' });

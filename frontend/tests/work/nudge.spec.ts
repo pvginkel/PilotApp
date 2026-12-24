@@ -3,7 +3,7 @@
  * turn ends well while the halt file is written for it — the week's halt, the suite's backends' a
  * cooperative stop (tests/support/backend-env-extensions.ts), or its project's pause — is not done. It
  * stays open, its line saying what holds it as a held start's does, "Halted at the week’s limit" or
- * "Paused", waiting on nobody, its tile and its session log's cue standing still, and its halt
+ * "Paused" (src/lib/utils/status-labels.test.ts), waiting on nobody, its tile and its session log's cue standing still, and its halt
  * file goes at its turn's end; its session log says so too, under the turn's end. Once nothing holds it, the nudge carries the same run on, and it is done at
  * that turn's end. It offers Stop, which leaves it stopped, not done, its nudge owed no more, so
  * that nothing carries it on but its Resume (W8).
@@ -172,36 +172,5 @@ test.describe("A run halted at its turn’s end", () => {
 
     await item.resume.click();
     await expect(item.running).toBeVisible();
-  });
-
-  test("stays open under its project’s pause, its line “Paused”, and is nudged at the resume", async ({
-    people,
-    projects,
-    controller,
-    timeline,
-    deploymentSse,
-  }) => {
-    const { project, work, environment } = await running({
-      people,
-      projects,
-      controller,
-    });
-    await timeline.open(project);
-    await deploymentSse.ensureConnected();
-    const item = timeline.item(work).work;
-
-    await projects.transition(project, "paused");
-    await expect
-      .poll(() => controller.fileText(environment, HALT_FILE))
-      .toBe("");
-    await controller.finish(environment, "claude-1");
-
-    await expect(item.line).toHaveAttribute("data-state", "idle");
-    await expect(item.cue).toHaveText("Paused");
-
-    await projects.transition(project, "resumed");
-
-    await expect(item.running).toBeVisible();
-    expect((await projects.item(project, work)).done).toBeNull();
   });
 });

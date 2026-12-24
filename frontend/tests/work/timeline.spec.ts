@@ -7,10 +7,10 @@
  * motion (W2) — the server's own words while the session comes up or its environment restarts, the
  * call it runs alone, in the cue's colour, its code in the mono face and a command's description
  * without the verb (C4), Thinking and Writing alone, the sub-agent it waits for and its description,
- * which a phone puts under it — a call whose input streams in by its verb alone, a call that is no
- * status on its own by the verb it is given — why the gate holds its start (F141.5), a slot among it (F143.4),
- * "Stopped · <time>" with the cause of a stop made elsewhere (F71), a failure's error (F125) — and
- * its Session log (F26.3). Done, it is a quieter line
+ * which a phone puts under it — or why the gate holds its start (F141.5); its other words, a slot
+ * waited for, a stop's cause and a failure's error among them, are
+ * src/lib/utils/status-labels.test.ts's, and how it draws them
+ * src/components/timeline/work-line.browser.test.tsx's — and its Session log (F26.3). Done, it is a quieter line
  * (F13.5, F26.6; src/components/timeline/item.browser.test.tsx), and so is every work item of a
  * finished project (F5.3); one whose session gave a debrief carries the Debrief from its turn's
  * end, which opens the debrief where the session log opens (F26.6, F26.9). A run of work items under
@@ -20,13 +20,11 @@
 import type { Locator } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
-import { heightOf, iconOf } from '../support/lines';
 import type { People } from '../support/people';
 import { projectAddress, slugOf, type Projects } from '../support/projects';
 import { PHONE_ZOOM } from '../support/screen';
 import { debriefAddress } from '../support/page-objects/debrief-page';
 import { sessionLogAddress } from '../support/page-objects/session-log-page';
-import { modelTurns } from '../support/controller';
 
 const ZONE = 'Europe/Amsterdam';
 test.use({ timezoneId: ZONE });
@@ -43,8 +41,6 @@ const toolResult = (id: string, content: string) =>
   line({ type: 'user', message: { role: 'user', content: [{ tool_use_id: id, type: 'tool_result', content }] }, parent_tool_use_id: null });
 const blockStart = () =>
   line({ type: 'stream_event', event: { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }, parent_tool_use_id: null });
-const toolStart = (id: string, name: string) =>
-  line({ type: 'stream_event', event: { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id, name, input: {} } }, parent_tool_use_id: null });
 
 /** The line moves nothing: no dancing dots, and no animation of any kind in it (W2). */
 async function expectStill(line: Locator): Promise<void> {
@@ -158,109 +154,6 @@ test.describe('An open work item', () => {
     await expect(sessionLog.dots).toBeVisible();
   });
 
-  test('says what its run waits on once the model ended its turn on a command it left in the background: “Waiting on a background command” and the command’s description, with no time, through the worker’s nudge and the model’s answer to it, until the command’s notification', async ({
-    people,
-    projects,
-    controller,
-    timeline,
-    deploymentSse,
-  }) => {
-    const project = await setUp({ people, projects });
-    await timeline.open(project);
-    await deploymentSse.ensureConnected();
-    const work = await projects.startWork(project, { title: TITLE, brief: 'Survey.', cwd: '/work/Example' });
-    await expect.poll(async () => (await projects.work(project, work)).state).toBe('running');
-    const { id: environment } = await projects.environment(project, work);
-    const item = timeline.item(work);
-    const [yielded, nudged, delivered] = modelTurns('turn_background');
-    const lastLine = async () => {
-      const last = (await projects.records(work)).records.at(-1);
-      return last?.kind === 'claude' ? last.payload : null;
-    };
-
-    // The call that starts the command is the step it runs; its result says only that it runs in the background.
-    await controller.play(environment, 'claude-1', yielded!.slice(0, 3));
-    await expect(item.work.line).toHaveText('Wait for the nightly import');
-    // The model says it waits and ends its turn; the worker holds the Turn open for the command.
-    await controller.play(environment, 'claude-1', yielded!.slice(3));
-    await expect(item.work.cue).toHaveText('Waiting on a background command');
-    await expect(item.work.detail).toHaveText('Wait for the nightly import');
-    await expect(item.work.line).toHaveText(/^Waiting on a background command\s*·\s*Wait for the nightly import$/);
-    await expect(item.work.cue.locator('svg')).toHaveClass(/\blucide-hourglass\b/);
-    await expectStill(item.work.line);
-    await expect(item.work.live.locator('.pulse')).toBeVisible();
-    const waiting = (await projects.work(project, work)).current_line!;
-    expect(waiting).toMatchObject({ state: 'background', task: { type: 'local_bash', description: 'Wait for the nightly import' } });
-
-    // The worker's nudge, the model's WAITING and its turn's end leave the line as it is.
-    await controller.play(environment, 'claude-1', nudged!);
-    await expect.poll(lastLine).toMatchObject({ type: 'result', result: 'WAITING' });
-    expect((await projects.work(project, work)).current_line).toEqual(waiting);
-    await expect(item.work.cue).toHaveText('Waiting on a background command');
-    await expect(item.work.detail).toHaveText('Wait for the nightly import');
-
-    // The command's notification ends the wait: the model is told, and carries on.
-    await controller.play(environment, 'claude-1', delivered!.slice(0, 2));
-    await expect(item.work.line).toHaveText('Thinking');
-    await expect(item.work.detail).toHaveCount(0);
-  });
-
-  test('names the call whose input streams in by its running verb alone, its target once its line arrives, and a call that is no status on its own by the verb it is given', async ({
-    people,
-    projects,
-    controller,
-    timeline,
-  }) => {
-    const project = await setUp({ people, projects });
-    const work = await startIn(projects, project);
-    const { id: environment } = await projects.environment(project, work);
-    await timeline.open(project);
-    const item = timeline.item(work).work;
-
-    await controller.play(environment, 'claude-1', [toolStart('toolu_edit', 'Edit')]);
-    await expect(item.line).toHaveText('Editing');
-    await controller.play(environment, 'claude-1', [
-      toolUse('toolu_edit', 'Edit', { file_path: '/work/Example/README.md', old_string: 'Example', new_string: 'Sample' }),
-    ]);
-    await expect(item.line).toHaveText('Editing …/Example/README.md');
-
-    // No search pattern is drawn before the call's line gives one.
-    await controller.play(environment, 'claude-1', [toolResult('toolu_edit', 'Edited.'), toolStart('toolu_grep', 'Grep')]);
-    await expect(item.line).toHaveText('Searching for');
-    await controller.play(environment, 'claude-1', [toolUse('toolu_grep', 'Grep', { pattern: 'badge' })]);
-    await expect(item.line).toHaveText('Searching for “badge”');
-
-    // An MCP call asks its server, named as configured, the tool named while its input streams in, its environment once it has come.
-    await controller.play(environment, 'claude-1', [toolResult('toolu_grep', 'Found.'), toolStart('toolu_fleet', 'mcp__kubecoder-fleet__get_environment')]);
-    await expect(item.line).toHaveText('Asking kubecoder-fleet get environment');
-    await controller.play(environment, 'claude-1', [toolUse('toolu_fleet', 'mcp__kubecoder-fleet__get_environment', { name: 'example-1' })]);
-    await expect(item.line).toHaveText('Asking kubecoder-fleet get environment · example-1');
-    await expect(item.cue.locator('.mono')).toHaveText('example-1');
-    const withCode = { height: await heightOf(item.cue), icon: await iconOf(item.cue) };
-    // The run's own progress calls, on Pilot's server, have words of their own.
-    await controller.play(environment, 'claude-1', [toolResult('toolu_fleet', 'Running.'), toolStart('toolu_steps', 'mcp__pilot__set_progress')]);
-    await expect(item.line).toHaveText('Publishing its steps');
-    await controller.play(environment, 'claude-1', [
-      toolUse('toolu_steps', 'mcp__pilot__set_progress', { steps: [] }),
-      toolResult('toolu_steps', '{"steps": []}'),
-      toolUse('toolu_step', 'mcp__pilot__set_progress_step', { code: 'a', state: 'done' }),
-    ]);
-    await expect(item.line).toHaveText('Moving a step');
-    // A tool it has no words for is used by its name.
-    await controller.play(environment, 'claude-1', [toolResult('toolu_step', 'No such step.'), toolUse('toolu_skill', 'Skill', { skill: 'survey' })]);
-    await expect(item.line).toHaveText('Using Skill');
-    // The line is as high without code in its words as with, its icon on the middle of their capitals in both.
-    await expect(item.cue.locator('.mono')).toHaveCount(0);
-    expect(await heightOf(item.cue)).toBe(withCode.height);
-    const plain = await iconOf(item.cue);
-    expect(Math.abs(plain.off)).toBeLessThanOrEqual(0.5);
-    expect(Math.abs(withCode.icon.off)).toBeLessThanOrEqual(0.5);
-    expect(withCode.icon.inLine).toBe(plain.inLine);
-    // An agent is started, its type unknown while its input streams in.
-    await controller.play(environment, 'claude-1', [toolResult('toolu_skill', 'Surveyed.'), toolStart('toolu_agent', 'Task')]);
-    await expect(item.line).toHaveText('Starting an agent');
-  });
-
   test('held by the pause reads “Paused” with no env chip before its take, and comes up once the project resumes', async ({
     people,
     projects,
@@ -281,121 +174,6 @@ test.describe('An open work item', () => {
     await expect(item.work.running).toHaveText('0m');
     await expect(item.work.cue).toHaveText('Creating the session');
     await expect(item.work.environment).toHaveText((await projects.environment(project, work)).name);
-  });
-
-  test('held while the controller is unreachable reads “Waiting for the controller”', async ({ people, projects, controller, timeline }) => {
-    const project = await setUp({ people, projects });
-    await controller.outage(true, 'ingress');
-    const work = await startIn(projects, project, 'held');
-    await timeline.open(project);
-
-    await expect(timeline.item(work).work.cue).toHaveText('Waiting for the controller');
-    await controller.outage(false);
-    await expect(timeline.item(work).work.running).toBeVisible();
-  });
-
-  test('held for a slot reads “Waiting for a slot · N running”, in its session log too, and comes up once a work item ends', async ({
-    people,
-    projects,
-    controller,
-    timeline,
-    sessionLog,
-    page,
-  }) => {
-    const project = await setUp({ people, projects });
-    // The worker's backends hold a project's fourth work item while three run.
-    const running: string[] = [];
-    for (const title of ['Surveying the badges', 'Surveying the icons', 'Surveying the fonts']) running.push(await startIn(projects, project, 'running', title));
-    const work = await startIn(projects, project, 'held');
-    await timeline.open(project);
-
-    const item = timeline.item(work).work;
-    await expect(item.line).toHaveAttribute('data-state', 'held');
-    await expect(item.cue).toHaveText('Waiting for a slot · 3 running');
-    await expect(item.environment).toHaveCount(0);
-    // Nothing moves while it waits, in its session log neither (W2).
-    await expect(item.live).toHaveCount(0);
-    await expectStill(item.line);
-    await item.sessionLog.click();
-    await expect(sessionLog.cue).toHaveText('Waiting for a slot · 3 running');
-    await expect(sessionLog.dots).toHaveCount(0);
-    await page.keyboard.press('Escape');
-    await expect(sessionLog.overlay).toHaveCount(0);
-
-    const { id: environment } = await projects.environment(project, running[0]!);
-    await controller.finish(environment, 'claude-1');
-    await expect(item.running).toBeVisible();
-    await expect(item.environment).toBeVisible();
-  });
-
-  test('stopped reads “Stopped · <time>”, and a stop made elsewhere names its cause, an environment in error among them', async ({
-    people,
-    projects,
-    controller,
-    timeline,
-  }) => {
-    const project = await setUp({ people, projects });
-    const mine = await startIn(projects, project);
-    const theirs = await startIn(projects, project, 'running', 'Renaming the badge');
-    const other = await projects.environment(project, theirs);
-    const erred = await startIn(projects, project, 'running', 'Renaming the icon');
-    const broken = await projects.environment(project, erred);
-    await timeline.open(project);
-    await expect(timeline.item(mine).work.running).toBeVisible();
-
-    const stopped = await projects.stop(mine);
-    await expect(timeline.item(mine).work.line).toHaveText(`Stopped · ${clock(stopped.stopped_at!)}`);
-    await expect(timeline.item(mine).work.line).toHaveAttribute('data-state', 'stopped');
-    await expect(timeline.item(mine).work.running).toHaveCount(0);
-    await expect(timeline.item(mine).root).toHaveAttribute('data-state', 'open');
-
-    await controller.setStatus(other.id, 'stopped');
-    await expect.poll(async () => (await projects.work(project, theirs)).stopped_cause).toBe('environment_stopped');
-    const { stopped_at } = await projects.work(project, theirs);
-    await expect(timeline.item(theirs).work.line).toHaveText(`Stopped · ${clock(stopped_at!)} · ${other.name} was stopped`);
-
-    await controller.setStatus(broken.id, 'error');
-    await expect.poll(async () => (await projects.work(project, erred)).stopped_cause).toBe('environment_error');
-    const halted = await projects.work(project, erred);
-    await expect(timeline.item(erred).work.line).toHaveText(`Stopped · ${clock(halted.stopped_at!)} · ${broken.name} is in error`);
-    await expect(timeline.item(erred).work.resume).toBeVisible();
-  });
-
-  test('reads its environment restarting under the turn, and moves on once it is back', async ({ people, projects, controller, timeline }) => {
-    const project = await setUp({ people, projects });
-    const work = await startIn(projects, project);
-    const environment = await projects.environment(project, work);
-    await timeline.open(project);
-
-    await controller.restart(environment.id);
-    await expect(timeline.item(work).work.cue).toHaveText(`${environment.name} is restarting`);
-    await controller.setStatus(environment.id, 'running');
-    await expect(timeline.item(work).work.cue).toHaveText('Thinking');
-  });
-
-  test('a failed start and a turn ended in error read “Failed” with the error, shown as a stopped one is', async ({
-    people,
-    projects,
-    controller,
-    timeline,
-  }) => {
-    const project = await setUp({ people, projects });
-    // The node at its cap refuses the create: the start fails with no environment.
-    await controller.capped();
-    const refused = await startIn(projects, project, 'failed');
-    await controller.capped(false);
-    const erred = await startIn(projects, project, 'running', 'Renaming the badge');
-    const other = await projects.environment(project, erred);
-    await timeline.open(project);
-
-    const { error } = await projects.work(project, refused);
-    await expect(timeline.item(refused).work.line).toHaveText(`Failed · ${error!}`);
-    await expect(timeline.item(refused).work.line).toHaveClass(/\bended\b/);
-    await expect(timeline.item(refused).work.environment).toHaveCount(0);
-
-    await controller.finish(other.id, 'claude-1', 'error', 'The model is overloaded.');
-    await expect(timeline.item(erred).work.line).toHaveText('Failed · The model is overloaded.');
-    await expect(timeline.item(erred).root).toHaveAttribute('data-state', 'open');
   });
 });
 

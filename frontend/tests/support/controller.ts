@@ -103,21 +103,6 @@ export function rawTurn(name: RawTurn): string[] {
   return text.split('\n').filter((line) => line !== '');
 }
 
-/**
- * An invented turn's lines by the model's turns in it, each ending on `claude`'s own `result` line:
- * a turn the worker holds open has several, as `turn_background`'s, the model's turn that left a
- * command in the background, its answer to the worker's nudge, and the turn the command's
- * notification starts.
- */
-export function modelTurns(name: RawTurn): string[][] {
-  const turns: string[][] = [[]];
-  for (const line of rawTurn(name)) {
-    turns.at(-1)!.push(line);
-    if ((JSON.parse(line) as { type: string }).type === 'result') turns.push([]);
-  }
-  return turns.filter((turn) => turn.length > 0);
-}
-
 /** The conditions the backend reads, and the week's usage, through a request context of the harness's own, signed in. */
 export class Conditions {
   private constructor(private readonly request: APIRequestContext) {}

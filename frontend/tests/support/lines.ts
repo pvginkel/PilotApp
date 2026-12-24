@@ -21,8 +21,3 @@ export async function iconOf(line: Locator): Promise<{ off: number; left: number
     return { off: middle - (capital.top + capital.bottom) / 2, left: icon.left, inLine: middle - element.getBoundingClientRect().top };
   });
 }
-
-/** A line's height, in pixels. */
-export async function heightOf(line: Locator): Promise<number> {
-  return (await line.boundingBox())!.height;
-}

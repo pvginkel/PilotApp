@@ -3,7 +3,8 @@
  * or over the first limit, or the five-hour share at or over its limit, the gate holds a work item's
  * start, its line saying which halt, in its session log too; each halt that holds shows on the gold
  * bar after the outage's, the week's first, its line giving the share, the reading's age and what
- * the halt does to running work by its window's setting (F135.6) — a badge in the top bar off a
+ * the halt does to running work by its window's setting (F135.6; the setting no backend of the suite
+ * boots with, src/lib/utils/status-labels.test.ts's) — a badge in the top bar off a
  * phone, the week's a button opening its line in a popover, the five-hour's and the outage's their
  * line their title; on a phone a line with the badge's words alone, opening its whole line in a flyout,
  * the week's with its overrule. A reading under the limit lifts it, and the held start goes
@@ -22,8 +23,6 @@ const CLOCK = String.raw`\d\d:\d\d`;
 const HOLDS = String.raw`none starts until a reading puts it under the limit; chats and Pilot’s own jobs go on\.`;
 const WEEK_DOES = String.raw`The running work items are asked to stop at their next step, and ${HOLDS}`;
 const FIVE_HOUR_DOES = String.raw`Pilot has stopped every running work item, and ${HOLDS}`;
-// The setting no backend of the suite boots with, given through tests/support/halt-settings.ts.
-const NO_NEW_WORK_DOES = String.raw`No work item starts until a reading puts it under the limit; chats and Pilot’s own jobs go on\.`;
 
 const WEEK_BADGE = new RegExp(`^Halted at the week’s limit since ${CLOCK}$`);
 const FIVE_HOUR_BADGE = new RegExp(`^Halted at the five-hour limit since ${CLOCK}$`);
@@ -121,31 +120,6 @@ test.describe('The usage halts', () => {
     await expect(shell.goldLine('five_hour_halt')).toHaveText('Halted at the five-hour limit');
     await shell.goldLine('five_hour_halt').click();
     await expect(shell.goldText(shell.goldFlyout)).toHaveText(fiveHourLine(80));
-  });
-
-  test('a halt whose setting is no new work says that no work item starts, and nothing of the running ones: the week’s in its popover, the five-hour’s in its title', async ({
-    people,
-    projects,
-    controller,
-    haltSettings,
-    timeline,
-    shell,
-  }) => {
-    const project = await setUp({ people, projects });
-    await haltSettings.set({ week_halt: 'no_new_work', five_hour_halt: 'no_new_work' });
-    await controller.usage({ seven_day: 0.92, five_hour: 0.8 });
-    await timeline.open(project);
-
-    await shell.goldBadge('week_halt').click();
-    await expect(shell.goldText(shell.goldPopover)).toHaveText(
-      new RegExp(`^Work items have been halted at the week’s usage limit since ${CLOCK}\\. 92% of the week’s quota is used\\. ${NO_NEW_WORK_DOES}$`),
-    );
-    await expect(shell.goldBadge('five_hour_halt')).toHaveAttribute(
-      'title',
-      new RegExp(
-        `^Work items have been halted at the five-hour usage limit since ${CLOCK}\\. 80% of the five-hour window’s quota is used\\. ${NO_NEW_WORK_DOES}$`,
-      ),
-    );
   });
 
   test('both show, the outage’s first, then the week’s, then the five-hour’s, and a held start says the week’s', async ({

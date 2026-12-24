@@ -1,8 +1,8 @@
 /**
  * The project list (F1): the person's projects, then Other projects, with its count and a
  * remembered chevron, then the rows at its foot, Finished with its count and Archived; a tab's name on one line, cut with an ellipsis, its status
- * icon before it and its marks after it, no ticket, and its status line, every step in progress in
- * it, at most two lines (its marks in tile.spec.ts); the tabs, the group's chevron, the foot rows'
+ * icon before it and its marks after it, no ticket, and its status line (its words,
+ * src/lib/utils/status-labels.test.ts), at most two lines (its marks in tile.spec.ts); the tabs, the group's chevron, the foot rows'
  * icons and a draft's text on Chat's list's grid, beside a chat row's columns (F175.7); each
  * project at its own address, the bare address opening the one the browser remembers; the archived
  * projects (D012), their view's find field in list-views.spec.ts with Finished's.
@@ -60,39 +60,6 @@ test.describe('The project list', () => {
     for (const name of [done, 'Bike repair log', 'Photo album']) await expect(projectList.tab(name)).toHaveCount(0);
     const [lastGroup, lastFoot] = await Promise.all([others.root.boundingBox(), projectList.foot.boundingBox()]);
     expect(lastFoot!.y).toBeGreaterThanOrEqual(lastGroup!.y + lastGroup!.height);
-  });
-
-  test('a tab shows the name and the status line, and names no ticket', async ({ people, projects, projectList }) => {
-    const me = await people.signIn();
-    const member = { members: [me.handle!] };
-    const notStarted = makeUnique('Not started');
-    const first = await projects.make({ name: notStarted, ticket: 'PL-7', tasks: [step('a', 'pending')], ...member });
-    const named = makeUnique('Draft');
-    await projects.make({ name: named, state: 'draft', ...member });
-    await projects.make({ state: 'draft', ...member });
-    const between = makeUnique('Between');
-    await projects.make({ name: between, tasks: [step('a', 'done'), step('b', 'pending'), step('c', 'pending')], ...member });
-    const one = makeUnique('One');
-    await projects.make({ name: one, tasks: [step('a', 'done'), step('b', 'in_progress'), step('c', 'pending')], ...member });
-    const two = makeUnique('Two');
-    await projects.make({ name: two, tasks: [step('a', 'in_progress'), step('b', 'pending'), step('c', 'in_progress')], ...member });
-    const all = makeUnique('All');
-    await projects.make({ name: all, tasks: [step('a', 'done'), step('b', 'done')], ...member });
-    await projectList.open(first);
-
-    const status = (name: string) => projectList.tab(name).getByTestId('projects.tab.status');
-    await expect(projectList.tab(notStarted)).toBeVisible();
-    await expect(projectList.tab(notStarted).getByTestId('projects.tab.ticket')).toHaveCount(0);
-    await expect(projectList.tab(notStarted)).not.toContainText('PL-7');
-    await expect(status(notStarted)).toHaveText('Not started');
-    await expect(status(named)).toHaveText('Draft');
-    // A draft without a title yet.
-    await expect(status('New project')).toHaveText('Draft');
-    await expect(status(between)).toHaveText('1 of 3 done');
-    await expect(status(one)).toHaveText('Step b');
-    // Every step in progress, in the plan's order.
-    await expect(status(two)).toHaveText('Step a · Step c');
-    await expect(status(all)).toHaveText('All steps done');
   });
 
   test('a tab’s status line is at most two lines, ellipsized, the badge not in it', async ({ people, projects, projectList }) => {
@@ -269,38 +236,6 @@ test.describe('The project list', () => {
     await expect(projectList.tab(b)).toHaveAttribute('aria-current', 'page');
     await expect(projectList.tab(b)).toHaveAttribute('href', projectAddress(bId));
     await expect(projectList.tab(a)).not.toHaveAttribute('aria-current', 'page');
-  });
-});
-
-test.describe('A finished project’s tab', () => {
-  test.use({ timezoneId: 'Pacific/Kiritimati' });
-
-  test('reads “Finished <date>” in the browser’s time zone, the full stamp its tooltip', async ({
-    page,
-    people,
-    projects,
-    projectList,
-  }) => {
-    const me = await people.signIn();
-    const name = makeUnique('Finished');
-    const id = await projects.make({ name, state: 'finished', members: [me.handle!] });
-    const finishedAt = (await projects.list()).find((p) => p.id === id)!.finished_at!;
-    await projectList.open(id);
-
-    // UTC+14, so the stamp's hour differs from UTC's whenever it runs.
-    const [day, stamp] = await page.evaluate((at) => {
-      const timeZone = 'Pacific/Kiritimati';
-      return [
-        new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone }).format(new Date(at)),
-        new Intl.DateTimeFormat('en-GB', { dateStyle: 'full', timeStyle: 'long', timeZone }).format(new Date(at)),
-      ];
-    }, finishedAt);
-    await projectList.row('finished').root.click();
-    const time = projectList.tab(name).locator('time');
-    await expect(projectList.tab(name).getByTestId('projects.tab.status')).toHaveText(`Finished ${day}`);
-    await expect(time).toHaveAttribute('title', stamp);
-    await expect(time).toHaveAttribute('title', /GMT\+14/);
-    await expect(time).toHaveAttribute('datetime', finishedAt);
   });
 });
 

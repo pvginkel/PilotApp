@@ -312,6 +312,8 @@ test.describe('A work item’s session log', () => {
 
     await sessionLog.open(project, work);
     await expect(sessionLog.cue).toHaveText('Paused');
+    // Nothing moves while it waits (W2).
+    await expect(sessionLog.dots).toHaveCount(0);
     await expect(sessionLog.tail).toHaveCount(0);
     await expect(sessionLog.title).toHaveAttribute('title', `Session ${work}`);
     await expect(sessionLog.environment).toHaveCount(0);
