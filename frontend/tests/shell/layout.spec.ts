@@ -12,9 +12,9 @@
  * no top bar and no drawer: a project's head is the page's top, the arrow to the home its first
  * part, and a screen with no head has the arrow alone where a head's stands; the home's head is
  * the top bar's block of colour, a project head's height, its avatar opening the profile menu
- * (F98.6). The browser's own bar takes the bottom tabs' tint on a phone, one colour with a
- * project's head and its tabs, by the theme-colors the page is served with, and the top bar's off
- * it. The project list's head is at base size and its icons 16px at every width. On a phone, the
+ * (F98.6). The browser's own bar takes the bottom tabs' tint on a phone, by the theme-colors the page
+ * is served with, and the top bar's off it; that a head and the tabs are that tint is
+ * tab-line.browser.test.tsx's. The project list's head is at base size and its icons 16px at every width. On a phone, the
  * keyboard shrinks the app rather than panning it.
  */
 
@@ -336,32 +336,6 @@ test.describe('The frame on a phone', () => {
     await shell.profileItem.click();
     await expect(page).toHaveURL('/profile');
     await expect(shell.home).toHaveCount(0);
-  });
-
-  test('paints the browser’s own bar in the bottom tabs’ tint, in either scheme, one colour with a project’s head and its tabs, and in the top bar’s again off a phone', async ({
-    page,
-    people,
-    projects,
-    projectHead,
-    phoneTabs,
-    shell,
-  }) => {
-    const me = await people.signIn();
-    const project = await projects.make({ name: makeUnique('Bar'), members: [me.handle!] });
-    await projectHead.open(project);
-
-    for (const scheme of ['light', 'dark'] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
-      await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
-      const tint = await colourOf(page, 'hsl(var(--side))');
-      await expect.poll(() => shell.browserBarColour()).toBe(tint);
-      await expect(projectHead.root).toHaveCSS('background-color', tint);
-      await expect(phoneTabs.root).toHaveCSS('background-color', tint);
-    }
-
-    await page.setViewportSize({ width: 1280, height: 720 });
-    await expect(shell.topBar).toBeVisible();
-    await expect.poll(() => shell.browserBarColour()).toBe(TOP_BAR_COLOUR);
   });
 
   test('the page as served names the bar’s colours, before any script runs: the tabs’ tint of each scheme on a phone, the top bar’s off it', async ({

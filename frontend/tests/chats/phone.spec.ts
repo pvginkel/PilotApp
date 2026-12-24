@@ -1,8 +1,8 @@
 /**
  * Chat on a phone (F175.4 to F175.6, F178.1, F178.2, F178.5), against chats made through Chat's own
  * routes, their replies played on the fake: the home's tab line at the foot of the home and of
- * Chat's list, Projects and Chat each its icon over its name, Chat's dot on its icon's corner in the
- * primary, out of view wherever a view lies over them; Chat's list a page of the home, its head in
+ * Chat's list, Projects and Chat each its icon over its name, Chat's dot (its place and its colour
+ * are tab-line.browser.test.tsx's), out of view wherever a view lies over them; Chat's list a page of the home, its head in
  * the home's form standing while the rows scroll, the find field scrolling with them, the rows across
  * the page on its background, at most two avatars a row, keeping its scroll while a view lies over
  * it (F175.3); Chat's history over the home's, Chat's tab a new entry, Projects' tab Back to the home
@@ -115,23 +115,6 @@ test.describe("The home's tab line", () => {
     await expect(shell.home).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(OUTSIDE);
-  });
-
-  test("Chat's dot stands on its icon's corner in the primary while a chat holds a reply unseen", async ({ people, controller, chats, shell, standaloneChats }) => {
-    await people.signIn();
-    const { chat, session } = await standaloneChats.pilot(makeUnique('Is the stove packed?'));
-    await reply(controller, chats.store, session, 'It is.');
-    await expect.poll(async () => (await standaloneChats.get(chat.id)).unread).toBe(true);
-
-    await shell.open('/');
-    await expect(shell.homeChatDot).toBeVisible();
-    await expect(shell.homeChatTab).toHaveAccessibleName('Chat, a reply unread');
-    const primary = await shell.homeHead.evaluate((head) => getComputedStyle(head).backgroundColor);
-    await expect(shell.homeChatDot).toHaveCSS('background-color', primary);
-    const [dot, pill] = [await box(shell.homeChatDot), await box(shell.homeChatTab.locator('.pill'))];
-    expect(dot.y).toBeLessThan(pill.y + pill.height / 2);
-    expect(dot.x).toBeGreaterThan(pill.x + pill.width / 2);
-    await expect(shell.homeProjectsTab.getByTestId('home.tabs.projects.unread')).toHaveCount(0);
   });
 });
 
