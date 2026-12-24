@@ -17,11 +17,28 @@ Steps 1 to 5 and 8 only read, through the read-only kubeconfig (`cexec iac kubec
 read Secrets, exec, port-forward or proxy; step 6 signs in, and step 7 may write.
 
 Once the slice is delivered and [the roll check](slice-delivery.md#the-roll-check) has ended, the
-old pod is gone and the new one ready, so the label names one pod, the one the push produced:
+old pod is gone and the new one ready, so the label names one running pod, the one the push produced.
+A pod that an eviction ended stays listed beside it, and the selector leaves it out:
 
 ```bash
-POD=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot -o name | cut -d/ -f2)
+POD=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot --field-selector=status.phase=Running -o name | cut -d/ -f2)
 ```
+
+### After a rollout that failed
+
+Steps 1 to 3 come first, and say what the stage runs and why: the Application's sync and health, the
+pod with its images, its events and `migrate`'s log, and the backend's readiness, beside the
+diagnosis the follow left in its folder. No result they expect is taken for granted then.
+
+- **The pod does not run the slice's images, or is not ready**: steps 4 to 7 show nothing of the
+  slice, and are not run. A criterion that only the stage shows is `fail` where the slice broke the
+  rollout, whose finding becomes the phase, and `owed` where a repo not pushed yet is what mends it.
+  Where the cause lies elsewhere, the stage says nothing of the criterion: the cause goes as a note
+  on the event the driver entered in the close-out report, and the session answers `blocked`.
+- **The pod runs the slice's images and is ready**, as after a sync that failed on another resource
+  or ended late: every step is made, and what failed is a finding beside them.
+
+### The steps
 
 1. **The Applications.** `pilot-dev`'s revision is the head of PilotDeploy's `origin/main`, which
    carries the pins of build `<n>` (step 2), `Synced` and `Healthy`; the namespace is the chart's,

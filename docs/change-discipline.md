@@ -140,9 +140,9 @@ review does it again:
 - **A slice that reaches a repo with no entry in the table is delivered by hand**: `- by hand —
   <why>`, beside the order. The table is `.aiworkflowrc`'s `[delivery]`, with PilotApp's commands
   and an entry for PilotDeploy, PilotProjects and AIWorkflow. Every other repo has none,
-  Architecture, which is public, and ArgoCDDeploy among them: no command of this project follows
-  what a push there starts. A push to those two needs the operator's ruling in the plan too, since
-  they are the estate's.
+  Architecture and ArgoCDDeploy among them: the driver scans a push there, but no command of this
+  project follows what it starts. A push to those two needs the operator's ruling in the plan too,
+  since they are the estate's.
 - **A stage's first deploy is delivered by hand**, in its own order
   ([`slice-delivery.md`](slice-delivery.md#a-stages-first-deploy)).
 - **A registry entry goes out only once what it names exists**, a producer's green build or a
@@ -183,5 +183,6 @@ the patterns of credentials and cannot know an excerpt
 
 **A breach makes the review `critical`**, never `issues` and never an advisory finding. A later
 commit takes the text out of the tree and leaves it in the history the push publishes, so no fix
-phase settles it: the commits that carry it have to change before anything is pushed, which is the
-operator's to decide. The finding names the file and the commit, and quotes no secret.
+phase settles it: the commits that carry it have to change before anything is pushed. That is the
+operator's to decide, and the run's stop offers it, `Take it out`. The finding names the file and the
+commit, and quotes no secret.

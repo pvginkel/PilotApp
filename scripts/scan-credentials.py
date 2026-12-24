@@ -41,10 +41,11 @@ value has another.
 
 Only a person clears a hit that is no secret, by answering the document the
 driver stopped with: a decision's section that quotes the HIT line, whose `by`
-is not Pilot's `agent`, and whose `note` or `answer` begins with `accept`. Alone,
-or as `accept it`, `accept them` or `accept all`, that takes in every hit its
-section quotes; followed by ids, those alone. A reason may follow, behind a comma
-or a full stop. An answer that leaves in doubt what it accepts accepts nothing, and
+is not Pilot's `agent`, and whose `answer` begins with `accept`, as the driver's
+option `Accept it` does, or whose `note` does. Alone, or as `accept it`, `accept
+them` or `accept all`, that takes in every hit its section quotes; followed by ids,
+those alone. A reason may follow, behind a comma or a full stop. Where both speak of
+accepting, the note says what. An answer that leaves in doubt what it accepts accepts nothing, and
 is named. The documents are those in the slice's `asks/`, which the scan finds from
 DEV_DELIVERY_DIR, or what --answers names. Each hit cleared so is printed as
 ACCEPTED, with the document and the answer.
@@ -566,13 +567,16 @@ def _accepted(words: str, quoted: set[str]) -> set[str]:
 
 
 def _answers(documents: list[Path]) -> Iterator[Answer]:
-    """What persons answered about hits, a note read after the answer it goes with
-    where that is an acceptance itself."""
+    """What persons answered about hits: by the note, or by an answer that is an
+    acceptance itself, with a note that does not say of what as its reason."""
     for document in documents:
         name = f"{document.parent.name}/{document.name}"
         for section, keys in _blocks(document.read_text("utf-8", "replace")):
             answer, note = keys.get("answer", ""), keys.get("note", "")
-            words = f"{answer}\n{note}".strip() if "accept" in answer.lower() else note
+            if "accept" in answer.lower() and "accept" not in note.lower():
+                words = f"{answer}\n{note}".strip()
+            else:
+                words = note
             by = keys.get("by", "agent")
             quoted = set(QUOTED.findall(section))
             if answer and by != "agent" and quoted and "accept" in words.lower():
@@ -595,8 +599,8 @@ ADVICE = """\
 Each HIT looks like a password, a token or a key that this push would publish, or \
 changes this check itself. A real one has to come out of the commit that has it, and \
 has to be revoked if it ever was anywhere else.
-For one that is no secret, answer `Clear it` with the note `accept`, or `accept <id>` \
-for some of them: the id is what stands in brackets.
+If none of them is a secret, answer `Accept it`. If only some are none, answer `Clear \
+it` with the note `accept <id>` for those: the id is what stands in brackets.
 Only you can clear one."""
 
 

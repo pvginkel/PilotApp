@@ -53,12 +53,19 @@ reads the controller unreachable, and what the check would prove is *not verifie
 
 ## 0. Preconditions
 
-The dispatch carries what the driver recorded of the delivery: per repo the commit it pushed and how
+The dispatch carries what the driver recorded of the delivery: per repo each commit it pushed and how
 its build and its rollout ended, the exit and the output of the command that pushed, which are [the
 roll check's](slice-delivery.md#the-roll-check), and those of the project's checks before the push.
-Read it first. **A rollout that failed, and a read that failed under the roll check, are findings
-already**: look into them before anything below, much of which a stage that did not roll cannot
-show.
+Read it first. The stage runs what all of a repo's pushes brought, so a log that says that nothing
+rolled, or that no deployed check is owed, speaks of its own push alone.
+
+**A rollout that failed, and a read that failed under the roll check, are findings already**, and are
+looked into before anything below: the read by the times in the check's files, the rollout by [what
+the stage runs](slice-test-deployed.md#after-a-rollout-that-failed). The dispatch says what each
+cause makes of it.
+
+A repo the dispatch lists as not pushed yet goes out behind this session, with a round of its own
+after it. A criterion that needs it is ruled then (step 5), and nothing here waits for it.
 
 Confirm that each code repo's tree is clean (`git status --short`). The spec repo
 (`../PilotAppSpecs`) is not checked: the driver keeps the slice's run files (`log.txt`,
@@ -521,6 +528,10 @@ step 5.
 Mark each acceptance criterion with the evidence that settled it: the command run and what it
 returned, or the call made and what it answered. A criterion nothing in steps 1–4 exercised has not
 passed by inspection. It is either an untested criterion (a finding) or a check this doc is missing.
+
+Two kinds are `owed` in place of `pass` or `fail`: one marked `owed_after`, once what the run can
+prove of it is proven, the rationale saying what that was; and one that needs a repo not pushed yet,
+the rationale naming that push. The round after that push rules the second kind for good.
 
 ## Findings
 

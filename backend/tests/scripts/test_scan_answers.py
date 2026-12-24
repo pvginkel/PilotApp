@@ -99,11 +99,25 @@ class TestAnAnswer:
     ) -> None:
         assert stopped.answered(CLEAR, BY, *lines) == set()
 
-    @pytest.mark.parametrize("answer", ["Accept them", "Accept all: none is a secret"])
+    @pytest.mark.parametrize("answer", ["Accept it", "Accept all: none is a secret"])
     def test_accepts_by_an_option_that_says_so(
         self, stopped: Stopped, answer: str
     ) -> None:
         assert stopped.answered(f"answer: '{answer}'", BY) == set()
+
+    def test_accepts_every_hit_by_that_option_with_a_reason(
+        self, stopped: Stopped
+    ) -> None:
+        left = stopped.answered("answer: Accept it", BY, "note: The tests' own.")
+
+        assert left == set()
+
+    def test_accepts_by_that_option_those_its_note_gives(
+        self, stopped: Stopped
+    ) -> None:
+        left = stopped.answered("answer: Accept it", BY, f"note: accept {stopped.one}")
+
+        assert left == {stopped.two}
 
     @pytest.mark.parametrize(
         ("note", "open_"),
@@ -153,6 +167,7 @@ class TestAnAnswer:
             ("Clear it", "accept 0123456789ab"),
             ("Clear it", "accept\n  all but the second"),
             ("Accept them", "but the second"),
+            ("Accept it", "accept all but the second"),
             ("Accept the first", ""),
         ],
     )
@@ -165,7 +180,7 @@ class TestAnAnswer:
 
         assert left == {stopped.one, stopped.two}
         said = " ".join(
-            f"{note if answer == 'Clear it' else f'{answer} {note}'}".split()
+            (note if "accept" in note.lower() else f"{answer} {note}").split()
         )
         assert (
             "scan-credentials: not understood, so it accepts nothing:"
@@ -240,8 +255,10 @@ TABLE = tomllib.loads((ROOT / ".aiworkflowrc").read_text())["delivery"]
 SCANS = {
     "PilotApp": TABLE["before"][0],
     **{Path(repo["path"]).name: repo["before"][0] for repo in TABLE["repos"]},
+    "Architecture": TABLE["others"][0],
 }
-"""The command that the driver scans each repository with."""
+"""The command that the driver scans each repository with, the last for one with no
+entry of its own."""
 
 
 class TestAsTheDriverRunsIt:

@@ -56,6 +56,12 @@ before = [
 ]
 push = "scripts/push-delivery.py"
 follow = "scripts/follow-delivery.py"
+# Every other repository a slice reaches, public or not: the scan. An entry needs
+# the repository's clone, and no environment of the project declares the estate's
+# (Architecture, which is public, and ArgoCDDeploy).
+others = [
+    'S=$(git -C "$DEV_PROJECT_ROOT" show origin/main:scripts/scan-credentials.py) && timeout 900 python3 -I -c "$S"',
+]
 
 [[delivery.repos]]
 path = "../PilotDeploy"
@@ -67,9 +73,6 @@ push = '"$DEV_PROJECT_ROOT/scripts/push-delivery.py"'
 follow = '"$DEV_PROJECT_ROOT/scripts/follow-delivery.py"'
 
 # Public, and a push of either starts nothing, which `true` says for the follow.
-# Architecture is public too and has no entry, since one needs the repository's
-# clone and no environment of the project declares it: a slice that reaches it is
-# delivered by hand.
 [[delivery.repos]]
 path = "../PilotProjects"
 before = [

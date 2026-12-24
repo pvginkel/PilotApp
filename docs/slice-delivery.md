@@ -11,7 +11,7 @@ the driver delivers, and each script's own text says what it does and what its e
 
 | Command | PilotApp | PilotDeploy | PilotProjects, AIWorkflow |
 |---------|----------|-------------|---------------------------|
-| `scripts/scan-credentials.py`, [before the push](#before-the-push) | yes | yes | yes |
+| `scripts/scan-credentials.py`, [before the push](#before-the-push) | yes | yes | yes, and every other repo |
 | `scripts/production-record.py`, [before the push](#before-the-push) | yes | yes | no |
 | `scripts/push-delivery.py`, [the push](#the-roll-check) | yes | yes | no, a plain `git push` |
 | `scripts/follow-delivery.py`, [after it](#following-a-build) | yes | yes | no, `true`: a push starts nothing |
@@ -44,9 +44,9 @@ have committed in the next repo.
    `delivery_gate_r<N>.log` in the slice folder.
 2. **This project's checks**, each over the range about to be pushed. One that fails holds the push,
    and the run stops and asks the operator, since the driver takes no commit out of merged history.
-   - **The scan for credentials**, `scripts/scan-credentials.py`, in PilotApp, PilotDeploy,
-     PilotProjects and AIWorkflow, which are the public repos of the environment and the one private
-     one a delivery reaches. It reads all that the push adds, as `git log -p` shows it, the commit
+   - **The scan for credentials**, `scripts/scan-credentials.py`, in every repo the slice reaches:
+     those of the table, and by its key `others` any that has no entry there, as Architecture, which
+     is public. It reads all that the push adds, as `git log -p` shows it, the commit
      messages and the paths included, and a line that a later commit of the range takes out again.
      It looks for the patterns of tokens and keys, for a generated value written as a literal, and
      for the values of this environment's own secrets, the two credentials of the test account among
@@ -79,13 +79,14 @@ The stop is a document with the scan's output, a line a hit with its place, its 
 
 1. **The operator says what each hit is.** They look at the line in the commit named, or have
    somebody look, and answer the document:
-   - **It is a secret, or an excerpt that must not go out:** `Clear it`, and in the note who takes it
-     out. The commit that has it has to change, since a later one does not take it back out of the
-     history, so somebody rewrites the slice's unpushed commits. A secret that was anywhere else
-     meanwhile is revoked too.
-   - **It is none**, a test's invented key say: `Clear it`, with the note `accept`. That covers every
-     hit the document lists. `accept <id>`, with one id or several, covers those alone. A reason may
-     follow, behind a comma or a full stop.
+   - **None is a secret**, a test's invented key say: `Accept it`. That covers every hit the
+     document lists.
+   - **It is a secret:** `Clear it`, and in the note who takes it out. The commit that has it has to
+     change, since a later one does not take it back out of the history, so somebody rewrites the
+     slice's unpushed commits. A secret that was anywhere else meanwhile is revoked too.
+   - **Some are none and others are secrets:** `Clear it`, with a note that begins `accept <id>`,
+     with one id or several, for those that are none. What to do with the others goes behind a full
+     stop, with no id in it.
 2. **The run-slice session resumes the run.** It enters nothing anywhere: Pilot writes the answer
    into the document in the slice's `asks/`, and the scan reads it there. It rewrites history only
    where the operator's words hand it to that session.
@@ -117,11 +118,12 @@ plan's `## Push holds` is not pushed. The reasons behind the order:
 - **The image first, where the chart needs the new image**: the order is `- root`, then
   `- ../PilotDeploy`. The driver follows PilotApp's build to its end and takes in the pin commit it
   made before it pushes the chart.
-- **A slice that reaches a repo with no entry in the table is delivered by hand**, since the driver
-  would push it with no scan and follow nothing. ArgoCDDeploy and Architecture, which is public, are
-  such: no environment of the project declares them, and preflight fails every run on an entry whose
-  clone is not there. They are the estate's, and a push there needs the operator's ruling in the
-  plan too.
+- **A slice that reaches a repo with no entry in the table is delivered by hand**, since no command
+  here follows what a push there starts, and the driver would go on to the next repo at once.
+  ArgoCDDeploy and Architecture are such: no environment of the project declares them, and preflight
+  fails every run on an entry whose clone is not there. The driver still runs the scan over them,
+  before that session starts. They are the estate's, and a push there needs the operator's ruling in
+  the plan too.
 - **A registry entry only once what it names exists.** A producer's entry in Architecture's
   `pipeline-producers.yaml` waits until its `AaC/<Repo>` job has a green build: a registered
   producer with no artifact fails `AaC/Architecture`'s collector. A stage of Pilot's in
@@ -221,10 +223,12 @@ Where the first of a repo's jobs is green, the second's red or silence is the co
 
 ### A red build
 
-**A red build that somebody built again is over**, by Rebuild or by Build Now, or by a later push
-that carries the commit: started again on the same commit, the command goes by [the build that
-counts now](#following-a-build), and waits for it where it still runs. That is how a run that
-stopped on a red build goes on.
+**A red build that was built again is over**, by a later push that carries the commit, by Rebuild or
+by Build Now: started again on the same commit, the command goes by [the build that counts
+now](#following-a-build), and waits for it where it still runs. A run that stopped on a red build and
+is told to build it again has the driver push an empty commit on top, so that the roll is under the
+devlock and the roll check as any other. That build does all the red one left undone, since
+`scripts/skip-build.py` judges everything since the last green one.
 
 **The failing tests are listed by name**, in the file `DEV_FAILED_TESTS` names, as
 [`suites.md`](suites.md#a-tests-name) has them: the command reads them from the reports the
@@ -384,10 +388,9 @@ own commands, each run from the root of the repo it is about:
    is not pushed; the red is a finding.
 3. **Scan and read what the driver has not.** A rebase that resolved a conflict or renumbered a
    revision, and any commit of the session's own, came after the driver's scan and after the slice
-   review, and a repo with no entry in the table was never scanned. Run the scan again in each repo
-   to be pushed, from its root, over `origin/main..main`, by the copy PilotApp's `origin/main` has as
-   the driver does, and read those commits in `git log -p origin/main..main` for what a public
-   repository never carries and no pattern finds
+   review. Run the scan again in each repo to be pushed, from its root, over `origin/main..main`, by
+   the copy PilotApp's `origin/main` has as the driver does, and read those commits in `git log -p
+   origin/main..main` for what a public repository never carries and no pattern finds
    ([`change-discipline.md`](change-discipline.md#public-code-private-specs)):
 
    ```bash
