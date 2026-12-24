@@ -13,7 +13,7 @@ import { activityOf } from '@/lib/chat/activity';
 import type { ClaudeLine } from '@/lib/chat/claude-lines';
 import type { ChatRecord, Effect } from '@/lib/chat/records';
 import { buildChatView, isRunning, type Step, type ToolCallView, type TurnView } from '@/lib/chat/view';
-import { answered, atRecord, called, ended, recordsOf, said, sent, server, turnOf } from '@/testing/chat-lines';
+import { answered, atRecord, called, ended, recordsOf, said, sent, server, turnOf, type Entry } from '@/testing/chat-lines';
 
 const FIXTURES = join(import.meta.dirname, '../../../../backend/tests/fixtures/raw');
 
@@ -124,7 +124,7 @@ describe('The server’s word', () => {
       if (step.kind === 'tool') return step.call.effects.length > 0 ? `${step.call.id}: ${step.call.effects.map(words).join(', ')}` : step.call.name;
       return step.kind === 'thinking' ? '' : step.text;
     };
-    const stepsOf = (...entries: Parameters<typeof recordsOf>) => turnsOf(recordsOf(...entries))[0]!.steps.map(shown);
+    const stepsOf = (...entries: Entry[]) => turnsOf(recordsOf(...entries))[0]!.steps.map(shown);
 
     // The call's line, then its effect.
     const register = [said('The survey is written.'), called('register', 'mcp__pilot__register_document', { path: '/work/Example/survey.md' })];

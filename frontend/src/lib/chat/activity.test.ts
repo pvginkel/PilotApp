@@ -3,9 +3,9 @@
 import { expect, test } from 'vitest';
 import { activityOf } from '@/lib/chat/activity';
 import { buildChatView, type TurnView } from '@/lib/chat/view';
-import { atRecord, recordsOf, said, server } from '@/testing/chat-lines';
+import { atRecord, recordsOf, said, server, type Entry } from '@/testing/chat-lines';
 
-const turnsOf = (...entries: Parameters<typeof recordsOf>): TurnView[] =>
+const turnsOf = (...entries: Entry[]): TurnView[] =>
   buildChatView('chat-1', recordsOf(...entries)).flatMap((item) => (item.kind === 'turn' ? [item.turn] : []));
 const cueOf = (turn: TurnView | undefined) => activityOf(turn!, null, 'Waiting for Pilot');
 

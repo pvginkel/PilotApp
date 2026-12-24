@@ -51,11 +51,16 @@ export const ended = (over: { result?: string; isError?: boolean; interrupted?: 
 /** When a session's record `seq` was written, each a second after the one before it. */
 export const atRecord = (seq: number) => new Date(Date.parse(STARTED) + (seq - 1) * 1_000).toISOString();
 
+/** What a test builds a session of: `claude`'s lines, and records where they are not its own or fall in a later turn. */
+export type Entry = ClaudeLine | Unplaced<ChatRecord>;
+
+const isRecord = (entry: Entry): entry is Unplaced<ChatRecord> => 'kind' in entry;
+
 /** A session's records in their order, a line of `claude`'s in the first turn unless a record of its own names another. */
-export function recordsOf(...entries: readonly (ClaudeLine | Unplaced<ChatRecord>)[]): ChatRecord[] {
+export function recordsOf(...entries: Entry[]): ChatRecord[] {
   return entries.map((entry, index): ChatRecord => {
     const place = { seq: index + 1, at: atRecord(index + 1) };
-    return 'kind' in entry ? { ...entry, ...place } : { kind: 'claude', turn: 1, raw_offset: index, payload: entry, ...place };
+    return isRecord(entry) ? { ...entry, ...place } : { kind: 'claude', turn: 1, raw_offset: index, payload: entry, ...place };
   });
 }
 
