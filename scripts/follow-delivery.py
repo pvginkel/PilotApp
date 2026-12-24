@@ -16,7 +16,8 @@ holds of the push.
   CD; then AaC/PilotApp, the architecture model's job.
 - PilotDeploy: each commit of the range into Argo CD, the newest first, since
   the tracker goes by a commit's own diff and a commit of docs may stand on one
-  of the chart's; then AaC/PilotDeployDev, the model's job.
+  of the chart's; then AaC/PilotDeployDev, the model's job. An empty commit has
+  Argo CD run again what it stands on, so it is that which is followed.
 
 Of a job it asks Jenkins for every build there is, and goes by those that carry
 the commit: checked out at it, or at one that stands on it, whoever started
@@ -58,7 +59,8 @@ Exit status:
        line names, it was not over within 2 h 45 min, or something this did not
        foresee. A build that ended before its checkout has no commit in
        Jenkins, so it can be any push's: each that may be this one's is named,
-       and its console kept in DEV_DELIVERY_DIR
+       and its console kept in DEV_DELIVERY_DIR. Where no build says how the
+       push ended, the last line has the empty commit that gets it another
 """
 
 from __future__ import annotations
@@ -122,10 +124,20 @@ GIT_WAIT = 120
 JENKINS_WAIT = 60
 """How many seconds one question to git has, and one read of Jenkins."""
 
+SYNC_PAUSE = 60
+"""How many seconds lie between two looks at a sync that failed and is to be run
+again."""
+
 PATIENCE = 120
 PAUSE = 10
 """For how many seconds a read that Jenkins does not answer is made again, which is
 how long the tracker makes its own again, and those between two tries."""
+
+BUILD_AGAIN = "Build it again: the last push's build was lost"
+"""The message of the empty commit that has a lost build made again."""
+
+ON_DEV = ("chart", "config/dev", "terraform")
+"""What of PilotDeploy the stage is made from."""
 
 SUPERSEDED = re.compile(r"Superseded by #(\d+)")
 """The cause Jenkins gives a build that a newer one ended."""
@@ -410,7 +422,13 @@ def _outcome(job: str, push: Push, seconds: int) -> Verdict:
     if red:
         return _red(job, push, own[0] if own else red[-1], red[0])
     _name_the_lost(job, push)
-    return Verdict(UNTOLD, f"no build of {job} says how {push.commit[:12]} ended")
+    return Verdict(
+        UNTOLD,
+        f"no build of {job} says how {push.commit[:12]} ended. A lost build is made"
+        " again by an empty commit, which has to be there before the run is resumed:"
+        f' git -C {push.repo} commit --allow-empty -m "{BUILD_AGAIN}"'
+        " (PilotApp's docs/slice-delivery.md, A build made again)",
+    )
 
 
 def _green(job: str, build: Build) -> Verdict:
@@ -572,12 +590,35 @@ def _app(push: Push) -> Verdict:
     return main if main.end != GREEN else _and_the_model(main, model)
 
 
-def _deploy(push: Push) -> Verdict:
-    for commit in push.commits:
+def _stands_on(repo: Path, commit: str) -> str:
+    """The commit itself, or the newest one of the stage's that an empty one is on."""
+    if _ask_git(repo, "diff", "--quiet", f"{commit}^", commit).returncode != 0:
+        return commit
+    return _git(repo, "rev-list", "-1", commit, "--", *ON_DEV) or commit
+
+
+def _synced(commit: str, run_again: bool) -> int:
+    """What became of a commit on the stage. The sync of one that is run again has
+    failed, and it goes on saying so until Argo CD has come to the new one."""
+    until = time.monotonic() + ROLL_WAIT
+    while True:
         deploy = ("--deploy", "PilotDeploy", "main", commit)
         end, _ = _track(*deploy, seconds=ROLL_WAIT)
+        if end != NO_ROLL or not run_again or time.monotonic() >= until:
+            return end
+        time.sleep(SYNC_PAUSE)
+
+
+def _deploy(push: Push) -> Verdict:
+    followed = set()
+    for commit in push.commits:
+        changed = _stands_on(push.repo, commit)
+        if changed in followed:
+            continue
+        followed.add(changed)
+        end = _synced(changed, run_again=changed != commit)
         if end != GREEN:
-            return Verdict(end, f"PilotDeploy's {commit[:12]}")
+            return Verdict(end, f"PilotDeploy's {changed[:12]}")
     stage = Verdict(GREEN, "pilot-dev has every commit that changes what it runs")
     return _and_the_model(stage, _outcome(DEPLOY_MODEL, push, ROLL_WAIT))
 

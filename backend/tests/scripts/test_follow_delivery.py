@@ -4,6 +4,7 @@ within the driver's time whatever hangs."""
 
 import re
 import shutil
+import subprocess
 from collections.abc import Generator
 from pathlib import Path
 from typing import Any
@@ -27,7 +28,7 @@ from tests.scripts.followed import (
     report,
     resets,
 )
-from tests.scripts.support import ROOT, Repo, ends, load, says
+from tests.scripts.support import GIT_ALONE, ROOT, Repo, ends, git, load, says
 
 
 @pytest.fixture
@@ -322,6 +323,50 @@ class TestABuildThatRuns:
         assert followed.follow() == 3
 
         assert _numbers(followed) == ["--hash"]
+
+
+class TestALostBuild:
+    @pytest.mark.parametrize(
+        ("main", "model"),
+        [
+            pytest.param([], [("own", 51)], id="that never came"),
+            pytest.param([("lost", 342)], [("own", 51)], id="before its checkout"),
+            pytest.param(
+                [("superseded", 342), ("lost", 343)],
+                [("own", 51)],
+                id="that superseded the commit's own",
+            ),
+            pytest.param([("own", 342)], [("lost", 51)], id="of the model's alone"),
+        ],
+    )
+    def test_is_made_again_by_what_the_last_line_says(
+        self,
+        followed: Followed,
+        main: list[tuple[str, int]],
+        model: list[tuple[str, int]],
+    ) -> None:
+        kinds: dict[str, dict[str, Any]] = {
+            "own": {"commit": followed.commit, "result": "SUCCESS"},
+            "lost": {"commit": ""},
+            "superseded": {
+                "commit": followed.commit,
+                "result": "NOT_BUILT",
+                "superseded_by": 343,
+            },
+        }
+        followed.has(MAIN, *(Build(number, **kinds[kind]) for kind, number in main))
+        followed.has(MODEL, *(Build(number, **kinds[kind]) for kind, number in model))
+        assert followed.follow() == 3
+        [again] = re.findall(r'git -C .+ commit .+ -m ".+?"', followed.last_line)
+        assert "docs/slice-delivery.md, A build made again" in followed.last_line
+
+        subprocess.run(["sh", "-c", again], check=True, env=GIT_ALONE)
+
+        pushed = git(followed.app.root, "rev-parse", "HEAD")
+        assert git(followed.app.root, "rev-parse", "HEAD^") == followed.commit
+        followed.has(MAIN, Build(344, pushed, "SUCCESS"))
+        followed.has(MODEL, Build(52, pushed, "SUCCESS"))
+        assert followed.follow(pushed=f"{followed.commit}..{pushed}") == 0
 
 
 class TestABuildThatSkippedItsWork:
@@ -751,7 +796,8 @@ class TestAPushOfPilotDeploy:
     @pytest.fixture
     def commits(self, followed: Followed) -> list[str]:
         """The commits pushed, the newest first, each rolled, and their model."""
-        commits = [followed.deploy.commit() for _ in range(3)][::-1]
+        values = "config/dev/values.yaml"
+        commits = [followed.deploy.commit({values: tag}) for tag in "abc"][::-1]
         for commit in commits:
             followed.tracker.answers(f"--deploy PilotDeploy main {commit}", says(""))
         followed.has(DEPLOY_MODEL, Build(9, commits[0], "SUCCESS"))
@@ -799,6 +845,46 @@ class TestAPushOfPilotDeploy:
 
         assert "the architecture model's job alone" in followed.last_line
         assert not followed.list.exists()
+
+    @pytest.mark.parametrize(
+        ("syncs", "end"),
+        [
+            pytest.param([5, 5, 0], 0, id="that ends well"),
+            pytest.param([5], 2, id="that fails again"),
+            pytest.param([3], 3, id="that cannot be read"),
+        ],
+    )
+    def test_that_changes_nothing_is_followed_as_the_sync_it_runs_again(
+        self,
+        followed: Followed,
+        monkeypatch: pytest.MonkeyPatch,
+        commits: list[str],
+        syncs: list[int],
+        end: int,
+    ) -> None:
+        monkeypatch.setattr(followed.script, "SYNC_PAUSE", 0.01)
+        monkeypatch.setattr(followed.script, "ROLL_WAIT", 1)
+        followed.tracker.answers(
+            f"--deploy PilotDeploy main {commits[0]}", *(says("", s) for s in syncs)
+        )
+        docs = followed.deploy.commit({"README.md": "Another page.\n"})
+        pushed = followed.deploy.commit()
+        followed.has(DEPLOY_MODEL, Build(9, pushed, "SUCCESS"))
+
+        assert followed.follow(followed.deploy, f"{docs}..{pushed}") == end
+
+        assert set(self._asked(followed)) == {commits[0]}
+        assert (len(self._asked(followed)) > 1) == (syncs[0] == 5)
+
+    def test_that_changes_nothing_is_followed_once_with_what_it_stands_on(
+        self, followed: Followed, commits: list[str]
+    ) -> None:
+        pushed = followed.deploy.commit()
+        followed.has(DEPLOY_MODEL, Build(9, pushed, "SUCCESS"))
+
+        assert self._follow(followed, [pushed, *commits]) == 0
+
+        assert self._asked(followed) == commits
 
 
 class TestABuildByItsNumber:
