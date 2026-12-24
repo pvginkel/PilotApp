@@ -1,7 +1,7 @@
 /**
  * Stop and Resume on a work item (F67, F26.8): Stop, on an item that runs, starts or is held, an
  * icon in the item's head after Session log's, before Discuss, its square red, asks first in the
- * app's one question under it (F67.1; ask.spec.ts), Esc, Cancel and Stop pressed again dismissing
+ * app's one question under it (F67.1; ask.browser.test.tsx), Esc, Cancel and Stop pressed again dismissing
  * it (UC, *Keys*); its act Stop, in the danger's colour, whose words, its tooltip, tell a running
  * item alone that its turn ends where it is, ends the session
  * where it is, the item "Stopped · <time>" and waiting on you, Resume in the row under the line,

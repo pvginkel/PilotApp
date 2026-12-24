@@ -1,7 +1,7 @@
 /**
  * A stopped or failed work item closed for good (DB decision 78; slice 042's D1; DB 345): Close stands
  * beside Resume in a stopped or failed item's row, and asks first in the app's one question under
- * it, as Stop does (F67.1; ask.spec.ts), Cancel taking the focus, Esc and Cancel dismissing the
+ * it, as Stop does (F67.1; ask.browser.test.tsx), Cancel taking the focus, Esc and Cancel dismissing the
  * question with the focus back on Close; its act Close for good, in the danger's colour, its words
  * its tooltip, closes the item for good: done, cancelled by the person, its quiet line led by the
  * cancelled mark, its kind's icon in the time's grey with a small cross at its foot (F13.1), with

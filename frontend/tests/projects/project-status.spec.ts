@@ -2,7 +2,7 @@
  * A tab's status icon (F1.3, F141.1) and the pause (F141.2): the project's status as one icon in
  * the live dot's place, on no draft and no finished project, the running glyph pulsing as the dot
  * did; a click, a key or a tap on the phone asks first, in the app's one question under the icon
- * (F67.1; ask.spec.ts), its act Pause on a project that is not paused and Resume on one paused or
+ * (F67.1; ask.browser.test.tsx), its act Pause on a project that is not paused and Resume on one paused or
  * pausing, in the primary with its glyph and no mark of Pilot's work (F59.3), the icon holding
  * that glyph on its hover's tint while it asks, the pause glyph under the pointer before a pause
  * and the play glyph before a resume; the act pauses or resumes, the question dropped once the list
