@@ -4,7 +4,7 @@
  * width, which a window from 744 px on a desktop's screen is, however short.
  */
 
-import { describe, expect, test } from 'vitest';
+import { describe, expect, onTestFinished, test } from 'vitest';
 import { cdp, page } from 'vitest/browser';
 import { useNarrow } from '@/hooks/use-narrow';
 import { usePhone } from '@/hooks/use-phone';
@@ -15,10 +15,14 @@ function Frame() {
   return <p data-testid="frame">{[phone && 'phone', narrow && 'narrow'].filter(Boolean).join(' and ') || 'wide'}</p>;
 }
 
-/** The window at a size on a desktop's screen: page.viewport() gives it a screen of its own size, a phone's where it is short. */
+/** The window at a size on a desktop's screen, to the test's end: page.viewport() gives it a screen of its own size, a phone's where it is short. */
 async function onDesktop(width: number, height: number) {
+  const over = async (screenWidth: number, screenHeight: number) => {
+    await cdp().send('Emulation.setDeviceMetricsOverride', { width, height, screenWidth, screenHeight, deviceScaleFactor: 1, mobile: false });
+  };
   await page.viewport(width, height);
-  await cdp().send('Emulation.setDeviceMetricsOverride', { width, height, screenWidth: 1920, screenHeight: 1080, deviceScaleFactor: 1, mobile: false });
+  await over(1920, 1080);
+  onTestFinished(() => over(width, height));
 }
 
 describe('A window', () => {

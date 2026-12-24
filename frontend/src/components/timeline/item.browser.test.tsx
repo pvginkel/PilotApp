@@ -307,7 +307,6 @@ describe('A flash', () => {
     { theme: 'dark', alpha: '0.9' },
   ] as const)('of a jump holds its 2px ring half a second, then fades over 1.5 s, starting a light blue at $alpha on the $theme theme', async ({ theme, alpha }) => {
     await commands.emulateMedia({ colorScheme: theme, reducedMotion: 'no-preference' });
-    await expect.poll(() => document.documentElement.dataset.theme).toBe(theme);
 
     const { rings: [start, holding, fading], duration } = await ringOf('jump', [0, 400, 1000]);
     expect(duration).toBe(2000);

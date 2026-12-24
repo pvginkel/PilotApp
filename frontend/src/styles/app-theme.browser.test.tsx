@@ -21,7 +21,6 @@ for (const [theme, border, input] of [
         <div className="composer-box" data-testid="box" />
       </aside>,
     );
-    await expect.poll(() => document.documentElement.dataset.theme).toBe(theme);
     const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
     expect([token('--border'), token('--input')]).toEqual([border, input]);
     expect(getComputedStyle(screen.getByTestId('head').element()).borderBottomColor).toBe(cssColour(`hsl(${border})`));

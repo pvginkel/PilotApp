@@ -5,7 +5,7 @@
  * and no check. Where the icon stands is tests/timeline/link-pair.spec.ts's.
  */
 
-import { describe, expect, onTestFinished, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { commands } from 'vitest/browser';
 import { LinkButton } from '@/components/shared/link-button';
 import { copies } from '@/testing/clipboard';
@@ -54,8 +54,7 @@ describe('A press on the link icon', () => {
   });
 
   test('refused by the browser, the page given no permission to the clipboard, shows an error toast and no check', async () => {
-    await commands.allowClipboard(false);
-    onTestFinished(() => commands.allowClipboard(true));
+    await commands.refuseClipboard();
     const { toasts, button } = await drawn();
     await button.click();
     await expect.poll(() => toasts.showError.mock.calls).toEqual([['The browser refused to copy the link']]);

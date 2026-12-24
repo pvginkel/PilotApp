@@ -24,7 +24,6 @@ for (const theme of ['light', 'dark'] as const) {
         <Avatar who="pilot" size="xs" />
       </OnTimeline>,
     );
-    await expect.poll(() => document.documentElement.dataset.theme).toBe(theme);
 
     const message = screen.getByTestId('chat.person.text').element();
     const prompt = screen.getByTestId('timeline.opening').css('.bubble').element();

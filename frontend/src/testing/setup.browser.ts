@@ -6,21 +6,22 @@
  * where an error reached no one and where the console was given one, and no such error is let pass.
  */
 
-import { afterAll, afterEach, beforeEach } from 'vitest';
+import { afterAll, afterEach, beforeEach, vi } from 'vitest';
 import { commands, locators, page, utils, type Locator } from 'vitest/browser';
 import { cleanup, configure } from 'vitest-browser-react/pure';
 // Before any module of the app's, which reads the storage as it loads.
 import '@/testing/empty-storage';
 import '@/index.css';
+import { browserState, rememberInBrowser } from '@/lib/browser-state';
 import { startTheme } from '@/lib/theme';
 import { startSize } from '@/lib/zoom';
 import type { Media } from '@/testing/commands';
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
-    allowClipboard: (allowed: boolean) => Promise<void>;
     emulateMedia: (media: Media) => Promise<void>;
     freshPage: () => Promise<void>;
+    refuseClipboard: () => Promise<void>;
   }
 
   interface LocatorSelectors {
@@ -100,9 +101,9 @@ async function failOnFaults(): Promise<void> {
 
 locators.extend({ css: (selector: string) => selector });
 
-// Vitest's answers once the window is asked for, and the page hears of it at a frame of its own after
-// that: a component drawn in between has a phone's layout at the desktop's size (lib/zoom.ts), or the
-// other way round. At a frame the listeners of a media query run before the frame's own callbacks.
+// Vitest's answers once the window is asked for, and the page hears of it later: a component drawn in
+// between has a phone's layout at the desktop's size (lib/zoom.ts), or the other way round. A page sees
+// its media anew as it draws a frame, and tells what listens to a media query as the next begins.
 const { viewport } = page;
 page.extend({
   async viewport(width, height) {
@@ -117,6 +118,32 @@ configure({ reactStrictMode: true });
 startTheme();
 startSize();
 
+/** What the app remembers with nothing kept in the browser. */
+const NOTHING_KEPT = browserState();
+
+/**
+ * Puts back, before a test, what the one before it can have left: in this page, or in the browser,
+ * which a run's files share. The test's own clock is put back at its end (clock.ts).
+ */
+async function startOver(): Promise<void> {
+  // The library leaves a test's component standing until the next one draws, where it would write
+  // into what is cleared here.
+  await cleanup();
+  vi.restoreAllMocks();
+  const { theme, size } = browserState();
+  rememberInBrowser(NOTHING_KEPT);
+  localStorage.clear();
+  sessionStorage.clear();
+  // A theme or a size picked stands on the page until it is started again.
+  if (theme !== NOTHING_KEPT.theme) startTheme();
+  if (size !== NOTHING_KEPT.size) startSize();
+  // A frame without the focus tells an element that takes it nothing; the app's page has it.
+  window.focus();
+  getSelection()!.removeAllRanges();
+  await commands.freshPage();
+  await page.viewport(1280, 720);
+}
+
 beforeEach(async ({ onTestFailed }) => {
   // What stood on the page as it failed, which Vitest prints only where a locator is read at once.
   onTestFailed(() => {
@@ -124,13 +151,7 @@ beforeEach(async ({ onTestFailed }) => {
     const html = utils.prettyDOM(document.body, 5_000, { filterNode: 'svg > *', highlight: false });
     print(`The page as the test failed:\n${tree}\n\n${html}`);
   });
-  // The library leaves a test's component standing until the next one draws, where it would write
-  // into what this clears.
-  await cleanup();
-  localStorage.clear();
-  sessionStorage.clear();
-  await page.viewport(1280, 720);
-  await commands.freshPage();
+  await startOver();
 });
 
 afterEach(failOnFaults);

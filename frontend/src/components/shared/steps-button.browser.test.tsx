@@ -13,7 +13,7 @@
  */
 
 import type { ReactNode } from 'react';
-import { describe, expect, onTestFinished, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { page, userEvent, type Locator } from 'vitest/browser';
 import { StepsButton, type Step } from '@/components/shared/steps-button';
 import { linker } from '@/lib/links';
@@ -159,7 +159,6 @@ describe('A button of steps', () => {
     });
     const opens = 'https://kubecoder.example.com/environments/env-1/ssh/open';
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
-    onTestFinished(() => open.mockRestore());
     const title = 'Port PL-7 to pvginkel/Example on Lab-1';
     const { button, pop } = partsOf(await mount(<Plan steps={[step('a', 'now', { title })]} />, { link }));
 

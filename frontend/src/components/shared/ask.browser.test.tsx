@@ -239,7 +239,6 @@ describe('The one question', () => {
       ['dark', cssColour('hsl(217 32% 12%)')],
     ] as const) {
       await commands.emulateMedia({ colorScheme: scheme });
-      await expect.poll(() => document.documentElement.dataset.theme).toBe(scheme);
       expect(backgroundOf(ask)).toBe(colour);
       expect(getComputedStyle(ask.element(), '::before').backgroundColor).toBe(colour);
     }

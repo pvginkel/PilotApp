@@ -26,7 +26,6 @@ describe('The avatars’ palette', () => {
           <Avatar who="pilot" />
         </>,
       );
-      await expect.poll(() => document.documentElement.dataset.theme).toBe(theme);
       const palette = screen.css('.avatar[data-colour]');
       await expect.element(palette).toHaveLength(6);
 

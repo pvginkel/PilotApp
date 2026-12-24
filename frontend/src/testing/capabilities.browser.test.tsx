@@ -1,6 +1,6 @@
 /** What a browser test can lean on, shown on the app's own pieces: the pointer, the keyboard's focus, the clock, the clipboard, a write on its way, the window, cut text and motion; and what fails one. */
 
-import { describe, expect, onTestFinished, test } from 'vitest';
+import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import { BusyIcon } from '@/components/shared/busy-icon';
 import { CopyButton } from '@/components/shared/copy-button';
@@ -8,11 +8,15 @@ import { LinkedText } from '@/components/shared/linked-text';
 import { ItemHead } from '@/components/timeline/item-head';
 import { usePhone } from '@/hooks/use-phone';
 import { usePress } from '@/hooks/use-press';
+import { browserState, rememberInBrowser } from '@/lib/browser-state';
 import { linker } from '@/lib/links';
+import { startTheme } from '@/lib/theme';
+import { boxOf } from '@/testing/boxes';
 import { copies } from '@/testing/clipboard';
 import { advance, stopClock } from '@/testing/clock';
 import { held } from '@/testing/held';
 import { mount, newToasts } from '@/testing/mount';
+import { pickSize } from '@/testing/size';
 import { item } from '@/testing/timeline';
 
 const REPOS = linker({ ticket_id_pattern: '[A-Z]+-\\d+', ticket_url_template: null, environment_link_base_url: null, environments: [] });
@@ -95,6 +99,21 @@ test('a write is a promise the test settles: until then its button waits', async
   await expect.element(save).toBeEnabled();
 });
 
+test('a window, and the theme a scheme gives, are the page’s once the test has asked for them', async () => {
+  const root = document.documentElement;
+  // Asked for once, the page has as often as not heard of it by itself.
+  for (let round = 0; round < 10; round++) {
+    await page.viewport(390, 844);
+    expect(root.style.getPropertyValue('--zoom')).toBe(String(32 / 30));
+    await commands.emulateMedia({ colorScheme: 'dark' });
+    expect(root.dataset.theme).toBe('dark');
+    await page.viewport(1280, 720);
+    expect(root.style.getPropertyValue('--zoom')).toBe('1');
+    await commands.emulateMedia({ colorScheme: 'light' });
+    expect(root.dataset.theme).toBe('light');
+  }
+});
+
 test('a window that crosses a phone’s width draws again', async () => {
   function Which() {
     return <p>{usePhone() ? 'phone' : 'desk'}</p>;
@@ -104,6 +123,57 @@ test('a window that crosses a phone’s width draws again', async () => {
   await page.viewport(390, 844);
   await expect.element(screen.getByText('phone')).toBeVisible();
   expect(document.documentElement.style.getPropertyValue('--zoom')).toBe(String(32 / 30));
+});
+
+describe('What a test leaves', () => {
+  const starts = () => ({
+    window: [innerWidth, innerHeight],
+    zoom: document.documentElement.style.getPropertyValue('--zoom'),
+    theme: document.documentElement.dataset.theme,
+    still: matchMedia('(prefers-reduced-motion: reduce)').matches,
+    remembered: { theme: browserState().theme, size: browserState().size, listWidth: browserState().listWidth },
+    stored: localStorage.length,
+    focused: document.hasFocus(),
+    pointedAt: document.querySelector(':hover'),
+    pressed: document.querySelector(':active'),
+    selected: getSelection()!.rangeCount,
+  });
+  const FRESH: ReturnType<typeof starts> = {
+    window: [1280, 720],
+    zoom: '1',
+    theme: 'light',
+    still: true,
+    remembered: { theme: 'system', size: null, listWidth: 300 },
+    stored: 0,
+    focused: true,
+    pointedAt: null,
+    pressed: null,
+    selected: 0,
+  };
+
+  test('is a phone’s window at a size picked, a theme chosen over the dark one, its motion, a width kept, a stopped clock, a spy, and a button of the mouse held', async () => {
+    expect(starts()).toEqual(FRESH);
+    stopClock('2026-10-20T09:00:00Z');
+    copies();
+    await commands.refuseClipboard();
+    await page.viewport(390, 844);
+    await commands.emulateMedia({ colorScheme: 'dark', reducedMotion: 'no-preference' });
+    pickSize(4);
+    rememberInBrowser({ theme: 'dark', listWidth: 400 });
+    startTheme();
+    const screen = await mount(<p>Words to select</p>);
+    const { x, y } = boxOf(screen.getByText('Words to select'));
+    await userEvent.pointer([{ coords: { x: x + 1, y: y + 4 }, keys: '[MouseLeft>]' }, { coords: { x: x + 60, y: y + 4 } }]);
+    expect(starts()).toMatchObject({ window: [390, 844], zoom: '1.1', theme: 'dark', still: false, stored: 1, selected: 1 });
+  });
+
+  test('reaches no test after it, which starts on the page as the first did', async () => {
+    expect(starts()).toEqual(FRESH);
+    expect(new Date().getFullYear()).toBeGreaterThanOrEqual(2026);
+    expect(new Date().toISOString()).not.toMatch(/^2026-10-20T09:00/);
+    expect(vi.isMockFunction(navigator.clipboard.write)).toBe(false);
+    expect((await navigator.permissions.query({ name: 'clipboard-write' as PermissionName })).state).toBe('granted');
+  });
 });
 
 test('a long title is cut, the whole of it its tooltip', async () => {

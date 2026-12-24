@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
 import { dependencies } from './package.json';
 import appConfig from './vite.config';
-import { allowClipboard, emulateMedia, freshPage } from './src/testing/commands';
+import { emulateMedia, freshPage, refuseClipboard } from './src/testing/commands';
 import { listedTests } from './src/testing/listed-tests';
 
 // The zone the tests read their clocks in, Node's and the browser's.
@@ -85,12 +85,12 @@ export default defineConfig({
             headless: true,
             provider: playwright({
               actionTimeout: 5_000,
-              contextOptions: { timezoneId: ZONE, permissions: ['clipboard-read', 'clipboard-write'] },
+              contextOptions: { timezoneId: ZONE },
             }),
             // The suite's window; a test sizes its own with page.viewport().
             viewport: { width: 1280, height: 720 },
             testerHtmlPath: './src/testing/tester.html',
-            commands: { allowClipboard, emulateMedia, freshPage },
+            commands: { emulateMedia, freshPage, refuseClipboard },
             screenshotDirectory: `${RESULTS}/screenshots`,
             // `--browser.trace=retain-on-failure` keeps Playwright's trace of each failed test here.
             trace: { mode: 'off', tracesDir: `${RESULTS}/traces` },

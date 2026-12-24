@@ -4,16 +4,12 @@
  * from the write itself, which goes to the browser, and answers once the browser has it.
  */
 
-import { onTestFinished, vi } from 'vitest';
+import { vi } from 'vitest';
 
 /** The copies from here to the test's end: the last one's text, and its HTML. */
 export function copies() {
   const words = vi.spyOn(navigator.clipboard, 'writeText');
   const items = vi.spyOn(navigator.clipboard, 'write');
-  onTestFinished(() => {
-    words.mockRestore();
-    items.mockRestore();
-  });
   const held = async (type: string) => {
     const [[item]] = items.mock.lastCall!;
     await items.mock.results.at(-1)!.value;

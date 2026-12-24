@@ -6,7 +6,7 @@
 
 import { expect, test } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
-import { rememberInBrowser, THEMES, type Theme } from '@/lib/browser-state';
+import { THEMES, type Theme } from '@/lib/browser-state';
 import { startTheme, useTheme } from '@/lib/theme';
 import { cssColour } from '@/testing/colours';
 import { mount } from '@/testing/mount';
@@ -23,10 +23,8 @@ function Choice() {
   );
 }
 
-/** The choice drawn on System, whatever the test before chose. */
+/** The choice drawn, on System. */
 async function drawn() {
-  rememberInBrowser({ theme: 'system' });
-  startTheme();
   const choice = (await mount(<Choice />)).getByRole('combobox', { name: 'Theme' });
   return { choice, choose: (theme: Theme) => userEvent.selectOptions(choice, theme) };
 }

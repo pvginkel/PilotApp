@@ -63,7 +63,6 @@ test('the line is the side’s tint in either theme, one colour with a head’s'
   const seen: string[] = [];
   for (const theme of ['light', 'dark'] as const) {
     await commands.emulateMedia({ colorScheme: theme });
-    await expect.poll(() => document.documentElement.dataset.theme).toBe(theme);
     const tint = cssColour('hsl(var(--side))');
     expect(colourOf(tabs.element())).toBe(tint);
     expect(colourOf(screen.getByTestId('head').element())).toBe(tint);

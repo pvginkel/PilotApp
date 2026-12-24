@@ -162,7 +162,6 @@ describe('A pane’s drawn scrollbar', () => {
     const colours: string[] = [];
     for (const theme of ['light', 'dark'] as const) {
       await commands.emulateMedia({ colorScheme: theme });
-      await expect.poll(() => document.documentElement.dataset.theme).toBe(theme);
       const muted = cssColour('hsl(var(--muted-foreground) / 0.45)');
       expect(style().backgroundColor).toBe(muted);
       colours.push(muted);
