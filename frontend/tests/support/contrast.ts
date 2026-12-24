@@ -1,4 +1,4 @@
-/** Colours as the browser computes them, WCAG's contrast between them, and a colour's hue and lightness. */
+/** Colours as the browser computes them, WCAG's contrast between them, and a colour's hue. */
 
 import type { Locator, Page } from '@playwright/test';
 
@@ -91,9 +91,4 @@ export function cssColour(page: Page, colour: string): Promise<string> {
     probe.remove();
     return computed;
   }, colour);
-}
-
-/** A colour's lightness, from 0 to 1. */
-export function lightness(colour: [number, number, number]): number {
-  return (Math.max(...colour) + Math.min(...colour)) / 2 / 255;
 }

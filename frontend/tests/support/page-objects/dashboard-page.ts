@@ -107,9 +107,7 @@ export class DashboardPage {
   readonly tableAll: Locator;
   readonly tableRows: Locator;
   readonly tableLabels: Locator;
-  readonly tableTimes: Locator;
   readonly legend: Locator;
-  readonly legendValues: Locator;
   readonly byHeading: Locator;
   readonly measureHeadings: Locator;
   readonly measurePane: Locator;
@@ -230,9 +228,7 @@ export class DashboardPage {
     this.tableAll = page.getByTestId('dashboard.table.all');
     this.tableRows = page.getByTestId('dashboard.table.row');
     this.tableLabels = page.getByTestId('dashboard.table.row.label');
-    this.tableTimes = page.getByTestId('dashboard.table.row.at');
     this.legend = page.getByTestId('dashboard.legend');
-    this.legendValues = page.getByTestId('dashboard.legend.value');
     this.byHeading = page.getByTestId('dashboard.heads.by');
     this.measureHeadings = page.getByTestId('dashboard.heads.measure');
     this.measurePane = page.getByTestId('dashboard.measure-pane');
