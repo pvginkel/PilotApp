@@ -743,7 +743,7 @@ with none started in the writer's environment, where `controller.finish(env, <it
 a reply's steps in order and `effects` the effects standing on their own. The `timeline` page
 object's `item(id).work` reads the open item (`environment`, `running`, `line`, whose `data-state`
 is the Session's state, `cue`, `step`, `sessionLog`, `stop`, `row`, `progress`, with
-`progressRing` and `progressName`, `steps`, its popover, with `whys`, `resume`, `retry` and
+`progressRing`, `steps`, its popover, with `whys`, `resume`, `retry` and
 `retryAsk`, `stopAsk`, `close` and `closeAsk`, each question read through `askOf`), `lineClose` a
 done line's Close, and `item(id).debrief` a done line's Debrief; of an open debrief's notice,
 `item(id).stages` the lines of the work items it carries and `item(id).stage(workId)` one of them
