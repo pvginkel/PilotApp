@@ -133,6 +133,27 @@ export function work(over: Partial<Work> = {}): Work {
   };
 }
 
+type Estimate = NonNullable<Work['estimate']>;
+
+/** The figures of the step running, ten minutes its normal, its slow and its longest over ten timings. */
+export function stepFigures(over: Partial<Estimate['step_figures'][number]> = {}): Estimate['step_figures'][number] {
+  return { kind: 'code-writer', label: 'Step running', so_far_minutes: 2, normal_minutes: 10, slow_minutes: 10, longest_minutes: 10, timings: 10, ...over };
+}
+
+/** What a run still takes, 20 min of 1 h 10 min, one step running as long as usual. */
+export function estimate(over: Partial<Estimate> = {}): Estimate {
+  return {
+    kind: 'code-writer',
+    longer_than_usual: null,
+    marked: false,
+    minutes: 20,
+    ran_seconds: 52 * 60,
+    run_figures: { so_far_minutes: 52, normal_minutes: 70, slow_minutes: 110 },
+    step_figures: [stepFigures()],
+    ...over,
+  };
+}
+
 /** A conversation on the timeline, open, after its last item. */
 export function conversation(over: Partial<TimelineConversation> = {}): TimelineConversation {
   return {

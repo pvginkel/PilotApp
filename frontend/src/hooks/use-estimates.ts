@@ -29,7 +29,7 @@ const TICK = 5_000;
  * What the work items' badges show, to compare, the mark their sentence turns on among it: nothing
  * of how long a run has taken, which every read moves.
  */
-function badgesOf(timeline: Timeline): string {
+export function badgesOf(timeline: Timeline): string {
   return timeline.items
     .flatMap(({ id, work }) => {
       const estimate = work?.estimate ?? null;
