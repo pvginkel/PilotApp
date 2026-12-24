@@ -117,13 +117,68 @@ that project, so it is fixed; an input validated at the boundary is not checked 
 Every change ships with a test. A feature without one is incomplete, and "verified by hand" is no
 substitute: the point of a test is that it runs again next time.
 
-`kc project test` is hermetic. It reaches no KubeCoder controller, no push service, no collector,
-no Claude session, no YouTrack and no GitHub: the server's jobs are tested against a fake
-controller, a fake sidecar and a fake push service, a conversation's reading against a fake
-collector, the block
-DSL as a pure library, and the UI through the Playwright suite against the backend it boots per
-worker. It is green from any environment with no credentials. Checks that need the real fleet belong
-to the test phase ([`slice-test-plan.md`](slice-test-plan.md)), not to the suite.
+`kc project test` is hermetic. It reaches no KubeCoder controller, no push service, no collector, no
+Claude session, no YouTrack and no GitHub: the server's jobs are tested against a fake controller, a
+fake sidecar and a fake push service, a conversation's reading against a fake collector, the block
+DSL as a pure library, and the UI in two suites, its logic and its components in the frontend's unit
+suite ([`unit-tests.md`](unit-tests.md)), with no backend and none faked, and what only the whole
+app shows in the Playwright suite, against the backend it boots per worker. It is green from any
+environment with no credentials. Checks that need the real fleet belong to the test phase
+([`slice-test-plan.md`](slice-test-plan.md)), not to the suite.
+
+## A behaviour is proven at the lowest layer that can show it
+
+The subject of a test's assertion decides its layer, not the feature it belongs to and not how its
+data is easiest to make:
+
+| The subject | The layer |
+|---|---|
+| A value computed from arguments: a format, a parse, a sort, a state machine, an address's codec | a unit test in Node, beside the module |
+| What a component draws or does with the data it is given: its text, structure, states, geometry, colours, keys, the callback it calls | a unit test in the browser, beside the component |
+| What only the real stack shows | a Playwright spec |
+| What the API answers | the backend's pytest suite |
+
+A spec pays for a backend, a database and a whole page to show what the unit suite shows in a
+fraction of a second, and pays it again at every run.
+
+- **A Playwright test has a reason, and it is one of eight**: a round trip to the server; a live
+  update; a journey over screens or through the browser's history; sign-in and roles; state that
+  survives a reload; the platform, which is the service worker, a push and the page as it is served;
+  the query cache against the real API; the production build. A test with none of them is a unit
+  test.
+- **Every feature keeps one Playwright test that proves its wiring**: that the component's data
+  comes from the API that feeds it, that a press reaches the server, and that the page shows the
+  answer. What the component then draws, for each shape of its data, is the unit tests'. A spec that
+  seeds five shapes of data to show five states of one component is five unit tests and one spec.
+- **No layer mocks the backend.** A unit test never has a query client, an API client, a replaced
+  `fetch` or `EventSource`, a mocked module, a request interceptor or a recorded answer: a test fed
+  so proves the answers its author imagined, and stays green when the server's change. Lint and a
+  guard at run time fail one that tries ([`unit-tests.md`](unit-tests.md#what-no-test-gets)). The
+  guards are never weakened and never switched off for a file, and a comment that disables the lint
+  rule needs the operator's approval, as a faked request in a spec does.
+- **A component that cannot be mounted without the backend is split, not fed.** The part that
+  fetches stays, a thin container; the part that draws takes data and callbacks, and the test takes
+  that part. Where the split is more than the change at hand can carry, the behaviour is proven in
+  Playwright and the split is carded: the test is not bent to do without it.
+- **Hand-built data is typed by the API's generated types**, through the shared builders, so that a
+  changed schema fails the type check. A test states what the component does with an answer, never
+  what the server would answer, which is pytest's.
+- **A write is a callback whose promise the test holds.** The pending look is asserted while the
+  promise is open, the done or the refused look once the test has settled it. No network is slowed,
+  and nothing waits on real time, which a fake clock moves: a test that waits is slow every time,
+  and red on a loaded node.
+- **The platform has no stand-in.** A component's test runs in the real browser, with no jsdom, no
+  stubbed `matchMedia` and no faked layout, since what it asserts is what the browser makes of the
+  component.
+- **A change moves what it touches.** Where a change reaches a component whose behaviour Playwright
+  proves by variation, the variations move down in the same change, if the component takes props or
+  the seam is small, since no later change has a reason to come back for them.
+- **The smoke tag, `@core`, goes on a test that is truly end to end**, one a spec, because every
+  gate runs those tests to show that the parts still meet
+  ([`slice-test-plan.md`](slice-test-plan.md#the-tests-a-phases-gate-runs)).
+
+A reviewer reports a Playwright test whose subject a unit test could prove, as a finding like any
+other, and a unit test that has a backend under any name.
 
 ## Public code, private specs
 
