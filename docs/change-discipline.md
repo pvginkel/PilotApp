@@ -129,7 +129,7 @@ environment with no credentials. Checks that need the real fleet belong to the t
 ## A behaviour is proven at the lowest layer that can show it
 
 The subject of a test's assertion decides its layer, not the feature it belongs to and not how its
-data is easiest to make:
+data is easiest to make (D388):
 
 | The subject | The layer |
 |---|---|
