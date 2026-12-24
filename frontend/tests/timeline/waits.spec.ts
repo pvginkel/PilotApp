@@ -3,7 +3,7 @@
  * and *Wait*, its cards as ticket links and the states it waits for, since when it waits, and its
  * firings, one line each, with what Pilot did with it: its turn while its run is to run or runs,
  * *left open* once the run's turn ended with the wait open; each arrives on the open timeline as it
- * lands. A timed wait open shows its hourglass and its due time from now in one coarse unit, *Due
+ * lands, its run Pilot's job in the card's head (F59.1). A timed wait open shows its hourglass and its due time from now in one coarse unit, *Due
  * now* under a minute, its full stamp the tooltip, counted by the wall clock
  * (src/hooks/use-now.browser.test.tsx), and once its due time fired it, how long ago and Pilot's
  * turn. The head's one button, touching Discuss on its left, is *Check now* on a card wait and *Skip
@@ -18,6 +18,7 @@ import type { Locator } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { allowClipboard, copied, expectCopied } from '../support/clipboard';
 import { makeUnique, makeUniqueToken } from '../support/helpers';
+import { sessionLogAddress } from '../support/page-objects/session-log-page';
 import { projectAddress } from '../support/projects';
 
 // The browser's time zone, which every time on the timeline is shown in.
@@ -87,10 +88,15 @@ test.describe('A card wait', () => {
     await expect(item.wait.request).toBeDisabled();
     await expect(item.wait.request).toHaveAttribute('title', 'Pilot is checking');
 
+    // Its run is Pilot's job in the card's head, live: while it runs, then its ended mark (F59.1).
     const opened = await chats.opening(id);
-    await waits.run(wait);
+    const run = await waits.run(wait);
     const session = await opened();
+    const job = item.head.getByTestId('timeline.job');
+    await expect(job).toHaveAttribute('data-form', 'running');
+    await expect(job).toHaveAttribute('href', sessionLogAddress(id, run));
     await controller.finish(chats.store, session);
+    await expect(job).toHaveAttribute('data-form', 'ended');
     await expect(item.wait.firings).toHaveText([new RegExp(`^${key}-4 → Done · ${CLOCK} · left open$`)]);
     await expect(item.wait.request).toBeEnabled();
     await expect(item.wait.request).toHaveAttribute('title', 'Check now');
