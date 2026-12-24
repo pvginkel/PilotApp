@@ -3,12 +3,12 @@
  * in a dialog; Yes answers each, a confirmation item and a confirmation block in a document alike,
  * as the person's Yes through auto pilot; No, Esc or a click beside the dialog turns auto pilot on
  * and leaves them open, and turning it off and on again asks again; with none open, or only ones
- * that ask under auto pilot too, it asks nothing.
+ * that ask under auto pilot too, it asks nothing. What the dialog holds while its answer is on its way
+ * is src/components/projects/autopilot-dialog.browser.test.tsx's.
  */
 
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
-import { slowNetwork } from '../support/network';
 
 const confirming = (because: string) =>
   `\`\`\`decision id=C1\ntype: confirmation\nproposal: Push the release to production\nbecause: ${because}\n\`\`\`\n`;
@@ -141,33 +141,6 @@ test.describe('Auto pilot turning on', () => {
     await expect(dialog.root).toBeVisible();
     await dialog.backdrop.click({ position: { x: 5, y: 5 } });
     await leaves();
-  });
-
-  test('holds while auto pilot turns on: its answers disabled, and Esc sends nothing more', async ({
-    page,
-    people,
-    projects,
-    projectHead,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Pending'), members: [me.handle!] });
-    const confirmation = await projects.place(id, { kind: 'confirmation', title: 'Ship 1.2?', text: confirming('auto-pilot-off') });
-    await timeline.open(id);
-    const dialog = projectHead.autopilotDialog;
-
-    await projectHead.autopilot.click();
-    const restore = await slowNetwork(page, 1_000);
-    await dialog.yes.click();
-    await expect(dialog.yes).toBeDisabled();
-    await expect(dialog.no).toBeDisabled();
-    await page.keyboard.press('Escape');
-    await expect(dialog.root).toBeVisible();
-    await restore();
-
-    await expect(dialog.root).toHaveCount(0);
-    await expect(timeline.item(confirmation).root).toHaveAttribute('data-state', 'done');
-    expect((await projects.block(id, confirmation)).via).toBe('autopilot');
   });
 
   test('goes once another session turns auto pilot on or finishes the project, and stays gone after a Reopen', async ({

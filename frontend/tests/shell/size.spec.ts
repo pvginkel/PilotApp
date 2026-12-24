@@ -5,13 +5,12 @@
  * fourth on one, a window that crosses the phone's query taking the other; a tap on the track and
  * the arrows zoom the page at once, a drag once let go, and the pick is kept in the browser through
  * a reload, on either side of the query. At every step the page fills the window, with no scroll
- * and no gap, the sign-in gate's screens too, and a width in `vw` takes the share of the window it
- * takes at 100 %.
+ * and no gap, the sign-in gate's screens too. A width in `vw`, a dialog's, is
+ * src/components/shared/dialog.browser.test.tsx's.
  */
 
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
-import { makeUnique } from '../support/helpers';
 
 const STEPS = [29 / 30, 1, 31 / 30, 32 / 30, 33 / 30];
 const PHONE = { width: 390, height: 844 };
@@ -226,30 +225,5 @@ test.describe('The UI’s size', () => {
     await expect(screen).toBeVisible();
     expect(await zoomOf(page)).toBeCloseTo(STEPS[4], 6);
     await fillsTheWindow(page, screen);
-  });
-
-  test('a width in vw takes the share of the window it takes at 100 %: a dialog on a phone, 32 px of its own short of the window', async ({
-    page,
-    people,
-    projects,
-    projectHead,
-  }) => {
-    await page.setViewportSize(PHONE);
-    const me = await people.signIn();
-    const id = await projects.make({ name: makeUnique('Size'), members: [me.handle!] });
-    const dialog = projectHead.dialog('archive');
-
-    await projectHead.open(id);
-    for (const step of [1, 4]) {
-      await keepSize(page, step);
-      await projectHead.open(id);
-      await projectHead.menuButton.click();
-      await projectHead.menuItem('archive').click();
-      const box = (await dialog.root.boundingBox())!;
-      expect(box.width).toBeCloseTo(PHONE.width - 32 * STEPS[step], 0);
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width).toBeLessThanOrEqual(PHONE.width);
-      await dialog.cancel.click();
-    }
   });
 });

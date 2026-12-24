@@ -1,7 +1,7 @@
 /**
  * The Projects screen behind the dashboard (F160.5): it shows nothing to what reads "this page
  * shows", so Esc closes nothing open in it but a dialog, which stands over the page whichever
- * screen shows, the shell's own keys acting on the dashboard still, and its project's chat, at its
+ * screen shows (src/components/shared/dialog.browser.test.tsx), the shell's own keys acting on the dashboard still, and its project's chat, at its
  * end behind, marks no reply seen and moves at no key; and it still hears its events and stays
  * current, so that Projects shows what came meanwhile with nothing read again. Its beat and its
  * closing of notifications are the beat's and the device's specs'.
@@ -76,24 +76,6 @@ test.describe('The Projects screen behind the dashboard', () => {
     await expect(projectHead.menu).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(projectHead.menu).toHaveCount(0);
-  });
-
-  test('has a dialog left open stand over the dashboard, where Esc closes it', async ({ page, people, projects, shell, timeline, projectHead, dashboard }) => {
-    const me = await people.signIn();
-    const project = await projects.make({ name: makeUnique('Behind'), members: [me.handle!] });
-    await timeline.open(project);
-    await shell.dashboardTab.click();
-    await expect(dashboard.screen).toBeVisible();
-    await shell.projectsTab.click();
-    const dialog = projectHead.dialog('finish');
-    await projectHead.choose('finish');
-    await expect(dialog.root).toBeVisible();
-
-    await page.goBack();
-    await expect(dashboard.screen).toBeVisible();
-    await expect(dialog.root).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(dialog.root).toHaveCount(0);
   });
 
   test('marks no reply seen at its chat’s end, and a key moves the chat nowhere; Projects shows the chat at its end, the reply marked seen there', async ({

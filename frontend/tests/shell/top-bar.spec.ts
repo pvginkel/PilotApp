@@ -1,6 +1,7 @@
 /**
  * The top bar (F111) and its profile menu (F126): the logo and the name, the signed-in person's
- * avatar, and the menu it opens, which ends in the commit the page is built from.
+ * avatar, and the menu it opens, which ends in the commit the page is built from. What closes the
+ * menu is src/components/shared/menu.browser.test.tsx's.
  */
 
 import { execSync } from 'child_process';
@@ -76,26 +77,6 @@ test.describe('The profile menu', () => {
     await expect(shell.profileVersion).toHaveCSS('font-size', '12px');
     const muted = await shell.theme.locator('..').evaluate((field) => getComputedStyle(field).color);
     await expect(shell.profileVersion).toHaveCSS('color', muted);
-  });
-
-  test('closes on a press outside it, on Esc, and on its button', async ({ page, people, shell }) => {
-    await people.signIn();
-    await shell.open();
-
-    await shell.user.click();
-    await expect(shell.profileMenu).toBeVisible();
-    await shell.centre.click();
-    await expect(shell.profileMenu).toBeHidden();
-
-    await shell.user.click();
-    await expect(shell.profileMenu).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(shell.profileMenu).toBeHidden();
-
-    await shell.user.click();
-    await expect(shell.profileMenu).toBeVisible();
-    await shell.user.click();
-    await expect(shell.profileMenu).toBeHidden();
   });
 
   test('shows the keyboard’s focus on a row in the app’s focus colour, not the bar’s white', async ({ page, people, shell }) => {

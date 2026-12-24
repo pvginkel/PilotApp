@@ -5,8 +5,8 @@
  * Finish's and Archive's naming the running sessions they stop, no toast after (F5.1, F6, F128);
  * Take the project over while it is unattended and not archived, asking first, switching the flag
  * off and nothing else (F151.1); the list and the head showing the new standing; the dialog
- * taking the focus to Cancel, holding it, and giving it back to the menu's button; the menu's keys,
- * the app's menu's (F177.7); everything closed on another project (F1.6).
+ * taking the focus to Cancel and giving it back to the menu's button; everything closed on another project (F1.6). The menu's keys and what closes it, the app's menu's (F177.7), are
+ * src/components/shared/menu.browser.test.tsx's, and the focus held in a dialog dialog.browser.test.tsx's beside it.
  */
 
 import { test, expect } from '../support/fixtures';
@@ -59,49 +59,6 @@ test.describe('The menu', () => {
       await projectHead.menuButton.click();
       await expect(projectHead.menuItems).toHaveText(items);
     }
-  });
-
-  test('stands last in the head and closes on Esc and on a click outside it', async ({ page, people, projects, projectHead }) => {
-    const me = await people.signIn();
-    const id = await projects.make({ name: makeUnique('Closing'), members: [me.handle!], notes: [{ id: 'n', summary: 'S', content: 'C' }] });
-    await projectHead.open(id);
-
-    await expect(projectHead.menuButton).toHaveAccessibleName('The project’s menu');
-    const [notes, menu] = [(await projectHead.notesButton.boundingBox())!, (await projectHead.menuButton.boundingBox())!];
-    expect(menu.x).toBeGreaterThan(notes.x);
-
-    await projectHead.menuButton.click();
-    await expect(projectHead.menu).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(projectHead.menu).toHaveCount(0);
-    await projectHead.menuButton.click();
-    await expect(projectHead.menu).toBeVisible();
-    await projectHead.name.click();
-    await expect(projectHead.menu).toHaveCount(0);
-  });
-
-  test('takes the focus on its first item, ↓ and ↑ moving it over the items; Esc closes it, the focus back on its button', async ({
-    page,
-    people,
-    projects,
-    projectHead,
-  }) => {
-    const me = await people.signIn();
-    await projectHead.open(await projects.make({ name: makeUnique('Keys'), members: [me.handle!] }));
-
-    await projectHead.menuButton.focus();
-    await page.keyboard.press('Enter');
-    await expect(projectHead.menuItem('leave')).toBeFocused();
-    await page.keyboard.press('ArrowDown');
-    await expect(projectHead.menuItem('finish')).toBeFocused();
-    await page.keyboard.press('ArrowUp');
-    await page.keyboard.press('ArrowUp');
-    await expect(projectHead.menuItem('archive')).toBeFocused();
-    await page.keyboard.press('ArrowDown');
-    await expect(projectHead.menuItem('leave')).toBeFocused();
-    await page.keyboard.press('Escape');
-    await expect(projectHead.menu).toHaveCount(0);
-    await expect(projectHead.menuButton).toBeFocused();
   });
 });
 
@@ -544,23 +501,6 @@ test.describe('The dialog’s focus', () => {
         await expect(projectHead.menuButton).toBeFocused();
       }
     }
-  });
-
-  test('Tab and Shift+Tab stay inside the dialog', async ({ page, people, projects, projectHead }) => {
-    const me = await people.signIn();
-    await projectHead.open(await projects.make({ name: makeUnique('Trapped'), members: [me.handle!] }));
-    const dialog = projectHead.dialog('finish');
-
-    await projectHead.chooseWithKeys('finish');
-    await expect(dialog.cancel).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(dialog.confirm).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(dialog.cancel).toBeFocused();
-    await page.keyboard.press('Shift+Tab');
-    await expect(dialog.confirm).toBeFocused();
-    await page.keyboard.press('Shift+Tab');
-    await expect(dialog.cancel).toBeFocused();
   });
 
   test('Esc or Cancel puts the focus back on the menu’s button', async ({ page, people, projects, projectHead }) => {
