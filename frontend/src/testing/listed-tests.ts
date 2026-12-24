@@ -15,7 +15,8 @@
  * whole at every gate. No run retries a test, so one that fails at all is red.
  *
  * A test's name is what the output prints: the path, every describe and the title,
- * `src/lib/links.test.ts > <describe> > <title>`. listed-tests.test.ts pins it all on nested runs.
+ * `src/lib/links.test.ts > <describe> > <title>`, or `tests/support/listed-tests.test.ts > …` for one
+ * of Playwright's tooling. listed-tests.test.ts pins it all on nested runs.
  */
 
 import { appendFileSync, readFileSync } from 'node:fs';
@@ -47,9 +48,13 @@ export function listedTests(): ListedTests {
   };
 }
 
-/** Whether a name is a test of this suite. */
+/**
+ * Whether a name is a test of this suite: one beside the app's code, or one of Playwright's tooling's.
+ * Those stand under `tests/` as the specs do and the backend's tests, whose parameters may hold anything
+ * behind the `::`.
+ */
 function isUnitTest(name: string): boolean {
-  return /^src\/\S+\.(?:test|spec)\.tsx? > /.test(name);
+  return /^(?:src\/[^\s:]+\.(?:test|spec)|tests\/[^\s:]+\.test)\.tsx? > /.test(name);
 }
 
 /** What finds the tests of these names, by what Vitest matches a pattern with: the name less its path. */

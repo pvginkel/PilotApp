@@ -94,7 +94,7 @@ export function readHolderNote(file: string): HolderNote {
  * Take the lock on `file` and write `holder` into it, with the moment it was taken as its `started`.
  * Where another run holds it, reject with TestSuiteLockHeld at once, or, with `wait`, wait for it
  * without a bound: `onWait` then hears the holder's note and the milliseconds waited after
- * WAIT_NOTICE_MS, and again every `repeatMs` until the wait ends.
+ * WAIT_NOTICE_MS, and again every WAIT_REPEAT_MS until the wait ends.
  */
 export async function acquireTestSuiteLock(
   file: string,
@@ -102,7 +102,6 @@ export async function acquireTestSuiteLock(
     wait: boolean;
     holder: HolderNote;
     onWait?: (holder: HolderNote, waitedMs: number) => void;
-    repeatMs?: number;
   }
 ): Promise<HeldLock> {
   mkdirSync(dirname(file), { recursive: true });
@@ -116,7 +115,7 @@ export async function acquireTestSuiteLock(
 
   return await new Promise<HeldLock>((resolvePromise, rejectPromise) => {
     const sayWaiting = () => {
-      notice = setTimeout(sayWaiting, options.repeatMs ?? WAIT_REPEAT_MS);
+      notice = setTimeout(sayWaiting, WAIT_REPEAT_MS);
       options.onWait?.(readHolderNote(file), performance.now() - asked);
     };
     let notice = setTimeout(sayWaiting, WAIT_NOTICE_MS);

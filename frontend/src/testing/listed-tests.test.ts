@@ -20,7 +20,7 @@ const { files, settings } = listedTests();
 
 export default defineConfig({
   cacheDir: '.vite',
-  test: { include: files ?? ['src/**/*.test.ts'], setupFiles: './ran.ts', ...settings },
+  test: { include: files ?? ['{src,tests}/**/*.test.ts'], setupFiles: './ran.ts', ...settings },
 });
 `;
 
@@ -67,6 +67,13 @@ describe('Asking', () => {
 });
 `;
 
+// One of Playwright's tooling, beside a spec, which is none of this suite's.
+const TOOLING = `
+import { expect, test } from 'vitest';
+
+test('fails', () => expect('this').toBe('that'));
+`;
+
 const HOOK = `
 import { afterAll, describe, test } from 'vitest';
 
@@ -96,11 +103,12 @@ const RED_NAMES = [
   'src/reds.test.ts > Asking > fails',
   'src/reds.test.ts > Asking > a question > shows a > b',
   'src/reds.test.ts > Asking > a question > fails on ^.*(a|b)+$',
+  'tests/support/tooling.test.ts > fails',
 ];
 const PASSES = 'src/shell/greens.test.ts > passes';
 
 const PYTESTS = 'tests/api/test_items.py::TestList::test_shows[src/a.test.ts > b]';
-const PLAYWRIGHTS = 'tests/shell/ask.spec.ts › Asking › reads src/a.test.ts > b';
+const PLAYWRIGHTS = 'tests/shell/ask.spec.ts › Asking › reads tests/support/a.test.ts > b';
 
 /** The test's own tree of invented tests, whose runs list their reds in `failed-tests.txt`. */
 function invented({ onTestFinished }: TestContext, more: Record<string, string> = {}) {
@@ -113,6 +121,7 @@ function invented({ onTestFinished }: TestContext, more: Record<string, string> 
     'ran.ts': RAN,
     'src/reds.test.ts': REDS,
     'src/shell/greens.test.ts': GREENS,
+    'tests/support/tooling.test.ts': TOOLING,
     ...more,
   };
   for (const [name, text] of Object.entries(files)) {

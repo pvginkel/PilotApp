@@ -42,7 +42,11 @@ const noBackend: Plugin = {
 // names, and every other is Node's, where one that draws a component does not load.
 const TESTS = 'src/**/*.{test,spec}.{ts,tsx}';
 const BROWSER_TESTS = 'src/**/*.browser.{test,spec}.{ts,tsx}';
-const inBrowser = (file: string): boolean => file.includes('.browser.');
+const inBrowser = (file: string): boolean => file.includes('.browser.') && !isTooling(file);
+
+// The tests of Playwright's own tooling stand in its folder, whose specs it tells by their `.spec.ts`.
+const TOOLING_TESTS = 'tests/**/*.test.{ts,tsx}';
+const isTooling = (file: string): boolean => file.startsWith('tests/');
 
 // What runs in no page: Tailwind's and the router's build tools.
 const BUILD_ONLY = new Set(['@tailwindcss/vite', '@tanstack/router-cli', 'postcss', 'tailwindcss']);
@@ -65,6 +69,7 @@ const noTimersModule: NonNullable<DepOptimizationOptions['esbuildOptions']>['plu
 /**
  * The unit tests, beside the code they test: `*.test.ts` in Node, for logic called with its
  * arguments, and `*.browser.test.tsx` in headless Chromium, for a component drawn with its props.
+ * Those of Playwright's tooling, `tests/support/*.test.ts`, run in Node, in a project of their own.
  * They have no backend: of the app's Vite config they take the plugins, the alias and the defines,
  * never its server, whose proxy would hand a request to whatever listens on the backend's port.
  */
@@ -85,8 +90,20 @@ export default defineConfig({
           name: 'unit',
           environment: 'node',
           env: { TZ: ZONE },
-          include: listed.files?.filter((file) => !inBrowser(file)) ?? [TESTS],
+          include: listed.files?.filter((file) => !inBrowser(file) && !isTooling(file)) ?? [TESTS],
           exclude: [BROWSER_TESTS],
+        },
+      },
+      {
+        test: {
+          name: 'tooling',
+          environment: 'node',
+          include: listed.files?.filter(isTooling) ?? [TOOLING_TESTS],
+          setupFiles: ['./tests/support/tooling-setup.ts'],
+          // How many of a file's nested runs go at once, each some Node processes of its own.
+          maxConcurrency: 2,
+          // A nested run is seconds alone, and a node loaded by other environments has taken one past a minute.
+          testTimeout: 240_000,
         },
       },
       {
