@@ -1,11 +1,12 @@
 /**
  * One view drawn (F163.3, F160.11): a dashboard address names a view, which the dashboard draws in
  * its card as Rows, a row per value of the By under the All row, each measure's figure in its
- * format, the color's split and its legend; a view that names a presentation drawn elsewhere opens on
- * its rows; the view's tab at the global toolbar's left, with no Refresh (F160.7). A label is cut to
- * its room; past 40 rows Show all draws the rest. The card keeps its scroll through Projects and back
- * (F160.2). The figures are the tally's (`TALLY`), on two projects of the spec's own; what a row's
- * figure, its time and the peers' median read is src/lib/dashboard/rows-layout.test.ts's.
+ * format; a view that names a presentation drawn elsewhere opens on its rows; the view's tab at the
+ * global toolbar's left, with no Refresh (F160.7). The card keeps its scroll through Projects and
+ * back (F160.2). The figures are the tally's (`TALLY`), on two projects of the spec's own; what a
+ * row's figure, its time and the peers' median read is src/lib/dashboard/rows-layout.test.ts's, and
+ * the chart's drawing, the color's split and its legend, a label cut to its room, an empty scope and
+ * Show all, src/components/dashboard/rows-chart.browser.test.tsx's.
  */
 
 import { test, expect } from '../support/fixtures';
@@ -54,19 +55,6 @@ test.describe('A view', () => {
     await expect(dashboard.toolbar.getByRole('button', { name: /refresh/i })).toHaveCount(0);
   });
 
-  test('split by its color draws each bar in the color’s values, which the legend names with their amounts and shares', async ({ people, projects, collection, shell, dashboard }) => {
-    const { recipeBox, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&col=psession`)}`);
-
-    await expect(dashboard.legend.locator('.lbl')).toHaveText('Pilot session, by Cost');
-    await expect(dashboard.legendValues).toHaveText(['#2 Tidy the ride notes$1.18 · 52%', '#2 Sort the spices$0.86 · 38%', 'Project chat$0.25 · 11%']);
-    const bars = (label: RegExp) => dashboard.rows.filter({ has: dashboard.labels.getByText(label) }).locator('rect.bseg');
-    await expect(bars(/^Bikes/)).toHaveCount(1);
-    await expect(bars(/^Recipes/)).toHaveCount(2);
-    const fills = await bars(/^Recipes/).evaluateAll((rects) => rects.map((rect) => (rect as SVGRectElement).style.fill));
-    expect(fills).toEqual(['var(--series-1)', 'var(--series-2)']);
-  });
-
   test('whose state names a presentation drawn elsewhere opens on its rows, as Pilot’s own Where the week went does', async ({ people, projects, collection, shell, dashboard }) => {
     const { recipeBox, chip } = await tally(people, projects, collection);
     await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&p=time,qweek&m=cost.sum&m=r:overhead&${chip}&col=source`)}`);
@@ -75,25 +63,6 @@ test.describe('A view', () => {
     await expect(dashboard.measureHeadings).toHaveText(['Cost', 'Overhead ratio']);
     await expect(dashboard.values(dashboard.rows.first()).first()).toHaveText('$1.18');
     await expect(dashboard.legend).toBeVisible();
-  });
-
-  test('cuts a label to its room, its whole name in its tooltip', async ({ page, people, projects, collection, shell, dashboard }) => {
-    await page.setViewportSize({ width: 1000, height: 800 });
-    const { recipeBox, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=conversation&m=cost.sum&m=calls.count&m=cost.median.call&${chip}`)}`);
-
-    const label = dashboard.labels.last();
-    await expect(label).toHaveText(/^Explore · Find.*…$/);
-    await expect(dashboard.rows.last().getByTestId('dashboard.row.whole')).toHaveText('Explore · Find where the jars are counted');
-    // Within the label's column: short of the row's n, which stands at the column's end.
-    const right = await label.evaluate((text) => (text as SVGTextElement).getBBox().x + (text as SVGTextElement).getBBox().width);
-    const nLeft = await dashboard.rows
-      .last()
-      .locator('text[text-anchor="end"]')
-      .evaluate((text) => (text as SVGTextElement).getBBox().x);
-    expect(right).toBeLessThanOrEqual(nLeft - 8);
-    await expect(dashboard.labels.first()).toHaveText('Main thread');
-    await expect(dashboard.rows.first().getByTestId('dashboard.row.whole')).toHaveCount(0);
   });
 
   test('opened at a state whose chip value holds an escaped & and %, reads the value whole, as the address writes it', async ({ people, projects, collection, shell, dashboard }) => {
@@ -106,28 +75,6 @@ test.describe('A view', () => {
     await expect(dashboard.chipWords(dashboard.chips.last())).toHaveText('Effort: x&y%z');
     await expect(dashboard.banner).toHaveCount(0);
     expect(reads()).toContain(state);
-  });
-
-  test('of an empty scope keeps its headings and says there is nothing', async ({ people, projects, shell, dashboard }) => {
-    const me = await people.signIn();
-    const quiet = await projects.make({ name: makeUnique('Quiet'), members: [me.handle!] });
-    await shell.open(`${projectAddress(quiet)}${dashboardAddress(`t=all&by=project&m=cost.sum&m=calls.count&c=project:${quiet}`)}`);
-
-    await expect(dashboard.empty).toHaveText('Nothing in this scope');
-    await expect(dashboard.measureHeadings).toHaveText(['Cost', 'Calls']);
-    await expect(dashboard.rows).toHaveCount(0);
-  });
-
-  test('past 40 rows draws the first 40, and Show all the rest', async ({ people, shell, dashboard }) => {
-    await people.signIn();
-    // The seed's history holds thousands of Calls.
-    await shell.open(`/${dashboardAddress('t=all&by=call&m=cost.sum')}`);
-
-    await expect(dashboard.rows).toHaveCount(40);
-    await expect(dashboard.cut).toContainText(/^The first 40 of [\d,]+ rows, in this order/);
-    await dashboard.cut.getByRole('button').click();
-    await expect(dashboard.rows).toHaveCount(1000);
-    await expect(dashboard.cut).toContainText('(show all: at most 1,000)');
   });
 
   test('keeps its card’s scroll through Projects and back, nothing read again', async ({ page, people, projects, collection, shell, dashboard }) => {

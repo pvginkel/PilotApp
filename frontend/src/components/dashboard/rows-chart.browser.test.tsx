@@ -1,28 +1,32 @@
 /**
  * The Rows presentation as it is drawn from its geometry (F163.3), which rows-layout.test.ts has the
  * words of: a row's time under its name, the peers' median under each column, its hover's words with
- * it, and a row that is a button where the view drills into it and none where it does not (F162.3).
+ * it, and a row that is a button where the view drills into it and none where it does not (F162.3);
+ * the color's split and its legend, a label cut to its room as a canvas measures it, whole in its
+ * tooltip, the headings in sight while the rows scroll, an empty scope, and past 40 rows Show all.
  */
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import '@/components/dashboard/dashboard.css';
+import { page } from 'vitest/browser';
 import { RowsChart } from '@/components/dashboard/rows-chart';
 import type { Rows } from '@/lib/dashboard/rows-layout';
+import { boxOf, textsOf } from '@/testing/boxes';
+import { Dash } from '@/testing/dash';
 import { answered, answerOf, headsOf, row } from '@/testing/dashboard';
 import { mount } from '@/testing/mount';
+
+const COST = answered('cost.sum', 'Cost');
+const CALLS = answered('calls.count', 'Calls', { format: 'count', aggregate: 'count' });
+
+/** As many Calls, the dearest first. */
+const callsOf = (count: number) => Array.from({ length: count }, (_, index) => row(`c${index}`, `Call ${index + 1}`, [(count - index) / 100, 1]));
 
 /** The chart in the view's card. */
 const draw = (rows: Rows, onDrill?: (index: number) => void) =>
   mount(
-    <div className="dash">
-      <div className="dash-main">
-        <section className="dash-card">
-          <div className="dash-chart">
-            <RowsChart rows={rows} heads={headsOf(rows)} relative={false} onDrill={onDrill} />
-          </div>
-        </section>
-      </div>
-    </div>,
+    <Dash>
+      <RowsChart rows={rows} heads={headsOf(rows)} relative={false} onDrill={onDrill} />
+    </Dash>,
   );
 
 describe('A view’s rows', () => {
@@ -75,4 +79,76 @@ describe('A row', () => {
       expect(each).not.toHaveClass('drill');
     }
   });
+});
+
+describe('The rows', () => {
+  test('split by a color draw each bar in the color’s values, which the legend names with their amounts and shares', async () => {
+    const rows = [row('bikes', 'Bikes', [1.18], { split: [[1.18, 0, 0]] }), row('recipes', 'Recipes', [1.11], { split: [[0, 0.86, 0.25]] })];
+    const color = {
+      key: 'psession',
+      label: 'Pilot session',
+      values: [
+        { key: 's1', label: '#2 Tidy the ride notes', total: 1.18, others: 0 },
+        { key: 's2', label: '#2 Sort the spices', total: 0.86, others: 0 },
+        { key: 's3', label: 'Project chat', total: 0.25, others: 0 },
+      ],
+    };
+    const screen = await draw(answerOf([COST], rows, { color }));
+
+    await expect.element(screen.getByTestId('dashboard.legend').css('.lbl')).toHaveTextContent('Pilot session, by Cost');
+    expect(textsOf(screen.getByTestId('dashboard.legend.value'))).toEqual(['#2 Tidy the ride notes$1.18 · 52%', '#2 Sort the spices$0.86 · 38%', 'Project chat$0.25 · 11%']);
+    const fills = (key: string) => screen.css(`[data-key="${key}"] rect.bseg`).elements().map((rect) => (rect as SVGRectElement).style.fill);
+    await expect.poll(() => fills('bikes')).toEqual(['var(--series-0)']);
+    expect(fills('recipes')).toEqual(['var(--series-1)', 'var(--series-2)']);
+  });
+
+  test('have a label cut to its room, its whole name in its tooltip, and one with the room whole, with none', async () => {
+    await page.viewport(1000, 800);
+    const rows = [row('main', 'Main thread', [0.9, 3, 0.3]), row('explore', 'Explore · Find where the jars are counted', [0.2, 2, 0.1])];
+    const screen = await draw(answerOf([COST, CALLS, answered('cost.median.call', 'Cost per call, median', { aggregate: 'median' })], rows));
+
+    const label = screen.getByTestId('dashboard.row.label').last();
+    await expect.element(label).toMatchTextContent(/^Explore · Find.*…$/);
+    const last = screen.getByTestId('dashboard.row').last();
+    await expect.element(last.getByTestId('dashboard.row.whole')).toHaveTextContent('Explore · Find where the jars are counted');
+    // Within the label's column: short of the row's n, which stands at the column's end.
+    const extent = (text: Element) => (text as SVGTextElement).getBBox();
+    const drawn = extent(label.element());
+    const n = extent(last.css('text[text-anchor="end"]').element());
+    expect(drawn.x + drawn.width).toBeLessThanOrEqual(n.x - 8);
+    await expect.element(screen.getByTestId('dashboard.row.label').first()).toHaveTextContent('Main thread');
+    await expect.element(screen.getByTestId('dashboard.row').first().getByTestId('dashboard.row.whole')).not.toBeInTheDocument();
+  });
+
+  test('of an empty scope keep their headings and say there is nothing', async () => {
+    const screen = await draw(answerOf([COST, CALLS], []));
+    await expect.element(screen.getByTestId('dashboard.empty')).toHaveTextContent('Nothing in this scope');
+    expect(textsOf(screen.getByTestId('dashboard.heads.measure'))).toEqual(['Cost', 'Calls']);
+    await expect.element(screen.getByTestId('dashboard.row')).not.toBeInTheDocument();
+  });
+
+  test('past 40 are the first 40, and with Show all the first 1,000', async () => {
+    const screen = await draw(answerOf([COST], callsOf(1_203)));
+    const rows = screen.getByTestId('dashboard.row');
+    const cut = screen.getByTestId('dashboard.cut');
+    await expect.element(rows).toHaveLength(40);
+    await expect.element(cut).toMatchTextContent(/^The first 40 of 1,203 rows, in this order/);
+    await cut.getByRole('button').click();
+    await expect.element(rows).toHaveLength(1_000);
+    await expect.element(cut).toMatchTextContent('(show all: at most 1,000)');
+  });
+});
+
+test('the headings stay in sight while the rows scroll', async () => {
+  await page.viewport(1280, 560);
+  const screen = await draw(answerOf([COST, CALLS], callsOf(1_203)));
+  await expect.element(screen.getByTestId('dashboard.row')).toHaveLength(40);
+  const main = screen.getByTestId('dashboard.main');
+  main.element().scrollTop = 600;
+  expect(main.element().scrollTop).toBeCloseTo(600, 0);
+
+  const head = screen.getByTestId('dashboard.measure').first();
+  await expect.element(head).toMatchTextContent(/^Cost/);
+  await expect.poll(() => Math.round(boxOf(head).top - boxOf(main).top)).toBeLessThan(24);
+  await expect.element(head).toBeInViewport();
 });

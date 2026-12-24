@@ -1,8 +1,8 @@
 /**
  * The measures, the view's columns, with no chip (F163.4, F163.5, F161.6): a heading, a column's in
  * the rows and in a table, is the measure's name, built on the page, which sorts by its column,
- * largest first and then the other way, with the arrow of the sort and at its right, under the
- * pointer, the menu's sign and a ×, the last measure having none; its panel holds the aggregate and
+ * largest first and then the other way, with the arrow of the sort and at its right the menu's sign
+ * and a × (src/components/dashboard/measure-heads.browser.test.tsx has when they show); its panel holds the aggregate and
  * the grain, staying open over a change; a heading dragged moves its column, a line marking the
  * drop, Esc putting it back, the walk's event leaving a drag under way alone, the name and the line
  * drawn by hand as each move is handled (F164.1); + Measure leads the head's right group, the
@@ -20,7 +20,6 @@ import { makeUnique } from '../support/helpers';
 import { dashboardAddress, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import { projectAddress, type Projects } from '../support/projects';
-import { setDesktopViewport } from '../support/screen';
 
 /**
  * The tally loaded on two projects of the person's, and the chip that keeps them; `beside()` makes two
@@ -107,36 +106,6 @@ test.describe('A measure’s heading', () => {
     await expect(dashboard.measure('Calls').arrow).toHaveText('▲');
     expect(stateOf(page)).toContain('o=asc,calls.count');
     expect(await historyLength(page)).toBe(entries);
-  });
-
-  test('has the menu’s sign and a × under the pointer, the × removing its measure and the sort on it, the last measure having none', async ({
-    page,
-    people,
-    projects,
-    collection,
-    shell,
-    dashboard,
-  }) => {
-    const { recipeBox, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&m=calls.count&${chip}&col=none&o=asc,calls.count`)}`);
-    await expect(dashboard.measureHeadings).toHaveText(['Cost', 'Calls']);
-    const entries = await historyLength(page);
-    const calls = dashboard.measure('Calls');
-    await expect(calls.menu).toBeHidden();
-    await expect(calls.remove).toBeHidden();
-
-    await calls.head.hover();
-
-    await expect(calls.menu).toBeVisible();
-    await expect(calls.remove).toBeVisible();
-    await calls.remove.click();
-
-    await expect(dashboard.measureHeadings).toHaveText(['Cost']);
-    expect(stateOf(page)).not.toContain('o=');
-    expect(await historyLength(page)).toBe(entries);
-    await dashboard.measure('Cost').head.hover();
-    await expect(dashboard.measure('Cost').menu).toBeVisible();
-    await expect(dashboard.measure('Cost').remove).toHaveCount(0);
   });
 
   test('’s panel holds the aggregate and the grain, stays open over a change, the sort following its column, and closes by Esc', async ({
@@ -305,20 +274,6 @@ test.describe('A measure’s heading', () => {
     await page.keyboard.press('Escape');
     await page.mouse.up();
     await expect(dashboard.measureHeadings).toHaveText(['Cost', 'Calls', 'Pilot turns']);
-  });
-
-  test('stays in sight while the rows scroll', async ({ page, people, shell, dashboard }) => {
-    await setDesktopViewport(page, { width: 1280, height: 560 });
-    await people.signIn();
-    // The seed's history holds thousands of Calls.
-    await shell.open(`/${dashboardAddress('t=all&by=call&m=cost.sum&m=calls.count')}`);
-    await expect(dashboard.rows).toHaveCount(40);
-
-    await dashboard.main.evaluate((main) => (main.scrollTop = 600));
-
-    const top = await dashboard.main.evaluate((main) => main.getBoundingClientRect().top);
-    await expect.poll(async () => Math.round((await dashboard.measure('Cost').head.boundingBox())!.y - top)).toBeLessThan(24);
-    await expect(dashboard.measure('Cost').head).toBeInViewport();
   });
 });
 

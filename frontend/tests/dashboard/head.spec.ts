@@ -510,14 +510,6 @@ test.describe('The table', () => {
     expect(await historyLength(page)).toBe(entries + 2);
   });
 
-  test('by a timed part reads each row’s name and its time under it', async ({ people, projects, collection, shell, dashboard }) => {
-    const { recipeBox, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=psession&p=table&m=cost.sum&${chip}`)}`);
-    await expect(dashboard.tableLabels).toHaveText(['#2 Tidy the ride notes', '#2 Sort the spices', 'Project chat']);
-    await expect(dashboard.tableTimes).toHaveCount(3);
-    await expect(dashboard.tableTimes.first()).toHaveText(/^\d{1,2} [A-Z][a-z]{2}( \d{4})? \d{2}:\d{2}$/);
-  });
-
   test('scrolls both ways inside the card, its headings in sight, the main area standing still; the tab keeps its scroll', async ({
     page,
     people,
