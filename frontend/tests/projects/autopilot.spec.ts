@@ -80,7 +80,7 @@ test.describe('Auto pilot turning on', () => {
     // The dialog stands while its answer is on its way, both buttons disabled: read as the press has
     // been drawn, in its own task, before any answer can come.
     const standing = await dialog.root.evaluate(async (question) => {
-      const [no, yes] = question.querySelectorAll<HTMLButtonElement>('.dialog-actions button');
+      const [no, yes] = Array.from(question.querySelectorAll<HTMLButtonElement>('.dialog-actions button'));
       yes.click();
       await Promise.resolve();
       return { shown: question.isConnected, no: no.disabled, yes: yes.disabled };
