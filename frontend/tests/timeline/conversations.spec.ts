@@ -1,16 +1,16 @@
 /**
  * A conversation with Pilot on its project's timeline (F150.24), where it opened and never moving:
  * no item, but among the rows, its place there, among step dividers, a run of work items and
- * Pilot's jobs, src/components/timeline/rows.test.ts's; on a finished project above the Finished divider when it opened before the finish,
- * under the archive question when after it. While open, a box as a running work item's: the
- * phone-incoming icon and "Conversation", the caller's environment in a work item's env chip, going
- * nowhere, on a phone its icon alone with its popover, the session, the pulse with the running time
- * and Stop while Pilot answers, Stop taken at once, and the title under the
- * head, moving with each message; it comes in at the foot, flashing, and follows each move live.
- * Once closed, a done item's line, never quiet: its icon, its title and the time it closed, Open
- * under the mouse. Its title and Open open its transcript; on a phone Open leaves the line and a
- * tap on it opens the transcript. It never folds, carries no Discuss and no Undo, and is never an
- * ask: no count in the badge or in "N open above".
+ * Pilot's jobs, src/components/timeline/rows.test.ts's; on a finished project above the Finished
+ * divider when it opened before the finish, under the archive question when after it. While open,
+ * a box as a running work item's: the phone-incoming icon and "Conversation", the caller's
+ * environment in a work item's env chip, going nowhere, the session, the pulse with the running
+ * time and Stop while Pilot answers, Stop taken at once, and the title under the head, moving with
+ * each message; it comes in at the foot, flashing, and follows each move live. Once closed, a done
+ * item's line, never quiet: its icon, its title and the time it closed, Open under the mouse. Its
+ * title and Open open its transcript; on a phone Open leaves the line and a tap on it opens the
+ * transcript. It never folds, carries no Discuss and no Undo, and is never an ask: no count in the
+ * badge or in "N open above".
  */
 
 import type { Locator, Page } from '@playwright/test';
@@ -207,59 +207,6 @@ test.describe('A conversation on a short timeline', () => {
 
 test.describe('A conversation on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
-
-  test('open, its box shows the environment as its icon alone, a button named after the environment that links nowhere, sitting on the head’s text as the kind’s icon does, whose tap shows the full name in a popover under it, closed by a tap outside it, Esc and the icon', async ({
-    page,
-    people,
-    projects,
-    links,
-    timeline,
-    conversations,
-  }) => {
-    await links.set({ environment_link_base_url: KUBECODER });
-    const me = await people.signIn();
-    const project = await projects.make({ name: makeUnique('Phone'), members: [me.handle!] });
-    const { caller } = await conversations.caller('RecipeBox-2', 'ui-sweep-triage');
-    const { conversation: id } = await caller.start(project, 'How is the fix going?');
-    await timeline.open(project);
-    const { head, kind, environment: chip, environmentIcon: icon, environmentPopover: popover } = timeline.conversation(id);
-
-    await expect(icon.locator('svg')).toBeVisible();
-    await expect(icon).toHaveAccessibleName('RecipeBox-2');
-    await expect(icon).toHaveAttribute('aria-expanded', 'false');
-    await expect(head.locator('a, [role="link"]')).toHaveCount(0);
-    await expect(chip.locator('.chip-label')).toBeHidden();
-    expect((await chip.boundingBox())!.width).toBeLessThan(30);
-    // Its icon sits on the head's text as the kind's does, lowered once and not twice.
-    const middle = async (svg: Locator) => {
-      const box = (await svg.boundingBox())!;
-      return box.y + box.height / 2;
-    };
-    expect(Math.abs((await middle(icon.locator('svg'))) - (await middle(kind.locator('svg'))))).toBeLessThan(1);
-
-    await expect(popover).toHaveCount(0);
-    await icon.tap();
-    await expect(popover).toHaveText('RecipeBox-2');
-    await expect(popover).toHaveAccessibleName('RecipeBox-2');
-    await expect(icon).toHaveAttribute('aria-expanded', 'true');
-    // Under the icon, and on the screen.
-    const [under, pop] = await Promise.all([icon.boundingBox(), popover.boundingBox()]);
-    expect(pop!.y).toBeGreaterThan(under!.y + under!.height);
-    expect(pop!.x).toBeGreaterThanOrEqual(0);
-    expect(pop!.x + pop!.width).toBeLessThanOrEqual(390);
-    expect(page.context().pages()).toHaveLength(1);
-
-    await page.keyboard.press('Escape');
-    await expect(popover).toHaveCount(0);
-    await icon.tap();
-    await expect(popover).toBeVisible();
-    await icon.tap();
-    await expect(popover).toHaveCount(0);
-    await icon.tap();
-    await expect(popover).toBeVisible();
-    await kind.tap();
-    await expect(popover).toHaveCount(0);
-  });
 
   test('closed, its line has no Open, and a tap on it opens its transcript as a view', async ({
     page,
