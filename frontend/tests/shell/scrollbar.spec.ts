@@ -290,8 +290,23 @@ test.describe('On a phone’s Chrome', () => {
     await expect(bar.root).toHaveAttribute('data-scrolled', '');
     await expect(bar.root).toHaveCSS('opacity', '1');
     // While it shows from the scroll, a finger on its thumb pans the timeline as anywhere else: up,
-    // towards the end, where a drag would have scrolled it back.
-    const panned = await timeline.scrollTop();
+    // towards the end, where a drag would have scrolled it back. The pan flings on past its last
+    // touch, so where it got to is read once it has stood still, over frames and time both.
+    const panned = await timeline.root.evaluate(
+      (feed) =>
+        new Promise<number>((rested) => {
+          let at = feed.scrollTop;
+          let since = performance.now();
+          let frames = 0;
+          const frame = () => {
+            if (feed.scrollTop !== at) [at, since, frames] = [feed.scrollTop, performance.now(), 0];
+            else frames += 1;
+            if (frames >= 10 && performance.now() - since >= 200) rested(at);
+            else requestAnimationFrame(frame);
+          };
+          requestAnimationFrame(frame);
+        }),
+    );
     await bar.touchDrag(cdp, -60);
     await expect.poll(() => timeline.scrollTop()).toBeGreaterThan(panned);
 
