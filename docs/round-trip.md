@@ -484,9 +484,9 @@ writes the file with `controller.putFile`, registers it with `projects.register`
 ([`projects.md`](projects.md)), and ends the run's turn with `controller.finish(…, 'success')`, the
 run playing a line naming its conversation first so that its continuation resumes it. A file removed
 with `removeFile`, or a broken text, fails its read. `fileText` reads what was written back, and
-`projects.reviewed` closes a review over the API. No spec refuses a write-back: the backend's tests
-above do, and the unit suite has how the session log says it (`frontend/src/lib/chat/view.test.ts`),
-as it has the line of a document Pilot works on, on a phone
+`projects.reviewed` closes a review over the API. A write-back the controller refuses is the
+backend's tests' above; how the session log says it is in the unit suite
+(`frontend/src/lib/chat/view.test.ts`), and so is the line of a document Pilot works on, on a phone
 (`src/components/timeline/item.browser.test.tsx`). `clarification.spec.ts` plays the
 clarification run, its held continuation and its reply, and `claimed.spec.ts` a claimed action and
 a researched block, held, handed back, taken over and cancelled. A spec that ends a run which

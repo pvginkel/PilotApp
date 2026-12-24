@@ -664,8 +664,9 @@ pause at Create, in `frontend/tests/projects/create-project.spec.ts`; a job on t
 it follows from, its forms, its Retry, and the job in an opened document's head and a run's log's, on
 a phone too, in `frontend/tests/timeline/jobs.spec.ts`; a job in an open item's head, on a phone's
 row and in a wait's menu, in `item-head.browser.test.tsx` and `item.browser.test.tsx`
-(`frontend/src/components/timeline/`), and one held behind another in `job.browser.test.tsx` there;
-and a job the pause holds, on its line until the Undo that withdraws it and nowhere after, in
+(`frontend/src/components/timeline/`), one held behind another in `job.browser.test.tsx` there, and a
+wait's run coming into its open card's head in `frontend/tests/timeline/waits.spec.ts`; and a job
+the pause holds, on its line until the Undo that withdraws it and nowhere after, in
 `frontend/tests/timeline/undo.spec.ts`. The session log's popover is pinned in `session-log/`, and
 what the log shows a turn was sent there too. The debrief's read and its sections are pinned in
 `TestDebrief` (`timeline/test_timeline_service_debrief.py`) and `TestGetItemDebrief`
