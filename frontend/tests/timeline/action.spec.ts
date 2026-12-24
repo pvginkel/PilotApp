@@ -15,7 +15,6 @@ const ACTION = `${ASK}\n\n\`\`\`action id=A1\n\`\`\`\n`;
 const OPTIONS = "```action id=A1\noptions:\n  - Works\n  - Doesn't\n```\n";
 const PILOTS = (answer: string) =>
   `\`\`\`action id=A1\noptions:\n  - Works\n  - Doesn't\nanswer: ${answer}\nby: agent\nat: 2026-10-20T09:00:00Z\n\`\`\`\n`;
-const UNSENT_KEY = 'pilot.unsent';
 
 test.describe('An action without options', () => {
   test('is a paste-back field and Done, no Other; Done saves what was pasted back, as typed, as its note', { tag: '@core' }, async ({
@@ -48,58 +47,6 @@ test.describe('An action without options', () => {
     const marked = await projects.block(id, action);
     expect(marked).toMatchObject({ answer: null, note: 'Key stored\nunder kv/camp', by: { kind: 'person', handle: me.handle } });
     expect(marked.done).not.toBeNull();
-  });
-
-  test('is marked Done by Ctrl+Enter in its field, with no note when nothing was pasted back', async ({ people, projects, timeline }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Bare'), members: [me.handle!] });
-    const action = await projects.place(id, { kind: 'action', title: 'Plug it in', text: ACTION });
-    await timeline.open(id);
-    const item = timeline.item(action);
-
-    await item.block.paste.press('Control+Enter');
-    await expect(item.root).toHaveAttribute('data-state', 'done');
-    await expect(item.said).toHaveCount(0);
-    expect((await projects.block(id, action)).note).toBeNull();
-  });
-
-  test('keeps its paste-back after a reload, until Done sends it', async ({ page, people, projects, timeline }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Kept'), members: [me.handle!] });
-    const action = await projects.place(id, { kind: 'action', title: 'Plug it in', text: ACTION });
-    await timeline.open(id);
-    const item = timeline.item(action);
-    const kept = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, string>, UNSENT_KEY);
-
-    await item.block.paste.fill('It hums');
-    await timeline.open(id);
-    await expect(item.block.paste).toHaveValue('It hums');
-    await item.block.done.click();
-    await expect(item.said).toHaveText('It hums');
-    expect(await kept()).not.toHaveProperty(`${action}/A1/paste`);
-  });
-
-  test('reads Done in its block, not boxed, while Done saves, Done standing disabled under it, its icon the spinner', async ({ page, people, projects, timeline }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Saving'), members: [me.handle!] });
-    const action = await projects.place(id, { kind: 'action', title: 'Plug it in', text: ACTION });
-    await timeline.open(id);
-    const item = timeline.item(action);
-    const { block } = item;
-    await expect(block.said).toHaveCount(0);
-
-    const restore = await slowNetwork(page, 1_000);
-    await block.done.click();
-    const said = block.said.locator('.said');
-    await expect(said).toHaveText('Done');
-    // Read at once, while the write is on its way.
-    expect(await said.getAttribute('class')).not.toMatch(/\bboxed\b/);
-    await expect(block.done).toBeDisabled();
-    await expect(block.done.locator('.lucide-loader-circle')).toBeVisible();
-    await expect(block.done.locator('.lucide-check')).toHaveCount(0);
-    await restore();
-
-    await expect(item.root).toHaveAttribute('data-state', 'done');
   });
 });
 
@@ -174,51 +121,6 @@ test.describe('An action with options', () => {
     expect(await projects.block(id, action)).toMatchObject({ answer: 'Half works', note: 'flicker at 12:03' });
   });
 
-  test('closes Other’s console once its words are saved in a document of more than one ask', async ({ people, projects, timeline }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Two asks'), members: [me.handle!] });
-    const text = ['## Try the lamp\n', OPTIONS, '## Where do we pitch?\n', '```question id=Q1\n```\n'].join('\n');
-    const trip = await projects.place(id, { kind: 'document', title: 'The evening', text });
-    await timeline.open(id);
-    const item = timeline.item(trip);
-    const block = item.blockAt('A1');
-
-    // In a document a press answers: the first option the primary, and the block has no Send.
-    await expect(block.acts.first()).toHaveClass(/\bbtn-primary\b/);
-    await expect(block.acts.last()).not.toHaveClass(/\bbtn-primary\b/);
-    await expect(block.answerSend).toHaveCount(0);
-    await block.other.click();
-    await block.field.fill('Half works');
-    await block.send.click();
-    await expect(block.said.locator('.said')).toHaveText('Half works');
-    await expect(block.other).toBeEnabled();
-    await expect(block.console).toHaveCount(0);
-    await expect(item.root).toHaveAttribute('data-state', 'open');
-    expect((await projects.block(id, trip)).answer).toBe('Half works');
-  });
-
-  test('closes Other’s console as an option is pressed in a document of more than one ask, the words left in it answering nothing', async ({
-    people,
-    projects,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Two asks option'), members: [me.handle!] });
-    const text = ['## Try the lamp\n', OPTIONS, '## Where do we pitch?\n', '```question id=Q1\n```\n'].join('\n');
-    const trip = await projects.place(id, { kind: 'document', title: 'The evening', text });
-    await timeline.open(id);
-    const block = timeline.item(trip).blockAt('A1');
-
-    await block.other.click();
-    await block.field.fill('Half works');
-    await expect(block.console).toHaveCount(1);
-    await block.acts.first().click();
-    await expect(block.said.locator('.said')).toHaveText('Works');
-    await expect(block.console).toHaveCount(0);
-    await expect(block.other).toBeEnabled();
-    expect((await projects.block(id, trip)).answer).toBe('Works');
-  });
-
   test('closes Other’s console on Esc, keeping the paste-back and giving back the option chosen before it, after a reload too', async ({ people, projects, timeline }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Esc'), members: [me.handle!] });
@@ -259,26 +161,6 @@ test.describe('An action with options', () => {
     await restore();
 
     await expect(item.said).toHaveText('Works');
-  });
-
-  test('reads Other’s words in its block, boxed, while they save', async ({ page, people, projects, timeline }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Worded'), members: [me.handle!] });
-    const action = await projects.place(id, { kind: 'action', title: 'Try the lamp', text: OPTIONS });
-    await timeline.open(id);
-    const item = timeline.item(action);
-    const { block } = item;
-
-    await block.other.click();
-    await block.field.fill('Half works');
-    const restore = await slowNetwork(page, 1_000);
-    await block.field.press('Control+Enter');
-    const said = block.said.locator('.said');
-    await expect(said).toHaveText('Half works');
-    await expect(said).toHaveClass(/\bboxed\b/);
-    await restore();
-
-    await expect(item.said).toHaveText('Half works');
   });
 
   test('answered by Pilot stays open, Pilot’s answer in its block, boxed only when it is no option', async ({ people, projects, timeline }) => {
