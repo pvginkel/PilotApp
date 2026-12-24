@@ -15,12 +15,14 @@ import '@/index.css';
 import { browserState, rememberInBrowser } from '@/lib/browser-state';
 import { startTheme } from '@/lib/theme';
 import { startSize } from '@/lib/zoom';
-import type { Media } from '@/testing/commands';
+import type { Media, Point } from '@/testing/commands';
 import { nextRun } from '@/testing/own';
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
+    desktopScreen: () => Promise<void>;
     emulateMedia: (media: Media) => Promise<void>;
+    finger: (way: Point[]) => Promise<void>;
     freshPage: () => Promise<void>;
     refuseClipboard: () => Promise<void>;
   }

@@ -1,9 +1,10 @@
 import type { DepOptimizationOptions, Plugin, PluginOption } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
+import type { BrowserInstanceOption } from 'vitest/node';
 import { dependencies } from './package.json';
 import appConfig from './vite.config';
-import { emulateMedia, freshPage, refuseClipboard } from './src/testing/commands';
+import { desktopScreen, emulateMedia, finger, freshPage, refuseClipboard } from './src/testing/commands';
 import { listedTests } from './src/testing/listed-tests';
 
 // The zone the tests read their clocks in, Node's and the browser's.
@@ -38,15 +39,27 @@ const noBackend: Plugin = {
   },
 };
 
-// Each file named as a test is one project's, and none is left unrun: the browser's say so in their
-// names, and every other is Node's, where one that draws a component does not load.
+// Each file named as a test is one project's, and none is left unrun or run twice: one for a page says
+// which by the word before its `.test`, and every other is Node's, where one that draws a component
+// does not load.
 const TESTS = 'src/**/*.{test,spec}.{ts,tsx}';
-const BROWSER_TESTS = 'src/**/*.browser.{test,spec}.{ts,tsx}';
-const inBrowser = (file: string): boolean => file.includes('.browser.') && !isTooling(file);
+const PAGE_TESTS = 'src/**/*.{browser,touch}.{test,spec}.{ts,tsx}';
+const pageOf = (file: string): string | undefined => /^src\/.*\.(browser|touch)\.(?:test|spec)\.tsx?$/.exec(file)?.[1];
 
 // The tests of Playwright's own tooling stand in its folder, whose specs it tells by their `.spec.ts`.
 const TOOLING_TESTS = 'tests/**/*.test.{ts,tsx}';
 const isTooling = (file: string): boolean => file.startsWith('tests/');
+
+/**
+ * Chromium with the pages of a project's own, which takes the tests that have its name before their
+ * `.test`. Its files stand here alone: an instance that is given none takes the parent's, which has none.
+ */
+const chromium = (name: 'browser' | 'touch', screen: { hasTouch?: boolean } = {}): BrowserInstanceOption => ({
+  browser: 'chromium',
+  name,
+  include: listed.files?.filter((file) => pageOf(file) === name) ?? [`src/**/*.${name}.{test,spec}.{ts,tsx}`],
+  provider: playwright({ actionTimeout: 5_000, contextOptions: { timezoneId: ZONE, ...screen } }),
+});
 
 // What runs in no page: Tailwind's and the router's build tools.
 const BUILD_ONLY = new Set(['@tailwindcss/vite', '@tanstack/router-cli', 'postcss', 'tailwindcss']);
@@ -68,7 +81,8 @@ const noTimersModule: NonNullable<DepOptimizationOptions['esbuildOptions']>['plu
 
 /**
  * The unit tests, beside the code they test: `*.test.ts` in Node, for logic called with its
- * arguments, and `*.browser.test.tsx` in headless Chromium, for a component drawn with its props.
+ * arguments, and in headless Chromium, for a component drawn with its props, `*.browser.test.tsx` on
+ * a page with a mouse and `*.touch.test.tsx` on one with a touch screen.
  * Those of Playwright's tooling, `tests/support/*.test.ts`, run in Node, in a project of their own.
  * They have no backend: of the app's Vite config they take the plugins, the alias and the defines,
  * never its server, whose proxy would hand a request to whatever listens on the backend's port.
@@ -90,8 +104,8 @@ export default defineConfig({
           name: 'unit',
           environment: 'node',
           env: { TZ: ZONE },
-          include: listed.files?.filter((file) => !inBrowser(file) && !isTooling(file)) ?? [TESTS],
-          exclude: [BROWSER_TESTS],
+          include: listed.files?.filter((file) => pageOf(file) === undefined && !isTooling(file)) ?? [TESTS],
+          exclude: [PAGE_TESTS],
         },
       },
       {
@@ -121,8 +135,9 @@ export default defineConfig({
           esbuildOptions: { plugins: noTimersModule },
         },
         test: {
-          name: 'browser',
-          include: listed.files?.filter(inBrowser) ?? [BROWSER_TESTS],
+          // The two below in one, for `--project`: they share a server and its bundled packages.
+          name: 'chromium',
+          include: [],
           setupFiles: ['./src/testing/setup.browser.ts'],
           // A test file's own page in it, the second half of the start, which Vitest takes from here alone.
           env: { VITEST_BROWSER_IFRAME_TIMEOUT: String(START) },
@@ -132,18 +147,17 @@ export default defineConfig({
             enabled: true,
             headless: true,
             connectTimeout: START,
-            provider: playwright({
-              actionTimeout: 5_000,
-              contextOptions: { timezoneId: ZONE },
-            }),
             // The suite's window; a test sizes its own with page.viewport().
             viewport: { width: 1280, height: 720 },
             testerHtmlPath: './src/testing/tester.html',
-            commands: { emulateMedia, freshPage, refuseClipboard },
+            commands: { desktopScreen, emulateMedia, finger, freshPage, refuseClipboard },
             screenshotDirectory: `${RESULTS}/screenshots`,
             // `--browser.trace=retain-on-failure` keeps Playwright's trace of each failed test here.
             trace: { mode: 'off', tracesDir: `${RESULTS}/traces` },
-            instances: [{ browser: 'chromium', name: 'browser' }],
+            // A page's touch is its context's to have: turned on over CDP, it leaves the page no mouse.
+            // It is no `isMobile` page: that one keeps showing as wide a part as its window was, and so
+            // stands magnified, up to three times, once a test makes the window wider.
+            instances: [chromium('browser'), chromium('touch', { hasTouch: true })],
           },
         },
       },
