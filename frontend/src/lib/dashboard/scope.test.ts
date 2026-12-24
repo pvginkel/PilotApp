@@ -15,15 +15,9 @@ import { describe, expect, test } from 'vitest';
 import type { Catalogue } from '@/lib/dashboard/queries';
 import { chipText, chipWords, drilled, drills, pathWords, upTo, valuesNamed } from '@/lib/dashboard/scope';
 import { readState, writeState, type Chip } from '@/lib/dashboard/state';
+import { dimension } from '@/testing/dashboard';
 
-type Dimension = NonNullable<Catalogue['dimensions']>[number];
-
-/** A dimension of the catalogue's, as much of it as the rules read. */
-function dimension(key: string, group: Dimension['group'], more: Partial<Dimension> = {}): Dimension {
-  return { key, label: key, group, line: '', null: `(No ${key})`, facts: ['call'], values: null, one: null, many: null, next: null, next_null: null, base: null, focus: false, unit: null, ...more };
-}
-
-const DIMENSIONS = {
+const DIMENSIONS: Catalogue = {
   part: 'dimensions',
   dimensions: [
     dimension('project', 'part', { label: 'Project', next: 'psession', next_null: 'sitting' }),
@@ -39,7 +33,7 @@ const DIMENSIONS = {
     dimension('session_start', 'order', { base: 'psession', next: 'pturn' }),
     dimension('turn_seq', 'order', { base: 'pturn' }),
   ],
-} as Catalogue;
+};
 
 const view = (written: string) => readState(written);
 
