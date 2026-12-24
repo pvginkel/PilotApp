@@ -4,20 +4,15 @@
  * each normal form there and writes it back as it is, tells its look-only parts from the rest as
  * the server does, and writes its parts in the server's order and its lists in the server's,
  * whatever order it read them in; every other state the file holds it reads or throws its own
- * `StateFormError`, the server's normal form and its refusals being the server's. No browser, no
- * backend and no test suite lock: the module the page reads and writes a state through is pure.
+ * `StateFormError`, the server's normal form and its refusals being the server's.
  */
 
 import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { expect, test } from '@playwright/test';
+import { join } from 'node:path';
+import { expect, test } from 'vitest';
 import { lookOf, readState, StateFormError, withoutLook, writeState } from '@/lib/dashboard/state';
 
-const FILE = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  '../../../backend/dashboard-states/states.json',
-);
+const FILE = join(import.meta.dirname, '../../../../backend/dashboard-states/states.json');
 
 interface Entry {
   about: string;

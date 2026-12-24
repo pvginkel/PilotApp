@@ -14,8 +14,8 @@
  * the server reads it. What the server refuses, and the words of its refusal, are the server's
  * alone (F154.2).
  *
- * Pure, with no DOM: a spec with no page holds it to the file of states,
- * `backend/dashboard-states/states.json` (`tests/dashboard/state.spec.ts`).
+ * Pure, with no DOM: its unit test holds it to the file of states,
+ * `backend/dashboard-states/states.json` (`state.test.ts`).
  */
 
 const PREFIX = '#dash/';

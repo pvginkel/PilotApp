@@ -287,7 +287,6 @@ test.describe('A selection', () => {
   }
 
   for (const { path, spec } of [
-    { path: 'backend/dashboard-states/states.json', spec: 'dashboard/state.spec.ts' },
     { path: 'frontend/nginx.conf', spec: 'infrastructure/nginx.spec.ts' },
     { path: 'frontend/public/new-icon.svg', spec: 'infrastructure/nginx.spec.ts' },
     { path: 'frontend/src/lib/dashboard/sorts.ts', spec: 'dashboard/measure-rules.spec.ts' },
