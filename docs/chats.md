@@ -712,16 +712,23 @@ start and the chat's Stop in `session_start/`, its follow-up turn in
 environment's tree, so a chat's start in the store needs a file under `/work/PilotProjects` and one
 under the project's folder (`put_file`), or its create is `422`.
 
-The browser suites are `frontend/tests/chat/` (`chat-tab/`, `composer.spec.ts`, `composer-box.spec.ts`
-for the box, its hint and the model and effort at its foot,
-`discuss.spec.ts`, `in-chat.spec.ts`, `steps.spec.ts`, a step line's colour, words and hold),
+The browser suites are `frontend/tests/chat/` (`chat-tab/`, `composer.spec.ts`,
+`composer-box.spec.ts` for the box of a draft's and a new project's chat, `discuss.spec.ts`,
+`in-chat.spec.ts`, `steps.spec.ts` for a step line's colours and words),
 `tests/timeline/quotes.spec.ts` for the chips, and
-`tests/projects/new-project.spec.ts` and `create-project.spec.ts` for the definition chat. The
-Playwright backends start every chat in the store environment of their own fake, `playwright-store`,
-which `recordStore()` (`frontend/tests/support/chats.ts`) puts there, running and exempt, and records
-as the store the backend's record names (`POST /api/testing/environments` with `store`), once per
-backend before its first test. `stock()` puts the store repo on
-its tree, on every call, since the store's update's reset clears the tree
+`tests/projects/new-project.spec.ts` and `create-project.spec.ts` for the definition chat. How the
+chat's pieces are drawn is the unit tests', beside them in `frontend/src/components/chat/`: the
+composer's box with its hint, its foot and its Stop, the column under it, a person's bubble, and a
+reply's steps with their icons, their spinner and their hold. What a turn's records come to is in
+`src/lib/chat/`, and what keeps the chat at its end and marks a reply seen in
+`src/hooks/use-sticky-bottom.browser.test.tsx`, `use-kept-line.browser.test.tsx` and
+`use-seen.browser.test.tsx`.
+
+The Playwright backends start every chat in the store environment of their own fake,
+`playwright-store`, which `recordStore()` (`frontend/tests/support/chats.ts`) puts there, running
+and exempt, and records as the store the backend's record names (`POST /api/testing/environments`
+with `store`), once per backend before its first test. `stock()` puts the store repo on its tree, on
+every call, since the store's update's reset clears the tree
 ([`store-update.md`](store-update.md)), and `stocked()` says whether it is there. `chats.start(project, words, other?)` sends a message and answers
 `{chat, session}` once the store's session works, and `chats.opening(project, folder?)` readies the
 store for a message sent from the composer and answers a wait for its session; `ready(project,

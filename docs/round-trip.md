@@ -483,10 +483,11 @@ through the container's `write_back_service` (`_write_backs_waiting`), and `Roun
 writes the file with `controller.putFile`, registers it with `projects.register`
 ([`projects.md`](projects.md)), and ends the run's turn with `controller.finish(…, 'success')`, the
 run playing a line naming its conversation first so that its continuation resumes it. A file removed
-with `removeFile`, or a broken text, fails its read; once the read has published the document, the
-file removed and `<path>/notes.md` written in its place makes the path a folder, so its write-back
-is refused `409 not-a-file`. `fileText` reads what was written back, and `projects.reviewed` closes a
-review over the API while the session log stands open. `clarification.spec.ts` plays the
+with `removeFile`, or a broken text, fails its read. `fileText` reads what was written back, and
+`projects.reviewed` closes a review over the API. No spec refuses a write-back: the backend's tests
+above do, and the unit suite has how the session log says it (`frontend/src/lib/chat/view.test.ts`),
+as it has the line of a document Pilot works on, on a phone
+(`src/components/timeline/item.browser.test.tsx`). `clarification.spec.ts` plays the
 clarification run, its held continuation and its reply, and `claimed.spec.ts` a claimed action and
 a researched block, held, handed back, taken over and cancelled. A spec that ends a run which
 registered a document ends the pass after it too, since the pass's job runs in the fake's store

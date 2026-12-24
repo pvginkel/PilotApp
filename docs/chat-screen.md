@@ -269,10 +269,14 @@ and `#chat/` then opens a chat; coming to one closes the modals and the popup.
 ## Testing it
 
 The browser's specs are `frontend/tests/chats/`: `tab.spec.ts` (the tab and its dot),
-`addresses.spec.ts`, `found-as-left.spec.ts`, `list.spec.ts`, `list-width.spec.ts`,
-`conversation.spec.ts`, `composer.spec.ts`, `new-chat.spec.ts`, `gone.spec.ts`, `phone.spec.ts`,
-`phone-conversation.spec.ts` and `crossing.spec.ts`, beside the picker's and the popup's
-([`environments.md`](environments.md#tests)). The fixture `chatScreen`
+`addresses.spec.ts`, `found-as-left.spec.ts`, `list.spec.ts`, `list-width.spec.ts` (the one width
+the two lists share, kept in the browser), `conversation.spec.ts`, `composer.spec.ts`,
+`new-chat.spec.ts`, `gone.spec.ts`, `phone.spec.ts`, `phone-conversation.spec.ts` and
+`crossing.spec.ts`, beside the picker's and the popup's
+([`environments.md`](environments.md#tests)). The divider itself, its bounds and its arrow keys are
+in `frontend/src/components/shared/list-divider.browser.test.tsx`, a tab's dot in
+`tab-line.browser.test.tsx` beside it, and the composer's box and a message's words kept until the
+server takes them in `src/components/chat/composer.browser.test.tsx`. The fixture `chatScreen`
 (`frontend/tests/support/page-objects/chat-screen-page.ts`) opens Chat (`open()`: off a phone by the
 top bar's tab, on one by the home's Chat tab, landing on the list) and reads the head (`title`,
 `line`, `mark`, `back`), `list`, a `ChatListPage` (`row(id)`, `ids()`, `part(id, …)`, `newChat`,
