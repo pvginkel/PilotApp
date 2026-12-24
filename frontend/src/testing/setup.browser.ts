@@ -129,6 +129,7 @@ async function startOver(): Promise<void> {
   // The library leaves a test's component standing until the next one draws, where it would write
   // into what is cleared here.
   await cleanup();
+  document.body.replaceChildren();
   vi.restoreAllMocks();
   const { theme, size } = browserState();
   rememberInBrowser(NOTHING_KEPT);

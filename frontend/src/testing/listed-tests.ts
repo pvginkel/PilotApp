@@ -49,7 +49,7 @@ export function listedTests(): ListedTests {
 
 /** Whether a name is a test of this suite. */
 function isUnitTest(name: string): boolean {
-  return /^src\/\S+\.test\.tsx? > /.test(name);
+  return /^src\/\S+\.(?:test|spec)\.tsx? > /.test(name);
 }
 
 /** What finds the tests of these names, by what Vitest matches a pattern with: the name less its path. */

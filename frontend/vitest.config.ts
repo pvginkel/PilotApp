@@ -32,6 +32,12 @@ const noBackend: Plugin = {
   },
 };
 
+// Each file named as a test is one project's, and none is left unrun: the browser's say so in their
+// names, and every other is Node's, where one that draws a component does not load.
+const TESTS = 'src/**/*.{test,spec}.{ts,tsx}';
+const BROWSER_TESTS = 'src/**/*.browser.{test,spec}.{ts,tsx}';
+const inBrowser = (file: string): boolean => file.includes('.browser.');
+
 // What runs in no page: Tailwind's and the router's build tools.
 const BUILD_ONLY = new Set(['@tailwindcss/vite', '@tanstack/router-cli', 'postcss', 'tailwindcss']);
 
@@ -58,7 +64,8 @@ export default defineConfig({
           name: 'unit',
           environment: 'node',
           env: { TZ: ZONE },
-          include: listed.files?.filter((file) => file.endsWith('.ts')) ?? ['src/**/*.test.ts'],
+          include: listed.files?.filter((file) => !inBrowser(file)) ?? [TESTS],
+          exclude: [BROWSER_TESTS],
         },
       },
       {
@@ -76,7 +83,7 @@ export default defineConfig({
         },
         test: {
           name: 'browser',
-          include: listed.files?.filter((file) => file.endsWith('.tsx')) ?? ['src/**/*.browser.test.tsx'],
+          include: listed.files?.filter(inBrowser) ?? [BROWSER_TESTS],
           setupFiles: ['./src/testing/setup.browser.ts'],
           // Vitest's own is 1 s, which a node loaded by other environments outlasts.
           expect: { poll: { timeout: 5_000 } },

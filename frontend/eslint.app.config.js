@@ -10,7 +10,7 @@ export default [
   {
     // The unit tests (vitest.config.ts) and what they share. setup.browser.ts holds the same line as
     // a test runs.
-    files: ['src/**/*.test.{ts,tsx}', 'src/testing/**/*.{ts,tsx}'],
+    files: ['src/**/*.{test,spec}.{ts,tsx}', 'src/testing/**/*.{ts,tsx}'],
     rules: {
       'react-refresh/only-export-components': 'off',
       // The query client, the API's client and hooks, the stream and the providers that fetch. The
