@@ -920,8 +920,7 @@ The Playwright suite's fixtures (`frontend/tests/support/fixtures.ts`):
   `product(index)` a line's parts, `barFill(bar)` how far its bar is filled; and the pre-approvals'
   section, its heading and its buttons.
 - `controller` drives the worker's fake controller, and `conditions` reads what the gold bar and the
-  usage ring read ([`work.md`](work.md)); `haltSettings` sets what the usage halts do
-  ([`usage.md`](usage.md#testing-it)).
+  usage ring read ([`work.md`](work.md), [`usage.md`](usage.md#testing-it)).
 - `outage`: `drop()` has every attempt to open the page's stream answer `503`, and `silence()` has
   the streams that are open send nothing too, their heartbeat included, as a connection that died
   without saying so, through `POST /api/testing/sse/outage` (`?silent=true`), which

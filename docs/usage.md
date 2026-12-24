@@ -516,7 +516,6 @@ and null once deleted. Playwright's backends run the five-hour halt as the hard 
 as the cooperative stop (`loadAppBackendEnv()`, [`controller.md`](controller.md)). A spec that needs
 another setting sets it on the running backend through `PUT /api/testing/halt-settings`
 `{week_halt?, five_hour_halt?}`, in testing mode alone, which sets both holders of the setting,
-`UsageHalts` and `HaltFileService`, a setting left out the one the app booted with: the
-`haltSettings` fixture, `await haltSettings.set({ week_halt: 'no_new_work' })`, set before the
-reading that makes the halt, which puts the usage under the limits and the settings back after the
-spec (`usage-halts.spec.ts`'s no-new-work halt).
+`UsageHalts` and `HaltFileService`, a setting left out the one the app booted with: before the
+reading that makes the halt, and back again once the usage is under the limits. None does: how a
+halt of no new work reads is in `src/lib/utils/status-labels.test.ts`.
