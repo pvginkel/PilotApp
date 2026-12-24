@@ -10,8 +10,8 @@ listed test REPEATS times and no other. No test is rerun, so that no red is
 hidden: the detect-flakes mode stays off. It lists its own reds as any run
 does, a repeat under the test's own name. A listed test the tree does not have
 is skipped and named in the output, since the driver runs the same list on the
-commit before the phase, and a name of the Playwright suite is skipped without
-a word. With nothing left to execute, the run passes.
+commit before the phase, and a name of a suite of the frontend's is skipped
+without a word. With nothing left to execute, the run passes.
 """
 
 import os
@@ -39,10 +39,12 @@ def lines_of(file: Path) -> list[str]:
     return [line for line in file.read_text().split("\n") if line]
 
 
-def is_playwrights(name: str) -> bool:
-    """Whether ``name`` is a test of the Playwright suite,
-    ``tests/shell/ask.spec.ts › <describe> › <title>``."""
-    return ".spec.ts" in name.partition("::")[0]
+def is_frontends(name: str) -> bool:
+    """Whether ``name`` is a test of a suite of the frontend's: Playwright's,
+    ``tests/shell/ask.spec.ts › <describe> › <title>``, or the unit suite's,
+    ``src/lib/links.test.ts > <describe> > <title>``."""
+    path = name.partition("::")[0]
+    return ".spec.ts" in path or ".test.ts" in path
 
 
 class ListedTests:
@@ -85,9 +87,7 @@ def main() -> int:
     list_file = Path(os.environ.pop(RERUN_TESTS_VARIABLE))
     failed_tests_file = take_failed_tests_file()
 
-    listed = ListedTests(
-        name for name in lines_of(list_file) if not is_playwrights(name)
-    )
+    listed = ListedTests(name for name in lines_of(list_file) if not is_frontends(name))
     files = listed.files()
     if not files:
         # A pytest given no file would run the whole suite.

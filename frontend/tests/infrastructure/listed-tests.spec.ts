@@ -72,6 +72,7 @@ const FAILS_TOO = 'tests/reds.spec.ts › fails too';
 const PASSES = 'tests/shell/greens.spec.ts › passes';
 
 const PYTESTS = 'tests/api/test_items.py::TestList::test_shows[a.spec.ts › b]';
+const UNIT_TESTS = 'src/lib/links.test.ts > Links in text > shows a.spec.ts › b';
 
 test.describe('The tests that went red', () => {
   let tree: InventedTree;
@@ -167,14 +168,14 @@ test('passes', () => {});
     expect(REPEATS).toBe(5);
   });
 
-  test('are skipped and named where the tree does not have them, the other suite’s without a word', () => {
+  test('are skipped and named where the tree does not have them, the other suites’ without a word', () => {
     const gone = [
       'tests/shell/greens.spec.ts › Asking › passes too',
       'tests/shell/gone.spec.ts › passes',
       'tests/shell/greens.spec.ts › pass',
     ];
 
-    const nested = rerun([gone[0], PASSES, PYTESTS, gone[1], gone[2]]);
+    const nested = rerun([gone[0], PASSES, PYTESTS, gone[1], UNIT_TESTS, gone[2]]);
 
     expect(nested.status, nested.output).toBe(0);
     expect(nested.executed).toEqual({ [PASSES]: Array(REPEATS).fill('passed') });
@@ -184,6 +185,7 @@ test('passes', () => {});
         "  🔂 1 of Playwright's 4 listed tests ran, 5 times each and never retried."
     );
     expect(nested.output).not.toContain('test_items.py');
+    expect(nested.output).not.toContain('links.test.ts');
   });
 
   test('are not said to be gone where a spec does not load', () => {
@@ -200,7 +202,8 @@ test('passes', () => {});
 
   for (const { left, name } of [
     { left: 'one the tree does not have', name: 'tests/shell/gone.spec.ts › passes' },
-    { left: 'one of the other suite', name: PYTESTS },
+    { left: 'one of the backend’s suite', name: PYTESTS },
+    { left: 'one of the unit suite', name: UNIT_TESTS },
   ]) {
     test(`pass with nothing to execute: ${left}`, () => {
       const nested = rerun([name]);

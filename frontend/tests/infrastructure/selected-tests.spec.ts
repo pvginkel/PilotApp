@@ -93,7 +93,13 @@ const COPIED = ['a › b', 'on [x] (2)', 'for @ada', 'by reads.spec.ts'].map(
 );
 const THE_CORE = 'tests/timeline/screen.spec.ts › A screen › opens';
 
-const PYTESTS = 'tests/api/test_items.py::TestList::test_shows[names.spec.ts › b]';
+// The unit suite's as its own runs print one, and as its lists have it.
+const OTHER_SUITES = [
+  'tests/api/test_items.py::TestList::test_shows[names.spec.ts › b]',
+  ' FAIL  |browser| src/components/names.browser.test.tsx > Naming > shows names.spec.ts › b',
+  'src/lib/names.test.ts > Naming',
+  'src/lib/names.test.ts',
+];
 
 test.describe('A selection', () => {
   let tree: InventedTree;
@@ -233,14 +239,14 @@ test.describe('A selection', () => {
     });
   }
 
-  test('skips what the tree does not have and names it, the other suite’s names without a word', () => {
+  test('skips what the tree does not have and names it, the other suites’ names without a word', () => {
     const gone = [
       'tests/shell/gone.spec.ts › Naming',
       'tests/shell/names.spec.ts › Naming › a pa',
       'Naming › copied on [x] (2)',
     ];
 
-    const nested = select(['frontend/tests/shell/gone.spec.ts', 'backend/gone.json'], [...gone, PYTESTS]);
+    const nested = select(['frontend/tests/shell/gone.spec.ts', 'backend/gone.json'], [...gone, ...OTHER_SUITES]);
 
     expect(nested.status, nested.output).toBe(0);
     expect(Object.keys(nested.executed)).toEqual([THE_CORE]);
@@ -248,7 +254,7 @@ test.describe('A selection', () => {
       '  NOT FOUND frontend/tests/shell/gone.spec.ts - a changed spec, not in this tree\n' +
         gone.map(name => `  NOT FOUND ${name} - a named test, not in this tree\n`).join('')
     );
-    expect(nested.output).not.toContain('test_items.py');
+    for (const name of OTHER_SUITES) expect(nested.output).not.toContain(name);
   });
 
   test('says of no name that it is gone where a spec does not load, and leaves no list', () => {

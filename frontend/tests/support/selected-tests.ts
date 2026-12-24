@@ -24,7 +24,7 @@ import { posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ReporterDescription } from '@playwright/test';
 import type { FullConfig, Reporter, Suite, TestCase } from '@playwright/test/reporter';
-import { escaped, isPytests, linesOf, nameOf, patternOf, SEPARATOR, TEST_DIR } from './listed-tests';
+import { escaped, isAnotherSuites, linesOf, nameOf, patternOf, SEPARATOR, TEST_DIR } from './listed-tests';
 
 const CHANGED_FILES_VARIABLE = 'DEV_CHANGED_FILES';
 const NAMED_TESTS_VARIABLE = 'DEV_NAMED_TESTS';
@@ -66,7 +66,7 @@ export function selectedTests(): SelectedTests {
   const options: ReporterOptions = {
     changedSpecs,
     readers: readersOf(changed.filter(path => !isSpec(path) && !isShared(path))),
-    named: linesOf(process.env[NAMED_TESTS_VARIABLE]!).filter(name => !isPytests(name)),
+    named: linesOf(process.env[NAMED_TESTS_VARIABLE]!).filter(name => !isAnotherSuites(name)),
   };
   return { grep: grepOf(options), reporters: [[fileURLToPath(import.meta.url), options]] };
 }

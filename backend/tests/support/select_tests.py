@@ -39,7 +39,7 @@ from typing import Any
 import pytest
 
 from tests.support.failed_tests import add_failed_tests, take_failed_tests_file
-from tests.support.rerun_tests import is_playwrights, lines_of
+from tests.support.rerun_tests import is_frontends, lines_of
 
 CHANGED_FILES_VARIABLE = "DEV_CHANGED_FILES"
 NAMED_TESTS_VARIABLE = "DEV_NAMED_TESTS"
@@ -376,7 +376,7 @@ def main(workers: str) -> int:
     named = lines_of(Path(os.environ.pop(NAMED_TESTS_VARIABLE)))
 
     selection = Selection(
-        TestTree(Path()), changed, (name for name in named if not is_playwrights(name))
+        TestTree(Path()), changed, (name for name in named if not is_frontends(name))
     )
     files = selection.files()
     if not files:

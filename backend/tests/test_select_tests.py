@@ -289,6 +289,7 @@ def test_fails():
 
 _NAMED_FILE = "tests/engine/test_named.py"
 _PLAYWRIGHTS = "tests/shell/ask.spec.ts › Asking › shows a.py::test_b"
+_UNIT_TESTS = "src/lib/links.test.ts > Links in text > shows a.py::test_b"
 
 
 @pytest.fixture
@@ -363,6 +364,7 @@ class TestSelection:
                 f"{_NAMED_FILE}::TestNamed::test_gone",
                 "tests/engine/test_gone.py::test_one",
                 _PLAYWRIGHTS,
+                _UNIT_TESTS,
             ],
         )
 

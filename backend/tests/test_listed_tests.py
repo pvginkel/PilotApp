@@ -158,6 +158,7 @@ _ALL_REDS = [*_REDS_BUT_ONE, "tests/test_reds.py::test_fails_too"]
 _PASSES = "tests/test_greens.py::test_passes"
 
 _PLAYWRIGHTS = "tests/shell/ask.spec.ts › Asking › shows a.py::test_b"
+_UNIT_TESTS = "src/lib/links.test.ts > Links in text > shows a.py::test_b"
 
 # On the run's one process, and on xdist's workers.
 _PROCESSES = pytest.mark.parametrize(
@@ -340,7 +341,7 @@ class TestRerunTests:
             "tests/test_gone.py::test_passes",
         ]
 
-        result = rerun([gone[0], _PASSES, *gone[1:], _PLAYWRIGHTS])
+        result = rerun([gone[0], _PASSES, *gone[1:], _PLAYWRIGHTS, _UNIT_TESTS])
 
         assert result.ret == pytest.ExitCode.OK
         assert outcomes_of(result) == {(_PASSES, "PASSED"): REPEATS}
@@ -349,6 +350,7 @@ class TestRerunTests:
             f"SKIPPED {name} - not in this tree" for name in gone
         ]
         assert "ask.spec.ts" not in result.stdout.str()
+        assert "links.test.ts" not in result.stdout.str()
 
     @pytest.mark.parametrize(
         "name",
@@ -356,8 +358,9 @@ class TestRerunTests:
             "tests/test_greens.py::test_gone",
             "tests/test_gone.py::test_passes",
             _PLAYWRIGHTS,
+            _UNIT_TESTS,
         ],
-        ids=["no such test", "no such file", "the other suite's"],
+        ids=["no such test", "no such file", "Playwright's", "the unit suite's"],
     )
     def test_passes_with_nothing_left_to_execute(
         self,

@@ -12,9 +12,9 @@
  *   other. No test is retried, so that no red is hidden: the detect-flakes mode is off
  *   (detect-flakes.ts). A listed test the tree does not have is skipped and named in the output,
  *   since the driver runs the same list on the commit before the phase, and a name of the backend's
- *   suite is skipped without a word. The two settings that only the command line has are the test
- *   verb's (.kubecoder/project.yaml): one worker over its four, which takes no test suite lock, and
- *   `--pass-with-no-tests`.
+ *   suite or of the unit suite is skipped without a word. The two settings that only the command line
+ *   has are the test verb's (.kubecoder/project.yaml): one worker over its four, which takes no test
+ *   suite lock, and `--pass-with-no-tests`.
  *
  * A test's name is what the output prints, less what moves: the path, every describe and the title,
  * `tests/shell/ask.spec.ts › <describe> › <title>`, with no project, line, column or tag.
@@ -62,7 +62,7 @@ export function rerunsListedTests(): boolean {
 export function listedTests(): ListedTests {
   const failedTests = process.env[FAILED_TESTS_VARIABLE] || undefined;
   const list = process.env[RERUN_TESTS_VARIABLE];
-  const listed = list ? linesOf(list).filter(name => !isPytests(name)) : undefined;
+  const listed = list ? linesOf(list).filter(name => !isAnotherSuites(name)) : undefined;
   const options: ReporterOptions = { failedTests, listed };
   return {
     grep: listed && grepOf(listed),
@@ -78,9 +78,13 @@ export function linesOf(file: string): string[] {
     .filter(line => line !== '');
 }
 
-/** Whether a name is a test of the backend's suite, `tests/api/test_items.py::TestList::test_one[a]`. */
-export function isPytests(name: string): boolean {
-  return /^[^›]*\.py(::|$)/.test(name);
+/**
+ * Whether a name is a test of the backend's suite, `tests/api/test_items.py::TestList::test_one[a]`,
+ * or of the unit suite, `src/lib/links.test.ts > <describe> > <title>`: by its path, which stands
+ * before the first ` › ` of a name of this suite's.
+ */
+export function isAnotherSuites(name: string): boolean {
+  return /^[^›]*\.(?:py(?:::|$)|test\.tsx?(?:[\s:]|$))/.test(name);
 }
 
 /** A test's name, as the lists have it. */
