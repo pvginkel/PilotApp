@@ -83,8 +83,8 @@ function isShared(path: string): boolean {
 /**
  * The specs that read one of these files, found by its name in their source: a text that is the
  * file's name, or that name with folders above it. A spec that lists folders also reads each file
- * below one it names. And those that import a value from one, a module of src/, whose rules such a
- * spec tests with no screen between.
+ * below one it names. And those that import a value from one, a module of src/, as a setting a test
+ * turns on.
  */
 function readersOf(paths: string[]): string[] {
   const specs = readdirSync(TEST_DIR, { recursive: true, encoding: 'utf8' })
