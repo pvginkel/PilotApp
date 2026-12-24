@@ -52,6 +52,7 @@ describe('A work item’s line', () => {
     expect(held({ held_reason: 'controller_unreachable' })).toEqual(waiting('Waiting for the controller'));
     expect(held({ held_reason: 'slot', held_running: 3 })).toEqual(waiting('Waiting for a slot · 3 running'));
     expect(held({ held_reason: 'store_update' })).toEqual(waiting('Waiting for Pilot’s update'));
+    expect(held({ held_reason: 'five_hour_halt' })).toEqual(waiting('Halted at the five-hour limit'));
   });
 
   test('reads “Paused” while it is idle under its project’s pause, its nudge owed', () => {

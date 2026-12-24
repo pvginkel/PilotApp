@@ -25,7 +25,6 @@ const WEEK_DOES = String.raw`The running work items are asked to stop at their n
 const FIVE_HOUR_DOES = String.raw`Pilot has stopped every running work item, and ${HOLDS}`;
 
 const WEEK_BADGE = new RegExp(`^Halted at the week’s limit since ${CLOCK}$`);
-const FIVE_HOUR_BADGE = new RegExp(`^Halted at the five-hour limit since ${CLOCK}$`);
 // A fresh reading's line gives its share alone; a stale one's, the reading's age.
 const weekLine = (percent: number, age = '') =>
   new RegExp(
@@ -97,29 +96,6 @@ test.describe('The usage halts', () => {
     await expect(shell.goldBadge('week_halt')).toHaveCount(0);
     await expect(item.running).toBeVisible();
     await expect(item.environment).toBeVisible();
-  });
-
-  test('the five-hour holds a work item’s start, its line saying so, and shows on the gold bar, a line on a phone', async ({
-    people,
-    projects,
-    controller,
-    timeline,
-    shell,
-    page,
-  }) => {
-    const project = await setUp({ people, projects });
-    await controller.usage({ seven_day: 0.5, five_hour: 0.8 });
-    const work = await startIn(projects, project, 'held');
-    await timeline.open(project);
-
-    await expect(timeline.item(work).work.cue).toHaveText('Halted at the five-hour limit');
-    await expect(shell.goldBadge('five_hour_halt')).toHaveText(FIVE_HOUR_BADGE);
-    await expect(shell.goldBadge('five_hour_halt')).toHaveAttribute('title', fiveHourLine(80));
-
-    await page.setViewportSize(PHONE);
-    await expect(shell.goldLine('five_hour_halt')).toHaveText('Halted at the five-hour limit');
-    await shell.goldLine('five_hour_halt').click();
-    await expect(shell.goldText(shell.goldFlyout)).toHaveText(fiveHourLine(80));
   });
 
   test('both show, the outage’s first, then the week’s, then the five-hour’s, and a held start says the week’s', async ({

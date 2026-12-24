@@ -5,11 +5,11 @@
  * themes at 4.5:1 or better; on a phone, with no top bar, it is a line across the page's
  * top, in gold tokens of its own, light and dark, the home under it as every screen: the badge's words on
  * one line, without the time, cut where they do not fit, a tap opening a flyout with the
- * condition's whole line and the overrule it offers (R26). It goes when the controller answers again, and nothing dismisses it. The time it began carries its date once that is an
- * earlier day than the viewer's today (R9). A stream that comes back up reads it again, covering a
- * turn missed while it was down (design 2 §6.2). A controller that answers about one environment
- * turns nothing on (review O2). While the store's update holds, it shows Pilot updating its store
- * since the update was made, before the halts', and goes at its lift (F144.4).
+ * condition's whole line and the overrule it offers (R26). It goes when the controller answers again,
+ * and nothing dismisses it. A stream that comes back up reads it again, covering a turn missed while it
+ * was down (design 2 §6.2). A controller that answers about one environment turns nothing on (review
+ * O2). The date its time carries on a later day (R9), and the line of the store's update (F144.4), are
+ * gold-bar.browser.test.tsx's.
  */
 
 import type { Page } from '@playwright/test';
@@ -19,15 +19,10 @@ import { makeUnique, waitForUiState } from '../support/helpers';
 import { createDeploymentSseHelper } from '../support/helpers/deployment-sse';
 import { PHONE_ZOOM } from '../support/screen';
 import { ShellPage } from '../support/page-objects/shell-page';
-import { TICKS_MS } from '../support/store-update';
 
 const CLOCK = String.raw`\d\d:\d\d`;
-const lineOf = (since: string) => new RegExp(String.raw`^The controller has been unreachable since ${since}\. Nothing starts until it answers\.$`);
-const badgeOf = (since: string) => new RegExp(`^Controller unreachable since ${since}$`);
-const LINE = lineOf(CLOCK);
-const BADGE = badgeOf(CLOCK);
-const updatingLine = (since: string) =>
-  `Pilot is updating its store since ${since}. No chat answers and no job of Pilot’s starts until it is done; work items go on.`;
+const LINE = new RegExp(String.raw`^The controller has been unreachable since ${CLOCK}\. Nothing starts until it answers\.$`);
+const BADGE = new RegExp(`^Controller unreachable since ${CLOCK}$`);
 const PHONE = { width: 390, height: 844 };
 const NARROW = { width: 280, height: 700 };
 const WEEK_LINE = new RegExp(String.raw`^Work items have been halted at the week’s usage limit since ${CLOCK}\. 92% of the week’s quota is used\. .+ go on\.$`);
@@ -160,51 +155,6 @@ test.describe('The gold bar', () => {
     for (const each of [other, late]) await expect(each.goldBadge('outage')).toHaveCount(0);
   });
 
-  test('gives the date with the time it began once that is an earlier day, on the badge, its title and a phone’s flyout', async ({
-    page,
-    people,
-    shell,
-    controller,
-    conditions,
-    deploymentSse,
-  }) => {
-    // The fixture's restore waits for the backend to read the controller answering at its fleet
-    // stream's reconnect, whose backoff grows while the outage holds.
-    test.setTimeout(90_000);
-    await people.signIn();
-    await controller.outage(true);
-    const [{ since }] = await conditions.read();
-
-    // The page's clock runs from the moment the outage began: its today is the outage's day.
-    await page.clock.install({ time: new Date(since) });
-    await shell.open('/profile');
-    await deploymentSse.ensureConnected();
-    await expect(shell.goldBadge('outage')).toHaveText(BADGE);
-    await expect(shell.goldBadge('outage')).toHaveAttribute('title', LINE);
-
-    // The page left open past its midnight.
-    const { toMidnight, dated } = await page.evaluate((at) => {
-      const began = new Date(at);
-      const midnight = new Date(began.getFullYear(), began.getMonth(), began.getDate() + 1);
-      const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(began);
-      const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }).format(began);
-      return { toMidnight: midnight.getTime() - began.getTime(), dated: `${day}, ${clock}` };
-    }, since);
-    await page.clock.fastForward(toMidnight + 60_000);
-    await expect(shell.goldBadge('outage')).toHaveText(badgeOf(dated));
-    await expect(shell.goldBadge('outage')).toHaveAttribute('title', lineOf(dated));
-
-    await page.setViewportSize(PHONE);
-    await shell.goldLine('outage').click();
-    await expect(shell.goldText(shell.goldFlyout)).toHaveText(lineOf(dated));
-
-    // A page opened on a later day reads it dated as it opens.
-    const later = await page.context().newPage();
-    await later.clock.install({ time: new Date(Date.parse(since) + toMidnight + 60_000) });
-    await later.goto('/profile');
-    await expect(new ShellPage(later).goldBadge('outage')).toHaveText(badgeOf(dated));
-  });
-
   test('is read again when the stream comes back up, showing an outage that began while it was down', async ({
     page,
     people,
@@ -238,54 +188,6 @@ test.describe('The gold bar', () => {
 
     await controller.outage(false);
     await expect(shell.goldBadge('outage')).toHaveCount(0);
-  });
-
-  test('shows Pilot updating its store while the store’s update holds, since it was made, before the halts’, and goes at its lift', async ({
-    page,
-    people,
-    shell,
-    controller,
-    conditions,
-    storeUpdate,
-    deploymentSse,
-  }) => {
-    await people.signIn();
-    await shell.open('/profile');
-    await deploymentSse.ensureConnected();
-    await waitForUiState(page, 'shell.conditions', 'ready');
-    await expect(shell.goldBadge('store_update')).toHaveCount(0);
-
-    const { made_at } = await storeUpdate.make();
-    const held = (await conditions.read()).find((condition) => condition.code === 'store_update');
-    expect(Date.parse(held!.since)).toBe(Date.parse(made_at));
-    const since = await page.evaluate(
-      (at) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }).format(new Date(at)),
-      made_at,
-    );
-
-    // The server tells the open browsers at its timer's next tick.
-    await expect(shell.goldBadge('store_update')).toHaveText(`Pilot is updating since ${since}`, { timeout: TICKS_MS });
-    await expect(shell.goldBadge('store_update')).toHaveAttribute('title', updatingLine(since));
-    await expect(shell.goldBadges.getByRole('button')).toHaveCount(0);
-
-    await controller.usage({ seven_day: 0.92, five_hour: 0.1 });
-    await expect(shell.goldBadge('week_halt')).toBeVisible();
-    const badges = shell.goldBadges.getByTestId('shell.gold-badges.badge');
-    expect(await badges.evaluateAll((each) => each.map((badge) => badge.getAttribute('data-condition')))).toEqual([
-      'store_update',
-      'week_halt',
-    ]);
-
-    await page.setViewportSize(PHONE);
-    await expect(shell.goldLine('store_update')).toHaveText('Pilot is updating');
-    await shell.goldLine('store_update').click();
-    await expect(shell.goldText(shell.goldFlyout)).toHaveText(updatingLine(since));
-
-    // Its flyout goes with it.
-    await storeUpdate.lift();
-    await expect(shell.goldLine('store_update')).toHaveCount(0);
-    await expect(shell.goldFlyout).toHaveCount(0);
-    await expect(shell.goldLine('week_halt')).toBeVisible();
   });
 
   test('on a phone keeps each condition to one line, its words cut where the width runs out, and opens its whole line in a flyout on a tap', async ({
