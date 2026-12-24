@@ -1,7 +1,8 @@
 /**
  * A button that starts Pilot's work (F59.3; ui-conventions, "Buttons that write or start work"):
  * under the mouse its icon gives way to Pilot's mark without the avatar's circle, Lucide's play at
- * its foot, and comes back off it; a phone, with no hover, shows none. Which buttons is the server's
+ * its foot, and comes back off it; that a phone, with no hover, shows none is
+ * src/components/shared/busy-icon.touch.test.tsx's. Which buttons is the server's
  * reading per item, `close_starts_work`: of a one-ask item of Pilot's own its Send, a question's
  * carrying Lucide's send, and none of its options; a document's Send answers and its dialog's
  * Confirm; a review's Reviewed; never a notice's Read, an answer inside a document before its
@@ -17,7 +18,6 @@ import type { Projects } from '../support/projects';
 
 const MARK = '.job-glyph';
 const SPINNER = '.lucide-loader-circle';
-const PHONE = { width: 390, height: 844 };
 const TENT = '```decision id=D1\noptions:\n  - Dome: up in five minutes\n  - Tunnel\n```\n';
 const QUESTION = 'Where do we pitch?\n\n```question id=Q1\n```\n';
 const NOTICE = 'The site opens in May.\n';
@@ -167,23 +167,5 @@ test.describe('A button that starts Pilot’s work', () => {
     await item.resume.click();
     await expect(item.stop).toBeVisible();
     await expectUnmarked(item.stop);
-  });
-});
-
-test.describe('On a phone', () => {
-  test.use({ viewport: PHONE, hasTouch: true });
-
-  test('no button shows the mark: with no hover, a stopped work item’s Resume keeps its icon', async ({ page, people, projects, timeline }) => {
-    const me = await people.signIn();
-    const id = await projects.make({ name: makeUnique('Phone resume'), members: [me.handle!] });
-    const work = await stoppedIn(projects, id);
-    await timeline.open(id);
-    const item = timeline.item(work).work;
-    expect(await page.evaluate(() => window.matchMedia('(hover: hover)').matches)).toBe(false);
-
-    await item.resume.hover();
-
-    await expect(item.resume.locator('.lucide-play')).toBeVisible();
-    await expect(item.resume.locator(MARK)).toBeHidden();
   });
 });
