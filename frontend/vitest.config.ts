@@ -13,6 +13,12 @@ const ZONE = 'Europe/Amsterdam';
 // keeps what a red gate wrote in it.
 const RESULTS = 'test-results/unit';
 
+// How long a page may take to start, in milliseconds. It starts as fast as the node lets it, and past
+// this the run ends red with no test run. Vitest's own minute was outlasted once, on a node that ran
+// several suites: a first start, as each of CI's is, bundles the packages beside it, which with four
+// suites side by side took a page from under a second to nine.
+const START = 300_000;
+
 // The tests that went red, listed where DEV_FAILED_TESTS names a file, and run again alone where
 // DEV_RERUN_TESTS names such a list.
 const listed = listedTests();
@@ -85,11 +91,14 @@ export default defineConfig({
           name: 'browser',
           include: listed.files?.filter(inBrowser) ?? [BROWSER_TESTS],
           setupFiles: ['./src/testing/setup.browser.ts'],
+          // A test file's own page in it, the second half of the start, which Vitest takes from here alone.
+          env: { VITEST_BROWSER_IFRAME_TIMEOUT: String(START) },
           // Vitest's own is 1 s, which a node loaded by other environments outlasts.
           expect: { poll: { timeout: 5_000 } },
           browser: {
             enabled: true,
             headless: true,
+            connectTimeout: START,
             provider: playwright({
               actionTimeout: 5_000,
               contextOptions: { timezoneId: ZONE },
