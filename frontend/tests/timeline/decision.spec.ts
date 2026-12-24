@@ -355,32 +355,6 @@ test.describe('Other’s console', () => {
     expect(await kept()).not.toHaveProperty(`${decision}/D1/choice`);
   });
 
-  test('lies under everything else in Esc’s order: Esc elsewhere closes the keys list first, then the console', async ({
-    page,
-    people,
-    projects,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Order'), members: [me.handle!] });
-    const decision = await projects.place(id, { kind: 'decision', title: 'Which tent?', text: DECISION });
-    await timeline.open(id);
-    const { block } = timeline.item(decision);
-
-    await block.other.click();
-    await block.field.fill('The van');
-    await timeline.item(decision).title.click();
-    await expect(block.field).not.toBeFocused();
-    await page.keyboard.press('?');
-    await expect(page.getByTestId('shell.keys')).toBeVisible();
-
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('shell.keys')).toBeHidden();
-    await expect(block.console).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(block.console).toHaveCount(0);
-  });
-
   test('grows from one line to eight, then scrolls, and keeps Send in view at the foot of the timeline', async ({
     people,
     projects,

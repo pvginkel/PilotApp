@@ -67,7 +67,6 @@ export class ShellPage {
   /** The profile menu's foot: the short hash of the commit the page is built from. */
   readonly profileVersion: Locator;
   readonly keys: Locator;
-  readonly keysBackdrop: Locator;
   /** The tint of a dropped connection, over the whole page (F149), and its badge. */
   readonly connection: Locator;
   readonly connectionBadge: Locator;
@@ -113,7 +112,6 @@ export class ShellPage {
     this.signOut = page.getByTestId('app-shell.topbar.user.logout');
     this.profileVersion = page.getByTestId('shell.profile.version');
     this.keys = page.getByTestId('shell.keys');
-    this.keysBackdrop = page.getByTestId('shell.keys.backdrop');
     this.connection = page.getByTestId('shell.connection');
     this.connectionBadge = page.getByTestId('shell.connection.badge');
   }

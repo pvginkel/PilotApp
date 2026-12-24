@@ -1,7 +1,7 @@
 /**
  * The usage ring's popover (F196.3, F196.4), on the app's plain popover surface: it opens on a
  * press on the ring, and its button again, a press outside, which does nothing else, or Esc closes
- * it, Esc in its place in the keys' order. It holds the plan's limits off the usage endpoint's
+ * it (its place in Esc's order is keys.browser.test.tsx's). It holds the plan's limits off the usage endpoint's
  * answer, a line each with its name, when it resets and its share over its bar, which takes the
  * ring's amber and red, then the week by product; one the app has no words for under the endpoint's
  * own name; without an answer the week's limit alone, and before any figures none; a stale
@@ -12,7 +12,6 @@
 import type { Page } from '@playwright/test';
 import { cssColour } from '../support/contrast';
 import { expect, test } from '../support/fixtures';
-import { makeUnique } from '../support/helpers';
 import { PHONE_ZOOM } from '../support/screen';
 import { fromNow, usageAnswer } from '../support/usage-answer';
 
@@ -139,23 +138,6 @@ test.describe('The usage ring’s popover', () => {
     await expect(shell.dashboardTab).toHaveAttribute('aria-current', 'page');
 
     await usage.ring.click();
-    await expect(usage.popover).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(usage.popover).toHaveCount(0);
-  });
-
-  test('is Esc’s after a session log’s popover, whichever opened last', async ({ page, people, projects, sessionLog, usage }) => {
-    const me = await people.signIn();
-    const project = await projects.make({ name: makeUnique('Esc'), members: [me.handle!] });
-    const work = await projects.startWork(project, { title: 'Counting the herons', brief: 'Count the herons.', cwd: '/work/Example' });
-    await sessionLog.open(project, work);
-    await expect(sessionLog.overlay).toBeVisible();
-    // By the keyboard: a press on the ring would close the session log, being outside it.
-    await usage.ring.press('Enter');
-    await expect(usage.popover).toBeVisible();
-
-    await page.keyboard.press('Escape');
-    await expect(sessionLog.overlay).toHaveCount(0);
     await expect(usage.popover).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(usage.popover).toHaveCount(0);
