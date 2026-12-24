@@ -4,17 +4,14 @@
  * the line of an item Pilot is working on (tests/work/registered.spec.ts), a settled section's line
  * (src/components/timeline/settled.browser.test.tsx),
  * a document's head, the project's documents' heads and an attachment's view, and a plan task's row
- * and a plan note, which gain Discuss with it, putting the task's or the note's link into the
- * composer (F187.1). Off a phone the pair shows on the thing's hover or keyboard focus, taking no
+ * and a plan note, which gain Discuss with it (src/components/projects/plan-popover.browser.test.tsx) (F187.1). Off a phone the pair shows on the thing's hover or keyboard focus, taking no
  * room on a head until then, left of every icon the head shows always, on a block's head left of
- * who answered and when, so that nothing moves; always in a document's head; on a step's row and a
- * note at the end of the title's first line, its room kept. On a phone it shows always, on the
+ * who answered and when, so that nothing moves; always in a document's head. On a phone it shows always, on the
  * timeline too, but on no done line, whose menu has *Copy link* beside *Discuss*
  * (tests/timeline/waits.spec.ts), and a session log's view has it
  * (tests/timeline/phone-items.spec.ts) (F187.2). A press copies the thing's full link, as plain text
- * and, as HTML, under the thing's name; its icon the check in the success green for 1.5 s, and a
- * toast; a copy the browser refuses, its permission to the clipboard denied, an error toast and no
- * check (F187.3).
+ * and, as HTML, under the thing's name (F187.3), a block's its section's heading; what the icon and
+ * the toast say of it is src/components/shared/link-button.browser.test.tsx's.
  */
 
 import type { Locator, Page } from '@playwright/test';
@@ -24,7 +21,6 @@ import { makeUnique } from '../support/helpers';
 import { attachmentAddress } from '../support/page-objects/timeline-page';
 import type { AttachedFile } from '../support/projects';
 
-const DECISION = 'Which tent for the trip?\n\n```decision id=D1\noptions:\n  - Dome\n  - Tunnel\n```\n';
 const ACTION = 'Plug the lamp in.\n\n```action id=A1\n```\n';
 const CONFIRM = 'The tag is cut.\n\n```decision id=C1\ntype: confirmation\nproposal: Push the release\nbecause: auto-pilot-off\n```\n';
 const AT = 'at: 2026-10-20T10:00:00Z';
@@ -59,11 +55,13 @@ async function touching(left: Locator, right: Locator): Promise<void> {
 
 test.describe('The pair', () => {
   test('stands immediately left of Discuss on an item’s head, a confirmation card and a block’s head, off a phone on the thing’s hover or keyboard focus, taking no room until then, left of what the head shows always and of who answered, neither moving', async ({
+    context,
     page,
     people,
     projects,
     timeline,
   }) => {
+    await allowClipboard(context);
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Pair'), members: [me.handle!] });
     const action = await projects.place(id, { kind: 'action', title: 'Light the hall', text: ACTION });
@@ -126,6 +124,13 @@ test.describe('The pair', () => {
     expect(discussed.x + discussed.width).toBeLessThanOrEqual(whoBox.x);
     expect(await whoIn()).toEqual(who);
     await expect(document.blockAt('Q2').link).toBeHidden();
+
+    // A press on it copies the block's link, under its section's heading.
+    await answered.link.click();
+    await expectCopied(page, answered.link, 'Link copied');
+    const { link } = await projects.item(id, packing);
+    expect(await copied(page)).toBe(`${link}/blocks/Q1-how-many-pegs`);
+    expect(await copiedHtml(page)).toContain(`<a href="${link}/blocks/Q1-how-many-pegs">How many pegs?</a>`);
   });
 
   test('stands always in a document’s head after its copy, in the project’s documents’ heads and in an attachment’s view, each carrying its own link', async ({
@@ -156,68 +161,6 @@ test.describe('The pair', () => {
     await expect(overlay.title).toHaveText('Tent notes');
     await touching(overlay.link, overlay.discuss);
     await expect(overlay.link).toHaveAttribute('data-link', attachments[0]!.link);
-  });
-});
-
-test.describe('A press on the link icon', () => {
-  test('copies the thing’s full link as plain text and, as HTML, under the thing’s name; the icon is the check in the success green for 1.5 s, and a toast says the link was copied', async ({
-    context,
-    page,
-    people,
-    projects,
-    timeline,
-  }) => {
-    await allowClipboard(context);
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Press'), members: [me.handle!] });
-    const decision = await projects.place(id, { kind: 'decision', title: 'Which tent?', text: DECISION });
-    const packing = await projects.place(id, { kind: 'document', title: 'Packing', text: PACKING });
-    const { link } = await projects.item(id, decision);
-    expect(link).toMatch(/\/items\/\d+-which-tent$/);
-    await timeline.open(id);
-    const item = timeline.item(decision);
-
-    await item.head.hover();
-    // How long the check stands, from the button's own state.
-    await item.link.evaluate((button) => {
-      const times: number[] = [];
-      new MutationObserver(() => times.push(performance.now())).observe(button, { attributeFilter: ['data-copy-state'] });
-      (window as unknown as { checked: number[] }).checked = times;
-    });
-    await item.link.click();
-    await expectCopied(page, item.link, 'Link copied');
-    expect(await copied(page)).toBe(link);
-    expect(await copiedHtml(page)).toContain(`<a href="${link}">Which tent?</a>`);
-    await expect(item.link).toHaveAttribute('data-copy-state', 'idle');
-    await expect(item.link.locator('svg')).toHaveClass(/\blucide-link\b/);
-    const [shown, gone] = await page.evaluate(() => (window as unknown as { checked: number[] }).checked);
-    expect(gone! - shown!).toBeGreaterThan(1200);
-    expect(gone! - shown!).toBeLessThan(2500);
-
-    // A block's link, under its section's heading.
-    const block = timeline.item(packing).blockAt('Q1');
-    await block.head.hover();
-    await block.link.click();
-    await expectCopied(page, block.link, 'Link copied');
-    const { link: document } = await projects.item(id, packing);
-    expect(await copied(page)).toBe(`${document}/blocks/Q1-how-many-pegs`);
-    expect(await copiedHtml(page)).toContain(`<a href="${document}/blocks/Q1-how-many-pegs">How many pegs?</a>`);
-  });
-
-  test('refused by the browser, the page given no permission to the clipboard, shows an error toast and no check', async ({ page, people, projects, timeline }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Refused'), members: [me.handle!] });
-    const decision = await projects.place(id, { kind: 'decision', title: 'Which tent?', text: DECISION });
-    await timeline.open(id);
-    const item = timeline.item(decision);
-
-    await item.head.hover();
-    await item.link.click();
-    const toast = page.getByTestId('app-shell.toast.item');
-    await expect(toast).toContainText('The browser refused to copy the link');
-    await expect(toast).toHaveAttribute('data-toast-type', 'error');
-    await expect(item.link).toHaveAttribute('data-copy-state', 'idle');
-    await expect(item.link.locator('svg')).toHaveClass(/\blucide-link\b/);
   });
 });
 

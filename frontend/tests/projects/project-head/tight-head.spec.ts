@@ -513,20 +513,6 @@ test.describe('The head on a phone', () => {
     expect(notes.x + notes.width).toBeLessThanOrEqual(390);
   });
 
-  test('a tap on the donut shows the Plan tab', async ({ people, projects, projectHead, phoneTabs }) => {
-    const me = await people.signIn();
-    const id = await projects.make({ name: makeUnique('Donut'), members: [me.handle!], tasks: [step('a', 'in_progress')] });
-    await projectHead.open(id);
-    await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
-
-    await projectHead.donut.tap();
-    await expect(phoneTabs.tab('plan')).toHaveAttribute('aria-selected', 'true');
-    await expect(phoneTabs.plan.steps.getByTestId('project.plan.step.title')).toHaveText(['Step a']);
-    await expect(projectHead.plan).toHaveCount(0);
-    await projectHead.donut.tap();
-    await expect(phoneTabs.tab('plan')).toHaveAttribute('aria-selected', 'true');
-  });
-
   test('the members are two circles at most: the first member’s avatar, then the second’s, or a “+N” level with it, naming the rest on its tooltip and to a screen reader', async ({
     people,
     projects,

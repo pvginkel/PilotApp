@@ -1,10 +1,10 @@
 /**
- * A project's screen on a phone (F98.3): tabs at the bottom, Timeline, Chat, Plan and Documents,
- * each its icon over its name, the one showing in the primary's tint, its icon on a pill; the
- * head's Discuss, Documents and Draft buttons gone, the tabs being them (F2.3). Chat carries the
+ * A project's screen on a phone (F98.3): tabs at the bottom, Timeline, Chat, Plan and Documents, drawn
+ * as src/components/projects/phone-project.browser.test.tsx says; the head's Discuss, Documents and Draft buttons gone, the tabs being them (F2.3). Chat carries the
  * unread dot (F43) and Documents its count (F37.3) on the icon's corner; Chat and Documents are the
- * side panel's tabs between the head and the tabs, without the panel's head (F38.1); Plan is the
- * plan popover's content as a page, its rows a thumb's height (F3.7). A draft's tabs are Chat, the
+ * side panel's tabs between the head and the tabs, without the panel's head (F38.1); Plan, which the
+ * head's donut shows too, is the plan popover's content as a page (F3.7;
+ * src/components/projects/plan-popover.browser.test.tsx). A draft's tabs are Chat, the
  * definition chat in the timeline's place with Create project at its end, Draft and Documents.
  * Every project opens on its Timeline, and a draft on its Chat, whatever panel the browser keeps for
  * it, which the phone neither reads nor changes. A conversation with Pilot about the project adds no
@@ -15,14 +15,13 @@
  * from any tab, and one project leads to another through it; a reload keeps the tab.
  */
 
-import type { Locator, Page } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { makeUnique, makeUniqueToken, waitForUiState } from '../support/helpers';
 import { isOnTop } from '../support/page-objects/panel-page';
 import type { PhoneTabsPage } from '../support/page-objects/phone-tabs-page';
 import type { ProjectHeadPage } from '../support/page-objects/project-head-page';
 import { projectAddress } from '../support/projects';
-import { scrolled, underMiddle } from '../support/steps';
 
 // Invented lines in `claude`'s shapes (backend/tests/fixtures/raw/), each naming its conversation.
 const CONVERSATION = '4d7a2e91-6b3c-4f05-8e1d-9c2b5a7f3e64';
@@ -39,33 +38,7 @@ const TRIP = 'The plan for the trip.\n';
 const SLEEP = '## Where do we sleep?\n\n```decision id=D1\noptions:\n  - Tent\n  - Cabin\n```\n';
 const draftText = (title: string, slug: string) => [`---\nslug: ${slug}\n---\n`, `# ${title}\n`, 'A week by the lake.\n', SLEEP].join('\n');
 
-type Note = { id: string; summary: string; content: string };
-const note = (id: string): Note => ({ id, summary: `Summary ${id}`, content: `Content ${id}` });
-const step = (id: string, status: 'pending' | 'in_progress' | 'done', notes: Note[] = []) => ({ id, title: `Step ${id}`, status, notes });
-
-/** A colour as the browser computes it, from the page's tokens: `hsl(var(--primary))`. */
-function colourOf(page: Page, colour: string): Promise<string> {
-  return page.evaluate((css) => {
-    const probe = document.createElement('div');
-    probe.style.backgroundColor = css;
-    document.body.append(probe);
-    const computed = getComputedStyle(probe).backgroundColor;
-    probe.remove();
-    return computed;
-  }, colour);
-}
-
 const boxOf = async (locator: Locator) => (await locator.boundingBox())!;
-
-/** The tab's name, its last line of text, where it stands. */
-function nameBox(tab: Locator) {
-  return tab.evaluate((button) => {
-    const range = document.createRange();
-    range.selectNode(button.lastChild!);
-    const { x, y, width, height } = range.getBoundingClientRect();
-    return { x, y, width, height };
-  });
-}
 
 /** What stands between the head and the tabs fills the space between them, across the screen. */
 async function expectBetween(locator: Locator, projectHead: ProjectHeadPage, phoneTabs: PhoneTabsPage) {
@@ -78,43 +51,6 @@ async function expectBetween(locator: Locator, projectHead: ProjectHeadPage, pho
 
 test.describe('The tabs at the bottom on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
-
-  test('end the screen: Timeline, Chat, Plan and Documents, each its icon over its name, the Timeline showing in the primary’s tint on its pill; the head has no Discuss, Documents or Draft', async ({
-    page,
-    people,
-    projects,
-    projectHead,
-    timeline,
-    phoneTabs,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Tabs'), members: [me.handle!] });
-    await timeline.open(id);
-
-    await expect(phoneTabs.tabs).toHaveText(['Timeline', 'Chat', 'Plan', 'Documents']);
-    await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
-    for (const key of ['chat', 'plan', 'documents'] as const) await expect(phoneTabs.tab(key)).toHaveAttribute('aria-selected', 'false');
-    expect(await projectHead.controls()).toEqual(['shell.home-button', 'project.autopilot', 'project.donut', 'project.menu.button']);
-
-    const bar = await boxOf(phoneTabs.root);
-    expect(bar.x).toBe(0);
-    expect(bar.width).toBe(390);
-    expect(bar.y + bar.height).toBe(844);
-    await expectBetween(timeline.root, projectHead, phoneTabs);
-    for (const tab of await phoneTabs.tabs.all()) {
-      const [own, pill, name] = await Promise.all([boxOf(tab), boxOf(tab.locator('.pill')), nameBox(tab)]);
-      expect(pill.y + pill.height).toBeLessThanOrEqual(name.y + 0.5);
-      expect(pill.x + pill.width / 2).toBeCloseTo(own.x + own.width / 2, 0);
-      expect(name.x + name.width / 2).toBeCloseTo(own.x + own.width / 2, 0);
-      await expect(tab.locator('.pill svg.icon')).toBeVisible();
-    }
-
-    const showing = phoneTabs.tab('timeline');
-    await expect(showing).toHaveCSS('color', await colourOf(page, 'hsl(var(--primary-muted-foreground))'));
-    await expect(showing.locator('.pill')).toHaveCSS('background-color', await colourOf(page, 'hsl(var(--primary-muted-strong))'));
-    await expect(phoneTabs.tab('chat')).toHaveCSS('color', await colourOf(page, 'hsl(var(--muted-foreground))'));
-    await expect(phoneTabs.tab('chat').locator('.pill')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  });
 
   test('Chat and Documents are the side panel’s tabs between the head and the tabs, without its head, the Timeline under them; Chat carries the unread dot and Documents its count on the icon’s corner', { tag: '@core' }, async ({
     people,
@@ -183,85 +119,11 @@ test.describe('The tabs at the bottom on a phone', () => {
     ).resolves.toBe(false);
   });
 
-  test('Plan is the plan popover’s content as a page, its rows a thumb’s height, a step’s notes listed on a tap; with no steps, none yet', async ({
-    people,
-    projects,
-    projectHead,
-    timeline,
-    phoneTabs,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.make({
-      name: makeUnique('Plan'),
-      members: [me.handle!],
-      tasks: [step('a', 'done'), step('b', 'in_progress', [note('tapped')]), step('c', 'in_progress'), step('d', 'pending')],
-    });
-    const none = await projects.make({ name: makeUnique('Unplanned'), members: [me.handle!] });
-    await timeline.open(id);
-
-    await phoneTabs.tab('plan').tap();
-    await expect(phoneTabs.tab('plan')).toHaveAttribute('aria-selected', 'true');
-    await expect(phoneTabs.plan.heading).toHaveText('The plan · 1 of 4 done');
-    await expect(phoneTabs.plan.steps.getByTestId('project.plan.step.title')).toHaveText(['Step a', 'Step b', 'Step c', 'Step d']);
-    for (const [index, state] of ['done', 'now', 'now', 'pending'].entries()) {
-      await expect(phoneTabs.plan.steps.nth(index)).toHaveAttribute('data-state', state);
-    }
-    await expect(timeline.root).toBeHidden();
-    await expect(projectHead.plan).toHaveCount(0);
-    await expectBetween(phoneTabs.plan.root, projectHead, phoneTabs);
-    for (const row of await phoneTabs.plan.steps.all()) expect((await boxOf(row)).height).toBeGreaterThanOrEqual(40);
-
-    const noted = phoneTabs.planStep('Step b');
-    await noted.notesButton.tap();
-    await expect(noted.notes.getByTestId('project.plan.step.notes.note.summary')).toHaveText(['Summary tapped']);
-    await noted.notesButton.tap();
-    await expect(noted.notes).toHaveCount(0);
-
-    await timeline.open(none);
-    await phoneTabs.tab('plan').tap();
-    await expect(phoneTabs.plan.heading).toHaveText('The plan');
-    await expect(phoneTabs.plan.steps).toHaveCount(0);
-    await expect(phoneTabs.plan.none).toHaveText('No steps yet.');
-  });
-
-  test('Plan opens with its first step in progress, or with none its first not started, at its middle; a step near the list’s end stays at that end', async ({
-    people,
-    projects,
-    timeline,
-    phoneTabs,
-  }) => {
-    const me = await people.signIn();
-    const code = (index: number) => String(index + 1).padStart(2, '0');
-    // Sixty steps: those before `done` done, those of `going` in progress.
-    const opened = async (done: number, going: number[]) => {
-      const id = await projects.make({
-        name: makeUnique('Long'),
-        members: [me.handle!],
-        tasks: Array.from({ length: 60 }, (_, index) => step(code(index), going.includes(index) ? 'in_progress' : index < done ? 'done' : 'pending')),
-      });
-      await timeline.open(id);
-      await phoneTabs.tab('plan').tap();
-      await expect(phoneTabs.plan.steps).toHaveCount(60);
-      return scrolled(phoneTabs.plan.root);
-    };
-
-    let place = await opened(40, [30, 50]);
-    expect(place.furthest).toBeGreaterThan(600);
-    expect(Math.abs(await underMiddle(phoneTabs.plan.root, phoneTabs.plan.steps.nth(30)))).toBeLessThanOrEqual(1);
-
-    place = await opened(25, []);
-    expect(Math.abs(await underMiddle(phoneTabs.plan.root, phoneTabs.plan.steps.nth(25)))).toBeLessThanOrEqual(1);
-
-    place = await opened(1, [1]);
-    expect(place.top).toBe(0);
-    place = await opened(58, [58]);
-    expect(Math.abs(place.top - place.furthest)).toBeLessThanOrEqual(1);
-  });
-
   test('Back from Chat, Plan or Documents shows the Timeline, leaving it the one entry, and Back there shows the home; a reload keeps the tab; the head’s arrow shows the home from any tab, whose row opens another project on its Timeline', async ({
     page,
     people,
     projects,
+    projectHead,
     projectList,
     shell,
     timeline,
@@ -272,7 +134,13 @@ test.describe('The tabs at the bottom on a phone', () => {
     const otherName = makeUnique('Other');
     const other = await projects.makeWithSession({ name: otherName, members: [me.handle!] });
     await timeline.open(id);
+    expect(await projectHead.controls()).toEqual(['shell.home-button', 'project.autopilot', 'project.donut', 'project.menu.button']);
 
+    // The head's donut shows the Plan tab, the plan as a page over the timeline.
+    await projectHead.donut.tap();
+    await expect(phoneTabs.tab('plan')).toHaveAttribute('aria-selected', 'true');
+    await expect(phoneTabs.plan.heading).toHaveText('The plan');
+    await expect(timeline.root).toBeHidden();
     await phoneTabs.tab('chat').tap();
     await phoneTabs.tab('plan').tap();
     await phoneTabs.tab('documents').tap();

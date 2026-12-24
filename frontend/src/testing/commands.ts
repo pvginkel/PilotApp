@@ -23,3 +23,7 @@ export const freshPage: BrowserCommand = async ({ page }) => {
   await page.mouse.move(-1, -1);
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
 };
+
+/** Whether the page may use the clipboard, which it may at a run's start (vitest.config.ts); without it the browser refuses a copy itself. */
+export const allowClipboard: BrowserCommand<[allowed: boolean]> = ({ context }, allowed) =>
+  allowed ? context.grantPermissions(['clipboard-read', 'clipboard-write']) : context.clearPermissions();
