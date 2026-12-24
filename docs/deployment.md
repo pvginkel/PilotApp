@@ -63,7 +63,8 @@ dev until all of it is green. Its stages, in order:
    to do ([below](#a-push-of-docs-alone)).
 2. **`Test and build images`** starts five stages at once. A red one stops no other, so a build's
    page names every failure:
-   - `Test frontend`, the Playwright suite, once on a test-mode build under `vite preview`
+   - `Test frontend`, the frontend's unit suite ([`unit-tests.md`](unit-tests.md)) and then, red or
+     green, the Playwright suite, once on a test-mode build under `vite preview`
      ([`ui.md`](ui.md#testing-it)), at four workers;
    - `Test backend`, the backend's suite, on three processes;
    - `Test sidecar`, `go vet` and `go test -race` of `sidecar/` in a `golang` container on the image
@@ -92,8 +93,9 @@ build aborts one still running, and Jenkins aborts one that takes over 60 minute
 pipeline library's `modernApp.testSuites`. The other three stages run in the build's one agent pod,
 which prefers srvk8s1, the node for Jenkins' pods (D366).
 
-- **Playwright's**, `pilot-frontend-validation-<n>`, prefers srvk8s1 too, for the cores its four
-  workers keep busy, and requests one CPU, which holds its share against the agent pod's work.
+- **The frontend's**, `pilot-frontend-validation-<n>`, prefers srvk8s1 too, for the cores
+  Playwright's four workers keep busy, and requests one CPU, which holds its share against the agent
+  pod's work.
 - **The backend's**, `pilot-backend-validation-<n>`, goes to srvk8s2 or srvk8s3, so that it takes no
   CPU from Playwright. Where neither has room it runs beside Playwright on srvk8s1 and does not wait
   (D367). Its pod is limited to 2.4 cores, which leaves production's pods a share of a small node's
