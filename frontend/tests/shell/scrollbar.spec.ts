@@ -1,15 +1,13 @@
 /**
- * A pane's drawn scrollbar (P-269, D5): on every pane that scrolls a page's content, the browser's
- * own bar hidden and a drawn one over the pane's right edge, taking none of its width; drawn while
- * the content overflows, shown under the mouse, with the keyboard's focus in the pane, while dragged
- * and for a moment after any scroll; its thumb dragged, its track pressed to page, the wheel over it
- * scrolling the pane; in either theme; and on a phone shown under a finger's scroll and taking no
- * touch (P-378 §18). A code block and a text field keep the browser's bar.
+ * A pane's drawn scrollbar (P-269, D5) as the app's panes have it, and as a finger finds it: on every
+ * pane that scrolls a page's content the browser's own bar hidden and a drawn one beside it, a code
+ * block and a text field keeping the browser's; and on a phone shown under a finger's scroll and
+ * taking no touch (P-378 §18). Its place, its thumb and the mouse's and the keyboard's hold on it are
+ * scroll-bar.browser.test.tsx's.
  */
 
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
-import { cssColour } from '../support/contrast';
 import { makeUnique } from '../support/helpers';
 import type { Projects } from '../support/projects';
 import { DrawnBar, expectDrawnBar } from '../support/scroll-bar';
@@ -27,152 +25,6 @@ async function longProject(projects: Projects, member: string): Promise<string> 
 }
 
 const barOf = (page: Page, timeline: TimelinePage) => new DrawnBar(page, timeline.root, 'timeline.scrollbar');
-
-test.describe('The timeline’s drawn scrollbar', () => {
-  test('floats over its right edge, taking none of its width, hidden until the mouse is over the timeline; its thumb as long as the view is of what scrolls, standing where the view does', async ({
-    page,
-    people,
-    projects,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    await timeline.open(await longProject(projects, me.handle!));
-    await expect.poll(() => timeline.fromEnd()).toBeLessThan(2);
-    const bar = barOf(page, timeline);
-
-    await expectDrawnBar(timeline.root);
-    await expect(bar.root).toBeVisible();
-    await expect(bar.root).toHaveCSS('opacity', '0');
-    const column = await timeline.root.locator('.feed-inner').boundingBox();
-    await timeline.root.hover();
-    await expect(bar.root).toHaveCSS('opacity', '1');
-    // Shown, it moves nothing.
-    expect(await timeline.root.locator('.feed-inner').boundingBox()).toEqual(column);
-
-    const end = await bar.geometry();
-    expect(end.bar.x + end.bar.width).toBeCloseTo(end.pane.right, 0);
-    expect(end.bar.y).toBeCloseTo(end.pane.top, 0);
-    expect(end.bar.height).toBeCloseTo(end.pane.clientHeight, 0);
-    expect(end.thumb.height).toBeCloseTo(Math.max(32, (end.bar.height * end.pane.clientHeight) / end.pane.scrollHeight), 0);
-    expect(end.thumb.y + end.thumb.height).toBeCloseTo(end.bar.y + end.bar.height, 0);
-
-    await timeline.scrollToTop();
-    await expect.poll(async () => (await bar.geometry()).thumb.y).toBeCloseTo(end.bar.y, 0);
-    await timeline.root.evaluate((feed) => (feed.scrollTop = (feed.scrollHeight - feed.clientHeight) / 2));
-    await expect
-      .poll(async () => {
-        const { bar: track, thumb } = await bar.geometry();
-        return thumb.y - track.y - (track.height - thumb.height) / 2;
-      })
-      .toBeCloseTo(0, 0);
-  });
-
-  test('is not drawn while the timeline does not overflow', async ({ people, projects, timeline, page }) => {
-    const me = await people.signIn();
-    await timeline.open(await projects.makeWithSession({ name: makeUnique('Short'), members: [me.handle!] }));
-    await expect(timeline.opening).toBeVisible();
-    await timeline.root.hover();
-
-    await expect(barOf(page, timeline).root).toBeHidden();
-    expect(await timeline.root.evaluate((feed) => (feed as HTMLElement).offsetWidth - feed.clientWidth)).toBe(0);
-  });
-
-  test('shows for a moment after any scroll, the mouse elsewhere, and while the keyboard’s focus is in the timeline, whose keys scroll it', async ({
-    page,
-    people,
-    projects,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    await timeline.open(await longProject(projects, me.handle!));
-    await expect.poll(() => timeline.fromEnd()).toBeLessThan(2);
-    const bar = barOf(page, timeline);
-    await expect(bar.root).toHaveCSS('opacity', '0');
-
-    await timeline.root.evaluate((feed) => feed.scrollBy({ top: -200 }));
-    await expect(bar.root).toHaveAttribute('data-scrolled', '');
-    await expect(bar.root).toHaveCSS('opacity', '1');
-    await expect(bar.root).not.toHaveAttribute('data-scrolled');
-    await expect(bar.root).toHaveCSS('opacity', '0');
-
-    // Tab from a line of the timeline's: the focus in it from the keyboard.
-    await timeline.items.last().getByText('a few lines').click();
-    await page.mouse.move(0, 0);
-    await expect(bar.root).toHaveCSS('opacity', '0');
-    await page.keyboard.press('Tab');
-    expect(await page.evaluate(() => document.activeElement?.closest('[data-testid="timeline"]') !== null)).toBe(true);
-    await expect(bar.root).not.toHaveAttribute('data-scrolled');
-    await expect(bar.root).toHaveCSS('opacity', '1');
-    const top = await timeline.scrollTop();
-    await page.keyboard.press('PageUp');
-    await expect.poll(() => timeline.scrollTop()).toBeLessThan(top);
-  });
-
-  test('drags with its thumb, pages towards a press on its track, and scrolls the timeline under the wheel; its thumb widens under the mouse', async ({
-    page,
-    people,
-    projects,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    await timeline.open(await longProject(projects, me.handle!));
-    await expect.poll(() => timeline.fromEnd()).toBeLessThan(2);
-    const bar = barOf(page, timeline);
-    await timeline.root.hover();
-    await expect(bar.thumb).toHaveCSS('width', '6px');
-    await bar.thumb.hover();
-    await expect(bar.thumb).toHaveCSS('width', '10px');
-
-    const { pane } = await bar.geometry();
-    const ratio = await bar.ratio();
-    await bar.drag(page, -100);
-    await expect.poll(() => timeline.scrollTop()).toBeCloseTo(pane.over - 100 * ratio, -0.5);
-    // Nothing of the timeline's got selected on the way.
-    expect(await page.evaluate(() => window.getSelection()!.toString())).toBe('');
-
-    const dragged = await timeline.scrollTop();
-    const step = 0.875 * pane.clientHeight;
-    const { bar: track, thumb } = await bar.geometry();
-    await page.mouse.click(track.x + track.width / 2, thumb.y - 10);
-    await expect.poll(() => timeline.scrollTop()).toBeCloseTo(dragged - step, -0.5);
-    const paged = await timeline.scrollTop();
-    await page.mouse.click(track.x + track.width / 2, track.y + track.height - 4);
-    await expect.poll(() => timeline.scrollTop()).toBeCloseTo(Math.min(pane.over, paged + step), -0.5);
-
-    const before = await timeline.scrollTop();
-    await page.mouse.move(track.x + track.width / 2, track.y + track.height / 2);
-    await page.mouse.wheel(0, -120);
-    await expect.poll(() => timeline.scrollTop()).toBe(before - 120);
-  });
-
-  test('draws its thumb in the muted words’ colour in the light and the dark theme, and widens it with no transition under the reduced-motion setting', async ({
-    page,
-    people,
-    projects,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const id = await longProject(projects, me.handle!);
-    const bar = barOf(page, timeline);
-
-    const colours: string[] = [];
-    for (const theme of ['light', 'dark'] as const) {
-      await page.emulateMedia({ colorScheme: theme });
-      await timeline.open(id);
-      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-      await timeline.root.hover();
-      await expect(bar.root).toHaveCSS('opacity', '1');
-      const colour = await cssColour(page, 'hsl(var(--muted-foreground) / 0.45)');
-      await expect(bar.thumb).toHaveCSS('background-color', colour);
-      colours.push(colour);
-    }
-    expect(colours[0]).not.toBe(colours[1]);
-
-    await expect(bar.thumb).toHaveCSS('transition-duration', '0s');
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await expect(bar.thumb).toHaveCSS('transition-duration', '0.12s');
-  });
-});
 
 test.describe('Every pane that scrolls a page’s content', () => {
   test('off a phone draws its bar, with no gutter: the timeline, the side column, the panel’s tabs and its chat, a document’s tab, the session log, the plan popover and the profile page; a code block and a text field keep the browser’s', async ({
