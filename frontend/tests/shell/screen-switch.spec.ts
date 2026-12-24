@@ -2,8 +2,8 @@
  * A switch that never blanks the screen (H5): the router keeps the screen it leaves until the
  * project's head and its timeline are read, or a draft's chats, and until a document's tab has its
  * document; the project's tab reads its project's on hover or touch, so that its switch waits for
- * nothing; and a wait that lasts 200 ms shows the loading bar, under the top bar, on a phone at the
- * page's top, until the screen comes. What the page shows is read at each change of its DOM, by the
+ * nothing; and a wait that lasts 200 ms shows the loading bar, on a phone at the page's top, until the
+ * screen comes (off one, and to the millisecond, loading-bar.browser.test.tsx's). What the page shows is read at each change of its DOM, by the
  * page's clock, so that a screen drawn between two reads shows in the record.
  */
 
@@ -28,8 +28,6 @@ interface Shown {
   untitled: boolean;
   /** The new project's screen: a head with no members. */
   fresh: boolean;
-  /** The loading bar. */
-  bar: boolean;
   /** When, by the page's clock. */
   at: number;
 }
@@ -53,7 +51,6 @@ async function watch(page: Page): Promise<() => Promise<Watched>> {
         items: document.querySelectorAll('[data-testid="timeline.item"]').length,
         untitled: Array.from(document.querySelectorAll('[data-testid="overlay"]')).some((tab) => !tab.querySelector('[data-testid="overlay.title"]')?.textContent),
         fresh: one('project.head') !== null && one('project.members') === null,
-        bar: one('shell.loading') !== null,
       };
       const last = record.shown.at(-1);
       if (last === undefined || (Object.keys(shown) as (keyof typeof shown)[]).some((key) => last[key] !== shown[key])) {
@@ -113,51 +110,6 @@ test.describe('A switch of screens', () => {
       [a, 1],
       [b, 1],
     ]);
-  });
-
-  test('that waits 200 ms shows the loading bar under the top bar, across the page, the screen left standing until the project’s comes', async ({
-    page,
-    people,
-    projects,
-    projectList,
-    timeline,
-    projectHead,
-    shell,
-  }) => {
-    const me = await people.signIn();
-    const a = makeUnique('A');
-    const aId = await projects.makeWithSession({ name: a, members: [me.handle!] });
-    await projects.place(aId, { kind: 'document', title: 'At A', text: card('At A') });
-    const b = makeUnique('B');
-    const bId = await projects.makeWithSession({ name: b, members: [me.handle!] });
-    await projects.place(bId, { kind: 'document', title: 'At B', text: card('At B') });
-    await timeline.open(aId);
-    await expect(shell.loading).toHaveCount(0);
-
-    const record = await watch(page);
-    const restore = await slowNetwork(page, 800);
-    await projectList.tab(b).click();
-    await expect(shell.loading).toBeVisible();
-    await expect(shell.loading).toHaveAttribute('role', 'progressbar');
-    await expect(projectHead.name).toHaveText(a);
-    const bar = (await shell.loading.boundingBox())!;
-    const top = (await shell.topBar.boundingBox())!;
-    expect([bar.x, bar.width, bar.height]).toEqual([0, page.viewportSize()!.width, 3]);
-    expect(bar.y).toBeCloseTo(top.y + top.height, 0);
-
-    await expect(projectHead.name).toHaveText(b);
-    await expect(shell.loading).toHaveCount(0);
-    await restore();
-
-    const { shown, pressed } = await record();
-    expect(screens(shown)).toEqual([
-      [a, 1],
-      [b, 1],
-    ]);
-    // Not before the wait has lasted 200 ms, over the screen left.
-    const barred = shown.find((each) => each.bar)!;
-    expect(barred.at - pressed).toBeGreaterThanOrEqual(200);
-    expect(barred.name).toBe(a);
   });
 
   test('to a project whose tab was under the mouse waits for nothing: the tab read its head and timeline', async ({
