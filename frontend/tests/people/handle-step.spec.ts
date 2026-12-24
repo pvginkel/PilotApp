@@ -1,7 +1,7 @@
 /**
  * The handle step (F137): at a first sign-in it stands under the top bar, on a phone under the top
  * bar's block of colour, whose user menu works there, and the app opens once the person has chosen
- * their handle.
+ * their handle, the usage ring and the notifications' offer with it.
  */
 
 import { test, expect } from '../support/fixtures';
@@ -80,11 +80,23 @@ test.describe('The handle step', () => {
     await signOut;
   });
 
-  test('Enter chooses the handle, and the app opens on the address asked for', { tag: '@core' }, async ({ page, people, shell, handleStep, profile }) => {
+  test('Enter chooses the handle, and the app opens on the address asked for', { tag: '@core' }, async ({
+    page,
+    people,
+    shell,
+    handleStep,
+    profile,
+    usage,
+    browserPush,
+  }) => {
+    await browserPush.install();
     await people.firstSignIn({ name: 'Ada Lovelace' });
     await shell.open('/profile');
-    await expect(handleStep.root).toBeVisible();
+    await expect(handleStep.field).toHaveValue('ada');
     await expect(profile.root).toHaveCount(0);
+    // Neither the usage ring nor the notifications' offer stands before the app is open.
+    await expect(usage.ring).toHaveCount(0);
+    await expect(shell.offer).toHaveCount(0);
 
     const handle = makeUnique('ada', 8);
     await handleStep.field.fill(handle);
@@ -95,6 +107,8 @@ test.describe('The handle step', () => {
     await expect(shell.app).toBeVisible();
     await expect(profile.handle).toHaveText(handle);
     await expect(shell.avatar).toHaveAttribute('data-colour', /^[1-6]$/);
+    await expect(usage.ring).toBeVisible();
+    await expect(shell.offer).toBeVisible();
 
     // Fixed once chosen: the next sign-in opens the app.
     await shell.open();
