@@ -30,18 +30,20 @@ function newRouter(reads: Read[]) {
       </div>
     ),
   });
-  const place = createRoute({
-    getParentRoute: () => root,
-    path: '/$place',
-    loader: ({ params }) => {
-      if (params.place === 'lake') return undefined;
-      const read = held();
-      reads.push(read);
-      return read.promise;
-    },
-    component: () => <h1>{place.useParams().place}</h1>,
-  });
-  return createRouter({ routeTree: root.addChildren([place]), history: createMemoryHistory({ initialEntries: ['/lake'] }) });
+  const places = ['lake', 'woods', 'hills'].map((place) =>
+    createRoute({
+      getParentRoute: () => root,
+      path: place,
+      loader: () => {
+        if (place === 'lake') return undefined;
+        const read = held();
+        reads.push(read);
+        return read.promise;
+      },
+      component: () => <h1>{place}</h1>,
+    }),
+  );
+  return createRouter({ routeTree: root.addChildren(places), history: createMemoryHistory({ initialEntries: ['/lake'] }) });
 }
 
 /** The first screen, with the switch to another place on its way once `to` is called. */

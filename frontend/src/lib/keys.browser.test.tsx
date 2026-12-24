@@ -63,7 +63,7 @@ describe('Esc closes the top-most open thing, one per press:', () => {
       for (const [index, thing] of closed.entries()) {
         await userEvent.keyboard('{Escape}');
         const left = opened.filter((each) => !(closed.slice(0, index + 1) as readonly Thing[]).includes(each));
-        await expect.poll(things, thing).toEqual(left);
+        await expect.poll(things, { message: `after ${thing}` }).toEqual(left);
       }
     });
   }
