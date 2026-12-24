@@ -3,8 +3,8 @@
  * a drawn one over the pane's right edge, taking none of its width; drawn while the content
  * overflows, shown under the mouse, with the keyboard's focus in the pane, while dragged and for a
  * moment after any scroll; its thumb dragged, its track pressed to page, the wheel over it scrolling
- * the pane; in either theme. That every pane of the app draws its own, and what a finger finds of it
- * on a touch screen, are scrollbar.spec.ts's.
+ * the pane; in either theme. What a finger finds of it is scroll-bar.touch.test.tsx's, and that every
+ * pane of the app draws its own scrollbar.spec.ts's.
  */
 
 import { describe, expect, test } from 'vitest';
