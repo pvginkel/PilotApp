@@ -122,8 +122,8 @@ cap of 10 failed tests a run, a failing test is not rerun
 of a probe test, of a test made red on purpose, or one sorting reds already known passes
 `-p no:rerunfailures`, so each red runs once. For one line per failure it adds
 `-o addopts="" -rfE --tb=line --show-capture=no`, and on a run of the whole suite `-n 8`, with
-`TEST_SUITE_LOCK_WAIT=1` before its `cexec`. Each suite's output names the flaky tests apart from
-the failed:
+`TEST_SUITE_LOCK_WAIT=1` before its `cexec`. Each of the two outputs names the flaky tests apart
+from the failed:
 
 - **Playwright's summary** lists the tests that passed only on a rerun under `N flaky` and those
   that failed every attempt under `N failed`. After it, `🔁 The run is red: …` says that a test
@@ -166,11 +166,11 @@ hands the variable on to the container. The `test` verbs of `.kubecoder/project.
 can take its suite's time and another's: size the command's timeout for both, up to the Bash tool's
 hour. A run that does not wait needs its own suite's time alone.
 
-A run that waits says so after a second and then every 30 s, in the same words in both suites. The
-line names the run that holds the lock then and for how long it has, says how long this run has
+A run that waits says so after a second and then every 30 s, in the same words in either suite.
+The line names the run that holds the lock then and for how long it has, says how long this run has
 waited, and says that a targeted check on one process takes no lock:
 `⏳ Waiting for the test suite lock, held by the run in <environment>, for 12 min (pid 101 on <host>). This run has waited 3 min 1 s. …`.
-On taking the lock, each run says how long it waited, in the same words in both suites too and
+On taking the lock, each run says how long it waited, in the same words in either suite too and
 `0 s` included, so that a run's time splits into the wait for the lock and the run:
 `🔒 Holding the test suite lock after waiting 3 min 12 s (<file>)`.
 `kc project test` prints nothing while it waits, nor when a timeout kills it; the newest

@@ -861,7 +861,7 @@ sync's `/api/sync/files/*.json` among them. Both are in the template-owned `ngin
 The frontend has two suites. A component's looks and states, and the logic under it, are the unit
 suite's, which has no backend ([`unit-tests.md`](unit-tests.md)). The test of either stands beside
 the component or the module, under its name, and is looked for there: a page here names the specs of
-its subject and seldom a unit test. What only the whole app shows is the Playwright suite's, which
+its subject, and of its unit tests only some. What only the whole app shows is the Playwright suite's, which
 this section is on
 ([`change-discipline.md`](change-discipline.md#a-behaviour-is-proven-at-the-lowest-layer-that-can-show-it)).
 `run-suite`, CI's entry point, runs the two as its one frontend suite: the unit tests first, whole
