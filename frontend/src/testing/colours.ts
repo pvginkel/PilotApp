@@ -27,15 +27,18 @@ export function coloursOf(element: Element) {
   return { text, background, ratio: (hi + 0.05) / (lo + 0.05) };
 }
 
-/** A colour from the page's tokens, `hsl(var(--primary))`, as its bytes. */
-export function computedColour(css: string): Rgb {
+/** A colour from the page's tokens, `hsl(var(--primary) / 0.5)`, in the words `getComputedStyle` gives it. */
+export function cssColour(css: string): string {
   const probe = document.createElement('div');
   probe.style.backgroundColor = css;
   document.body.append(probe);
   const computed = getComputedStyle(probe).backgroundColor;
   probe.remove();
-  return rgb(computed);
+  return computed;
 }
+
+/** A colour from the page's tokens, `hsl(var(--primary))`, as its bytes. */
+export const computedColour = (css: string): Rgb => rgb(cssColour(css));
 
 /** A colour's hue, in degrees. */
 export function hue([r, g, b]: Rgb): number {

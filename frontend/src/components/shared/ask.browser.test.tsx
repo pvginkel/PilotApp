@@ -19,7 +19,7 @@ import { commands, page, userEvent, type Locator } from 'vitest/browser';
 import { AskPop } from '@/components/shared/ask';
 import { useAsk } from '@/hooks/use-ask';
 import { cn } from '@/lib/utils';
-import { computedColour } from '@/testing/colours';
+import { cssColour } from '@/testing/colours';
 import { mount } from '@/testing/mount';
 import { tap } from '@/testing/touch';
 
@@ -98,7 +98,7 @@ describe('The one question', () => {
     expect(at.pointer).toBeCloseTo(at.button.middle, 0);
     // The mouse is on the layer now, not on the button, which keeps the accent all the same.
     expect(stop.element().matches(':hover')).toBe(false);
-    const accent = `rgb(${computedColour('hsl(var(--accent))').join(', ')})`;
+    const accent = cssColour('hsl(var(--accent))');
     expect(backgroundOf(stop)).toBe(accent);
     expect(rest).not.toBe(accent);
 
@@ -236,7 +236,7 @@ describe('The one question', () => {
     await stop.click();
     for (const [scheme, colour] of [
       ['light', 'rgb(255, 255, 255)'],
-      ['dark', `rgb(${computedColour('hsl(217 32% 12%)').join(', ')})`],
+      ['dark', cssColour('hsl(217 32% 12%)')],
     ] as const) {
       await commands.emulateMedia({ colorScheme: scheme });
       await expect.poll(() => document.documentElement.dataset.theme).toBe(scheme);

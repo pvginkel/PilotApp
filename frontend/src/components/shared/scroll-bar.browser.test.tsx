@@ -9,9 +9,9 @@
 
 import { useRef } from 'react';
 import { describe, expect, test } from 'vitest';
-import { commands, page, userEvent } from 'vitest/browser';
+import { commands, userEvent } from 'vitest/browser';
 import { ScrollBar } from '@/components/shared/scroll-bar';
-import { computedColour } from '@/testing/colours';
+import { cssColour } from '@/testing/colours';
 import { mount } from '@/testing/mount';
 
 const VIEW = 400;
@@ -159,21 +159,13 @@ describe('A pane’s drawn scrollbar', () => {
   test('draws its thumb in the muted words’ colour in the light and the dark theme, and widens it with no transition under the reduced-motion setting', async () => {
     const { thumb } = await opened();
     const style = () => getComputedStyle(thumb.element());
-    /** The muted words' colour at 45 %, as the browser computes it. */
-    const muted = () => {
-      const probe = document.createElement('div');
-      probe.style.backgroundColor = 'hsl(var(--muted-foreground) / 0.45)';
-      document.body.append(probe);
-      const colour = getComputedStyle(probe).backgroundColor;
-      probe.remove();
-      return colour;
-    };
     const colours: string[] = [];
     for (const theme of ['light', 'dark'] as const) {
       await commands.emulateMedia({ colorScheme: theme });
       await expect.poll(() => document.documentElement.dataset.theme).toBe(theme);
-      expect(style().backgroundColor).toBe(muted());
-      colours.push(muted());
+      const muted = cssColour('hsl(var(--muted-foreground) / 0.45)');
+      expect(style().backgroundColor).toBe(muted);
+      colours.push(muted);
     }
     expect(colours[0]).not.toBe(colours[1]);
 
