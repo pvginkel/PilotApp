@@ -2,8 +2,9 @@
  * Prose headings (A7): a heading reads as one, the three steps of the type scale over the body's
  * for h1 to h3 and the body's size for h4 to h6, all of them bold; and it keeps its space above
  * wherever it falls, a heading that opens a later part of a text included, after a prose part, a
- * block, an item's ask or a reply's steps. Only a text's first part starts flush. A writer's reply
- * to a clarification is in tests/work/clarification.spec.ts.
+ * block or an item's ask. Only a text's first part starts flush. A reply's texts after its steps are
+ * src/components/chat/reply.browser.test.tsx's, and a writer's reply to a clarification is in
+ * tests/work/clarification.spec.ts.
  */
 
 import { test, expect } from '../support/fixtures';
@@ -24,16 +25,6 @@ const PARTS = [
 ].join('\n');
 const ACTION = 'Plug the lamp in.\n\n```action id=A1\n```\n\n## Afterwards\n\nTell me what it says.\n';
 const PHONE = { width: 390, height: 844 };
-
-// Invented lines in `claude`'s shapes (backend/tests/fixtures/raw/), each naming its conversation.
-const CONVERSATION = '2c7f9a41-5e3b-4d86-9a1c-6b0e4f8d2a57';
-const line = (value: object) => JSON.stringify({ ...value, session_id: CONVERSATION });
-const text = (id: string, words: string) =>
-  line({ type: 'assistant', message: { id: `msg_${id}`, content: [{ type: 'text', text: words }] }, parent_tool_use_id: null });
-const toolUse = (id: string, name: string, input: object) =>
-  line({ type: 'assistant', message: { id: `msg_${id}`, content: [{ type: 'tool_use', id, name, input }] }, parent_tool_use_id: null });
-const toolResult = (id: string, content: string) =>
-  line({ type: 'user', message: { role: 'user', content: [{ tool_use_id: id, type: 'tool_result', content }] }, parent_tool_use_id: null });
 
 test.describe('A prose heading', () => {
   test('is bold and sized by the type scale: h1 to h3 its three steps over the body’s, h4 to h6 the body’s, off a phone and on one', async ({
@@ -106,34 +97,5 @@ test.describe('A prose heading', () => {
     expect(afterwards).toMatchObject({ opens: true, first: false });
     expect(afterwards.above).toBeCloseTo(1.4 * afterwards.size, 1);
     expect(afterwards.gap).toBeGreaterThanOrEqual(afterwards.above - 0.5);
-  });
-
-  test('that opens a reply’s text after its steps keeps its space above; the reply’s first text starts flush', async ({
-    people,
-    projects,
-    controller,
-    timeline,
-    chat,
-    chats,
-  }) => {
-    const me = await people.signIn();
-    const project = await projects.make({ name: makeUnique('Reply'), members: [me.handle!] });
-    await timeline.open(project);
-    const { session } = await chats.start(project, 'Where does the cue live?');
-    await controller.play(chats.store, session, [
-      text('one', '## Looking\n\nIn the chat’s folder.'),
-      toolUse('read', 'Read', { file_path: '/work/Example/README.md' }),
-      toolResult('read', '# Example'),
-      text('two', '## Found\n\nIt is in the reply.'),
-    ]);
-    await controller.finish(chats.store, session, 'success', 'Found.');
-    await expect(chat.texts).toHaveCount(2);
-
-    const looking = await headingOf(chat.texts.getByRole('heading', { name: 'Looking' }));
-    expect(looking).toMatchObject({ opens: true, first: true, above: 0 });
-    const found = await headingOf(chat.texts.getByRole('heading', { name: 'Found' }));
-    expect(found).toMatchObject({ opens: true, first: false });
-    expect(found.above).toBeCloseTo(1.4 * found.size, 1);
-    expect(found.gap).toBeGreaterThanOrEqual(found.above - 0.5);
   });
 });
