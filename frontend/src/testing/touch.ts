@@ -3,7 +3,7 @@
 import { cdp } from 'vitest/browser';
 
 /** A place in the window, in its pixels. */
-export interface Point {
+interface Point {
   x: number;
   y: number;
 }
