@@ -841,17 +841,26 @@ The engine's side is pinned in `backend/tests/engine/`, the read in
 writes and the event in `tests/api/items/`, `tests/services/item_service/` and
 `tests/services/test_project_event_service.py`. The browser suites are `frontend/tests/timeline/`,
 with `tests/projects/badge.spec.ts`; `document.spec.ts`, `card.spec.ts` and `settled.spec.ts` pin
-the documents, `fold.spec.ts` the fold, `item-title.spec.ts` every kind's title on one line, `decision.spec.ts`'s "A one-ask item’s Send" a choice and
-its Send, `busy-press.spec.ts` a busy button and `starts-work.spec.ts` the mark of a button that
-starts work ([`ui.md`](ui.md)), `confirmation.spec.ts` a confirmation's marks,
-`tests/work/claimed.spec.ts` and `tests/chat/cancel-ask.spec.ts` the cancelled mark, `phone-items.spec.ts` an item's address, a done line and every kind's head on a phone, `addresses.spec.ts` where a jump lands, and
-`frontend/tests/work/timeline.spec.ts` the work items ([`work.md`](work.md)), `debrief-notice.spec.ts`
-the debrief's notice, `conversations.spec.ts` a conversation's box and line
-([`conversations.md`](conversations.md#testing-it)), `line-actions.spec.ts`
-a done line's actions under the mouse and its title, `jobs.spec.ts` Pilot's jobs on their items,
-and `waits.spec.ts` the
-waits, open and done, and a wait's menu on a phone, through the `waits` fixture
+the documents, `fold.spec.ts` the fold, `item-title.spec.ts` every kind's title on one line,
+`decision.spec.ts`'s "A one-ask item’s Send" a choice and its Send, `busy-press.spec.ts` a notice's
+busy Read and `starts-work.spec.ts` the mark of a button that starts work ([`ui.md`](ui.md)),
+`confirmation.spec.ts` a confirmation's marks, `tests/work/claimed.spec.ts` and
+`tests/chat/cancel-ask.spec.ts` the cancelled mark, `phone-items.spec.ts` an item's address, a done
+line and where an item's head keeps Discuss on a phone, `addresses.spec.ts` where a jump lands, and
+`frontend/tests/work/timeline.spec.ts` the work items ([`work.md`](work.md)),
+`debrief-notice.spec.ts` when the debrief's notice is placed, its Read and its views on a phone,
+`conversations.spec.ts` a conversation's box and line
+([`conversations.md`](conversations.md#testing-it)), `line-actions.spec.ts` when a done line's
+actions show and what its title opens, `jobs.spec.ts` Pilot's jobs on their items, and
+`waits.spec.ts` the waits, open and done, and a wait's menu on a phone, through the `waits` fixture
 ([`waits.md`](waits.md)).
+
+What the timeline draws of an item it is given is the unit tests', beside the components in
+`frontend/src/components/timeline/`: the opening, every kind's head with the parts it carries and
+its wraps on a phone (`item-head.browser.test.tsx`), a done line with its actions, its job and its
+menu on a phone (`item.browser.test.tsx`), each kind of block with its busy button, the debrief's
+notice's box, and the order of the rows, their step dividers and their conversations
+(`rows.test.ts`). What "N open above" counts is in `src/hooks/use-timeline.test.ts`.
 
 A spec makes its project with `projects.makeWithSession`, places items with `projects.place`, a
 text written in the block DSL, and posts an agent's save with `projects.save`; `projects.answer`,
@@ -891,9 +900,8 @@ a block (`pilotsNote`: `root`, `mark`, `text`, `answer`, `note`, `line`, `toggle
 offer?})` and `projects.alert(itemId, {text, awaits})` write as the pass does
 (`tests/timeline/pilots-note.spec.ts`, `send-alert.spec.ts`); `slowNetwork`
 (`tests/support/network.ts`) holds a write on its way, to see what shows while it saves. Whether an
-item counts for "N open above" is its article's `data-actionable`; `dotsEndingARow(head)` finds the
-dots a wrapped head ends a row on, `lift` (`tests/support/chips.ts`) a chip's words against its
-pill's middle, `allowClipboard(context)` and `copied(page)` (`tests/support/clipboard.ts`) what a
-copy button copied, and `headingOf` and `scaleOf` (`tests/support/prose.ts`) a prose heading's size
-and space against the type scale (`copy.spec.ts`, `prose.spec.ts`). A spec
+item counts for "N open above" is its article's `data-actionable`; `lift` (`tests/support/chips.ts`)
+measures a chip's words against its pill's middle, `allowClipboard(context)` and `copied(page)`
+(`tests/support/clipboard.ts`) read what a copy button copied (`copy.spec.ts`), and `headingOf`
+(`tests/support/prose.ts`) the space a prose heading keeps above it (`prose.spec.ts`). A spec
 asserting a live update waits for the stream first (`deploymentSse.ensureConnected()`).
