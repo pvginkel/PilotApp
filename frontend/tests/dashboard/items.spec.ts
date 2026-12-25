@@ -197,8 +197,6 @@ test.describe('The list', () => {
     await shell.open(`${projectAddress(recipes)}${dashboardAddress(state)}`);
     await dashboard.settled();
     await expect(dashboard.drawerNames).toHaveText([SPICES, JARS, CHAT, RIDES]);
-    // A conversation's row lists no calls.
-    await expect(dashboard.drawerItems.getByRole('button')).toHaveCount(0);
     await fetches.landed();
     const [entries, reads] = [await historyLength(page), dashboard.dashboardReads()];
 
@@ -219,7 +217,6 @@ test.describe('The list', () => {
     expect((await dashboard.drawerColumn('Input'))[0]).toBe('1.3k');
     expect((await dashboard.drawerColumn('Cache miss')).filter((miss) => miss !== '')).toEqual(['Cache miss']);
     await expect(dashboard.drawerGrain).toHaveCount(0);
-    await expect(dashboard.drawerItems.getByRole('button')).toHaveCount(0);
     expect((await dashboard.drawerScroll()).top).toBe(0);
 
     await dashboard.drawerBack.click();

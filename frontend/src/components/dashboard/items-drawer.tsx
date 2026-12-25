@@ -2,13 +2,14 @@
  * The drawer (F165.1; the mockup's `drawer.js`), a panel at the right of the main area in the form of the
  * app's side panel, which narrows the chart beside it, its width set at its left edge
  * (`drawer-divider.tsx`). It lists the items behind a row, or behind all of the view, as a table at the
- * grain picked in it, else the view's own (`lib/dashboard/items.ts`). Its head says what the items are of;
- * its cross and Esc close it.
+ * grain picked in it, else the view's own (`lib/dashboard/items.ts`), or reads one conversation whole in
+ * the list's place (`reader.tsx`). Its head says what the items are of; its cross and Esc close it.
  *
- * The table scrolls both ways inside the drawer, its headings in sight and no cell wrapping; a heading
- * sorts it, for the page alone. An item's name has its time under it. A press on the row of an item that
- * holds calls lists those, its name a button that does the same, with a way back to the list. An item of a
- * part a view can be opened on has the focus's ring under the pointer, or at rest where it is the focus.
+ * The table scrolls both ways inside the drawer, its headings in sight and no cell wrapping; a heading sorts
+ * it, for the page alone. An item's name has its time under it. A press on the row of an item that holds
+ * calls lists those, its name a button that does the same, with a way back to the list; one on a
+ * conversation's or a call's reads the conversation, which the transcript's sign after its name says. An item
+ * of a part a view can be opened on has the focus's ring under the pointer, or at rest where it is the focus.
  *
  * The list is a read of its own (`itemsQuery`), kept current as a figure is (F160.6), the table and its
  * scroll standing meanwhile; one that fails stands in the banner with its Retry (F160.8). It is always of
@@ -21,6 +22,7 @@ import { ArrowLeft, X } from 'lucide-react';
 import { useFailureShown } from '@/hooks/use-dashboard-view';
 import type { DrawerMoves } from '@/hooks/use-drawer';
 import type { FocusMoves } from '@/hooks/use-focus';
+import type { KeptBox } from '@/hooks/use-kept-scroll';
 import { useViewWords } from '@/hooks/use-view-words';
 import { dimensionLabel, type Words } from '@/lib/dashboard/describe';
 import { DROPS, opensOn, ringOf } from '@/lib/dashboard/focus';
@@ -35,6 +37,7 @@ import {
   NAME,
   nameOf,
   nameWords,
+  readsOf,
   sortOf,
   sortPressed,
   TIME,
@@ -45,6 +48,7 @@ import {
   type ItemSorts,
 } from '@/lib/dashboard/items';
 import { itemsQuery } from '@/lib/dashboard/queries';
+import { readIn } from '@/lib/dashboard/reader';
 import { asked, openedNamed, rowDimension, type LabelOf } from '@/lib/dashboard/scope';
 import type { Sort } from '@/lib/dashboard/sorts';
 import { itemsKey, type ViewState } from '@/lib/dashboard/state';
@@ -53,6 +57,8 @@ import { useEscape } from '@/lib/keys';
 import { cn } from '@/lib/utils';
 import { DrawerDivider } from './drawer-divider';
 import { FocusButton } from './focus-ring';
+import { Reader } from './reader';
+import { TranscriptSign } from './transcript-sign';
 
 interface ItemsDrawerProps {
   /** The box that holds it and the main area, once drawn. */
@@ -65,18 +71,31 @@ interface ItemsDrawerProps {
   /** The sorts the page holds, and their keeping. */
   sorts: ItemSorts;
   onSorts: (sorts: ItemSorts) => void;
-  /** The box that scrolls, whose scroll the tab keeps. */
-  scrollRef: Ref<HTMLDivElement>;
+  /** The box that scrolls, the list's or the conversation's, whose scroll the tab keeps. */
+  kept: KeptBox;
 }
 
-export function ItemsDrawer({ body, state, moves, focus, label, sorts, onSorts, scrollRef }: ItemsDrawerProps) {
+export function ItemsDrawer({ body, kept, ...list }: ItemsDrawerProps) {
   const [drawer, setDrawer] = useState<HTMLElement | null>(null);
+  const { state, moves } = list;
+  useEscape('drawer', true, moves.close);
+  const conversation = readIn(state);
+  return (
+    <>
+      <DrawerDivider body={body} drawer={drawer} />
+      <aside ref={setDrawer} className="dash-drawer" aria-label={conversation === null ? 'Items' : 'Conversation'} data-testid="dashboard.drawer">
+        {conversation === null ? <ItemsList {...list} scrollRef={kept.scrollRef} /> : <Reader key={conversation} conversation={conversation} call={state.call} moves={moves} kept={kept} />}
+      </aside>
+    </>
+  );
+}
+
+function ItemsList({ state, moves, focus, label, sorts, onSorts, scrollRef }: Omit<ItemsDrawerProps, 'body' | 'kept'> & { scrollRef: Ref<HTMLDivElement> }) {
   const words = useViewWords();
   const key = itemsKey(state);
   const query = useQuery(itemsQuery(key));
   useFailureShown(query);
   useUiStateInstrumentation('dashboard.items', { isLoading: query.isFetching, error: query.error, getReadyMetadata: () => ({ key }), getErrorMetadata: () => ({ key }) });
-  useEscape('drawer', true, moves.close);
   const items = query.data;
   const sort = items === undefined ? null : sortOf(items, sorts);
 
@@ -87,51 +106,52 @@ export function ItemsDrawer({ body, state, moves, focus, label, sorts, onSorts, 
   });
   const [acts] = useState<TableActs>(() => ({
     sort: (of, column) => latest.current.onSorts(sortPressed(of, latest.current.sorts, column)),
-    open: (grain, item) => latest.current.moves.open(grain, item),
+    open: (items, item) => {
+      const reads = readsOf(items, item);
+      if (reads === null) latest.current.moves.open(items.grain.key, item);
+      else latest.current.moves.read(reads.conversation, reads.call, reads.name);
+    },
     focus: (grain, item) => latest.current.focus.open(grain, itemKey(item)!, nameOf(item)),
     drop: () => latest.current.focus.drop(),
   }));
   return (
     <>
-      <DrawerDivider body={body} drawer={drawer} />
-      <aside ref={setDrawer} className="dash-drawer" aria-label="Items" data-testid="dashboard.drawer">
-        <DrawerHead state={state} label={label} words={words} onClose={moves.close} />
-        <div className="dash-drawer-body">
-          <div className="dash-drawer-line">
-            {state.item !== null && (
-              <button type="button" className="btn btn-sm" onClick={moves.back} data-testid="dashboard.drawer.back">
-                <ArrowLeft className="icon" aria-hidden="true" /> Back
-              </button>
+      <DrawerHead state={state} label={label} words={words} onClose={moves.close} />
+      <div className="dash-drawer-body">
+        <div className="dash-drawer-line">
+          {state.item !== null && (
+            <button type="button" className="btn btn-sm" onClick={moves.back} data-testid="dashboard.drawer.back">
+              <ArrowLeft className="icon" aria-hidden="true" /> Back
+            </button>
+          )}
+          <span className="count" data-testid="dashboard.drawer.count">
+            {items === undefined ? '' : countWords(items)}
+          </span>
+          {state.item === null && (
+            <select className="field" aria-label="The items’ grain" value={state.itemGrain ?? items?.grain.key ?? ''} onChange={(event) => moves.grain(event.target.value)} data-testid="dashboard.drawer.grain">
+              {state.itemGrain === null && items === undefined && <option value="" />}
+              {itemGrains(words.measures).map((grain) => (
+                <option key={grain.key} value={grain.key}>
+                  {grain.label}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+        <div ref={scrollRef} className="dash-tablewrap" aria-busy={query.isFetching} data-testid="dashboard.drawer.list">
+          <div>
+            {items === undefined || sort === null ? (
+              <p className="empty">{query.isError ? 'The items did not load' : 'Loading the items…'}</p>
+            ) : items.items.length === 0 ? (
+              <p className="empty" data-testid="dashboard.drawer.empty">
+                Nothing in this scope
+              </p>
+            ) : (
+              <ItemsTable items={items} column={sort.column} direction={sort.direction} dimensions={words.dimensions} acts={acts} />
             )}
-            <span className="count" data-testid="dashboard.drawer.count">
-              {items === undefined ? '' : countWords(items)}
-            </span>
-            {state.item === null && (
-              <select className="field" aria-label="The items’ grain" value={state.itemGrain ?? items?.grain.key ?? ''} onChange={(event) => moves.grain(event.target.value)} data-testid="dashboard.drawer.grain">
-                {state.itemGrain === null && items === undefined && <option value="" />}
-                {itemGrains(words.measures).map((grain) => (
-                  <option key={grain.key} value={grain.key}>
-                    {grain.label}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-          <div ref={scrollRef} className="dash-tablewrap" aria-busy={query.isFetching} data-testid="dashboard.drawer.list">
-            <div>
-              {items === undefined || sort === null ? (
-                <p className="empty">{query.isError ? 'The items did not load' : 'Loading the items…'}</p>
-              ) : items.items.length === 0 ? (
-                <p className="empty" data-testid="dashboard.drawer.empty">
-                  Nothing in this scope
-                </p>
-              ) : (
-                <ItemsTable items={items} column={sort.column} direction={sort.direction} dimensions={words.dimensions} acts={acts} />
-              )}
-            </div>
           </div>
         </div>
-      </aside>
+      </div>
     </>
   );
 }
@@ -165,7 +185,7 @@ function DrawerHead({ state, label, words, onClose }: DrawerHeadProps) {
 /** What a press in the table does; the same functions for as long as the drawer is open. */
 interface TableActs {
   sort: (items: Items, column: string) => void;
-  open: (grain: string, item: Item) => void;
+  open: (items: Items, item: Item) => void;
   focus: (grain: string, item: Item) => void;
   drop: () => void;
 }
@@ -218,17 +238,18 @@ const ItemsTable = memo(function ItemsTable({ items, column, direction, dimensio
           const ring = rings[at];
           const name = nameOf(item);
           const time = timeOf(items, item);
-          const lists = listsCalls(items, item);
+          const reads = readsOf(items, item) !== null;
+          const leads = reads || listsCalls(items, item);
           const said = name ?? time ?? '';
           return (
-            <tr key={at} className={cn(item.focus && 'focus', lists && 'press')} onClick={lists ? () => acts.open(grain, item) : undefined} data-key={itemKey(item) ?? '~'} data-testid="dashboard.drawer.item">
+            <tr key={at} className={cn(item.focus && 'focus', leads && 'press')} onClick={leads ? () => acts.open(items, item) : undefined} data-key={itemKey(item) ?? '~'} data-testid="dashboard.drawer.item">
               {ringed && (
                 <td className="ringcell">
                   {ring !== null && <FocusButton ring={ring} title={ring === 'rest' ? DROPS : opensOn(part!)} onPress={() => (ring === 'rest' ? acts.drop() : acts.focus(grain, item))} />}
                 </td>
               )}
-              <td className="lab">
-                {lists ? (
+              <td className={cn('lab', reads && 'reads')}>
+                {leads ? (
                   <button type="button" className="t" title={said} data-testid="dashboard.drawer.item.name">
                     {said}
                   </button>
@@ -237,6 +258,7 @@ const ItemsTable = memo(function ItemsTable({ items, column, direction, dimensio
                     {said}
                   </div>
                 )}
+                {reads && <TranscriptSign />}
                 {name !== null && time !== null && (
                   <div className="at" data-testid="dashboard.drawer.item.at">
                     {time}

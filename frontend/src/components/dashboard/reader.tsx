@@ -1,0 +1,128 @@
+/**
+ * The reader (F165.2 to F165.4; the mockup's `reader.js`): the conversation the drawer reads, in place of
+ * its list, whole, every call over all time with no chips. Its head has the way back to the list, the
+ * conversation's name and the drawer's cross; under it its facts, and on a sub-agent's the conversation
+ * that started it, a press on which reads that one at the call that did; then a line where the reader stops
+ * short of its end. Below stand the rail of its calls at the left, which gives way to the conversation in a
+ * narrow drawer, and the conversation (`reader-calls.tsx`), each scrolling by itself
+ * (`use-reader-scroll.ts`).
+ *
+ * The calls and their figures are the record's (`callsQuery`), the name, what started it and the texts the
+ * reading's (`readingQuery`), which the collector serves: a conversation whose transcript it refuses or
+ * holds no more says so over the calls, which stand. Both are kept current as a figure is (F160.6), the
+ * place read standing meanwhile; one that fails stands in the banner with its Retry (F160.8).
+ */
+
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefCallback } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowLeft, X } from 'lucide-react';
+import { useFailureShown } from '@/hooks/use-dashboard-view';
+import type { DrawerMoves } from '@/hooks/use-drawer';
+import type { KeptBox } from '@/hooks/use-kept-scroll';
+import { callAtTop, useReaderScroll } from '@/hooks/use-reader-scroll';
+import { callsQuery, labelQuery, readingQuery } from '@/lib/dashboard/queries';
+import { factsOf, placed, stopWords, unreadWords, type CallColumns } from '@/lib/dashboard/reader';
+import { useUiStateInstrumentation } from '@/lib/test/ui-state';
+import { ConversationCalls, Rail } from './reader-calls';
+import './reader.css';
+
+const NO_CALLS: CallColumns = { figures: [], shows: [], zone: '' };
+
+interface ReaderProps {
+  conversation: string;
+  /** The call selected in it, none where none is. */
+  call: number | null;
+  moves: DrawerMoves;
+  /** The box the conversation scrolls in, whose scroll the tab keeps. */
+  kept: KeptBox;
+}
+
+export function Reader({ conversation, call, moves, kept }: ReaderProps) {
+  const callsRead = useQuery(callsQuery(conversation));
+  const read = useQuery(readingQuery(conversation, call));
+  useFailureShown(callsRead);
+  useFailureShown(read);
+  useUiStateInstrumentation('dashboard.reader', { isLoading: callsRead.isFetching || read.isFetching, error: callsRead.error ?? read.error, getReadyMetadata: () => ({ conversation }) });
+  // The name the page was told as the conversation was opened, until its reading names it.
+  const told = useQuery({ ...labelQuery('conversation', conversation, ''), enabled: false }).data;
+  const name = read.data?.label ?? told ?? 'Conversation';
+  const calls = callsRead.data;
+  const all = useMemo(() => (calls === undefined ? [] : placed(calls)), [calls]);
+  // The same objects for as long as they say the same, so that a read again draws the calls that changed alone.
+  const { figures, shows, zone } = calls ?? NO_CALLS;
+  const columns = useMemo(() => ({ figures, shows, zone }), [figures, shows, zone]);
+  const stopped = calls === undefined ? null : stopWords(calls);
+  const unread = read.data === undefined ? null : unreadWords(read.data);
+  const startedBy = read.data?.started_by ?? null;
+
+  const box = useRef<HTMLElement | null>(null);
+  const rail = useRef<HTMLElement>(null);
+  const [comesBack] = useState(kept.comesBack);
+  const { scrollRef } = kept;
+  const boxRef = useCallback<RefCallback<HTMLElement>>(
+    (element) => {
+      box.current = element;
+      const leave = scrollRef(element);
+      return () => {
+        box.current = null;
+        if (typeof leave === 'function') leave();
+      };
+    },
+    [scrollRef],
+  );
+  useReaderScroll({ conversation: box, rail }, call, calls !== undefined, comesBack);
+
+  const latest = useRef(moves);
+  useLayoutEffect(() => {
+    latest.current = moves;
+  });
+  const [select] = useState(() => (to: number) => latest.current.select(to));
+  return (
+    <>
+      <div className="dash-drawer-head">
+        <button type="button" className="btn btn-ghost btn-sm btn-icon" title="Back to the list" aria-label="Back to the list" onClick={moves.back} data-testid="dashboard.reader.back">
+          <ArrowLeft className="icon" aria-hidden="true" />
+        </button>
+        <div className="title" title={name} data-testid="dashboard.reader.title">
+          <b>{name}</b>
+        </div>
+        <button type="button" className="btn btn-ghost btn-sm btn-icon" title="Close" aria-label="Close" onClick={moves.close} data-testid="dashboard.drawer.close">
+          <X className="icon" aria-hidden="true" />
+        </button>
+      </div>
+      <div className="rd" data-testid="dashboard.reader">
+        <div className="rd-facts">
+          <div className="fact" data-testid="dashboard.reader.facts">
+            {calls === undefined ? (callsRead.isError ? 'The calls did not load' : 'Loading the calls…') : factsOf(calls).join(' · ')}
+          </div>
+          {startedBy !== null && (
+            <div className="fact" data-testid="dashboard.reader.started-by">
+              Started by{' '}
+              <button type="button" className="rd-link" title={`${startedBy.label}: read it at the call that started this one`} onClick={() => moves.read(startedBy.conversation, startedBy.call, startedBy.label)}>
+                {startedBy.label}
+              </button>
+            </div>
+          )}
+        </div>
+        {stopped !== null && (
+          <p className="rd-note" data-testid="dashboard.reader.stopped">
+            {stopped}
+          </p>
+        )}
+        <div className="rd-columns">
+          {calls !== undefined && <Rail columns={columns} placed={all} selected={call} onSelect={select} readNow={() => (box.current === null ? null : callAtTop(box.current))} boxRef={rail} />}
+          <div className="rd-texts">
+            {unread !== null && (
+              <p className="rd-note" data-testid="dashboard.reader.unread">
+                {unread}
+              </p>
+            )}
+            <div ref={boxRef} className="rd-conversation" role="region" tabIndex={0} aria-label="The conversation" aria-busy={callsRead.isFetching} data-testid="dashboard.reader.conversation">
+              <div className="rd-column"><ConversationCalls columns={columns} placed={all} selected={call} /></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}

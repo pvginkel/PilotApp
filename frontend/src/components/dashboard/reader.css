@@ -1,0 +1,64 @@
+/* The reader (PilotAppSpecs design/mockup/dashboard/dashboard.css, "The reader"), in the dashboard's
+   drawer: under its head the facts and a line where the conversation is cut, then the rail and the
+   conversation side by side, each scrolling by itself. Its colours are the drawer's (dashboard.css). */
+
+@layer components {
+  .dash .rd { flex: 1; min-height: 0; display: flex; flex-direction: column; container-type: inline-size; }
+  .dash .rd-facts { flex: none; padding: 6px 14px; border-bottom: 1px solid hsl(var(--border)); color: hsl(var(--muted-foreground)); }
+  .dash .rd-facts .fact { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dash .rd-link { padding: 0; border: 0; background: none; color: hsl(var(--primary-muted-foreground)); font: inherit; cursor: pointer; }
+  .dash .rd-link:hover { text-decoration: underline; }
+  .dash .rd-note { flex: none; margin: 0; padding: 5px 14px; border-bottom: 1px solid hsl(var(--border)); background: hsl(var(--muted) / 0.5); color: hsl(var(--muted-foreground)); font-size: var(--text-xs); overflow-wrap: anywhere; }
+  .dash .rd-columns { flex: 1; min-height: 0; display: flex; }
+
+  /* The rail: a line a call, its time, what it did, its events' signs and its cost; each day's head in
+     sight while its calls scroll, a long wait a line between two. The call selected is in the primary's
+     tint with its rule at the left. In a drawer near its least width the conversation stands alone. */
+  .dash .rd-rail { position: relative; flex: none; width: clamp(150px, 32%, 230px); overflow-y: auto; padding-bottom: 24px; border-right: 1px solid hsl(var(--border)); font-size: var(--text-xs); }
+  .dash .rd-rail:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
+  .dash .rd-railday { position: sticky; top: 0; z-index: 1; padding: 7px 10px 3px 13px; background: hsl(var(--background)); color: hsl(var(--muted-foreground)); font-weight: 600; }
+  .dash .rd-railwait { display: flex; align-items: center; gap: 8px; height: 18px; padding: 0 10px 0 13px; color: hsl(var(--muted-foreground)); font-size: 11px; white-space: nowrap; }
+  .dash .rd-railwait::before, .dash .rd-railwait::after { content: ""; height: 1px; background: hsl(var(--border)); }
+  .dash .rd-railwait::before { width: 30px; }
+  .dash .rd-railwait::after { flex: 1; }
+  .dash .rd-line { display: flex; align-items: center; gap: 6px; width: 100%; height: 24px; padding: 0 10px; border: 0; border-left: 3px solid transparent; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .dash .rd-line:focus-visible { outline: none; }
+  .dash .rd-line:hover { background: hsl(var(--accent)); }
+  .dash .rd-line.sel { border-left-color: hsl(var(--primary)); background: hsl(var(--primary-muted)); }
+  .dash .rd-line .time { flex: none; width: 34px; color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; }
+  .dash .rd-line .time.same { opacity: 0.45; }
+  .dash .rd-line.sel .time { color: inherit; opacity: 1; }
+  .dash .rd-line .did { flex: 1; min-width: 0; overflow: hidden; color: hsl(var(--muted-foreground)); text-overflow: ellipsis; white-space: nowrap; }
+  .dash .rd-line .signs { flex: none; display: flex; align-items: center; gap: 3px; }
+  .dash .rd-line .sign { display: inline-flex; align-items: center; }
+  .dash .rd-line .cost { flex: none; color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; }
+  @container (max-width: 460px) { .dash .rd-rail { display: none; } }
+
+  /* The conversation: a reading column, its calls one under another, each under its bar, which stays in
+     sight while the call is read: the time and the model, the figures with their names, and on a line of
+     its own what went wrong, in the danger colour for an error and a cache miss. */
+  .dash .rd-texts { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .dash .rd-conversation { position: relative; flex: 1; min-height: 0; overflow-y: auto; }
+  .dash .rd-conversation:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
+  .dash .rd-column { max-width: 760px; margin: 0 auto; padding: 0 18px 80px; }
+  .dash .rd-bar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0 -12px; padding: 5px 12px 4px; border-bottom: 1px solid hsl(var(--border)); background: hsl(var(--background)); color: hsl(var(--muted-foreground)); font-size: var(--text-xs); }
+  .dash .rd-bar.sel { background: hsl(var(--primary-muted)); box-shadow: inset 3px 0 0 hsl(var(--primary)); }
+  .dash .rd-bar .when { color: hsl(var(--foreground)); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .dash .rd-bar .figures, .dash .rd-bar .wrongs { display: flex; flex-wrap: wrap; gap: 0 10px; min-width: 0; }
+  .dash .rd-bar .figures { flex: 1 1 0; }
+  .dash .rd-bar .wrongs { flex: 1 0 100%; }
+  .dash .rd-bar .figure { white-space: nowrap; }
+  .dash .rd-bar .figure .v { color: hsl(var(--foreground) / 0.8); font-variant-numeric: tabular-nums; }
+  .dash .rd-bar .wrong { display: inline-flex; align-items: center; gap: 4px; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .dash .rd-bar .wrong.warning { color: hsl(var(--warning-text)); }
+  .dash .rd-bar .wrong.danger { color: hsl(var(--destructive-text)); }
+  .dash .rd-bar .wrong.quiet { font-weight: 400; }
+
+  /* Before a call, its day and a long wait, in the form of the timeline's dividers; a wait past the cache's
+     lifetime in the danger colour. */
+  .dash .rd-gap { display: flex; align-items: center; gap: 12px; padding: 14px 0 10px; color: hsl(var(--muted-foreground)); font-size: var(--text-xs); }
+  .dash .rd-gap::before, .dash .rd-gap::after { content: ""; flex: 1; height: 1px; background: hsl(var(--border)); }
+  .dash .rd-gap .words { display: inline-flex; align-items: center; gap: 6px; }
+  .dash .rd-gap.day { padding-top: 22px; font-weight: 600; }
+  .dash .rd-gap.past { color: hsl(var(--destructive-text)); }
+}

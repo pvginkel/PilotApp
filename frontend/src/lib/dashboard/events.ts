@@ -60,3 +60,6 @@ const DOT: Sign = { shape: 'disc', glyph: 'M0,0 L0,0', dot: true };
 
 /** The sign of `kind`: the dot for one that has none of its own. */
 export const signOf = (kind: string): Sign => SIGNS.get(kind) ?? DOT;
+
+/** The colour an event is told in: an error's and a cache miss's the danger colour; muted for a tool's output saved to disk, which is no trouble; the warning's for any other. */
+export const toneOf = (kind: string, isError: boolean): 'danger' | 'quiet' | 'warning' => (isError || signOf(kind).shape === 'cross' ? 'danger' : kind === 'output_saved' ? 'quiet' : 'warning');

@@ -143,7 +143,7 @@ test.describe('The pointer’s panel', () => {
 
   test('has them after the measures and before the item under the pointer', () => {
     const turns = series('day', [panel('cost.median.pturn', { kind: 'items', aggregate: 'median', grain: 'pturn', dots: [item(0, 2, { label: 'Turn 1' })] })], [day(9, [2])]);
-    const lines = seriesTip(turns, { point: 0, dot: { panel: 0, at: 0, x: 0, y: 0, fill: '' } }, ['Cost'], WORDS, eventLines(held, turns.points[0], null), true);
+    const lines = seriesTip(turns, { point: 0, dot: { panel: 0, at: 0, x: 0, y: 0, fill: '' } }, ['Cost'], WORDS, eventLines(held, turns.points[0], null), false);
     expect(lines.map((line) => (line.kind === 'figure' || line.kind === 'event' ? line.name : line.words))).toEqual(['Mon 9 Nov', 'Cost', '1 event', 'It burnt', 'Turn 1 — 12 Nov 11:00', 'cost.median.pturn']);
   });
 });

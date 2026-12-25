@@ -2,7 +2,8 @@
    module: the line of view tabs, the global toolbar and the one view's tab, the new tab's panel,
    the banner, the main area, the scope and the view's card, its head, By's and Color's lists,
    Options, the legend, the Rows presentation's chart, the Table's and a series', the pointer's
-   panel, and the drawer, its text, lines and surfaces on the app's tokens.
+   panel, and the drawer, its text, lines and surfaces on the app's tokens; the reader in it has its own,
+   reader.css.
    The one palette the app has no token for is the categorical one, --series-0 to --series-19 and
    --series-other, the color's values: dark's set is brighter and more saturated than light's, to
    read on the dark surfaces. Where the section stands and when it shows is the shell's (shell.css,
@@ -479,6 +480,8 @@
      colour; a cache miss's cross, and the hatch of a wait past the cache's lifetime, both in it. */
   .dash .evicon { flex: none; align-self: center; display: inline-block; width: 15px; }
   .dash .evicon.miss { color: hsl(var(--destructive-text)); font-size: 12px; font-weight: 700; line-height: 1; text-align: center; }
+  .dash .evicon.small { width: 13px; }
+  .dash .evicon.miss.small { font-size: 11px; }
   .dash .evicon.wait { height: 9px; border-radius: 2px; background: repeating-linear-gradient(45deg, hsl(var(--destructive)) 0 1.5px, transparent 1.5px 4px), var(--series-0); }
   .dash .evsign .evdisc { fill: hsl(var(--card)); stroke: hsl(var(--foreground) / 0.55); stroke-width: 1; }
   .dash .evsign .evglyph { fill: none; stroke: hsl(var(--foreground)); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
@@ -759,10 +762,12 @@
   /* The drawer (items-drawer.tsx; the mockup's `.dash-drawer`): the app's side panel's look, its width
      the divider's. Its body does not scroll: the line over the list keeps its room and the table
      scrolls in the rest, both ways, its headings in sight, so that its sideways scrollbar is always in
-     view. No cell wraps; an item's name, and that of a part it lies in, is cut with an ellipsis. */
+     view. No cell wraps; an item's name, and that of a part it lies in, is cut with an ellipsis. What
+     stands over the rest inside it, a heading in sight among it, stays under the divider's line. */
   .dash .dash-drawer {
     --background: var(--side);
     --card: var(--side);
+    isolation: isolate;
     flex: none;
     display: flex;
     flex-direction: column;
@@ -793,4 +798,10 @@
   .dash .dash-table tr:is(:hover, :focus-within) .focusbtn, .dash .dash-table .focusbtn.on { visibility: visible; }
   .dash .dash-table .focusbtn.on { color: hsl(var(--primary)); }
   .dash .dash-table .focusbtn:hover { color: hsl(var(--primary-strong)); }
+  /* The transcript's sign (transcript-sign.tsx) after the name of a row a press on which reads a
+     conversation, the name cut short of it. */
+  .dash .txsign { flex: none; pointer-events: none; }
+  .dash svg.chart .txsign { overflow: visible; color: hsl(var(--foreground)); }
+  .dash .dash-table td.reads .t { display: inline-block; max-width: calc(100% - 17px); vertical-align: bottom; }
+  .dash .dash-table td.reads .txsign { display: inline-block; margin-left: 4px; vertical-align: -2px; }
 }

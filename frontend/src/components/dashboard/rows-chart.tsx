@@ -1,22 +1,24 @@
 /**
- * The Rows presentation (F163.3; the mockup's `rows.js`), drawn from its geometry (`rows-layout.ts`) at
- * the card's width, down to 320 px: the legend of the color's values, each with the first stacked
- * measure's amount and its share of All, which lights them; the headings' row, the page's own elements
- * over the chart's columns, in sight while the rows scroll; the All row; a row per value of the By, its
- * label cut to its column, its time under it where the By's values have one; each measure's bar, split
- * by the color, and figure; the peers' median per column. A measure's heading is its column's
- * (`measure-heads.tsx`), its slot the column's width. Past 40 rows, Show all draws up to 1,000 until
- * what is shown changes. A row is a button where the view drills into its value (`onDrill`, by its
- * place in the answer). Under the pointer a row has the items' sign, which opens the drawer on what is
- * behind it (`row-control.tsx`), as a press on the All row opens it on all. The rows that hold the focus
- * stand first, each with its ring, which drops it; a row of a value a view can be opened on has one under
- * the pointer, which opens it (`focus-ring.tsx`); the label is cut short of both. What follows the pointer (`rows-pointer.ts`, `use-chart-pointer.ts`), its
- * panel, over a label its whole name, and the crosshair over the columns, is drawn by hand.
+ * The Rows presentation (F163.3; the mockup's `rows.js`), drawn from its geometry (`rows-layout.ts`) at the
+ * card's width, down to 320 px: the legend of the color's values, each with the first stacked measure's
+ * amount and its share of All, which lights them; the headings' row, the page's own elements over the chart's
+ * columns, in sight while the rows scroll; the All row; a row per value of the By, its label cut to its
+ * column, its time under it where the By's values have one; each measure's bar, split by the color, and
+ * figure; the peers' median per column. A measure's heading is its column's (`measure-heads.tsx`), its slot
+ * the column's width. Past 40 rows, Show all draws up to 1,000 until what is shown changes. A row is a button
+ * where the view drills into its value, or where it is a Call's, whose conversation a press reads, the
+ * transcript's sign after its label (`onDrill`, by its place in the answer). Under the pointer a row has the
+ * items' sign, which opens the drawer on what is behind it (`row-control.tsx`), as a press on the All row
+ * opens it on all. The rows that hold the focus stand first, each with its ring, which drops it; a row of a
+ * value a view can be opened on has one under the pointer, which opens it (`focus-ring.tsx`); the label is
+ * cut short of both. What follows the pointer (`rows-pointer.ts`, `use-chart-pointer.ts`), its panel, over a
+ * label its whole name, and the crosshair over the columns, is drawn by hand.
  */
 
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
 import { useChartBox } from '@/hooks/use-chart-box';
 import { useChartPointer } from '@/hooks/use-chart-pointer';
+import type { RowsDrill } from '@/hooks/use-drills';
 import type { FocusMoves } from '@/hooks/use-focus';
 import type { Heads } from '@/hooks/use-measure-heads';
 import { useViewWords } from '@/hooks/use-view-words';
@@ -26,7 +28,7 @@ import { DROPS, opensOn, ringOf, type Ring } from '@/lib/dashboard/focus';
 import { legendOf } from '@/lib/dashboard/legend';
 import { valueShown } from '@/lib/dashboard/palette';
 import { stateOf } from '@/lib/dashboard/queries';
-import { layOut, SHOW_ALL, type Layout, type Rows } from '@/lib/dashboard/rows-layout';
+import { layOut, SHOW_ALL, TRANSCRIPT_SIZE, type Layout, type Rows } from '@/lib/dashboard/rows-layout';
 import { rowsCross, rowsTip, rowsUnder } from '@/lib/dashboard/rows-pointer';
 import { readState, type ViewState } from '@/lib/dashboard/state';
 import { cn } from '@/lib/utils';
@@ -36,6 +38,7 @@ import { paintLit } from './lit-paint';
 import { MeasureHead } from './measure-heads';
 import { paintCross } from './pointer-paint';
 import { RowControl } from './row-control';
+import { TranscriptSign } from './transcript-sign';
 
 interface RowsChartProps {
   rows: Rows;
@@ -43,7 +46,7 @@ interface RowsChartProps {
   relative: boolean;
   /** Takes the color's values a press on the legend lights; none while the rows drawn are not in the view's color. */
   onLit: ((lit: ViewState['lit']) => void) | undefined;
-  onDrill: ((index: number) => void) | undefined;
+  onDrill: RowsDrill | undefined;
   /** Opens the drawer on the items of a row, or of all with none; none while the rows drawn are not the view's. */
   onItems: ((row: Row | null) => void) | undefined;
   /** What the rings do; none while the rows drawn are not the view's. */
@@ -79,13 +82,15 @@ export function RowsChart({ rows, heads, relative, onLit, onDrill, onItems, focu
     const hit = at === null ? null : rowsUnder(layout, at);
     return hit === null ? [] : rowsTip(rows, layout, hit, heads.names, time);
   });
-  const drill =
-    onDrill === undefined
-      ? undefined
-      : (index: number) => {
+  const drill: RowsDrill = (index) => {
+    const act = onDrill?.(index) ?? null;
+    return act === null
+      ? null
+      : () => {
           pointer.leave();
-          onDrill(index);
+          act();
         };
+  };
   const legend = legendOf(rows, heads.names);
   const press = (index: number, at: Ring) => {
     pointer.leave();
@@ -176,7 +181,7 @@ const segmentStyle = ({ fill, value }: Layout['rows'][number]['cells'][number]['
 
 interface PlotProps {
   layout: Layout;
-  onDrill: RowsChartProps['onDrill'];
+  onDrill: RowsDrill;
   /** Takes a row's place, or none for all. */
   onItems: ((index: number | null) => void) | undefined;
   rings: Rings;
@@ -187,9 +192,10 @@ interface PlotProps {
 
 function Plot({ layout, onDrill, onItems, rings, surface, cross }: PlotProps) {
   const { all, focusEnd } = layout;
+  const acts = layout.rows.map((_, index) => onDrill(index));
   /** The props of what is a button named `label` that does `act`; none for one that does nothing. */
-  const press = (label: string, act: (() => void) | undefined) =>
-    act === undefined
+  const press = (label: string, act: (() => void) | null) =>
+    act === null
       ? {}
       : {
           role: 'button',
@@ -209,7 +215,7 @@ function Plot({ layout, onDrill, onItems, rings, surface, cross }: PlotProps) {
       {layout.rules.map((x) => (
         <line key={x} x1={x} x2={x} y1={0} y2={layout.height - 2} className="grid" />
       ))}
-      <g className="allrow" {...press(ITEMS_OF_ALL, onItems && (() => onItems(null)))} data-testid="dashboard.all">
+      <g className="allrow" {...press(ITEMS_OF_ALL, onItems === undefined ? null : () => onItems(null))} data-testid="dashboard.all">
         <rect x={0} y={all.y} width={layout.width} height={all.height} rx={4} className="allbg" />
         <text x={6} y={all.baseline} className="alltext">
           {all.words}
@@ -227,8 +233,8 @@ function Plot({ layout, onDrill, onItems, rings, surface, cross }: PlotProps) {
       {layout.rows.map((row, index) => (
         <g
           key={index}
-          className={cn('row', row.marked && 'marked', row.focus && 'focus', onDrill !== undefined && 'drill')}
-          {...press(row.whole, onDrill && (() => onDrill(index)))}
+          className={cn('row', row.marked && 'marked', row.focus && 'focus', acts[index] !== null && 'drill')}
+          {...press(row.whole, acts[index])}
           data-key={row.key}
           data-testid="dashboard.row"
         >
@@ -240,6 +246,12 @@ function Plot({ layout, onDrill, onItems, rings, surface, cross }: PlotProps) {
             <text x={6} y={row.first} className="lab hover" data-testid="dashboard.row.label.hover">
               {row.hover}
             </text>
+          )}
+          {row.transcript !== null && (
+            <>
+              <TranscriptSign size={TRANSCRIPT_SIZE} x={row.transcript.rest} y={row.transcript.y} className={cn('lab', row.hover !== row.label && 'rest')} />
+              {row.hover !== row.label && <TranscriptSign size={TRANSCRIPT_SIZE} x={row.transcript.hover} y={row.transcript.y} className="lab hover" />}
+            </>
           )}
           {row.at !== null && (
             <text x={6} y={row.second} className="muted at" data-testid="dashboard.row.at">

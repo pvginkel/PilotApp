@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, type Request } from '@playwright/test';
+import { DashboardReader } from './dashboard-reader';
 
 /** A dashboard address of a view tab and its view's state, after the app's path (F160.3). */
 export const dashboardAddress = (state: string, tab = 't1') => `#dash/${tab}/${state}`;
@@ -41,9 +42,12 @@ export const dashboardAddress = (state: string, tab = 't1') => `#dash/${tab}/${s
  * the focus's ring on a row and its label in a series (F164.7); and the drawer (F165.1), the head's
  * Items toggle and a row's sign that open it, its divider, its head, its cross, how many items it lists,
  * their grain, the way back from an item's calls, and the list, its headings, which sort it, and its items,
- * each its name, its time, its cells and its ring.
+ * each its name, its time, its cells, its ring and, where a press on it reads a conversation, the
+ * transcript's sign, as a row by Call has it; and the reader in its place (F165.2, `dashboard-reader.ts`).
  */
 export class DashboardPage {
+  /** The conversation read in the drawer. */
+  readonly reader: DashboardReader;
   readonly screen: Locator;
   readonly toolbar: Locator;
   readonly reset: Locator;
@@ -224,6 +228,7 @@ export class DashboardPage {
   readonly drawerEmpty: Locator;
 
   constructor(private readonly page: Page) {
+    this.reader = new DashboardReader(page);
     this.screen = page.getByTestId('dashboard');
     this.toolbar = page.getByTestId('dashboard.toolbar');
     this.reset = page.getByTestId('dashboard.reset');
@@ -476,6 +481,11 @@ export class DashboardPage {
   /** The drawer's list's scroll, down and sideways. */
   drawerScroll(): Promise<{ top: number; left: number }> {
     return this.drawerList.evaluate((list) => ({ top: list.scrollTop, left: list.scrollLeft }));
+  }
+
+  /** The transcript's sign of a row, or of an item of the drawer's list, where a press on it reads a conversation; the one drawn, of the two a chart's row has for its label at rest and under the pointer. */
+  transcriptSign(row: Locator): Locator {
+    return row.getByTestId('dashboard.transcript-sign').filter({ visible: true });
   }
 
   /** The focus's ring on a row, or on an item of the drawer's list: at rest where the row holds the focus, else there while the pointer is on the row. */

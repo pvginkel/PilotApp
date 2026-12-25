@@ -31,10 +31,11 @@ import { api } from '@/lib/api/client';
 import { WRITES_PASS_OVER } from '@/lib/api/generated/hooks';
 import type { components } from '@/lib/api/generated/types';
 import type { Items } from './items';
+import { reading, type Calls, type Reading } from './reader';
 import type { Rows } from './rows-layout';
 import type { Strip } from './series-events';
 import type { Series } from './series-layout';
-import { entryOn, lookOf, readState, type ViewState } from './state';
+import { entryOn, lookOf, readState, writeState, type ViewState } from './state';
 import { taskAnswer, type Listen } from './task';
 
 type Address = components['schemas']['AddressResponseSchema.b67cf98'];
@@ -180,6 +181,46 @@ export function itemsQuery(key: string) {
       return data;
     },
     staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    meta: KEPT_FROM_WRITES,
+  });
+}
+
+/** The view a conversation is read in: all of it, over all time and with no chips, whatever view opened it. */
+const WHOLE = readState('t=all&by=conversation&m=cost.sum&col=none');
+
+/** Every call of `conversation`, with its events. */
+export function callsQuery(conversation: string) {
+  return queryOptions({
+    queryKey: [FIGURES, 'calls', conversation],
+    queryFn: async ({ signal }): Promise<Calls> => {
+      const params = { path: { transcript_id: conversation }, query: { state: writeState(WHOLE) } };
+      const { data, error, response } = await api.GET('/api/dashboard/conversations/{transcript_id}/calls', { params, signal });
+      if (error !== undefined) throw toApiError(error, response.status);
+      return data;
+    },
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    meta: KEPT_FROM_WRITES,
+  });
+}
+
+/**
+ * The reading of `conversation`, its head and its first batch of texts, the one that holds `call`, the
+ * call selected as it is asked. Asked again at every opening of a reader (F154.7), what the page holds of
+ * it drawn meanwhile.
+ */
+export function readingQuery(conversation: string, call: number | null) {
+  return queryOptions({
+    queryKey: [FIGURES, 'reading', conversation],
+    queryFn: async ({ signal }): Promise<Reading> => {
+      const params = { path: { transcript_id: conversation }, query: { state: writeState(reading(WHOLE, conversation, call)) } };
+      const { data, error, response } = await api.GET('/api/dashboard/conversations/{transcript_id}/reading', { params, signal });
+      if (error !== undefined) throw toApiError(error, response.status);
+      return data;
+    },
+    staleTime: Infinity,
+    refetchOnMount: 'always',
     refetchOnWindowFocus: false,
     meta: KEPT_FROM_WRITES,
   });

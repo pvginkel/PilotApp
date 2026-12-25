@@ -106,7 +106,7 @@ export function seriesTip(series: Series, hit: SeriesHit, names: readonly string
       { kind: 'figure', name: panel.label, words: `${figure(panel.format, item.value)}${times(item.value, panel)}`, tone: 'on' },
       ...bandAt(panel, panel.band?.[dot.at]),
     );
-    if (drills && item.next !== null) lines.push({ kind: 'note', words: 'A click opens this item' });
+    if (drills) lines.push({ kind: 'note', words: item.next === null ? 'A click reads its conversation, at this call' : 'A click opens this item' });
   } else if (drills && point.starts_at !== null) lines.push({ kind: 'note', words: 'A click sets the time to it' });
   return lines;
 }

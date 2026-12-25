@@ -11,6 +11,10 @@
  * and one for every other. One that has no such column stands in the answer's order. An item with nothing
  * in the column stands last whichever way.
  *
+ * A press on an item lists its calls, and one on a conversation or on a call reads the conversation, at that
+ * call (`reader.ts`); the row of no conversation lists the calls that lie in none, and one that stands in for
+ * a Turn's calls leads nowhere.
+ *
  * And the drawer's moves of the state: the items of a row or of all, an item opened, which lists its
  * calls, and the way back to the list. Pure, with no DOM.
  */
@@ -129,7 +133,15 @@ export const itemGrains = (measures: Catalogue | undefined): { key: string; labe
 /** The noun of the opened item's grain, as the head writes it. */
 export const grainWords = (measures: Catalogue | undefined, grain: string): string => capital(measures?.grains?.find(({ key }) => key === grain)?.one ?? grain);
 
-/** Whether a press on an item's row lists its calls: not a call's, which holds none, nor a conversation's, which is no list; the row of no conversation lists the calls that lie in none. */
+/** What a press on an item's row reads: a conversation, at a call where it is a call's, with its name where the list says it; none for a row that reads none. */
+export function readsOf({ grain, shows }: Items, item: Item): { conversation: string; call: number | null; name: string | null } | null {
+  if (grain.key === CONVERSATION) return item.key === null ? null : { conversation: String(item.key), call: null, name: nameOf(item) };
+  if (grain.key !== CALL || item.conversation === null || item.call === null) return null;
+  const at = shows.findIndex(({ key }) => key === CONVERSATION);
+  return { conversation: item.conversation, call: item.call, name: at < 0 ? null : item.shown[at].label };
+}
+
+/** Whether a press on an item's row lists its calls: not a call's, which holds none, nor a conversation's, which is read. */
 export const listsCalls = ({ grain }: Items, { key }: Item): boolean => grain.key !== CALL && (grain.key !== CONVERSATION || key === null);
 
 /** An item's key as a state writes it, decoded. */

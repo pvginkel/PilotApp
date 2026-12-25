@@ -1,7 +1,7 @@
 /**
  * What a change of the view asks (F160.6): each read is keyed by the parts of the state it is read of,
- * so that a row selected, an item opened in the drawer and a call selected in it ask no rows, no series,
- * no counts and no events again, the drawer's list alone and that none for a call; a table draws the rows the view holds; a color or a sort asks the rows
+ * so that a row selected, a conversation opened in the drawer and a call selected in it ask no rows, no
+ * series, no counts and no events again, the drawer's list or the conversation alone and nothing for a call; a table draws the rows the view holds; a color or a sort asks the rows
  * and not the quick filters' counts. And what lets the drawer's item go lets the call selected in it go
  * too, which the server takes beside a conversation's item alone (F154.2): a drill, a step back up,
  * another By, another presentation, another grain and a chip removed each draw, and none is refused.
@@ -35,7 +35,8 @@ const ADDRESS = '/api/dashboard/address';
 const ROWS = '/api/dashboard/rows';
 const COUNTS = '/api/dashboard/counts/quick-filters';
 const ITEMS = '/api/dashboard/items';
-const VALUES = '/api/dashboard/values';
+/** What the reader asks of `conversation`: its calls and its reading. */
+const readsOf = (conversation: string) => [`/api/dashboard/conversations/${conversation}/calls`, `/api/dashboard/conversations/${conversation}/reading`];
 
 /** The route of a read, as `dashboard.dashboardReads()` records it. */
 const pathOf = (read: string) => read.split(' ')[0];
@@ -47,7 +48,7 @@ test.describe('A selection', () => {
     ['a series in order', '&p=order'],
     ['a series over time', '&p=time,day'],
   ] as const) {
-    test(`asks the drawer’s list alone over ${drawn}: a row selected, its grain picked, an item opened, a call selected and another`, async ({ page, people, projects, collection, shell, dashboard }) => {
+    test(`asks the drawer’s own reads alone over ${drawn}: its list for a row selected and its grain picked, the conversation once for one opened, a call selected and another`, async ({ page, people, projects, collection, shell, dashboard }) => {
       const { project, chip, conversation } = await tally(people, projects, collection);
       const state = `t=all&by=pturn${presentation}&m=cost.sum&${chip}&col=model`;
       const fetches = new PageFetches(page);
@@ -70,14 +71,14 @@ test.describe('A selection', () => {
         await fetches.landed();
       }
 
-      // A state moved to from outside the page's own controls is read in the server's form, and the item it opens is named.
+      // A state moved to from outside the page's own controls is read in the server's form; the conversation's reading names it.
       // The dev server mounts the drawer twice as it opens, its first read cancelled.
       const read = (path: string) => [...new Set(reads().filter((each) => pathOf(each) === path))];
-      expect(new Set(reads().map(pathOf))).toEqual(new Set([ADDRESS, ITEMS, VALUES]));
+      expect(new Set(reads().map(pathOf))).toEqual(new Set([ADDRESS, ITEMS, ...readsOf(conversation)]));
       expect(read(ADDRESS)).toHaveLength(drawer.length);
       const list = `${ITEMS} t=all&by=pturn${presentation === '&p=table' ? '' : presentation}&m=cost.sum&${chip}`;
-      expect(read(ITEMS)).toEqual([`${list}&sel=~`, `${list}&sel=~&ig=conversation`, `${list}&sel=~&it=conversation,${conversation}`]);
-      expect(read(VALUES)).toHaveLength(1);
+      expect(read(ITEMS)).toEqual([`${list}&sel=~`, `${list}&sel=~&ig=conversation`]);
+      for (const path of readsOf(conversation)) expect(read(path)).toHaveLength(1);
       await expect(dashboard.banner).toHaveCount(0);
     });
   }

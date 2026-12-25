@@ -7,26 +7,26 @@
  *
  * Top to bottom (the mockup's `frame.js`): the line of view tabs, while more than one is open
  * (`view-tabs.tsx`); then the tab at hand: on the new tab's panel (`views-panel.tsx`), or its view, the
- * global toolbar, with one view its tab at the toolbar's left and copy-plus at its end; the banner,
- * what failed; the main area, which scrolls, holding the view's scope (`scope.tsx`) and its card: its
- * head, the view's toolbar (`card-head.tsx`), then the view as rows, a row of which drills into its
- * value (`use-drills.ts`), as a table (`rows-table.tsx`), which scrolls inside the card, the main area
- * then standing still at the room it has, or in order or over time as a series (`series-chart.tsx`),
- * whose points and items drill too; in each the measures are the columns, a series' panels, each
- * changed in its heading (`measure-heads.tsx`). A series on a line is drawn in the view's window, its
- * tools in the card's head (`window-tools.tsx`, `use-chart-window.ts`), and what a series draws is
- * chosen in Options there (`series-options.tsx`); its events are a read of their own, asked once it
- * stands (`use-series-events.ts`). The legend of the rows and of a series lights the color's values,
- * and the focus's ring on them drops it, or opens the view on another thing (`use-focus.ts`). At the
- * main area's right stands the drawer, once opened from a row, from All or from the head, the items
- * behind it a list (`items-drawer.tsx`). Each move
- * of the view keeps the sorts the tab remembers by By (`sorts.ts`), the state the tab opened with read
- * for the first of them, and lets the window go with the place it lay in (`window.ts`); one that
- * changes the view's look alone asks nothing. The tabs follow the address (`use-view-tabs.ts`), read
- * off the hash as the browser holds it; `#dash` names none and shows the tab at hand as it was left,
- * the panel at the first opening. The toolbar's left holds the view's time after the one view's tab
- * (`time-picker.tsx`), its right Reset and Save view, and no Refresh (F160.7): the screen reads again
- * by itself.
+ * global toolbar, with one view its tab at the toolbar's left and copy-plus at its end; the banner, what
+ * failed; the main area, which scrolls, holding the view's scope (`scope.tsx`) and its card: its head, the
+ * view's toolbar (`card-head.tsx`), then the view as rows, a row of which drills into its value
+ * (`use-drills.ts`), as a table (`rows-table.tsx`), which scrolls inside the card, the main area then
+ * standing still at the room it has, or in order or over time as a series (`series-chart.tsx`), whose points
+ * and items drill too; in each the measures are the columns, a series' panels, each changed in its heading
+ * (`measure-heads.tsx`). A series on a line is drawn in the view's window, its tools in the card's head
+ * (`window-tools.tsx`, `use-chart-window.ts`), and what a series draws is chosen in Options there
+ * (`series-options.tsx`); its events are a read of their own, asked once it stands (`use-series-events.ts`).
+ * The legend of the rows and of a series lights the color's values, and the focus's ring on them drops it, or
+ * opens the view on another thing (`use-focus.ts`). At the main area's right stands the drawer, once opened
+ * from a row, from All or from the head, the items behind it a list (`items-drawer.tsx`), or a conversation
+ * in its reader, from an item, from a row by Call or from a Call's dot in a series (`reader.tsx`,
+ * `use-call-reads.ts`). Each move of the view keeps the sorts the tab remembers by By (`sorts.ts`), the state
+ * the tab opened with read for the first of them, and lets the window go with the place it lay in
+ * (`window.ts`); one that changes the view's look alone asks nothing. The tabs follow the address
+ * (`use-view-tabs.ts`), read off the hash as the browser holds it; `#dash` names none and shows the tab at
+ * hand as it was left, the panel at the first opening. The toolbar's left holds the view's time after the one
+ * view's tab (`time-picker.tsx`), its right Reset and Save view, and no Refresh (F160.7): the screen reads
+ * again by itself.
  *
  * Each tab's answers are kept for as long as the tab (F160.6), By's counts among them: a tab out of
  * sight holds its view's queries without reading them, so that the walk's event leaves them stale
@@ -41,6 +41,7 @@ import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSseContext } from '@/contexts/sse-context';
 import { ByCounts, useByCountTasks, useCountFollowed } from '@/hooks/use-by-counts';
+import { useCallReads } from '@/hooks/use-call-reads';
 import { useChartWindow } from '@/hooks/use-chart-window';
 import { ReadFailures, shapeOf, useDashboardView, type Failure } from '@/hooks/use-dashboard-view';
 import { useDrawer } from '@/hooks/use-drawer';
@@ -56,8 +57,9 @@ import { useViewWords } from '@/hooks/use-view-words';
 import { WriteFailures } from '@/hooks/use-view-writes';
 import { useWalkReads } from '@/hooks/use-walk-reads';
 import { byCountsQuery, type ByCountTasks, type Count } from '@/lib/dashboard/by-counts';
-import { UNSORTED, type ItemSorts } from '@/lib/dashboard/items';
-import { addressQuery, answerQuery, eventsQuery, itemsQuery, knowNormal, quickFilterCountsQuery, stateOf } from '@/lib/dashboard/queries';
+import { itemLeft, UNSORTED, type ItemSorts } from '@/lib/dashboard/items';
+import { addressQuery, answerQuery, callsQuery, eventsQuery, itemsQuery, knowNormal, quickFilterCountsQuery, readingQuery, stateOf } from '@/lib/dashboard/queries';
+import { readIn } from '@/lib/dashboard/reader';
 import { drawerNamed, focusNamed, valuesNamed } from '@/lib/dashboard/scope';
 import { seriesLine } from '@/lib/dashboard/series-window';
 import { settle } from '@/lib/dashboard/sorts';
@@ -184,7 +186,10 @@ function View({ tab, now, one, moves, wrote, reads, steps, onSteps, itemSorts, o
   const window = inTime ? answer!.window : undefined;
   const mainScroll = useKeptScroll(tab.id, 'main', '');
   const tableScroll = useKeptScroll(tab.id, 'table', '');
-  const drawerScroll = useKeptScroll(tab.id, 'drawer', state === null ? undefined : state.drawer ? itemsKey(state) : null);
+  const conversation = state === null ? null : readIn(state);
+  const drawerScroll = useKeptScroll(tab.id, 'drawer', state === null ? undefined : conversation !== null ? `conversation ${conversation}` : state.drawer ? itemsKey(state) : null);
+  // The list a conversation was opened from is held while that is read, for the way back.
+  useQuery({ ...itemsQuery(state === null || conversation === null ? '' : itemsKey(itemLeft(state))), enabled: false });
   const table = view.table && series === undefined;
   const openedRead = useQuery({ ...addressQuery(queryClient, tab.opened ?? ''), enabled: tab.opened !== null });
   const opened = openedRead.data === undefined ? null : readState(stateOf(openedRead.data.address));
@@ -200,7 +205,8 @@ function View({ tab, now, one, moves, wrote, reads, steps, onSteps, itemSorts, o
     moves.set(tab.id, written, replace, settled.sorts);
   };
   const heads = useMeasureHeads(state, answer, place);
-  const drills = useDrills(state, answer, place);
+  const calls = useCallReads(state, (next) => place(next, true));
+  const drills = useDrills(state, answer, place, calls);
   const focus = useFocus({ now, state, place, landed: (next) => settling(next).state });
   const ringed = view.inPlace ? focus : undefined;
   const drawer = useDrawer(state, (next) => place(next, true));
@@ -209,7 +215,7 @@ function View({ tab, now, one, moves, wrote, reads, steps, onSteps, itemSorts, o
   const [body, setBody] = useState<HTMLDivElement | null>(null);
   const inColor = state !== null && answer !== undefined && (answer.color?.key ?? null) === state.color;
   const light = inColor ? (lit: ViewState['lit']) => place({ ...state, lit }, true) : undefined;
-  const changing = view.changing || focus.opening;
+  const changing = view.changing || focus.opening || calls.opening;
   const line = useMemo(() => (series === undefined ? null : seriesLine(series, { dimensions, time: weeks })), [series, dimensions, weeks]);
   const events = useSeriesEvents(line === null ? null : drawn, state);
   const rezoom = (next: Steps) => {
@@ -233,7 +239,7 @@ function View({ tab, now, one, moves, wrote, reads, steps, onSteps, itemSorts, o
       </div>
       <Banner failures={[view.failure, ...reads, wrote.failure]} onClose={(failure) => failure === wrote.failure && wrote.close()} />
       <div ref={setBody} className="dash-body">
-        <div ref={table ? undefined : mainScroll} className={cn('dash-main', table && 'fit')} data-testid="dashboard.main">
+        <div ref={table ? undefined : mainScroll.scrollRef} className={cn('dash-main', table && 'fit')} data-testid="dashboard.main">
           {state !== null && <Scope state={state} label={label} onState={place} />}
           <section className={changing ? 'dash-card changing' : 'dash-card'} aria-label="View" aria-busy={changing} data-testid="dashboard.card">
             {state !== null && (
@@ -269,14 +275,14 @@ function View({ tab, now, one, moves, wrote, reads, steps, onSteps, itemSorts, o
                       drill={drills.series}
                     />
                   )}
-                  {rows !== undefined && (table ? <RowsTable rows={rows} heads={heads} onItems={listItems} scrollRef={tableScroll} /> : <RowsChart rows={rows} heads={heads} relative={view.relative} onLit={light} onDrill={drills.rows} onItems={listItems} focus={ringed} />)}
+                  {rows !== undefined && (table ? <RowsTable rows={rows} heads={heads} onItems={listItems} scrollRef={tableScroll.scrollRef} /> : <RowsChart rows={rows} heads={heads} relative={view.relative} onLit={light} onDrill={drills.rows} onItems={listItems} focus={ringed} />)}
                 </>
               )}
             </div>
           </section>
         </div>
         {state !== null && state.drawer && (
-          <ItemsDrawer body={body} state={state} moves={drawer!} focus={focus} label={label} sorts={itemSorts} onSorts={onItemSorts} scrollRef={drawerScroll} />
+          <ItemsDrawer body={body} state={state} moves={drawer!} focus={focus} label={label} sorts={itemSorts} onSorts={onItemSorts} kept={drawerScroll} />
         )}
       </div>
       {heads !== null && <DragLayer layer={heads.layer} />}
@@ -284,7 +290,7 @@ function View({ tab, now, one, moves, wrote, reads, steps, onSteps, itemSorts, o
   );
 }
 
-/** A tab out of sight: its view's answers held, never read, so that they stay for as long as the tab, its series' events, its drawer's list, its values' labels and its two counts with them. */
+/** A tab out of sight: its view's answers held, never read, so that they stay for as long as the tab, its series' events, its drawer's list, the conversation read in it, its values' labels and its two counts with them. */
 function KeptView({ now }: { now: string }) {
   const queryClient = useQueryClient();
   const { addEventListener, isConnected, requestId } = useSseContext();
@@ -292,7 +298,10 @@ function KeptView({ now }: { now: string }) {
   const state = address.data === undefined ? null : readState(stateOf(address.data.address));
   useQuery({ ...answerQuery(state === null ? 'rows' : shapeOf(state), state === null ? '' : answerKey(state)), enabled: false });
   useQuery({ ...eventsQuery(state === null ? '' : eventsKey(state)), enabled: false });
-  useQuery({ ...itemsQuery(state === null ? '' : itemsKey(state)), enabled: false });
+  const conversation = state === null ? null : readIn(state);
+  useQuery({ ...itemsQuery(state === null ? '' : itemsKey(conversation === null ? state : itemLeft(state))), enabled: false });
+  useQuery({ ...callsQuery(conversation ?? ''), enabled: false });
+  useQuery({ ...readingQuery(conversation ?? '', null), enabled: false });
   useQuery({ ...quickFilterCountsQuery(state === null ? '' : countsKey(state), addEventListener, isConnected ? requestId : null), enabled: false });
   useQuery({ ...byCountsQuery(state === null ? '' : scopeKey(state)), notifyOnChangeProps: [] });
   useValueLabels(state === null ? [] : [...valuesNamed(state), ...drawerNamed(state), ...focusNamed(state)], false);

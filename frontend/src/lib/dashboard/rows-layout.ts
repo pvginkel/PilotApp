@@ -8,8 +8,8 @@
  * time (a Pilot session, a Pilot turn, a conversation, a Call) gives each row a second line, its
  * time in the engine's zone. The items' sign and, before it, the focus's ring (`focus.ts`) stand in the
  * label's column, short of its end: a ring at rest has the label cut short of it, and what shows under the
- * pointer cuts the label while it does. The rows that hold the focus stand first, a line under the last of
- * them.
+ * pointer cuts the label while it does. A Call's label is followed by the transcript's sign, whose room it
+ * is cut short of. The rows that hold the focus stand first, a line under the last of them.
  *
  * Its coordinates are the chart's own, under the headings' row, which the page draws over the
  * columns from `head`: each measure's heading its name (`measures.ts`), the arrow of the sort
@@ -52,6 +52,10 @@ const BAR = 15;
 const ITEMS_BACK = 14;
 const RING_BACK = 30;
 const SIGN_GAP = 4;
+/** The transcript's sign after a label: its size, its gap from the label, and its top over the label's baseline. */
+export const TRANSCRIPT_SIZE = 12;
+const TRANSCRIPT_GAP = 4;
+const TRANSCRIPT_UP = 10;
 const FOCUS_WEIGHT = 600;
 
 interface Segment {
@@ -84,6 +88,8 @@ interface RowLine {
   label: string;
   hover: string;
   whole: string;
+  /** Where the transcript's sign stands after each of the two; none on a row whose press reads no conversation. */
+  transcript: { y: number; rest: number; hover: number } | null;
   ring: Ring | null;
   /** Its time, the second line; null for a By whose values have none. */
   at: string | null;
@@ -312,21 +318,27 @@ export function layOut(answer: Rows, { width: wide, relative, all, measure, name
     const n = whole(row.n[0] ?? null);
     const ring = ringOf(row);
     const end = Math.min(labelWidth - 6, nX - 8 - measure(n, 12, 400));
-    const cut = (to: number) => clip(name, to - 6, measure, 12, row.focus ? FOCUS_WEIGHT : 400);
+    const weight = row.focus ? FOCUS_WEIGHT : 400;
+    const reads = row.conversation !== null;
+    const cut = (to: number) => clip(name, to - 6 - (reads ? TRANSCRIPT_GAP + TRANSCRIPT_SIZE : 0), measure, 12, weight);
     const short = cut(Math.min(end, (ring === null ? itemsX : ringX) - SIGN_GAP));
+    const label = ring === 'rest' ? short : cut(end);
+    const after = (words: string) => 6 + measure(words, 12, weight) + TRANSCRIPT_GAP;
+    const first = timed ? y + 15 : y + rowHeight / 2 + 3;
     const cells = columns.map((column) => cellOf(row, column, colorValues, barWidth, one, total));
     const barY = y + (rowHeight - 2 - BAR) / 2;
     return {
       key: row.key === null ? '~' : String(row.key),
       y,
-      first: timed ? y + 15 : y + rowHeight / 2 + 3,
+      first,
       second: y + 29,
       barY,
       marked: row.marked,
       focus: row.focus,
-      label: ring === 'rest' ? short : cut(end),
+      label,
       hover: short,
       whole: name,
+      transcript: reads ? { y: first - TRANSCRIPT_UP, rest: after(label), hover: after(short) } : null,
       ring,
       at: row.at === null ? null : dayTime(row.at, answer.zone),
       n,

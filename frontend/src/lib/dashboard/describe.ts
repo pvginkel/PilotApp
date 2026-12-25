@@ -47,7 +47,7 @@ function presentationWords(state: ViewState, words: Words): string {
 }
 
 /** A bound as a state writes it, a date or a time of day in the dashboard's zone: "7 Nov", "7 Nov 09:52". */
-function boundWords(bound: string, year: number): string {
+export function boundWords(bound: string, year: number): string {
   const [day, time] = bound.split(/[T ]/);
   const [y, m, d] = day.split('-').map(Number);
   return `${d} ${MONTHS[m - 1]}${y === year ? '' : ` ${y}`}${time === undefined ? '' : ` ${time.slice(0, 5)}`}`;

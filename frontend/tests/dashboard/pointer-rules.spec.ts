@@ -215,10 +215,10 @@ test.describe('Over a series', () => {
     expect(tip(sessions, 1).at(-1)).toBe('- rolling median, IQR: $2.00, $1.00–$3.00');
   });
 
-  test('its panel on an item’s dot has the item, its time and its own figure, and that a click opens it where it opens anything', () => {
+  test('its panel on an item’s dot has the item, its time and its own figure, and what a click does: it opens the item, or reads a Call’s conversation', () => {
     const on = (at: number) => said(seriesTip(weeks, { point: items.places[at].at === 2 ? 1 : 0, dot: { panel: 1, ...items.places[at] } }, names, WORDS, [], true)).slice(-4);
     expect(on(0).slice(1)).toEqual(['# Turn 1 · brief — 12 Nov 11:00', '> Cost: $2.00 (1.0×)', 'A click opens this item']);
-    expect(on(1).slice(2)).toEqual(['# i8 — 12 Nov 11:00', '> Cost: $8.00 (4.0×)']);
+    expect(on(1).slice(1)).toEqual(['# i8 — 12 Nov 11:00', '> Cost: $8.00 (4.0×)', 'A click reads its conversation, at this call']);
     expect(on(2)).toEqual(['# i4 — 12 Nov 11:00', '> Cost: $4.00 (2.0×)', '- rolling median, IQR: $2.00, $1.00–$3.00', 'A click opens this item']);
   });
 });

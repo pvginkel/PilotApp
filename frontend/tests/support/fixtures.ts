@@ -130,7 +130,9 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
     await projects.settle();
   },
   collection: async ({ page, backendUrl }, use) => {
-    await use(new Collection(page, backendUrl));
+    const collection = new Collection(page, backendUrl);
+    await use(collection);
+    await collection.restore();
   },
   links: async ({ page, backendUrl }, use) => {
     const links = new Links(page, backendUrl);

@@ -11,6 +11,10 @@
  * `backend/tests/dashboard/test_weeks.py` pins its figures. `long` is one conversation by hand of 1,136
  * Calls with their texts, for a measure, and no spec of the suite's loads it. The Turns by a person are
  * Ada's and Ben's, whom the seed holds.
+ *
+ * The collector that serves a conversation's reading is the worker backend's own fake, under
+ * /api/testing/collector (`backend-env-extensions.ts`), driven by its verbs: a transcript gone from its
+ * home, and every read refused, which the fixture takes back after a spec that refused them.
  */
 
 import { expect, type Page } from '@playwright/test';
@@ -36,6 +40,8 @@ export const TALLY = {
 } as const;
 
 export class Collection {
+  private refusing = false;
+
   constructor(
     private readonly page: Page,
     private readonly backendUrl: string,
@@ -59,5 +65,27 @@ export class Collection {
     const response = await this.page.request.post(`${this.backendUrl}/api/testing/walks`);
     expect(response.status(), await response.text()).toBe(201);
     return (await response.json()) as Walk;
+  }
+
+  /** The collector's home holds the transcript no more. */
+  async gone({ session_id, agent_id }: Scenario['transcripts'][number]): Promise<void> {
+    await this.verb('gone', { session_id, agent_id });
+  }
+
+  /** The collector refuses every read of a conversation from now on, as one that serves another version of the reading; false, it answers again. */
+  async refuse(refuses = true): Promise<void> {
+    await this.verb('refuse', { refusal: refuses ? 'version' : null });
+    this.refusing = refuses;
+  }
+
+  /** The collector answers again after a spec that had it refuse. */
+  async restore(): Promise<void> {
+    if (this.refusing) await this.refuse(false);
+  }
+
+  /** A verb of the fake collector's. */
+  private async verb(verb: string, data: Record<string, unknown>): Promise<void> {
+    const response = await this.page.request.post(`${this.backendUrl}/api/testing/collector/fake/${verb}`, { data });
+    expect(response.status(), await response.text()).toBe(204);
   }
 }

@@ -143,10 +143,10 @@ export function SeriesChart({ series, heads, draw: { dots, cols, med, band }, ma
     const { view, layout } = drawn.current;
     const hit = seriesUnder(layout, view.points.length, spotOf(event));
     const item = itemUnder(view, hit);
-    if (item !== null && item.next === null) return;
+    const point = view.points[hit.point];
     pointer.leave();
-    if (item === null) drill.point(view.points[hit.point]);
-    else drill.item(view.measures[hit.dot!.panel].grain!, item);
+    if (item === null) drill.point(point);
+    else drill.item(view.measures[hit.dot!.panel].grain!, item, point);
   };
   const pressFocus = (event: MouseEvent | KeyboardEvent) => {
     event.preventDefault();

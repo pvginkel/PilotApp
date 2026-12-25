@@ -17,13 +17,21 @@ const TOP: Spot = UNSCROLLED.table;
 
 const same = (one: Spot, other: Spot) => one.top === other.top && one.left === other.left;
 
+/** A box whose scroll is kept. */
+export interface KeptBox {
+  /** The ref of the box. */
+  scrollRef: RefCallback<HTMLElement>;
+  /** The tab comes to hand on what the box shows, which is set back to where it was scrolled to. */
+  comesBack: boolean;
+}
+
 /** `shows` '' for a box that always shows the same; null while the box is closed, and undefined until the page can tell. */
-export function useKeptScroll(id: string, box: ScrollBox, shows: string | null | undefined): RefCallback<HTMLElement> {
+export function useKeptScroll(id: string, box: ScrollBox, shows: string | null | undefined): KeptBox {
   // What it showed as the tab came to hand, and where each thing shown since was left.
   const [first, setFirst] = useState(shows);
   if (first === undefined && shows !== undefined) setFirst(shows);
   const [left] = useState(() => new Map<string | null | undefined, Spot>());
-  return useCallback(
+  const scrollRef = useCallback(
     (element: HTMLElement) => {
       const at = (): Spot => ({ top: element.scrollTop, left: element.scrollLeft });
       const to = left.get(shows) ?? (shows === first ? scrollOf(id, box) : TOP);
@@ -59,4 +67,5 @@ export function useKeptScroll(id: string, box: ScrollBox, shows: string | null |
     },
     [id, box, shows, first, left],
   );
+  return { scrollRef, comesBack: shows != null && shows === first && !left.has(shows) && scrollOf(id, box).top > 0 };
 }

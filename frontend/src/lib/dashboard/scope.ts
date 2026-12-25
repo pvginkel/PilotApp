@@ -12,8 +12,8 @@
  * the levels under it. Each level keeps what was asked on screen as it was drilled into
  * (`drilledFrom`): the By, or a series' axis, its order dimension or its grain. An attribute's row is
  * a chip that keeps its value, in place of a plain one on it. A drill from a series lands on rows
- * (F163.3). A Call's row opens no By, and drills into nothing here: it opens in the items' drawer,
- * which is slice 055's.
+ * (F163.3). A Call's row opens no By, and drills into nothing here: its conversation is read in the
+ * drawer (`reader.ts`).
  *
  * In a series in order a point drills as its part's row does, and in any series an item's dot into the
  * item, a level of the item's part. A point over time is a span of time and opens no By: a quota
@@ -31,6 +31,7 @@
 
 import { measureWords, type Words } from './describe';
 import type { Catalogue } from './queries';
+import { readIn } from './reader';
 import { isSeries, NO_ITEM, readState, writeState, type Chip, type Level, type ViewState } from './state';
 
 type Dimensions = Catalogue | undefined;
@@ -186,9 +187,9 @@ export const openedNamed = ({ grain, key }: NonNullable<ViewState['item']>): Pic
 /** The dimension the drawer's row is a value of: over time the grain, else the By, in order too, whose points are its values. */
 export const rowDimension = (state: ViewState): string => (state.presentation === 'time' ? state.axis! : state.by);
 
-/** What the open drawer's head names, the row it lists and the item opened in it, looked up in the view's time alone; none while it is closed. */
+/** What the open drawer's head names, the row it lists and the item opened in it, looked up in the view's time alone; none while it is closed, nor while it reads a conversation, whose reading names it. */
 export function drawerNamed(state: ViewState): Named[] {
-  if (!state.drawer) return [];
+  if (!state.drawer || readIn(state) !== null) return [];
   const scope = scopeOf(state, []);
   return [
     ...(state.selected === null ? [] : [{ dimension: rowDimension(state), value: state.selected.value, scope }]),
