@@ -90,7 +90,7 @@ test.describe('Over the rows', () => {
     { color: colored(0, 3), all: { values: [20, 30], n: [9, 30], split: null, marks: [5, null] } },
   );
   const names = ['Cost', 'Calls'];
-  const chart = (relative = false) => layOutRows(answer, { width: 1000, relative, all: false, measure, names });
+  const chart = (relative = false) => layOutRows(answer, { width: 1000, relative, all: false, measure, names, ringOf: () => null });
   const tip = (x: number, y: number, relative = false) => {
     const layout = chart(relative);
     const hit = rowsUnder(layout, { x, y });

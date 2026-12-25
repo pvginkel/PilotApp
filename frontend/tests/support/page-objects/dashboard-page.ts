@@ -37,7 +37,8 @@ export const dashboardAddress = (state: string, tab = 't1') => `#dash/${tab}/${s
  * switches, each with its count where it has one, its choice of the dots and what the automatic one
  * chose, and the two fields of the band's length; and the events under a series (F164.6), their strip,
  * its cells and the line that says why it holds none, the line under the chart where they failed, and
- * Options' switch of each kind.
+ * Options' switch of each kind; and the legend's values, which light and mute the chart's (F164.4), and
+ * the focus's ring on a row and its label in a series (F164.7).
  */
 export class DashboardPage {
   readonly screen: Locator;
@@ -203,6 +204,7 @@ export class DashboardPage {
   readonly bandLength: Locator;
   readonly bandReads: Locator;
   readonly bandBefore: Locator;
+  readonly focusLabels: Locator;
 
   constructor(private readonly page: Page) {
     this.screen = page.getByTestId('dashboard');
@@ -368,6 +370,7 @@ export class DashboardPage {
     this.bandLength = page.getByTestId('dashboard.options.length');
     this.bandReads = page.getByTestId('dashboard.options.length.read');
     this.bandBefore = page.getByTestId('dashboard.options.length.before');
+    this.focusLabels = page.getByTestId('dashboard.series.focus');
   }
 
   /** A switch of Options, a part of a series, or a kind of marker or of event, by its key. */
@@ -415,6 +418,21 @@ export class DashboardPage {
     return this.rows.filter({ has: this.page.getByTestId('dashboard.row.label').getByText(label, { exact: true }) });
   }
 
+  /** The focus's ring on a row: at rest where the row holds the focus, else there while the pointer is on the row. */
+  ring(row: Locator): Locator {
+    return row.getByTestId('dashboard.focus-ring');
+  }
+
+  /** The legend's value labelled `label`, which lights it. */
+  legendValue(label: string): Locator {
+    return this.legendValues.filter({ hasText: label });
+  }
+
+  /** How strongly each of `marks` is drawn, a bar's part, or a hue's columns or dots in a series: 0.3 where its value is muted. */
+  strengths(marks: Locator): Promise<number[]> {
+    return marks.evaluateAll((all) => all.map((mark) => Number(getComputedStyle(mark).opacity)));
+  }
+
   /** The heading of the measure named `name`: the heading, its name's button, which sorts, its arrow, its menu's sign and its ×. */
   measure(name: string): { head: Locator; sort: Locator; arrow: Locator; menu: Locator; remove: Locator } {
     const head = this.page.getByTestId('dashboard.measure').filter({ has: this.page.getByTestId('dashboard.heads.measure').getByText(name, { exact: true }) });
@@ -434,9 +452,9 @@ export class DashboardPage {
 
   /**
    * A series' panel `index`: its scale's figures, from 0 up; its paths, one a hue, its columns and its dots; its line over time;
-   * its band and the rolling median through it; the peers' median, its line and its name; and the outliers' rings, one path.
+   * its band and the rolling median through it; the peers' median, its line and its name; and the outliers' rings and the focus's, a path each.
    */
-  seriesPanel(index: number): Record<'scale' | 'columns' | 'dots' | 'line' | 'band' | 'rolling' | 'median' | 'medianName' | 'rings', Locator> {
+  seriesPanel(index: number): Record<'scale' | 'columns' | 'dots' | 'line' | 'band' | 'rolling' | 'median' | 'medianName' | 'rings' | 'focusRings', Locator> {
     const panel = this.seriesPanels.nth(index);
     return {
       scale: panel.getByTestId('dashboard.series.scale'),
@@ -448,6 +466,7 @@ export class DashboardPage {
       median: panel.locator('line.medline'),
       medianName: panel.getByTestId('dashboard.series.median'),
       rings: panel.locator('path.outring'),
+      focusRings: panel.locator('path.focusring'),
     };
   }
 

@@ -33,7 +33,7 @@ import type { components } from '@/lib/api/generated/types';
 import type { Rows } from './rows-layout';
 import type { Strip } from './series-events';
 import type { Series } from './series-layout';
-import { lookOf, readState } from './state';
+import { entryOn, lookOf, readState, type ViewState } from './state';
 import { taskAnswer, type Listen } from './task';
 
 type Address = components['schemas']['AddressResponseSchema.b67cf98'];
@@ -65,6 +65,8 @@ interface QuickFilterCounts {
 
 const ADDRESS = 'dashboard.address';
 
+const ENTRY = 'dashboard.entry';
+
 const COUNTS = 'quick-filters';
 
 const CATALOGUE = 'dashboard.catalogue';
@@ -90,6 +92,25 @@ export function addressQuery(queryClient: QueryClient, written: string) {
       return data;
     },
     staleTime: Infinity,
+  });
+}
+
+/**
+ * The view opened on `focus`, the server's entry on it, none asking nothing: read at each opening, the
+ * `press` its number, and kept for none after it, since the weeks it takes and the By it opens are the
+ * record's at that time.
+ */
+export function entryQuery(focus: ViewState['focus'], press: number) {
+  const written = focus === null ? '' : entryOn(focus);
+  return queryOptions({
+    queryKey: [ENTRY, written, press],
+    queryFn: async ({ signal }): Promise<Address> => {
+      const { data, error, response } = await api.GET('/api/dashboard/address', { params: { query: { state: written } }, signal });
+      if (error !== undefined) throw toApiError(error, response.status);
+      return data;
+    },
+    staleTime: Infinity,
+    gcTime: 0,
   });
 }
 

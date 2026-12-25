@@ -6,7 +6,9 @@
  * median as a tick per column. Under Relative every figure with a median is a multiple of it, the
  * columns on one scale. A row's label is cut to its column (`clip.ts`); a By whose values have a
  * time (a Pilot session, a Pilot turn, a conversation, a Call) gives each row a second line, its
- * time in the engine's zone.
+ * time in the engine's zone. The focus's ring (`focus.ts`) stands in the label's column, short of its
+ * end: at rest the label is cut short of it, and one that shows under the pointer cuts the label while
+ * it does. The rows that hold the focus stand first, a line under the last of them.
  *
  * Its coordinates are the chart's own, under the headings' row, which the page draws over the
  * columns from `head`: each measure's heading its name (`measures.ts`), the arrow of the sort
@@ -18,6 +20,7 @@ import type { components } from '@/lib/api/generated/types';
 import { clip, type Measure } from './clip';
 import { dayTime } from './dates';
 import { figure, multiple, percent, whole, type Format } from './figures';
+import type { Ring } from './focus';
 import { OTHERS, valueFill } from './palette';
 
 export type Rows = components['schemas']['RowsResponseSchema.b67cf98'];
@@ -44,11 +47,17 @@ const ROW = 26;
 /** A row with its time on a second line. */
 const ROW_TWO_LINES = 38;
 const BAR = 15;
+/** The ring, from the end of the label's column, and the least before it. */
+const RING_BACK = 30;
+const RING_GAP = 4;
+const FOCUS_WEIGHT = 600;
 
 interface Segment {
   x: number;
   width: number;
   fill: string;
+  /** The color's value it is of, by its place among them; none in a bar no color splits. */
+  value: number | null;
 }
 
 interface Cell {
@@ -67,9 +76,13 @@ interface RowLine {
   second: number;
   barY: number;
   marked: boolean;
-  /** The label as drawn, cut to its room, and whole. */
+  /** It holds the focus. */
+  focus: boolean;
+  /** The label as drawn, cut to its room, at rest and under the pointer, and whole. */
   label: string;
+  hover: string;
   whole: string;
+  ring: Ring | null;
   /** Its time, the second line; null for a By whose values have none. */
   at: string | null;
   n: string;
@@ -129,6 +142,10 @@ export interface Layout {
   top: number;
   bottom: number;
   rows: RowLine[];
+  /** Where the rings stand. */
+  ringX: number;
+  /** The line under the rows that hold the focus; none where none does. */
+  focusEnd: number | null;
   medians: Median[];
   /** The rows drawn, and the By's rows in all. */
   shown: number;
@@ -156,6 +173,8 @@ interface Options {
   measure: Measure;
   /** Each measure's name, in the answer's order. */
   names: readonly string[];
+  /** A row's ring. */
+  ringOf: (row: Row) => Ring | null;
 }
 
 /** Each measure's column at its place, on its own scale, or under Relative on the one its columns with a median share. */
@@ -194,17 +213,17 @@ function cellOf(row: Row, column: Column, colorValues: ColorValue[], barWidth: n
   const split = row.split?.[column.j];
   const parts = split
     ? colorValues
-        .map((colorValue, index) => ({ fill: valueFill(colorValue.others, index), amount: (split[index] ?? 0) / column.by }))
+        .map((colorValue, index) => ({ fill: valueFill(colorValue.others, index), value: index, amount: (split[index] ?? 0) / column.by }))
         .filter((part) => part.amount > 0)
     : [];
   const segments: Segment[] = [];
   let mark: Cell['mark'] = null;
   if (value !== null) {
     let x = column.x0;
-    for (const part of parts.length > 0 ? parts : [{ fill: OTHERS, amount: value }]) {
+    for (const part of parts.length > 0 ? parts : [{ fill: OTHERS, value: null, amount: value }]) {
       if (part.amount <= 0) continue;
       const segmentWidth = (part.amount / column.max) * barWidth;
-      segments.push({ x, width: Math.max(segmentWidth, 0.5), fill: part.fill });
+      segments.push({ x, width: Math.max(segmentWidth, 0.5), fill: part.fill, value: part.value });
       x += segmentWidth;
     }
     const marked = row.marks?.[column.j];
@@ -258,7 +277,7 @@ function headingsOf(answer: Rows, columns: Column[], names: readonly string[], c
 }
 
 /** The rows of `answer` laid out at `width`. */
-export function layOut(answer: Rows, { width: wide, relative, all, measure, names }: Options): Layout {
+export function layOut(answer: Rows, { width: wide, relative, all, measure, names, ringOf }: Options): Layout {
   const measures = answer.measures;
   const rows = answer.rows.slice(0, all ? SHOW_ALL : MAX_ROWS);
   const one = measures.length === 1;
@@ -276,6 +295,9 @@ export function layOut(answer: Rows, { width: wide, relative, all, measure, name
   const bottom = top + rows.length * rowHeight;
   const colorValues = answer.color?.values ?? [];
 
+  const ringX = labelWidth - RING_BACK;
+  const held = rows.filter((row) => row.focus).length;
+
   const columns = columnsOf(measures, rows, relative, labelWidth, columnWidth);
 
   const allValues = answer.all.values;
@@ -284,7 +306,10 @@ export function layOut(answer: Rows, { width: wide, relative, all, measure, name
     const y = top + i * rowHeight;
     const name = `${row.marked ? '◇ ' : ''}${row.label ?? String(row.key)}`;
     const n = whole(row.n[0] ?? null);
+    const ring = ringOf(row);
     const end = Math.min(labelWidth - 6, nX - 8 - measure(n, 12, 400));
+    const cut = (to: number) => clip(name, to - 6, measure, 12, row.focus ? FOCUS_WEIGHT : 400);
+    const short = cut(Math.min(end, ringX - RING_GAP));
     const cells = columns.map((column) => cellOf(row, column, colorValues, barWidth, one, total));
     const barY = y + (rowHeight - 2 - BAR) / 2;
     return {
@@ -294,8 +319,11 @@ export function layOut(answer: Rows, { width: wide, relative, all, measure, name
       second: y + 29,
       barY,
       marked: row.marked,
-      label: clip(name, end - 6, measure),
+      focus: row.focus,
+      label: ring === 'rest' ? short : cut(end),
+      hover: ring === null ? cut(end) : short,
       whole: name,
+      ring,
       at: row.at === null ? null : dayTime(row.at, answer.zone),
       n,
       cells,
@@ -336,6 +364,8 @@ export function layOut(answer: Rows, { width: wide, relative, all, measure, name
     top,
     bottom,
     rows: lines,
+    ringX,
+    focusEnd: held > 0 ? top + held * rowHeight - 1 : null,
     medians,
     shown: rows.length,
     total: answer.total_rows,

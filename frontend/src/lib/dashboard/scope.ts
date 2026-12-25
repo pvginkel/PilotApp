@@ -168,6 +168,10 @@ export function valuesNamed(state: ViewState): Named[] {
   ];
 }
 
+/** The focus of a series, whose label names it there, looked up in the view's time alone; none in any other view, which names it nowhere. */
+export const focusNamed = (state: ViewState): Named[] =>
+  state.focus === null || !isSeries(state) ? [] : [{ dimension: state.focus.dimension, value: state.focus.key, scope: scopeOf(state, []) }];
+
 /**
  * A chip's words, in four parts: what it is on, its "is not" where it is negated, what it names,
  * and how many more values it names than it shows, past three ("2 more"); and every value, for its

@@ -626,6 +626,9 @@ export function writeState(state: ViewState): string {
   return joined(parts(state));
 }
 
+/** The entry on `focus`: a state that names it alone, which the server fills in from the record. */
+export const entryOn = ({ dimension, key }: NonNullable<ViewState['focus']>): string => `f=${dimension}:${writeValue(key)}`;
+
 /** The state's look-only parts as its normal form writes them. */
 export function lookOf(state: ViewState): string[] {
   return parts(state)

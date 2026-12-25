@@ -155,8 +155,8 @@ export const item = (at: number, value: number, more: Partial<Dot> = {}): Dot =>
 export const quartiles = ([first, median, third]: readonly [number, number, number]) => ({ first, median, third });
 
 /** A chart whose points stand 100 px apart, three of them at the least, the plot 74 px from its left and 18 px short of its right; half a week into the running one, on a text of 5 px a letter; every part of it drawn but those `draw` leaves out. */
-export const layOut = (answer: Series, { width = 92 + 100 * answer.points.length, locale = 'nl-NL', now = '2026-11-22T22:00:00Z', draw = {} as Partial<Draw>, events = null as SeriesEvents | null, markers = null as ViewState['markers'], eventKinds = null as ViewState['events'], relative = false } = {}) =>
-  layOutSeries(answer, { width, measure: (text) => text.length * 5, words: WORDS, now: new Date(now), locale, events, draws: drawing(answer, draw), markers, eventKinds, relative });
+export const layOut = (answer: Series, { width = 92 + 100 * answer.points.length, locale = 'nl-NL', now = '2026-11-22T22:00:00Z', draw = {} as Partial<Draw>, events = null as SeriesEvents | null, markers = null as ViewState['markers'], eventKinds = null as ViewState['events'], relative = false, focus = null as string | null } = {}) =>
+  layOutSeries(answer, { width, measure: (text) => text.length * 5, words: WORDS, now: new Date(now), locale, events, draws: drawing(answer, draw), markers, eventKinds, relative, focus });
 
 export const colored = (...others: number[]): Color => ({
   key: 'source',

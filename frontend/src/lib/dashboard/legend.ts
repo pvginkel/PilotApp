@@ -7,6 +7,7 @@
  */
 
 import { figure, percent, type Format } from './figures';
+import { FOLDED, type LitValue } from './lit';
 import { valueFill } from './palette';
 import type { Rows } from './rows-layout';
 import type { Series } from './series-layout';
@@ -14,8 +15,8 @@ import type { Series } from './series-layout';
 type Color = NonNullable<Rows['color']>;
 
 interface LegendValue {
-  /** The value's key as a state writes it, `…` for the values folded into one. */
-  key: string;
+  /** The value as a state's `lit=` names it. */
+  value: LitValue;
   fill: string;
   label: string;
   /** Its amount and its share of the whole. */
@@ -25,12 +26,13 @@ interface LegendValue {
 export interface LegendWords {
   /** What the values are of, and what their amounts are. */
   lead: string;
+  /** In the color's order: a value's place here is its place among the answer's. */
   values: LegendValue[];
 }
 
 function valuesOf(color: Color, format: Format, total: number | null): LegendValue[] {
   return color.values.map((value, index) => ({
-    key: value.others > 0 ? '…' : String(value.key),
+    value: value.others > 0 ? FOLDED : value.key === null ? null : String(value.key),
     fill: valueFill(value.others, index),
     label: value.label ?? String(value.key),
     amount: `${figure(format, value.total)}${total && value.total !== null ? ` · ${percent(value.total / total)}` : ''}`,

@@ -1,12 +1,12 @@
 /**
- * A view in order or over time (F163.3; the mockup's `series.js`): the legend of its color, what
- * lies off the axis, and its plot, a panel per measure over one axis, at the card's width, down to
- * 320 px. The plot is laid out by `series-layout.ts` and painted by hand (`series-paint.ts`) into a
- * node rendered empty (F164.1); over each panel stands its measure's heading (`measure-heads.tsx`),
- * which sorts nothing, a series having no sort, its slot the panel with its heading, and beside it
- * what the panel says of itself (`series-words.ts`), cut to its room and whole in its tooltip. What
- * is drawn is the state's (`draw`, `series-draws.ts`), as is Relative: a change of either asks
- * nothing. Over the plot lies the surface the pointer is read on (`series-pointer.ts`,
+ * A view in order or over time (F163.3; the mockup's `series.js`): the legend of its color, which
+ * lights its values, what lies off the axis, and its plot, a panel per measure over one axis, at the
+ * card's width, down to 320 px. The plot is laid out by `series-layout.ts` and painted by hand
+ * (`series-paint.ts`) into a node rendered empty (F164.1); over each panel stands its measure's heading
+ * (`measure-heads.tsx`), which sorts nothing, a series having no sort, its slot the panel with its
+ * heading, and beside it what the panel says of itself (`series-words.ts`), cut to its room and whole
+ * in its tooltip. What is drawn is the state's (`draw`, `series-draws.ts`), as is Relative: a change of
+ * either asks nothing. Over the plot lies the surface the pointer is read on (`series-pointer.ts`,
  * `use-chart-pointer.ts`): the crosshair, the dot under it and its panel, which names the markers
  * there, are drawn by hand too, and a click there drills into the point, or into the item whose dot it
  * is on. The series is drawn in the view's window, a slice of the points loaded (`series-window.ts`),
@@ -14,11 +14,12 @@
  * painted by hand in the window at hand, and the page takes the one the gesture ends in; the headings,
  * the legend and the lines under the chart stand meanwhile. On a line the strip of its points' events
  * stands under the axis (`series-events.ts`), drawn as they come, the series before them; where they
- * failed a line under the chart says so. Past the points and the dots the server answers a line there
- * says how many there are. A view with nothing on its axis keeps its headings.
+ * failed a line under the chart says so. The focus's labels stand over that surface, each a button that
+ * drops it. Past the points and the dots the server answers a line there says how many there are. A
+ * view with nothing on its axis keeps its headings.
  */
 
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type MouseEvent } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type KeyboardEvent, type MouseEvent } from 'react';
 import { useChartBox } from '@/hooks/use-chart-box';
 import { spotOf, spotOn, useChartPointer } from '@/hooks/use-chart-pointer';
 import type { ChartWindow } from '@/hooks/use-chart-window';
@@ -36,9 +37,10 @@ import { dotsCut, panelWords } from '@/lib/dashboard/series-words';
 import type { ViewState } from '@/lib/dashboard/state';
 import type { Zoom } from '@/lib/dashboard/window';
 import { Legend } from './legend';
+import { paintLit } from './lit-paint';
 import { MeasureHead } from './measure-heads';
 import { paintBrush, paintCross, paintTip } from './pointer-paint';
-import { paintSeries } from './series-paint';
+import { paintFocus, paintSeries } from './series-paint';
 
 interface SeriesChartProps {
   series: Series;
@@ -50,6 +52,11 @@ interface SeriesChartProps {
   events: SeriesEvents | null;
   eventKinds: ViewState['events'];
   relative: boolean;
+  /** Takes the color's values a press on the legend lights; none while the series drawn is not in the view's color. */
+  onLit: ((lit: ViewState['lit']) => void) | undefined;
+  /** The name of the focus it is opened on, none where there is none; and what drops it, none while the series drawn is not the view's. */
+  focus: string | null;
+  onDropFocus: (() => void) | undefined;
   /** The window it is drawn in, and what moves it. */
   zoom: Zoom;
   chartWindow: ChartWindow;
@@ -63,11 +70,12 @@ interface Drawn {
   layout: SeriesLayout;
 }
 
-export function SeriesChart({ series, heads, draw: { dots, cols, med, band }, markers, events, eventKinds, relative, zoom, chartWindow, drill }: SeriesChartProps) {
+export function SeriesChart({ series, heads, draw: { dots, cols, med, band }, markers, events, eventKinds, relative, onLit, focus, onDropFocus, zoom, chartWindow, drill }: SeriesChartProps) {
   const holder = useRef<HTMLDivElement>(null);
   const plot = useRef<SVGGElement>(null);
   const brush = useRef<SVGGElement>(null);
   const cross = useRef<SVGGElement>(null);
+  const focusLabels = useRef<SVGGElement>(null);
   const { width, measure } = useChartBox(holder);
   const words = useViewWords();
   const { dimensions, time } = words;
@@ -76,10 +84,10 @@ export function SeriesChart({ series, heads, draw: { dots, cols, med, band }, ma
     (at: Zoom) => {
       const view = inWindow(series, at);
       const draws = drawsOf(view, { dots, cols, med, band });
-      const given = { events, draws, markers, eventKinds, relative };
+      const given = { events, draws, markers, eventKinds, relative, focus };
       return { view, draws, layout: width > 0 && measure !== null ? layOutSeries(view, { width, measure, words: { dimensions, time }, now: new Date(), ...given }) : null };
     },
-    [series, width, measure, dimensions, time, dots, cols, med, band, markers, events, eventKinds, relative],
+    [series, width, measure, dimensions, time, dots, cols, med, band, markers, events, eventKinds, relative, focus],
   );
   const { view, draws, layout } = useMemo(() => drawIn(zoom), [drawIn, zoom]);
   const { off_axis: off } = series;
@@ -107,9 +115,10 @@ export function SeriesChart({ series, heads, draw: { dots, cols, med, band }, ma
     }
     const { left, right, top, bottom } = layout;
     const paint = ({ view, layout }: { view: Series; layout: SeriesLayout | null }) => {
-      if (layout === null || plot.current === null) return;
+      if (layout === null || plot.current === null || focusLabels.current === null) return;
       drawn.current = { view, layout };
       paintSeries(plot.current, layout);
+      paintFocus(focusLabels.current, layout);
       pointer.stays();
     };
     chartWindow.plotted({
@@ -139,10 +148,15 @@ export function SeriesChart({ series, heads, draw: { dots, cols, med, band }, ma
     if (item === null) drill.point(view.points[hit.point]);
     else drill.item(view.measures[hit.dot!.panel].grain!, item);
   };
+  const pressFocus = (event: MouseEvent | KeyboardEvent) => {
+    event.preventDefault();
+    onDropFocus?.();
+  };
+  const legend = legendOf(series, heads.names);
   const said = points.length === 0 ? null : view.measures.map((_, j) => panelWords(view, j, draws, words));
   return (
     <>
-      <Legend legend={legendOf(series, heads.names)} />
+      {legend !== null && <Legend legend={legend} lit={heads.state.lit} onLit={onLit} show={(values, lit) => paintLit(holder.current!, values, lit)} />}
       {off !== null && (
         <p className="charttitle" title="What has no value here is no point on this axis" data-testid="dashboard.series.off">
           Off the axis: {off.label}, {figure(series.measures[0].format, off.values[0])}
@@ -176,6 +190,7 @@ export function SeriesChart({ series, heads, draw: { dots, cols, med, band }, ma
                   data-testid="dashboard.series.surface"
                 />
                 <g ref={cross} className="cross-layer" data-testid="dashboard.cross" />
+                <g ref={focusLabels} onClick={pressFocus} onKeyDown={(event) => (event.key === 'Enter' || event.key === ' ') && pressFocus(event)} />
               </svg>
             ) : (
               <div style={{ height: layout.height }} />

@@ -1,9 +1,12 @@
 /**
  * A series' plot painted by hand (F164.1): the marks of `series-layout.ts` put into the node
- * React renders empty and leaves alone, whole at each paint. The headings over the plot are the
- * page's own elements, React's.
+ * React renders empty and leaves alone, whole at each paint, and the focus's labels into one of their
+ * own, over the surface the pointer is read on, so that they take a click. The headings over the plot
+ * are the page's own elements, React's.
  */
 
+import { DROPS } from '@/lib/dashboard/focus';
+import { valueShown } from '@/lib/dashboard/palette';
 import type { StripMarks } from '@/lib/dashboard/series-events';
 import type { Fill, PanelMarks, SeriesLayout } from '@/lib/dashboard/series-layout';
 import type { MarkerMark } from '@/lib/dashboard/series-markers';
@@ -12,7 +15,8 @@ import { line, node } from './svg-node';
 /** A path of the class, where there is one to draw. */
 const path = (d: string | null, className: string) => (d === null ? [] : [node('path', { d, class: className })]);
 
-const paths = (fills: readonly Fill[], className: string) => fills.map(({ fill, d }) => node('path', { d, class: className, style: `fill:${fill}` }));
+const paths = (fills: readonly Fill[], className: string) =>
+  fills.map(({ fill, value, d }) => node('path', { d, class: className, style: value === null ? `fill:${fill}` : `fill:${fill};--shown:${valueShown(value)}` }));
 
 /** The hatch the running quota week is drawn in. */
 const HATCH = 'dash-hatch';
@@ -44,6 +48,7 @@ function panelNode(panel: PanelMarks, { left, right }: SeriesLayout): SVGElement
           node('text', { x: right - 2, y: panel.median.y - 3, class: 'medlab', 'text-anchor': 'end', 'data-testid': 'dashboard.series.median' }, panel.median.words),
         ]),
     ...path(panel.rings, 'outring'),
+    ...path(panel.focusRings, 'focusring'),
   );
 }
 
@@ -96,10 +101,26 @@ export function paintSeries(plot: SVGGElement, layout: SeriesLayout): void {
     ...markerNodes(markers, bottom),
     line(left, right, bottom, bottom, 'axis'),
     ...(strip === null ? [] : [stripNode(strip, layout)]),
-    ...names.flatMap(({ x, words }) => [
+    ...names.flatMap(({ x, words, focus }) => [
       line(x, x, bottom, bottom + (foot > bottom ? 3 : 4), 'axis'),
-      node('text', { x, y: foot + 16, class: 'xlab', 'text-anchor': 'middle', 'data-testid': 'dashboard.series.name' }, words),
+      node('text', { x, y: foot + 16, class: focus ? 'xlab focus' : 'xlab', 'text-anchor': 'middle', 'data-testid': 'dashboard.series.name' }, words),
     ]),
     node('text', { x: right, y: foot + 32, class: 'xcap', 'text-anchor': 'end', 'data-testid': 'dashboard.series.caption' }, caption),
+  );
+}
+
+/** Paints the focus's labels of `layout` into `labels`, in place of those it held: each a button that drops the focus, its press read on `labels`. */
+export function paintFocus(labels: SVGGElement, { panels }: SeriesLayout): void {
+  labels.replaceChildren(
+    ...panels.flatMap((panel) =>
+      panel.focusLabels.map(({ x, y, end, words }) =>
+        node(
+          'g',
+          { class: 'focuslab', role: 'button', tabindex: 0 },
+          node('title', {}, DROPS),
+          node('text', { x, y, 'text-anchor': end ? 'end' : 'start', 'data-testid': 'dashboard.series.focus' }, words),
+        ),
+      ),
+    ),
   );
 }

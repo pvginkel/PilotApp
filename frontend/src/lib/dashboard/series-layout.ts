@@ -18,8 +18,9 @@
  * last one read is left out. The running quota week is hatched where time falls on the axis, which it
  * does not on a weekday's or an hour's, whose values come round again. The markers stand at their
  * moments, their labels over the plot (`series-markers.ts`). A marked point stands on the marks' tint.
- * Between the axis and its names lies the strip of the points' events, on a line alone, its room kept
- * until they have come (`series-events.ts`).
+ * What holds the focus has its ring and its label (`series-focus.ts`), and its name on the axis is told
+ * apart. Between the axis and its names lies the strip of the points' events, on a line alone, its room
+ * kept until they have come (`series-events.ts`).
  *
  * A view with no point has its panels' headings alone, one under the other.
  */
@@ -32,6 +33,7 @@ import { figure, multiple } from './figures';
 import { valueFill } from './palette';
 import { kindOf, type Draws } from './series-draws';
 import { stripMarks, stripRoom, type SeriesEvents, type StripMarks } from './series-events';
+import { FOCUS_RADIUS, focusLabels, type FocusLabel } from './series-focus';
 import { drawnMarkers, type MarkerMark } from './series-markers';
 import { placing } from './series-place';
 import type { ViewState } from './state';
@@ -83,6 +85,8 @@ const PLAIN = 'var(--series-0)';
 /** The marks of one hue, as one path. */
 export interface Fill {
   fill: string;
+  /** The color's value they are of, by its place among them; none for the plain ones. */
+  value: number | null;
   d: string;
 }
 
@@ -118,6 +122,9 @@ export interface PanelMarks {
   median: { y: number; words: string } | null;
   /** The outliers' rings. */
   rings: string | null;
+  /** The rings of what holds the focus, and its labels. */
+  focusRings: string | null;
+  focusLabels: FocusLabel[];
 }
 
 export interface SeriesLayout {
@@ -140,7 +147,7 @@ export interface SeriesLayout {
   /** The events' strip; none where the axis is no line, and until they have come. */
   strip: StripMarks | null;
   /** The points named on the axis. */
-  names: { x: number; words: string }[];
+  names: { x: number; words: string; focus: boolean }[];
   /** What the axis is. */
   caption: string;
 }
@@ -157,6 +164,8 @@ interface Options {
   markers: ViewState['markers'];
   eventKinds: ViewState['events'];
   relative: boolean;
+  /** The focus's name; none in a view opened on none. */
+  focus: string | null;
   /** The locale the axis' days are written in; the browser's where none is given. */
   locale?: string;
 }
@@ -185,7 +194,7 @@ class Fills {
   }
 
   drawn(): Fill[] {
-    return [...this.hues.map((fill, value) => ({ fill, d: this.paths[value].join('') })), { fill: PLAIN, d: this.plain.join('') }].filter((each) => each.d !== '');
+    return [...this.hues.map((fill, value) => ({ fill, value, d: this.paths[value].join('') })), { fill: PLAIN, value: null, d: this.plain.join('') }].filter((each) => each.d !== '');
   }
 }
 
@@ -251,12 +260,14 @@ function bandOf(marks: readonly Mark[], band: NonNullable<Panel['band']>, y: (va
 interface PanelRoom {
   top: number;
   height: number;
+  /** The plot's right side. */
+  right: number;
   /** From one point to the next. */
   step: number;
 }
 
 /** The panel of the answer's measure `j` in its room. */
-function panelOf(series: Series, j: number, { top, height, step }: PanelRoom, { draws, relative }: Options, hues: readonly string[]): PanelMarks {
+function panelOf(series: Series, j: number, { top, height, right, step }: PanelRoom, { draws, relative, focus: focused, measure }: Options, hues: readonly string[]): PanelMarks {
   const panel = series.measures[j];
   const kind = kindOf(panel, draws);
   const marks = marksOf(series, j, kind, step);
@@ -298,6 +309,7 @@ function panelOf(series: Series, j: number, { top, height, step }: PanelRoom, { 
   }
   const rings = draws.dots === 'none' ? '' : marks.map(({ x, value }, at) => (value !== null && outliers.has(at) ? circle(x, y(value), RING_RADIUS) : '')).join('');
   const band = panel.band === null ? null : bandOf(marks, panel.band, y);
+  const held = marks.flatMap(({ x, value, focus }) => (focus && value !== null ? [{ x, y: y(value), value }] : []));
   return {
     kind,
     top,
@@ -314,6 +326,8 @@ function panelOf(series: Series, j: number, { top, height, step }: PanelRoom, { 
     radius,
     median: draws.med && median !== null ? { y: px(y(median)), words: by === null ? 'median' : '1×' } : null,
     rings: rings === '' ? null : rings,
+    focusRings: held.length === 0 ? null : held.map(({ x, y: at }) => circle(x, at, FOCUS_RADIUS)).join(''),
+    focusLabels: focused === null ? [] : focusLabels(held, { name: focused, median }, { left: LEFT, right, top }, measure),
   };
 }
 
@@ -347,7 +361,7 @@ function namesOf(series: Series, step: number, options: Options): SeriesLayout['
   const names: SeriesLayout['names'] = [];
   each.forEach((words, index) => {
     const x = LEFT + (index + 0.5) * step;
-    if (index % every === 0 && words !== names.at(-1)?.words && x + wide(words) / 2 <= options.width) names.push({ x: px(x), words });
+    if (index % every === 0 && words !== names.at(-1)?.words && x + wide(words) / 2 <= options.width) names.push({ x: px(x), words, focus: series.points[index].focus });
   });
   return names;
 }
@@ -401,7 +415,7 @@ export function layOutSeries(series: Series, given: Options): SeriesLayout {
     marked: points.flatMap((point, index) => (point.marked ? [{ x: px(LEFT + index * step), width: px(step) }] : [])),
     running,
     markers: drawnMarkers(series, options.markers, { left: LEFT, step, top, width, running: said }, options.words, options.measure),
-    panels: measures.map((_, j) => panelOf(series, j, { top: top + j * (height + HEAD) + HEAD, height, step }, options, hues)),
+    panels: measures.map((_, j) => panelOf(series, j, { top: top + j * (height + HEAD) + HEAD, height, right, step }, options, hues)),
     strip: stripMarks(options.events, series, options.eventKinds, { left: LEFT, right, step, axis: bottom }, options.measure),
     names: namesOf(series, step, options),
     caption: `${by.label}${series.presentation === 'order' ? ' →' : ''}`,

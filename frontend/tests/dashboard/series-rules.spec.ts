@@ -147,9 +147,9 @@ test.describe('The axis', () => {
     const items = ['2026-11-02T10:00:00Z', '2026-11-02T23:30:00Z', '2026-11-03T10:00:00Z', '2026-11-04T10:00:00Z'].map((at) => ordered(at, [1]));
     const layout = layOut(series('session_start', cost, items));
     expect(layout.names).toEqual([
-      { x: 124, words: '2-11' },
-      { x: 224, words: '3-11' },
-      { x: 424, words: '4-11' },
+      { x: 124, words: '2-11', focus: false },
+      { x: 224, words: '3-11', focus: false },
+      { x: 424, words: '4-11', focus: false },
     ]);
     expect(layout.caption).toBe('Pilot session, in the order created →');
   });
@@ -164,7 +164,7 @@ test.describe('The axis', () => {
     // A name of 91 px wants 101, every eleventh; the third, at 299 px, would run past the chart's edge.
     const weeks = Array.from({ length: 24 }, (_, index) => week(5 + 7 * index, [1]));
     const answer = series('qweek', cost, weeks);
-    const wide = layOutSeries(answer, { width: 332, measure: (text) => text.length * 7, words: { dimensions: undefined, time: undefined }, now: new Date('2026-11-22T22:00:00Z'), locale: 'nl-NL', draws: drawing(answer), events: null, markers: null, eventKinds: null, relative: false });
+    const wide = layOutSeries(answer, { width: 332, measure: (text) => text.length * 7, words: { dimensions: undefined, time: undefined }, now: new Date('2026-11-22T22:00:00Z'), locale: 'nl-NL', draws: drawing(answer), events: null, markers: null, eventKinds: null, relative: false, focus: null });
     expect(wide.names.map(({ x }) => x)).toEqual([79, 189]);
   });
 });
@@ -198,7 +198,7 @@ test.describe('The running quota week', () => {
     expect(layOut(series('weekday', cost, [point(4, [1], { label: 'Thu' })])).running).toBeNull();
     expect(layOut(series('hod', cost, [point(9, [1])])).running).toBeNull();
     const answer = series('qweek', cost, [week(19, [1])]);
-    expect(layOutSeries(answer, { width: 400, measure: () => 10, words: { dimensions: undefined, time: undefined }, now: new Date('2026-11-22T22:00:00Z'), draws: drawing(answer), events: null, markers: null, eventKinds: null, relative: false }).running).toBeNull();
+    expect(layOutSeries(answer, { width: 400, measure: () => 10, words: { dimensions: undefined, time: undefined }, now: new Date('2026-11-22T22:00:00Z'), draws: drawing(answer), events: null, markers: null, eventKinds: null, relative: false, focus: null }).running).toBeNull();
   });
 });
 
@@ -266,7 +266,7 @@ test.describe('The dots drawn', () => {
 
 test('An outlier has a ring, round its dot or at its column’s top, and none with no dots', () => {
   const answer = series('qweek', [panel('cost.sum', { outliers: [1] }), ratio('r:overhead', { outliers: [0, 1] })], [week(12, [1, 0.4]), week(19, [8, null]), week(26, [null, null])]);
-  const rings = (draw: Partial<Draw>) => layOut(answer, { draw }).panels.map((each) => (each.rings === null ? null : middles({ fill: '', d: each.rings })));
+  const rings = (draw: Partial<Draw>) => layOut(answer, { draw }).panels.map((each) => (each.rings === null ? null : middles({ fill: '', value: null, d: each.rings })));
   const { panels } = layOut(answer);
   // The second panel's second point has no figure.
   expect(rings({})).toEqual([[[224, panels[0].scale[2].y]], [[124, panels[1].scale[2].y]]]);
@@ -447,8 +447,8 @@ test.describe('The legend of a series', () => {
     expect(legendOf(answer, ['Overhead ratio', 'Cost'])).toEqual({
       lead: 'Source, by Cost',
       values: [
-        { key: 's0', fill: 'var(--series-0)', label: 'Source 0', amount: '$1.00 · 10%' },
-        { key: '…', fill: 'var(--series-other)', label: '2 others', amount: '$2.00 · 20%' },
+        { value: 's0', fill: 'var(--series-0)', label: 'Source 0', amount: '$1.00 · 10%' },
+        { value: '…', fill: 'var(--series-other)', label: '2 others', amount: '$2.00 · 20%' },
       ],
     });
   });
@@ -458,8 +458,8 @@ test.describe('The legend of a series', () => {
     expect(legendOf(answer, ['Overhead ratio'])).toEqual({
       lead: 'Source: the dots by each point’s largest, by Cost',
       values: [
-        { key: 's0', fill: 'var(--series-0)', label: 'Source 0', amount: '$1.00 · 33%' },
-        { key: 's1', fill: 'var(--series-1)', label: 'Source 1', amount: '$2.00 · 67%' },
+        { value: 's0', fill: 'var(--series-0)', label: 'Source 0', amount: '$1.00 · 33%' },
+        { value: 's1', fill: 'var(--series-1)', label: 'Source 1', amount: '$2.00 · 67%' },
       ],
     });
   });

@@ -623,10 +623,17 @@
   .dash .dash-refused p { margin: 0; }
 
   /* The legend's items 10px apart and its lines 4px, each item's margins making the gaps, the
-     first at the chart's left edge. */
+     first at the chart's left edge. A value's label is a button (legend.tsx; the mockup's `button.lg`),
+     whose target reaches over the gaps to its neighbours', so that the pointer goes from one to the next
+     with nothing between. The hover's look stays on the values lit while others are muted. */
   .dash .legend { display: flex; flex-wrap: wrap; align-items: center; margin: -2px -5px 6px; }
   .dash .legend > * { margin: 2px 5px; }
-  .dash .lg { display: flex; align-items: center; gap: 5px; }
+  .dash .lg { position: relative; display: flex; align-items: center; gap: 5px; padding: 0 5px; border: 0; border-radius: 3px; background: none; color: inherit; font: inherit; line-height: inherit; cursor: pointer; }
+  .dash .lg:disabled { cursor: default; }
+  .dash .lg::after { content: ""; position: absolute; inset: -2px -5px; }
+  .dash .lg:hover:not(:disabled), .dash .lg.on { background: hsl(var(--accent)); }
+  :root[data-theme="dark"] .dash .lg:hover:not(:disabled), :root[data-theme="dark"] .dash .lg.on { background: hsl(216 30% 25%); }
+  .dash .lg:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 1px; }
   .dash .sw { display: inline-block; flex: none; width: 11px; height: 11px; border-radius: 2px; }
   .dash .lg .amt { color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; }
   .dash .showall { padding: 10px 0; color: hsl(var(--muted-foreground)); }
@@ -637,6 +644,18 @@
   .dash svg.chart .at { font-size: 10.5px; }
   .dash svg.chart .grid { stroke: hsl(var(--border)); }
   .dash svg.chart .medlab { font-size: 10.5px; fill: hsl(var(--muted-foreground)); }
+  /* What a mark of the color's shows of itself: less while the legend has its value muted (lit-paint.ts). */
+  .dash svg.chart :is(.bseg, .column) { opacity: var(--shown, 1); }
+
+  /* The focus's ring in a chart (focus-ring.tsx; the mockup's `.itemsbtn`): at rest in the primary on what
+     holds the focus, else there under the pointer and while the keyboard's focus is in its row. */
+  .dash svg.chart .ring { visibility: hidden; cursor: pointer; }
+  .dash svg.chart .ringed:is(:hover, :focus-within) .ring, .dash svg.chart .ring.on { visibility: visible; }
+  .dash svg.chart .ring text { font-weight: 700; fill: hsl(var(--primary-muted-foreground)); }
+  .dash svg.chart .ring.on text { font-size: 14px; fill: hsl(var(--primary)); }
+  .dash svg.chart .ring:is(:hover, :focus-visible) text { fill: hsl(var(--primary-strong)); }
+  .dash svg.chart .ring:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
+  .dash svg.chart .ring .reach { fill: transparent; }
 
   /* What follows the pointer over a chart (pointer-paint.ts), which takes no pointer itself: the
      crosshair's lines, solid under the pointer and dashed at the same place elsewhere, their words cut
@@ -676,6 +695,12 @@
   .dash svg.rowschart .row.drill:focus-visible { outline: none; }
   .dash svg.rowschart .row.drill:focus-visible .bg { fill: hsl(var(--primary-muted)); }
   .dash svg.rowschart .row.marked .bg { fill: hsl(var(--warning) / 0.15); }
+  /* A row that holds the focus, and the line under the last; a label cut short of its ring while that shows. */
+  .dash svg.rowschart .row.focus .bg { fill: hsl(var(--primary-muted)); stroke: hsl(var(--primary)); stroke-width: 1.2; }
+  .dash svg.rowschart .row.focus .lab { font-weight: 600; }
+  .dash svg.rowschart .focusend { stroke: hsl(var(--primary)); stroke-dasharray: 4 3; opacity: 0.6; }
+  .dash svg.rowschart .lab.hover, .dash svg.rowschart .row:is(:hover, :focus-within) .lab.rest { display: none; }
+  .dash svg.rowschart .row:is(:hover, :focus-within) .lab.hover { display: inline; }
   .dash svg.rowschart .allbg { fill: hsl(var(--muted)); }
   .dash svg.rowschart .alltext { font-weight: 600; }
   .dash svg.rowschart .markline { fill: hsl(var(--warning-text)); }
@@ -683,7 +708,7 @@
 
   /* A series: what lies off its axis, over the plot; its scales, its axis and the axis' names; the
      band with its rolling median, the line that joins a panel's points and their dots, the peers'
-     median dashed and the outliers ringed; a marked point's tint; the running quota week hatched,
+     median dashed, the outliers ringed and what holds the focus, whose label is a button; a marked point's tint; the running quota week hatched,
      its words over the plot; the markers, a version first seen in the warning's text colour and a
      change of a role's configuration in a hue of its own, their labels cut out of the lines under
      them; and under the axis the strip of the points' events, an error's in the danger colour. */
@@ -691,15 +716,21 @@
   .dash svg.serieschart { user-select: none; }
   .dash svg.serieschart .surface { fill: transparent; cursor: crosshair; }
   .dash svg.serieschart .ytick, .dash svg.serieschart .xlab { font-size: 10.5px; fill: hsl(var(--muted-foreground)); }
+  .dash svg.serieschart .xlab.focus { fill: hsl(var(--primary-muted-foreground)); font-weight: 600; }
   .dash svg.serieschart .xcap { font-size: 11px; fill: hsl(var(--muted-foreground)); font-style: italic; }
   .dash svg.serieschart .grid.soft { stroke: hsl(var(--border) / 0.55); }
   .dash svg.serieschart .axis { stroke: hsl(var(--muted-foreground)); }
   .dash svg.serieschart .band { fill: hsl(var(--primary)); opacity: 0.16; }
   .dash svg.serieschart .bandmed { fill: none; stroke: hsl(var(--primary)); stroke-width: 1.6; opacity: 0.85; }
   .dash svg.serieschart .pline { fill: none; stroke: var(--series-0); stroke-width: 1.4; opacity: 0.7; }
-  .dash svg.serieschart .dot { stroke: hsl(var(--card)); stroke-width: 0.6; opacity: 0.9; }
+  .dash svg.serieschart .dot { stroke: hsl(var(--card)); stroke-width: 0.6; opacity: var(--shown, 0.9); }
   .dash svg.serieschart .medline { stroke: hsl(var(--foreground)); stroke-dasharray: 5 4; opacity: 0.45; }
   .dash svg.serieschart .outring { fill: none; stroke: hsl(var(--destructive)); stroke-width: 1.5; }
+  .dash svg.serieschart .focusring { fill: none; stroke: hsl(var(--primary)); stroke-width: 2.4; }
+  .dash svg.serieschart .focuslab { cursor: pointer; }
+  .dash svg.serieschart .focuslab text { font-size: 11.5px; font-weight: 700; fill: hsl(var(--primary-muted-foreground)); paint-order: stroke; stroke: hsl(var(--card)); stroke-width: 3px; }
+  .dash svg.serieschart .focuslab:is(:hover, :focus-visible) text { fill: hsl(var(--primary)); text-decoration: underline; }
+  .dash svg.serieschart .focuslab:focus-visible { outline: none; }
   .dash svg.serieschart .markedcol { fill: hsl(var(--warning) / 0.15); }
   .dash svg.serieschart .hatchline { stroke: hsl(var(--muted-foreground)); stroke-width: 1.2; opacity: 0.35; }
   .dash svg.serieschart .curweek rect { pointer-events: none; }

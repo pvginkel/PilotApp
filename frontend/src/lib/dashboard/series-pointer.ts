@@ -6,12 +6,14 @@
  * measure's figure there, its multiple of the median and its n, the part a mark in the scope holds
  * with its share, and the rolling median with its quartiles; then the point's events
  * (`series-events.ts`); the item under the pointer; what a click does; and the point's markers, the
- * first six of them. Pure, with no DOM.
+ * first six of them. A point and an item that hold the focus are named after its ring. Pure, with no
+ * DOM.
  */
 
 import { dayTime } from './dates';
 import { weekWords, type Words } from './describe';
 import { figure, multiple, percent, whole } from './figures';
+import { RING } from './focus';
 import type { CrossLine, Spot, TipLine } from './pointer';
 import type { Dot, Series, SeriesLayout } from './series-layout';
 import { dayWords, hourWords, readBound, WEEKDAYS, weekdayOf } from './time';
@@ -86,7 +88,7 @@ export function seriesTip(series: Series, hit: SeriesHit, names: readonly string
   const { measures, by, zone, presentation } = series;
   const { point: at, dot } = hit;
   const point = series.points[at];
-  const lines: TipLine[] = [{ kind: 'head', words: `${point.marked ? '◇ ' : ''}${pointName(series, point, words)}` }];
+  const lines: TipLine[] = [{ kind: 'head', words: `${point.focus ? `${RING} ` : point.marked ? '◇ ' : ''}${pointName(series, point, words)}` }];
   if (presentation === 'order' && point.axis !== null) lines.push({ kind: 'figure', name: by.label, words: dayTime(point.axis, zone) });
   measures.forEach((panel, j) => {
     const value = point.values[j];
@@ -100,7 +102,7 @@ export function seriesTip(series: Series, hit: SeriesHit, names: readonly string
   if (dot !== null && item !== null) {
     const panel = measures[dot.panel];
     lines.push(
-      { kind: 'head', words: `${item.label ?? String(item.key)} — ${dayTime(item.at, zone)}`, inner: true },
+      { kind: 'head', words: `${item.focus ? `${RING} ` : ''}${item.label ?? String(item.key)} — ${dayTime(item.at, zone)}`, inner: true },
       { kind: 'figure', name: panel.label, words: `${figure(panel.format, item.value)}${times(item.value, panel)}`, tone: 'on' },
       ...bandAt(panel, panel.band?.[dot.at]),
     );
