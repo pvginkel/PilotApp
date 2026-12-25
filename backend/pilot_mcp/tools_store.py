@@ -341,9 +341,9 @@ def register_store_tools(mcp: FastMCP, api: PilotStoreApi) -> None:
         ] = None,
     ) -> Recorded:
         """Stop a work item's session that runs, is starting or is held at the
-        gate, or one whose turn ended under a usage halt or the project's
-        pause, to be carried on once it lifts: a runaway session, or one a
-        correction makes moot. A turn in flight is interrupted and the
+        gate, or one whose turn ended on a `halted:` line, its work
+        unfinished, and that waits to be carried on: a runaway session, or one
+        a correction makes moot. A turn in flight is interrupted and the
         conversation kept; the item shows it stopped by Pilot, and a person can
         resume it. With `reason`, the work item is closed for good in the same
         act: one you replaced with another, or one a person dropped with

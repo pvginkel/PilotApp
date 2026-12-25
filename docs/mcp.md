@@ -494,7 +494,7 @@ record unchanged, and a controller that does not answer or refuses for a reason 
   that names no person or names Pilot. "Cancelled · <title>".
 - **`stop_work(item, reason?)`**, `POST …/stops`, answers `200` `{effect}`: the work item's Session
   stopped by Pilot as a Stop stops one ([`sessions.md`](sessions.md)), one idle with its nudge owed
-  among them, its turn ended under a usage halt or the project's pause, as its served description
+  among them, its turn ended on a `halted:` line, its work unfinished, as its served description
   says; refused for an item that is no work item, for Pilot's own work, a job ("it is Pilot's own
   work"), and for a Session neither running, starting, held nor idle with its nudge owed, "it is
   stopped already" among them. "Stopped · <title>". With `reason`, a string that is not empty, a
