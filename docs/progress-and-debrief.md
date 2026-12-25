@@ -44,11 +44,13 @@ Resume. On a phone the label stays beside the donut. The donut and the label's c
 the button's middle, as the head's step button's do, a top margin on its donut under
 `.progress-anchor` setting the button's baseline.
 
-**Its popover**, "Progress", lists the steps in order, a done one ticked and every active one
-highlighted, under the heading "Progress · N of M done", with no notes; a step's why stands under
-its label, on a line of its own close under it, a size down and muted, in the text's weight under
-a step in progress too, and wraps where it is long, a long path in it breaking anywhere, nothing cutting it. Only the popover shows the
-why: the button, its tooltip and the tile's line never do. It opens with its first
+**Its popover**, "Progress", lists the steps in order, a done one ticked and every active one in
+the plan popover's look of a step in progress, its mark half-filled and its label in the text's
+colour ([`ui.md`](ui.md#the-shared-pieces)), under the heading "Progress · N of M done", with no
+notes. It is 320px wide, less where a phone's card holds no more, each step 4px above and below: the
+plan popover's wider size is that popover's alone (D391). A step's why stands under its label, on a
+line of its own close under it, a size down and muted, and wraps where it is long, a long path in it
+breaking anywhere, nothing cutting it. Only the popover shows the why: the button, its tooltip and the tile's line never do. It opens with its first
 active step, or with none its first not started, at the middle of the list's box, as the plan
 popover does ([`ui.md`](ui.md)). It follows the list live, opens from the button's left edge,
 within the card's margins on a phone, and opens above the button where it does not fit below in

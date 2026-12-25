@@ -86,7 +86,9 @@ debrief ([`work.md`](work.md)). Its head holds the titles and, once what it
 shows is read, its buttons: Pilot's job on it and its Undo where it has them, then the link icon
 and Discuss, the pair, always shown, copying its link and quoting it
 ([`permalinks.md`](permalinks.md#the-link-icon-and-every-copy), [`chats.md`](chats.md)). The head stands at its top however tall it is, its buttons level with
-the title's first line, the title at weight 600. Under it stand the strip where what it shows has
+the title's first line, the title at weight 600. A document's head and the project's own documents'
+is three lines ([below](#a-document)); every other head is its title on one line and a line under
+it. Under the head stand the strip where what it shows has
 one (below), the body and the foot. Its body keeps its scroll while what it shows is read again.
 Where a read fails, its body reads "The document did not load." A document's address, a card's
 block's, the handbook's, the journal's and the project document's read what they open before the router swaps
@@ -154,16 +156,26 @@ the head, the tab and the tabs under it take none.
 
 At a document's address (`DocumentOverlay`, read by `useItemDocument`):
 
-- **The head**: the title, and under it the project's name, the step in the page's face at the
-  head's small size (D198), at most two lines, ellipsized, its whole title its tooltip (D183), the segment bar, *Done* or *Unsent*, and *Edited
-  <time>*, a pencil in place of its word at 600px and below
-  ([`timeline.md`](timeline.md)); then Pilot's job on the item, the read's `job`, in the form the
-  timeline draws it ([`work.md`](work.md)), the item's Undo while `done.undo` holds, and a copy
-  button, "Copy the document’s text", which copies the read's `text` and stands where it is not
-  null (`CopyButton`, [`ui.md`](ui.md)), before the link icon and Discuss. On a phone a job queued, running, failed or stopped takes a row under the head's top line.
-  Its last line, across its width under the segment bar, is Pilot's alert for what the document's
-  Send starts, while the document is the person's, closed on a phone each time the document opens
-  ([`timeline.md`](timeline.md#pilots-note-on-an-ask)); on a phone under the job's row.
+- **The head** is three lines (`.doc-head`), a line with nothing on it left out:
+  1. the title, at most two lines, ellipsized, its whole words its tooltip, and the head's buttons
+     level with its first line, on a phone with the arrow back's middle: Pilot's job on the item,
+     the read's `job`, in the form the timeline draws it ([`work.md`](work.md)), the item's Undo
+     while `done.undo` holds, and a copy button, "Copy the document’s text", which copies the read's
+     `text` and stands where it is not null (`CopyButton`, [`ui.md`](ui.md)), before the link icon
+     and Discuss;
+  2. the plan step, in the page's face at the small size, muted (D198), at most two lines,
+     ellipsized, its whole title its tooltip (D183);
+  3. the segment bar, then the status, *Done* or *Unsent*, and *Edited <time>*, a pencil in place of
+     its word at 600px and below ([`timeline.md`](timeline.md)). The status stays whole, and wraps
+     under a bar that leaves it no room; a bar alone still too wide shrinks its segments to fit.
+
+  The second and third lines run under the buttons, from the title's left edge to the head's right.
+  Off a phone the job stands on the first line, the title giving way to it down to its least width
+  before the job's own words are cut; on a phone a job queued, running, failed or stopped takes a
+  row of its own under the three lines. The head's last line, across its width, on a phone under the
+  job's row, is Pilot's alert for what the document's Send starts, while the document is the
+  person's, closed on a phone each time the document opens
+  ([`timeline.md`](timeline.md#pilots-note-on-an-ask)).
 - **The body**: the summary as its lead, Pilot's note on the document as a whole under it
   ([`timeline.md`](timeline.md#pilots-note-on-an-ask)), the attachments, then Pilot's questions to the writer
   (below), then the text as an inline document draws it, every block answered in place, every
@@ -271,10 +283,10 @@ An attachment its item does not carry reads "The document did not load."
 The Documents tab's first row opens the project document, its second the handbook and its third
 the journal (below), each as a tab of its own, on a phone a view (`HandbookOverlay`,
 `JournalOverlay`, `ProjectDocumentOverlay`, read by `useHandbook`, `useJournal` and
-`useProjectDraft`). Each is read only, with no foot. Its head is the icon, the journal's lucide's
-`BookText`, and the text's title, else "Handbook", "Journal" or "Project document", over
-"<project> · Handbook", "<project> · Journal" or "<project> · Project document", and the link
-icon and Discuss, putting its link, `…/handbook`, `…/journal` or `…/project` ([`chats.md`](chats.md)); its body is its prose as Markdown and its asks, in their order, or
+`useProjectDraft`). Each is read only, with no foot. Its head is the title line of a document's head
+alone (D392): the icon its tab has, the journal's lucide's `BookText`, which tells the three apart,
+and the text's title, else "Handbook", "Journal" or "Project document", with the link icon and
+Discuss, putting its link, `…/handbook`, `…/journal` or `…/project` ([`chats.md`](chats.md)); its body is its prose as Markdown and its asks, in their order, or
 *Empty* while it has nothing past its title, then Pilot's dots while a turn saves it. A fenced ask
 in any of them has no item to answer it, so it reads only (D072), drawn as the timeline draws a settled
 ask (`DocumentBlock`, `components/timeline/block.tsx`). An answered ask is closed, with its answer,
@@ -448,8 +460,8 @@ The reads are pinned in `TestItemDocument`, `TestProjectDocument` and `TestPilot
 (`tests/api/items/test_items_answers.py`) and `TestGetProjectDocuments` (`tests/api/projects/test_projects_documents.py`); the store
 and the stream in `tests/engine/test_attachments.py`, `tests/services/test_attachment_service.py`
 and `tests/api/test_attachments.py`; a draft's answers in `tests/services/test_draft_service.py`.
-The browser suites are `frontend/tests/timeline/overlay.spec.ts`, `attachments.spec.ts` and
-`project-documents.spec.ts`, and `tests/projects/doc-tabs.spec.ts` (the tab line, its addresses and
+The browser suites are `frontend/tests/timeline/overlay.spec.ts`, `document-head.spec.ts` (a
+document's head at both widths), `attachments.spec.ts` and `project-documents.spec.ts`, and `tests/projects/doc-tabs.spec.ts` (the tab line, its addresses and
 what the browser keeps of it), `panel.spec.ts` (its width among the rest), `draft-panel.spec.ts`
 and, for the views on a phone, `phone-views.spec.ts`; a document's tab that waits for its document
 in `tests/shell/screen-switch.spec.ts`.
