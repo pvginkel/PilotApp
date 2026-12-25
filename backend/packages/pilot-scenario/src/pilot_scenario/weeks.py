@@ -310,11 +310,11 @@ def _job(week: int) -> Session:
                         steps=(
                             _call(
                                 start + 20,
-                                300 + 2 * week,
+                                240 + 2 * week,
                                 0,
                                 (ToolUse("Read", "shelves.md", 1, 2_400),),
                             ),
-                            _call(start + 60, 301 + 2 * week, 1),
+                            _call(start + 60, 241 + 2 * week, 1),
                         ),
                     ),
                 ),
