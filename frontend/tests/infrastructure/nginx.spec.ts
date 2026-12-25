@@ -172,6 +172,8 @@ test.describe('The production nginx', () => {
     // Without a location of its own, nginx answers it with a redirect to /code/ at its own port.
     expect(location('/code').args).toEqual(['=', '/code']);
     expect(values(location('/code'), 'proxy_pass')).toEqual([]);
+    // Handed on to /index.html's own location, whose headers keep the page out of the cache.
+    expect(values(location('/code'), 'try_files')).toEqual([['$uri', '/index.html']]);
   });
 
   test('proxies with the browser’s host, the upgrade headers and no buffering', () => {
