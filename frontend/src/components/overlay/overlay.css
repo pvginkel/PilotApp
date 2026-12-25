@@ -33,8 +33,8 @@
   /* The link icon and Discuss, the pair (F187.2), stand as its other buttons do, its gaps kept. */
   .sheet-head > .pair { display: contents; }
   .sheet-head > .btn-sm, .sheet-head > .pair > .btn-sm { flex: none; margin-block: calc(var(--title-top) + (var(--title-line) - var(--h)) / 2) calc((var(--title-line) - var(--h)) / 2); }
-  /* Pilot's job on what it shows (job.tsx) among them, its title cut short before the head's gives
-     way. */
+  /* Pilot's job on what it shows (job.tsx) among them, its words cut short only once the head's title
+     is down to its least width. */
   .sheet-head > .pilots-slot > .btn-sm { align-self: flex-start; margin-block: calc((var(--title-line) - var(--h)) / 2); }
   .sheet-head .titles { flex: 1; min-width: 0; }
   .sheet-head:has(> .pilots-slot) .titles { min-width: 12ch; }

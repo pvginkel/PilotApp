@@ -275,7 +275,7 @@ async function workedOn({ projects, overlay, handle, title }: { projects: Projec
 }
 
 test.describe('Pilot’s job and its alert in a document’s head', () => {
-  test('in its tab the job stands on the first line with the buttons, its words cut short before the title gives way or the line wraps, the alert under the segment bar', async ({
+  test('in its tab the job stands on the first line with the buttons, its words cut short once the title is down to its least width, the line never wrapping, the alert under the segment bar', async ({
     page,
     people,
     projects,
