@@ -414,7 +414,11 @@ test.describe('Resume', () => {
     // The interrupt meets the unreachable worker, so the stopped turn runs on.
     await controller.unreachable(environment);
     await item.stop.click();
+    const stopLanded = waitTestEvent<FormTestEvent>(page, 'form', (event) => event.formId === 'timeline.stop' && event.phase === 'success');
     await item.stopAsk.yes.click();
+    // The line reads stopped on the change’s event, which can come before the Stop’s answer: until
+    // that answer the app’s one press that writes is held, and a press on Resume does nothing.
+    await stopLanded;
     await expect(item.line).toHaveAttribute('data-state', 'stopped');
 
     await item.resume.click();
