@@ -326,9 +326,7 @@ test.describe('What a series draws', () => {
   /** What a panel says of its measure, in dollars, beside its title: All and its median. */
   const figures = (answer: Series, j: number) => `All ${usd(answer.all.values[j])} · median ${usd(answer.measures[j].median)} over ${answer.measures[j].over}`;
 
-  test('is the band from the first item it is full at, the median, and the outliers ringed, past 200 dots in view theirs alone, each said beside the title; what is picked in their place asks nothing', {
-    tag: '@core',
-  }, async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
+  test('is the band from the first item it is full at, the median, and the outliers ringed, past 200 dots in view theirs alone, each said beside the title; what is picked in their place asks nothing', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
     const { project, chip } = await load(people, projects, collection, 'weeks');
     // Its 204 turns.
     const state = `t=all&by=pturn&p=order&m=cost.sum&m=cost.median&${chip}&col=none`;

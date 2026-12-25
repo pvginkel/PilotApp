@@ -498,6 +498,23 @@ What the slice added costs, by part:
 - **The dots of a unit's conversations** over all time take 0.7 times what they did.
 - **The reader** has four short reads more, by index: 13 to 20 ms.
 
+### The names of Pilot's two orders
+
+Those timings done, slice 055 gave the points of Pilot's own two orders, its sessions as created and
+its turns as sent, the names their rows have, read with each Call. Pilot sessions' In order part was read
+with those names and without them, and the same view by Pilot turn, on both records at the instant
+above: two rounds of five reads each, in turns, the median of the ten.
+
+| Range | View | 854,900 without, ms | 854,900 with, ms | 2,982,086 without, ms | 2,982,086 with, ms |
+|---|---|---:|---:|---:|---:|
+| all | Each Pilot session's cost by its start | 1,022 | 1,199 | 3,350 | 3,727 |
+| all | Each Pilot turn's cost by its start | 1,072 | 1,176 | 3,316 | 3,392 |
+| lqw | Each Pilot session's cost by its start | 618 | 636 | 1,587 | 1,564 |
+| lqw | Each Pilot turn's cost by its start | 606 | 662 | 1,692 | 1,685 |
+
+Over a quota week the names cost less than the part's own spread. Over all time the view by Pilot
+session passes two seconds at 1,530,000 Calls, where it passed them at 1,750,000 without them.
+
 ### Their answers compared
 
 Every answer moved, each for what the slice changed on purpose, read part by part against the one
@@ -654,7 +671,7 @@ plans show at three million:
   | The items | 1,310,000 |
   | The medians | 1,330,000 |
   | A kind of work as a color | 1,430,000 |
-  | Each In order view | 1,610,000 and 1,680,000 |
+  | Each In order view | 1,530,000 and 1,610,000 |
   | A series that reads no Call, colored | 1,690,000 |
   | A kind's rows | 1,870,000 |
   | Where the week went | 2,020,000 |

@@ -178,9 +178,7 @@ test.describe('Over a series', () => {
 });
 
 test.describe('Over the rows', () => {
-  test('the panel has every measure’s figure of the row, the one under the pointer apart, and the color’s split; the crosshair the same place on every column’s scale, with the amount there; over a label the whole name, over the All row its figures', {
-    tag: '@core',
-  }, async ({ page, people, projects, collection, shell, dashboard }) => {
+  test('the panel has every measure’s figure of the row, the one under the pointer apart, and the color’s split; the crosshair the same place on every column’s scale, with the amount there; over a label the whole name, over the All row its figures', async ({ page, people, projects, collection, shell, dashboard }) => {
     const { project, chip } = await load(people, projects, collection, 'tally');
     await shell.open(`${projectAddress(project)}${dashboardAddress(`t=all&by=project&m=cost.sum&m=calls.count&${chip}&col=psession`)}`);
     const recipes = dashboard.rows.filter({ has: dashboard.labels.getByText(/^Recipes/) });
