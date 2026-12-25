@@ -77,9 +77,10 @@ projects:
     # The whole suite on one production build in test mode, which `vite
     # preview` serves under PLAYWRIGHT_PREVIEW_MODE
     # (tests/support/process/servers.ts). `build-fast` alone: the lint verb runs
-    # the check `pnpm build` adds. One statement, so that a failed build runs no
-    # test on the dist/ an earlier build left. A direct `pnpm playwright test`
-    # stays on the Vite dev server and builds nothing.
+    # the check `pnpm build` adds. That build and the run are one statement, so
+    # that a failed build runs no test on the dist/ an earlier build left. A
+    # direct `pnpm playwright test` stays on the Vite dev server and builds
+    # nothing.
     # Four workers over the config's one, each a backend, a preview server
     # and a Chromium of its own: 7.0 to 11.1 min on a loaded node, peaking at
     # 4.0 to 4.3 GiB. Six took 6.8 min, inside four's spread, peaking at 5.0.
@@ -90,7 +91,13 @@ projects:
     # of the suite (tests/support/selected-tests.ts), on the four and behind the
     # lock. Either is on the same build.
     # playwright.config.ts takes the rest, and DEV_FAILED_TESTS.
-    test: TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'part=$DEV_RERUN_TESTS$DEV_CHANGED_FILES; VITE_TEST_MODE=true pnpm build-fast && PLAYWRIGHT_PREVIEW_MODE=true pnpm playwright test --workers=4 ${DEV_RERUN_TESTS:+--workers=1} ${part:+--pass-with-no-tests}'
+    # The editors' proxy and the fake editor, which every worker runs, are built
+    # first, in the container that has Go. kc runs the second statement whatever
+    # became of the first: with a program that did not build, the run ends
+    # before its first test.
+    test:
+      - cexec go ../codeproxy/scripts/build.sh
+      - TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'part=$DEV_RERUN_TESTS$DEV_CHANGED_FILES; VITE_TEST_MODE=true pnpm build-fast && PLAYWRIGHT_PREVIEW_MODE=true pnpm playwright test --workers=4 ${DEV_RERUN_TESTS:+--workers=1} ${part:+--pass-with-no-tests}'
     # Both generated again first, so that a pulled or rebased checkout is not
     # checked against a client or a route tree of the commit before.
     lint: cexec modern-app sh -c 'pnpm generate:api:build && pnpm generate:routes && pnpm check'
@@ -104,6 +111,20 @@ projects:
     test: cexec go go test -race ./...
     lint:
       # gofmt exits 0 when it lists files: a listed file is the failure.
+      - cexec go sh -c 'test -z "$(gofmt -l . | tee /dev/stderr)"'
+      - cexec go go vet ./...
+      - cexec go golangci-lint run ./...
+
+  codeproxy:
+    description: >-
+      pilot-codeproxy, the editors' proxy: a Go module that publishes each
+      environment's VS Code under /code/<environment id> of Pilot's origin, and
+      the fake editor that stands in for one.
+    setup: cexec go go mod download
+    build: cexec go go build ./...
+    test: cexec go go test -race ./...
+    lint:
+      # As the sidecar's: a file gofmt lists is the failure.
       - cexec go sh -c 'test -z "$(gofmt -l . | tee /dev/stderr)"'
       - cexec go go vet ./...
       - cexec go golangci-lint run ./...

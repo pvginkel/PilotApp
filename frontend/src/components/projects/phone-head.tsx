@@ -1,11 +1,12 @@
 /**
  * A project's head on a phone (F2.8, F98.3), one line: the arrow to the home; the name and its chip,
  * with no ticket and no repo; after the name the badge of the time its running work still takes,
- * its alert's sentence spanning the page under the head (F156.8); the auto pilot switch without its label, its warning triangle after
- * it (F4.3), or the Finished chip in its place, the Archived and Finished chips their icon alone,
- * their word the tooltip's and a screen reader's; while the project is unattended, its icon (F151.1);
- * the plan's donut alone, a tap on it showing the Plan tab (F3.7); the members, two circles at most
- * (F2.5); the plan's notes button while it shows (F2.7); the project's menu (F2.4). A draft's has its
+ * its alert's sentence spanning the page under the head (F156.8); auto pilot's warning triangle while
+ * it shows, a tap on it saying its words (F4.3), or the Finished chip in its place, the Archived and
+ * Finished chips their icon alone, their word the tooltip's and a screen reader's; while the project
+ * is unattended, its icon (F151.1); the plan's donut alone, a tap on it showing the Plan tab (F3.7);
+ * the members, two circles at most (F2.5); the plan's notes button while it shows (F2.7); the
+ * project's menu (F2.4), auto pilot's switch its first row (F4.5). A draft's has its
  * name, the Draft chip, the unattended icon, its members and its menu. The
  * project's chat and documents, and a draft's Draft, are tabs at the bottom (`phone-project.tsx`),
  * the Documents tab listing the handbook. A tight head gives way in the name alone, cut to nothing
@@ -13,13 +14,15 @@
  */
 
 import { Archive } from 'lucide-react';
+import { BriefedOtherwise } from '@/components/projects/autopilot';
 import { PlanDonut } from '@/components/projects/plan-popover';
 import { NotesButton } from '@/components/projects/plan-notes';
-import { Autopilot, HeadEta, Unattended } from '@/components/projects/project-head';
+import { FinishedChip, HeadEta, Unattended } from '@/components/projects/project-head';
 import { ProjectMenu } from '@/components/projects/project-menu';
 import { Avatar } from '@/components/shared/avatar';
 import { LinkedText } from '@/components/shared/linked-text';
 import { HomeButton } from '@/components/shell/home-head';
+import { useAutopilotFlip } from '@/hooks/use-autopilot-flip';
 import type { ProjectHead as Project } from '@/hooks/use-projects';
 
 interface PhoneHeadProps {
@@ -32,6 +35,7 @@ interface PhoneHeadProps {
 
 export function PhoneHead({ project, onHome, onPlan }: PhoneHeadProps) {
   const draft = project.state === 'draft';
+  const autopilot = useAutopilotFlip(project);
   return (
     <header className="feed-head phone-head" data-testid="project.head">
       <HomeButton onHome={onHome} />
@@ -51,12 +55,12 @@ export function PhoneHead({ project, onHome, onPlan }: PhoneHeadProps) {
         </span>
       )}
       <div className="grow" />
-      {!draft && <Autopilot project={project} phone />}
+      {project.state === 'finished' ? <FinishedChip phone /> : !draft && <BriefedOtherwise project={project} phone />}
       <Unattended project={project} />
       {!draft && <PlanDonut tasks={project.tasks} onShow={onPlan} />}
       <Members members={project.members} />
       {!draft && <NotesButton projectId={project.id} notes={project.notes} />}
-      <ProjectMenu project={project} />
+      <ProjectMenu project={project} autopilot={autopilot} />
     </header>
   );
 }

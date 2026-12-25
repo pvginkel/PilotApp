@@ -27,11 +27,11 @@ full test run before the slice review reads the code. Every other run is on [a s
 tests](#the-tests-a-gate-selects), whose green is never taken for a full run's. The build of the
 push, `PilotApp/Build-Main`, is the second full run. A session that reads a count reads it off the log
 of the driver's run, which the row it is given names, so that a suite that collected nothing is not
-taken for a green one. A test log ends on its suite's count: the backend's and the
-collector's `N passed in …`, Playwright's `N skipped` and `N passed (…)`, and the sidecar's a line
-per package, `ok`, or `?` for `cmd/pilot-sync`, which has no tests. No gate is known red, so a red
-is the work's own until a run on an earlier commit shows it older. A row that says `nothing ran`
-found nothing to run and counts nothing.
+taken for a green one. A test log ends on its suite's count: the backend's and the collector's
+`N passed in …`, Playwright's `N skipped` and `N passed (…)`, and the sidecar's and the editors'
+proxy's a line per package, `ok`, or `?` for one with no tests, as each program's `cmd/` is. No gate
+is known red, so a red is the work's own until a run on an earlier commit shows it older. A row that
+says `nothing ran` found nothing to run and counts nothing.
 
 **A targeted check runs on one process**: the backend with a plain `uv run pytest <tests>`,
 Playwright at `--workers 1`, its config's own count. It takes no lock and starts at once. A run
@@ -50,7 +50,8 @@ choice where more than one slice in three has such a red, which `.aiworkflowrc` 
 The driver sets two variables on the `kc project test` of a phase's gate, each the path of a file:
 `DEV_CHANGED_FILES`, the paths the phase changed, and `DEV_NAMED_TESTS`, the tests its code-writers
 named in their verdicts, one a line. The backend's and the frontend's `test` verbs then run their
-selection in place of the suite. The collector's and the sidecar's run whole.
+selection in place of the suite. The collector's, the sidecar's and the editors' proxy's run whole.
+A change to `codeproxy/` alone selects no spec, but the core opens an editor through the proxy.
 
 **The gates after the full test run select too** (`[doc_gate] selection`), by the same two variables,
 `DEV_NAMED_TESTS` empty. A whole run follows them here only where a run takes in an `origin` that
@@ -150,7 +151,8 @@ A session runs the whole gate itself only on a tree the driver ran nothing again
 rebased ([`slice-delivery.md`](slice-delivery.md#where-the-session-delivers)): the build and lint
 verbs, and each suite once, directly, at its verb's settings, its counts read from that run (D279).
 The backend runs on eight processes, Playwright at four workers on the test-mode build
-([`ui.md`](ui.md#testing-it)), the collector and the sidecar as their verbs run them. A `kc project`
+([`ui.md`](ui.md#testing-it)), once the editors' proxy and the fake editor that its workers run are
+built, and the collector, the sidecar and the editors' proxy as their verbs run them. A `kc project`
 verb prints its output only on failure, so read its exit code directly and never through a pipe; a
 direct run writes its output to a file under `tmp/` and has its exit code read beside it.
 `TEST_SUITE_LOCK_WAIT=1` has the backend's and the frontend's wait for the test suite lock
@@ -162,8 +164,10 @@ kc project lint
 mkdir -p tmp/suites
 TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'cd backend && uv run pytest -n 8' > tmp/suites/backend.log 2>&1; echo "exit $?"; tail -1 tmp/suites/backend.log
 cexec modern-app sh -c 'cd collector && uv run pytest' > tmp/suites/collector.log 2>&1; echo "exit $?"; tail -1 tmp/suites/collector.log
+cexec go codeproxy/scripts/build.sh; echo "exit $?"
 TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'cd frontend && VITE_TEST_MODE=true pnpm build-fast && PLAYWRIGHT_PREVIEW_MODE=true pnpm playwright test --workers=4' > tmp/suites/frontend.log 2>&1; echo "exit $?"; tail -4 tmp/suites/frontend.log
 cexec go sh -c 'cd sidecar && go test -race ./...'; echo "exit $?"
+cexec go sh -c 'cd codeproxy && go test -race ./...'; echo "exit $?"
 ```
 
 ## Flaky tests

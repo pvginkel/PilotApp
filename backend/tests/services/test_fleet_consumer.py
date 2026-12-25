@@ -524,6 +524,68 @@ class TestFleetConsumer:
 
         wait_until(lambda: consumer.environment("env-a") is None, "gone")
 
+    def test_it_holds_each_environments_editor_as_last_read(
+        self,
+        committed_app: Flask,
+        committed_controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+        consume: Consume,
+    ) -> None:
+        """From the connect's list, then from the frames (F193.2)."""
+        fake_controller.add_environment("env-a", status="running")
+        fake_controller.set_editor("env-a", "starting")
+        consumer, _ = consume()
+
+        def editor() -> tuple[str, str | None, str, str | None] | None:
+            environment = consumer.environment("env-a")
+            if environment is None:
+                return None
+            read = environment.editor
+            return (read.state, read.address, read.base_path, read.opens)
+
+        assert editor() == ("starting", None, "/code/env-a", None)
+
+        fake_controller.set_editor("env-a", address="10.42.3.17:44558")
+
+        up = ("running", "10.42.3.17:44558", "/code/env-a", "/work/Example")
+        wait_until(lambda: editor() == up, "the editor running")
+
+        fake_controller.set_status("env-a", "stopped")
+
+        down = ("none", None, "/code/env-a", None)
+        wait_until(lambda: editor() == down, "the editor down")
+
+    def test_an_editor_state_pilot_does_not_know_leaves_the_stream_up(
+        self,
+        committed_app: Flask,
+        committed_controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+        consume: Consume,
+        fleet_log: LogWaiter,
+    ) -> None:
+        """In a frame and in the next connect's list, the environment held as
+        any other."""
+        container = committed_app.container
+        fake_controller.add_environment("env-a", status="running")
+        _add(container, Environment(id="env-a", name="Alpha", exempt=False))
+        consumer, _ = consume()
+
+        def state() -> str | None:
+            environment = consumer.environment("env-a")
+            return None if environment is None else environment.editor.state
+
+        fake_controller.set_editor("env-a", "updating")
+
+        wait_until(lambda: state() == "updating", "the frame")
+        assert fleet_log.matching(r"Loop fleet raised.*") == []
+
+        fake_controller.drop_streams()
+
+        fleet_log.wait_for(r"Fleet stream connected; 1 environments listed", 2)
+        wait_until(lambda: state() == "updating", "the list")
+        assert _column(container, "env-a", "last_state") == "running"
+        wait_until(lambda: not container.controller_outage().holds, "the outage off")
+
     def test_the_list_is_applied_before_the_frames_that_came_meanwhile(
         self, committed_app: Flask, consume: Consume
     ) -> None:

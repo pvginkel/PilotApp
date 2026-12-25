@@ -114,8 +114,26 @@ class _Enabled(_ControllerModel):
     enabled: bool
 
 
+class EnvironmentEditor(_ControllerModel):
+    """VS Code's web server in the environment, behind KubeCoder's gate. Its
+    token is on no read."""
+
+    state: str
+    """`none` where the controller holds no status of the pod's worker,
+    `starting`, `running` or `failed`."""
+    address: str | None
+    """`<pod IP>:<port>`, the gate's, reachable in the cluster alone; None
+    unless `running`."""
+    base_path: str
+    """`/code/<env id>`, the path it serves under, in every status."""
+    opens: str | None
+    """The absolute path it opens for a page that names none, a folder or a
+    `.code-workspace` file; None unless `running`."""
+
+
 class _Capabilities(_ControllerModel):
     capacity_exempt: _Enabled
+    editor: EnvironmentEditor
 
 
 class DeclaredRepo(_ControllerModel):
@@ -236,6 +254,11 @@ class ReportedEnvironment(_ControllerModel):
         """`capabilities.capacityExempt.enabled`: the environment stands outside
         its node's count (F73.1)."""
         return self.capabilities.capacity_exempt.enabled
+
+    @property
+    def editor(self) -> EnvironmentEditor:
+        """`capabilities.editor` (F193.2)."""
+        return self.capabilities.editor
 
 
 class ControllerEnvironment(ReportedEnvironment):

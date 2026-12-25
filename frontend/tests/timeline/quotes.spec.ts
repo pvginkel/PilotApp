@@ -11,7 +11,7 @@
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import { BLOCK_MARGIN, ITEM_MARGIN } from '../support/landing';
-import { handbookAddress, journalAddress, projectDocumentAddress } from '../support/page-objects/overlay-page';
+import { handbookAddress, journalAddress, projectDocumentAddress, PROJECT_DOCUMENT_ICONS } from '../support/page-objects/overlay-page';
 import { addressOf, attachmentAddress } from '../support/page-objects/timeline-page';
 
 const WORDS = (count: number) => Array.from({ length: count }, (_, index) => `word${index}`).join(' ');
@@ -106,19 +106,19 @@ test.describe('A quote', () => {
 
     await chips.nth(0).click();
     await expect(page).toHaveURL(handbookAddress(id));
-    await expect(overlay.role).toHaveText('Handbook');
+    await expect(overlay.icon).toHaveClass(PROJECT_DOCUMENT_ICONS.handbook);
     await docTabs.first.click();
     await expect(overlay.root).toHaveCount(0);
 
     await chips.nth(1).click();
     await expect(page).toHaveURL(journalAddress(id));
-    await expect(overlay.role).toHaveText('Journal');
+    await expect(overlay.icon).toHaveClass(PROJECT_DOCUMENT_ICONS.journal);
     await docTabs.first.click();
     await expect(overlay.root).toHaveCount(0);
 
     await chips.nth(2).click();
     await expect(page).toHaveURL(projectDocumentAddress(id));
-    await expect(overlay.role).toHaveText('Project document');
+    await expect(overlay.icon).toHaveClass(PROJECT_DOCUMENT_ICONS.project);
     await docTabs.first.click();
     await expect(overlay.root).toHaveCount(0);
 
@@ -170,7 +170,7 @@ test.describe('A quote', () => {
     await overlay.openProjectDocument(id, 'handbook');
     await overlay.document.getByTestId('chat.quote').click();
     await expect(page).toHaveURL(projectDocumentAddress(id));
-    await expect(overlay.role).toHaveText('Project document');
+    await expect(overlay.icon).toHaveClass(PROJECT_DOCUMENT_ICONS.project);
 
     await overlay.document.getByTestId('chat.quote').click();
     await expect(page).toHaveURL(await projects.linkAt(addressOf(id, decision, 'D1')));
@@ -181,6 +181,6 @@ test.describe('A quote', () => {
     await expect(page).toHaveURL(await projects.linkAt(attachmentAddress(id, decision, notes!)));
     await overlay.attachment.prose.getByTestId('chat.quote').click();
     await expect(page).toHaveURL(handbookAddress(id));
-    await expect(overlay.role).toHaveText('Handbook');
+    await expect(overlay.icon).toHaveClass(PROJECT_DOCUMENT_ICONS.handbook);
   });
 });

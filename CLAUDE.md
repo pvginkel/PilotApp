@@ -40,6 +40,8 @@ phase runs it with `--shipping NNN`, which counts slice NNN as shipped.
 - **`frontend/`** — the React + Vite SPA (TypeScript, pnpm) with TanStack Router/Query, an
   OpenAPI-generated client, and a Playwright E2E suite that boots the backend per worker.
 - **`sidecar/`** — `pilot-sync`, the store environment's sync sidecar (Go), app-owned.
+- **`codeproxy/`** — the editors' proxy (Go), app-owned, the image `pilot-codeproxy`, and the fake
+  editor the dev stack and the browser suite run it on.
 
 Everything builds through `kc project build|test|lint|setup`, run **from the repo root** — those
 verbs are cwd-bound. The toolchain lives in the `modern-app` sidecar, so ad-hoc `uv`/`pnpm`
@@ -88,6 +90,7 @@ template-owned file to add app behaviour; use the extension points instead:
 | Sidecars CI must wait for | `backend/scripts/wait-for-services.py` (the suite runner calls it) |
 | Vite plugins | `loadAppPlugins()` in `frontend/vite-plugin-extensions.ts` |
 | Settings of the Playwright backends | `loadAppBackendEnv()` in `frontend/tests/support/backend-env-extensions.ts` |
+| Services each Playwright worker runs | `startAppServices()` in `frontend/tests/support/app-services-extensions.ts` |
 | Steps of the Playwright run's setup | `loadAppGlobalSetup()` in `frontend/tests/support/global-setup-extensions.ts` |
 
 Template-owned code is improved in this repo, not in the template repos (D018): where the template
@@ -202,6 +205,7 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 - [`docs/sync.md`](docs/sync.md): the sync protocol and `pilot-sync`, the store's sidecar.
 - [`docs/collection.md`](docs/collection.md): the transcripts a collector publishes.
 - [`docs/collector.md`](docs/collector.md): the collector.
+- [`docs/codeproxy.md`](docs/codeproxy.md): the editors' proxy, each environment's VS Code under Pilot's origin.
 - [`docs/jobs.md`](docs/jobs.md): the supervisor of the server's long-lived jobs.
 - [`docs/controller.md`](docs/controller.md): the KubeCoder controller's client and its fake.
 - [`docs/environments.md`](docs/environments.md): the environment picker and the Environments popup.

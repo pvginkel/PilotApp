@@ -29,8 +29,10 @@ number):
 | Store environment ([below](#the-store-environments)) | the record's `pilot-store`, `pvginkel-pilotprojects-160b95` | the record's `pilot-store` once the store's update has created it; until then the hand-made `pvginkel-pilotprojects-8b0225` |
 | The store's `pilot-sync` | `:dev-latest` | `:prd-latest` |
 | The collector's fleet's home, on srvk8s4 | `/zpool5/kubecoder-dev/system/home` | `/zpool5/kubecoder/system/home` |
-| OpenBao leaves | `eso/prd/pilot/dev/{oidc,kubecoder,sync,vapid,service-user}` and the shared `eso/prd/pilot/projects-token` | `eso/prd/pilot/prd/{oidc,kubecoder,sync,vapid,service-user,youtrack-webhook-token}` and the shared `eso/prd/pilot/projects-token` |
+| OpenBao leaves | `eso/prd/pilot/dev/{kubecoder,sync,vapid}` and the shared `eso/prd/pilot/projects-token` | `eso/prd/pilot/prd/{kubecoder,sync,vapid,youtrack-webhook-token,status-matrix-mqtt}` and the shared `eso/prd/pilot/projects-token` |
+| Sign-in's Keycloak client | `pilot-app-dev` | `pilot-app` |
 | Service user's Keycloak client | `pilot-app-dev-service` | `pilot-app-service` |
+| The status-matrix glue's Keycloak client ([below](#what-runs)) | none, the glue not running there | `pilot-status-matrix` |
 | Database | `pilot_dev_db` | `pilot_prd_db` |
 
 ## How a change gets to dev
@@ -61,27 +63,34 @@ dev until all of it is green. Its stages, in order:
    the build it promoted. It copies `backend/openapi-cache` over the link `frontend/openapi-cache`,
    which would dangle in the UI image's build context. And it judges whether the build has anything
    to do ([below](#a-push-of-docs-alone)).
-2. **`Test and build images`** starts five stages at once. A red one stops no other, so a build's
+2. **`Build codeproxy`** builds the editors' proxy and the fake editor into `codeproxy/bin/`
+   (`codeproxy/scripts/build.sh`, in the `golang` container). Every worker of the browser suite runs
+   both, and the suite's Job has no Go to build them with, so they go to it with the tree
+   ([`codeproxy.md`](codeproxy.md#the-fake-editor)).
+3. **`Test and build images`** starts six stages at once. A red one stops no other, so a build's
    page names every failure:
    - `Test frontend`, the Playwright suite, once on a test-mode build under `vite preview`
      ([`ui.md`](ui.md#testing-it)), at four workers;
    - `Test backend`, the backend's suite, on three processes;
    - `Test sidecar`, `go vet` and `go test -race` of `sidecar/` in a `golang` container on the image
      this environment's `go` tool runs;
+   - `Test codeproxy`, the same of `codeproxy/`, in that container;
    - `Test collector`, the collector's tests in the pod's `modern-app-toolchain` container, on the
      image the two suites run on ([`collector.md`](collector.md#testing-it)). A red one shows in its
      stage's console alone: it is no JUnit suite of the build;
    - `Build images`, one after another in the pod's one kaniko container, so that a red one skips
      those after it: `registry:5000/pilot` (the backend), `registry:5000/pilot-ui` (the UI),
-     `registry:5000/pilot-sync` (the store's sync sidecar) and `registry:5000/pilot-collector` (the
-     collector, built from the repository's root, [`collector.md`](collector.md#its-image)), each
-     pushed as `dev-<n>`, `<n>` the build number.
-3. **`Move dev-latest tags`** moves each of the four images' `dev-latest` to its `dev-<n>`.
-4. **`Write image pins`** pins the backend, the UI and the collector for both stages, in one commit
-   to PilotDeploy's `main`, as `images.pilot`, `images.pilotUI` and `images.collector`: `:dev-<n>` in
-   `config/dev/values.yaml` and `:prd-<n>` in `config/prd/values.yaml`, tags that exist only once a
-   promotion has made them ([below](#how-a-change-gets-to-production)). The step edits those lines
-   in place and never creates a key, so the six keys stay in their files.
+     `registry:5000/pilot-sync` (the store's sync sidecar), `registry:5000/pilot-collector` (the
+     collector, built from the repository's root, [`collector.md`](collector.md#its-image)) and
+     `registry:5000/pilot-codeproxy` (the editors' proxy, [`codeproxy.md`](codeproxy.md#its-image)),
+     each pushed as `dev-<n>`, `<n>` the build number.
+4. **`Move dev-latest tags`** moves each of the five images' `dev-latest` to its `dev-<n>`.
+5. **`Write image pins`** pins every image but `pilot-sync` for both stages, in one commit to
+   PilotDeploy's `main`, as `images.pilot`, `images.pilotUI`, `images.collector` and
+   `images.codeproxy`: `:dev-<n>` in `config/dev/values.yaml` and `:prd-<n>` in
+   `config/prd/values.yaml`, tags that exist only once a promotion has made them
+   ([below](#how-a-change-gets-to-production)). The step edits those lines in place and never
+   creates a key, so the four keys stay in each file.
 
 A build with a red test or image reaches neither of the last two: its `dev-<n>` images stay behind
 in the registry, and dev's pod and every `dev-latest`, the dev store's `pilot-sync` among them, stay
@@ -89,7 +98,7 @@ at the last green build's. One that fails as it writes its pins has moved `dev-l
 build aborts one still running, and Jenkins aborts one that takes over 60 minutes (D371).
 
 **Each suite runs in a pod of its own**, a Kubernetes Job with its own PostgreSQL, through the
-pipeline library's `modernApp.testSuites`. The other three stages run in the build's one agent pod,
+pipeline library's `modernApp.testSuites`. The other four stages run in the build's one agent pod,
 which prefers srvk8s1, the node for Jenkins' pods (D366).
 
 - **Playwright's**, `pilot-frontend-validation-<n>`, prefers srvk8s1 too, for the cores its four
@@ -149,12 +158,12 @@ runs PilotDeploy's `Jenkinsfile.promote`, with one parameter, `commit`: the comm
 `main` to promote, its tip when empty. Its steps run in order, each only once the one before it
 succeeded, so `prd` never pins a tag that does not exist:
 
-1. **Retag.** The commit's `config/prd/values.yaml` pins `pilot`, `pilot-ui` and `collector` to
-   `:prd-<n>`, all of one build, or the job refuses; the collector's pin alone may be empty or
-   absent, a commit with no collector, which the job promotes with no collector retagged. `pilot`,
-   `pilot-ui`, `pilot-collector` where it is pinned and `pilot-sync` of that build are tagged
-   `prd-<n>` in `registry:5000` from its `dev-<n>`. A `prd-<n>` an earlier promotion made is left as
-   it is.
+1. **Retag.** The commit's `config/prd/values.yaml` pins the backend, the UI, the collector and the
+   editors' proxy to `:prd-<n>`, all of one build, or the job refuses; the collector's pin and the
+   proxy's alone may be empty or absent, a commit without that part, which the job promotes with
+   that image not retagged. `pilot`, `pilot-ui`, `pilot-sync`, and `pilot-collector` and
+   `pilot-codeproxy` where they are pinned, are tagged `prd-<n>` in `registry:5000` from that
+   build's `dev-<n>`. A `prd-<n>` an earlier promotion made is left as it is.
 2. **Advance `prd`.** `prd` fast-forwards to the commit, in a push with no force, which is refused
    unless it fast-forwards. `pilot-prd` syncs it and rolls its pod (below).
 3. **Move `pilot-sync:prd-latest`** to that build's `pilot-sync:prd-<n>`, so it names the sidecar
@@ -193,7 +202,8 @@ drops it from its endpoints. Then the backend's preStop calls `/health/drain`, w
 most, and the drain stops the server's jobs within `GRACEFUL_SHUTDOWN_TIMEOUT`, which the chart
 sets to 20 s. Nothing drains to completion: every job resumes from its rows on the new pod
 ([`jobs.md`](jobs.md)). `terminationGracePeriodSeconds` is 70 (15 + 40 + 15), so the old pod is gone
-within 70 s.
+within 70 s. An editor open through the pod loses its WebSockets with it, and VS Code connects again
+by itself once the new one serves ([`codeproxy.md`](codeproxy.md#a-requests-way)).
 
 **The pod's node** is srvk8s1 alone, on both stages: the pod requires the label
 `homelab.local/performance: medium`, which only that node carries (PilotDeploy's README, *The pod's
@@ -205,7 +215,7 @@ freed, the new pod stays `Pending`, and Pilot down, until enough of it is free.
 ## What runs
 
 PilotDeploy's chart `pilot`, on the estate's `homelab-shared` library chart, renders the same
-objects into each stage's namespace:
+objects into each stage's namespace, and the status-matrix glue into production's alone:
 
 - **Deployment `pilot`**, one pod. Its init container `migrate` applies the database migrations
   (`python -m app.cli upgrade-db`) to completion before the pod's containers start, then runs the
@@ -215,17 +225,17 @@ objects into each stage's namespace:
   it already holds fails the init container and the roll; gives each stored Call with none its
   caches ("Call caches derived: …"); and makes Pilot's own system views of the dashboard what the
   release holds ("Pilot's system views: …", [`dashboard.md`](dashboard.md#what-the-dashboard-stores)).
-  The containers: `backend` (the
-  Flask API and the SSE stream, port 3501), `mcp` (Pilot's MCP server, the backend image's
-  `python -m pilot_mcp`, port 3502) and `ui` (the SPA's nginx, port 3500, which proxies `/api/` to
-  the backend and nothing else of it). `migrate` and `backend` run with the stage's `STAGE` and
-  with `HOMELAB_INTERNAL` true in both stages.
+  The containers: `backend` (the Flask API and the SSE stream, port 3501), `mcp` (Pilot's MCP
+  server, the backend image's `python -m pilot_mcp`, port 3502), `ui` (the SPA's nginx, port 3500,
+  which proxies `/api/` to the backend, nothing else of it, and `/code/` to `codeproxy`) and
+  `codeproxy` (the editors' proxy, port 3504, [below](#the-editors-proxys-container)). `migrate` and
+  `backend` run with the stage's `STAGE` and with `HOMELAB_INTERNAL` true in both stages.
   `mcp` calls the backend over the pod's loopback (`PILOT_MCP_API_URL` `http://localhost:3501`,
   `PILOT_MCP_PORT` 3502): the tools' routes, `/tools/pilot-work/` and `/tools/pilot-store/`, for its
   first two servers, and the API's own under `/api/` for `pilot-projects` ([`mcp.md`](mcp.md)).
   Its other settings are the surface's four: `PILOT_MCP_PROJECTS_TOKEN` from the Secret
   `pilot-projects-token`, key `token`; `PILOT_MCP_SERVICE_CLIENT_ID` and
-  `PILOT_MCP_SERVICE_CLIENT_SECRET` from the Secret `pilot-service-user`, keys `client_id` and
+  `PILOT_MCP_SERVICE_CLIENT_SECRET` from the Secret `keycloak-client-service`, keys `client_id` and
   `client_secret` ([below](#secrets)); and `PILOT_MCP_TOKEN_URL`, the token endpoint of the realm
   the backend's sign-in takes as its issuer, `<oidc.issuerUrl>/protocol/openid-connect/token`,
   which no values key holds. Each Secret's reference is optional: an `mcp` started while one is
@@ -333,6 +343,19 @@ objects into each stage's namespace:
   probes are TCP probes of that port, since every path there asks for the bearer. A walk that meets
   Pilot down in a roll gets no answer and ends there, its end untold; the next starts over an
   interval later ([`collector.md`](collector.md#the-walk)).
+- **Deployment `pilot-status-matrix`**, the status-matrix glue (`pvginkel/PilotStatusMatrix`), which
+  draws Pilot's board on the LED displays on the operator's desk, rendered only where the stage's
+  `statusMatrix.image` is set, production's alone (`chart/templates/status-matrix.yaml`). One pod,
+  the image's own command as uid 1000, one at a time (`Recreate`). It follows production's Pilot at
+  `https://pilot.ginbov.nl` through its event stream, reads it as a service user of its own, whose
+  Keycloak client is `pilot-status-matrix`, and publishes the board, retained, to each display's
+  topic on the house's MQTT broker, where it keeps its own state too. The operator's handle, the
+  displays' device ids and the broker's address are in `statusMatrix` of `config/prd/values.yaml`.
+  It listens on no port and writes no file, so it has no Service, no probe and no volume: a setting
+  it refuses, or a token Keycloak or Pilot refuses, ends the process, a crash loop whose log names
+  the cause. No PilotApp build pins its image and the promotion retags nothing of it: the pin is a
+  build of the Jenkins job `PilotStatusMatrix`, a new one is a commit by hand on PilotDeploy's
+  `main`, and production takes it at the next promotion.
 - **Service `pilot`**, port 80 to the UI, its annotation `nginx.webathome.org/server-name` the
   stage's host. Production's `nginx.webathome.org/is-public: "true"` has the estate's front door
   serve it as a public site, over HTTPS with a Let's Encrypt certificate. Dev's `is-public: "false"`
@@ -344,9 +367,29 @@ objects into each stage's namespace:
   both stages: the front door serves it as an internal site over HTTPS from the homelab step-ca, and
   the homelab DNS publishes the name. A bearer is the whole of a caller's authentication, a session's
   own at `/mcp` and `/mcp/store` and the surface's shared token at `/mcp/projects`, so it is never
-  public. Neither stage's site reaches the tools' routes: the UI's nginx proxies `/api/`
-  alone, and `/tools/` is outside it.
+  public. Neither stage's site reaches the tools' routes: of the site's paths the UI's nginx proxies
+  `/api/` and `/code/` alone, and `/tools/` is in neither.
 - The secrets below.
+
+### The editors' proxy's container
+
+`codeproxy` runs `registry:5000/pilot-codeproxy` ([`codeproxy.md`](codeproxy.md)) in the pilot pod,
+only where the stage's `images.codeproxy` is set: while it is the empty string the pod has the three
+other containers and `/code/` answers nginx's own `502`. The UI's nginx reaches it over the pod's
+loopback, so it has no Service, and the front door knows nothing of it.
+
+- **The sign-in** is the backend's, always on (`OIDC_ENABLED` `true`): `BASEURL` the stage's site,
+  `OIDC_ISSUER_URL` the realm, and `OIDC_CLIENT_ID` from the Secret `keycloak-client`. It gets no
+  client secret.
+- **The controller** is the backend's too: `CONTROLLER_URL`, `CONTROLLER_TOKEN` from the Secret
+  `pilot-kubecoder`, and `CONTROLLER_CA_FILE`, the homelab root on a read-only mount. So dev's site
+  publishes the editors of `kubecoder-dev`'s environments and production's site production's.
+- **`EXTENSIONS_KEY_SECRET`** comes from the Secret `pilot-extensions-key`, key `password`
+  ([below](#secrets)), which no other container reads.
+- **Its probes** read `/healthz`, the process's own health, whatever the controller and Keycloak
+  answer, and its preStop waits the 15 s that the other containers' do.
+
+It gets no database.
 
 ## The store environments
 
@@ -438,12 +481,16 @@ PilotApp is a public repository and PilotDeploy a private one, and no secret is 
 Each stage reads its own OpenBao leaves, under `eso/prd/pilot/<stage>/`, and the one leaf both read,
 the projects surface's token, through the `openbao-prd` store.
 
-- **The Keycloak client's id and secret** are the operator's to write, to the stage's `oidc` leaf
-  (`client_id`, `client_secret`). The ExternalSecret `pilot-oidc` brings them into the namespace.
+- **The Keycloak clients' ids and secrets** are no OpenBao leaf: the stage's Terraform, which
+  declares the clients, writes each one's (`client_id`, `client_secret`) into the namespace
+  (`terraform/keycloak.tf`). The Secret `keycloak-client` is the sign-in client's, for the backend,
+  and its id alone for `codeproxy`; `keycloak-client-service` is the service user's
+  ([below](#sign-in)), for `mcp` alone. On production `keycloak-client-status-matrix` is the
+  status-matrix glue's, which reads its secret there and has its id from the values.
 - **The KubeCoder controller's token**, Pilot's named client credential on the stage's KubeCoder,
   is the operator's to write, to the stage's `kubecoder` leaf (`token`): production's is for
   `https://kubecoder.home`, dev's for `https://kubecoder-dev.home`. The ExternalSecret
-  `pilot-kubecoder` brings it into the namespace.
+  `pilot-kubecoder` brings it into the namespace, for the backend and `codeproxy`.
 - **The store's sync bearer** is the operator's to write: a random token per stage, the same value
   in two leaves (D030). Pilot's is the stage's `sync` leaf (`token`), which the ExternalSecret
   `pilot-sync` brings into the namespace for the backend's `SYNC_TOKEN`. It reads that leaf alone
@@ -451,10 +498,13 @@ the projects surface's token, through the `openbao-prd` store.
   is the key `pilot-sync-token` of the same stage's KubeCoder catalog leaf,
   `eso/prd/kubecoder/<stage>/catalog`, which KubeCoder reads whole and hands to the store's sidecar
   as `PILOT_SYNC_TOKEN`.
-- **Flask's `SECRET_KEY`, the drain endpoint's `DRAIN_AUTH_KEY` and the collector's bearer** are
-  generated in each namespace, once, by External Secrets `Password` generators, into the Secrets
-  `pilot-secret-key`, `pilot-drain-auth` and `pilot-collector-token`. Nobody places the bearer: the
-  collector and the backend both read it, as `COLLECTOR_TOKEN`.
+- **Flask's `SECRET_KEY`, the drain endpoint's `DRAIN_AUTH_KEY`, the collector's bearer and the
+  editors' proxy's half of the extensions' key** are generated in each namespace, once, by External
+  Secrets `Password` generators, into the Secrets `pilot-secret-key`, `pilot-drain-auth`,
+  `pilot-collector-token` and `pilot-extensions-key`. Nobody places them. The collector and the
+  backend both read the bearer, as `COLLECTOR_TOKEN`. The extensions' key is never rotated: a new
+  one, as after the Secret or its ExternalSecret is deleted, loses every browser what its editors'
+  extensions stored ([`codeproxy.md`](codeproxy.md#the-key-of-the-extensions-secrets)).
 - **The stage's VAPID key**, which signs every web push, is the stage's `vapid` leaf
   (`private_key`), a P-256 key in PKCS#8 PEM minted for that stage. It is not the operator's to
   write: it is placed through Ansible's tooling, as a new random secret at a known OpenBao path is.
@@ -462,7 +512,7 @@ the projects surface's token, through the `openbao-prd` store.
   template, for the backend's `VAPID_PRIVATE_KEY`, and no other container gets it. It is never
   generated in the cluster (D153): every browser's subscription is bound to the stage's public key,
   so a new key ends all of them, and each person turns their notifications on again. The read is
-  required, as the Keycloak client's and the controller token's are, since a production backend
+  required, as the sign-in client's and the controller token's are, since a production backend
   refuses to start without the key: a pod rolled before the Secret is synced waits for it while the
   old one serves.
 - **YouTrack's webhook token** is production's alone, since the dev stage gets no tracker events.
@@ -470,10 +520,11 @@ the projects surface's token, through the `openbao-prd` store.
   of the YouTrack instance's one shared webhook token that SecretRotator keeps, and the
   ExternalSecret `pilot-youtrack-webhook-token` brings it into the namespace for the backend's
   `YOUTRACK_WEBHOOK_TOKEN` (D129, [`waits.md`](waits.md)).
-- **The service user's client**, the stage's own ([below](#sign-in)), is the stage's
-  `service-user` leaf (`client_id`, `client_secret`), written when the client was made. The
-  ExternalSecret `pilot-service-user` brings it into the namespace for `mcp` alone. SecretRotator
-  renews the client's secret on its schedule and rolls the pod after.
+- **The status-matrix glue's broker login** is production's alone: the MQTT broker's user
+  `pilot-status-matrix`, in production's `status-matrix-mqtt` leaf (`username`, `password`). It is
+  not the operator's to write: Pilot's work in `pvginkel/Ansible` minted it. The ExternalSecret
+  `pilot-status-matrix-mqtt` brings it into the namespace for the glue alone, and the broker's half,
+  the password's hash, is in HomelabAppsDeploy's `mosquitto/` values.
 - **The projects surface's token** is one random value for both stages (D208), since a session
   pointed at dev's surface sends what it sends production's, so its leaf,
   `eso/prd/pilot/projects-token` (`token`), sits under neither stage's tree. It is placed through Ansible's tooling as Pilot's work
@@ -482,7 +533,7 @@ the projects surface's token, through the `openbao-prd` store.
   KubeCoder's production catalog leaf, `eso/prd/kubecoder/prd/catalog`, which KubeCoder hands every
   environment of its production fleet as `PILOT_PROJECTS_TOKEN`. SecretRotator renews it on its
   schedule, rolling Pilot's pods and, through the catalog, restarting that fleet's environments.
-  Each of the surface's two ExternalSecrets is its own, so a missing leaf refuses the surface alone.
+  Its ExternalSecret is its own, so a missing leaf refuses the surface alone.
 - **The database password** is Terraform's (above).
 
 A secret a later feature needs comes the same way: a value from outside the cluster, or one that
@@ -514,10 +565,11 @@ Three producers publish Pilot into the estate's architecture model, all register
 `pvginkel/Architecture`'s `pipeline-producers.yaml`:
 
 - **`pilot-app`** is this repo's hand-authored `docs/architecture/architecture.yaml`: the products
-  `app:pilot`, `app:pilot-ui` and `app:pilot-collector`, the services they expose and what the
-  backend and the collector consume, the collector the API's `/api/collector` routes. `kc
-  project lint` validates it; `AaC/PilotApp` validates and archives it on every push to `main`. A
-  change to what the app exposes or consumes updates it. Both products carry `logo: pilot`, the
+  `app:pilot`, `app:pilot-ui`, `app:pilot-collector` and `app:pilot-codeproxy`, the services they
+  expose and what they consume, the collector the API's `/api/collector` routes, the editors' proxy
+  Keycloak and KubeCoder's controller. `kc project lint` validates it; `AaC/PilotApp` validates and
+  archives it on every push to `main`. A change to what the app exposes or consumes updates it.
+  Every product carries `logo: pilot`, the
   Pilot mark from the Architecture repo's logo library, which the model stamps onto every instance,
   service and interface behind them.
 - **`pilot-deploy`** is production's, generated from PilotDeploy's chart with `config/prd/` by

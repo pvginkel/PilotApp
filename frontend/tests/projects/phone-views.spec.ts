@@ -22,7 +22,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
-import { documentAddress, documentAttachmentAddress, handbookAddress, journalAddress, projectDocumentAddress } from '../support/page-objects/overlay-page';
+import { documentAddress, documentAttachmentAddress, handbookAddress, journalAddress, projectDocumentAddress, PROJECT_DOCUMENT_ICONS } from '../support/page-objects/overlay-page';
 import { sessionLogAddress } from '../support/page-objects/session-log-page';
 import { addressOf } from '../support/page-objects/timeline-page';
 import { projectAddress, type AttachedFile } from '../support/projects';
@@ -575,7 +575,7 @@ test.describe('Views on a phone', () => {
     await phoneTabs.tab('documents').tap();
     await panel.projectDocument.root.tap();
     await expect(page).toHaveURL(projectDocumentAddress(id));
-    await expect(overlay.role).toHaveText('Project document');
+    await expect(overlay.icon).toHaveClass(PROJECT_DOCUMENT_ICONS.project);
     await overlay.back.tap();
     await expect(phoneTabs.tab('documents')).toHaveAttribute('aria-selected', 'true');
 

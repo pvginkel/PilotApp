@@ -97,13 +97,13 @@ name, for these reasons:
 
 - **PilotDeploy goes first in a slice that changes both**, so its plan always names the order. A
   build of PilotApp pins its images in PilotDeploy (`cicd.writeVersionPins`): it edits
-  `images.pilot`, `images.pilotUI` and `images.collector` in `config/dev/values.yaml` and
-  `config/prd/values.yaml` in place, in one commit, and fails on a file or key that PilotDeploy's
-  `origin/main` does not already hold. A key the slice adds there has to be on `origin` before that
-  build, and so does what the new image needs of the chart. Where neither side needs the other it
-  still goes first, because every green build that did not [skip its work](#following-a-build)
-  commits its pins to PilotDeploy's `main`, which then has to be taken in and tested again before a
-  push there.
+  `images.pilot`, `images.pilotUI`, `images.collector` and `images.codeproxy` in
+  `config/dev/values.yaml` and `config/prd/values.yaml` in place, in one commit, and fails on a file
+  or key that PilotDeploy's `origin/main` does not already hold. A key the slice adds there has to be
+  on `origin` before that build, and so does what the new image needs of the chart. Where neither
+  side needs the other it still goes first, because every green build that did not [skip its
+  work](#following-a-build) commits its pins to PilotDeploy's `main`, which then has to be taken in
+  and tested again before a push there.
 - **The image first, where the chart needs the new image**: the order is `- root`, then
   `- ../PilotDeploy`. The driver follows PilotApp's build to its end and takes in the pin commit it
   made before it pushes the chart.
@@ -134,7 +134,7 @@ Each push starts its repo's jobs, and each is followed to its end:
 
 | Push to | Starts |
 |---------|--------|
-| PilotApp | `PilotApp/Build-Main` (`Jenkinsfile`: the suites, the sidecar's and the collector's tests, four images pushed as `dev-<n>`, their `dev-latest` moved and the pin commit of three for both stages made once all of it is green) and `AaC/PilotApp` (`Jenkinsfile.architecture`: validates and archives `docs/architecture/*.yaml`) |
+| PilotApp | `PilotApp/Build-Main` (`Jenkinsfile`: the suites, the sidecar's, the editors' proxy's and the collector's tests, five images pushed as `dev-<n>`, their `dev-latest` moved and the pin commit of four for both stages made once all of it is green) and `AaC/PilotApp` (`Jenkinsfile.architecture`: validates and archives `docs/architecture/*.yaml`) |
 | PilotDeploy's `main`, the build's pin commits included | `AaC/PilotDeployDev` (`Jenkinsfile.architecture-dev`: generates and publishes the `pilot-dev-deploy` model, the dev stage's), and `pilot-dev` rolls it |
 | PilotDeploy's `prd`, which a promotion moves | `AaC/PilotDeploy` (generates and publishes the `pilot-deploy` model, production's) |
 | Architecture | `AaC/Architecture` |
@@ -544,8 +544,8 @@ push as the step says. The commands name `pilot-dev`, whose first deploy also pu
    ([`slice-test-deployed.md`](slice-test-deployed.md), step 5).
 5. **PilotApp**, last, now that the stage runs, so that its build's pin commit rolls `pilot-dev`
    under the roll check, as every later one does. Push and follow it with the two commands of [where
-   the session delivers](#where-the-session-delivers); then `git -C ../PilotDeploy fetch -q && git
-   -C ../PilotDeploy show origin/main:config/dev/values.yaml` pins the three images to `:dev-<n>`
-   and `config/prd/values.yaml` to `:prd-<n>`, `<n>` the build's number. Bring the local PilotDeploy
-   up to it (`git -C ../PilotDeploy rebase origin/main`).
+   the session delivers](#where-the-session-delivers); then
+   `git -C ../PilotDeploy fetch -q && git -C ../PilotDeploy show origin/main:config/dev/values.yaml`
+   pins the four images to `:dev-<n>` and `config/prd/values.yaml` to `:prd-<n>`, `<n>` the build's
+   number. Bring the local PilotDeploy up to it (`git -C ../PilotDeploy rebase origin/main`).
 

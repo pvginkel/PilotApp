@@ -57,6 +57,10 @@
   /* The step button (steps-button.tsx), a few pixels up from a small button's 28px, its donut 20px. */
   .step-anchor > .btn { --h: 32px; }
   .step-anchor .plan-ring { top: calc(10px - 0.5cap); width: 20px; height: 20px; }
+  /* The plan's popover, wider than a run's Progress, so that a title and its notes' summaries mostly
+     hold to a line or two, its steps a little further apart. */
+  .step-anchor .plan-pop { width: 400px; }
+  .step-anchor .plan-step { padding-block: 5px; }
 
   /* On a phone, the Plan tab: the plan's steps as a page over the timeline, rows a thumb can hit. */
   .plan-frame { position: absolute; inset: 0; display: flex; flex-direction: column; }
@@ -64,10 +68,11 @@
   .plan-page h2 { margin: 0 0 6px; padding: 0 16px; font-size: var(--text-sm); font-weight: 600; color: hsl(var(--muted-foreground)); }
   .plan-page ol { margin: 0; padding: 0; list-style: none; }
   .plan-page .plan-step { padding: 9px 16px; font-size: var(--text-base); line-height: 1.45; }
+  .plan-page .plan-step.has-notes:active { background: hsl(var(--muted)); }
   .plan-page .none { margin: 0 16px; font-size: var(--text-base); color: hsl(var(--muted-foreground)); }
 
   /* A list of notes: each summary, then its content. */
-  .note-list { margin: 0; padding: 0; list-style: none; font-size: var(--text-base); font-weight: 400; color: hsl(var(--foreground)); }
+  .note-list { margin: 0; padding: 0; list-style: none; font-size: var(--text-base); color: hsl(var(--foreground)); }
   .note-list > li + li { margin-top: 8px; }
   .note-summary { display: block; font-weight: 600; }
   .note-content { margin: 2px 0 0; color: hsl(var(--muted-foreground)); white-space: pre-wrap; }
@@ -174,12 +179,16 @@
   .phone-head { height: var(--head); min-height: 0; padding: 12px 12px 11px 8px; gap: 10px; }
   .phone-head .grow { margin-right: -10px; }
   .phone-head .members { flex: none; }
-  .phone-head .switch, .phone-head .chip { align-self: center; }
+  .phone-head .chip { align-self: center; }
   /* The Archived and Finished chips show their icon alone, their word left to the tooltip and a
      screen reader, so that an archived head with three members and the notes' button holds one
      line at 390px. */
   .phone-head .chip-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .phone-head .head-icon + .head-icon { margin-left: -10px; }
+  /* The warning triangle, a button in the switch's place, its words in a popover under it. */
+  .warning-button > .icon { color: hsl(var(--warning-text)); }
+  .warning-pop { width: max-content; max-width: min(320px, calc(100vw / var(--zoom) - 24px)); font-size: var(--text-sm); }
+  .warning-pop > .popover-body { padding: 8px 12px; }
   /* The second circle is the count of the rest, where there are more than two. */
   .phone-head .members .rest { font-size: 12.5px; letter-spacing: -0.02em; }
   /* The notes' popover stands under its button at its right edge, 40px in from the page's (the menu's

@@ -1,5 +1,5 @@
-# Architecture artifact of producer `pilot-app`: Pilot's logical architecture. The three products,
-# the surfaces they expose and what they consume. Hand-authored: this file is the source of truth
+# Architecture artifact of producer `pilot-app`: Pilot's logical architecture. Its products, the
+# surfaces they expose and what they consume. Hand-authored: this file is the source of truth
 # and its ids are minted once. The running instances, their hosts and the Specialization edges to
 # the products below are `pilot-deploy`'s (pvginkel/PilotDeploy).
 #
@@ -43,6 +43,17 @@ applicationComponents:
     logo: pilot
     stats:
       image: registry:5000/pilot-collector
+
+  - id: app:pilot-codeproxy,e832454b-219b-4731-82c6-a43c47bea590
+    label: Pilot Code Proxy
+    summary: Editors' proxy of Pilot — a Go process beside the backend that publishes the VS Code of each KubeCoder environment under /code/ of Pilot's origin, behind the Keycloak sign-in and the editor role, and carries its requests and WebSockets to the environment.
+    introduced: 2026-12-22
+    lifecycle: active
+    stereotype: SoftwareProduct
+    sourceRepository: git:pvginkel/PilotApp
+    logo: pilot
+    stats:
+      image: registry:5000/pilot-codeproxy
 
 applicationServices:
   - id: svc:pilot-api,1a12e768-b197-4e77-a095-f981982bbb8c
@@ -106,6 +117,22 @@ relations:
   - id: rel:pilot-collector-consumes-api
     source: app:pilot-collector,a628c685-a17d-477e-9b4a-187c891319b5
     target: svc:pilot-api,1a12e768-b197-4e77-a095-f981982bbb8c
+    type: Association
+
+  # --- What the editors' proxy consumes ---
+  # Keycloak's published keys, which it checks the sign-in and the editor role by.
+  - id: rel:pilot-codeproxy-consumes-iam
+    source: app:pilot-codeproxy,e832454b-219b-4731-82c6-a43c47bea590
+    target: cap:iam
+    type: Association
+    boundBy: "env:OIDC_ISSUER_URL"
+
+  # Where each environment's editor is, and the token its gate admits. No recipe on
+  # CONTROLLER_URL: no producer publishes the dev stage's controller, kubecoder-dev, and a recipe
+  # whose host resolves nowhere fails that stage's generation (pvginkel/PilotDeploy).
+  - id: rel:pilot-codeproxy-consumes-kubecoder-controller
+    source: app:pilot-codeproxy,e832454b-219b-4731-82c6-a43c47bea590
+    target: svc:kubecoder-controller-api,6f8c9cdd-96fd-41ee-8f4f-08ba2c9c1fb0
     type: Association
 
   # --- What the backend consumes: recipes the deployer resolves ---

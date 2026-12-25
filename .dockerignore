@@ -1,7 +1,8 @@
 # The one image built with the repository's root as its context is the
 # collector's (collector/Dockerfile): everything is left out but what that file
-# copies. The other images' contexts are their own directories: backend/ and
-# frontend/, each with a .dockerignore of its own, and sidecar/, with none.
+# copies. The other images' contexts are their own directories: backend/,
+# frontend/ and codeproxy/, each with a .dockerignore of its own, and sidecar/,
+# with none.
 *
 !collector/pyproject.toml
 !collector/uv.lock

@@ -16,6 +16,7 @@ EnvironmentMode = Literal["normal", "recovery"]
 IssueSeverity = Literal["error", "warning"]
 SetupOverall = Literal["running", "succeeded", "failed"]
 SetupStepStatus = Literal["running", "succeeded", "failed", "skipped"]
+EditorState = Literal["none", "starting", "running", "failed"]
 PersonStartState = Literal["waiting", "accepted", "running", "failed"]
 
 
@@ -82,6 +83,26 @@ class ServicePortsSchema(_FromController):
     exposed_ports: list[ExposedPortSchema]
 
 
+class EditorSchema(_FromController):
+    """VS Code in the environment, as Pilot last read it. Its address in the
+    cluster is Pilot's own and stays on the server."""
+
+    state: EditorState = Field(
+        description=(
+            "`none` while the controller holds no status of its worker: "
+            "stopped, or not heard from yet; `failed` alternates with "
+            "`starting` while KubeCoder restarts one that keeps exiting"
+        )
+    )
+    opens: str | None = Field(
+        description=(
+            "The absolute path it opens, a folder or a `.code-workspace` "
+            "file; null unless `running`"
+        ),
+        examples=["/work/RecipeBox"],
+    )
+
+
 class EnvironmentSchema(_FromController):
     """An environment of the fleet as Pilot last read it from KubeCoder's
     controller: what the environment picker and the Environments popup show
@@ -136,6 +157,7 @@ class EnvironmentSchema(_FromController):
     services: list[ServicePortsSchema] = Field(
         description="The services its pod holds, with their exposed ports; empty in recovery mode"
     )
+    editor: EditorSchema
 
 
 class FleetSchema(BaseModel):

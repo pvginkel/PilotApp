@@ -114,7 +114,7 @@ export function chatStatusMark(running: boolean): StatusIconReading {
   return running ? { label: 'Running', icon: Circle } : { label: 'Stopped', icon: Square };
 }
 
-/** A step's mark in its popover: ticked once done, highlighted while in progress. */
+/** A step's mark in its popover: ticked once done, half-filled while in progress. */
 export type StepMark = 'done' | 'now' | 'pending';
 
 export function planStepMark(status: TaskStatus): StepMark {

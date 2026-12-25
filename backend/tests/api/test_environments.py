@@ -92,9 +92,34 @@ class TestGetEnvironments:
                     "setup": None,
                     "ports": [],
                     "services": [],
+                    "editor": {"state": "none", "opens": None},
                 }
             ],
         }
+
+    def test_it_answers_each_editors_state_and_what_it_opens_and_nothing_else(
+        self,
+        client: FlaskClient,
+        fleet_view: FleetView,
+        controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+    ) -> None:
+        """Its address in the cluster and its token stay off the browser, and
+        the backend asks for no token (F193.2, F193.4)."""
+        fake_controller.add_environment(ENV, status="running")
+        fake_controller.set_editor(
+            ENV, address="10.42.3.17:44558", token="an-editor-token"
+        )
+        listed = controller_client.list_environments().items
+        fleet_view.listed([e for e in listed if isinstance(e, ControllerEnvironment)])
+
+        response = client.get(ENVIRONMENTS)
+
+        (environment,) = response.get_json()["environments"]
+        assert environment["editor"] == {"state": "running", "opens": "/work/Example"}
+        assert "10.42.3.17" not in response.text
+        assert "an-editor-token" not in response.text
+        assert fake_controller.calls == ["GET /environments"]
 
     def test_before_pilots_first_read_it_answers_nothing_read(
         self, client: FlaskClient, fleet_view: FleetView

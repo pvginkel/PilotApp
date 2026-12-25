@@ -16,6 +16,7 @@ from app.services.controller_shapes import (
     ControllerProblem,
     ControllerProblemType,
     DeclaredRepo,
+    EnvironmentEditor,
     EnvironmentIssue,
     ExposedPort,
     HeadlessCreateRequest,
@@ -237,6 +238,59 @@ class TestControllerClient:
                     ],
                 )
             ]
+
+    def test_every_read_carries_the_environments_editor(
+        self, running: ServedFakeController, controller_client: ControllerClient
+    ) -> None:
+        with controller_client.open_fleet_stream() as stream:
+            frames = iter(stream)
+            assert isinstance(next(frames), UsageFrame)
+            assert isinstance(next(frames), SessionsFrame)
+            running.set_editor(
+                ENV,
+                address="10.42.3.17:44558",
+                opens="/work/Example/Example.code-workspace",
+            )
+            framed = next(frames)
+        (listed,) = controller_client.list_environments().items
+        read = controller_client.get_environment(ENV)
+        started = controller_client.start_environment(ENV).environment
+
+        assert isinstance(framed, StateFrame)
+        for environment in (framed.environment, listed, read, started):
+            assert environment.editor == EnvironmentEditor(
+                state="running",
+                address="10.42.3.17:44558",
+                base_path=f"/code/{ENV}",
+                opens="/work/Example/Example.code-workspace",
+            )
+
+    @pytest.mark.parametrize("state", ["none", "starting", "failed"])
+    def test_an_editor_not_running_has_its_base_path_alone(
+        self,
+        running: ServedFakeController,
+        controller_client: ControllerClient,
+        state: str,
+    ) -> None:
+        running.set_editor(ENV, state)
+
+        environment = controller_client.get_environment(ENV)
+
+        assert environment.editor == EnvironmentEditor(
+            state=state, address=None, base_path=f"/code/{ENV}", opens=None
+        )
+
+    def test_an_editor_state_pilot_does_not_know_fails_no_read(
+        self, running: ServedFakeController, controller_client: ControllerClient
+    ) -> None:
+        running.set_editor(ENV, "updating")
+
+        (listed,) = controller_client.list_environments().items
+        read = controller_client.get_environment(ENV)
+
+        assert isinstance(listed, ControllerEnvironment)
+        assert (listed.status, listed.editor.state) == ("running", "updating")
+        assert read.editor == listed.editor
 
     def test_a_new_pod_has_reported_no_setup_and_a_stopped_one_none(
         self, running: ServedFakeController, controller_client: ControllerClient

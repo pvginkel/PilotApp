@@ -185,6 +185,16 @@ class FakeEnvironment:
     configured_cwd: str | None = None
     """The folders its launch-folder read answers, in KubeCoder's display form,
     and the configured one; None for its own repository's folder alone."""
+    editor_state: str = "none"
+    """Its editor's state, `none` once it leaves `running`: one Pilot may not
+    know."""
+    editor_address: str | None = None
+    editor_opens: str | None = None
+    """Its editor's address and the path it opens, served while the editor's
+    state is `running`."""
+    editor_token: str | None = None
+    """The token its editor's gate checks, kept until a reset gives another;
+    None while its editor holds none yet."""
 
     @property
     def holds_slot(self) -> bool:
@@ -235,10 +245,22 @@ class FakeEnvironment:
             "setup": _setup(self.setup_steps) if running else None,
             "setupRunning": self.setup_running,
             "issues": [_issue(issue) for issue in self.issues],
-            "capabilities": {"capacityExempt": {"enabled": self.exempt}},
+            "capabilities": {
+                "capacityExempt": {"enabled": self.exempt},
+                "editor": self._editor(),
+            },
             "services": [] if recovery else [_service(s) for s in self.services],
             "ports": [] if recovery else [_port(port) for port in self.ports],
             "lastEnvActivity": None if last_use is None else _utc_second(last_use),
+        }
+
+    def _editor(self) -> dict[str, Any]:
+        up = self.editor_state == "running"
+        return {
+            "state": self.editor_state,
+            "address": self.editor_address if up else None,
+            "basePath": f"/code/{self.env_id}",
+            "opens": self.editor_opens if up else None,
         }
 
     @property

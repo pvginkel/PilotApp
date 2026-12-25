@@ -144,9 +144,9 @@ controller creates, never sees Pilot's tools.
 
 `backend/app/api/pilot_work.py`, the blueprint `pilot_work` at `/tools/pilot-work/`, is registered
 on the app (`register_root_blueprints`), not on the API's blueprint, so the OIDC gate never sees it;
-and it is outside `/api/`, the one prefix the UI's nginx forwards, so neither stage's site reaches it
-and only the pod's loopback does, where the MCP server calls it (D048). Every call passes its gate
-first, `PilotWorkService.admit` (`backend/app/services/pilot_work_service.py`): the bearer's sha256
+and it is outside `/api/` and `/code/`, the two prefixes the UI's nginx forwards, so neither stage's
+site reaches it and only the pod's loopback does, where the MCP server calls it (D048). Every call
+passes its gate first, `PilotWorkService.admit` (`backend/app/services/pilot_work_service.py`): the bearer's sha256
 matched against `sessions.token_hash`, `401` with no bearer or one no Session has, and `403` for a
 Session whose kind's surface is not `pilot-work` or that is no work item's, and for one whose turn
 is not running, "Cannot call pilot-work because session <id> has no turn running", as `pilot-store`'s

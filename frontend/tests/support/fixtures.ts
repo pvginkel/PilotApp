@@ -3,7 +3,8 @@
  * App-owned — extends infrastructure fixtures with domain page objects.
  *
  * `people` signs the spec in as a fresh person, `projects` puts projects on the record, `links` sets
- * what links in text, `linkReads` holds the reads of links, `controller` drives the worker's fake controller, `haltSettings` sets what the
+ * what links in text, `linkReads` holds the reads of links, `controller` drives the worker's fake controller, `editors` puts
+ * environments with a VS Code in its fleet and reads what arrives there, `haltSettings` sets what the
  * backend's usage halts do to the work items, `outage` takes the page's stream down, `shell` is the frame every
  * screen sits in, `usage` its usage ring and the ring's popover, `handleStep` and `profile` the person's own pages, `projectList` the side column's
  * list, `projectHead` a project's head, `timeline` its timeline, `overlay` a document opened, in its
@@ -42,6 +43,7 @@ import { Outage } from './connection';
 import { Conditions, Controller } from './controller';
 import { DashboardBounds } from './dashboard-bounds';
 import { Device } from './device';
+import { Editors } from './editors';
 import { infrastructureFixtures } from './fixtures-infrastructure';
 import { HaltSettings } from './halt-settings';
 import { LinkReads } from './link-reads';
@@ -77,6 +79,7 @@ interface DomainFixtures {
   links: Links;
   linkReads: LinkReads;
   controller: Controller;
+  editors: Editors;
   haltSettings: HaltSettings;
   outage: Outage;
   shell: ShellPage;
@@ -143,6 +146,9 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
     const controller = new Controller(page, backendUrl, conditions);
     await use(controller);
     await controller.restore();
+  },
+  editors: async ({ page, controller, _serviceManager }, use) => {
+    await use(new Editors(page, controller, _serviceManager.app.fakeEditorUrl));
   },
   haltSettings: async ({ page, backendUrl, controller }, use) => {
     const haltSettings = new HaltSettings(page, backendUrl);

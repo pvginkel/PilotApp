@@ -1,15 +1,15 @@
 // Tests PilotApp and builds its images side by side: the frontend's suite and the backend's in a
-// Kubernetes Job each, and in the pod the pilot-sync sidecar's and the collector's tests and the
-// pilot, pilot-ui, pilot-sync and pilot-collector images, each pushed as dev-<n>. Once all of it is
-// green, it moves the images' dev-latest to dev-<n> and pins pilot, pilot-ui and pilot-collector into
-// PilotDeploy's main, which Argo CD syncs to pilot-dev.
+// Kubernetes Job each, and in the pod the pilot-sync sidecar's, the editors' proxy's and the
+// collector's tests and the pilot, pilot-ui, pilot-sync, pilot-collector and pilot-codeproxy images,
+// each pushed as dev-<n>. Once all of it is green, it moves the images' dev-latest to dev-<n> and pins
+// all but pilot-sync into PilotDeploy's main, which Argo CD syncs to pilot-dev.
 //
 // A push that changed only docs or environment configuration since the last green build has none of
 // that to do: its build skips all of it and ends green, and its page says since which build.
 //
 // Unless every test and every image is green, no dev-latest moves and no pin is written, so nothing
 // of the build reaches a stage. One that fails later, as it writes its pins, has moved dev-latest.
-// The prd pins take effect when PilotApp/Promote-PRD retags the four images prd-<n> and advances prd.
+// The prd pins take effect when PilotApp/Promote-PRD retags the five images prd-<n> and advances prd.
 // pilot-sync, the store environment's sync sidecar, runs in no pod of PilotDeploy's: the dev store
 // runs registry:5000/pilot-sync:dev-latest.
 //
@@ -50,8 +50,8 @@ pipeline {
             inheritFrom 'jenkins-agent kaniko'
             yamlMergeStrategy merge()
             // golang runs the image this environment's `go` tool runs (.kubecoder/config.yaml), so a
-            // failure of the sidecar's tests here is one there too. modern-app-toolchain, the
-            // validation Jobs' image, runs the collector's.
+            // failure of the sidecar's or the editors' proxy's tests here is one there too.
+            // modern-app-toolchain, the validation Jobs' image, runs the collector's.
             yaml podYaml(templates: ['k8s', 'modern-app-toolchain'], images: [
                 [image: 'registry:5000/kube-coder-go-toolchain:latest', name: 'golang'],
             ])
@@ -99,6 +99,19 @@ pipeline {
                     rm frontend/openapi-cache
                     cp -r backend/openapi-cache frontend/openapi-cache
                 '''
+            }
+        }
+
+        // Every worker of the browser suite runs the editors' proxy and the fake editor, and its Job's
+        // image has no Go to build them with: they go to it with the tree.
+        stage('Build codeproxy') {
+            when {
+                expression { !skipped }
+            }
+            steps {
+                container('golang') {
+                    sh 'codeproxy/scripts/build.sh'
+                }
             }
         }
 
@@ -203,6 +216,20 @@ pipeline {
                     }
                 }
 
+                // The editors' proxy's tests need Go too: the browser suite only runs the program they
+                // test.
+                stage('Test codeproxy') {
+                    steps {
+                        container('golang') {
+                            sh '''
+                                cd codeproxy
+                                go vet ./...
+                                go test -race ./...
+                            '''
+                        }
+                    }
+                }
+
                 // The collector's tests are no suite of a validation Job either: run-suite runs the
                 // backend's and the frontend's alone. They need no service. The walk's proof against
                 // Pilot's routes is the backend suite's (backend/tests/collector). The environment is
@@ -287,6 +314,21 @@ pipeline {
                                 }
                             }
                         }
+
+                        stage('Build pilot-codeproxy image') {
+                            steps {
+                                container('kaniko') {
+                                    script {
+                                        helmCharts.kaniko2(
+                                            dockerfile: 'codeproxy/Dockerfile',
+                                            context: 'codeproxy',
+                                            destinations: ["registry:5000/pilot-codeproxy:dev-${currentBuild.number}"],
+                                            trackingTag: 'dev-latest',
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -302,7 +344,7 @@ pipeline {
                 container('k8s') {
                     sh """
                         set -eu
-                        for image in pilot pilot-ui pilot-sync pilot-collector; do
+                        for image in pilot pilot-ui pilot-sync pilot-collector pilot-codeproxy; do
                             crane --insecure tag "registry:5000/\$image:dev-${currentBuild.number}" dev-latest
                         done
                     """
@@ -326,11 +368,13 @@ pipeline {
                                 'images.pilot': ":dev-${n}",
                                 'images.pilotUI': ":dev-${n}",
                                 'images.collector': ":dev-${n}",
+                                'images.codeproxy': ":dev-${n}",
                             ],
                             'config/prd/values.yaml': [
                                 'images.pilot': ":prd-${n}",
                                 'images.pilotUI': ":prd-${n}",
                                 'images.collector': ":prd-${n}",
+                                'images.codeproxy': ":prd-${n}",
                             ],
                         ])
                     }

@@ -469,7 +469,15 @@ def _state(
             "mode": "normal",
             "pod": {"restartCount": restarts},
             "setupRunning": False,
-            "capabilities": {"capacityExempt": {"enabled": False}},
+            "capabilities": {
+                "capacityExempt": {"enabled": False},
+                "editor": {
+                    "state": "none",
+                    "address": None,
+                    "basePath": f"/code/{env_id}",
+                    "opens": None,
+                },
+            },
             "lastEnvActivity": None,
         }
     )

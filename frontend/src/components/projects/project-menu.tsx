@@ -2,16 +2,20 @@
  * The project's menu, at the end of its head (F2.4): Join or Leave, each at once with its toast
  * (F127); Finish or Reopen, Take the project over while it is unattended, and Archive, each asking
  * first in a dialog (F5.1, F6, F151.1, F128.1), Finish's and Archive's naming the running sessions
- * they stop; on an archived project only Bring back, which asks too (F128.3, D012). An adopted
+ * they stop; on an archived project only Bring back, which asks too (F128.3, D012). On a phone an
+ * open project's opens with auto pilot's switch (F4.5), whose dialog it draws (F4.2). An adopted
  * project, which is never brought back and takes no member, has no menu (F152.8). What follows a
  * write, the toast or the dialog's closing, comes once the list and the head show the new standing.
  */
 
 import { useRef, useState } from 'react';
 import { Archive, ArchiveRestore, BotOff, Ellipsis, Flag, RotateCcw, UserMinus, UserPlus, type LucideIcon } from 'lucide-react';
+import { AutopilotRow } from '@/components/projects/autopilot';
+import { AutopilotDialog } from '@/components/projects/autopilot-dialog';
 import { ConfirmDialog } from '@/components/shared/dialog';
 import { LinkedText } from '@/components/shared/linked-text';
 import { Menu, MenuItem } from '@/components/shared/menu';
+import type { AutopilotFlip } from '@/hooks/use-autopilot-flip';
 import { usePress } from '@/hooks/use-press';
 import type { ProjectHead as Project } from '@/hooks/use-projects';
 import { useToast } from '@/hooks/use-toast';
@@ -103,7 +107,13 @@ function question(ask: Ask, project: Project): Question {
   }
 }
 
-export function ProjectMenu({ project }: { project: Project }) {
+interface ProjectMenuProps {
+  project: Project;
+  /** Auto pilot's flip, on a phone, whose head has no switch. */
+  autopilot?: AutopilotFlip;
+}
+
+export function ProjectMenu({ project, autopilot }: ProjectMenuProps) {
   const { showSuccess } = useToast();
   // Each write stays pending until every query is read again, the list's and the head's.
   const join = usePostProjectsMembershipByProjectId(UNTIL_READ);
@@ -174,6 +184,7 @@ export function ProjectMenu({ project }: { project: Project }) {
           </MenuItem>
         ) : (
           <>
+            {autopilot && project.state === 'open' && <AutopilotRow flip={autopilot} />}
             {project.member ? (
               <MenuItem
                 icon={UserMinus}
@@ -213,6 +224,7 @@ export function ProjectMenu({ project }: { project: Project }) {
           </>
         )}
       </Menu>
+      {autopilot?.question && <AutopilotDialog question={autopilot.question} returnFocus={menuButton} />}
       {asking && asked && (
         <ConfirmDialog
           title={

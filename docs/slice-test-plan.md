@@ -7,15 +7,15 @@ names it. Read it top to bottom and do what it says.
 ## What Acceptance proves, and what it does not
 
 **Pilot has two stages, and a push deploys to dev** ([`deployment.md`](deployment.md)). A push to
-`main` runs the Jenkins job `PilotApp/Build-Main` (the suites, the sidecar's and the collector's
-tests, the `pilot`, `pilot-ui`, `pilot-sync` and `pilot-collector` images, pushed as `dev-<n>`),
-which, once all of it is green, pins `pilot`, `pilot-ui` and `pilot-collector` for both stages in
-`pvginkel/PilotDeploy`'s `main`, from which Argo CD rolls the Application `pilot-dev`: the pod behind
-`https://pilot-dev.home`, internal, whose sessions and environments are `kubecoder-dev`'s. A push of
-docs or environment configuration alone builds and rolls nothing
-([Following a build](slice-delivery.md#following-a-build)). Production, `pilot-prd` behind
-`https://pilot.ginbov.nl`, which the operator and their wife use, follows PilotDeploy's `prd` branch,
-which only `PilotApp/Promote-PRD` moves, and only the operator starts it.
+`main` runs the Jenkins job `PilotApp/Build-Main` (the suites, the sidecar's, the editors' proxy's
+and the collector's tests, the `pilot`, `pilot-ui`, `pilot-sync`, `pilot-collector` and
+`pilot-codeproxy` images, pushed as `dev-<n>`), which, once all of it is green, pins all of them but
+`pilot-sync` for both stages in `pvginkel/PilotDeploy`'s `main`, from which Argo CD rolls the
+Application `pilot-dev`: the pod behind `https://pilot-dev.home`, internal, whose sessions and
+environments are `kubecoder-dev`'s. A push of docs or environment configuration alone builds and
+rolls nothing ([Following a build](slice-delivery.md#following-a-build)). Production, `pilot-prd`
+behind `https://pilot.ginbov.nl`, which the operator and their wife use, follows PilotDeploy's `prd`
+branch, which only `PilotApp/Promote-PRD` moves, and only the operator starts it.
 
 **The run loop's driver delivers the slice before this session starts**
 ([`slice-delivery.md`](slice-delivery.md)). This session neither pushes nor waits for a build, but
@@ -97,21 +97,23 @@ Any other slice goes on to step 3, and its criteria are settled on `pilot-dev`.
 
 ### The dev stack
 
-The dev stack is the backend (Flask, debug mode) on 3501, which serves the SSE stream too, and the
-Vite dev server on 3500, both in the `modern-app` tool container, against the `pilot` database on
-the environment's PostgreSQL sidecar. `scripts/dev.py` starts both; it runs until stopped, so start
-it in the background under a timeout:
+The dev stack is the backend (Flask, debug mode) on 3501, which serves the SSE stream too, the Vite
+dev server on 3500, the editors' proxy on 3504 and the fake editor on 3505
+([`codeproxy.md`](codeproxy.md#the-fake-editor)), all in the `modern-app` tool container, against
+the `pilot` database on the environment's PostgreSQL sidecar. `scripts/dev.py` builds the last two,
+whose failed build starts nothing, and starts all four; it runs until stopped, so start it in the
+background under a timeout:
 
 ```bash
 timeout 900 scripts/dev.py > /tmp/pilot-dev.log 2>&1 &
 ```
 
-Wait for the two ports with a socket connect, not with `curl` on the SSE stream: it never ends, and
+Wait for the four ports with a socket connect, not with `curl` on the SSE stream: it never ends, and
 a `curl` against it burns its whole timeout.
 
 ```bash
 for i in $(seq 1 60); do
-  python3 -c "import socket; [socket.create_connection(('localhost', p), 1).close() for p in (3500, 3501)]" 2>/dev/null && break
+  python3 -c "import socket; [socket.create_connection(('localhost', p), 1).close() for p in (3500, 3501, 3504, 3505)]" 2>/dev/null && break
   sleep 1
 done
 ```
@@ -123,6 +125,11 @@ curl -s -m 10 http://localhost:3501/health/readyz      # "status": "ok": checks.
 curl -s -m 10 -o /dev/null -w '%{http_code}\n' http://localhost:3500/
 curl -s -m 10 http://localhost:3500/api/auth/self      # through the Vite proxy; the dev stack runs without OIDC, as "Local Admin"
 ```
+
+An editor opens in the stack, at `http://localhost:3500/code/example-1`, once its backend serves the
+fake controller: `Procfile.dev` has the two settings, put into `backend/.env` for the check and
+taken out after it, and the two calls that make the environment and its editor. Until then every
+editor "does not answer".
 
 The frontend is also published at the `frontend` URL `kc env describe` lists
 (`https://frontend.<environment id>.home`); a check that needs the page as a browser on another
@@ -491,8 +498,8 @@ Stop it from another shell, and confirm it is down:
 
 ```bash
 scripts/dev.py stop          # prints "dev stack stopped"
-python3 -c "import socket; print([p for p in (3500, 3501) if socket.socket().connect_ex(('localhost', p)) == 0])"   # []
-cexec modern-app ps -eo pid,ppid,etime,args --no-headers   # read it: no honcho, flask or vite left
+python3 -c "import socket; print([p for p in (3500, 3501, 3504, 3505) if socket.socket().connect_ex(('localhost', p)) == 0])"   # []
+cexec modern-app ps -eo pid,ppid,etime,args --no-headers   # read it: no honcho, flask, vite, pilot-codeproxy or fake-editor left
 ```
 
 Never stop it by killing the background job or the `cexec` client: the services run in sessions of

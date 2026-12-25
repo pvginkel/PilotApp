@@ -6043,6 +6043,43 @@
         "title": "ApplicationPortSchema",
         "type": "object"
       },
+      "FleetSchema.ccd2dc9.EditorSchema": {
+        "description": "VS Code in the environment, as Pilot last read it. Its address in the\ncluster is Pilot's own and stays on the server.",
+        "properties": {
+          "opens": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The absolute path it opens, a folder or a `.code-workspace` file; null unless `running`",
+            "examples": [
+              "/work/RecipeBox"
+            ],
+            "title": "Opens"
+          },
+          "state": {
+            "description": "`none` while the controller holds no status of its worker: stopped, or not heard from yet; `failed` alternates with `starting` while KubeCoder restarts one that keeps exiting",
+            "enum": [
+              "none",
+              "starting",
+              "running",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "opens"
+        ],
+        "title": "EditorSchema",
+        "type": "object"
+      },
       "FleetSchema.ccd2dc9.EnvironmentIssueSchema": {
         "description": "An entry of the environment's one channel of errors and warnings.",
         "properties": {
@@ -6103,6 +6140,9 @@
       "FleetSchema.ccd2dc9.EnvironmentSchema": {
         "description": "An environment of the fleet as Pilot last read it from KubeCoder's\ncontroller: what the environment picker and the Environments popup show\nand decide on, a row's tooltip included.",
         "properties": {
+          "editor": {
+            "$ref": "#/components/schemas/FleetSchema.ccd2dc9.EditorSchema"
+          },
           "env_id": {
             "description": "KubeCoder's id of it",
             "examples": [
@@ -6259,7 +6299,8 @@
           "issues",
           "setup",
           "ports",
-          "services"
+          "services",
+          "editor"
         ],
         "title": "EnvironmentSchema",
         "type": "object"

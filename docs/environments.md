@@ -13,14 +13,15 @@ first takes is [`ui.md`](ui.md#the-one-question)'s.
 ## The fleet in the browser
 
 `FleetView` (`backend/app/services/fleet_view.py`), the container's `fleet_view`, built at the
-server's start, is a listener of the fleet consumer ([`controller.md`](controller.md#the-fleet-stream),
-`FleetConsumer.subscribe`). It keeps each environment of a status Pilot knows in the browser's shape,
-and tells every person's connections what changed: one `fleet_changed` for each list or frame that
-changed what the browser reads, a frame that moves only KubeCoder's last use telling nothing. While
-the stream is down it keeps the environments as Pilot last read them, and the next connect's list
-replaces them, telling what changed meanwhile and what left. An environment carrying a value the
-browser's shape does not know, an issue's severity, a setup's status or a mode, is left out and
-logged, as the consumer leaves out a status it does not know. `tell_every_person`
+server's start, is a listener of the fleet consumer
+([`controller.md`](controller.md#the-fleet-stream), `FleetConsumer.subscribe`). It keeps each
+environment of a status Pilot knows in the browser's shape, and tells every person's connections
+what changed: one `fleet_changed` for each list or frame that changed what the browser reads, a
+frame that moves only KubeCoder's last use or the editor's address telling nothing. While the stream
+is down it keeps the environments as Pilot last read them, and the next connect's list replaces
+them, telling what changed meanwhile and what left. An environment carrying a value the browser's
+shape does not know, an issue's severity, a setup's status, a mode or an editor's state, is left out
+and logged, as the consumer leaves out a status it does not know. `tell_every_person`
 (`backend/app/services/every_person.py`) sends to every person's connections, the people read on a
 session of its own; the start's end uses it too, and a project's events, which go to every service
 user's connections as well ([`timeline.md`](timeline.md#live)).
@@ -29,7 +30,10 @@ user's connections as well ([`timeline.md`](timeline.md#live)).
   fleet since it started; each environment `env_id`, `name`, `repo` (`owner/Name`), `ref`,
   `profile`, `managed_by`, `status`, `mode`, `status_reason`, `issues` (`severity`, `title`,
   `detail`, `time`), `setup` (`overall`, `steps` of `command`, `status`, `output_tail`) or null,
-  `ports` (`name`, `port`, `url`) and `services` (`name`, `exposed_ports` of `port`, `url`).
+  `ports` (`name`, `port`, `url`), `services` (`name`, `exposed_ports` of `port`, `url`) and
+  `editor`, VS Code in the environment: its `state`, `none`, `starting`, `running` or `failed`, and
+  what it `opens`, null unless `running`. Its address in the cluster stays on the server, and its
+  token is not on it at all ([`codeproxy.md`](codeproxy.md)). No screen shows the editor.
 - `fleet_changed` → `{environments, left}`: the environments that came or changed, whole, and the
   ids of those that left.
 

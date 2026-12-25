@@ -6,11 +6,11 @@ The view hears the fleet consumer's lists and frames. It keeps each
 environment in a status Pilot knows, in the browser's shape, and tells every
 person's connections what changed, one `fleet_changed` for each list or frame
 that changed it: a frame that moves only what the browser is not shown, as
-KubeCoder's last use, tells nothing. While the stream is down it keeps the
-environments as Pilot last read them, and the next connect's list replaces
-them, telling what changed meanwhile and what left. An environment carrying a
-value Pilot does not know, as an issue's severity, is left out of it and
-logged, as the consumer leaves out a status it does not know.
+KubeCoder's last use or the editor's address, tells nothing. While the stream
+is down it keeps the environments as Pilot last read them, and the next
+connect's list replaces them, telling what changed meanwhile and what left. An
+environment carrying a value Pilot does not know, as an issue's severity, is
+left out of it and logged, as the consumer leaves out a status it does not know.
 """
 
 import logging
