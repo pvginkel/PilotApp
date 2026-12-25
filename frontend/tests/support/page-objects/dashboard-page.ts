@@ -1,4 +1,4 @@
-import type { Locator, Page, Request } from '@playwright/test';
+import { expect, type Locator, type Page, type Request } from '@playwright/test';
 
 /** A dashboard address of a view tab and its view's state, after the app's path (F160.3). */
 export const dashboardAddress = (state: string, tab = 't1') => `#dash/${tab}/${state}`;
@@ -332,6 +332,11 @@ export class DashboardPage {
         return `${line.classList.contains('on') ? '> ' : ''}${line.children.length === 0 ? line.textContent : `${name}: ${words}`}`;
       }),
     );
+  }
+
+  /** Resolves once the view stands where it stays: its quick filters' counts have come, and nothing over the card moves it any more. */
+  async settled(): Promise<void> {
+    await expect(this.quickFilter('Cache misses').count).toHaveText(/\d/);
   }
 
   /** The row whose label is `label`. */

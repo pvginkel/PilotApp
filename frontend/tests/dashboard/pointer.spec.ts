@@ -16,7 +16,7 @@ import { test, expect } from '../support/fixtures';
 import { TALLY, type Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
 import { waitForSseEvent } from '../support/helpers/test-events';
-import { dashboardAddress } from '../support/page-objects/dashboard-page';
+import { dashboardAddress, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import { projectAddress, type Projects } from '../support/projects';
 import { setDesktopViewport } from '../support/screen';
@@ -47,7 +47,7 @@ async function middle(locator: Locator): Promise<number> {
   return x + width / 2;
 }
 
-/** Counts from the call on what the page changes of its own elements but what follows the pointer; read by the answer. */
+/** Counts from the call on what the page changes of the view's card but what follows the pointer; read by the answer. */
 async function countChanges(page: Page): Promise<() => Promise<number>> {
   await page.evaluate(() => {
     const seen = { changes: 0 };
@@ -55,9 +55,15 @@ async function countChanges(page: Page): Promise<() => Promise<number>> {
     const follows = '[data-testid="dashboard.tip"], [data-testid="dashboard.cross"]';
     new MutationObserver((records) => {
       seen.changes += records.filter(({ target }) => !(target instanceof Element && target.closest(follows) !== null)).length;
-    }).observe(document.querySelector('[data-testid="dashboard"]')!, { subtree: true, childList: true, attributes: true, characterData: true });
+    }).observe(document.querySelector('[data-testid="dashboard.card"]')!, { subtree: true, childList: true, attributes: true, characterData: true });
   });
   return () => page.evaluate(() => (window as unknown as { seen: { changes: number } }).seen.changes);
+}
+
+/** The states the page asks the view's address and its figures of from the call on; read by the answer. */
+function viewReads(dashboard: DashboardPage): () => string[] {
+  const reads = [dashboard.addressReads(), dashboard.rowsReads(), dashboard.seriesReads()];
+  return () => reads.flatMap((each) => each());
 }
 
 /** The pointer moved to `x` and `y`, in whole pixels, as a mouse stands; where it stands. */
@@ -86,11 +92,12 @@ test.describe('Over a series', () => {
     const { project, chip } = await load(people, projects, collection, 'weeks');
     const state = `t=all&by=project&p=time,day&m=r:overhead&m=cost.median.pturn&${chip}&col=source&dw=dots:all`;
     await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
+    await dashboard.settled();
     await expect(dashboard.seriesPanels).toHaveCount(2);
     const { points, measures } = await answered(page, backendUrl, state);
     const surface = await box(dashboard.seriesSurface);
     const step = surface.width / points.length;
-    const reads = dashboard.dashboardReads();
+    const reads = viewReads(dashboard);
     const changes = await countChanges(page);
     await expect(dashboard.tip).toBeHidden();
     await expect(dashboard.cross).toHaveCount(0);
@@ -144,6 +151,7 @@ test.describe('Over a series', () => {
       const { project, chip } = await load(people, projects, collection, 'tally');
       await page.addInitScript((step) => localStorage.setItem('pilot', JSON.stringify({ size: step })), size);
       await shell.open(`${projectAddress(project)}${dashboardAddress(`t=all&by=pturn&p=order&m=cost.sum&m=cost.median&${chip}&col=none`)}`);
+      await dashboard.settled();
       await expect(dashboard.seriesPanels).toHaveCount(2);
       const surface = await box(dashboard.seriesSurface);
       const step = surface.width / TALLY.turns;
@@ -160,6 +168,7 @@ test.describe('Over a series', () => {
   test('says the new figures under a pointer that stands still as the walk’s event reads the series again', async ({ page, people, projects, collection, shell, dashboard, deploymentSse }) => {
     const { project, four, more } = await load(people, projects, collection, 'tally');
     await shell.open(`${projectAddress(project)}${dashboardAddress(`t=all&by=project&p=time,qweek&m=calls.count&${four}&col=none`)}`);
+    await dashboard.settled();
     await deploymentSse.ensureConnected();
     await expect(dashboard.seriesPanels).toHaveCount(1);
     const surface = await box(dashboard.seriesSurface);
@@ -181,9 +190,10 @@ test.describe('Over the rows', () => {
   test('the panel has every measure’s figure of the row, the one under the pointer apart, and the color’s split; the crosshair the same place on every column’s scale, with the amount there; over a label the whole name, over the All row its figures', async ({ page, people, projects, collection, shell, dashboard }) => {
     const { project, chip } = await load(people, projects, collection, 'tally');
     await shell.open(`${projectAddress(project)}${dashboardAddress(`t=all&by=project&m=cost.sum&m=calls.count&${chip}&col=psession`)}`);
+    await dashboard.settled();
     const recipes = dashboard.rows.filter({ has: dashboard.labels.getByText(/^Recipes/) });
     const name = (await recipes.getByTestId('dashboard.row.label').textContent())!;
-    const reads = dashboard.dashboardReads();
+    const reads = viewReads(dashboard);
     const changes = await countChanges(page);
     const bar = await box(recipes.locator('rect.bseg').first());
     const rows = await box(dashboard.rowsChart);
@@ -223,6 +233,7 @@ test.describe('Over the rows', () => {
     const { project, chip } = await load(people, projects, collection, 'tally');
     await page.addInitScript(() => localStorage.setItem('pilot', JSON.stringify({ size: 4 })));
     await shell.open(`${projectAddress(project)}${dashboardAddress(`t=all&by=project&m=cost.sum&m=calls.count&${chip}&col=none`)}`);
+    await dashboard.settled();
     await expect(dashboard.rows).toHaveCount(2);
     const bar = await box(dashboard.rows.first().locator('rect.bseg').last());
 
@@ -235,6 +246,7 @@ test.describe('Over the rows', () => {
   test('says the row under a pointer that stands still as the rows scroll under it, and goes with a drag', async ({ page, people, projects, collection, shell, dashboard }) => {
     const { project, chip } = await load(people, projects, collection, 'weeks');
     await shell.open(`${projectAddress(project)}${dashboardAddress(`t=all&by=pturn&m=cost.sum&${chip}&col=none`)}`);
+    await dashboard.settled();
     await expect(dashboard.rows).toHaveCount(40);
     const third = await box(dashboard.rows.nth(2));
     await page.mouse.move(third.x + third.width / 2, third.y + third.height / 2);

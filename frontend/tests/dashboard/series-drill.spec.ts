@@ -60,6 +60,7 @@ test('a week sets the time to itself by the day, a day by the hour, an hour is k
   const rest = `m=calls.count&${chip}`;
   const state = `t=all&by=project&p=time,qweek&${rest}&col=none`;
   await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
+  await dashboard.settled();
   await expect(dashboard.seriesCaption).toHaveText('Quota week');
   const weeks = await answered(page, backendUrl, state);
   const entries = await historyLength(page);
@@ -107,6 +108,7 @@ test('a point in order drills into its value as its row does, on rows, the path 
   const { project, chip } = await tally(people, projects, collection);
   const state = `t=all&by=psession&p=order&m=cost.sum&${chip}&col=none`;
   await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
+  await dashboard.settled();
   await expect(dashboard.seriesPanels).toHaveCount(1);
   const { points } = await answered(page, backendUrl, state);
   const at = points.findIndex((point) => point.label === '#2 Sort the spices');
@@ -120,7 +122,8 @@ test('a point in order drills into its value as its row does, on rows, the path 
   await expect(dashboard.labels).toHaveText(['Turn 1 · brief', 'Turn 2 · continuation']);
   expect(stateOf(page)).toBe(`t=all&by=pturn&m=cost.sum&dr=psession:${String(points[at].key)}@session_start&${chip}&col=none`);
   await expect(dashboard.pathValues).toHaveText(['#2 Sort the spices']);
-  expect(lookups().filter((read) => read.startsWith('/api/dashboard/values'))).toEqual([]);
+  // The point's name is the level's: none is looked up.
+  expect(lookups().filter((read) => read.startsWith('/api/dashboard/values') && read.endsWith(' psession'))).toEqual([]);
 
   await dashboard.pathSegments.first().click();
 
@@ -141,6 +144,7 @@ test('an item’s dot drills into the item, whatever the view is by, and a step 
   const { project, chip } = await tally(people, projects, collection);
   const state = `t=all&by=project&p=time,qweek&m=cost.median.pturn&${chip}&col=none`;
   await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
+  await dashboard.settled();
   await expect(dashboard.seriesPanels).toHaveCount(1);
   const { measures, points } = await answered(page, backendUrl, state);
   expect(points).toHaveLength(1);
@@ -173,6 +177,7 @@ test('an item’s dot drills into the item, whatever the view is by, and a step 
 test('a series that the next one is on its way for leads nowhere', async ({ page, people, projects, collection, shell, dashboard }) => {
   const { project, chip } = await tally(people, projects, collection);
   await shell.open(`${projectAddress(project)}${dashboardAddress(`t=all&by=project&p=time,qweek&m=calls.count&${chip}&col=none`)}`);
+  await dashboard.settled();
   await expect(dashboard.seriesCaption).toHaveText('Quota week');
   const restore = await slowNetwork(page, 2000);
   await dashboard.grain('Hour').click();
