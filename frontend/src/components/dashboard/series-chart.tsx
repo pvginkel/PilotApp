@@ -6,22 +6,29 @@
  * which sorts nothing, a series having no sort, its slot the panel with its heading, and beside it
  * what the panel says of itself (`series-words.ts`), cut to its room and whole in its tooltip. What
  * is drawn is the state's (`draw`, `series-draws.ts`), as is Relative: a change of either asks
- * nothing. Past the points and the dots the server answers a line under the chart says how many
- * there are. A view with nothing on its axis keeps its headings.
+ * nothing. Over the plot lies the surface the pointer is read on (`series-pointer.ts`,
+ * `use-chart-pointer.ts`): the crosshair, the dot under it and its panel are drawn by hand too, and
+ * a click there drills into the point, or into the item whose dot it is on. Past the points and the
+ * dots the server answers a line under the chart says how many there are. A view with nothing on its
+ * axis keeps its headings.
  */
 
-import { Fragment, useLayoutEffect, useMemo, useRef } from 'react';
+import { Fragment, useLayoutEffect, useMemo, useRef, type MouseEvent } from 'react';
 import { useChartBox } from '@/hooks/use-chart-box';
+import { spotOf, useChartPointer } from '@/hooks/use-chart-pointer';
+import type { SeriesDrill } from '@/hooks/use-drills';
 import type { Heads } from '@/hooks/use-measure-heads';
 import { useViewWords } from '@/hooks/use-view-words';
 import { figure, whole } from '@/lib/dashboard/figures';
 import { legendOf } from '@/lib/dashboard/legend';
 import { drawsOf } from '@/lib/dashboard/series-draws';
 import { layOutSeries, type Series } from '@/lib/dashboard/series-layout';
+import { itemUnder, seriesCross, seriesTip, seriesUnder } from '@/lib/dashboard/series-pointer';
 import { dotsCut, panelWords } from '@/lib/dashboard/series-words';
 import type { ViewState } from '@/lib/dashboard/state';
 import { Legend } from './legend';
 import { MeasureHead } from './measure-heads';
+import { paintCross } from './pointer-paint';
 import { paintSeries } from './series-paint';
 
 interface SeriesChartProps {
@@ -29,11 +36,14 @@ interface SeriesChartProps {
   heads: Heads;
   draw: ViewState['draw'];
   relative: boolean;
+  /** Where a click on a point, or on an item's dot, leads; none while the series drawn is not the view's. */
+  drill: SeriesDrill | undefined;
 }
 
-export function SeriesChart({ series, heads, draw: { dots, cols, med, band }, relative }: SeriesChartProps) {
+export function SeriesChart({ series, heads, draw: { dots, cols, med, band }, relative, drill }: SeriesChartProps) {
   const holder = useRef<HTMLDivElement>(null);
-  const plot = useRef<SVGSVGElement>(null);
+  const plot = useRef<SVGGElement>(null);
+  const cross = useRef<SVGGElement>(null);
   const { width, measure } = useChartBox(holder);
   const words = useViewWords();
   const { time } = words;
@@ -46,6 +56,26 @@ export function SeriesChart({ series, heads, draw: { dots, cols, med, band }, re
     if (layout !== null && plot.current !== null) paintSeries(plot.current, layout);
   }, [layout]);
   const { off_axis: off, points } = series;
+  const tip = useRef<HTMLDivElement>(null);
+  const pointer = useChartPointer(tip, (at) => {
+    if (cross.current === null || layout === null) return [];
+    if (at === null) {
+      paintCross(cross.current, []);
+      return [];
+    }
+    const hit = seriesUnder(layout, points.length, at);
+    paintCross(cross.current, seriesCross(layout, hit), hit.dot === null ? null : { ...hit.dot, radius: layout.panels[hit.dot.panel].radius });
+    return seriesTip(series, hit, heads.names, words, drill !== undefined);
+  });
+  const press = (event: MouseEvent<SVGElement>) => {
+    if (drill === undefined || layout === null) return;
+    const hit = seriesUnder(layout, points.length, spotOf(event));
+    const item = itemUnder(series, hit);
+    if (item !== null && item.next === null) return;
+    pointer.leave();
+    if (item === null) drill.point(points[hit.point]);
+    else drill.item(series.measures[hit.dot!.panel].grain!, item);
+  };
   const said = points.length === 0 ? null : series.measures.map((_, j) => panelWords(series, j, draws, words));
   return (
     <>
@@ -60,14 +90,26 @@ export function SeriesChart({ series, heads, draw: { dots, cols, med, band }, re
           <>
             {points.length > 0 ? (
               <svg
-                ref={plot}
                 width={layout.width}
                 height={layout.height}
                 className="chart serieschart"
                 role="img"
                 aria-label={`${heads.names.join(', ')} by ${series.by.label}`}
                 data-testid="dashboard.series"
-              />
+              >
+                <g ref={plot} />
+                <rect
+                  x={layout.left}
+                  y={layout.top}
+                  width={layout.right - layout.left}
+                  height={layout.bottom - layout.top}
+                  className="surface"
+                  onClick={press}
+                  {...pointer.surface}
+                  data-testid="dashboard.series.surface"
+                />
+                <g ref={cross} className="cross-layer" data-testid="dashboard.cross" />
+              </svg>
             ) : (
               <div style={{ height: layout.height }} />
             )}
@@ -102,6 +144,7 @@ export function SeriesChart({ series, heads, draw: { dots, cols, med, band }, re
           {cut}
         </div>
       ))}
+      <div ref={tip} className="dash-tip" hidden data-testid="dashboard.tip" />
     </>
   );
 }

@@ -1,22 +1,11 @@
 /**
- * A series' plot painted by hand (F164.1): the marks of `series-layout.ts` put into the SVG node
+ * A series' plot painted by hand (F164.1): the marks of `series-layout.ts` put into the node
  * React renders empty and leaves alone, whole at each paint. The headings over the plot are the
  * page's own elements, React's.
  */
 
 import type { Fill, PanelMarks, SeriesLayout } from '@/lib/dashboard/series-layout';
-
-const SVG = 'http://www.w3.org/2000/svg';
-
-/** An SVG element with its attributes, and what it holds. */
-function node(name: string, attributes: Record<string, string | number>, ...children: (SVGElement | string)[]): SVGElement {
-  const element = document.createElementNS(SVG, name);
-  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, String(value));
-  element.append(...children);
-  return element;
-}
-
-const line = (x1: number, x2: number, y1: number, y2: number, className: string) => node('line', { x1, x2, y1, y2, class: className });
+import { line, node } from './svg-node';
 
 /** A path of the class, where there is one to draw. */
 const path = (d: string | null, className: string) => (d === null ? [] : [node('path', { d, class: className })]);
@@ -56,10 +45,10 @@ function panelNode(panel: PanelMarks, { left, right }: SeriesLayout): SVGElement
   );
 }
 
-/** Paints `layout` into `svg`, in place of what it held. */
-export function paintSeries(svg: SVGSVGElement, layout: SeriesLayout): void {
+/** Paints `layout` into `plot`, in place of what it held. */
+export function paintSeries(plot: SVGGElement, layout: SeriesLayout): void {
   const { left, right, top, bottom, marked, running, panels, names, caption } = layout;
-  svg.replaceChildren(
+  plot.replaceChildren(
     hatch(),
     ...marked.map(({ x, width }) => node('rect', { x, y: top, width, height: bottom - top, class: 'markedcol' })),
     ...(running === null

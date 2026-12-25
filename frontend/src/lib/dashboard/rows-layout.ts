@@ -88,6 +88,19 @@ interface Heading {
   sorted: Sort['direction'] | null;
 }
 
+/** A measure's column as the pointer reads it: where it starts, its width and its bars' room, on which its scale runs from 0 to `most`. */
+export interface Scale {
+  x: number;
+  width: number;
+  bar: number;
+  most: number;
+  /** What its figures are divided by: its median where they read in multiples of it; none where they are its own. */
+  by: number | null;
+  format: Format;
+  /** It counts: its figures are whole. */
+  whole: boolean;
+}
+
 interface Median {
   x: number;
   labelX: number;
@@ -110,6 +123,7 @@ export interface Layout {
   };
   /** The columns' rules. */
   rules: number[];
+  scales: Scale[];
   all: { y: number; height: number; baseline: number; words: string; n: string; values: { x: number; words: string }[] };
   /** Under the All row, the line over the rows. */
   top: number;
@@ -302,6 +316,15 @@ export function layOut(answer: Rows, { width: wide, relative, all, measure, name
       columns: headingsOf(answer, columns, names, columnWidth, measure),
     },
     rules: columns.map((column) => column.x0 - 8),
+    scales: columns.map(({ measure: { format, aggregate }, x0, max, relative: isRelative, by }) => ({
+      x: x0,
+      width: columnWidth,
+      bar: barWidth,
+      most: max,
+      by: isRelative ? by : null,
+      format,
+      whole: !isRelative && format === 'count' && (aggregate === 'count' || aggregate === 'sum'),
+    })),
     all: {
       y: allY,
       height: ROW - 2,

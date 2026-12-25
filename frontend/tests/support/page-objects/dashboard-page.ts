@@ -29,7 +29,9 @@ export const dashboardAddress = (state: string, tab = 't1') => `#dash/${tab}/${s
  * time and its cells; a series (F163.3, F164.1), its plot, a panel per measure with its scale's
  * figures, its columns, its line, its dots, its band, its medians and its rings, and what it says
  * beside its title (F164.2), the points named on its axis and the axis' own name, the running quota
- * week, what lies off the axis, and the lines under it past the points and the dots answered.
+ * week, what lies off the axis, and the lines under it past the points and the dots answered; and
+ * what follows the pointer over a chart (F164.3), its panel and its lines, the crosshair and the dot
+ * under it, and a series' surface it is read on.
  */
 export class DashboardPage {
   readonly screen: Locator;
@@ -168,6 +170,13 @@ export class DashboardPage {
   readonly seriesCut: Locator;
   readonly seriesSaid: Locator;
   readonly seriesDotsCut: Locator;
+  readonly seriesSurface: Locator;
+  readonly rowsChart: Locator;
+  readonly tip: Locator;
+  readonly tipHeads: Locator;
+  readonly cross: Locator;
+  readonly crossWords: Locator;
+  readonly hotDot: Locator;
 
   constructor(private readonly page: Page) {
     this.screen = page.getByTestId('dashboard');
@@ -306,6 +315,23 @@ export class DashboardPage {
     this.seriesCut = page.getByTestId('dashboard.series.cut');
     this.seriesSaid = page.getByTestId('dashboard.series.said');
     this.seriesDotsCut = page.getByTestId('dashboard.series.dots-cut');
+    this.seriesSurface = page.getByTestId('dashboard.series.surface');
+    this.rowsChart = page.getByTestId('dashboard.rows');
+    this.tip = page.getByTestId('dashboard.tip');
+    this.tipHeads = this.tip.locator('.t');
+    this.cross = page.getByTestId('dashboard.cross').locator('line');
+    this.crossWords = page.getByTestId('dashboard.cross.words');
+    this.hotDot = page.getByTestId('dashboard.cross').locator('.hotdot');
+  }
+
+  /** The lines of the pointer's panel under its head, each a figure at its name, "Cost: $1.18 · n 3", or a note, one of the figure the pointer is on after a `>`. */
+  tipLines(): Promise<string[]> {
+    return this.tip.evaluate((tip) =>
+      Array.from(tip.querySelectorAll('.r, .note'), (line) => {
+        const [name, words] = Array.from(line.children, (part) => part.textContent);
+        return `${line.classList.contains('on') ? '> ' : ''}${line.children.length === 0 ? line.textContent : `${name}: ${words}`}`;
+      }),
+    );
   }
 
   /** The row whose label is `label`. */

@@ -1,8 +1,8 @@
 /* The dashboard (PilotAppSpecs design/mockup/dashboard/dashboard.css), loaded with its screen's
    module: the line of view tabs, the global toolbar and the one view's tab, the new tab's panel,
    the banner, the main area, the scope and the view's card, its head, By's and Color's lists,
-   the legend, the Rows presentation's chart and the Table's, its text, lines and surfaces on the
-   app's tokens.
+   the legend, the Rows presentation's chart, the Table's and a series', and the pointer's panel, its
+   text, lines and surfaces on the app's tokens.
    The one palette the app has no token for is the categorical one, --series-0 to --series-19 and
    --series-other, the color's values: dark's set is brighter and more saturated than light's, to
    read on the dark surfaces. Where the section stands and when it shows is the shell's (shell.css,
@@ -595,6 +595,30 @@
   .dash svg.chart .grid { stroke: hsl(var(--border)); }
   .dash svg.chart .medlab { font-size: 10.5px; fill: hsl(var(--muted-foreground)); }
 
+  /* What follows the pointer over a chart (pointer-paint.ts), which takes no pointer itself: the
+     crosshair's lines, solid under the pointer and dashed at the same place elsewhere, their words cut
+     out of what they lie over; the dot under the pointer, larger and brighter over its own, in a
+     ring. */
+  .dash svg.chart .cross-layer { pointer-events: none; }
+  .dash svg.chart .cross { stroke: hsl(var(--foreground)); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.55; }
+  .dash svg.chart .cross.on { stroke-dasharray: none; opacity: 0.8; }
+  .dash svg.chart .crosslab { font-size: 11px; paint-order: stroke; stroke: hsl(var(--card)); stroke-width: 3px; }
+  .dash svg.chart .hotdot { stroke: hsl(var(--card)); stroke-width: 1.2; filter: brightness(1.18) saturate(1.25); }
+  .dash svg.chart .hovring { fill: none; stroke: hsl(var(--foreground)); stroke-width: 1.5; }
+
+  /* The pointer's panel (the mockup's `.dash-tip`), held in the window by the pointer: the popover's
+     surface, a size down; a line's name at its left, its figure at its right. Its width is its own
+     wherever it last stood. */
+  .dash .dash-tip { position: fixed; top: 0; left: 0; z-index: 40; width: max-content; max-width: min(380px, calc(100vw / var(--zoom) - 16px)); padding: 7px 11px; border: 1px solid hsl(var(--border)); border-radius: 6px; background: hsl(var(--background)); box-shadow: var(--shadow-md); font-size: var(--text-xs); overflow-wrap: anywhere; pointer-events: none; }
+  .dash .dash-tip .t { margin-bottom: 2px; font-weight: 600; }
+  .dash .dash-tip .t.inner { margin-top: 6px; }
+  .dash .dash-tip .r { display: flex; justify-content: space-between; gap: 14px; }
+  .dash .dash-tip .r.on { font-weight: 600; }
+  .dash .dash-tip .r.sub, .dash .dash-tip .note { color: hsl(var(--muted-foreground)); }
+  .dash .dash-tip .r.sub .k { padding-left: 8px; }
+  .dash .dash-tip .v { flex: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .dash .dash-tip .sw { margin-right: 5px; }
+
   /* The rows. */
   .dash svg.rowschart .row .bg { fill: transparent; }
   .dash svg.rowschart .row:hover .bg { fill: hsl(var(--accent)); }
@@ -613,6 +637,7 @@
      its words over the plot. */
   .dash .charttitle { margin: 0 0 4px; color: hsl(var(--muted-foreground)); }
   .dash svg.serieschart { user-select: none; }
+  .dash svg.serieschart .surface { fill: transparent; cursor: crosshair; }
   .dash svg.serieschart .ytick, .dash svg.serieschart .xlab { font-size: 10.5px; fill: hsl(var(--muted-foreground)); }
   .dash svg.serieschart .xcap { font-size: 11px; fill: hsl(var(--muted-foreground)); font-style: italic; }
   .dash svg.serieschart .grid.soft { stroke: hsl(var(--border) / 0.55); }

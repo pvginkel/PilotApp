@@ -154,7 +154,8 @@ test.describe('A view', () => {
 
     const label = dashboard.labels.last();
     await expect(label).toHaveText(/^Explore · Find.*…$/);
-    await expect(dashboard.rows.last().getByTestId('dashboard.row.whole')).toHaveText('Explore · Find where the jars are counted');
+    await label.hover();
+    await expect(dashboard.tipHeads).toHaveText(/^Conversation · Explore · Find where the jars are counted — /);
     // Within the label's column: short of the row's n, which stands at the column's end.
     const right = await label.evaluate((text) => (text as SVGTextElement).getBBox().x + (text as SVGTextElement).getBBox().width);
     const nLeft = await dashboard.rows
@@ -163,7 +164,6 @@ test.describe('A view', () => {
       .evaluate((text) => (text as SVGTextElement).getBBox().x);
     expect(right).toBeLessThanOrEqual(nLeft - 8);
     await expect(dashboard.labels.nth(1)).toHaveText('Sort the spices');
-    await expect(dashboard.rows.nth(1).getByTestId('dashboard.row.whole')).toHaveCount(0);
   });
 
   test('opened at a state whose chip value holds an escaped & and %, reads the value whole, as the address writes it', async ({ people, projects, collection, shell, dashboard }) => {

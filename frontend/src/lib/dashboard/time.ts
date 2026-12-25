@@ -147,6 +147,9 @@ export function exactWords(window: readonly Span[] | null, zone: string, custom:
 /** A quota week's span exactly, the week's title in the list: "Thu 12 Nov 2026 11:00 – Thu 19 Nov 2026 11:00". */
 export const spanWords = (startsAt: string, endsAt: string, zone: string) => `${exact(wall(new Date(startsAt), zone))} – ${exact(wall(new Date(endsAt), zone))}`;
 
+/** An hour of the day, by its number: "09:00". */
+export const hourWords = (hour: number | string) => `${pad(Number(hour))}:00`;
+
 /** An instant's day in `zone`, the year where it is not `now`'s there: "12 Nov", "12 Nov 2025". */
 export function dayWords(at: string, zone: string, now: Date = new Date()): string {
   const shown = wall(new Date(at), zone);

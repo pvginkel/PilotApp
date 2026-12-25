@@ -16,129 +16,9 @@
 import { expect, test } from '@playwright/test';
 import type { Words } from '@/lib/dashboard/describe';
 import { legendOf } from '@/lib/dashboard/legend';
-import { drawsOf } from '@/lib/dashboard/series-draws';
 import { layOutSeries, type Fill, type Series } from '@/lib/dashboard/series-layout';
 import { dotsCut, panelWords } from '@/lib/dashboard/series-words';
-import type { ViewState } from '@/lib/dashboard/state';
-
-type Point = Series['points'][number];
-type Panel = Series['measures'][number];
-type Color = NonNullable<Series['color']>;
-type Draw = ViewState['draw'];
-type Dot = NonNullable<Panel['dots']>[number];
-
-function panel(key: string, more: Partial<Panel> = {}): Panel {
-  return {
-    key,
-    label: key,
-    format: 'usd',
-    aggregate: 'sum',
-    grain: null,
-    median: null,
-    over: null,
-    refused: null,
-    stand_in: null,
-    stacks: false,
-    kind: 'column',
-    outliers: [],
-    band: null,
-    before: 0,
-    dots: null,
-    total_dots: null,
-    ...more,
-  };
-}
-
-const ratio = (key: string, more: Partial<Panel> = {}) => panel(key, { kind: 'point', aggregate: null, format: 'share', ...more });
-
-function point(key: Point['key'], values: (number | null)[], more: Partial<Point> = {}): Point {
-  return {
-    key,
-    label: null,
-    at: null,
-    values,
-    n: values.map(() => 1),
-    split: null,
-    marks: null,
-    marked: false,
-    focus: false,
-    next: null,
-    conversation: null,
-    color: null,
-    axis: null,
-    starts_at: null,
-    ends_at: null,
-    ...more,
-  };
-}
-
-/** A quota week's point, the week that starts on Thursday `day` of November 2026 at 11:00 in Amsterdam. */
-const week = (day: number, values: (number | null)[], more: Partial<Point> = {}) => {
-  const start = Date.UTC(2026, 10, day, 10);
-  return point(new Date(start).toISOString(), values, { starts_at: new Date(start).toISOString(), ends_at: new Date(start + 7 * 86_400_000).toISOString(), ...more });
-};
-
-/** The point of a day of November 2026 in Amsterdam. */
-const day = (of: number, values: (number | null)[], more: Partial<Point> = {}) =>
-  point(`2026-11-${String(of).padStart(2, '0')}`, values, {
-    starts_at: new Date(Date.UTC(2026, 10, of - 1, 23)).toISOString(),
-    ends_at: new Date(Date.UTC(2026, 10, of, 23)).toISOString(),
-    ...more,
-  });
-
-/** A point in order, at `at`. */
-const ordered = (at: string, values: (number | null)[], more: Partial<Point> = {}) => point(at, values, { axis: at, ...more });
-
-const GRAINS = { qweek: 'Quota week', day: 'Day', weekday: 'Weekday', hod: 'Hour of day' };
-
-function series(by: keyof typeof GRAINS | 'session_start', measures: Panel[], points: Point[], more: Partial<Series> = {}): Series {
-  const order = by === 'session_start';
-  return {
-    address: '#dash/t=all',
-    look: [],
-    notes: [],
-    zone: 'Europe/Amsterdam',
-    window: null,
-    presentation: order ? 'order' : 'time',
-    by: { key: by, label: order ? 'Pilot session, in the order created' : GRAINS[by], group: order ? 'order' : 'time' },
-    roll: { read: 10, before: 15 },
-    measures,
-    color: null,
-    colored_by: null,
-    all: { values: measures.map(() => 10), n: measures.map(() => 1), split: null, marks: null },
-    points,
-    total_points: points.length,
-    off_axis: null,
-    markers: [],
-    ...more,
-  };
-}
-
-/** Quota weeks 45 to 47 of the catalogue's, and one cut short that has no number; the 47th is running. */
-const WORDS = {
-  time: {
-    part: 'time',
-    quota_weeks: [
-      { starts_at: '2026-11-19T10:00:00Z', ends_at: '2026-11-26T10:00:00Z', year: 2026, week: 47, starts_on: null, running: true },
-      { starts_at: '2026-11-12T10:00:00Z', ends_at: '2026-11-19T10:00:00Z', year: 2026, week: 46, starts_on: null, running: false },
-      { starts_at: '2026-11-05T10:00:00Z', ends_at: '2026-11-12T10:00:00Z', year: 2026, week: 45, starts_on: null, running: false },
-      { starts_at: '2026-10-29T10:00:00Z', ends_at: '2026-11-05T10:00:00Z', year: null, week: null, starts_on: '2026-10-29', running: false },
-    ],
-  },
-} as unknown as Pick<Words, 'time'>;
-
-/** What `more` picks of a series is drawn, the rest as a state with no `dw=` has it. */
-const drawing = (answer: Series, more: Partial<Draw> = {}) => drawsOf(answer, { dots: null, cols: true, med: true, band: true, ...more });
-
-/** An item's dot in the point at `at`. */
-const item = (at: number, value: number, more: Partial<Dot> = {}): Dot => ({ point: at, key: `i${value}`, label: null, value, at: '2026-11-12T10:00:00Z', focus: false, next: null, ...more });
-
-/** The quartiles `[first, median, third]` as a band has them. */
-const quartiles = ([first, median, third]: readonly [number, number, number]) => ({ first, median, third });
-
-/** A chart whose points stand 100 px apart, three of them at the least, the plot 74 px from its left and 18 px short of its right; half a week into the running one, on a text of 5 px a letter; every part of it drawn but those `draw` leaves out. */
-const layOut = (answer: Series, { width = 92 + 100 * answer.points.length, locale = 'nl-NL', now = '2026-11-22T22:00:00Z', draw = {} as Partial<Draw>, relative = false } = {}) =>
-  layOutSeries(answer, { width, measure: (text) => text.length * 5, words: WORDS, now: new Date(now), locale, draws: drawing(answer, draw), relative });
+import { colored, day, drawing, item, layOut, ordered, panel, point, quartiles, ratio, series, week, type Panel, type Draw } from '../support/dashboard-series';
 
 /** The boxes of a path of columns, each as its left, its top, its width and its height. */
 const boxes = ({ d }: Fill) =>
@@ -154,12 +34,6 @@ const places = (d: string | null) =>
     .split('M')
     .slice(1)
     .map((stretch) => stretch.replace('Z', '').split('L').map((place) => place.split(',').map(Number)));
-
-const colored = (...others: number[]): Color => ({
-  key: 'source',
-  label: 'Source',
-  values: others.map((folded, index) => ({ key: folded > 0 ? null : `s${index}`, label: folded > 0 ? `${folded} others` : `Source ${index}`, total: index + 1, others: folded })),
-});
 
 test.describe('A panel of columns', () => {
   test('has one a point, in the middle of its place, as high as its figure on the panel’s scale, none for a point with no figure or 0', () => {

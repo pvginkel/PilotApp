@@ -29,7 +29,7 @@ import { weekWords, type Words } from './describe';
 import { figure, multiple } from './figures';
 import { valueFill } from './palette';
 import { kindOf, type Draws } from './series-draws';
-import { readBound, startedWords, WEEKDAYS, weekdayOf } from './time';
+import { hourWords, readBound, startedWords, WEEKDAYS, weekdayOf } from './time';
 
 export type Series = components['schemas']['SeriesResponseSchema.7edbcdf'];
 type Point = Series['points'][number];
@@ -78,7 +78,17 @@ export interface Fill {
   d: string;
 }
 
+/** A dot drawn: its middle, its hue, and which point it is of, or in a panel of items which item. */
+export interface Dot {
+  at: number;
+  x: number;
+  y: number;
+  fill: string;
+}
+
 export interface PanelMarks {
+  /** What it is drawn as: columns, a dot a point, or its items' dots. */
+  kind: Panel['kind'];
   top: number;
   height: number;
   /** Its heading's top, and the extent its heading is dragged between. */
@@ -93,6 +103,9 @@ export interface PanelMarks {
   /** The line that joins its points over time; none in order, or where it draws columns or items. */
   line: string | null;
   dots: Fill[];
+  /** Those dots each at its place, `radius` their size. */
+  places: Dot[];
+  radius: number;
   /** The peers' median: its height and its name. */
   median: { y: number; words: string } | null;
   /** The outliers' rings. */
@@ -107,6 +120,8 @@ export interface SeriesLayout {
   right: number;
   top: number;
   bottom: number;
+  /** From one point to the next. */
+  step: number;
   /** The marked points' stretches of the axis. */
   marked: { x: number; width: number }[];
   /** The running quota week's stretch, its words and its title; none where it is not on the axis. */
@@ -142,6 +157,11 @@ class Fills {
   constructor(hues: readonly string[]) {
     this.hues = hues;
     this.paths = hues.map(() => []);
+  }
+
+  /** Its hue, the plain one for none. */
+  of(value: number | null): string {
+    return value === null ? PLAIN : this.hues[value];
   }
 
   add(value: number | null, d: string): void {
@@ -233,6 +253,8 @@ function panelOf(series: Series, j: number, { top, height, step }: PanelRoom, { 
 
   const columns = new Fills(hues);
   const dots = new Fills(hues);
+  const radius = kind === 'items' ? ITEM_RADIUS : px(Math.max(2.2, Math.min(4, step / 3)));
+  const places: Dot[] = [];
   const outliers = new Set(panel.outliers);
   let line: string | null = null;
   if (kind === 'column') {
@@ -249,17 +271,19 @@ function panelOf(series: Series, j: number, { top, height, step }: PanelRoom, { 
       }
     });
   } else {
-    const radius = kind === 'items' ? ITEM_RADIUS : px(Math.max(2.2, Math.min(4, step / 3)));
     const valued = marks.flatMap(({ x, value }) => (value === null ? [] : [[x, y(value)] as const]));
     if (kind === 'point' && series.presentation === 'time' && valued.length > 1) line = `M${joined(valued)}`;
     marks.forEach(({ x, value, color, focus }, at) => {
       // The focus's dot is drawn whichever are.
-      if (value !== null && (draws.dots === 'all' || (draws.dots === 'out' && outliers.has(at)) || focus)) dots.add(color, circle(x, y(value), radius));
+      if (value === null || !(draws.dots === 'all' || (draws.dots === 'out' && outliers.has(at)) || focus)) return;
+      dots.add(color, circle(x, y(value), radius));
+      places.push({ at, x, y: y(value), fill: dots.of(color) });
     });
   }
   const rings = draws.dots === 'none' ? '' : marks.map(({ x, value }, at) => (value !== null && outliers.has(at) ? circle(x, y(value), RING_RADIUS) : '')).join('');
   const band = panel.band === null ? null : bandOf(marks, panel.band, y);
   return {
+    kind,
     top,
     height,
     headTop: top - HEAD_OVER,
@@ -270,12 +294,12 @@ function panelOf(series: Series, j: number, { top, height, step }: PanelRoom, { 
     columns: columns.drawn(),
     line,
     dots: dots.drawn(),
+    places,
+    radius,
     median: draws.med && median !== null ? { y: px(y(median)), words: by === null ? 'median' : '1×' } : null,
     rings: rings === '' ? null : rings,
   };
 }
-
-const pad = (value: number) => String(value).padStart(2, '0');
 
 /** A point's name on the axis, a day in its short numeric form. */
 function nameOf(series: Series, point: Point, { words, locale }: Options): string {
@@ -292,7 +316,7 @@ function nameOf(series: Series, point: Point, { words, locale }: Options): strin
       return `${WEEKDAYS[weekdayOf(day)]} ${axisDay(day, locale)}`;
     }
     case 'hod':
-      return `${pad(Number(point.key))}:00`;
+      return hourWords(String(point.key));
     default:
       return point.label ?? String(point.key);
   }
@@ -372,6 +396,7 @@ export function layOutSeries(series: Series, given: Options): SeriesLayout {
     right,
     top,
     bottom,
+    step,
     marked: points.flatMap((point, index) => (point.marked ? [{ x: px(LEFT + index * step), width: px(step) }] : [])),
     running: empty ? null : runningOf(series, step, options),
     panels: measures.map((_, j) => panelOf(series, j, { top: top + j * (height + HEAD) + HEAD, height, step }, options, hues)),

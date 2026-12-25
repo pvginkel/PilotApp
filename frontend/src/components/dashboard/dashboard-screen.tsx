@@ -6,19 +6,19 @@
  * on the walk's event whichever screen shows (`use-walk-reads.ts`).
  *
  * Top to bottom (the mockup's `frame.js`): the line of view tabs, while more than one is open
- * (`view-tabs.tsx`); then the tab at hand: on the new tab's panel (`views-panel.tsx`), or its
- * view, the global toolbar, with one view its tab at the toolbar's left and copy-plus at its end;
- * the banner, what failed; the main area, which scrolls, holding the view's scope (`scope.tsx`) and
- * its card: its head, the view's toolbar (`card-head.tsx`), then the view as rows, a row of which
- * drills into its value (`scope.ts`), as a table (`rows-table.tsx`), which scrolls inside the card,
+ * (`view-tabs.tsx`); then the tab at hand: on the new tab's panel (`views-panel.tsx`), or its view,
+ * the global toolbar, with one view its tab at the toolbar's left and copy-plus at its end; the
+ * banner, what failed; the main area, which scrolls, holding the view's scope (`scope.tsx`) and its
+ * card: its head, the view's toolbar (`card-head.tsx`), then the view as rows, a row of which drills
+ * into its value (`use-drills.ts`), as a table (`rows-table.tsx`), which scrolls inside the card,
  * the main area then standing still at the room it has, or in order or over time as a series
- * (`series-chart.tsx`); in each the measures are the columns, a series' panels, each changed in its
- * heading (`measure-heads.tsx`). Each move of the view keeps the sorts the tab
- * remembers by By (`sorts.ts`), the state the tab opened with read for the first of them. The tabs follow
- * the address (`use-view-tabs.ts`), read off the hash as the browser holds it; `#dash` names none
- * and shows the tab at hand as it was left, the panel at the first opening. The toolbar's left
- * holds the view's time after the one view's tab (`time-picker.tsx`), its right Reset and Save
- * view, and no Refresh (F160.7): the screen reads again by itself.
+ * (`series-chart.tsx`), whose points and items drill too; in each the measures are the columns, a
+ * series' panels, each changed in its heading (`measure-heads.tsx`). Each move of the view keeps the
+ * sorts the tab remembers by By (`sorts.ts`), the state the tab opened with read for the first of
+ * them. The tabs follow the address (`use-view-tabs.ts`), read off the hash as the browser holds it;
+ * `#dash` names none and shows the tab at hand as it was left, the panel at the first opening. The
+ * toolbar's left holds the view's time after the one view's tab (`time-picker.tsx`), its right Reset
+ * and Save view, and no Refresh (F160.7): the screen reads again by itself.
  *
  * Each tab's answers are kept for as long as the tab (F160.6), By's counts among them: a tab out of
  * sight holds its view's queries without reading them, so that the walk's event leaves them stale
@@ -33,6 +33,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSseContext } from '@/contexts/sse-context';
 import { ByCounts, useByCountTasks, useCountFollowed } from '@/hooks/use-by-counts';
 import { ReadFailures, shapeOf, useDashboardView, type Failure } from '@/hooks/use-dashboard-view';
+import { useDrills } from '@/hooks/use-drills';
 import { useMeasureHeads } from '@/hooks/use-measure-heads';
 import { ScreenInView } from '@/hooks/use-screens';
 import { keepScroll, scrollOf, useViewTabMoves, useViewTabs, useViewTabsAt, type ViewTab } from '@/hooks/use-view-tabs';
@@ -40,8 +41,8 @@ import { useValueLabels } from '@/hooks/use-value-labels';
 import { WriteFailures } from '@/hooks/use-view-writes';
 import { useWalkReads } from '@/hooks/use-walk-reads';
 import { byCountsQuery, scopeOf, type ByCountTasks, type Count } from '@/lib/dashboard/by-counts';
-import { addressQuery, answerQuery, catalogueQuery, knowLabel, quickFilterCountsQuery, stateOf } from '@/lib/dashboard/queries';
-import { drilled, valuesNamed } from '@/lib/dashboard/scope';
+import { addressQuery, answerQuery, catalogueQuery, quickFilterCountsQuery, stateOf } from '@/lib/dashboard/queries';
+import { valuesNamed } from '@/lib/dashboard/scope';
 import { settle } from '@/lib/dashboard/sorts';
 import { readState, withoutLook, writeState, type ViewState } from '@/lib/dashboard/state';
 import { cn } from '@/lib/utils';
@@ -146,18 +147,7 @@ function View({ tab, now, one, moves, wrote, reads }: ViewProps) {
     moves.set(tab.id, writeState(settled.state), replace, settled.sorts);
   };
   const heads = useMeasureHeads(state, answer, place);
-  // A row drills where the rows drawn say what it opens, those of the By, the time and the drill at hand, the label it was drawn with known.
-  const drill =
-    rows !== undefined && inTime && drawn.by === state.by && JSON.stringify(drawn.levels) === JSON.stringify(state.levels) && rows.rows.some((row) => row.next !== null)
-      ? (index: number) => {
-          const row = rows.rows[index];
-          const value = row.key === null ? null : String(row.key);
-          const next = drilled(state, value, row.next, dimensions);
-          if (next === null) return;
-          if (value !== null) knowLabel(queryClient, state.by, value, row.label);
-          place(next);
-        }
-      : undefined;
+  const drills = useDrills(state, answer, place);
   return (
     <>
       <div className="dash-bar" role="toolbar" aria-label="Dashboard" data-testid="dashboard.toolbar">
@@ -179,8 +169,8 @@ function View({ tab, now, one, moves, wrote, reads }: ViewProps) {
             ) : (
               <>
                 <Refused heads={heads} />
-                {series !== undefined && <SeriesChart series={series} heads={heads} draw={heads.state.draw} relative={view.relative} />}
-                {rows !== undefined && (table ? <RowsTable rows={rows} heads={heads} scrollRef={kept} /> : <RowsChart rows={rows} heads={heads} relative={view.relative} onDrill={drill} />)}
+                {series !== undefined && <SeriesChart series={series} heads={heads} draw={heads.state.draw} relative={view.relative} drill={drills.series} />}
+                {rows !== undefined && (table ? <RowsTable rows={rows} heads={heads} scrollRef={kept} /> : <RowsChart rows={rows} heads={heads} relative={view.relative} onDrill={drills.rows} />)}
               </>
             )}
           </div>

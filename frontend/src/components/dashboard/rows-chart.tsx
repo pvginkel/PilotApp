@@ -3,22 +3,30 @@
  * (`rows-layout.ts`) at the card's width, down to 320 px: the legend of the color's values, each
  * with the first stacked measure's amount and its share of All; the headings' row, the page's own
  * elements over the chart's columns, in sight while the rows scroll; the All row; a row per value
- * of the By, its label cut to its column and whole in its tooltip where it is cut, its time under
- * it where the By's values have one; each measure's bar, split by the color, and figure; the
- * peers' median per column. A measure's heading is its column's (`measure-heads.tsx`), its slot
+ * of the By, its label cut to its column, its time under it where the By's values have one; each
+ * measure's bar, split by the color, and figure; the peers' median per column. A measure's heading is its column's (`measure-heads.tsx`), its slot
  * the column's width. Past 40 rows, Show all draws up to 1,000 until what is shown changes.
  * A row is a button where the view drills into its value (`onDrill`, by its place in the answer).
+ * What follows the pointer (`rows-pointer.ts`, `use-chart-pointer.ts`), its panel, over a label its
+ * whole name, and the crosshair over the columns, is drawn by hand.
  */
 
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { useChartBox } from '@/hooks/use-chart-box';
+import { useChartPointer } from '@/hooks/use-chart-pointer';
 import type { Heads } from '@/hooks/use-measure-heads';
+import { useViewWords } from '@/hooks/use-view-words';
+import { timeWords } from '@/lib/dashboard/describe';
 import { whole } from '@/lib/dashboard/figures';
 import { legendOf } from '@/lib/dashboard/legend';
+import { stateOf } from '@/lib/dashboard/queries';
 import { layOut, SHOW_ALL, type Layout, type Rows } from '@/lib/dashboard/rows-layout';
+import { rowsCross, rowsTip, rowsUnder } from '@/lib/dashboard/rows-pointer';
+import { readState } from '@/lib/dashboard/state';
 import { cn } from '@/lib/utils';
 import { Legend } from './legend';
 import { MeasureHead } from './measure-heads';
+import { paintCross } from './pointer-paint';
 
 interface RowsChartProps {
   rows: Rows;
@@ -34,6 +42,22 @@ export function RowsChart({ rows, heads, relative, onDrill }: RowsChartProps) {
   const [allFor, setAllFor] = useState<string | null>(null);
   const all = allFor === rows.address;
   const layout = width > 0 && measure !== null ? layOut(rows, { width, relative, all, measure, names: heads.names }) : null;
+  const cross = useRef<SVGGElement>(null);
+  const time = timeWords(readState(stateOf(rows.address)).time, useViewWords());
+  const tip = useRef<HTMLDivElement>(null);
+  const pointer = useChartPointer(tip, (at) => {
+    if (cross.current === null || layout === null || measure === null) return [];
+    paintCross(cross.current, at === null ? [] : rowsCross(layout, at, measure));
+    const hit = at === null ? null : rowsUnder(layout, at);
+    return hit === null ? [] : rowsTip(rows, layout, hit, heads.names, time);
+  });
+  const drill =
+    onDrill === undefined
+      ? undefined
+      : (index: number) => {
+          pointer.leave();
+          onDrill(index);
+        };
   return (
     <>
       <Legend legend={legendOf(rows, heads.names)} />
@@ -46,7 +70,7 @@ export function RowsChart({ rows, heads, relative, onDrill }: RowsChartProps) {
                 Nothing in this scope
               </div>
             ) : (
-              <Plot layout={layout} onDrill={onDrill} />
+              <Plot layout={layout} onDrill={drill} surface={pointer.surface} cross={cross} />
             )}
             {layout.total > layout.shown && (
               <div className="showall" data-testid="dashboard.cut">
@@ -66,6 +90,7 @@ export function RowsChart({ rows, heads, relative, onDrill }: RowsChartProps) {
           </>
         )}
       </div>
+      <div ref={tip} className="dash-tip" hidden data-testid="dashboard.tip" />
     </>
   );
 }
@@ -95,7 +120,15 @@ function Headings({ layout, heads }: { layout: Layout; heads: Heads }) {
   );
 }
 
-function Plot({ layout, onDrill }: { layout: Layout; onDrill: RowsChartProps['onDrill'] }) {
+interface PlotProps {
+  layout: Layout;
+  onDrill: RowsChartProps['onDrill'];
+  surface: ReturnType<typeof useChartPointer>['surface'];
+  /** The crosshair's node, rendered empty. */
+  cross: RefObject<SVGGElement | null>;
+}
+
+function Plot({ layout, onDrill, surface, cross }: PlotProps) {
   const { all } = layout;
   const press = (index: number) => ({
     role: 'button',
@@ -108,7 +141,7 @@ function Plot({ layout, onDrill }: { layout: Layout; onDrill: RowsChartProps['on
     },
   });
   return (
-    <svg width={layout.width} height={layout.height} className="chart rowschart" data-testid="dashboard.rows">
+    <svg width={layout.width} height={layout.height} className="chart rowschart" {...surface} data-testid="dashboard.rows">
       {layout.rules.map((x) => (
         <line key={x} x1={x} x2={x} y1={0} y2={layout.height - 2} className="grid" />
       ))}
@@ -137,12 +170,9 @@ function Plot({ layout, onDrill }: { layout: Layout; onDrill: RowsChartProps['on
           data-testid="dashboard.row"
         >
           <rect x={0} y={row.y} width={layout.width} height={layout.rowHeight - 2} rx={4} className="bg" />
-          <g>
-            {row.label !== row.whole && <title data-testid="dashboard.row.whole">{row.whole}</title>}
-            <text x={6} y={row.first} className="lab" data-testid="dashboard.row.label">
-              {row.label}
-            </text>
-          </g>
+          <text x={6} y={row.first} className="lab" data-testid="dashboard.row.label">
+            {row.label}
+          </text>
           {row.at !== null && (
             <text x={6} y={row.second} className="muted at" data-testid="dashboard.row.at">
               {row.at}
@@ -175,6 +205,7 @@ function Plot({ layout, onDrill }: { layout: Layout; onDrill: RowsChartProps['on
           </g>
         </g>
       ))}
+      <g ref={cross} className="cross-layer" data-testid="dashboard.cross" />
     </svg>
   );
 }
