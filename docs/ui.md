@@ -515,7 +515,7 @@ In `src/components/shared/`:
   and the clock ("Mon 23 Nov 02:07"), or `stamp`, the
   date and the time ("22 Oct 2026, 14:05"). The formats are `formatTime(at, format)`'s
   (`src/lib/utils/time-format.ts`), for a string such as a `title`, and `clockFormat(at, today)`
-  picks `clock` for a time on the viewer's `today` and `dated` for an earlier day's;
+  picks `clock` for a time on the viewer's `today` and `dated` for another day's;
   `dividerFormat` picks `clock` or `weekdated` so, `rowFormat`, a chat row's, `clock` today,
   `weekday` within six days and `day` beyond, and `resetFormat`, a usage limit's reset's,
   `weekclock` from today to six days on, and `dated` beyond and for one that has passed. The record

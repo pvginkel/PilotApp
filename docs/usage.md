@@ -116,7 +116,7 @@ them, so both stages run these defaults ([`deployment.md`](deployment.md)).
 **The watcher** (`UsageWatcher`) decides the halts again at each reading recorded with figures, once
 its commit is done; at each overrule made, at the halt or ahead of it, and each taken back, once its
 request commits; and on every tick of the timer
-`usage-halts`, which finds a stale window's minute passed, the design's one clock. Each decision
+`usage-halts`, which finds a stale window's minute passed, the halts' one clock. Each decision
 first writes, in a transaction of its own, what the latest reading makes of the overrules open
 (below). It then acts on what it finds:
 
