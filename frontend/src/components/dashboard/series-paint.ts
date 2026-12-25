@@ -18,6 +18,9 @@ function node(name: string, attributes: Record<string, string | number>, ...chil
 
 const line = (x1: number, x2: number, y1: number, y2: number, className: string) => node('line', { x1, x2, y1, y2, class: className });
 
+/** A path of the class, where there is one to draw. */
+const path = (d: string | null, className: string) => (d === null ? [] : [node('path', { d, class: className })]);
+
 const paths = (fills: readonly Fill[], className: string) => fills.map(({ fill, d }) => node('path', { d, class: className, style: `fill:${fill}` }));
 
 /** The hatch the running quota week is drawn in. */
@@ -38,9 +41,18 @@ function panelNode(panel: PanelMarks, { left, right }: SeriesLayout): SVGElement
       line(left, right, y, y, index === 0 ? 'grid' : 'grid soft'),
       node('text', { x: left - 6, y: y + 4, class: 'ytick', 'text-anchor': 'end', 'data-testid': 'dashboard.series.scale' }, words),
     ]),
+    ...path(panel.band, 'band'),
+    ...path(panel.rolling, 'bandmed'),
     ...paths(panel.columns, 'column'),
-    ...(panel.line === null ? [] : [node('path', { d: panel.line, class: 'pline' })]),
+    ...path(panel.line, 'pline'),
     ...paths(panel.dots, 'dot'),
+    ...(panel.median === null
+      ? []
+      : [
+          line(left, right, panel.median.y, panel.median.y, 'medline'),
+          node('text', { x: right - 2, y: panel.median.y - 3, class: 'medlab', 'text-anchor': 'end', 'data-testid': 'dashboard.series.median' }, panel.median.words),
+        ]),
+    ...path(panel.rings, 'outring'),
   );
 }
 

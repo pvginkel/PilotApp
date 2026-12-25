@@ -27,8 +27,9 @@ export const dashboardAddress = (state: string, tab = 't1') => `#dash/${tab}/${s
  * value of the By, each its label, its time where it has one, and a figure per measure; the medians,
  * each with its hover's words, and the cut past 40 rows; the table, its headings, its All row and its rows, each its label, its
  * time and its cells; a series (F163.3, F164.1), its plot, a panel per measure with its scale's
- * figures, its columns, its line and its dots, the points named on its axis and the axis' own name, the
- * running quota week, what lies off the axis, and the line under it past the points answered.
+ * figures, its columns, its line, its dots, its band, its medians and its rings, and what it says
+ * beside its title (F164.2), the points named on its axis and the axis' own name, the running quota
+ * week, what lies off the axis, and the lines under it past the points and the dots answered.
  */
 export class DashboardPage {
   readonly screen: Locator;
@@ -165,6 +166,8 @@ export class DashboardPage {
   readonly runningWords: Locator;
   readonly offAxis: Locator;
   readonly seriesCut: Locator;
+  readonly seriesSaid: Locator;
+  readonly seriesDotsCut: Locator;
 
   constructor(private readonly page: Page) {
     this.screen = page.getByTestId('dashboard');
@@ -301,6 +304,8 @@ export class DashboardPage {
     this.runningWords = page.getByTestId('dashboard.series.running.words');
     this.offAxis = page.getByTestId('dashboard.series.off');
     this.seriesCut = page.getByTestId('dashboard.series.cut');
+    this.seriesSaid = page.getByTestId('dashboard.series.said');
+    this.seriesDotsCut = page.getByTestId('dashboard.series.dots-cut');
   }
 
   /** The row whose label is `label`. */
@@ -325,10 +330,23 @@ export class DashboardPage {
     return this.grains.filter({ hasText: new RegExp(`^${name}$`) });
   }
 
-  /** A series' panel `index`: its scale's figures, from 0 up, and its paths, one a hue: its columns, its dots, and its line over time. */
-  seriesPanel(index: number): { scale: Locator; columns: Locator; dots: Locator; line: Locator } {
+  /**
+   * A series' panel `index`: its scale's figures, from 0 up; its paths, one a hue, its columns and its dots; its line over time;
+   * its band and the rolling median through it; the peers' median, its line and its name; and the outliers' rings, one path.
+   */
+  seriesPanel(index: number): Record<'scale' | 'columns' | 'dots' | 'line' | 'band' | 'rolling' | 'median' | 'medianName' | 'rings', Locator> {
     const panel = this.seriesPanels.nth(index);
-    return { scale: panel.getByTestId('dashboard.series.scale'), columns: panel.locator('path.column'), dots: panel.locator('path.dot'), line: panel.locator('path.pline') };
+    return {
+      scale: panel.getByTestId('dashboard.series.scale'),
+      columns: panel.locator('path.column'),
+      dots: panel.locator('path.dot'),
+      line: panel.locator('path.pline'),
+      band: panel.locator('path.band'),
+      rolling: panel.locator('path.bandmed'),
+      median: panel.locator('line.medline'),
+      medianName: panel.getByTestId('dashboard.series.median'),
+      rings: panel.locator('path.outring'),
+    };
   }
 
   /** A choice of the heading's panel: an aggregate or a grain, by its key. */

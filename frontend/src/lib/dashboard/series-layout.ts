@@ -4,9 +4,15 @@
  * `series-paint.ts` puts on the page by hand.
  *
  * A panel per measure, under each other over one axis of the answer's points, the earliest first,
- * each on its own scale: a sum or a count a column a point, stacked by the color; any other measure
- * a dot a point in its largest color value's hue, joined by a line over time. The columns and the
- * dots are one path a hue, however many points there are. The axis reads each point's name in its
+ * each on its own scale: a sum or a count a column a point, stacked by the color; a measure over the
+ * items of a part a dot an item, side by side within its point; any other measure, and a sum with
+ * the columns off, a dot a point in its largest color value's hue, joined by a line over time. Of the
+ * dots, and of the rest of what a panel draws, `series-draws.ts` says which (F164.2): a ring round
+ * each outlier, the peers' median dashed, and the band, the rolling quartiles as an area with the
+ * rolling median through it, an items' panel's broken between two points, where no item stands.
+ * Under Relative a panel with a median reads in multiples of it, its scale's words and the median's,
+ * "1×"; no mark moves, each panel being on its own scale. The columns and the dots are one path a
+ * hue, the rings one, however many there are. The axis reads each point's name in its
  * short numeric form at as many points as have room: a quota week by its number and the day it
  * starts on, a day with its weekday, an hour, an item in order by its day; a name the same as the
  * last one read is left out. The running quota week is hatched where time falls on the axis, which it
@@ -20,8 +26,9 @@ import type { components } from '@/lib/api/generated/types';
 import type { Measure } from './clip';
 import { axisDay, wall } from './dates';
 import { weekWords, type Words } from './describe';
-import { figure } from './figures';
+import { figure, multiple } from './figures';
 import { valueFill } from './palette';
+import { kindOf, type Draws } from './series-draws';
 import { readBound, startedWords, WEEKDAYS, weekdayOf } from './time';
 
 export type Series = components['schemas']['SeriesResponseSchema.7edbcdf'];
@@ -46,6 +53,15 @@ const MOST = 280;
 const FOOT = 40;
 /** The scale's room over the largest figure. */
 const HEADROOM = 1.08;
+/** The part of a point's place its columns take, up to the widest, and the part its items stand in. */
+const COLUMN = 0.72;
+const WIDEST = 60;
+const ITEMS = 0.76;
+/** An item's dot, and an outlier's ring. */
+const ITEM_RADIUS = 2.4;
+const RING_RADIUS = 7;
+/** The least the band spans at a dot that stands alone in it. */
+const LONE_BAND = 4;
 /** The least from one name on the axis to the next, and the gap between two. */
 const NAME_STEP = 78;
 const NAME_GAP = 10;
@@ -70,10 +86,17 @@ export interface PanelMarks {
   slot: { top: number; height: number };
   /** The scale's lines, from 0 up, each with its figure. */
   scale: { y: number; words: string }[];
+  /** The band, an area, and the rolling median through it; none where it draws none. */
+  band: string | null;
+  rolling: string | null;
   columns: Fill[];
-  /** The line that joins its points over time; none in order, or where it draws columns. */
+  /** The line that joins its points over time; none in order, or where it draws columns or items. */
   line: string | null;
   dots: Fill[];
+  /** The peers' median: its height and its name. */
+  median: { y: number; words: string } | null;
+  /** The outliers' rings. */
+  rings: string | null;
 }
 
 export interface SeriesLayout {
@@ -100,6 +123,9 @@ interface Options {
   measure: Measure;
   words: Pick<Words, 'time'>;
   now: Date;
+  /** What is drawn of the series, and whether its figures read in multiples of their medians. */
+  draws: Draws;
+  relative: boolean;
   /** The locale the axis' days are written in; the browser's where none is given. */
   locale?: string;
 }
@@ -128,32 +154,93 @@ class Fills {
 }
 
 /** The figures a panel's scale reads: 0, half of its largest and its largest, whole ones where it counts. */
-function scaleOf(panel: Panel, most: number): number[] {
-  const whole = panel.format === 'count' && (panel.aggregate === 'count' || panel.aggregate === 'sum');
+function scaleOf(panel: Panel, most: number, relative: boolean): number[] {
+  const whole = !relative && panel.format === 'count' && (panel.aggregate === 'count' || panel.aggregate === 'sum');
   if (!whole) return [0, most / 2, most];
   return most < 2 ? [0, most] : [0, Math.round(most / 2), most];
 }
 
-/** The panel of the answer's measure `j`, `height` high under `top`, its points `step` apart. */
-function panelOf(series: Series, j: number, top: number, height: number, step: number, hues: readonly string[]): PanelMarks {
-  const { points } = series;
+/** What a panel draws at one place: a point's figure, or an item's within its point. */
+interface Mark {
+  x: number;
+  /** The width it has to itself. */
+  room: number;
+  value: number | null;
+  /** Its hue, by its place in the color; an item takes none. */
+  color: number | null;
+  focus: boolean;
+  /** The band joins the marks of one run: a point's items, or all the points. */
+  run: number;
+}
+
+/** The marks of the answer's measure `j`, in the order of its band: the points, `step` apart, or its items, those of a point side by side in its place. */
+function marksOf({ points, measures }: Series, j: number, kind: Panel['kind'], step: number): Mark[] {
+  if (kind !== 'items') return points.map((point, index) => ({ x: LEFT + (index + 0.5) * step, room: ITEMS * step, value: point.values[j], color: point.color, focus: point.focus, run: 0 }));
+  const items = measures[j].dots ?? [];
+  const held = new Map<number, number>();
+  for (const { point } of items) held.set(point, (held.get(point) ?? 0) + 1);
+  const placed = new Map<number, number>();
+  return items.map(({ point, value, focus }) => {
+    const before = placed.get(point) ?? 0;
+    placed.set(point, before + 1);
+    const room = (ITEMS * step) / held.get(point)!;
+    return { x: LEFT + (point + (1 - ITEMS) / 2) * step + (before + 0.5) * room, room, value, color: null, focus, run: point };
+  });
+}
+
+const circle = (x: number, y: number, radius: number) => `M${px(x - radius)},${px(y)}a${radius},${radius} 0 1,0 ${2 * radius},0a${radius},${radius} 0 1,0 ${-2 * radius},0`;
+
+const joined = (places: readonly (readonly [number, number])[]) => places.map(([x, y]) => `${px(x)},${px(y)}`).join('L');
+
+/** The band at `marks`, an area over each of its stretches and the rolling median through it; a mark alone in its stretch has it across its room. */
+function bandOf(marks: readonly Mark[], band: NonNullable<Panel['band']>, y: (value: number) => number): { area: string; median: string } | null {
+  const stretches: { x: number; first: number; median: number; third: number }[][] = [];
+  marks.forEach((mark, at) => {
+    const quartiles = band[at];
+    if (quartiles === null) return;
+    const follows = at > 0 && band[at - 1] !== null && marks[at - 1].run === mark.run;
+    if (!follows) stretches.push([]);
+    const [first, median, third] = [quartiles.first, quartiles.median, quartiles.third].map(y);
+    const ends = marks[at + 1]?.run !== mark.run || band[at + 1] === null;
+    const half = Math.max(mark.room, LONE_BAND) / 2;
+    for (const x of follows || !ends ? [mark.x] : [mark.x - half, mark.x + half]) stretches.at(-1)!.push({ x, first, median, third });
+  });
+  if (stretches.length === 0) return null;
+  return {
+    area: stretches.map((stretch) => `M${joined([...stretch.map(({ x, third }) => [x, third] as const), ...stretch.map(({ x, first }) => [x, first] as const).reverse()])}Z`).join(''),
+    median: stretches.map((stretch) => `M${joined(stretch.map(({ x, median }) => [x, median] as const))}`).join(''),
+  };
+}
+
+interface PanelRoom {
+  top: number;
+  height: number;
+  /** From one point to the next. */
+  step: number;
+}
+
+/** The panel of the answer's measure `j` in its room. */
+function panelOf(series: Series, j: number, { top, height, step }: PanelRoom, { draws, relative }: Options, hues: readonly string[]): PanelMarks {
   const panel = series.measures[j];
-  const values = points.map((point) => point.values[j]);
-  // Nothing above zero: a scale of one unit.
-  const most = Math.max(0, ...values.map((value) => value ?? 0)) || 1;
+  const kind = kindOf(panel, draws);
+  const marks = marksOf(series, j, kind, step);
+  const { median } = panel;
+  // The scale holds all a panel can draw, so that a part turned on or off leaves the rest in place. Nothing above zero: a scale of one unit.
+  const most = Math.max(0, median ?? 0, ...marks.map(({ value }) => value ?? 0), ...(panel.band ?? []).map((quartiles) => quartiles?.third ?? 0)) || 1;
   const high = (value: number) => (value / (most * HEADROOM)) * height;
   const y = (value: number) => top + height - high(value);
-  const middle = (index: number) => LEFT + (index + 0.5) * step;
+  const by = relative && median !== null && median !== 0 ? median : null;
+
   const columns = new Fills(hues);
   const dots = new Fills(hues);
+  const outliers = new Set(panel.outliers);
   let line: string | null = null;
-  if (panel.kind === 'column') {
-    const width = px(Math.max(1, Math.min(step * 0.72, 60)));
-    points.forEach((point, index) => {
-      const value = values[index];
+  if (kind === 'column') {
+    const width = px(Math.max(1, Math.min(step * COLUMN, WIDEST)));
+    marks.forEach(({ x: middle, value }, index) => {
       if (value === null || value <= 0) return;
-      const split = (point.split?.[j] ?? []).flatMap((amount, at): [number | null, number][] => (amount > 0 ? [[at, amount]] : []));
-      const x = px(middle(index) - width / 2);
+      const split = (series.points[index].split?.[j] ?? []).flatMap((amount, at): [number | null, number][] => (amount > 0 ? [[at, amount]] : []));
+      const x = px(middle - width / 2);
       let foot = top + height;
       for (const [at, amount] of split.length > 0 ? split : [[null, value] as const]) {
         const tall = Math.max(high(amount), 0.5);
@@ -162,20 +249,29 @@ function panelOf(series: Series, j: number, top: number, height: number, step: n
       }
     });
   } else {
-    const radius = px(Math.max(2.2, Math.min(4, step / 3)));
-    const drawn = points.flatMap((point, index) => (values[index] === null ? [] : [{ x: px(middle(index)), y: px(y(values[index])), color: point.color }]));
-    if (series.presentation === 'time' && drawn.length > 1) line = `M${drawn.map((dot) => `${dot.x},${dot.y}`).join('L')}`;
-    for (const dot of drawn) dots.add(dot.color, `M${px(dot.x - radius)},${dot.y}a${radius},${radius} 0 1,0 ${2 * radius},0a${radius},${radius} 0 1,0 ${-2 * radius},0`);
+    const radius = kind === 'items' ? ITEM_RADIUS : px(Math.max(2.2, Math.min(4, step / 3)));
+    const valued = marks.flatMap(({ x, value }) => (value === null ? [] : [[x, y(value)] as const]));
+    if (kind === 'point' && series.presentation === 'time' && valued.length > 1) line = `M${joined(valued)}`;
+    marks.forEach(({ x, value, color, focus }, at) => {
+      // The focus's dot is drawn whichever are.
+      if (value !== null && (draws.dots === 'all' || (draws.dots === 'out' && outliers.has(at)) || focus)) dots.add(color, circle(x, y(value), radius));
+    });
   }
+  const rings = draws.dots === 'none' ? '' : marks.map(({ x, value }, at) => (value !== null && outliers.has(at) ? circle(x, y(value), RING_RADIUS) : '')).join('');
+  const band = panel.band === null ? null : bandOf(marks, panel.band, y);
   return {
     top,
     height,
     headTop: top - HEAD_OVER,
     slot: { top: top - SLOT_OVER, height: height + SLOT_OVER },
-    scale: scaleOf(panel, most).map((value) => ({ y: px(y(value)), words: value === 0 ? '0' : figure(panel.format, value) })),
+    scale: scaleOf(panel, most, by !== null).map((value) => ({ y: px(y(value)), words: value === 0 ? '0' : by === null ? figure(panel.format, value) : multiple(value / by) })),
+    band: draws.band && band !== null ? band.area : null,
+    rolling: draws.med && band !== null ? band.median : null,
     columns: columns.drawn(),
     line,
     dots: dots.drawn(),
+    median: draws.med && median !== null ? { y: px(y(median)), words: by === null ? 'median' : '1×' } : null,
+    rings: rings === '' ? null : rings,
   };
 }
 
@@ -278,7 +374,7 @@ export function layOutSeries(series: Series, given: Options): SeriesLayout {
     bottom,
     marked: points.flatMap((point, index) => (point.marked ? [{ x: px(LEFT + index * step), width: px(step) }] : [])),
     running: empty ? null : runningOf(series, step, options),
-    panels: measures.map((_, j) => panelOf(series, j, top + j * (height + HEAD) + HEAD, height, step, hues)),
+    panels: measures.map((_, j) => panelOf(series, j, { top: top + j * (height + HEAD) + HEAD, height, step }, options, hues)),
     names: namesOf(series, step, options),
     caption: `${by.label}${series.presentation === 'order' ? ' →' : ''}`,
   };

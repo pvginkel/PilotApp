@@ -3,7 +3,9 @@
  * By has an order and Over time with its grain beside it, each pick a new entry; the view is then a
  * series, a panel per measure over one axis, a sum's columns stacked by the color and any other
  * measure's dots joined by a line over time, the running quota week hatched, what lies off the axis
- * said, and past the points answered a line saying how many there are. Its plot is painted by hand
+ * said, and past the points answered a line saying how many there are. It draws what its state names of
+ * the items' dots, the outliers' rings, the band and the medians (F164.2), each panel saying what it
+ * draws beside its title, Relative reading it in multiples of its median. Its plot is painted by hand
  * into a node the page renders empty, at the card's width, down to 320 px. A panel's title is its
  * measure's heading, which sorts nothing and is dragged down the chart. The series is a query of its
  * own, asked with no rows, keyed without the look, read again on the walk's event and held by a tab
@@ -13,6 +15,7 @@
 
 import type { Locator, Page } from '@playwright/test';
 import type { components } from '@/lib/api/generated/types';
+import { figure, multiple } from '@/lib/dashboard/figures';
 import { test, expect } from '../support/fixtures';
 import { TALLY, type Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
@@ -315,6 +318,149 @@ test.describe('A panel’s title', () => {
     expect(Math.abs(last.y - mark.y - 9)).toBeLessThan(4);
     await page.mouse.up();
     await expect(dashboard.measureHeadings).toHaveText(['Calls', 'Cost', 'Tokens']);
+  });
+});
+
+test.describe('What a series draws', () => {
+  const usd = (value: number | null) => figure('usd', value);
+  /** What a panel says of its measure, in dollars, beside its title: All and its median. */
+  const figures = (answer: Series, j: number) => `All ${usd(answer.all.values[j])} · median ${usd(answer.measures[j].median)} over ${answer.measures[j].over}`;
+
+  test('is the band from the first item it is full at, the median, and the outliers ringed, past 200 dots in view theirs alone, each said beside the title; what is picked in their place asks nothing', {
+    tag: '@core',
+  }, async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
+    const { project, chip } = await load(people, projects, collection, 'weeks');
+    // Its 204 turns.
+    const state = `t=all&by=pturn&p=order&m=cost.sum&m=cost.median&${chip}&col=none`;
+    await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
+
+    await expect(dashboard.seriesPanels).toHaveCount(2);
+    const answer = await answered(page, backendUrl, state);
+    const [cost, calls] = [dashboard.seriesPanel(0), dashboard.seriesPanel(1)];
+    const outliers = answer.measures.map((measure) => [measure.outliers.length]);
+    expect(outliers.flat().every((count) => count > 0)).toBe(true);
+    expect([await drawn(cost.columns), await drawn(cost.rings)]).toEqual([[204], outliers[0]]);
+    expect([await drawn(calls.dots), await drawn(calls.rings)]).toEqual([outliers[1], outliers[1]]);
+    for (const panel of [cost, calls]) await expect(panel.medianName).toHaveText('median');
+    const band = 'band: rolling median and IQR of the previous 10 Pilot turns, from the 16th on';
+    await expect(dashboard.seriesSaid).toHaveText([`${figures(answer, 0)} · ${band}`, `${figures(answer, 1)} · 204 Pilot turns, the outliers alone as dots · ${band}`]);
+    // Both begin at the sixteenth of the points.
+    const plot = await box(dashboard.series);
+    for (const part of [cost.band, cost.rolling]) expect(await part.evaluate((path: SVGPathElement) => path.getBBox().x)).toBeCloseTo(74 + (15.5 * (plot.width - 92)) / 204, 1);
+
+    const series = dashboard.seriesReads();
+    await dashboard.go(dashboardAddress(`${state}&dw=dots:all`));
+
+    await expect.poll(() => drawn(calls.dots)).toEqual([204]);
+    expect(await drawn(calls.rings)).toEqual(outliers[1]);
+    await expect(dashboard.seriesSaid.nth(1)).toHaveText(`${figures(answer, 1)} · ${band}`);
+
+    await dashboard.go(dashboardAddress(`${state}&dw=dots:none,med:off,band:off`));
+
+    await expect(calls.dots).toHaveCount(0);
+    for (const panel of [cost, calls]) for (const part of [panel.rings, panel.band, panel.rolling, panel.median, panel.medianName]) await expect(part).toHaveCount(0);
+    await expect(dashboard.seriesSaid.first()).toHaveText(figures(answer, 0));
+    expect(series()).toEqual([]);
+  });
+
+  test('is a dot an item within its day, and past the dots answered a line saying how many there are, the band reading those left out', async ({
+    page,
+    backendUrl,
+    people,
+    projects,
+    collection,
+    shell,
+    dashboard,
+    dashboardBounds,
+  }) => {
+    const { project, chip } = await load(people, projects, collection, 'weeks');
+    const over = (measures: string) => `t=all&by=project&p=time,day&${measures}&${chip}&col=none&dw=dots:all`;
+    const state = over('m=cost.median.pturn&m=calls.count');
+    await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
+
+    await expect(dashboard.seriesPanels).toHaveCount(2);
+    const [turns, calls] = [dashboard.seriesPanel(0), dashboard.seriesPanel(1)];
+    const whole = await answered(page, backendUrl, state);
+    expect(await drawn(turns.dots)).toEqual([204]);
+    await expect(turns.line).toHaveCount(0);
+    // Ten turns a day: the band begins in the second of its twenty days, and breaks between two.
+    expect(await drawn(turns.rolling)).toEqual([19]);
+    // Over time the points themselves have none.
+    await expect(calls.band).toHaveCount(0);
+    await expect(dashboard.seriesSaid.first()).toHaveText(
+      `${figures(whole, 0)} · 204 Pilot turns as dots · band: rolling median and IQR of the previous 10 Pilot turns, from the 16th on`,
+    );
+    await expect(dashboard.seriesDotsCut).toHaveCount(0);
+
+    // Another state, read with the server's limit at 25 dots.
+    await dashboardBounds.set({ dots: 25 });
+    const cut = over('m=cost.median.pturn');
+    await dashboard.go(dashboardAddress(cut));
+
+    await expect(dashboard.seriesDotsCut).toHaveText(['The latest 25 of 204 dots of Cost per Pilot turn (median)']);
+    expect(await drawn(turns.dots)).toEqual([25]);
+    const latest = await answered(page, backendUrl, cut);
+    await expect(dashboard.seriesSaid).toHaveText([
+      `${figures(latest, 0)} · 25 Pilot turns as dots · band: rolling median and IQR of the previous 10 Pilot turns, warmed up on 15 before the first drawn, from the first on`,
+    ]);
+  });
+
+  test('is with the columns off a sum’s point a bucket in its color, joined over time; Relative reads each panel in multiples of its median, its line 1×; neither asks anything', async ({
+    page,
+    backendUrl,
+    people,
+    projects,
+    collection,
+    shell,
+    dashboard,
+  }) => {
+    const { project, chip } = await load(people, projects, collection, 'weeks');
+    const state = `t=all&by=project&p=time,day&m=cost.sum&m=calls.count&${chip}&col=source`;
+    await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
+    const cost = dashboard.seriesPanel(0);
+    await expect(cost.columns).not.toHaveCount(0);
+    await expect(cost.line).toHaveCount(0);
+    const answer = await answered(page, backendUrl, state);
+    const series = dashboard.seriesReads();
+
+    await dashboard.go(dashboardAddress(`${state}&dw=cols:off`));
+
+    await expect(cost.line).toHaveCount(1);
+    await expect(cost.columns).toHaveCount(0);
+    const sources = answer.color!.values.map((_, source) => answer.points.filter((point) => point.color === source).length).filter((count) => count > 0);
+    expect(await drawn(cost.dots)).toEqual(sources);
+    expect(sources.reduce((sum, count) => sum + count, 0)).toBe(answer.points.length);
+
+    const largest = Math.max(...answer.points.map((point) => point.values[0]!));
+    const median = answer.measures[0].median!;
+    await expect(cost.scale).toHaveText(['0', usd(largest / 2), usd(largest)]);
+    const line = await cost.line.getAttribute('d');
+
+    await dashboard.relative.click();
+
+    await expect(cost.medianName).toHaveText('1×');
+    await expect(cost.scale).toHaveText(['0', multiple(largest / 2 / median), multiple(largest / median)]);
+    expect(await cost.line.getAttribute('d')).toBe(line);
+    // What it says of itself is in the measure's own figures.
+    await expect(dashboard.seriesSaid.first()).toHaveText(figures(answer, 0));
+    expect(series()).toEqual([]);
+  });
+
+  test('is said beside its title in the room the title leaves, whole in its tooltip', async ({ people, projects, collection, shell, dashboard }) => {
+    const { project, chip } = await load(people, projects, collection, 'tally');
+    await shell.open(`${projectAddress(project)}${dashboardAddress(`t=all&by=pturn&p=order&m=cost.sum&${chip}&col=none`)}`);
+    const said = dashboard.seriesSaid;
+    await expect(said).toHaveText(/ · band withheld: 5 Pilot turns, drawn from the 16th on$/);
+    await dashboard.main.evaluate((main) => (main.style.width = '400px'));
+    await expect.poll(async () => (await box(dashboard.series)).width).toBeLessThan(400);
+
+    const [plot, title, words] = [await box(dashboard.series), await box(dashboard.measure('Cost').head), await box(said)];
+    expect(words.x).toBeGreaterThanOrEqual(title.x + title.width);
+    expect(words.x + words.width).toBeLessThanOrEqual(plot.x + plot.width - 18 + 0.5);
+    expect(await said.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+    // The title keeps its room, its name uncut.
+    expect(await dashboard.measureHeadings.evaluate((name) => name.scrollWidth <= name.clientWidth)).toBe(true);
+    expect(await said.getAttribute('title')).toBe(await said.textContent());
   });
 });
 

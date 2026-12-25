@@ -179,7 +179,7 @@ function View({ tab, now, one, moves, wrote, reads }: ViewProps) {
             ) : (
               <>
                 <Refused heads={heads} />
-                {series !== undefined && <SeriesChart series={series} heads={heads} />}
+                {series !== undefined && <SeriesChart series={series} heads={heads} draw={heads.state.draw} relative={view.relative} />}
                 {rows !== undefined && (table ? <RowsTable rows={rows} heads={heads} scrollRef={kept} /> : <RowsChart rows={rows} heads={heads} relative={view.relative} onDrill={drill} />)}
               </>
             )}

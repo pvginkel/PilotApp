@@ -519,12 +519,14 @@
   .dash .dash-table .dash-mhead .ctl { visibility: hidden; }
   .dash .dash-table .dash-mhead:is(:hover, :focus-within, .open) .ctl { visibility: visible; }
 
-  /* A series panel's title, over the plot: the measure's heading, whose controls keep their room; the
-     rest of its line lets the pointer through. A panel's extent, for a drag, has no look. */
+  /* A series panel's title, over the plot: the measure's heading, whose controls keep their room, and
+     after it what the panel says of itself, cut to the room left; the rest of its line lets the
+     pointer through. A panel's extent, for a drag, has no look. */
   .dash .series { position: relative; }
   .dash .dash-slot { position: absolute; pointer-events: none; }
   .dash .dash-phead { position: absolute; display: flex; align-items: baseline; gap: 10px; height: 20px; font-size: 12.5px; font-weight: 600; line-height: 20px; white-space: nowrap; pointer-events: none; }
-  .dash .dash-phead .dash-mhead { flex: 0 1 auto; align-self: center; pointer-events: auto; }
+  .dash .dash-phead .dash-mhead { flex: none; align-self: center; max-width: 60%; pointer-events: auto; }
+  .dash .dash-phead .said { flex: 0 1 auto; min-width: 0; overflow: hidden; color: hsl(var(--muted-foreground)); font-size: 11.5px; font-weight: 400; text-overflow: ellipsis; pointer-events: auto; }
   .dash .dash-phead .dash-mhead .name { cursor: default; }
   .dash .dash-phead .dash-mhead .name .t { text-overflow: ellipsis; }
   .dash .dash-phead .dash-mhead .ctl { visibility: hidden; }
@@ -606,16 +608,21 @@
   .dash svg.rowschart .medtick { stroke: hsl(var(--foreground)); stroke-width: 1.2; stroke-dasharray: 2 3; opacity: 0.55; pointer-events: none; }
 
   /* A series: what lies off its axis, over the plot; its scales, its axis and the axis' names; the
-     line that joins a panel's points and their dots; a marked point's tint; the running quota week
-     hatched, its words over the plot. */
+     band with its rolling median, the line that joins a panel's points and their dots, the peers'
+     median dashed and the outliers ringed; a marked point's tint; the running quota week hatched,
+     its words over the plot. */
   .dash .charttitle { margin: 0 0 4px; color: hsl(var(--muted-foreground)); }
   .dash svg.serieschart { user-select: none; }
   .dash svg.serieschart .ytick, .dash svg.serieschart .xlab { font-size: 10.5px; fill: hsl(var(--muted-foreground)); }
   .dash svg.serieschart .xcap { font-size: 11px; fill: hsl(var(--muted-foreground)); font-style: italic; }
   .dash svg.serieschart .grid.soft { stroke: hsl(var(--border) / 0.55); }
   .dash svg.serieschart .axis { stroke: hsl(var(--muted-foreground)); }
+  .dash svg.serieschart .band { fill: hsl(var(--primary)); opacity: 0.16; }
+  .dash svg.serieschart .bandmed { fill: none; stroke: hsl(var(--primary)); stroke-width: 1.6; opacity: 0.85; }
   .dash svg.serieschart .pline { fill: none; stroke: var(--series-0); stroke-width: 1.4; opacity: 0.7; }
   .dash svg.serieschart .dot { stroke: hsl(var(--card)); stroke-width: 0.6; opacity: 0.9; }
+  .dash svg.serieschart .medline { stroke: hsl(var(--foreground)); stroke-dasharray: 5 4; opacity: 0.45; }
+  .dash svg.serieschart .outring { fill: none; stroke: hsl(var(--destructive)); stroke-width: 1.5; }
   .dash svg.serieschart .markedcol { fill: hsl(var(--warning) / 0.15); }
   .dash svg.serieschart .hatchline { stroke: hsl(var(--muted-foreground)); stroke-width: 1.2; opacity: 0.35; }
   .dash svg.serieschart .curweek rect { pointer-events: none; }
