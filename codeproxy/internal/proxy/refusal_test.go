@@ -240,6 +240,17 @@ func within(t *testing.T, s *stage, ask func() answer) {
 	}
 }
 
+// The tests below set a limit of their own; this one holds what ships.
+func TestAnEditorHas10SecondsAndAConnectionToItUnderHalfOfThem(t *testing.T) {
+	if limit := newStage(t).proxy.limit; limit != 10*time.Second {
+		t.Errorf("an editor has %s to answer", limit)
+	}
+	// An address nobody is at then leaves time for the one that replaced it.
+	if 2*dialLimit >= answerLimit {
+		t.Errorf("a connection may take %s of the %s", dialLimit, answerLimit)
+	}
+}
+
 func TestTheLimitCoversAnEditorThatNeverAnswers(t *testing.T) {
 	s := newStage(t)
 	s.proxy.limit = 300 * time.Millisecond
