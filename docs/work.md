@@ -45,6 +45,10 @@ for the live event:
   its nudge owed, what holds that nudge, a usage halt, `paused` or a job's `store_update`; null in any other
   state, while the gate has opened for it and its release is under way, and while nothing holds its
   nudge;
+- `limit_wait`: what the nudge of a run that a usage limit cut off, no usage halt covering the limit,
+  waits for by the clock (D397, [`usage.md`](usage.md#the-nudge)): `{kind, at}`, `kind` `reset`, `at`
+  the reset the run named, or `kind` `retry`, `at` its next try; null while a halt or the pause holds
+  the nudge, which `held_reason` says, once the time has come, and for any other work item;
 - `held_running`: while it is held for a slot, the running work items of the maximum that closed
   the gate, across every project or its project's own ([`sessions.md`](sessions.md)); else null;
 - `note`: Pilot's reason for closing it for good through `stop_work` or `add_item`'s `replaces`
@@ -66,7 +70,7 @@ for the live event:
 - `retried`: `{id, at}`, the job a Retry of this one placed and when, a person's or the store's
   update's at its lift; null while it is not retried, and always for a worker's run;
 - `nudge_owed`: whether a nudge is owed to it, which carries it on once nothing holds it
-  ([`usage.md`](usage.md)): hard-stopped, `stopped`; halted or paused at its turn's end, `idle` and
+  ([`usage.md`](usage.md)): hard-stopped, `stopped`; its turn ended on a `halted:` line, `idle` and
   not done; or at the quota wall, `failed`;
 - `progress`: the steps its run published ([`progress-and-debrief.md`](progress-and-debrief.md#its-progress)), in order, each `{code, label,
   state, why}`; empty while it has published none, once it emptied the list, and always for a job;
@@ -84,7 +88,7 @@ A work item open waits on you while `stopped` or `failed`, a job only until it i
 while its nudge is owed, which its project's badge counts ([`projects.md`](projects.md)). It is
 done at the end of a turn neither interrupted nor in error ([`sessions.md`](sessions.md)), but for
 the turn its environment's restart left it that came back with no text and no tool call, which
-fails it (D137), and unless a cooperative usage halt or its project's pause holds then
+fails it (D137), and unless its turn ended on a `halted:` line, the work stopped halfway
 ([`usage.md`](usage.md)), cause
 `turn_ended`, by no one, or by
 Finish's close, and a job withdrawn before its brief by an Undo or its wait's close, cause
@@ -143,10 +147,13 @@ follows from ([below](#pilots-own-work)):
 - **Its one line** (`workLine()`, `frontend/src/lib/utils/status-labels.ts`): a held item's reason,
   "Halted at the week's limit", "Halted at the five-hour limit", "Paused", "Waiting for Pilot's
   update", "Waiting for the controller", "Waiting for a slot · N running", "Waiting for the job before it" or "Waiting for
-  the run before it"; an `idle` item whose nudge is owed, what holds the nudge in the same words, or
-  "Waiting for its nudge" once nothing does; else its current line
-  in the chat's working cue (`WorkingCue`), standing still in every state, its dancing dots not
-  drawn (`animate={false}`), its icon the state's (D167): the server's own words while it starts
+  the run before it"; an `idle` item whose nudge is owed, what holds the nudge in the same words,
+  else, where a usage limit no halt covers cut its run off, "Waiting for the usage limit's reset ·
+  11:00" or, with no reset to wait for, "Waiting for a usage limit · tries again at 14:05"
+  (`nudgeCue()`), the time with its day where that is not the viewer's today, "24 Dec, 11:00", and the
+  words wrapping on a narrow tile so that the time is never cut, else "Waiting for its nudge"; else
+  its current line in the chat's working cue (`WorkingCue`), standing still in every state, its
+  dancing dots not drawn (`animate={false}`), its icon the state's (D167): the server's own words while it starts
   ("Preparing <environment>", "Starting <environment>", "Creating the session", the trailing "…" left
   out) or its environment restarts; the call it runs alone, in the phase's place, worded as the chat
   words a running call ([`chats.md`](chats.md)), "Reading `…/Example/README.md`", a command's
@@ -262,9 +269,10 @@ at its trigger's instant:
 - its Item takes the timeline's next place, where only the setup draws a line of its own (below).
 
 It starts through the gate as a chat does (`start_brain`, [`sessions.md`](sessions.md)): held while
-its project is paused, the setup's never, a Retry's included, while the store's update is unlifted,
-the setup's too ([`store-update.md`](store-update.md)), and while another job of its project
-is before it, so that a project's jobs
+its project is paused, but for the setup and Pilot's read of a document a worker's run registered, a
+Retry of either included (D396, [`sessions.md`](sessions.md#the-session-start)), while the store's
+update is unlifted, those two too ([`store-update.md`](store-update.md)), and while another job of
+its project is before it, so that a project's jobs
 run one at a time in the order their triggers came, the chat beside them; taking no slot; boxed to
 the project's folder with `pilot-store` handed to it, and its create made again for a bounded time
 while that folder is not on disk. Its brief is composed as it leaves the gate, from the record as it
@@ -290,8 +298,9 @@ Code's own, the hour on a subscription within its usage limits.
   are held, each "Paused", until a person resumes the project ([`projects.md`](projects.md)); Pilot's
   Create of an unattended draft writes none, and they start as in a running project.
 - **A worker's turn ended**, trigger `worker_turn_ended`, its trigger item the run: after every
-  worker's turn that ends neither interrupted nor in error, a continuation's and a clarification
-  run's included, whether or not it registered documents, once the turn-end read has settled every
+  worker's turn that ends neither interrupted nor in error, nor on a `halted:` line, a continuation's
+  and a clarification run's included, whether or not it registered documents, once the turn-end read
+  has settled every
   document the run registered ([`round-trip.md`](round-trip.md)). A run that registered nothing has
   it placed in its turn end's own transaction; one that did, in the transaction of the read that
   leaves none of its documents awaiting it, a failed read settling too. It is titled `Pre-ruling
@@ -327,8 +336,10 @@ where the project has none, the project's link on the line under it
 it, and its unattended line while the project is unattended, as the chat's brief words it too
 ([`chats.md`](chats.md#the-brief)); then, for a trigger that came while the project was paused, `Paused <stamp> to <stamp>: this
 job's trigger happened while the project was paused; the record moved on meanwhile.`, that pause
-from its start to the resume that let the job go on, which the setup's never carries, since the
-pause holds no setup. The setup's carries instead, while Create's pause stands, the project paused
+from its start to the resume that ended it, which the setup's never carries. Ahead of it, the brief
+of Pilot's read of a document, which goes on under a pause, carries the chat's line on a pause that
+stands, `The project is paused since <stamp>: anything you start is held until it resumes — say so.`
+The setup's carries instead, while Create's pause stands, the project paused
 and its latest pause Pilot's (D083), never a person's, `Create project paused the project: every
 work item you add is held until a person resumes it.` Then the trigger's payload, below, and after
 it the project's state and the handbook whole, as the chat's brief carries them, a job's seqs first
@@ -556,9 +567,9 @@ handing the focus to the other (`Clamp`, `components/shared/clamp.tsx`): a work
   "Stopped by Pilot at the usage limit · <time>" after a usage halt's hard stop, "Stopped by Pilot
   for its update · <time>" after the store's update's stop, the cause of a stop
   made elsewhere, "Stopped", "The turn ended · <time>", or "Failed", the error over
-  it where the last turn shows none. A run whose turn ended under a halt or a pause, its nudge owed,
-  shows under "The turn ended · <time>" what its line shows, what holds the nudge or "Waiting for
-  its nudge" (`nudgeCue()`).
+  it where the last turn shows none. A run whose turn ended on a `halted:` line, its nudge owed,
+  shows under "The turn ended · <time>" what its line shows: what holds the nudge, the usage limit's
+  reset or the next try with its time, or "Waiting for its nudge" (`nudgeCue()`).
 - **It follows the item's `work`** as the timeline holds it, live, so that a Resume carries the log
   on, and it sticks to its end while it grows and while its view gets shorter: only the reader's
   own scrolling up, by the wheel, a key or a drag, lets go, and scrolling back down to the end
@@ -636,6 +647,7 @@ The status, its event and the routes are pinned in `backend/tests/services/test_
 `test_work_item_use.py` and `test_job_use.py`, and
 `backend/tests/api/sessions/` and `testing_record/`. The browser suites are
 `frontend/tests/work/`: `harness.spec.ts`, `timeline.spec.ts`, `stop-resume.spec.ts`,
+`pause.spec.ts`, Pilot's read of a document under its project's pause,
 `progress.spec.ts`, the progress button and its popover, a step's why among them,
 `full-debrief.spec.ts`, the full debrief, `session-log/`, `switch-warning.spec.ts`, `usage-halts.spec.ts`, `hard-stop.spec.ts` and
 `nudge.spec.ts`, the usage limits ([`usage.md`](usage.md)), and `registered.spec.ts`, the round trip of a
@@ -650,7 +662,8 @@ estimate publishes a kind's steps pending, then running, then done: a step first
 on a work item's first list leaves a timing whose listing is unknown, which counts in nothing.
 Pilot's jobs are pinned in
 `backend/tests/services/job/` (their placement, the queue, the triggers, the
-withdrawal and Retry), `test_start_gate.py`, `brief/` and
+withdrawal and Retry; `test_job_use_pause.py` what goes on under a pause), `test_start_gate.py`,
+`brief/` and
 `backend/tests/models/work/test_work.py` (`retried_by`), and where each shows in `TestJobsOn`
 (`backend/tests/services/working_on/test_working_on_cancel.py`); the setup's line, its queue's and Retry's, and the
 pause at Create, in `frontend/tests/projects/create-project.spec.ts`; a job on the item it follows

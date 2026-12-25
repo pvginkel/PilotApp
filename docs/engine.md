@@ -233,8 +233,11 @@ merge carries the write to the file.
   person's answer freezes its block against the agent's next saves ([`block-dsl.md`](block-dsl.md)),
   and so does an action's Done. An archive question takes `Archive` or `Keep` alone; its Archive is
   `ProjectService.archive_by_its_question`'s, which answers it and archives the project in one act.
-- `done_action(document, local_id, user, *, note=None)`: Done on an action without options; on a
-  one-ask item it is the item's done as well.
+- `done_action(document, local_id, user, *, via=AnswerChannel.APP, note=None, session_id=None)`: Done
+  on an action without options, through the app or the chat; on a one-ask item it is the item's done
+  as well. The chat's, in the brain's Session `session_id`, is refused on an action that is done
+  already ("action A1 is done already"), so that it writes over no Done; the app's writes over the one
+  an open item's action holds.
 - `undo(item)`: clears a done prose item's mark while no session has taken its answers, its done
   cause offers undo and its project is neither finished (D028) nor archived (D012); a registered
   document's `written_back_at` and `write_back_refused_at` go with it, so that its next close writes
@@ -406,8 +409,9 @@ again with its `WriteBackOwed`.
 added, one whose Session Kind's surface is `pilot-store` (a chat's, a conversation's or a job's), places the job after
 it in the close's transaction, through the port `Jobs` (`JobService.item_done`,
 [`work.md`](work.md)): an answer that marks a one-ask item done, an action's Done that does, Done
-and Reviewed. A close given `via` `chat`, which `pilot-store`'s `answer` and its `mark` with `for`
-record on a person's behalf ([`mcp.md`](mcp.md)), places none: the chat's own turn carries the
+and Reviewed. A close given `via` `chat`, which `pilot-store`'s `answer` and its `mark` with `for`,
+on an item or on one action, record on a person's behalf ([`mcp.md`](mcp.md)), places none: the
+chat's own turn carries the
 ruling out (D139), and the item is consumed on the spot by the chat's Session, which the record of
 a close through the chat names, so that it offers no Undo after it, as after a job's brief (D225).
 Neither do a notice's Read, Pilot's own Done, its close at a save (above), Finish's close, a

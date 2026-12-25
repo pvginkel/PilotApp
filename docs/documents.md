@@ -50,7 +50,8 @@ does not hold is a `404`; a caller who has not chosen a handle, a project that i
 archived, and an answer the block does not take are a `409`. Each holds the project's row for share
 before it reads the project's state, so Create project cannot come between them: past Create the
 project document takes no answer. In the definition chat, Pilot records an answer a person gives
-there through `answer` on `project.md/<local id>` ([`mcp.md`](mcp.md)).
+there through `answer` on `project.md/<local id>`, and their Done on an action through `mark` with
+that `block`, which an action already done refuses ([`mcp.md`](mcp.md)).
 
 ## Attachments
 

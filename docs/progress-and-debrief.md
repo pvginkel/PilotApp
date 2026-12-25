@@ -34,7 +34,8 @@ session's agent made one; no notification shows it, so a change of it sends noth
 
 **The progress button** (`Progress`, `work.tsx`) leads the row under the line on every open work
 item whose list is not empty, whatever its state, an `idle` one whose nudge is owed included, its
-line what holds the nudge or "Waiting for its nudge" (D122); never on the done line. It goes once the list is emptied. It is the plan's step button over the run's steps
+line what the nudge waits for ([`work.md`](work.md#on-the-timeline)) (D122); never on the done line.
+It goes once the list is emptied. It is the plan's step button over the run's steps
 (`StepsButton`, [`ui.md`](ui.md); [`projects.md`](projects.md)): the donut of the steps `done`,
 `active` and the rest, drawn as the plan's done, in progress and the rest, and beside it the first
 active step's label, ", …" after it while more are active, or with none active "Not started", "N of

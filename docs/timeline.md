@@ -144,7 +144,8 @@ note, via, done, claim, held, deferral, writer_asked, pilots_note, section}`. `i
 confirmation's reason, `{code, name, description, asks_under_autopilot}`, the grants table's name
 and the line the agent reads, not the card's words, and whether it asks under auto pilot too;
 `options` are `{label, text, recommended}` in order; `via` is `app` for a person's answer whose text
-names no channel; `in_chat` is where in a chat the answer was recorded, `{chat, seq}`, the chat's id
+names no channel; `in_chat` is where in a chat the answer or an action's Done was recorded,
+`{chat, seq}`, the chat's id
 and the number in its records of the `server` record placing the latest `answered` effect on the
 block, read through the session's records route ([`sessions.md`](sessions.md)), and null unless
 `via` is `chat` and that effect's call ran in a chat; `claim` is an action Pilot claimed and has not

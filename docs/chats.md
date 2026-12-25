@@ -147,7 +147,8 @@ records the turn.
 The brief is the first Turn of a chat's session (`BriefService.project_chat`), Markdown, its blocks
 a blank line apart; a line that does not hold is left out, never written as "none":
 
-- `/chat`, the skill line alone, which loads PilotProjects' chat skill and hands it the rest;
+- `/chat`, the skill line alone, which loads PilotProjects' chat skill and hands it the rest as its
+  arguments ([below](#the-brief-stands-once));
 - `Pilot's brief · the project's chat · project "<name>" · /work/Projects/<folder> · <UTC stamp>`,
   and `a finished project's chat` for a finished project's, and on the line under it `The
   project's link: https://<stage>/projects/<folder>/`, its base the stage's `BASEURL`, from which
@@ -197,6 +198,18 @@ state and no handbook, none of which a draft has:
   created when your turn ends, and nobody will answer an ask in it.`;
 - `The message:` and the words verbatim, or `The message, from <handle> (member):` or `(not a
   member):` where someone other than the draft's starter sends the message that starts the chat.
+
+### The brief stands once
+
+Every brief that opens on a skill line, a chat's, a conversation's and a job's alike, stands once in
+its session: as the message that runs the skill (D383, D398). Claude Code repeats the arguments of a
+skill at the skill's end where the skill takes none of them, so each of PilotProjects' four skills,
+`create`, `chat`, `pre-rule` and `plan`, takes the brief's first word alone, by a named argument,
+and reads the brief above it, in that message. Claude Code splits arguments as a shell does, so the
+word that opens on `Pilot's brief` runs to the next apostrophe. The line under the kind line holds
+one at the latest, in its opening, `The project's link:`, or on no project `The stage's address:`,
+so the word ends there at most; a test holds the two openings to it
+(`backend/tests/services/brief/test_brief_frame.py`).
 
 ### The project's state
 
@@ -675,7 +688,8 @@ again once the chat is shown again. No other browser hears of the mark: each dro
 next read of the list.
 
 ***In the chat*** (`InChatButton`, `in-chat-button.tsx`), the chat icon and "In the chat", stands on
-a block whose answer was given in the chat (`in_chat`, [`timeline.md`](timeline.md)): in its head
+a block whose answer, or an action's Done, was given in the chat (`in_chat`,
+[`timeline.md`](timeline.md)): in its head
 before the time, the icon alone at 600px and below, and in a one-ask item's done line after the
 answer, kept whole. A click (`hooks/use-in-chat.ts`) shows the panel's Chat tab, with
 nothing quoted; in a draft it goes to the definition chat as Discuss does, and on a phone it shows

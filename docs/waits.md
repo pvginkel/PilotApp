@@ -140,8 +140,7 @@ A run is in flight while any of these holds:
 
 - it is held at the gate or queued behind its project's other jobs;
 - it is starting, or running, a follow-up turn included;
-- its nudge is owed, as for a run the usage limits or the pause halted, or one at the quota wall
-  ([`usage.md`](usage.md)).
+- its nudge is owed, its turn having died at the quota wall ([`usage.md`](usage.md)).
 
 A run is placed only under the Project's row, held exclusively, and then the Wait's, and the batch
 is read again there: a wait closed, or a project finished or archived, since the tick's first read

@@ -157,7 +157,7 @@ models in `backend/app/models/` and the Alembic revisions in `backend/alembic/ve
   null while none is ([`sessions.md`](sessions.md)). `token_hash` is unique, so a bearer token
   resolves to one session: the sha256 of the token its latest create carried, and of one no one
   holds before its first ([`mcp.md`](mcp.md)). `nudge_owed_at`, indexed where it is set, is when
-  its nudge came to be owed: a hard stop, a turn's end halted or paused, or a turn's end at the
+  its nudge came to be owed: a hard stop, a turn's end on a `halted:` line, or a turn's end at the
   quota wall; none once the nudge's Turn goes out ([`usage.md`](usage.md)). `ended_at` is when it
   became `ended`, which only the close timer's close of a project chat, a conversation or a run of a
   chat on no project does ([`chats.md`](chats.md#the-close)). `(id, kind_code)` is unique, for a
