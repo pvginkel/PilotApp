@@ -364,6 +364,29 @@ class TestInOrder:
         )
         assert panel.before == 0
 
+    @pytest.mark.parametrize(
+        ("part", "names"),
+        [
+            ("psession", ["Project chat", "Work"]),
+            ("pturn", ["Turn 1 · brief", "Turn 1 · person"]),
+        ],
+    )
+    def test_a_point_has_its_parts_name(
+        self,
+        service: SeriesService,
+        container: ServiceContainer,
+        worked: Record,
+        part: str,
+        names: list[str],
+    ) -> None:
+        found = _series(service, f"t=all&by={part}&p=order")
+        rows = container.rows_service().rows(f"t=all&by={part}", now=NOW).rows
+
+        assert sorted(point.label or "" for point in found.points) == names
+        assert {(point.key, point.label) for point in found.points} == {
+            (row.key, row.label) for row in rows if row.key is not None
+        }
+
     def test_the_band_reads_the_members_before_the_range_first(
         self, service: SeriesService, session: DbSession, project: Project
     ) -> None:
