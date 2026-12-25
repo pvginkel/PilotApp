@@ -14,6 +14,12 @@ _BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 _OUTCOME = "PASSED|FAILED|ERROR|RERUN"
 
+_XDIST_VARIABLES = (
+    "PYTEST_XDIST_TESTRUNUID",
+    "PYTEST_XDIST_WORKER",
+    "PYTEST_XDIST_WORKER_COUNT",
+)
+
 _SHAPE = {
     "pyproject.toml": """
 [tool.pytest.ini_options]
@@ -46,7 +52,11 @@ def plant(
     folder: Path, monkeypatch: pytest.MonkeyPatch, files: Mapping[str, str]
 ) -> None:
     """Writes the tree into ``folder``, ``files`` in it, by path. Its conftest
-    imports from this backend's tests."""
+    imports from this backend's tests. A run on it takes none of xdist's
+    variables from a worker this test may be on: xdist sets them in a worker
+    and in no controller, so a controller would pass for that worker."""
+    for variable in _XDIST_VARIABLES:
+        monkeypatch.delenv(variable, raising=False)
     monkeypatch.setenv("PYTHONPATH", str(_BACKEND_DIR))
     write(folder, {**_SHAPE, **files})
 
