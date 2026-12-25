@@ -317,7 +317,11 @@ test.describe('The keyboard focus', () => {
 
     // The interrupt meets the unreachable worker, so the stopped turn runs on.
     await controller.unreachable(environment);
+    const stopLanded = waitTestEvent<FormTestEvent>(page, 'form', (event) => event.formId === 'timeline.stop' && event.phase === 'success');
     await item.stopAsk.yes.press('Enter');
+    // Resume shows, and takes the focus, on the change’s event, which can come before the Stop’s
+    // answer: until that answer the app’s one press that writes is held, and a press on Resume does nothing.
+    await stopLanded;
     await expect(item.resume).toBeFocused();
     const resumeRefused = refused('timeline.resume');
     await item.resume.press('Enter');
