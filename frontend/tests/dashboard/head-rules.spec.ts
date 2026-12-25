@@ -5,15 +5,18 @@
  * unfolded or searched, the By at hand and a favorite never hidden, the favorites rising to
  * Favorites in the list's own order. Color's: By's with no counts and none hidden, None and Token
  * kind under a rule after it, None taking no star. A By picked lets go of the sort and the drawer's
- * row, a series in order or lanes the By cannot have falling back to rows; a presentation picked
- * keeps the sort but a series' on its axis; a color picked lets go of its values lit. The table's
+ * row, a series in order or lanes the By cannot have falling back to rows. The presentation's
+ * control: in order offered where the By has an order, over time by the catalogue's grains under
+ * their short names; a presentation picked keeps the sort between rows and a table and lets it go
+ * into and out of a series, over time by the first grain, as a grain picked does; a color picked lets
+ * go of its values lit. The table's
  * text: every row, the All row first, each measure's figure and its n, the share, the color's split,
  * the instant where the By's values have one, tab-separated or comma-separated and quoted. No
  * browser, no backend.
  */
 
 import { expect, test } from '@playwright/test';
-import { byList, byPicked, colored, colorList, presented, type Group } from '@/lib/dashboard/head';
+import { byList, byPicked, colored, colorList, grained, grainsOverTime, presentations, presented, type Group } from '@/lib/dashboard/head';
 import type { Catalogue } from '@/lib/dashboard/queries';
 import type { Rows } from '@/lib/dashboard/rows-layout';
 import { readState, writeState } from '@/lib/dashboard/state';
@@ -30,7 +33,7 @@ const DIMENSIONS = {
   part: 'dimensions',
   dimensions: [
     dimension('project', 'part', { label: 'Project' }),
-    dimension('psession', 'part', { label: 'Pilot session' }),
+    dimension('psession', 'part', { label: 'Pilot session', many: 'Pilot sessions' }),
     dimension('pturn', 'part', { label: 'Pilot turn' }),
     dimension('call', 'part', { label: 'Call' }),
     dimension('source', 'attribute', { label: 'Source' }),
@@ -38,6 +41,8 @@ const DIMENSIONS = {
     dimension('rewind', 'attribute', { label: 'Rewind' }),
     dimension('turn_cause', 'attribute', { label: 'Turn cause' }),
     dimension('qweek', 'time', { label: 'Quota week' }),
+    dimension('hod', 'time', { label: 'Hour of day' }),
+    dimension('sitting_part', 'time', { label: 'Part of a sitting' }),
     dimension('session_start', 'order', { label: 'Pilot session, in the order created', base: 'psession' }),
   ],
 } as Catalogue;
@@ -133,6 +138,26 @@ test.describe('Color’s list', () => {
 
 const written = (state: string) => readState(state);
 
+test.describe('The presentation’s control', () => {
+  const offers = (state: string) => presentations(written(state), DIMENSIONS).map((choice) => choice.label);
+
+  test('offers rows, in order where the By has an order, over time and a table, over time once the catalogue has come', () => {
+    expect(offers('by=psession')).toEqual(['Rows', 'In order', 'Over time', 'Table']);
+    expect(offers('by=project')).toEqual(['Rows', 'Over time', 'Table']);
+    expect(offers('by=source&p=lanes')).toEqual(['Rows', 'Over time', 'Table']);
+    expect(presentations(written('by=psession'), undefined).map((choice) => choice.label)).toEqual(['Rows', 'Table']);
+    expect(presentations(written('by=psession'), DIMENSIONS)[1].title).toBe('The Pilot sessions as points in order, with the rolling median and its band');
+  });
+
+  test('has over time the catalogue’s time dimensions, in its order, by their short names, one with none by its own', () => {
+    expect(grainsOverTime(DIMENSIONS).map(({ value, label, title }) => [value, label, title])).toEqual([
+      ['qweek', 'Week', "qweek's line"],
+      ['hod', 'Hour', "hod's line"],
+      ['sitting_part', 'Part of a sitting', "sitting_part's line"],
+    ]);
+  });
+});
+
 test.describe('A pick in the head', () => {
   test('of a By lets go of the sort and the drawer’s row, keeping rows, a table and a series over time', () => {
     expect(writeState(byPicked(written('t=qw&by=project&m=cost.sum&col=none&o=asc,cost.sum&d=items&sel=p1&ig=call&it=conversation,c1'), 'model', DIMENSIONS))).toBe(
@@ -148,10 +173,18 @@ test.describe('A pick in the head', () => {
     expect(writeState(byPicked(written('t=qw&by=project&p=lanes&m=cost.sum&col=none'), 'psession', DIMENSIONS))).toBe('t=qw&by=psession&p=lanes&m=cost.sum&col=none');
   });
 
-  test('of a presentation keeps the sort, but a series’ on its axis, and lets go of the drawer’s row', () => {
-    expect(writeState(presented(written('t=qw&by=project&m=cost.sum&col=none&o=asc,cost.sum&sel=p1'), 'table'))).toBe('t=qw&by=project&p=table&m=cost.sum&col=none&o=asc,cost.sum');
-    expect(writeState(presented(written('t=qw&by=project&p=table&m=cost.sum&col=none&o=desc,n'), 'rows'))).toBe('t=qw&by=project&m=cost.sum&col=none&o=desc,n');
-    expect(writeState(presented(written('t=l8&by=project&p=time,qweek&m=cost.sum&col=none&o=asc,axis'), 'rows'))).toBe('t=l8&by=project&m=cost.sum&col=none');
+  const show = (state: string, presentation: Parameters<typeof presented>[1]) => writeState(presented(written(state), presentation, DIMENSIONS));
+
+  test('of rows or a table keeps the sort, and lets go of the drawer’s row', () => {
+    expect(show('t=qw&by=project&m=cost.sum&col=none&o=asc,cost.sum&sel=p1', 'table')).toBe('t=qw&by=project&p=table&m=cost.sum&col=none&o=asc,cost.sum');
+    expect(show('t=qw&by=project&p=table&m=cost.sum&col=none&o=desc,n', 'rows')).toBe('t=qw&by=project&m=cost.sum&col=none&o=desc,n');
+  });
+
+  test('of a series lets the sort go, as one left does, over time by the first grain; a grain picked keeps the presentation', () => {
+    expect(show('t=l8&by=project&m=cost.sum&col=none&o=asc,cost.sum&sel=p1', 'time')).toBe('t=l8&by=project&p=time,qweek&m=cost.sum&col=none');
+    expect(show('t=l8&by=psession&p=time,hod&m=cost.sum&col=none', 'order')).toBe('t=l8&by=psession&p=order&m=cost.sum&col=none');
+    expect(show('t=l8&by=project&p=time,qweek&m=cost.sum&col=none&o=desc,cost.sum', 'rows')).toBe('t=l8&by=project&m=cost.sum&col=none');
+    expect(writeState(grained(written('t=l8&by=project&p=time,qweek&m=cost.sum&col=none&o=asc,axis&sel=p1'), 'hod'))).toBe('t=l8&by=project&p=time,hod&m=cost.sum&col=none');
   });
 
   test('of a color lets go of the color’s values lit', () => {

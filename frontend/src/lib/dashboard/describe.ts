@@ -54,7 +54,7 @@ function boundWords(bound: string, year: number): string {
 }
 
 /** A quota week, by the instant it starts: its number, or for one cut short with no Thursday in it, its first day: "46", "of 1 Nov". */
-export function weekWords(start: string, words: Words): string {
+export function weekWords(start: string, words: Pick<Words, 'time'>): string {
   const week = words.time?.quota_weeks?.find((each) => Date.parse(each.starts_at) === Date.parse(start));
   if (week?.week != null) return String(week.week);
   const day = week?.starts_on ?? start.slice(0, 10);

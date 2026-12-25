@@ -10,9 +10,10 @@
  * view, the global toolbar, with one view its tab at the toolbar's left and copy-plus at its end;
  * the banner, what failed; the main area, which scrolls, holding the view's scope (`scope.tsx`) and
  * its card: its head, the view's toolbar (`card-head.tsx`), then the view as rows, a row of which
- * drills into its value (`scope.ts`), or as a table (`rows-table.tsx`), which scrolls inside the
- * card, the main area then standing still at the room it has; in both the measures are the columns,
- * each changed in its heading (`measure-heads.tsx`). Each move of the view keeps the sorts the tab
+ * drills into its value (`scope.ts`), as a table (`rows-table.tsx`), which scrolls inside the card,
+ * the main area then standing still at the room it has, or in order or over time as a series
+ * (`series-chart.tsx`); in each the measures are the columns, a series' panels, each changed in its
+ * heading (`measure-heads.tsx`). Each move of the view keeps the sorts the tab
  * remembers by By (`sorts.ts`), the state the tab opened with read for the first of them. The tabs follow
  * the address (`use-view-tabs.ts`), read off the hash as the browser holds it; `#dash` names none
  * and shows the tab at hand as it was left, the panel at the first opening. The toolbar's left
@@ -31,7 +32,7 @@ import { useCallback, useState, useSyncExternalStore, type RefCallback } from 'r
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSseContext } from '@/contexts/sse-context';
 import { ByCounts, useByCountTasks, useCountFollowed } from '@/hooks/use-by-counts';
-import { ReadFailures, useDashboardView, type Failure } from '@/hooks/use-dashboard-view';
+import { ReadFailures, shapeOf, useDashboardView, type Failure } from '@/hooks/use-dashboard-view';
 import { useMeasureHeads } from '@/hooks/use-measure-heads';
 import { ScreenInView } from '@/hooks/use-screens';
 import { keepScroll, scrollOf, useViewTabMoves, useViewTabs, useViewTabsAt, type ViewTab } from '@/hooks/use-view-tabs';
@@ -39,7 +40,7 @@ import { useValueLabels } from '@/hooks/use-value-labels';
 import { WriteFailures } from '@/hooks/use-view-writes';
 import { useWalkReads } from '@/hooks/use-walk-reads';
 import { byCountsQuery, scopeOf, type ByCountTasks, type Count } from '@/lib/dashboard/by-counts';
-import { addressQuery, catalogueQuery, knowLabel, quickFilterCountsQuery, rowsQuery, stateOf } from '@/lib/dashboard/queries';
+import { addressQuery, answerQuery, catalogueQuery, knowLabel, quickFilterCountsQuery, stateOf } from '@/lib/dashboard/queries';
 import { drilled, valuesNamed } from '@/lib/dashboard/scope';
 import { settle } from '@/lib/dashboard/sorts';
 import { readState, withoutLook, writeState, type ViewState } from '@/lib/dashboard/state';
@@ -51,6 +52,7 @@ import { RowsChart } from './rows-chart';
 import { RowsTable } from './rows-table';
 import { ResetButton, SaveViewButton } from './save-view';
 import { Scope } from './scope';
+import { SeriesChart } from './series-chart';
 import { TimePicker } from './time-picker';
 import { NewViewButton, OneTab, ViewTabLine } from './view-tabs';
 import { ViewsPanel } from './views-panel';
@@ -66,7 +68,7 @@ export function DashboardScreen({ shown }: { shown: boolean }) {
   // A write's failure, until its banner is closed.
   const [failed, setFailed] = useState<Failure | null>(null);
   const wrote = { failure: failed, close: () => setFailed(null) };
-  // The reads of the tab at hand apart from its rows that stand failed, by their readers.
+  // The reads of the tab at hand apart from its answer that stand failed, by their readers.
   const [reads, setReads] = useState<ReadonlyMap<string, Failure>>(new Map());
   const stand = useCallback(
     (reader: string, failure: Failure | null) =>
@@ -122,31 +124,33 @@ interface ViewProps {
 function View({ tab, now, one, moves, wrote, reads }: ViewProps) {
   const queryClient = useQueryClient();
   const view = useDashboardView(now);
-  const { rows, state } = view;
+  const { answer, state } = view;
+  const series = answer !== undefined && 'points' in answer ? answer : undefined;
+  const rows = answer !== undefined && 'rows' in answer ? answer : undefined;
   const dimensions = useQuery(catalogueQuery('dimensions')).data;
   const scope = state === null ? null : withoutLook(state);
   // By's counts in the view's scope, kept while the tab stands there, its panel open or not; the
   // card reads none of them, so their updates re-render By's list alone.
   useQuery({ ...byCountsQuery(state === null ? '' : scopeOf(state)), notifyOnChangeProps: [] });
   const label = useValueLabels(state === null ? [] : valuesNamed(state));
-  const drawn = rows === undefined ? null : readState(stateOf(rows.address));
+  const drawn = answer === undefined ? null : readState(stateOf(answer.address));
   const inTime = drawn !== null && state !== null && JSON.stringify(drawn.time) === JSON.stringify(state.time);
   // The answer's window, where the answer drawn is of the time shown.
-  const window = inTime ? rows!.window : undefined;
+  const window = inTime ? answer!.window : undefined;
   const kept = useKeptScroll(tab.id);
-  const table = state?.presentation === 'table';
+  const table = view.table && series === undefined;
   const openedRead = useQuery({ ...addressQuery(queryClient, tab.opened ?? ''), enabled: tab.opened !== null });
   const opened = openedRead.data === undefined ? null : readState(stateOf(openedRead.data.address));
   const place = (next: ViewState, replace = false) => {
     const settled = settle({ sorts: tab.sorts, opened }, state!, next, dimensions);
     moves.set(tab.id, writeState(settled.state), replace, settled.sorts);
   };
-  const heads = useMeasureHeads(state, rows, place);
+  const heads = useMeasureHeads(state, answer, place);
   // A row drills where the rows drawn say what it opens, those of the By, the time and the drill at hand, the label it was drawn with known.
   const drill =
-    inTime && drawn.by === state.by && JSON.stringify(drawn.levels) === JSON.stringify(state.levels) && rows!.rows.some((row) => row.next !== null)
+    rows !== undefined && inTime && drawn.by === state.by && JSON.stringify(drawn.levels) === JSON.stringify(state.levels) && rows.rows.some((row) => row.next !== null)
       ? (index: number) => {
-          const row = rows!.rows[index];
+          const row = rows.rows[index];
           const value = row.key === null ? null : String(row.key);
           const next = drilled(state, value, row.next, dimensions);
           if (next === null) return;
@@ -175,7 +179,8 @@ function View({ tab, now, one, moves, wrote, reads }: ViewProps) {
             ) : (
               <>
                 <Refused heads={heads} />
-                {table ? <RowsTable rows={heads.rows} heads={heads} scrollRef={kept} /> : <RowsChart rows={heads.rows} heads={heads} relative={view.relative} onDrill={drill} />}
+                {series !== undefined && <SeriesChart series={series} heads={heads} />}
+                {rows !== undefined && (table ? <RowsTable rows={rows} heads={heads} scrollRef={kept} /> : <RowsChart rows={rows} heads={heads} relative={view.relative} onDrill={drill} />)}
               </>
             )}
           </div>
@@ -229,7 +234,7 @@ function KeptView({ now }: { now: string }) {
   const address = useQuery({ ...addressQuery(queryClient, now), enabled: false });
   const state = address.data === undefined ? null : readState(stateOf(address.data.address));
   const key = state === null ? '' : withoutLook(state);
-  useQuery({ ...rowsQuery(key), enabled: false });
+  useQuery({ ...answerQuery(state === null ? 'rows' : shapeOf(state), key), enabled: false });
   useQuery({ ...quickFilterCountsQuery(key, addEventListener, isConnected ? requestId : null), enabled: false });
   useQuery({ ...byCountsQuery(state === null ? '' : scopeOf(state)), notifyOnChangeProps: [] });
   useValueLabels(state === null ? [] : valuesNamed(state), false);

@@ -381,6 +381,7 @@
   .dash .dash-seg button:hover { color: hsl(var(--foreground)); }
   .dash .dash-seg button.on { background: hsl(var(--primary) / 0.3); color: hsl(var(--foreground)); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); cursor: default; }
   .dash .dash-seg button .icon { width: 13px; height: 13px; }
+  .dash .dash-seg.small button { height: 18px; padding: 0 9px 2px; font-size: var(--text-xs); line-height: 16px; }
 
   /* The chart's card: the timeline's item. Under it the legend and the chart. While an answer for
      another state is on its way, the one drawn fades a little; a read again in place does not. */
@@ -402,6 +403,7 @@
   /* A button that picks from a list names what it picks, muted, before the choice at hand, and
      ends in the chevron, a size down. */
   .dash .dash-pick .k { margin-right: -1px; color: hsl(var(--muted-foreground)); font-weight: 400; }
+  .dash .dash-pick.idle { opacity: 0.5; }
   .dash .dash-pick .chev { width: 0.9em; height: 0.9em; margin: 0 -3px 0 -2px; color: hsl(var(--muted-foreground)); }
   /* A toggle button: in the muted primary while its setting is on; greyed where it does not apply. */
   .dash .dash-toggle.on { border-color: hsl(var(--primary-muted-foreground) / 0.3); background: hsl(var(--primary-muted)); color: hsl(var(--primary-muted-foreground)); }
@@ -517,6 +519,17 @@
   .dash .dash-table .dash-mhead .ctl { visibility: hidden; }
   .dash .dash-table .dash-mhead:is(:hover, :focus-within, .open) .ctl { visibility: visible; }
 
+  /* A series panel's title, over the plot: the measure's heading, whose controls keep their room; the
+     rest of its line lets the pointer through. A panel's extent, for a drag, has no look. */
+  .dash .series { position: relative; }
+  .dash .dash-slot { position: absolute; pointer-events: none; }
+  .dash .dash-phead { position: absolute; display: flex; align-items: baseline; gap: 10px; height: 20px; font-size: 12.5px; font-weight: 600; line-height: 20px; white-space: nowrap; pointer-events: none; }
+  .dash .dash-phead .dash-mhead { flex: 0 1 auto; align-self: center; pointer-events: auto; }
+  .dash .dash-phead .dash-mhead .name { cursor: default; }
+  .dash .dash-phead .dash-mhead .name .t { text-overflow: ellipsis; }
+  .dash .dash-phead .dash-mhead .ctl { visibility: hidden; }
+  .dash .dash-phead .dash-mhead:is(:hover, :focus-within, .open) .ctl { visibility: visible; }
+
   /* A heading's panel, under it, held in the window so that the table's scroll does not cut it: its
      name and its ×, the aggregate and the grain as segmented choices, what the figure is. */
   .dash .dash-headpane { position: fixed; top: 0; left: 0; right: auto; z-index: 20; width: 340px; max-width: calc(100vw / var(--zoom) - 24px); color: hsl(var(--foreground)); font-weight: 400; line-height: 1.5; cursor: auto; user-select: text; }
@@ -548,13 +561,17 @@
   .dash .dash-sidefilter .x .icon { width: 12px; height: 12px; }
 
   /* A heading dragged: its name following the pointer, and a line in the primary, a dot at each
-     end, where it would drop. */
+     end, where it would drop: between two columns, or across the plot between two panels. */
   .dash .dash-draglayer { display: contents; }
   .dash .dash-dragghost { position: fixed; z-index: 30; padding: 1px 8px; border: 1px solid hsl(var(--border)); border-radius: 6px; background: hsl(var(--card)); box-shadow: var(--shadow-lg); font-size: 11.5px; font-weight: 600; line-height: 18px; white-space: nowrap; pointer-events: none; }
   .dash .dash-dropmark { position: fixed; z-index: 29; width: 2px; background: hsl(var(--primary)); pointer-events: none; }
   .dash .dash-dropmark::before, .dash .dash-dropmark::after { content: ""; position: absolute; left: -3px; width: 8px; height: 8px; border-radius: 50%; background: hsl(var(--primary)); }
   .dash .dash-dropmark::before { top: -4px; }
   .dash .dash-dropmark::after { bottom: -4px; }
+  .dash .dash-dropmark.down { width: auto; height: 2px; }
+  .dash .dash-dropmark.down::before, .dash .dash-dropmark.down::after { top: -3px; }
+  .dash .dash-dropmark.down::before { left: -4px; }
+  .dash .dash-dropmark.down::after { left: auto; right: -4px; }
 
   /* What the By refuses of the measures, over the chart. */
   .dash .dash-refused { margin-bottom: 8px; font-size: var(--text-xs); color: hsl(var(--warning-text)); }
@@ -587,4 +604,20 @@
   .dash svg.rowschart .alltext { font-weight: 600; }
   .dash svg.rowschart .markline { fill: hsl(var(--warning-text)); }
   .dash svg.rowschart .medtick { stroke: hsl(var(--foreground)); stroke-width: 1.2; stroke-dasharray: 2 3; opacity: 0.55; pointer-events: none; }
+
+  /* A series: what lies off its axis, over the plot; its scales, its axis and the axis' names; the
+     line that joins a panel's points and their dots; a marked point's tint; the running quota week
+     hatched, its words over the plot. */
+  .dash .charttitle { margin: 0 0 4px; color: hsl(var(--muted-foreground)); }
+  .dash svg.serieschart { user-select: none; }
+  .dash svg.serieschart .ytick, .dash svg.serieschart .xlab { font-size: 10.5px; fill: hsl(var(--muted-foreground)); }
+  .dash svg.serieschart .xcap { font-size: 11px; fill: hsl(var(--muted-foreground)); font-style: italic; }
+  .dash svg.serieschart .grid.soft { stroke: hsl(var(--border) / 0.55); }
+  .dash svg.serieschart .axis { stroke: hsl(var(--muted-foreground)); }
+  .dash svg.serieschart .pline { fill: none; stroke: var(--series-0); stroke-width: 1.4; opacity: 0.7; }
+  .dash svg.serieschart .dot { stroke: hsl(var(--card)); stroke-width: 0.6; opacity: 0.9; }
+  .dash svg.serieschart .markedcol { fill: hsl(var(--warning) / 0.15); }
+  .dash svg.serieschart .hatchline { stroke: hsl(var(--muted-foreground)); stroke-width: 1.2; opacity: 0.35; }
+  .dash svg.serieschart .curweek rect { pointer-events: none; }
+  .dash svg.serieschart .curlab { font-size: 11px; fill: hsl(var(--muted-foreground)); font-style: italic; }
 }

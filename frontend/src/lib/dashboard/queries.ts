@@ -31,6 +31,7 @@ import { api } from '@/lib/api/client';
 import { WRITES_PASS_OVER } from '@/lib/api/generated/hooks';
 import type { components } from '@/lib/api/generated/types';
 import type { Rows } from './rows-layout';
+import type { Series } from './series-layout';
 import { lookOf, readState } from './state';
 import { taskAnswer, type Listen } from './task';
 
@@ -102,15 +103,29 @@ export function normalFormsChanged(queryClient: QueryClient): Promise<void> {
   return queryClient.invalidateQueries({ queryKey: [ADDRESS] });
 }
 
-/** A view's rows, `key` its state in its normal form without its look-only parts. */
-export function rowsQuery(key: string) {
+/** What a view draws: a row per value of its By, or a series in order or over time. */
+export type Answer = Rows | Series;
+
+/** An answer's shape: the route that gives it. */
+export type Shape = 'rows' | 'series';
+
+async function rowsOf(state: string, signal: AbortSignal): Promise<Rows> {
+  const { data, error, response } = await api.GET('/api/dashboard/rows', { params: { query: { state } }, signal });
+  if (error !== undefined) throw toApiError(error, response.status);
+  return data;
+}
+
+async function seriesOf(state: string, signal: AbortSignal): Promise<Series> {
+  const { data, error, response } = await api.GET('/api/dashboard/series', { params: { query: { state } }, signal });
+  if (error !== undefined) throw toApiError(error, response.status);
+  return data;
+}
+
+/** A view's answer of the shape it draws, `key` its state in its normal form without its look-only parts: its series, or its rows, never both. */
+export function answerQuery(shape: Shape, key: string) {
   return queryOptions({
-    queryKey: [FIGURES, 'rows', key],
-    queryFn: async ({ signal }): Promise<Rows> => {
-      const { data, error, response } = await api.GET('/api/dashboard/rows', { params: { query: { state: key } }, signal });
-      if (error !== undefined) throw toApiError(error, response.status);
-      return data;
-    },
+    queryKey: [FIGURES, shape, key],
+    queryFn: ({ signal }): Promise<Answer> => (shape === 'series' ? seriesOf(key, signal) : rowsOf(key, signal)),
     staleTime: Infinity,
     refetchOnWindowFocus: false,
     meta: KEPT_FROM_WRITES,

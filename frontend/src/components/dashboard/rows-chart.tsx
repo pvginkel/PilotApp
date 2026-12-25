@@ -10,45 +10,15 @@
  * A row is a button where the view drills into its value (`onDrill`, by its place in the answer).
  */
 
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
-import type { Measure } from '@/lib/dashboard/clip';
-import { figure, percent, whole } from '@/lib/dashboard/figures';
+import { useRef, useState, type KeyboardEvent } from 'react';
+import { useChartBox } from '@/hooks/use-chart-box';
+import type { Heads } from '@/hooks/use-measure-heads';
+import { whole } from '@/lib/dashboard/figures';
+import { legendOf } from '@/lib/dashboard/legend';
 import { layOut, SHOW_ALL, type Layout, type Rows } from '@/lib/dashboard/rows-layout';
 import { cn } from '@/lib/utils';
-import type { Heads } from '@/hooks/use-measure-heads';
+import { Legend } from './legend';
 import { MeasureHead } from './measure-heads';
-
-const measures = new Map<string, Measure>();
-
-/** Text measured on a canvas in `family`, the font the chart's text is drawn in. */
-function measureIn(family: string): Measure {
-  let found = measures.get(family);
-  if (found === undefined) {
-    const context = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D;
-    found = (text, size, weight) => {
-      context.font = `${weight} ${size}px ${family}`;
-      return context.measureText(text).width;
-    };
-    measures.set(family, found);
-  }
-  return found;
-}
-
-/** The width of what `ref` holds, and the font it draws text in, as they stand. */
-function useBox(ref: RefObject<HTMLDivElement | null>): { width: number; measure: Measure | null } {
-  const [box, setBox] = useState<{ width: number; measure: Measure | null }>({ width: 0, measure: null });
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (element === null) return;
-    const measure = measureIn(getComputedStyle(element).fontFamily);
-    const read = () => setBox((was) => (was.width === element.clientWidth && was.measure === measure ? was : { width: element.clientWidth, measure }));
-    read();
-    const observer = new ResizeObserver(read);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [ref]);
-  return box;
-}
 
 interface RowsChartProps {
   rows: Rows;
@@ -59,14 +29,14 @@ interface RowsChartProps {
 
 export function RowsChart({ rows, heads, relative, onDrill }: RowsChartProps) {
   const holder = useRef<HTMLDivElement>(null);
-  const { width, measure } = useBox(holder);
+  const { width, measure } = useChartBox(holder);
   // Show all holds for the answer it was asked on.
   const [allFor, setAllFor] = useState<string | null>(null);
   const all = allFor === rows.address;
   const layout = width > 0 && measure !== null ? layOut(rows, { width, relative, all, measure, names: heads.names }) : null;
   return (
     <>
-      <Legend rows={rows} names={heads.names} />
+      <Legend legend={legendOf(rows, heads.names)} />
       <div ref={holder} className="bars">
         {layout !== null && (
           <>
@@ -97,39 +67,6 @@ export function RowsChart({ rows, heads, relative, onDrill }: RowsChartProps) {
         )}
       </div>
     </>
-  );
-}
-
-/** The color's values, with the first stacked measure's amounts and their shares of All. */
-function Legend({ rows, names }: { rows: Rows; names: readonly string[] }) {
-  const color = rows.color;
-  if (color === null) return null;
-  const stacked = rows.measures.findIndex((measure) => measure.stacks);
-  if (stacked < 0) {
-    return (
-      <div className="legend" data-testid="dashboard.legend">
-        <span className="lbl">Color {color.label}: no measure shown stacks.</span>
-      </div>
-    );
-  }
-  const measure = rows.measures[stacked];
-  const total = rows.all.values[stacked] ?? 0;
-  return (
-    <div className="legend" data-testid="dashboard.legend">
-      <span className="lbl">
-        {color.label}, by {names[stacked]}
-      </span>
-      {color.values.map((value, index) => (
-        <span key={value.others > 0 ? '…' : String(value.key)} className="lg" data-testid="dashboard.legend.value">
-          <span className="sw" style={{ background: value.others > 0 ? 'var(--series-other)' : `var(--series-${index % 20})` }} />
-          {value.label ?? String(value.key)}
-          <span className="amt">
-            {figure(measure.format, value.total)}
-            {total && value.total !== null ? ` · ${percent(value.total / total)}` : ''}
-          </span>
-        </span>
-      ))}
-    </div>
   );
 }
 

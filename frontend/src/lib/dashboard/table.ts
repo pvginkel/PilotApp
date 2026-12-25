@@ -8,6 +8,7 @@
  */
 
 import { figure, percent, whole } from './figures';
+import { valueFill } from './palette';
 import type { Rows } from './rows-layout';
 
 /** A row of the answer, the All row among them. */
@@ -26,9 +27,6 @@ export interface Column {
   value: (line: Line) => number | null;
   words: (value: number | null) => string;
 }
-
-/** The categorical palette's size (`--series-0` to `--series-19`, dashboard.css). */
-const SERIES = 20;
 
 const SUMS = new Set(['sum', 'count']);
 
@@ -54,7 +52,7 @@ export function columnsOf(rows: Rows, names: readonly string[]): Column[] {
         slot: null,
         label: name,
         title: `${rows.color.label}: ${name} (${names[stacked]})`,
-        swatch: value.others > 0 ? 'var(--series-other)' : `var(--series-${k % SERIES})`,
+        swatch: valueFill(value.others, k),
         value: (line) => line.split?.[stacked]?.[k] ?? null,
         words: (amount) => (amount === null ? '' : figure(format, amount)),
       });

@@ -146,6 +146,9 @@ export interface ViewState {
   zoom: readonly [number, number] | null;
 }
 
+/** Whether the view is a series, its points in order or over time. */
+export const isSeries = (state: ViewState): boolean => state.presentation === 'order' || state.presentation === 'time';
+
 /** Every part at its default, as the server's `State()` has it: what a part left out of a state
  * reads as, and the measures a state with none takes. */
 const DEFAULT: ViewState = {

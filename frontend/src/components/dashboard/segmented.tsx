@@ -20,11 +20,13 @@ interface SegmentedProps<T> {
   options: readonly Option<T>[];
   value: T;
   onChange: (value: T) => void;
+  /** A size down, beside another choice it belongs to. */
+  small?: boolean;
 }
 
-export function Segmented<T>({ label, options, value, onChange }: SegmentedProps<T>) {
+export function Segmented<T>({ label, options, value, onChange, small = false }: SegmentedProps<T>) {
   return (
-    <div className="dash-seg" role="group" aria-label={label}>
+    <div className={cn('dash-seg', small && 'small')} role="group" aria-label={label}>
       {options.map((option) => (
         <button
           key={option.testId}

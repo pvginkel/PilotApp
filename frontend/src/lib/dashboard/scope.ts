@@ -21,7 +21,7 @@
 
 import { measureWords, type Words } from './describe';
 import type { Catalogue } from './queries';
-import { readState, writeState, type Chip, type Level, type ViewState } from './state';
+import { isSeries, readState, writeState, type Chip, type Level, type ViewState } from './state';
 
 type Dimensions = Catalogue | undefined;
 
@@ -44,7 +44,7 @@ const LET_GO = { sort: null, selected: null, item: null, itemGrain: null } as co
 export function drilled(state: ViewState, value: string | null, next: string | null, dimensions: Dimensions): ViewState | null {
   const by = dimensionOf(dimensions, state.by);
   if (by === undefined || next === null) return null;
-  const series = state.presentation === 'order' || state.presentation === 'time';
+  const series = isSeries(state);
   const shown = { presentation: series ? 'rows' : state.presentation, axis: series ? null : state.axis } as const;
   if (by.group === 'part') {
     const held = state.levels.findIndex((level) => level.dimension === by.key);

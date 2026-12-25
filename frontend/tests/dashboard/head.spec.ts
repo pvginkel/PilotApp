@@ -72,7 +72,7 @@ test.describe('The card’s head', () => {
     await expect(dashboard.tablePresentation).toHaveAttribute('aria-pressed', 'false');
     await expect(dashboard.colorWords).toHaveText('Pilot session');
     await expect(dashboard.relative).toHaveAttribute('aria-pressed', 'false');
-    await expect(dashboard.cardHead.getByRole('button')).toHaveText(['ByProject', 'Rows', 'Table', 'Measure', 'ColorPilot session', 'Relative']);
+    await expect(dashboard.cardHead.getByRole('button')).toHaveText(['ByProject', 'Rows', 'Over time', 'Table', 'Measure', 'ColorPilot session', 'Relative']);
     await expect(dashboard.copy).toHaveCount(0);
     await expect(dashboard.csv).toHaveCount(0);
   });

@@ -1,8 +1,8 @@
 /**
  * One view drawn (F163.3, F160.11): a dashboard address names a view, which the dashboard draws in
  * its card as Rows, a row per value of the By under the All row, each measure's figure in its
- * format, the color's split and its legend, the peers' median; a view that names a presentation
- * drawn elsewhere opens on its rows; the view's tab at the global toolbar's left, with no Refresh
+ * format, the color's split and its legend, the peers' median; a view in lanes, which their own
+ * slice draws, opens on its rows; the view's tab at the global toolbar's left, with no Refresh
  * (F160.7). A row of a Pilot session, a Pilot turn, a conversation or a Call reads its name, its
  * time on a second line in the engine's zone, not the browser's; a label is cut to its room; past
  * 40 rows Show all draws the rest. The card keeps its scroll through Projects and back (F160.2).
@@ -135,14 +135,16 @@ test.describe('A view', () => {
     expect(fills).toEqual(['var(--series-1)', 'var(--series-2)']);
   });
 
-  test('whose state names a presentation drawn elsewhere opens on its rows, as Pilot’s own Where the week went does', async ({ people, projects, collection, shell, dashboard }) => {
+  test('in lanes, which are drawn elsewhere, opens on its rows, no presentation pressed', async ({ people, projects, collection, shell, dashboard }) => {
     const { recipeBox, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&p=time,qweek&m=cost.sum&m=r:overhead&${chip}&col=source`)}`);
+    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&p=lanes&m=cost.sum&m=r:overhead&${chip}&col=source`)}`);
 
     await expect(dashboard.rows).toHaveCount(2);
     await expect(dashboard.measureHeadings).toHaveText(['Cost', 'Overhead ratio']);
     await expect(dashboard.values(dashboard.rows.first()).first()).toHaveText('$1.18');
     await expect(dashboard.legend).toBeVisible();
+    await expect(dashboard.presentation).toHaveText(['Rows', 'Over time', 'Table']);
+    expect(await dashboard.presentation.evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-pressed')))).toEqual(['false', 'false', 'false']);
   });
 
   test('cuts a label to its room, its whole name in its tooltip', async ({ page, people, projects, collection, shell, dashboard }) => {

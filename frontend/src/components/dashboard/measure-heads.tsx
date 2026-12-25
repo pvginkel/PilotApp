@@ -1,10 +1,10 @@
 /**
  * The measures are the view's columns, with no chip (F163.4, F163.5; the mockup's `heads.js` and
- * `view.js`): each shown and changed in its heading, a column's in the rows and in a table, through
- * what `use-measure-heads.ts` gives.
+ * `view.js`): each shown and changed in its heading, a column's in the rows and in a table and a
+ * panel's title in a series, through what `use-measure-heads.ts` gives.
  *
  * A heading is the measure's name (`measures.ts`), which sorts by its column, with the arrow of the
- * sort the rows are drawn in; at its right the menu's sign and a ×, the last measure having none:
+ * sort the rows are drawn in, and in a series sorts nothing; at its right the menu's sign and a ×, the last measure having none:
  * both show under the pointer and while the keyboard's focus is inside the heading, a name cut to
  * its column then cut short of them. The menu's sign opens the heading's panel under it, held in
  * the window so that a table's scroll does not cut it: the aggregate and the grain of a figure's
@@ -55,15 +55,20 @@ interface MeasureHeadProps {
 
 /** A measure's heading: its name, which sorts, the arrow of the sort, the menu's sign and its ×; its panel under it while open. */
 export function MeasureHead({ heads, j, cut }: MeasureHeadProps) {
-  const answered = heads.rows.measures[j];
+  const answered = heads.answer.measures[j];
   const name = heads.names[j];
   const open = heads.open === j;
   const anchor = useDismiss('plan', open, heads.close);
   const [pointed, setPointed] = useState(false);
   const [focused, setFocused] = useState(false);
-  const sorted = heads.rows.sort.column === answered.key ? heads.rows.sort.direction : null;
+  const sorted = heads.sorted?.column === answered.key ? heads.sorted.direction : null;
   const words = cut === undefined ? name : pointed || focused || open ? cut.hover : cut.rest;
   const press = sorted === 'desc' ? 'A press sorts the smallest first' : 'A press sorts by it, the largest first';
+  const text = (
+    <span className="t" data-testid="dashboard.heads.measure">
+      {words}
+    </span>
+  );
   return (
     <div
       ref={anchor}
@@ -75,16 +80,20 @@ export function MeasureHead({ heads, j, cut }: MeasureHeadProps) {
       onBlur={(event) => setFocused(event.currentTarget.contains(event.relatedTarget as Node | null))}
       data-testid="dashboard.measure"
     >
-      <button type="button" className="name" title={`${heads.titles[j]}\n${press}`} onClick={() => heads.sort(j)} data-testid="dashboard.measure.sort">
-        <span className="t" data-testid="dashboard.heads.measure">
-          {words}
+      {heads.sorted === null ? (
+        <span className="name" title={heads.titles[j]}>
+          {text}
         </span>
-        {sorted !== null && (
-          <span className="arr" aria-hidden="true" data-testid="dashboard.measure.arrow">
-            {sorted === 'asc' ? '▲' : '▼'}
-          </span>
-        )}
-      </button>
+      ) : (
+        <button type="button" className="name" title={`${heads.titles[j]}\n${press}`} onClick={() => heads.sort(j)} data-testid="dashboard.measure.sort">
+          {text}
+          {sorted !== null && (
+            <span className="arr" aria-hidden="true" data-testid="dashboard.measure.arrow">
+              {sorted === 'asc' ? '▲' : '▼'}
+            </span>
+          )}
+        </button>
+      )}
       <button
         type="button"
         className="ctl menu"
@@ -97,7 +106,7 @@ export function MeasureHead({ heads, j, cut }: MeasureHeadProps) {
       >
         <Ellipsis className="icon" aria-hidden="true" />
       </button>
-      {heads.rows.measures.length > 1 && (
+      {heads.answer.measures.length > 1 && (
         <button type="button" className="ctl x" title="Remove this measure" aria-label={`Remove the measure ${name}`} onClick={() => heads.remove(j)} data-testid="dashboard.measure.remove">
           <X className="icon" aria-hidden="true" />
         </button>
@@ -372,14 +381,14 @@ function MeasureMenu({ state, onPick, onRemove }: MeasureMenuProps) {
 /** What the By refuses of the measures drawn, each with the one that stands in for it where one does. */
 export function Refused({ heads }: { heads: Heads }) {
   const words = useViewWords();
-  const { rows, names } = heads;
-  const refused = rows.measures.flatMap((measure, j) => (measure.refused === null ? [] : [{ measure, name: names[j] }]));
+  const { answer, names } = heads;
+  const refused = answer.measures.flatMap((measure, j) => (measure.refused === null ? [] : [{ measure, name: names[j] }]));
   if (refused.length === 0) return null;
   return (
     <div className="dash-refused" data-testid="dashboard.refused">
       {refused.map(({ measure, name }) => (
         <p key={measure.key} data-testid="dashboard.refused.measure">
-          {`${rows.by.label} refuses ${name}: ${measure.refused}`}
+          {`${answer.by.label} refuses ${name}: ${measure.refused}`}
           {measure.stand_in !== null && `; ${words.measures === undefined ? measure.stand_in.label : writtenWords(measure.stand_in.key, words)} stands in for it`}.
         </p>
       ))}

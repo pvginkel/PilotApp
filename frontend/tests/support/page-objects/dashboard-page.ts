@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, Request } from '@playwright/test';
 
 /** A dashboard address of a view tab and its view's state, after the app's path (F160.3). */
 export const dashboardAddress = (state: string, tab = 't1') => `#dash/${tab}/${state}`;
@@ -14,8 +14,8 @@ export const dashboardAddress = (state: string, tab = 't1') => `#dash/${tab}/${s
  * dimension's pane, its search, its values, Is or Is not, Filter or Mark, Add or Apply, Add as quick
  * filter and its name, and Remove (F162.4); the quick filters' line under them, each its name, its
  * count, its amount and its ×, and the dialog its × asks (F162.6); and the view's card: its head, By
- * and its list, the presentation's Rows and Table, Color and its list, Relative, and the table's Copy
- * and CSV (F163.1 to F163.3, F163.7), each list's search, its groups and its entries, each its pick,
+ * and its list, the presentation's Rows, In order, Over time and Table, the grain over time, Color
+ * and its list, Relative, and the table's Copy and CSV (F163.1 to F163.3, F163.7), each list's search, its groups and its entries, each its pick,
  * its count and its star, By's "n hidden"; + Measure and its groups of measures (F163.4); a
  * measure's heading, its name, its arrow, its menu's sign and its ×, its panel with the aggregate
  * and the grain, Filter… and Edit…, a heading dragged and the line of its drop; a threshold's pane,
@@ -26,7 +26,9 @@ export const dashboardAddress = (state: string, tab = 't1') => `#dash/${tab}/${s
  * legend, the headings' row, the All row and a row per
  * value of the By, each its label, its time where it has one, and a figure per measure; the medians,
  * each with its hover's words, and the cut past 40 rows; the table, its headings, its All row and its rows, each its label, its
- * time and its cells.
+ * time and its cells; a series (F163.3, F164.1), its plot, a panel per measure with its scale's
+ * figures, its columns, its line and its dots, the points named on its axis and the axis' own name, the
+ * running quota week, what lies off the axis, and the line under it past the points answered.
  */
 export class DashboardPage {
   readonly screen: Locator;
@@ -97,8 +99,12 @@ export class DashboardPage {
   readonly byMore: Locator;
   readonly color: Locator;
   readonly colorWords: Locator;
+  readonly presentation: Locator;
   readonly rowsPresentation: Locator;
+  readonly orderPresentation: Locator;
+  readonly timePresentation: Locator;
   readonly tablePresentation: Locator;
+  readonly grains: Locator;
   readonly relative: Locator;
   readonly copy: Locator;
   readonly csv: Locator;
@@ -151,6 +157,14 @@ export class DashboardPage {
   readonly medianTitles: Locator;
   readonly empty: Locator;
   readonly cut: Locator;
+  readonly series: Locator;
+  readonly seriesPanels: Locator;
+  readonly seriesNames: Locator;
+  readonly seriesCaption: Locator;
+  readonly runningWeek: Locator;
+  readonly runningWords: Locator;
+  readonly offAxis: Locator;
+  readonly seriesCut: Locator;
 
   constructor(private readonly page: Page) {
     this.screen = page.getByTestId('dashboard');
@@ -221,8 +235,12 @@ export class DashboardPage {
     this.byMore = page.getByTestId('dashboard.by.more');
     this.color = page.getByTestId('dashboard.color');
     this.colorWords = page.getByTestId('dashboard.color.words');
+    this.presentation = this.cardHead.getByRole('group', { name: 'Presentation' }).getByRole('button');
     this.rowsPresentation = page.getByTestId('dashboard.presentation.rows');
+    this.orderPresentation = page.getByTestId('dashboard.presentation.order');
+    this.timePresentation = page.getByTestId('dashboard.presentation.time');
     this.tablePresentation = page.getByTestId('dashboard.presentation.table');
+    this.grains = this.cardHead.getByRole('group', { name: 'Grain' }).getByRole('button');
     this.relative = page.getByTestId('dashboard.relative');
     this.copy = page.getByTestId('dashboard.copy');
     this.csv = page.getByTestId('dashboard.csv');
@@ -275,6 +293,14 @@ export class DashboardPage {
     this.medianTitles = page.locator('g:has(> [data-testid="dashboard.median"]) > title');
     this.empty = page.getByTestId('dashboard.empty');
     this.cut = page.getByTestId('dashboard.cut');
+    this.series = page.getByTestId('dashboard.series');
+    this.seriesPanels = page.getByTestId('dashboard.series.panel');
+    this.seriesNames = page.getByTestId('dashboard.series.name');
+    this.seriesCaption = page.getByTestId('dashboard.series.caption');
+    this.runningWeek = page.getByTestId('dashboard.series.running');
+    this.runningWords = page.getByTestId('dashboard.series.running.words');
+    this.offAxis = page.getByTestId('dashboard.series.off');
+    this.seriesCut = page.getByTestId('dashboard.series.cut');
   }
 
   /** The row whose label is `label`. */
@@ -292,6 +318,17 @@ export class DashboardPage {
       menu: head.getByTestId('dashboard.measure.menu'),
       remove: head.getByTestId('dashboard.measure.remove'),
     };
+  }
+
+  /** The grain over time named `name`: Week, Day, Weekday or Hour. */
+  grain(name: string): Locator {
+    return this.grains.filter({ hasText: new RegExp(`^${name}$`) });
+  }
+
+  /** A series' panel `index`: its scale's figures, from 0 up, and its paths, one a hue: its columns, its dots, and its line over time. */
+  seriesPanel(index: number): { scale: Locator; columns: Locator; dots: Locator; line: Locator } {
+    const panel = this.seriesPanels.nth(index);
+    return { scale: panel.getByTestId('dashboard.series.scale'), columns: panel.locator('path.column'), dots: panel.locator('path.dot'), line: panel.locator('path.pline') };
   }
 
   /** A choice of the heading's panel: an aggregate or a grain, by its key. */
@@ -446,17 +483,22 @@ export class DashboardPage {
     return this.reads('/api/dashboard/rows');
   }
 
+  /** The states the page asks the series of from the call on, as it sends them; read by the answer. */
+  seriesReads(): () => string[] {
+    return this.reads('/api/dashboard/series');
+  }
+
   /**
    * The states whose rows the server answered from the call on, a read the page cancelled left
    * out, as the dev server's second mount of a query cancels the first's; read by the answer.
    */
   rowsAnswered(): () => string[] {
-    const states: string[] = [];
-    this.page.on('requestfinished', (request) => {
-      const url = new URL(request.url());
-      if (url.pathname === '/api/dashboard/rows') states.push(url.searchParams.get('state') ?? '');
-    });
-    return () => states;
+    return this.reads('/api/dashboard/rows', 'requestfinished');
+  }
+
+  /** The states whose series the server answered from the call on, a read the page cancelled left out as `rowsAnswered()` leaves it; read by the answer. */
+  seriesAnswered(): () => string[] {
+    return this.reads('/api/dashboard/series', 'requestfinished');
   }
 
   /** The states the page asks the quick filters' counts of from the call on, each a task started; read by the answer. */
@@ -544,12 +586,15 @@ export class DashboardPage {
     return this.main.evaluate((main) => main.scrollTop);
   }
 
-  private reads(path: string): () => string[] {
+  /** The states of the requests to `path` from the call on, each as it is sent, or as its answer ends. */
+  private reads(path: string, at: 'request' | 'requestfinished' = 'request'): () => string[] {
     const states: string[] = [];
-    this.page.on('request', (request) => {
+    const seen = (request: Request) => {
       const url = new URL(request.url());
       if (url.pathname === path) states.push(url.searchParams.get('state') ?? '');
-    });
+    };
+    if (at === 'request') this.page.on('request', seen);
+    else this.page.on('requestfinished', seen);
     return () => states;
   }
 }

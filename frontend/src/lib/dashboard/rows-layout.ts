@@ -18,6 +18,7 @@ import type { components } from '@/lib/api/generated/types';
 import { clip, type Measure } from './clip';
 import { dayTime } from './dates';
 import { figure, multiple, percent, whole, type Format } from './figures';
+import { OTHERS, valueFill } from './palette';
 
 export type Rows = components['schemas']['RowsResponseSchema.b67cf98'];
 type Answered = Rows['measures'][number];
@@ -29,11 +30,6 @@ type Sort = Rows['sort'];
 const MAX_ROWS = 40;
 /** The rows Show all draws at most. */
 export const SHOW_ALL = 1000;
-
-/** The categorical palette's size (`--series-0` to `--series-19`, dashboard.css). */
-const SERIES = 20;
-/** A bar no color splits, and the color's values folded into one. */
-const UNSPLIT = 'var(--series-other)';
 
 const HEAD_HEIGHT = 22;
 /** A heading's text: its size and weight (dashboard.css, `.rowheads`). */
@@ -138,9 +134,6 @@ interface Column {
   words: (value: number | null) => string;
 }
 
-/** The color's value at `index` in its order, folded or its own. */
-const fill = (others: number, index: number) => (others > 0 ? UNSPLIT : `var(--series-${index % SERIES})`);
-
 interface Options {
   width: number;
   relative: boolean;
@@ -187,14 +180,14 @@ function cellOf(row: Row, column: Column, colorValues: ColorValue[], barWidth: n
   const split = row.split?.[column.j];
   const parts = split
     ? colorValues
-        .map((colorValue, index) => ({ fill: fill(colorValue.others, index), amount: (split[index] ?? 0) / column.by }))
+        .map((colorValue, index) => ({ fill: valueFill(colorValue.others, index), amount: (split[index] ?? 0) / column.by }))
         .filter((part) => part.amount > 0)
     : [];
   const segments: Segment[] = [];
   let mark: Cell['mark'] = null;
   if (value !== null) {
     let x = column.x0;
-    for (const part of parts.length > 0 ? parts : [{ fill: UNSPLIT, amount: value }]) {
+    for (const part of parts.length > 0 ? parts : [{ fill: OTHERS, amount: value }]) {
       if (part.amount <= 0) continue;
       const segmentWidth = (part.amount / column.max) * barWidth;
       segments.push({ x, width: Math.max(segmentWidth, 0.5), fill: part.fill });

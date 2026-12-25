@@ -1,16 +1,17 @@
 /**
  * The headings of a view's measures, what they read and what they do (F163.4; the mockup's
- * `heads.js`): a press on a heading's name sorts by its column, largest first and then the other
- * way; its × removes its measure, the last one having none; its menu's sign opens its panel, which
+ * `heads.js`), a column's in the rows and in a table, a panel's title in a series: a press on a
+ * column's heading's name sorts by it, largest first and then the other way, a series having no
+ * sort; its × removes its measure, the last one having none; its menu's sign opens its panel, which
  * a change in it leaves open, since the panel is held by the measure's place and not by the
  * answer; a change in place sets the measure there. A threshold made in the panel, by Filter…, joins
  * the scope's chips, a new entry, the panel closed (F162.5).
  *
- * A heading is dragged to move its column: a press and a move of more than 4 px lift it, its name
- * following the pointer, and a line marks where it would drop, between two columns, where that
- * moves it; a release there moves it, Esc or a release on its own place leaves it, and the
- * release's click sorts nothing. What a drag holds is the page's, read on each move from the
- * columns' extents the presentation marks with `data-slot`, the measure's place: the walk's event
+ * A heading is dragged to move its column, across the chart, or its panel, down it: a press and a
+ * move of more than 4 px lift it, its name following the pointer, and a line marks where it would
+ * drop, between two columns or two panels, where that moves it; a release there moves it, Esc or a
+ * release on its own place leaves it, and the release's click sorts nothing. What a drag holds is the
+ * page's, read on each move from the extents the presentation marks with `data-slot`, the measure's place: the walk's event
  * reading the rows again under it leaves it as it is. Its name and the line are drawn by hand into
  * the node `DragLayer` renders empty (F164.1), so that a move renders nothing; the card renders as
  * a heading lifts and as its drag ends. Where the rows keep the first measure's sort by default, a
@@ -22,9 +23,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Pointer
 import { useViewWords } from '@/hooks/use-view-words';
 import type { Words } from '@/lib/dashboard/describe';
 import { changed, measureNames, moved, removed } from '@/lib/dashboard/measures';
-import { stateOf } from '@/lib/dashboard/queries';
-import type { Rows } from '@/lib/dashboard/rows-layout';
-import { sortedBy } from '@/lib/dashboard/sorts';
+import { stateOf, type Answer } from '@/lib/dashboard/queries';
+import { sortedBy, type Sort } from '@/lib/dashboard/sorts';
 import { measureKey, readState, type Chip, type ViewState } from '@/lib/dashboard/state';
 import { cssPx } from '@/lib/zoom';
 
@@ -40,7 +40,9 @@ const LIFT = 4;
 export interface Heads {
   state: ViewState;
   /** The answer drawn. */
-  rows: Rows;
+  answer: Answer;
+  /** The sort its rows are in, which a heading's name changes; none in a series, whose names sort nothing. */
+  sorted: Sort | null;
   /** Each of its measures' name, and its heading's tooltip. */
   names: readonly string[];
   titles: readonly string[];
@@ -61,7 +63,10 @@ export interface Heads {
 }
 
 /** The answer drawn is of the state's measures, in their order. */
-const inStep = (state: ViewState, rows: Rows) => state.measures.map(measureKey).join('&') === rows.measures.map((measure) => measure.key).join('&');
+const inStep = (state: ViewState, answer: Answer) => state.measures.map(measureKey).join('&') === answer.measures.map((measure) => measure.key).join('&');
+
+/** The sort an answer is in: its rows', none for a series. */
+const sortOf = (answer: Answer): Sort | null => ('sort' in answer ? answer.sort : null);
 
 /** A measure's figure's line, or its ratio's. */
 function lineOf(measure: Measure | undefined, words: Words): string | null {
@@ -70,14 +75,28 @@ function lineOf(measure: Measure | undefined, words: Words): string | null {
   return null;
 }
 
-/** Each column's extent sideways, in the measures' order: the union of its `data-slot` elements. */
-function slotsOf(chart: Element): { left: number; right: number; top: number }[] {
-  const by = new Map<number, { left: number; right: number; top: number }>();
+/** A box as a drag reads it, in the window's pixels: `from` and `to` the way it goes, `low` and `high` across it. */
+interface Extent {
+  from: number;
+  to: number;
+  low: number;
+  high: number;
+}
+
+/** `element`'s box for a drag down the chart, or across it. */
+function extentOf(element: Element, down: boolean): Extent {
+  const { left, right, top, bottom } = element.getBoundingClientRect();
+  return down ? { from: top, to: bottom, low: left, high: right } : { from: left, to: right, low: top, high: bottom };
+}
+
+/** Each column's extent, or each panel's, in the measures' order: the union of its `data-slot` elements. */
+function slotsOf(chart: Element, down: boolean): Extent[] {
+  const by = new Map<number, Extent>();
   for (const slot of chart.querySelectorAll<HTMLElement>('[data-slot]')) {
-    const box = slot.getBoundingClientRect();
+    const box = extentOf(slot, down);
     const j = Number(slot.dataset.slot);
-    const was = by.get(j);
-    by.set(j, was === undefined ? { left: box.left, right: box.right, top: box.top } : { left: Math.min(was.left, box.left), right: Math.max(was.right, box.right), top: Math.min(was.top, box.top) });
+    const was = by.get(j) ?? box;
+    by.set(j, { from: Math.min(was.from, box.from), to: Math.max(was.to, box.to), low: Math.min(was.low, box.low), high: Math.max(was.high, box.high) });
   }
   return [...by.keys()].sort((a, b) => a - b).map((j) => by.get(j)!);
 }
@@ -85,7 +104,7 @@ function slotsOf(chart: Element): { left: number; right: number; top: number }[]
 /** What a drag reads of the hook and sets on it. */
 interface DragHook {
   /** The view as last drawn, which a release moves. */
-  latest: RefObject<{ state: ViewState | null; rows: Rows | undefined; place: Place }>;
+  latest: RefObject<{ state: ViewState | null; answer: Answer | undefined; place: Place }>;
   layer: RefObject<HTMLDivElement | null>;
   /** The drag's end, which the view's leaving calls. */
   ending: RefObject<(() => void) | null>;
@@ -95,12 +114,14 @@ interface DragHook {
 
 /**
  * A heading's drag, from its press: lifted by the pointer's travel, its name following the pointer
- * and the line marking its drop; a release moves its column, and Esc puts it back.
+ * and the line marking its drop; a release moves its column or its panel, and Esc puts it back.
  */
 class HeadDrag {
   private readonly j: number;
   private readonly head: HTMLElement;
   private readonly chart: Element;
+  /** The headings stand under each other, a series' panels', and it is dragged down the chart; else across it. */
+  private readonly down: boolean;
   private readonly start: { x: number; y: number };
   private readonly grip: DOMRect;
   // The heading's name following the pointer, and the line marking the drop while there is one.
@@ -120,6 +141,7 @@ class HeadDrag {
     this.j = j;
     this.head = event.currentTarget;
     this.chart = this.head.closest('.dash-chart')!;
+    this.down = this.head.closest('.dash-phead') !== null;
     this.start = { x: event.clientX, y: event.clientY };
     this.grip = this.head.getBoundingClientRect();
     this.ghost = document.createElement('div');
@@ -127,7 +149,7 @@ class HeadDrag {
     this.ghost.dataset.testid = 'dashboard.drag-ghost';
     this.ghost.textContent = name;
     this.mark = document.createElement('div');
-    this.mark.className = 'dash-dropmark';
+    this.mark.className = this.down ? 'dash-dropmark down' : 'dash-dropmark';
     this.mark.dataset.testid = 'dashboard.drop-mark';
     this.hook = hook;
   }
@@ -149,7 +171,7 @@ class HeadDrag {
 
   private move(moving: PointerEvent): void {
     if (this.off) return;
-    const slots = slotsOf(this.chart);
+    const slots = slotsOf(this.chart, this.down);
     if (!this.lifted) {
       if ((Math.abs(moving.clientX - this.start.x) < LIFT && Math.abs(moving.clientY - this.start.y) < LIFT) || slots.length < 2) return;
       this.lifted = true;
@@ -161,28 +183,35 @@ class HeadDrag {
     // The pointer and the boxes are the window's pixels; the ghost and the line stand in the page's.
     this.ghost.style.left = `${cssPx(moving.clientX - (this.start.x - this.grip.left))}px`;
     this.ghost.style.top = `${cssPx(moving.clientY - (this.start.y - this.grip.top))}px`;
-    // The drop's place: the number of columns whose middle the pointer is past.
-    const k = slots.filter((slot) => (slot.left + slot.right) / 2 < moving.clientX).length;
+    // The drop's place: the number of columns, or panels, whose middle the pointer is past.
+    const pointer = this.down ? moving.clientY : moving.clientX;
+    const k = slots.filter((slot) => (slot.from + slot.to) / 2 < pointer).length;
     this.at = k === this.j || k === this.j + 1 ? null : k;
-    let line: { left: number; top: number; height: number } | null = null;
-    if (this.at !== null) {
-      const gap = (slots[1].left - slots[0].right) / 2;
-      const edges = [slots[0].left - gap, ...slots.slice(1).map((slot, index) => (slots[index].right + slot.left) / 2), slots[slots.length - 1].right + gap];
-      const main = this.head.closest('.dash-main')!.getBoundingClientRect();
-      const bounds = (this.head.closest('.dash-tablewrap') ?? this.chart).getBoundingClientRect();
-      const top = Math.max(Math.min(...slots.map((slot) => slot.top)), main.top, bounds.top);
-      const bottom = Math.min(bounds.bottom, main.bottom);
-      const x = edges[this.at];
-      if (x >= Math.max(main.left, bounds.left) && x <= Math.min(main.right, bounds.right)) line = { left: cssPx(x) - 1, top: cssPx(top), height: cssPx(Math.max(0, bottom - top)) };
-    }
+    const line = this.at === null ? null : this.lineAt(this.at, slots);
     if (line === null) {
       this.mark.remove();
       return;
     }
-    this.mark.style.left = `${line.left}px`;
-    this.mark.style.top = `${line.top}px`;
-    this.mark.style.height = `${line.height}px`;
+    const [along, across, length] = this.down ? (['top', 'left', 'width'] as const) : (['left', 'top', 'height'] as const);
+    this.mark.style[along] = `${line.at}px`;
+    this.mark.style[across] = `${line.low}px`;
+    this.mark.style[length] = `${line.length}px`;
     if (!this.mark.isConnected) this.ghost.after(this.mark);
+  }
+
+  /** The line of a drop at the place `at`, in the page's pixels: along the drag, and from where across it and how long, inside what the main area shows; none where the drop is out of its sight. */
+  private lineAt(at: number, slots: readonly Extent[]): { at: number; low: number; length: number } | null {
+    const last = slots[slots.length - 1];
+    const gap = (slots[1].from - slots[0].to) / 2;
+    const edges = [slots[0].from - gap, ...slots.slice(1).map((slot, index) => (slots[index].to + slot.from) / 2), last.to + gap];
+    const main = extentOf(this.head.closest('.dash-main')!, this.down);
+    const bounds = extentOf(this.head.closest('.dash-tablewrap') ?? this.chart, this.down);
+    const edge = edges[at];
+    if (edge < Math.max(main.from, bounds.from) || edge > Math.min(main.to, bounds.to)) return null;
+    const low = Math.max(Math.min(...slots.map((slot) => slot.low)), main.low, bounds.low);
+    // Across the chart the line runs down to its foot; down it, as wide as the panels.
+    const high = Math.min(this.down ? Math.max(...slots.map((slot) => slot.high)) : bounds.high, main.high);
+    return { at: cssPx(edge) - 1, low: cssPx(low), length: cssPx(Math.max(0, high - low)) };
   }
 
   private end(): void {
@@ -204,10 +233,11 @@ class HeadDrag {
     };
     window.addEventListener('click', eat, true);
     setTimeout(() => window.removeEventListener('click', eat, true), 0);
-    const { state: was, rows: drawn, place: to } = this.hook.latest.current;
+    const { state: was, answer: drawn, place: to } = this.hook.latest.current;
     if (this.off || this.at === null || was === null || drawn === undefined || !inStep(was, drawn)) return;
     const next = moved(was, this.j, this.at);
-    to(was.sort === null && drawn.measures.some((measure) => measure.key === drawn.sort.column) ? { ...next, sort: drawn.sort } : next, true);
+    const sort = sortOf(drawn);
+    to(was.sort === null && sort !== null && drawn.measures.some((measure) => measure.key === sort.column) ? { ...next, sort } : next, true);
   }
 
   // Esc puts the heading back; the release that follows is still the drag's, and moves nothing.
@@ -221,16 +251,16 @@ class HeadDrag {
   }
 }
 
-/** The headings of `rows`, the view's answer drawn for `state`; none before both stand. */
-export function useMeasureHeads(state: ViewState | null, rows: Rows | undefined, place: Place): Heads | null {
+/** The headings of `answer`, the view's drawn for `state`; none before both stand. */
+export function useMeasureHeads(state: ViewState | null, answer: Answer | undefined, place: Place): Heads | null {
   const words = useViewWords();
   const [open, setOpen] = useState<number | null>(null);
   const [dragged, setDragged] = useState<number | null>(null);
   const layer = useRef<HTMLDivElement>(null);
-  const names = rows === undefined ? [] : measureNames(rows, words);
-  const latest = useRef({ state, rows, place, names });
+  const names = answer === undefined ? [] : measureNames(answer, words);
+  const latest = useRef({ state, answer, place, names });
   useLayoutEffect(() => {
-    latest.current = { state, rows, place, names };
+    latest.current = { state, answer, place, names };
   });
   // A drag's listeners, taken off as it ends or as the view leaves.
   const ending = useRef<(() => void) | null>(null);
@@ -240,19 +270,21 @@ export function useMeasureHeads(state: ViewState | null, rows: Rows | undefined,
   const press = useCallback((j: number, event: ReactPointerEvent<HTMLElement>) => {
     const now = latest.current;
     if (event.button !== 0 || (event.target as Element).closest('.ctl, .dash-headpane') !== null) return;
-    if (now.state === null || now.rows === undefined || now.state.measures.length < 2 || !inStep(now.state, now.rows)) return;
+    if (now.state === null || now.answer === undefined || now.state.measures.length < 2 || !inStep(now.state, now.answer)) return;
     new HeadDrag(j, event, now.names[j], { latest, layer, ending, setOpen, setDragged }).follow();
   }, []);
 
-  if (state === null || rows === undefined) return null;
-  const shown = readState(stateOf(rows.address)).measures;
-  const many = rows.measures.length > 1;
-  const titles = rows.measures.map((answered, j) =>
-    [names[j], lineOf(shown[j], words), answered.refused === null ? null : `Refused by ${rows.by.label}: ${answered.refused}`, many ? 'Drag to move the column' : null].filter(Boolean).join('\n'),
+  if (state === null || answer === undefined) return null;
+  const shown = readState(stateOf(answer.address)).measures;
+  const sorted = sortOf(answer);
+  const drag = answer.measures.length < 2 ? null : `Drag to move the ${sorted === null ? 'panel' : 'column'}`;
+  const titles = answer.measures.map((answered, j) =>
+    [names[j], lineOf(shown[j], words), answered.refused === null ? null : `Refused by ${answer.by.label}: ${answered.refused}`, drag].filter(Boolean).join('\n'),
   );
   return {
     state,
-    rows,
+    answer,
+    sorted,
     names,
     titles,
     open,
@@ -261,11 +293,11 @@ export function useMeasureHeads(state: ViewState | null, rows: Rows | undefined,
     dragged,
     layer,
     sort: (j) => {
-      const column = rows.measures[j].key;
-      if (state.measures.some((measure) => measureKey(measure) === column)) place({ ...state, sort: sortedBy(rows.sort, column) }, true);
+      const column = answer.measures[j].key;
+      if (sorted !== null && state.measures.some((measure) => measureKey(measure) === column)) place({ ...state, sort: sortedBy(sorted, column) }, true);
     },
     remove: (j) => {
-      const next = removed(state, rows.measures[j].key);
+      const next = removed(state, answer.measures[j].key);
       if (next === state) return;
       setOpen(null);
       place(next, true);

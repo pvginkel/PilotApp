@@ -11,10 +11,14 @@
  * Token kind under a rule after it: a color is a part, an attribute, the token's kind or none
  * (`backend/app/dashboard/reading.py`). In both a favorite rises to Favorites at the top, in the
  * list's own order; None takes no star.
+ *
+ * The presentation's control offers rows, the points in order where the By has an order dimension,
+ * the scope over time, and a table; over time its grain stands beside it, one of the catalogue's
+ * time dimensions, the first where a view turns to time.
  */
 
 import type { Catalogue } from './queries';
-import type { ViewState } from './state';
+import { isSeries, type ViewState } from './state';
 
 type Dimensions = Catalogue | undefined;
 
@@ -136,6 +140,36 @@ export function colorWords(dimensions: Dimensions, color: string | null): string
   return dimensions?.dimensions?.find((dimension) => dimension.key === color)?.label ?? color;
 }
 
+type Presentation = ViewState['presentation'];
+
+/** A choice of the presentation's control, or of the grain's beside it. */
+interface Choice<T extends string> {
+  value: T;
+  label: string;
+  /** What it draws, its tooltip. */
+  title: string;
+}
+
+/** The grains' short names; a time dimension with none here takes its own. */
+const GRAINS: Record<string, string> = { qweek: 'Week', day: 'Day', weekday: 'Weekday', hod: 'Hour' };
+
+/** The grains of a view over time: the catalogue's time dimensions, in its order. */
+export const grainsOverTime = (dimensions: Dimensions): Choice<string>[] =>
+  offered(dimensions, 'time').map((dimension) => ({ value: dimension.key, label: GRAINS[dimension.key] ?? dimension.label, title: dimension.line }));
+
+/** What the presentation's control offers the view: in order only where the By has an order. */
+export function presentations(state: ViewState, dimensions: Dimensions): Choice<Presentation>[] {
+  const by = dimensions?.dimensions?.find((dimension) => dimension.key === state.by);
+  const label = by?.label ?? state.by;
+  const ordered = offered(dimensions, 'order').some((dimension) => dimension.base === state.by);
+  return [
+    { value: 'rows', label: 'Rows', title: `A row per ${label}` },
+    ...(ordered ? [{ value: 'order', label: 'In order', title: `The ${by?.many ?? label} as points in order, with the rolling median and its band` } as const] : []),
+    ...(offered(dimensions, 'time').length > 0 ? [{ value: 'time', label: 'Over time', title: 'The scope over time, stacked by the color' } as const] : []),
+    { value: 'table', label: 'Table', title: 'The rows as a table, with every measure’s n' },
+  ];
+}
+
 /**
  * The view By `by`: the sort and the drawer's row let go; a series in order where `by` has no order
  * dimension, and lanes where it is no part, falling back to rows, a series in order reading its
@@ -154,10 +188,17 @@ export function byPicked(state: ViewState, by: string, dimensions: Dimensions): 
   return { ...state, ...shown, by, sort: null, selected: null, item: null, itemGrain: null };
 }
 
-/** The view presented as rows or as a table: the sort kept but a series' sort on its axis, the drawer's row let go. */
-export function presented(state: ViewState, presentation: 'rows' | 'table'): ViewState {
-  return { ...state, presentation, axis: null, sort: state.sort?.column === 'axis' ? null : state.sort, selected: null, item: null };
+/**
+ * The view presented as `presentation`, over time by its first grain: the drawer's row let go, and
+ * the sort with it where a series is entered or left, which asks another dimension than the By.
+ */
+export function presented(state: ViewState, presentation: Presentation, dimensions: Dimensions): ViewState {
+  const next: ViewState = { ...state, presentation, axis: presentation === 'time' ? offered(dimensions, 'time')[0].key : null, selected: null, item: null };
+  return isSeries(state) || isSeries(next) ? { ...next, sort: null } : next;
 }
+
+/** The view over time by the grain `grain`, the sort and the drawer's row let go. */
+export const grained = (state: ViewState, grain: string): ViewState => ({ ...state, axis: grain, sort: null, selected: null, item: null });
 
 /** The view colored by `color`, none for None: the color's values lit let go with it. */
 export const colored = (state: ViewState, color: string | null): ViewState => ({ ...state, color, lit: null });
