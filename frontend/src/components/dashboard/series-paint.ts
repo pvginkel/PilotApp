@@ -4,6 +4,7 @@
  * page's own elements, React's.
  */
 
+import type { StripMarks } from '@/lib/dashboard/series-events';
 import type { Fill, PanelMarks, SeriesLayout } from '@/lib/dashboard/series-layout';
 import type { MarkerMark } from '@/lib/dashboard/series-markers';
 import { line, node } from './svg-node';
@@ -63,9 +64,20 @@ const markerNodes = (markers: readonly MarkerMark[], bottom: number) => [
   ),
 ];
 
+/** The events' strip: its name and its track, with the points' cells, an error's over the others, or why it holds none in its place. */
+const stripNode = ({ top, height, baseline, others, errors, none }: StripMarks, { left, right }: SeriesLayout) =>
+  node(
+    'g',
+    { class: 'evstrip', 'data-testid': 'dashboard.series.events' },
+    node('text', { x: left - 6, y: baseline, class: 'evlab', 'text-anchor': 'end' }, 'Events'),
+    ...(none === null
+      ? [node('rect', { x: left, y: top, width: right - left, height, rx: 1, class: 'evtrack' }), ...path(others, 'evcell'), ...path(errors, 'evcell err')]
+      : [node('text', { x: left, y: baseline, class: 'evlab', 'data-testid': 'dashboard.series.events.none' }, none)]),
+  );
+
 /** Paints `layout` into `plot`, in place of what it held. */
 export function paintSeries(plot: SVGGElement, layout: SeriesLayout): void {
-  const { left, right, top, bottom, marked, running, markers, panels, names, caption } = layout;
+  const { left, right, top, bottom, foot, marked, running, markers, panels, strip, names, caption } = layout;
   plot.replaceChildren(
     hatch(),
     ...marked.map(({ x, width }) => node('rect', { x, y: top, width, height: bottom - top, class: 'markedcol' })),
@@ -83,10 +95,11 @@ export function paintSeries(plot: SVGGElement, layout: SeriesLayout): void {
     ...panels.map((panel) => panelNode(panel, layout)),
     ...markerNodes(markers, bottom),
     line(left, right, bottom, bottom, 'axis'),
+    ...(strip === null ? [] : [stripNode(strip, layout)]),
     ...names.flatMap(({ x, words }) => [
-      line(x, x, bottom, bottom + 4, 'axis'),
-      node('text', { x, y: bottom + 16, class: 'xlab', 'text-anchor': 'middle', 'data-testid': 'dashboard.series.name' }, words),
+      line(x, x, bottom, bottom + (foot > bottom ? 3 : 4), 'axis'),
+      node('text', { x, y: foot + 16, class: 'xlab', 'text-anchor': 'middle', 'data-testid': 'dashboard.series.name' }, words),
     ]),
-    node('text', { x: right, y: bottom + 32, class: 'xcap', 'text-anchor': 'end', 'data-testid': 'dashboard.series.caption' }, caption),
+    node('text', { x: right, y: foot + 32, class: 'xcap', 'text-anchor': 'end', 'data-testid': 'dashboard.series.caption' }, caption),
   );
 }

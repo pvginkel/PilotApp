@@ -112,7 +112,7 @@ test.describe('Over a series', () => {
     expect(await middle(dashboard.hotDot)).toBeCloseTo(surface.x + 2.5 * step, 0);
     // The dot a point has is 4 px and less of radius; grown, near twice that.
     expect((await box(dashboard.hotDot)).width).toBeGreaterThan(14);
-    await expect(dashboard.tipHeads).toHaveText([/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2}( \d{4})?$/]);
+    await expect(dashboard.tipHeads).toHaveText([/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2}( \d{4})?$/, /^\d+ events?$/]);
     const share = figure('share', points[2].values[0]);
     expect((await dashboard.tipLines())[0]).toMatch(new RegExp(`^Overhead ratio: ${share} \\([\\d.]+×\\) · n ${points[2].n[0]}$`));
     expect((await dashboard.tipLines()).at(-1)).toBe('A click sets the time to it');

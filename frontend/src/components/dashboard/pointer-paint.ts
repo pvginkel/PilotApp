@@ -5,6 +5,7 @@
  */
 
 import { tipSpot, type CrossLine, type Spot, type TipLine } from '@/lib/dashboard/pointer';
+import { cn } from '@/lib/utils';
 import { cssPx } from '@/lib/zoom';
 import { line, node } from './svg-node';
 
@@ -24,6 +25,8 @@ function tipLine(each: TipLine): HTMLElement {
       return box('div', 'note', each.words);
     case 'marker':
       return box('div', each.shift ? 'marker shift' : 'marker', each.words);
+    case 'event':
+      return box('div', cn('r', each.isError && 'err', !each.drawn && 'off'), box('span', 'k', each.name), box('span', 'v', each.words));
     case 'figure': {
       const swatch = each.fill === undefined ? [] : [box('span', 'sw')];
       for (const hue of swatch) hue.style.background = each.fill!;

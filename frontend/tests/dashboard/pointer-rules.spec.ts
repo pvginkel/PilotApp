@@ -169,7 +169,7 @@ test.describe('Over a series', () => {
   const chart = layOut(weeks, { width: 492 });
   const [ratios, items] = chart.panels;
   const under = (x: number, y: number) => seriesUnder(chart, weeks.points.length, { x, y });
-  const tip = (answer: Series, at: number, drills = true) => said(seriesTip(answer, { point: at, dot: null }, names, WORDS, drills));
+  const tip = (answer: Series, at: number, drills = true) => said(seriesTip(answer, { point: at, dot: null }, names, WORDS, [], drills));
 
   test('a spot is in the place of a point, the ends’ past them, and on the point’s own dot in a panel of points, whichever side of it', () => {
     expect(under(75, ratios.top + 200)).toEqual({ point: 0, dot: { panel: 0, at: 0, x: 174, y: expect.closeTo(ratios.scale[2].y, 1), fill: 'var(--series-1)' } });
@@ -216,7 +216,7 @@ test.describe('Over a series', () => {
   });
 
   test('its panel on an item’s dot has the item, its time and its own figure, and that a click opens it where it opens anything', () => {
-    const on = (at: number) => said(seriesTip(weeks, { point: items.places[at].at === 2 ? 1 : 0, dot: { panel: 1, ...items.places[at] } }, names, WORDS, true)).slice(-4);
+    const on = (at: number) => said(seriesTip(weeks, { point: items.places[at].at === 2 ? 1 : 0, dot: { panel: 1, ...items.places[at] } }, names, WORDS, [], true)).slice(-4);
     expect(on(0).slice(1)).toEqual(['# Turn 1 · brief — 12 Nov 11:00', '> Cost: $2.00 (1.0×)', 'A click opens this item']);
     expect(on(1).slice(2)).toEqual(['# i8 — 12 Nov 11:00', '> Cost: $8.00 (4.0×)']);
     expect(on(2)).toEqual(['# i4 — 12 Nov 11:00', '> Cost: $4.00 (2.0×)', '- rolling median, IQR: $2.00, $1.00–$3.00', 'A click opens this item']);

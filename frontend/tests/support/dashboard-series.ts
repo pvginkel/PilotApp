@@ -1,11 +1,12 @@
 /**
  * An invented series for the specs that hold its rules with no page: a panel, a point over time or in
- * order, an item's dot, a band, a color, a marker, and the answer of them; and that answer laid out, on
- * a text measured at 5 px a letter.
+ * order, an item's dot, a band, a color, a marker, the answer of them and that of its events; and that
+ * answer laid out, on a text measured at 5 px a letter.
  */
 
 import type { Words } from '@/lib/dashboard/describe';
 import { drawsOf } from '@/lib/dashboard/series-draws';
+import type { SeriesEvents, Strip } from '@/lib/dashboard/series-events';
 import { layOutSeries, type Series } from '@/lib/dashboard/series-layout';
 import type { ViewState } from '@/lib/dashboard/state';
 
@@ -109,6 +110,20 @@ export const version = (at: string, value: string, before = '1.0'): Marker => ({
 /** Where `role` began to run on the model `value`, at high effort, after another. */
 export const shift = (at: string, role: string, value: string, before = 'claude-opus-4-5'): Marker => ({ kind: 'model', role, value: { model: value, effort: 'high' }, before: { model: before, effort: null }, at });
 
+/** The events of a series' points: of two kinds that are errors, `burnt` and `spilt`, and two that are none, `stirred` and `tasted`; `buckets` each point's by its key, its counts in that order. */
+export const strip = (buckets: readonly (readonly [Point['key'], readonly [number, number, number, number]])[], more: Partial<Strip> = {}): Strip => ({
+  address: '#dash/t=all',
+  look: [],
+  notes: [],
+  zone: 'Europe/Amsterdam',
+  window: null,
+  by: { key: 'day', label: 'Day', group: 'time' },
+  kinds: ['burnt', 'spilt', 'stirred', 'tasted'].map((key, at) => ({ key, label: `It ${key}`, is_error: at < 2, total: buckets.reduce((sum, [, counts]) => sum + counts[at], 0) })),
+  buckets: buckets.map(([key, counts]) => ({ key, counts: [...counts], errors: counts[0] + counts[1] })),
+  refused: null,
+  ...more,
+});
+
 /** Three kinds of marker; and quota weeks 45 to 47 of the catalogue's, and one cut short that has no number; the 47th is running. */
 export const WORDS = {
   dimensions: {
@@ -140,8 +155,8 @@ export const item = (at: number, value: number, more: Partial<Dot> = {}): Dot =>
 export const quartiles = ([first, median, third]: readonly [number, number, number]) => ({ first, median, third });
 
 /** A chart whose points stand 100 px apart, three of them at the least, the plot 74 px from its left and 18 px short of its right; half a week into the running one, on a text of 5 px a letter; every part of it drawn but those `draw` leaves out. */
-export const layOut = (answer: Series, { width = 92 + 100 * answer.points.length, locale = 'nl-NL', now = '2026-11-22T22:00:00Z', draw = {} as Partial<Draw>, markers = null as ViewState['markers'], relative = false } = {}) =>
-  layOutSeries(answer, { width, measure: (text) => text.length * 5, words: WORDS, now: new Date(now), locale, draws: drawing(answer, draw), markers, relative });
+export const layOut = (answer: Series, { width = 92 + 100 * answer.points.length, locale = 'nl-NL', now = '2026-11-22T22:00:00Z', draw = {} as Partial<Draw>, events = null as SeriesEvents | null, markers = null as ViewState['markers'], eventKinds = null as ViewState['events'], relative = false } = {}) =>
+  layOutSeries(answer, { width, measure: (text) => text.length * 5, words: WORDS, now: new Date(now), locale, events, draws: drawing(answer, draw), markers, eventKinds, relative });
 
 export const colored = (...others: number[]): Color => ({
   key: 'source',

@@ -1,12 +1,12 @@
 /**
- * What the pointer reads off a series (F164.3; the mockup's `series.js`, `crosshair` and
- * `readout`), from its geometry: the point whose place it is in, and the dot it is on, the point's
- * own in a panel of points, the nearest one drawn in a panel of items. Its panel names the point,
- * a quota week by its number and its start, a day with its weekday, an item in order with its place
- * on the axis; then each measure's figure there, its multiple of the median and its n, the part a
- * mark in the scope holds with its share, and the rolling median with its quartiles; then the item
- * under the pointer; what a click does; and the point's markers, the first six of them. Pure, with no
- * DOM.
+ * What the pointer reads off a series (F164.3; the mockup's `series.js`, `crosshair` and `readout`),
+ * from its geometry: the point whose place it is in, and the dot it is on, the point's own in a panel
+ * of points, the nearest one drawn in a panel of items. Its panel names the point, a quota week by its
+ * number and its start, a day with its weekday, an item in order with its place on the axis; then each
+ * measure's figure there, its multiple of the median and its n, the part a mark in the scope holds
+ * with its share, and the rolling median with its quartiles; then the point's events
+ * (`series-events.ts`); the item under the pointer; what a click does; and the point's markers, the
+ * first six of them. Pure, with no DOM.
  */
 
 import { dayTime } from './dates';
@@ -56,8 +56,8 @@ export function seriesUnder({ left, step, panels }: SeriesLayout, count: number,
 /** The item whose dot the pointer is on; none on a point's own dot, and off the dots. */
 export const itemUnder = ({ measures }: Series, { dot }: SeriesHit): Item | null => (dot === null || measures[dot.panel].kind !== 'items' ? null : (measures[dot.panel].dots?.[dot.at] ?? null));
 
-/** The crosshair at a point: one line across every panel. */
-export const seriesCross = ({ left, step, top, bottom }: SeriesLayout, { point }: SeriesHit): CrossLine[] => [{ x: left + (point + 0.5) * step, top, bottom, on: true, label: null }];
+/** The crosshair at a point: one line across every panel and the events' strip. */
+export const seriesCross = ({ left, step, top, foot }: SeriesLayout, { point }: SeriesHit): CrossLine[] => [{ x: left + (point + 0.5) * step, top, bottom: foot, on: true, label: null }];
 
 /** A point's name in full. */
 function pointName({ by, zone }: Series, { key, label, starts_at: starts }: Point, words: Pick<Words, 'time'>): string {
@@ -81,8 +81,8 @@ const bandAt = ({ format }: Panel, quartiles: Quartiles | undefined): TipLine[] 
 
 const times = (value: number | null, { median }: Panel) => (value !== null && median ? ` (${multiple(value / median)})` : '');
 
-/** The lines of the pointer's panel at `hit`; `names` the measures', `drills` whether a click there leads anywhere now. */
-export function seriesTip(series: Series, hit: SeriesHit, names: readonly string[], words: Pick<Words, 'time'>, drills: boolean): TipLine[] {
+/** The lines of the pointer's panel at `hit`; `names` the measures', `events` those of the point's events, `drills` whether a click there leads anywhere now. */
+export function seriesTip(series: Series, hit: SeriesHit, names: readonly string[], words: Pick<Words, 'time'>, events: readonly TipLine[], drills: boolean): TipLine[] {
   const { measures, by, zone, presentation } = series;
   const { point: at, dot } = hit;
   const point = series.points[at];
@@ -95,6 +95,7 @@ export function seriesTip(series: Series, hit: SeriesHit, names: readonly string
     if (marked && value) lines.push({ kind: 'figure', name: '◇ marked', words: `${figure(panel.format, marked)} · ${percent(marked / value)}`, tone: 'sub' });
     if (panel.kind !== 'items') lines.push(...bandAt(panel, panel.band?.[at]));
   });
+  lines.push(...events);
   const item = itemUnder(series, hit);
   if (dot !== null && item !== null) {
     const panel = measures[dot.panel];

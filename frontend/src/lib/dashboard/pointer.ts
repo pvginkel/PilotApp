@@ -19,6 +19,8 @@ export type TipLine =
   | { kind: 'figure'; name: string; words: string; tone?: 'on' | 'sub'; fill?: string }
   /** A marker, in its line's colour: a change of a role's configuration, or a value first seen. */
   | { kind: 'marker'; words: string; shift: boolean }
+  /** A kind of event and how many: an error's told apart, and one whose kind the chart does not draw. */
+  | { kind: 'event'; name: string; words: string; isError: boolean; drawn: boolean }
   | { kind: 'note'; words: string };
 
 /** A vertical line of a chart's crosshair: the one the pointer is on, or one that stands at the same place elsewhere; with its words where it carries some. */

@@ -40,6 +40,9 @@ const LOOK: readonly PartKey[] = ['d', 'rel', 'mk', 'dw', 'lit', 'ev', 'z'];
 /** The parts that place a view: its time, its By, its presentation, its drill, its chips, its quick filters and its focus. */
 const PLACE: readonly PartKey[] = ['t', 'by', 'p', 'dr', 'c', 'b', 'f'];
 
+/** The parts a series' events are read of: its points and its scope, none of its figures. */
+const EVENTS: readonly PartKey[] = ['t', 'by', 'p', 'dr', 'c', 'b'];
+
 const PRESENTATIONS = ['rows', 'order', 'time', 'lanes', 'table'] as const;
 const DOTS = ['all', 'out', 'none'] as const;
 /** The parts of what a series draws that are on unless turned off, in the order `dw` writes them. */
@@ -634,6 +637,11 @@ export function lookOf(state: ViewState): string[] {
  * of look keys no new query. */
 export function withoutLook(state: ViewState): string {
   return joined(parts(state).filter(([key]) => !LOOK.includes(key)));
+}
+
+/** What a series' events are read of, as the state's normal form writes it, so that a change of a figure, of the color or of the band asks them no more. */
+export function eventsKey(state: ViewState): string {
+  return joined(parts(state).filter(([key]) => EVENTS.includes(key)));
 }
 
 /** The parts that place the view, as its normal form writes them: a chart's window lies in one place (`window.ts`). */

@@ -3,7 +3,8 @@
  * Relative and its one panel, which stays open over a change, greyed where the chart has nothing to
  * choose, the rows and a table. The panel is a frame, its head and its cross; each chart brings the
  * parts in it (`series-options.tsx`), made of the pieces here: a switch, a heading over some of them,
- * and a circled i that explains one.
+ * a line in the place of some, and a circled i that explains one. The events are a part more than one
+ * chart brings (`event-options.tsx`).
  */
 
 import { useState, type ReactNode } from 'react';
@@ -65,6 +66,11 @@ export function OptionGroup({ heading, children }: { heading: string; children: 
       {children}
     </div>
   );
+}
+
+/** A line in the place of parts there are none of, which says why. */
+export function OptionNote({ children }: { children: ReactNode }) {
+  return <p className="note">{children}</p>;
 }
 
 interface OptionSwitchProps {

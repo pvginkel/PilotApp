@@ -35,7 +35,9 @@ export const dashboardAddress = (state: string, tab = 't1') => `#dash/${tab}/${s
  * tools in the card's head, its Undo and the words of what is in view, and the brush of a drag that
  * zooms; and a series' markers, their lines and their labels, and Options (F164.2), its panel, its
  * switches, each with its count where it has one, its choice of the dots and what the automatic one
- * chose, and the two fields of the band's length.
+ * chose, and the two fields of the band's length; and the events under a series (F164.6), their strip,
+ * its cells and the line that says why it holds none, the line under the chart where they failed, and
+ * Options' switch of each kind.
  */
 export class DashboardPage {
   readonly screen: Locator;
@@ -187,6 +189,11 @@ export class DashboardPage {
   readonly undoZoom: Locator;
   readonly seriesMarkers: Locator;
   readonly seriesMarkerLabels: Locator;
+  readonly eventStrip: Locator;
+  readonly eventCells: Locator;
+  readonly errorCells: Locator;
+  readonly noEvents: Locator;
+  readonly eventsFailed: Locator;
   readonly options: Locator;
   readonly optionsPanel: Locator;
   readonly optionsClose: Locator;
@@ -347,6 +354,11 @@ export class DashboardPage {
     this.undoZoom = page.getByTestId('dashboard.window.undo');
     this.seriesMarkers = page.getByTestId('dashboard.series.marker');
     this.seriesMarkerLabels = page.getByTestId('dashboard.series.marker.label');
+    this.eventStrip = page.getByTestId('dashboard.series.events');
+    this.eventCells = this.eventStrip.locator('path.evcell:not(.err)');
+    this.errorCells = this.eventStrip.locator('path.evcell.err');
+    this.noEvents = page.getByTestId('dashboard.series.events.none');
+    this.eventsFailed = page.getByTestId('dashboard.series.events-failed');
     this.options = page.getByTestId('dashboard.options');
     this.optionsPanel = page.getByTestId('dashboard.options.panel');
     this.optionsClose = page.getByTestId('dashboard.options.close');
@@ -358,8 +370,8 @@ export class DashboardPage {
     this.bandBefore = page.getByTestId('dashboard.options.length.before');
   }
 
-  /** A switch of Options, a part of a series, or a kind of marker, by its key. */
-  option(part: 'cols' | 'med' | 'band' | `marker.${string}`): Locator {
+  /** A switch of Options, a part of a series, or a kind of marker or of event, by its key. */
+  option(part: 'cols' | 'med' | 'band' | `marker.${string}` | `event.${string}`): Locator {
     return this.page.getByTestId(`dashboard.options.${part}`);
   }
 
@@ -368,26 +380,34 @@ export class DashboardPage {
     return this.page.getByTestId(`dashboard.options.dots.${dots}`);
   }
 
-  /** The switches of Options' kinds of marker, each its name and its count, "Model and effort 2". */
-  markerOptions(): Promise<string[]> {
-    return this.optionsPanel.getByRole('group', { name: 'Markers' }).evaluate((group) =>
-      Array.from(group.querySelectorAll('.l'), (kind) => Array.from(kind.childNodes, (part) => part.textContent).join(' ')),
+  /** Options' switches, or the line in their place, under the heading `heading`. */
+  optionGroup(heading: 'Markers' | 'Events' | 'Error events' | 'Other events'): Locator {
+    return this.optionsPanel.getByRole('group', { name: heading, exact: true });
+  }
+
+  /** The switches of Options' kinds of marker, or of event that are errors or are none, each its name and its count, "Model and effort 2". */
+  kindOptions(heading: 'Markers' | 'Error events' | 'Other events'): Promise<string[]> {
+    return this.optionGroup(heading).evaluate((group) =>
+      Array.from(group.querySelectorAll('.l'), (kind) => Array.from(kind.childNodes).filter((part) => !(part instanceof Element && part.ariaHidden === 'true')).map((part) => part.textContent).join(' ')),
     );
   }
 
-  /** The lines of the pointer's panel under its head, each a figure at its name, "Cost: $1.18 · n 3", a marker or a note, one of the figure the pointer is on after a `>`. */
+  /** The lines of the pointer's panel under its head, each a figure at its name, "Cost: $1.18 · n 3", a marker or a note, one of the figure the pointer is on after a `>`, one of a kind of event the chart does not draw in brackets. */
   tipLines(): Promise<string[]> {
     return this.tip.evaluate((tip) =>
       Array.from(tip.querySelectorAll('.r, .marker, .note'), (line) => {
         const [name, words] = Array.from(line.children, (part) => part.textContent);
-        return `${line.classList.contains('on') ? '> ' : ''}${line.children.length === 0 ? line.textContent : `${name}: ${words}`}`;
+        const said = line.children.length === 0 ? line.textContent : `${name}: ${words}`;
+        return line.classList.contains('off') ? `(${said})` : `${line.classList.contains('on') ? '> ' : ''}${said}`;
       }),
     );
   }
 
-  /** Resolves once the view stands where it stays: its quick filters' counts have come, and nothing over the card moves it any more. */
+  /** Resolves once the view stands where it stays: its quick filters' counts have come, and nothing over the card moves it any more; and its figures, with a series' events, which are asked after it. */
   async settled(): Promise<void> {
     await expect(this.quickFilter('Cache misses').count).toHaveText(/\d/);
+    await expect(this.measureHeadings).not.toHaveCount(0);
+    await expect(this.series.and(this.page.locator('[aria-busy="true"]'))).toHaveCount(0);
   }
 
   /** The row whose label is `label`. */

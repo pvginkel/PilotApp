@@ -18,6 +18,8 @@
  * last one read is left out. The running quota week is hatched where time falls on the axis, which it
  * does not on a weekday's or an hour's, whose values come round again. The markers stand at their
  * moments, their labels over the plot (`series-markers.ts`). A marked point stands on the marks' tint.
+ * Between the axis and its names lies the strip of the points' events, on a line alone, its room kept
+ * until they have come (`series-events.ts`).
  *
  * A view with no point has its panels' headings alone, one under the other.
  */
@@ -29,6 +31,7 @@ import { weekWords, type Words } from './describe';
 import { figure, multiple } from './figures';
 import { valueFill } from './palette';
 import { kindOf, type Draws } from './series-draws';
+import { stripMarks, stripRoom, type SeriesEvents, type StripMarks } from './series-events';
 import { drawnMarkers, type MarkerMark } from './series-markers';
 import { placing } from './series-place';
 import type { ViewState } from './state';
@@ -52,7 +55,7 @@ const SLOT_OVER = 24;
 const PANELS = 560;
 const LEAST = 110;
 const MOST = 280;
-/** Under the axis: its names and what it is. */
+/** Under the axis and its strip: the axis' names and what it is. */
 const FOOT = 40;
 /** The scale's room over the largest figure. */
 const HEADROOM = 1.08;
@@ -120,11 +123,12 @@ export interface PanelMarks {
 export interface SeriesLayout {
   width: number;
   height: number;
-  /** The plot's sides, and its top and its bottom, the axis. */
+  /** The plot's sides, its top and its bottom, the axis, and the foot of what the pointer reads: the axis, or the events' strip under it. */
   left: number;
   right: number;
   top: number;
   bottom: number;
+  foot: number;
   /** From one point to the next. */
   step: number;
   /** The marked points' stretches of the axis. */
@@ -133,6 +137,8 @@ export interface SeriesLayout {
   running: { x: number; width: number; labelX: number; words: string; title: string } | null;
   markers: MarkerMark[];
   panels: PanelMarks[];
+  /** The events' strip; none where the axis is no line, and until they have come. */
+  strip: StripMarks | null;
   /** The points named on the axis. */
   names: { x: number; words: string }[];
   /** What the axis is. */
@@ -144,9 +150,12 @@ interface Options {
   measure: Measure;
   words: Pick<Words, 'dimensions' | 'time'>;
   now: Date;
-  /** What is drawn of the series, its kinds of marker, and whether its figures read in multiples of their medians. */
+  /** The events of its points; none where its axis is no line. */
+  events: SeriesEvents | null;
+  /** What is drawn of the series, its kinds of marker and of event, and whether its figures read in multiples of their medians. */
   draws: Draws;
   markers: ViewState['markers'];
+  eventKinds: ViewState['events'];
   relative: boolean;
   /** The locale the axis' days are written in; the browser's where none is given. */
   locale?: string;
@@ -376,21 +385,24 @@ export function layOutSeries(series: Series, given: Options): SeriesLayout {
   const top = empty ? 0 : TOP;
   const height = empty ? 0 : Math.max(LEAST, Math.min(MOST, Math.floor(PANELS / measures.length)));
   const bottom = top + measures.length * (height + HEAD) + 2;
+  const foot = empty ? bottom : bottom + stripRoom(options.events);
   const hues = (series.color?.values ?? []).map((value, index) => valueFill(value.others, index));
   const running = empty ? null : runningOf(series, step, options);
   const said = running === null ? null : ([running.labelX - LABEL_GAP, running.labelX + options.measure(running.words, RUNNING_SIZE, 400) + LABEL_GAP] as const);
   return {
     width,
-    height: empty ? bottom : bottom + FOOT,
+    height: empty ? bottom : foot + FOOT,
     left: empty ? 0 : LEFT,
     right,
     top,
     bottom,
+    foot,
     step,
     marked: points.flatMap((point, index) => (point.marked ? [{ x: px(LEFT + index * step), width: px(step) }] : [])),
     running,
     markers: drawnMarkers(series, options.markers, { left: LEFT, step, top, width, running: said }, options.words, options.measure),
     panels: measures.map((_, j) => panelOf(series, j, { top: top + j * (height + HEAD) + HEAD, height, step }, options, hues)),
+    strip: stripMarks(options.events, series, options.eventKinds, { left: LEFT, right, step, axis: bottom }, options.measure),
     names: namesOf(series, step, options),
     caption: `${by.label}${series.presentation === 'order' ? ' →' : ''}`,
   };

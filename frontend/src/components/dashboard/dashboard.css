@@ -450,10 +450,11 @@
   .dash .dash-dimmore { display: block; margin-top: 4px; padding: 6px 10px; border: 0; background: none; color: hsl(var(--link)); font: inherit; font-size: var(--text-sm); cursor: pointer; }
   .dash .dash-dimmore:hover { text-decoration: underline; }
 
-  /* Options (options.tsx; the mockup's `.optpane`), 320px wide under its button: a row a part, its
-     name at the left with how many of it are in view, its switch, or its choice, at the right; one the
-     chart cannot draw greyed. The circled i after the dots opens its words under it, over the rows. */
-  .dash .dash-options-pop { width: 320px; max-width: calc(100vw / var(--zoom) - 24px); }
+  /* Options (options.tsx; the mockup's `.optpane`), 340px wide under its button, the room the longest
+     name of a kind of event takes with its count: a row a part, its name at the left, cut to its room,
+     with how many of it are in view, its switch, or its choice, at the right; one the chart cannot draw
+     greyed. The circled i after the dots opens its words under it, over the rows. */
+  .dash .dash-options-pop { width: 340px; max-width: calc(100vw / var(--zoom) - 24px); }
   .dash .dash-options { gap: 0; padding: 0 10px; }
   .dash .dash-options > .panehead { margin-bottom: 4px; padding-left: 6px; }
   .dash .dash-options .menu-head { padding: 10px 6px 2px; font-size: var(--text-xs); font-weight: 600; color: hsl(var(--muted-foreground)); }
@@ -461,7 +462,8 @@
   .dash .dash-option.switch:hover:not(.off) { background: hsl(var(--accent)); }
   .dash .dash-option.switch .track { flex: none; top: 0; }
   .dash .dash-option .l { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .dash .dash-option .n { font-size: var(--text-xs); color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; }
+  .dash .dash-option .l > .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dash .dash-option .n { flex: none; font-size: var(--text-xs); color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; }
   .dash .dash-option.off { opacity: 0.45; cursor: default; }
   .dash .dash-option.off .dash-seg button { cursor: default; }
   .dash .dash-option .ctl { display: inline-flex; align-items: center; gap: 4px; }
@@ -470,6 +472,18 @@
   .dash .dash-option .info .icon { width: 14px; height: 14px; }
   .dash .dash-option-note { width: 240px; font-size: var(--text-xs); line-height: 1.45; }
   .dash .dash-option-note > .popover-body { padding: 8px 10px; }
+  .dash .dash-options .note { padding: 2px 6px 4px; }
+  /* The sign of a kind of event beside its name (event-sign.tsx; the mockup's `.evsign`, `.evicon`): a
+     disc in the card's colour, ringed, with its kind's glyph, an error's ring and glyph in the danger
+     colour; a cache miss's cross, and the hatch of a wait past the cache's lifetime, both in it. */
+  .dash .evicon { flex: none; align-self: center; display: inline-block; width: 15px; }
+  .dash .evicon.miss { color: hsl(var(--destructive-text)); font-size: 12px; font-weight: 700; line-height: 1; text-align: center; }
+  .dash .evicon.wait { height: 9px; border-radius: 2px; background: repeating-linear-gradient(45deg, hsl(var(--destructive)) 0 1.5px, transparent 1.5px 4px), var(--series-0); }
+  .dash .evsign .evdisc { fill: hsl(var(--card)); stroke: hsl(var(--foreground) / 0.55); stroke-width: 1; }
+  .dash .evsign .evglyph { fill: none; stroke: hsl(var(--foreground)); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  .dash .evsign .evglyph.dot { stroke-width: 3.2; }
+  .dash .evsign.err .evdisc { stroke: hsl(var(--destructive)); stroke-width: 1.4; }
+  .dash .evsign.err .evglyph { stroke: hsl(var(--destructive-text)); }
   .dash .dash-option.length { justify-content: flex-start; gap: 16px; padding-left: 18px; font-size: var(--text-xs); }
   .dash .dash-option.length label { display: inline-flex; align-items: center; gap: 6px; color: hsl(var(--muted-foreground)); }
   .dash .dash-option.length .field { width: 62px; height: 26px; padding: 0 4px 0 8px; font-size: var(--text-sm); }
@@ -648,6 +662,8 @@
   .dash .dash-tip .r.on { font-weight: 600; }
   .dash .dash-tip .r.sub, .dash .dash-tip .note { color: hsl(var(--muted-foreground)); }
   .dash .dash-tip .r.sub .k { padding-left: 8px; }
+  .dash .dash-tip .r.err { color: hsl(var(--destructive-text)); }
+  .dash .dash-tip .r.off { opacity: 0.55; }
   .dash .dash-tip .marker { color: hsl(var(--warning-text)); }
   .dash .dash-tip .marker.shift { color: var(--series-6); }
   .dash .dash-tip .v { flex: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -670,7 +686,7 @@
      median dashed and the outliers ringed; a marked point's tint; the running quota week hatched,
      its words over the plot; the markers, a version first seen in the warning's text colour and a
      change of a role's configuration in a hue of its own, their labels cut out of the lines under
-     them. */
+     them; and under the axis the strip of the points' events, an error's in the danger colour. */
   .dash .charttitle { margin: 0 0 4px; color: hsl(var(--muted-foreground)); }
   .dash svg.serieschart { user-select: none; }
   .dash svg.serieschart .surface { fill: transparent; cursor: crosshair; }
@@ -692,4 +708,8 @@
   .dash svg.serieschart .marker.shift { stroke: var(--series-6); }
   .dash svg.serieschart .markerlab { font-size: 10.5px; fill: hsl(var(--warning-text)); paint-order: stroke; stroke: hsl(var(--card)); stroke-width: 3px; cursor: help; }
   .dash svg.serieschart .markerlab.shift { fill: var(--series-6); }
+  .dash svg.serieschart .evtrack { fill: hsl(var(--muted)); }
+  .dash svg.serieschart .evcell { fill: hsl(var(--muted-foreground) / 0.7); }
+  .dash svg.serieschart .evcell.err { fill: hsl(var(--destructive)); }
+  .dash svg.serieschart .evlab { font-size: 10px; fill: hsl(var(--muted-foreground)); }
 }

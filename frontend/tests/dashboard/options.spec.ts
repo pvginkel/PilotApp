@@ -173,7 +173,7 @@ test.describe('Options', () => {
       expect(await isOn(dashboard.option(part))).toBe(true);
     }
     await expect(dashboard.option('med')).not.toHaveAttribute('aria-disabled');
-    await expect(dashboard.optionsPanel.getByRole('group', { name: 'Markers' })).toHaveCount(0);
+    await expect(dashboard.optionGroup('Markers')).toHaveCount(0);
     expect(stateOf(page)).toBe(state);
   });
 });
@@ -346,13 +346,13 @@ test.describe('The markers', () => {
     const entries = await historyLength(page);
 
     await dashboard.options.click();
-    expect(await dashboard.markerOptions()).toEqual(['claude-code version 5', 'plugin:pantry version 1', 'Model and effort 2']);
+    expect(await dashboard.kindOptions('Markers')).toEqual(['claude-code version 5', 'plugin:pantry version 1', 'Model and effort 2']);
 
     await dashboard.option('marker.claude_code_version').click();
 
     await expect(dashboard.seriesMarkers).toHaveCount(3);
     await expect(dashboard.optionsPanel).toBeVisible();
-    expect(await dashboard.markerOptions()).toEqual(['claude-code version 5', 'plugin:pantry version 1', 'Model and effort 2']);
+    expect(await dashboard.kindOptions('Markers')).toEqual(['claude-code version 5', 'plugin:pantry version 1', 'Model and effort 2']);
     expect(await isOn(dashboard.option('marker.claude_code_version'))).toBe(false);
     // Every other kind of the catalogue's.
     const shown = /&mk=([^&]+)$/.exec(stateOf(page))![1].split(',');
@@ -368,7 +368,7 @@ test.describe('The markers', () => {
     await expect(dashboard.inViewWords).toHaveText(/ · 5 of 20 days \(zoomed\)$/);
     await expect(dashboard.seriesMarkers).toHaveCount(0);
     await dashboard.options.click();
-    expect(await dashboard.markerOptions()).toEqual(['claude-code version 0', 'plugin:pantry version 0', 'Model and effort 0']);
+    expect(await dashboard.kindOptions('Markers')).toEqual(['claude-code version 0', 'plugin:pantry version 0', 'Model and effort 0']);
     await dashboard.option('marker.claude_code_version').click();
     // Every kind again is no choice.
     await expect.poll(() => stateOf(page)).not.toContain('mk=');

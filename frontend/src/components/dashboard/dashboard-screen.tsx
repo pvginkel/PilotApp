@@ -10,18 +10,19 @@
  * the global toolbar, with one view its tab at the toolbar's left and copy-plus at its end; the
  * banner, what failed; the main area, which scrolls, holding the view's scope (`scope.tsx`) and its
  * card: its head, the view's toolbar (`card-head.tsx`), then the view as rows, a row of which drills
- * into its value (`use-drills.ts`), as a table (`rows-table.tsx`), which scrolls inside the card,
- * the main area then standing still at the room it has, or in order or over time as a series
+ * into its value (`use-drills.ts`), as a table (`rows-table.tsx`), which scrolls inside the card, the
+ * main area then standing still at the room it has, or in order or over time as a series
  * (`series-chart.tsx`), whose points and items drill too; in each the measures are the columns, a
  * series' panels, each changed in its heading (`measure-heads.tsx`). A series on a line is drawn in
  * the view's window, its tools in the card's head (`window-tools.tsx`, `use-chart-window.ts`), and
- * what a series draws is chosen in Options there (`series-options.tsx`). Each move of the view keeps
- * the sorts the tab remembers by By (`sorts.ts`), the state the tab opened with read for the first of
- * them, and lets the window go with the place it lay in (`window.ts`); one that changes the view's look
- * alone asks nothing. The tabs follow the address (`use-view-tabs.ts`), read off the hash as the
- * browser holds it; `#dash` names none and shows the tab at hand as it was left, the panel at the first
- * opening. The toolbar's left holds the view's time after the one view's tab (`time-picker.tsx`), its
- * right Reset and Save view, and no Refresh (F160.7): the screen reads again by itself.
+ * what a series draws is chosen in Options there (`series-options.tsx`); its events are a read of
+ * their own, asked once it stands (`use-series-events.ts`). Each move of the view keeps the sorts the
+ * tab remembers by By (`sorts.ts`), the state the tab opened with read for the first of them, and lets
+ * the window go with the place it lay in (`window.ts`); one that changes the view's look alone asks
+ * nothing. The tabs follow the address (`use-view-tabs.ts`), read off the hash as the browser holds
+ * it; `#dash` names none and shows the tab at hand as it was left, the panel at the first opening. The
+ * toolbar's left holds the view's time after the one view's tab (`time-picker.tsx`), its right Reset
+ * and Save view, and no Refresh (F160.7): the screen reads again by itself.
  *
  * Each tab's answers are kept for as long as the tab (F160.6), By's counts among them: a tab out of
  * sight holds its view's queries without reading them, so that the walk's event leaves them stale
@@ -41,17 +42,18 @@ import { ReadFailures, shapeOf, useDashboardView, type Failure } from '@/hooks/u
 import { useDrills } from '@/hooks/use-drills';
 import { useMeasureHeads } from '@/hooks/use-measure-heads';
 import { ScreenInView } from '@/hooks/use-screens';
+import { useSeriesEvents } from '@/hooks/use-series-events';
 import { keepScroll, scrollOf, useViewTabMoves, useViewTabs, useViewTabsAt, type ViewTab } from '@/hooks/use-view-tabs';
 import { useValueLabels } from '@/hooks/use-value-labels';
 import { useViewWords } from '@/hooks/use-view-words';
 import { WriteFailures } from '@/hooks/use-view-writes';
 import { useWalkReads } from '@/hooks/use-walk-reads';
 import { byCountsQuery, scopeOf, type ByCountTasks, type Count } from '@/lib/dashboard/by-counts';
-import { addressQuery, answerQuery, knowNormal, quickFilterCountsQuery, stateOf } from '@/lib/dashboard/queries';
+import { addressQuery, answerQuery, eventsQuery, knowNormal, quickFilterCountsQuery, stateOf } from '@/lib/dashboard/queries';
 import { valuesNamed } from '@/lib/dashboard/scope';
 import { seriesLine } from '@/lib/dashboard/series-window';
 import { settle } from '@/lib/dashboard/sorts';
-import { isSeries, placeKey, readState, withoutLook, writeState, type ViewState } from '@/lib/dashboard/state';
+import { eventsKey, isSeries, placeKey, readState, withoutLook, writeState, type ViewState } from '@/lib/dashboard/state';
 import { stepped, stepsAt, undone, windowed, type Steps } from '@/lib/dashboard/window';
 import { cn } from '@/lib/utils';
 import { Banner, type Wrote } from './banner';
@@ -181,6 +183,7 @@ function View({ tab, now, one, moves, wrote, reads, steps, onSteps }: ViewProps)
   const heads = useMeasureHeads(state, answer, place);
   const drills = useDrills(state, answer, place);
   const line = useMemo(() => (series === undefined ? null : seriesLine(series, { dimensions, time: weeks })), [series, dimensions, weeks]);
+  const events = useSeriesEvents(line === null ? null : drawn, state);
   const rezoom = (next: Steps) => {
     onSteps(next);
     place({ ...state!, zoom: next.zoom }, true);
@@ -209,7 +212,7 @@ function View({ tab, now, one, moves, wrote, reads, steps, onSteps }: ViewProps)
               state={state}
               rows={rows}
               tools={line !== null && <WindowTools window={chartWindow} whole={line.wholeWords} steps={before.length} onUndo={() => rezoom(undone(before, state))} />}
-              options={isSeries(state) && series !== undefined ? <SeriesOptions state={state} series={series} zoom={view.zoom} onState={(next) => place(next, true)} /> : null}
+              options={isSeries(state) && series !== undefined ? <SeriesOptions state={state} series={series} zoom={view.zoom} events={events} onState={(next) => place(next, true)} /> : null}
               onState={place}
             />
           )}
@@ -225,6 +228,8 @@ function View({ tab, now, one, moves, wrote, reads, steps, onSteps }: ViewProps)
                     heads={heads}
                     draw={heads.state.draw}
                     markers={heads.state.markers}
+                    events={events}
+                    eventKinds={heads.state.events}
                     relative={view.relative}
                     zoom={view.zoom}
                     chartWindow={chartWindow}
@@ -278,7 +283,7 @@ function useKeptScroll(id: string): RefCallback<HTMLDivElement> {
   }, [id]);
 }
 
-/** A tab out of sight: its view's answers held, never read, so that they stay for as long as the tab, its values' labels and its two counts with them. */
+/** A tab out of sight: its view's answers held, never read, so that they stay for as long as the tab, its series' events, its values' labels and its two counts with them. */
 function KeptView({ now }: { now: string }) {
   const queryClient = useQueryClient();
   const { addEventListener, isConnected, requestId } = useSseContext();
@@ -286,6 +291,7 @@ function KeptView({ now }: { now: string }) {
   const state = address.data === undefined ? null : readState(stateOf(address.data.address));
   const key = state === null ? '' : withoutLook(state);
   useQuery({ ...answerQuery(state === null ? 'rows' : shapeOf(state), key), enabled: false });
+  useQuery({ ...eventsQuery(state === null ? '' : eventsKey(state)), enabled: false });
   useQuery({ ...quickFilterCountsQuery(key, addEventListener, isConnected ? requestId : null), enabled: false });
   useQuery({ ...byCountsQuery(state === null ? '' : scopeOf(state)), notifyOnChangeProps: [] });
   useValueLabels(state === null ? [] : valuesNamed(state), false);

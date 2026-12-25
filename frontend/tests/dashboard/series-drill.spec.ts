@@ -114,7 +114,7 @@ test('a point in order drills into its value as its row does, on rows, the path 
   const at = points.findIndex((point) => point.label === '#2 Sort the spices');
   const spot = await spotOf(dashboard, at, points.length);
   await page.mouse.move(...spot);
-  await expect(dashboard.tipHeads).toHaveText(['#2 Sort the spices']);
+  await expect(dashboard.tipHeads.first()).toHaveText('#2 Sort the spices');
   const lookups = dashboard.dashboardReads();
 
   await page.mouse.click(...spot);

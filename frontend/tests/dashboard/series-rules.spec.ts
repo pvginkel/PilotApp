@@ -164,7 +164,7 @@ test.describe('The axis', () => {
     // A name of 91 px wants 101, every eleventh; the third, at 299 px, would run past the chart's edge.
     const weeks = Array.from({ length: 24 }, (_, index) => week(5 + 7 * index, [1]));
     const answer = series('qweek', cost, weeks);
-    const wide = layOutSeries(answer, { width: 332, measure: (text) => text.length * 7, words: { dimensions: undefined, time: undefined }, now: new Date('2026-11-22T22:00:00Z'), locale: 'nl-NL', draws: drawing(answer), markers: null, relative: false });
+    const wide = layOutSeries(answer, { width: 332, measure: (text) => text.length * 7, words: { dimensions: undefined, time: undefined }, now: new Date('2026-11-22T22:00:00Z'), locale: 'nl-NL', draws: drawing(answer), events: null, markers: null, eventKinds: null, relative: false });
     expect(wide.names.map(({ x }) => x)).toEqual([79, 189]);
   });
 });
@@ -198,7 +198,7 @@ test.describe('The running quota week', () => {
     expect(layOut(series('weekday', cost, [point(4, [1], { label: 'Thu' })])).running).toBeNull();
     expect(layOut(series('hod', cost, [point(9, [1])])).running).toBeNull();
     const answer = series('qweek', cost, [week(19, [1])]);
-    expect(layOutSeries(answer, { width: 400, measure: () => 10, words: { dimensions: undefined, time: undefined }, now: new Date('2026-11-22T22:00:00Z'), draws: drawing(answer), markers: null, relative: false }).running).toBeNull();
+    expect(layOutSeries(answer, { width: 400, measure: () => 10, words: { dimensions: undefined, time: undefined }, now: new Date('2026-11-22T22:00:00Z'), draws: drawing(answer), events: null, markers: null, eventKinds: null, relative: false }).running).toBeNull();
   });
 });
 

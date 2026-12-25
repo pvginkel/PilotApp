@@ -12,9 +12,10 @@
  * is on. The series is drawn in the view's window, a slice of the points loaded (`series-window.ts`),
  * which a drag or the wheel over the plot moves outside React (`use-chart-window.ts`): the plot is then
  * painted by hand in the window at hand, and the page takes the one the gesture ends in; the headings,
- * the legend and the lines under the chart stand meanwhile. Past the points and the dots the server
- * answers a line under the chart says how many there are. A view with nothing on its axis keeps its
- * headings.
+ * the legend and the lines under the chart stand meanwhile. On a line the strip of its points' events
+ * stands under the axis (`series-events.ts`), drawn as they come, the series before them; where they
+ * failed a line under the chart says so. Past the points and the dots the server answers a line there
+ * says how many there are. A view with nothing on its axis keeps its headings.
  */
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type MouseEvent } from 'react';
@@ -27,6 +28,7 @@ import { useViewWords } from '@/hooks/use-view-words';
 import { figure, whole } from '@/lib/dashboard/figures';
 import { legendOf } from '@/lib/dashboard/legend';
 import { drawsOf } from '@/lib/dashboard/series-draws';
+import { eventLines, EVENTS_FAILED, type SeriesEvents } from '@/lib/dashboard/series-events';
 import { layOutSeries, type Series, type SeriesLayout } from '@/lib/dashboard/series-layout';
 import { itemUnder, markerLines, seriesCross, seriesTip, seriesUnder } from '@/lib/dashboard/series-pointer';
 import { inWindow } from '@/lib/dashboard/series-window';
@@ -44,6 +46,9 @@ interface SeriesChartProps {
   draw: ViewState['draw'];
   /** The kinds of marker drawn. */
   markers: ViewState['markers'];
+  /** The events of its points, none where its axis is no line; and the kinds of them chosen. */
+  events: SeriesEvents | null;
+  eventKinds: ViewState['events'];
   relative: boolean;
   /** The window it is drawn in, and what moves it. */
   zoom: Zoom;
@@ -58,7 +63,7 @@ interface Drawn {
   layout: SeriesLayout;
 }
 
-export function SeriesChart({ series, heads, draw: { dots, cols, med, band }, markers, relative, zoom, chartWindow, drill }: SeriesChartProps) {
+export function SeriesChart({ series, heads, draw: { dots, cols, med, band }, markers, events, eventKinds, relative, zoom, chartWindow, drill }: SeriesChartProps) {
   const holder = useRef<HTMLDivElement>(null);
   const plot = useRef<SVGGElement>(null);
   const brush = useRef<SVGGElement>(null);
@@ -71,9 +76,10 @@ export function SeriesChart({ series, heads, draw: { dots, cols, med, band }, ma
     (at: Zoom) => {
       const view = inWindow(series, at);
       const draws = drawsOf(view, { dots, cols, med, band });
-      return { view, draws, layout: width > 0 && measure !== null ? layOutSeries(view, { width, measure, words: { dimensions, time }, now: new Date(), draws, markers, relative }) : null };
+      const given = { events, draws, markers, eventKinds, relative };
+      return { view, draws, layout: width > 0 && measure !== null ? layOutSeries(view, { width, measure, words: { dimensions, time }, now: new Date(), ...given }) : null };
     },
-    [series, width, measure, dimensions, time, dots, cols, med, band, markers, relative],
+    [series, width, measure, dimensions, time, dots, cols, med, band, markers, events, eventKinds, relative],
   );
   const { view, draws, layout } = useMemo(() => drawIn(zoom), [drawIn, zoom]);
   const { off_axis: off } = series;
@@ -91,7 +97,8 @@ export function SeriesChart({ series, heads, draw: { dots, cols, med, band }, ma
     const { view, layout } = drawn.current;
     const hit = seriesUnder(layout, view.points.length, at);
     paintCross(cross.current, seriesCross(layout, hit), hit.dot === null ? null : { ...hit.dot, radius: layout.panels[hit.dot.panel].radius });
-    return [...seriesTip(view, hit, heads.names, words, drill !== undefined), ...markerLines(layout, hit)];
+    const held = eventLines(events, view.points[hit.point], eventKinds);
+    return [...seriesTip(view, hit, heads.names, words, held, drill !== undefined), ...markerLines(layout, hit)];
   });
   useLayoutEffect(() => {
     if (layout === null || points.length === 0) {
@@ -151,6 +158,7 @@ export function SeriesChart({ series, heads, draw: { dots, cols, med, band }, ma
                 className="chart serieschart"
                 role="img"
                 aria-label={`${heads.names.join(', ')} by ${series.by.label}`}
+                aria-busy={events === 'waiting'}
                 onContextMenu={chartWindow.menu}
                 data-testid="dashboard.series"
               >
@@ -160,7 +168,7 @@ export function SeriesChart({ series, heads, draw: { dots, cols, med, band }, ma
                   x={layout.left}
                   y={layout.top}
                   width={layout.right - layout.left}
-                  height={layout.bottom - layout.top}
+                  height={layout.foot - layout.top}
                   className="surface"
                   onClick={press}
                   onPointerDown={chartWindow.press}
@@ -191,6 +199,11 @@ export function SeriesChart({ series, heads, draw: { dots, cols, med, band }, ma
       {points.length === 0 && (
         <div className="empty" data-testid="dashboard.empty">
           {off === null ? 'Nothing in this scope' : 'Nothing on this axis'}
+        </div>
+      )}
+      {events === 'failed' && (
+        <div className="showall" data-testid="dashboard.series.events-failed">
+          {EVENTS_FAILED}
         </div>
       )}
       {series.total_points > series.points.length && (
