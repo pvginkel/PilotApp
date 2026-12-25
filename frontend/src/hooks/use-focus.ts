@@ -14,7 +14,7 @@ import { shapeOf, useFailureShown } from '@/hooks/use-dashboard-view';
 import { useScreenInView } from '@/hooks/use-screens';
 import { openedOn, refusesAll, type Focus } from '@/lib/dashboard/focus';
 import { answerQuery, entryQuery, knowLabel, stateOf } from '@/lib/dashboard/queries';
-import { readState, withoutLook, type ViewState } from '@/lib/dashboard/state';
+import { answerKey, readState, type ViewState } from '@/lib/dashboard/state';
 
 interface View {
   /** The tab's state as the address writes it, and as it is read; none before the server has. */
@@ -44,7 +44,7 @@ export function useFocus({ now, state, place, landed }: View): FocusMoves {
   const entry = useQuery({ ...entryQuery(opening?.focus ?? null, opening?.press ?? 0), enabled: opening !== null });
   const given = opening === null || entry.data === undefined ? null : readState(stateOf(entry.data.address));
   const next = given === null ? null : openedOn(given, state!);
-  const answer = useQuery({ ...answerQuery(next === null ? 'rows' : shapeOf(next), next === null ? '' : withoutLook(landed(next))), enabled: next !== null });
+  const answer = useQuery({ ...answerQuery(next === null ? 'rows' : shapeOf(next), next === null ? '' : answerKey(landed(next))), enabled: next !== null });
   useFailureShown(entry);
   useFailureShown(answer);
 

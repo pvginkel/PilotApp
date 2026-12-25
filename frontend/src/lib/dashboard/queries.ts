@@ -1,7 +1,7 @@
 /**
- * The dashboard's reads (F160.6). A view's figures are queries keyed by its state without its
- * look-only parts (`withoutLook` in `state.ts`), so that a change of look asks nothing, each under
- * `FIGURES`, the first part of the key of every query the walk's event makes stale
+ * The dashboard's reads (F160.6). A view's figures are queries each keyed by the parts of its state it
+ * is read of (`state.ts`), so that a change of another part, a look or a row selected, asks nothing,
+ * under `FIGURES`, the first part of the key of every query the walk's event makes stale
  * (`use-walk-reads.ts`); each read takes the query's signal, so that one superseded is cancelled.
  * They are kept until the walk's event, never stale by age.
  *
@@ -143,7 +143,7 @@ async function seriesOf(state: string, signal: AbortSignal): Promise<Series> {
   return data;
 }
 
-/** A view's answer of the shape it draws, `key` its state in its normal form without its look-only parts: its series, or its rows, never both. */
+/** A view's answer of the shape it draws, `key` the parts of its state it is read of (`answerKey`): its series, or its rows, never both. */
 export function answerQuery(shape: Shape, key: string) {
   return queryOptions({
     queryKey: [FIGURES, shape, key],
@@ -169,7 +169,7 @@ export function eventsQuery(key: string) {
   });
 }
 
-/** The values of `dimension` in `scope`, a state without its look-only parts, less its own chips: those whose label or key holds `search`. */
+/** The values of `dimension` in `scope`, a view's (`scopeKey`), less its own chips: those whose label or key holds `search`. */
 export function valuesQuery(scope: string, dimension: string, search: string) {
   return queryOptions({
     queryKey: [FIGURES, 'values', scope, dimension, search],
@@ -186,8 +186,8 @@ export function valuesQuery(scope: string, dimension: string, search: string) {
 }
 
 /**
- * The quick filters' counts and amounts in a view's scope, `key` its state in its normal form without
- * its look-only parts, under the quick filters that are on: each one's count of what it keeps and its
+ * The quick filters' counts and amounts in a view's scope, `key` the parts of its state they are read
+ * of (`countsKey`), under the quick filters that are on: each one's count of what it keeps and its
  * figure's sum over it. Asked on the stream `stream`, where the page holds one, which the server
  * cancels the task with when it ends. A read cancelled cancels its task once the start has answered,
  * so the start is never cancelled itself: its task's id is always known.

@@ -1,6 +1,6 @@
 /**
  * By's counts (F163.2, F154.6, F154.11): each dimension's count of values in a view's scope, the
- * view's time, drill, chips and quick filters (`scopeOf`), a task whose events come over the
+ * view's time, drill, chips and quick filters (`scopeKey`), a task whose events come over the
  * stream, each progress update carrying one statement's counts, shown as they arrive, and the
  * result all of them. They are kept for the scope they count, under `FIGURES` by no query's read
  * (`byCountsQuery`), for as long as a tab in that scope stands, in sight or not
@@ -20,7 +20,6 @@ import { queryOptions, skipToken, type QueryClient, type QueryKey } from '@tanst
 import { toApiError } from '@/lib/api/api-error';
 import { api } from '@/lib/api/client';
 import { FIGURES, KEPT_FROM_WRITES } from './queries';
-import type { ViewState } from './state';
 import { cancelTask, waitEnds, waitOn } from './task';
 
 /** The counts kept for a scope. */
@@ -32,12 +31,11 @@ interface Counted {
   failure: { error: Error; at: number } | null;
 }
 
-/** A count asked: the scope it counts, the view's state it was asked with, and its task once the start answered. */
+/** A count asked: the scope it counts, the state it is asked with, and its task once the start answered. */
 export interface Count {
   /** Which asking it is, each its own in the page. */
   serial: number;
   scope: string;
-  written: string;
   task: string | null;
 }
 
@@ -47,9 +45,6 @@ interface CountsAnswer {
 }
 
 const BY_COUNTS = 'by-counts';
-
-/** What a view's By counts are counted in. */
-export const scopeOf = (state: ViewState) => JSON.stringify([state.time, state.levels, state.chips, state.quickFilters]);
 
 /** By's counts in `scope`, which `ByCountTasks` writes and no read fetches: an observer keeps them. */
 export function byCountsQuery(scope: string) {
@@ -80,20 +75,20 @@ export class ByCountTasks {
   readonly underWay = (): readonly Count[] => this.shown;
 
   /** By's panel opened in `scope`: its counts asked, unless they are counted or being counted, and not stale. */
-  open(scope: string, written: string, stream: string | null): void {
+  open(scope: string, stream: string | null): void {
     const kept = this.queryClient.getQueryState(byCountsQuery(scope).queryKey);
     if (kept?.data !== undefined && !kept.isInvalidated && (kept.data.done || this.asked.has(scope))) return;
-    this.ask(scope, written, stream);
+    this.ask(scope, stream);
   }
 
   /**
-   * The counts of `scope` asked, `written` the view's state, on the stream `stream` where the page
-   * holds one; a count under way for the scope cancelled. The counts held stay until the new arrive.
+   * The counts of `scope` asked, on the stream `stream` where the page holds one; a count under way
+   * for the scope cancelled. The counts held stay until the new arrive.
    */
-  ask(scope: string, written: string, stream: string | null): void {
+  ask(scope: string, stream: string | null): void {
     this.drop(scope);
     this.serial += 1;
-    const count: Count = { serial: this.serial, scope, written, task: null };
+    const count: Count = { serial: this.serial, scope, task: null };
     this.put(count);
     this.queryClient.setQueryData(byCountsQuery(scope).queryKey, (was) => ({ counts: was?.counts ?? {}, done: false, failure: null }));
     this.start(count, stream).then(
@@ -129,7 +124,7 @@ export class ByCountTasks {
 
   /** Every count under way asked again on the stream `stream`, which has come up. */
   askAgain(stream: string | null): void {
-    for (const count of [...this.asked.values()]) this.ask(count.scope, count.written, stream);
+    for (const count of [...this.asked.values()]) this.ask(count.scope, stream);
   }
 
   /** Each count cancelled once nothing in the page keeps its scope's counts, and every count as the dashboard goes; the call that ends the watch. */
@@ -150,7 +145,7 @@ export class ByCountTasks {
   }
 
   private async start(count: Count, stream: string | null): Promise<string> {
-    const { data, error, response } = await api.POST('/api/dashboard/counts/attributes', { params: { query: { state: count.written, request_id: stream } } });
+    const { data, error, response } = await api.POST('/api/dashboard/counts/attributes', { params: { query: { state: count.scope, request_id: stream } } });
     if (error !== undefined) throw toApiError(error, response.status);
     return data.task_id;
   }

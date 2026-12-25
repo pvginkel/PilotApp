@@ -18,7 +18,7 @@
  */
 
 import type { Catalogue } from './queries';
-import { isSeries, type ViewState } from './state';
+import { isSeries, NO_ITEM, type ViewState } from './state';
 
 type Dimensions = Catalogue | undefined;
 
@@ -171,9 +171,9 @@ export function presentations(state: ViewState, dimensions: Dimensions): Choice<
 }
 
 /**
- * The view By `by`: the sort and the drawer's row let go; a series in order where `by` has no order
- * dimension, and lanes where it is no part, falling back to rows, a series in order reading its
- * first order dimension.
+ * The view By `by`: the sort let go, and the drawer's row, its item and the call selected in it; a
+ * series in order where `by` has no order dimension, and lanes where it is no part, falling back to
+ * rows, a series in order reading its first order dimension.
  */
 export function byPicked(state: ViewState, by: string, dimensions: Dimensions): ViewState {
   const all = dimensions?.dimensions ?? [];
@@ -185,20 +185,21 @@ export function byPicked(state: ViewState, by: string, dimensions: Dimensions): 
       : state.presentation === 'order'
         ? { axis: null }
         : {};
-  return { ...state, ...shown, by, sort: null, selected: null, item: null, itemGrain: null };
+  return { ...state, ...shown, ...NO_ITEM, by, sort: null, itemGrain: null };
 }
 
 /**
- * The view presented as `presentation`, over time by its first grain: the drawer's row let go, and
- * the sort with it where a series is entered or left, which asks another dimension than the By.
+ * The view presented as `presentation`, over time by its first grain: the drawer's row, its item and
+ * its call let go, and the sort with them where a series is entered or left, which asks another
+ * dimension than the By.
  */
 export function presented(state: ViewState, presentation: Presentation, dimensions: Dimensions): ViewState {
-  const next: ViewState = { ...state, presentation, axis: presentation === 'time' ? offered(dimensions, 'time')[0].key : null, selected: null, item: null };
+  const next: ViewState = { ...state, ...NO_ITEM, presentation, axis: presentation === 'time' ? offered(dimensions, 'time')[0].key : null };
   return isSeries(state) || isSeries(next) ? { ...next, sort: null } : next;
 }
 
-/** The view over time by the grain `grain`, the sort and the drawer's row let go. */
-export const grained = (state: ViewState, grain: string): ViewState => ({ ...state, axis: grain, sort: null, selected: null, item: null });
+/** The view over time by the grain `grain`, the sort let go, and the drawer's row, its item and its call. */
+export const grained = (state: ViewState, grain: string): ViewState => ({ ...state, ...NO_ITEM, axis: grain, sort: null });
 
 /** The view colored by `color`, none for None: the color's values lit let go with it. */
 export const colored = (state: ViewState, color: string | null): ViewState => ({ ...state, color, lit: null });

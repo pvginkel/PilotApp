@@ -9,14 +9,14 @@
  * puts back the By and the presentation the next level was drilled from, the next level's own part
  * where it does not say its By, and over time the part the levels left open; a drill and a step let go
  * of the sort, the drawer's row, its item and its call, the chart's window going by a rule of its own
- * (`window-rules.spec.ts`). A level is named by a lookup in the view's time and the levels down to it, a
+ * (`window-rules.spec.ts`); a chip removed lets go of the row, the item and the call, the sort staying. A level is named by a lookup in the view's time and the levels down to it, a
  * chip's value in the view's time alone. In the path a level says only what no level before it said;
  * a chip's values are cut past three, before "n more". No browser, no backend.
  */
 
 import { expect, test } from '@playwright/test';
 import type { Catalogue } from '@/lib/dashboard/queries';
-import { chipText, chipWords, drilled, intoItem, pathWords, timed, upTo, valuesNamed } from '@/lib/dashboard/scope';
+import { chipText, chipWords, drilled, intoItem, pathWords, timed, unchipped, upTo, valuesNamed } from '@/lib/dashboard/scope';
 import { readState, writeState, type Chip } from '@/lib/dashboard/state';
 
 type Dimension = NonNullable<Catalogue['dimensions']>[number];
@@ -154,6 +154,12 @@ test.describe('A step back up the drill path', () => {
     expect(up('t=qw&by=pturn&m=cost.sum&dr=project:p1&dr=psession:s1&col=none', 0)).toBe('t=qw&by=psession&m=cost.sum&dr=project:p1&col=none');
     expect(up('t=qw&by=pturn&m=cost.sum&dr=project:p1&dr=psession:s1&col=none', -1)).toBe('t=qw&by=project&m=cost.sum&col=none');
   });
+});
+
+test('a chip removed goes alone among the chips, the drawer’s row, its item and its call with it', () => {
+  const chips = 't=qw&by=pturn&m=cost.sum&dr=project:p1@project&c=source:work&c=~model:opus&col=none&o=asc,cost.sum&d=items&sel=~&ig=conversation&it=conversation,c1&call=7';
+  expect(writeState(unchipped(view(chips), 0))).toBe('t=qw&by=pturn&m=cost.sum&dr=project:p1@project&c=~model:opus&col=none&o=asc,cost.sum&d=items');
+  expect(writeState(unchipped(view(chips), 1))).toBe('t=qw&by=pturn&m=cost.sum&dr=project:p1@project&c=source:work&col=none&o=asc,cost.sum&d=items');
 });
 
 test('a level is looked up in the view’s time and the levels down to it, a chip’s value in the view’s time alone', () => {

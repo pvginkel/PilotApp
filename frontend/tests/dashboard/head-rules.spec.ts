@@ -5,10 +5,11 @@
  * unfolded or searched, the By at hand and a favorite never hidden, the favorites rising to
  * Favorites in the list's own order. Color's: By's with no counts and none hidden, None and Token
  * kind under a rule after it, None taking no star. A By picked lets go of the sort and the drawer's
- * row, a series in order or lanes the By cannot have falling back to rows. The presentation's
+ * row, its item and its call, a series in order or lanes the By cannot have falling back to rows. The presentation's
  * control: in order offered where the By has an order, over time by the catalogue's grains under
  * their short names; a presentation picked keeps the sort between rows and a table and lets it go
- * into and out of a series, over time by the first grain, as a grain picked does; a color picked lets
+ * into and out of a series, over time by the first grain, as a grain picked does, each letting go of the
+ * drawer's row, its item and its call; a color picked lets
  * go of its values lit. The table's
  * text: every row, the All row first, each measure's figure and its n, the share, the color's split,
  * the instant where the By's values have one, tab-separated or comma-separated and quoted. No
@@ -159,8 +160,8 @@ test.describe('The presentation’s control', () => {
 });
 
 test.describe('A pick in the head', () => {
-  test('of a By lets go of the sort and the drawer’s row, keeping rows, a table and a series over time', () => {
-    expect(writeState(byPicked(written('t=qw&by=project&m=cost.sum&col=none&o=asc,cost.sum&d=items&sel=p1&ig=call&it=conversation,c1'), 'model', DIMENSIONS))).toBe(
+  test('of a By lets go of the sort and the drawer’s row, its item and its call, keeping rows, a table and a series over time', () => {
+    expect(writeState(byPicked(written('t=qw&by=project&m=cost.sum&col=none&o=asc,cost.sum&d=items&sel=p1&ig=conversation&it=conversation,c1&call=7'), 'model', DIMENSIONS))).toBe(
       't=qw&by=model&m=cost.sum&col=none&d=items',
     );
     expect(writeState(byPicked(written('t=qw&by=project&p=table&m=cost.sum&col=none'), 'model', DIMENSIONS))).toBe('t=qw&by=model&p=table&m=cost.sum&col=none');
@@ -175,16 +176,16 @@ test.describe('A pick in the head', () => {
 
   const show = (state: string, presentation: Parameters<typeof presented>[1]) => writeState(presented(written(state), presentation, DIMENSIONS));
 
-  test('of rows or a table keeps the sort, and lets go of the drawer’s row', () => {
-    expect(show('t=qw&by=project&m=cost.sum&col=none&o=asc,cost.sum&sel=p1', 'table')).toBe('t=qw&by=project&p=table&m=cost.sum&col=none&o=asc,cost.sum');
+  test('of rows or a table keeps the sort, and lets go of the drawer’s row, its item and its call', () => {
+    expect(show('t=qw&by=project&m=cost.sum&col=none&o=asc,cost.sum&sel=p1&it=conversation,c1&call=7', 'table')).toBe('t=qw&by=project&p=table&m=cost.sum&col=none&o=asc,cost.sum');
     expect(show('t=qw&by=project&p=table&m=cost.sum&col=none&o=desc,n', 'rows')).toBe('t=qw&by=project&m=cost.sum&col=none&o=desc,n');
   });
 
   test('of a series lets the sort go, as one left does, over time by the first grain; a grain picked keeps the presentation', () => {
-    expect(show('t=l8&by=project&m=cost.sum&col=none&o=asc,cost.sum&sel=p1', 'time')).toBe('t=l8&by=project&p=time,qweek&m=cost.sum&col=none');
+    expect(show('t=l8&by=project&m=cost.sum&col=none&o=asc,cost.sum&sel=p1&it=conversation,c1&call=7', 'time')).toBe('t=l8&by=project&p=time,qweek&m=cost.sum&col=none');
     expect(show('t=l8&by=psession&p=time,hod&m=cost.sum&col=none', 'order')).toBe('t=l8&by=psession&p=order&m=cost.sum&col=none');
     expect(show('t=l8&by=project&p=time,qweek&m=cost.sum&col=none&o=desc,cost.sum', 'rows')).toBe('t=l8&by=project&m=cost.sum&col=none');
-    expect(writeState(grained(written('t=l8&by=project&p=time,qweek&m=cost.sum&col=none&o=asc,axis&sel=p1'), 'hod'))).toBe('t=l8&by=project&p=time,hod&m=cost.sum&col=none');
+    expect(writeState(grained(written('t=l8&by=project&p=time,qweek&m=cost.sum&col=none&o=asc,axis&sel=p1&it=conversation,c1&call=7'), 'hod'))).toBe('t=l8&by=project&p=time,hod&m=cost.sum&col=none');
   });
 
   test('of a color lets go of the color’s values lit', () => {

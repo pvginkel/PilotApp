@@ -230,7 +230,7 @@ test.describe('The band’s length', () => {
     const state = `t=all&by=pturn&p=order&m=cost.sum&${chip}&col=none`;
     await open(shell, dashboard, project, state);
     const cost = dashboard.seriesPanel(0);
-    const [addresses, rows, series] = [dashboard.addressReads(), dashboard.rowsReads(), dashboard.seriesReads()];
+    const [addresses, rows, series, counts] = [dashboard.addressReads(), dashboard.rowsReads(), dashboard.seriesReads(), dashboard.countsReads()];
     const entries = await historyLength(page);
 
     await dashboard.options.click();
@@ -255,7 +255,7 @@ test.describe('The band’s length', () => {
     expect(stateOf(page)).toBe(shorter);
     expect(await historyLength(page)).toBe(entries);
     expect(series()).toEqual([state.replace('&col=none', '&col=none&roll=3,15'), shorter]);
-    expect([addresses(), rows()]).toEqual([[], []]);
+    expect([addresses(), rows(), counts()]).toEqual([[], [], []]);
 
     for (const none of ['', '0', '2.5']) {
       await dashboard.bandReads.fill(none);

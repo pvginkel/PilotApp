@@ -35,7 +35,7 @@ import { useRatioWrites } from '@/hooks/use-view-writes';
 import { measureWords, type Words } from '@/lib/dashboard/describe';
 import { added, aggregatesOf, grainOf, grainsOf, measureMenu, overGrain, RATIOS } from '@/lib/dashboard/measures';
 import { catalogueQuery, type CustomRatio } from '@/lib/dashboard/queries';
-import { measureKey, readState, withoutLook, type ViewState } from '@/lib/dashboard/state';
+import { measureKey, readState, scopeKey, type ViewState } from '@/lib/dashboard/state';
 import { cn } from '@/lib/utils';
 import { cssPx } from '@/lib/zoom';
 import { RatioForm } from './ratio-form';
@@ -169,7 +169,7 @@ function HeadPanel({ heads, j, anchor }: { heads: Heads; j: number; anchor: RefO
       {shows === 'filter' ? (
         <ThresholdPane measure={measure} chip={null} onDone={heads.filter} onClose={heads.close} onBack={back} />
       ) : shows === 'ratio' && persons !== undefined ? (
-        <RatioForm ratio={persons} scope={withoutLook(heads.state)} onSaved={back} onBack={back} />
+        <RatioForm ratio={persons} scope={scopeKey(heads.state)} onSaved={back} onBack={back} />
       ) : (
         <div className="dash-valuepane">
           <div className="panehead">
@@ -316,7 +316,7 @@ function MeasureMenu({ state, onPick, onRemove }: MeasureMenuProps) {
     return (
       <RatioForm
         ratio={form.ratio}
-        scope={withoutLook(state)}
+        scope={scopeKey(state)}
         onSaved={(key) => (form.ratio === null ? onPick({ kind: 'ratio', key }) : setForm(null))}
         onBack={() => setForm(null)}
       />

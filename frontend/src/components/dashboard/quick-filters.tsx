@@ -24,22 +24,20 @@ import { useQuickFilterWrites } from '@/hooks/use-view-writes';
 import { figure, whole } from '@/lib/dashboard/figures';
 import { catalogueQuery, quickFilterCountsQuery, type QuickFilter } from '@/lib/dashboard/queries';
 import { chipDoes, chipText, chipWords, QUICK_FILTER_NAME_LENGTH, type LabelOf } from '@/lib/dashboard/scope';
-import { chipKey, chipOf, type Chip, type ViewState } from '@/lib/dashboard/state';
+import { chipKey, chipOf, countsKey, type Chip, type ViewState } from '@/lib/dashboard/state';
 import { cn } from '@/lib/utils';
 
 interface QuickFiltersProps {
   state: ViewState;
-  /** The view's state without its look-only parts: what the counts are read in. */
-  scope: string;
   label: LabelOf;
   /** The view moved to `state`, a new entry. */
   onState: (state: ViewState) => void;
 }
 
-export function QuickFilters({ state, scope, label, onState }: QuickFiltersProps) {
+export function QuickFilters({ state, label, onState }: QuickFiltersProps) {
   const held = useQuery({ ...catalogueQuery('stored'), staleTime: 0 }).data?.quick_filters;
   const { addEventListener, isConnected, requestId } = useSseContext();
-  const counts = useQuery({ ...quickFilterCountsQuery(scope, addEventListener, isConnected ? requestId : null), placeholderData: keepPreviousData });
+  const counts = useQuery({ ...quickFilterCountsQuery(countsKey(state), addEventListener, isConnected ? requestId : null), placeholderData: keepPreviousData });
   useFailureShown(counts);
   const words = useViewWords();
   const writes = useQuickFilterWrites();

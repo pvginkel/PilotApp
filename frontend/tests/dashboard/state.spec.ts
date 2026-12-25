@@ -1,8 +1,8 @@
 /**
  * A view's state on the page (F159), held to the forms of the file of states (F154.2,
  * `backend/dashboard-states/states.json`), which the backend's suite reads whole: the page reads
- * each normal form there and writes it back as it is, tells its look-only parts from the rest as
- * the server does, and writes its parts in the server's order and its lists in the server's,
+ * each normal form there and writes it back as it is, tells its look-only parts as the server does,
+ * none of which any read of the page's is keyed by, and writes its parts in the server's order and its lists in the server's,
  * whatever order it read them in; every other state the file holds it reads or throws its own
  * `StateFormError`, the server's normal form and its refusals being the server's. No browser, no
  * backend and no test suite lock: the module the page reads and writes a state through is pure.
@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import { lookOf, readState, StateFormError, withoutLook, writeState } from '@/lib/dashboard/state';
+import { answerKey, countsKey, eventsKey, formKey, lookOf, readState, scopeKey, StateFormError, writeState, type ViewState } from '@/lib/dashboard/state';
 
 const FILE = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -48,16 +48,16 @@ test('each normal form is read and written back as it is, the address before it 
   }
 });
 
-test('each normal form tells its look-only parts, and the rest, as the server does', () => {
+test('each normal form tells its look-only parts as the server does', () => {
   for (const { about, normal, look } of READING) {
-    const state = readState(normal);
-    expect(lookOf(state), about).toEqual(look);
-    const rest = normal.split('&').filter((part) => !look.includes(part));
-    expect(withoutLook(state), about).toBe(rest.join('&'));
+    expect(lookOf(readState(normal)), about).toEqual(look);
   }
 });
 
-test('a change of each look-only part, on its own, leaves the rest as it was', () => {
+/** What each read of the page's is keyed by, and the form it asks the server for. */
+const keysOf = (state: ViewState) => [answerKey, eventsKey, countsKey, scopeKey, formKey].map((key) => key(state));
+
+test('a change of each look-only part, on its own, asks nothing', () => {
   for (const { about, normal } of READING) {
     const state = readState(normal);
     const changes = [
@@ -71,9 +71,43 @@ test('a change of each look-only part, on its own, leaves the rest as it was', (
     ];
     for (const changed of changes) {
       expect(lookOf(changed), about).not.toEqual(lookOf(state));
-      expect(withoutLook(changed), about).toBe(withoutLook(state));
+      expect(keysOf(changed), about).toEqual(keysOf(state));
     }
   }
+});
+
+test('a row selected, its grain picked, an item opened and a call selected, each on its own, ask nothing', () => {
+  for (const { about, normal } of READING) {
+    const state = readState(normal);
+    const changes = [
+      { ...state, selected: state.selected === null ? { value: 'p1' } : null },
+      { ...state, itemGrain: state.itemGrain === null ? 'conversation' : null },
+      { ...state, item: { grain: 'conversation', key: 'another' } },
+      { ...state, item: { grain: 'conversation', key: '7' }, call: (state.call ?? 0) + 1 },
+    ];
+    for (const changed of changes) {
+      expect(writeState(changed), about).not.toBe(normal);
+      expect(keysOf(changed), about).toEqual(keysOf(state));
+    }
+  }
+});
+
+test('each read is keyed by the parts it is read of, a state of its own', () => {
+  const rest = 'dr=project:p1@project&c=source:chat&b=misses';
+  const figures = 'm=cost.sum&m=calls.count';
+  const whole = (presentation: string) => readState(`t=all&by=psession${presentation}&${figures}&${rest}&col=model&o=asc,cost.sum&d=items&sel=s1&ig=conversation&it=conversation,7&call=3&f=project:p1&rel=1&roll=5,5&lit=opus&z=1,2`);
+
+  expect(answerKey(whole(''))).toBe(`t=all&by=psession&${figures}&${rest}&col=model&o=asc,cost.sum&f=project:p1`);
+  for (const presentation of ['&p=table', '&p=lanes']) expect(answerKey(whole(presentation))).toBe(answerKey(whole('')));
+  for (const presentation of ['&p=order', '&p=time,day']) {
+    expect(answerKey(whole(presentation))).toBe(`t=all&by=psession${presentation}&${figures}&${rest}&col=model&f=project:p1&roll=5,5`);
+    expect(countsKey(whole(presentation))).toBe(`t=all&by=psession&${figures}&${rest}`);
+    expect(scopeKey(whole(presentation))).toBe(`t=all&${rest}`);
+  }
+  // The band's length is the page's to write: a series is asked again, the server for no form.
+  const longer = { ...whole('&p=order'), roll: { read: 20, before: 30 } };
+  expect(answerKey(longer)).not.toBe(answerKey(whole('&p=order')));
+  expect(formKey(longer)).toBe(formKey(whole('&p=order')));
 });
 
 test("a normal form's parts read in another order are written in the server's", () => {

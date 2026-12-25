@@ -92,7 +92,8 @@ test.describe('One walk', () => {
     await fetches.landed();
     const [counts, rows] = [...reads()].sort();
     expect(reads().map(pathOf).sort()).toEqual([COUNTS, ROWS]);
-    expect(stateIn(counts)).toBe(stateIn(rows));
+    // Each asked the parts it is read of: the rows their color too.
+    expect(stateIn(rows)).toBe(`${stateIn(counts)}&col=none`);
     expect(stateIn(rows)).toContain('by=call');
 
     // A write through a generated mutation hook, the pause, with the Projects screen in view.

@@ -725,6 +725,16 @@ export class DashboardPage {
     });
   }
 
+  /** Where the browser keeps the boxes of the tab `id` scrolled to: its main area, its drawer, and its table down and sideways. */
+  keptScroll(id: string): Promise<unknown> {
+    return this.page.evaluate((tab) => (JSON.parse(localStorage.getItem('pilot') ?? '{}').viewTabs?.tabs ?? []).find((each: { id: string }) => each.id === tab)?.scroll, id);
+  }
+
+  /** The table's scroll, down and sideways. */
+  tableScroll(): Promise<{ top: number; left: number }> {
+    return this.table.evaluate((wrap) => ({ top: wrap.scrollTop, left: wrap.scrollLeft }));
+  }
+
   /** The main area's scroll. */
   scrollTop(): Promise<number> {
     return this.main.evaluate((main) => main.scrollTop);

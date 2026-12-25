@@ -241,7 +241,8 @@ test.describe('The quick filters', () => {
     await expect(dashboard.rows).toHaveCount(32);
     expect(counts()).toHaveLength(1);
     expect(rows()).toHaveLength(1);
-    expect(counts()[0]).toBe(rows()[0]);
+    // Each asked the parts it is read of: the rows their color too.
+    expect(rows()[0]).toBe(`${counts()[0]}&col=none`);
   });
 
   test('asks a count again as the stream comes back up where its answer came while the stream was down', async ({

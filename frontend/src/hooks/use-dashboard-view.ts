@@ -1,16 +1,16 @@
 /**
  * One view of the dashboard as it is read (F160.6, F160.8): the state an address carries, read
- * through the server's normal form (`addressQuery`), then its answer, keyed by the state without its
- * look-only parts (`answerQuery`): in order or over time its series, else its By's rows, which a
- * table draws as a table and lanes as rows until their own slice draws them. While a new state's
- * answer is on its way the last answer stays drawn, as it was drawn, and where a read fails it stays
- * drawn too, the failure beside it with its Retry.
+ * through the server's normal form (`addressQuery`), then its answer, keyed by the parts of the state
+ * it is read of (`answerQuery`): in order or over time its series, else its By's rows, which a table
+ * draws as a table and lanes as rows until their own slice draws them. While a new state's answer is
+ * on its way the last answer stays drawn, as it was drawn, and where a read fails it stays drawn too,
+ * the failure beside it with its Retry.
  */
 
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { addressQuery, answerQuery, stateOf, type Answer, type Shape } from '@/lib/dashboard/queries';
-import { isSeries, placeKey, readState, withoutLook, type ViewState } from '@/lib/dashboard/state';
+import { answerKey, isSeries, placeKey, readState, type ViewState } from '@/lib/dashboard/state';
 import { sameZoom, type Zoom } from '@/lib/dashboard/window';
 import { useUiStateInstrumentation } from '@/lib/test/ui-state';
 
@@ -75,7 +75,7 @@ export function useDashboardView(written: string | null): DashboardView {
   if (read !== null && read !== normal) setNormal(read);
   // One object for as long as the state stands: a render moves nothing that is drawn from its parts.
   const state = useMemo(() => (normal === null ? null : readState(normal)), [normal]);
-  const key = state === null ? null : withoutLook(state);
+  const key = state === null ? null : answerKey(state);
 
   const shape = state === null ? 'rows' : shapeOf(state);
   const answer = useQuery({ ...answerQuery(shape, key ?? ''), enabled: key !== null, placeholderData: keepPreviousData });
@@ -90,9 +90,10 @@ export function useDashboardView(written: string | null): DashboardView {
   // A table's rows stay a table until the series that follows them has come.
   const [table, setTable] = useState(false);
   if (state !== null && shape === 'rows' && table !== (state.presentation === 'table')) setTable(!table);
-  const inPlace = state !== null && drawn !== undefined && placeKey(readState(stateOf(drawn.address))) === placeKey(state);
+  // The answer says of its place what it is read of, a table's rows no presentation.
+  const inPlace = key !== null && drawn !== undefined && placeKey(readState(stateOf(drawn.address))) === placeKey(readState(key));
   const [zoom, setZoom] = useState<Zoom>(null);
-  if (inPlace && !sameZoom(zoom, state.zoom)) setZoom(state.zoom);
+  if (state !== null && inPlace && !sameZoom(zoom, state.zoom)) setZoom(state.zoom);
 
   return {
     state,

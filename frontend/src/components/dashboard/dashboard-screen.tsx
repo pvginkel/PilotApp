@@ -29,13 +29,13 @@
  * Each tab's answers are kept for as long as the tab (F160.6), By's counts among them: a tab out of
  * sight holds its view's queries without reading them, so that the walk's event leaves them stale
  * and they are read again as the tab is brought into view. By's counts under way are the screen's,
- * each followed over the stream until it ends or no tab stands in its scope (`by-counts.ts`). A
- * tab's scroll is kept with it in the browser (F160.10): the main area's, or the table's where it
- * shows one. The windows its zooms left, which Undo goes back over, are the page's alone, kept for as
- * long as the tab is open.
+ * each followed over the stream until it ends or no tab stands in its scope (`by-counts.ts`). Where
+ * a tab's main area and its table were scrolled to is kept with it in the browser, each its own
+ * (`use-kept-scroll.ts`). The windows its zooms left, which Undo goes back over, are the page's alone,
+ * kept for as long as the tab is open.
  */
 
-import { useCallback, useMemo, useState, useSyncExternalStore, type RefCallback } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSseContext } from '@/contexts/sse-context';
 import { ByCounts, useByCountTasks, useCountFollowed } from '@/hooks/use-by-counts';
@@ -43,20 +43,21 @@ import { useChartWindow } from '@/hooks/use-chart-window';
 import { ReadFailures, shapeOf, useDashboardView, type Failure } from '@/hooks/use-dashboard-view';
 import { useDrills } from '@/hooks/use-drills';
 import { useFocus } from '@/hooks/use-focus';
+import { useKeptScroll } from '@/hooks/use-kept-scroll';
 import { useMeasureHeads } from '@/hooks/use-measure-heads';
 import { ScreenInView } from '@/hooks/use-screens';
 import { useSeriesEvents } from '@/hooks/use-series-events';
-import { keepScroll, scrollOf, useViewTabMoves, useViewTabs, useViewTabsAt, type ViewTab } from '@/hooks/use-view-tabs';
+import { useViewTabMoves, useViewTabs, useViewTabsAt, type ViewTab } from '@/hooks/use-view-tabs';
 import { useValueLabels } from '@/hooks/use-value-labels';
 import { useViewWords } from '@/hooks/use-view-words';
 import { WriteFailures } from '@/hooks/use-view-writes';
 import { useWalkReads } from '@/hooks/use-walk-reads';
-import { byCountsQuery, scopeOf, type ByCountTasks, type Count } from '@/lib/dashboard/by-counts';
+import { byCountsQuery, type ByCountTasks, type Count } from '@/lib/dashboard/by-counts';
 import { addressQuery, answerQuery, eventsQuery, knowNormal, quickFilterCountsQuery, stateOf } from '@/lib/dashboard/queries';
 import { focusNamed, valuesNamed } from '@/lib/dashboard/scope';
 import { seriesLine } from '@/lib/dashboard/series-window';
 import { settle } from '@/lib/dashboard/sorts';
-import { eventsKey, isSeries, placeKey, readState, withoutLook, writeState, type ViewState } from '@/lib/dashboard/state';
+import { answerKey, countsKey, eventsKey, formKey, isSeries, placeKey, readState, scopeKey, writeState, type ViewState } from '@/lib/dashboard/state';
 import { stepped, stepsAt, undone, windowed, type Steps } from '@/lib/dashboard/window';
 import { cn } from '@/lib/utils';
 import { Banner, type Wrote } from './banner';
@@ -161,17 +162,17 @@ function View({ tab, now, one, moves, wrote, reads, steps, onSteps }: ViewProps)
   const series = answer !== undefined && 'points' in answer ? answer : undefined;
   const rows = answer !== undefined && 'rows' in answer ? answer : undefined;
   const { dimensions, time: weeks } = useViewWords();
-  const scope = state === null ? null : withoutLook(state);
   // By's counts in the view's scope, kept while the tab stands there, its panel open or not; the
   // card reads none of them, so their updates re-render By's list alone.
-  useQuery({ ...byCountsQuery(state === null ? '' : scopeOf(state)), notifyOnChangeProps: [] });
+  useQuery({ ...byCountsQuery(state === null ? '' : scopeKey(state)), notifyOnChangeProps: [] });
   const drawn = answer === undefined ? null : readState(stateOf(answer.address));
   // The focus of the series drawn is named until the next one is.
   const label = useValueLabels([...(state === null ? [] : valuesNamed(state)), ...(drawn === null ? [] : focusNamed(drawn))]);
   const inTime = drawn !== null && state !== null && JSON.stringify(drawn.time) === JSON.stringify(state.time);
   // The answer's window, where the answer drawn is of the time shown.
   const window = inTime ? answer!.window : undefined;
-  const kept = useKeptScroll(tab.id);
+  const mainScroll = useKeptScroll(tab.id, 'main');
+  const tableScroll = useKeptScroll(tab.id, 'table');
   const table = view.table && series === undefined;
   const openedRead = useQuery({ ...addressQuery(queryClient, tab.opened ?? ''), enabled: tab.opened !== null });
   const opened = openedRead.data === undefined ? null : readState(stateOf(openedRead.data.address));
@@ -182,8 +183,8 @@ function View({ tab, now, one, moves, wrote, reads, steps, onSteps }: ViewProps)
     const moved = windowed(state!, settled.state);
     if (placeKey(moved) !== placeKey(state!)) onSteps({ place: placeKey(moved), zoom: null, before: [] });
     const written = writeState(moved);
-    // A normal form with another look, or another length of the band, is the server's own: the page asks no other of it.
-    if (withoutLook({ ...moved, roll: state!.roll }) === scope) knowNormal(queryClient, written);
+    // A change of the look, of the band's length or of the drawer's row alone leaves a normal form: the page asks the server for none.
+    if (formKey(moved) === formKey(state!)) knowNormal(queryClient, written);
     moves.set(tab.id, written, replace, settled.sorts);
   };
   const heads = useMeasureHeads(state, answer, place);
@@ -215,8 +216,8 @@ function View({ tab, now, one, moves, wrote, reads, steps, onSteps }: ViewProps)
         {one && <NewViewButton moves={moves} />}
       </div>
       <Banner failures={[view.failure, ...reads, wrote.failure]} onClose={(failure) => failure === wrote.failure && wrote.close()} />
-      <div ref={table ? undefined : kept} className={cn('dash-main', table && 'fit')} data-testid="dashboard.main">
-        {state !== null && <Scope state={state} scope={scope!} label={label} onState={place} />}
+      <div ref={table ? undefined : mainScroll} className={cn('dash-main', table && 'fit')} data-testid="dashboard.main">
+        {state !== null && <Scope state={state} label={label} onState={place} />}
         <section className={changing ? 'dash-card changing' : 'dash-card'} aria-label="View" aria-busy={changing} data-testid="dashboard.card">
           {state !== null && (
             <CardHead
@@ -250,7 +251,7 @@ function View({ tab, now, one, moves, wrote, reads, steps, onSteps }: ViewProps)
                     drill={drills.series}
                   />
                 )}
-                {rows !== undefined && (table ? <RowsTable rows={rows} heads={heads} scrollRef={kept} /> : <RowsChart rows={rows} heads={heads} relative={view.relative} onLit={light} onDrill={drills.rows} focus={ringed} />)}
+                {rows !== undefined && (table ? <RowsTable rows={rows} heads={heads} scrollRef={tableScroll} /> : <RowsChart rows={rows} heads={heads} relative={view.relative} onLit={light} onDrill={drills.rows} focus={ringed} />)}
               </>
             )}
           </div>
@@ -261,53 +262,16 @@ function View({ tab, now, one, moves, wrote, reads, steps, onSteps }: ViewProps)
   );
 }
 
-/**
- * The box that scrolls the tab `id`, the main area or the table, set back to where the tab was left
- * as its view is drawn, the view growing to it, until the person scrolls; where it is scrolled to
- * kept with the tab, a moment after a scroll and as the box or the tab leaves the screen.
- */
-function useKeptScroll(id: string): RefCallback<HTMLDivElement> {
-  return useCallback((element: HTMLDivElement) => {
-    let owed = scrollOf(id);
-    let set = -1;
-    let last = owed;
-    const restore = () => {
-      if (owed === 0) return;
-      element.scrollTop = owed;
-      set = element.scrollTop;
-      if (set === owed) owed = 0;
-    };
-    restore();
-    const growing = new ResizeObserver(restore);
-    for (const child of element.children) growing.observe(child);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const onScroll = () => {
-      if (element.scrollTop !== set) owed = 0;
-      last = element.scrollTop;
-      clearTimeout(timer);
-      timer = setTimeout(() => keepScroll(id, last), 200);
-    };
-    element.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      growing.disconnect();
-      element.removeEventListener('scroll', onScroll);
-      clearTimeout(timer);
-      keepScroll(id, last);
-    };
-  }, [id]);
-}
-
 /** A tab out of sight: its view's answers held, never read, so that they stay for as long as the tab, its series' events, its values' labels and its two counts with them. */
 function KeptView({ now }: { now: string }) {
   const queryClient = useQueryClient();
   const { addEventListener, isConnected, requestId } = useSseContext();
   const address = useQuery({ ...addressQuery(queryClient, now), enabled: false });
   const state = address.data === undefined ? null : readState(stateOf(address.data.address));
-  const key = state === null ? '' : withoutLook(state);
-  useQuery({ ...answerQuery(state === null ? 'rows' : shapeOf(state), key), enabled: false });
+  useQuery({ ...answerQuery(state === null ? 'rows' : shapeOf(state), state === null ? '' : answerKey(state)), enabled: false });
   useQuery({ ...eventsQuery(state === null ? '' : eventsKey(state)), enabled: false });
-  useQuery({ ...quickFilterCountsQuery(key, addEventListener, isConnected ? requestId : null), enabled: false });
-  useQuery({ ...byCountsQuery(state === null ? '' : scopeOf(state)), notifyOnChangeProps: [] });
+  useQuery({ ...quickFilterCountsQuery(state === null ? '' : countsKey(state), addEventListener, isConnected ? requestId : null), enabled: false });
+  useQuery({ ...byCountsQuery(state === null ? '' : scopeKey(state)), notifyOnChangeProps: [] });
   useValueLabels(state === null ? [] : [...valuesNamed(state), ...focusNamed(state)], false);
   return null;
 }

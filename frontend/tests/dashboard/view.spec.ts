@@ -135,7 +135,7 @@ test.describe('A view', () => {
     expect(fills).toEqual(['var(--series-1)', 'var(--series-2)']);
   });
 
-  test('in lanes, which are drawn elsewhere, opens on its rows, no presentation pressed', async ({ people, projects, collection, shell, dashboard }) => {
+  test('in lanes, which are drawn elsewhere, opens on its rows, no presentation pressed', async ({ page, people, projects, collection, shell, dashboard }) => {
     const { recipeBox, chip } = await tally(people, projects, collection);
     await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&p=lanes&m=cost.sum&m=r:overhead&${chip}&col=source`)}`);
 
@@ -145,6 +145,10 @@ test.describe('A view', () => {
     await expect(dashboard.legend).toBeVisible();
     await expect(dashboard.presentation).toHaveText(['Rows', 'Over time', 'Table']);
     expect(await dashboard.presentation.evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-pressed')))).toEqual(['false', 'false', 'false']);
+    // The rows drawn are the view's own: a press on one's ring opens the view on it.
+    await dashboard.rows.first().hover();
+    await dashboard.ring(dashboard.rows.first()).click();
+    await expect(page).toHaveURL(/&f=project:/);
   });
 
   test('cuts a label to its room, its whole name in its tooltip', async ({ page, people, projects, collection, shell, dashboard }) => {

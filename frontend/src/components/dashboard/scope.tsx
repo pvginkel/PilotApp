@@ -31,8 +31,8 @@ import { useViewWords } from '@/hooks/use-view-words';
 import { dimensionLabel } from '@/lib/dashboard/describe';
 import { figure, whole } from '@/lib/dashboard/figures';
 import { catalogueQuery, knowLabel, valuesQuery, valueText } from '@/lib/dashboard/queries';
-import { chipDoes, chipText, chipWords, pathWords, quickFilterName, upTo, type LabelOf } from '@/lib/dashboard/scope';
-import type { Chip, ViewState } from '@/lib/dashboard/state';
+import { chipDoes, chipText, chipWords, pathWords, quickFilterName, unchipped, upTo, type LabelOf } from '@/lib/dashboard/scope';
+import { scopeKey, type Chip, type ViewState } from '@/lib/dashboard/state';
 import { cn } from '@/lib/utils';
 import { useDebouncedValue } from '@/lib/utils/debounce';
 import { cssPx } from '@/lib/zoom';
@@ -61,15 +61,15 @@ function keepInside(body: HTMLElement): void {
 
 interface ScopeProps {
   state: ViewState;
-  /** The view's state without its look-only parts: what a pane's values are read in. */
-  scope: string;
   label: LabelOf;
   /** The view moved to `state`, a new entry. */
   onState: (state: ViewState) => void;
 }
 
-export function Scope({ state, scope, label, onState }: ScopeProps) {
+export function Scope({ state, label, onState }: ScopeProps) {
   const dimensions = useQuery(catalogueQuery('dimensions')).data;
+  // What a pane's values are read in.
+  const scope = scopeKey(state);
   const { chips } = state;
   const replaced = (index: number, chip: Chip) => chips.map((each, at) => (at === index ? chip : each));
   return (
@@ -84,12 +84,12 @@ export function Scope({ state, scope, label, onState }: ScopeProps) {
             label={label}
             onFlip={() => onState({ ...state, chips: replaced(index, { ...chip, marked: !chip.marked }) })}
             onApply={(next) => onState({ ...state, chips: replaced(index, next), selected: null })}
-            onRemove={() => onState({ ...state, chips: chips.filter((_, at) => at !== index), selected: null, item: null, itemGrain: null })}
+            onRemove={() => onState(unchipped(state, index))}
           />
         ))}
         <AddFilter scope={scope} label={label} onAdd={(chip) => onState({ ...state, chips: [...chips, chip], selected: null })} />
       </div>
-      <QuickFilters state={state} scope={scope} label={label} onState={onState} />
+      <QuickFilters state={state} label={label} onState={onState} />
     </section>
   );
 }

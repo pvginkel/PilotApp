@@ -82,9 +82,24 @@ export interface KeptViewTab {
   now: string | null;
   /** The sort it remembers for what each of its states asks, a By or a series' axis; none where the one it opened with is forgotten (`sorts.ts`). */
   sorts: Readonly<Record<string, KeptSort | null>>;
-  /** Where its main area was scrolled to. */
-  scroll: number;
+  scroll: KeptScroll;
 }
+
+/** A place a box is scrolled to, down and sideways, in pixels. */
+export interface Spot {
+  top: number;
+  left: number;
+}
+
+/** Where a view tab was scrolled to, each box that scrolls its own: its main area and its drawer, down, and its table, down and sideways. */
+export interface KeptScroll {
+  main: number;
+  drawer: number;
+  table: Spot;
+}
+
+/** The scroll of a view tab as it opens. */
+export const UNSCROLLED: KeptScroll = { main: 0, drawer: 0, table: { top: 0, left: 0 } };
 
 /** A sort a view tab remembers: a direction and the column it is by. */
 interface KeptSort {
@@ -220,9 +235,26 @@ function viewTabOf(tab: unknown): KeptViewTab[] {
       opened: text(opened),
       now: text(now),
       sorts: loadSorts(sorts),
-      scroll: typeof scroll === 'number' && scroll > 0 ? scroll : 0,
+      scroll: loadScroll(scroll, text(now)),
     },
   ];
+}
+
+/** A state that draws a table, as an address carries it (`dashboard/state.ts`). */
+const DRAWS_TABLE = /(^|&)p=table(&|$)/;
+
+/**
+ * A view tab's scroll as kept, 0 where it is none. A tab stored before its boxes had each its own has
+ * one number, the table's where its state, `now`, draws a table, else the main area's.
+ */
+function loadScroll(saved: unknown, now: string | null): KeptScroll {
+  const down = (value: unknown) => (typeof value === 'number' && value > 0 ? value : 0);
+  if (typeof saved === 'number') {
+    return now !== null && DRAWS_TABLE.test(now) ? { ...UNSCROLLED, table: { top: down(saved), left: 0 } } : { ...UNSCROLLED, main: down(saved) };
+  }
+  const { main, drawer, table } = (typeof saved === 'object' && saved !== null ? saved : {}) as Partial<Record<keyof KeptScroll, unknown>>;
+  const { top, left } = (typeof table === 'object' && table !== null ? table : {}) as Partial<Record<keyof Spot, unknown>>;
+  return { main: down(main), drawer: down(drawer), table: { top: down(top), left: down(left) } };
 }
 
 /** A view tab's sorts as kept, those that are no sort left out. */

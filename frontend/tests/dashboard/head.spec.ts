@@ -10,7 +10,8 @@
  * a star, the person's favorite rising to Favorites. Color's list is By's with None and Token kind
  * under a rule. A By, a presentation or a color picked is a new entry, Relative the entry in place
  * (F160.4). The table draws the By's rows under the All row, each measure's figure and n, the share
- * and the color's split, scrolling both ways inside the card, its headings in sight, Relative greyed;
+ * and the color's split, scrolling both ways inside the card, its headings in sight, a place of its own
+ * the tab keeps apart from the rows' (F161.1), Relative greyed;
  * Copy and CSV take every row. The figures are the tally's (`TALLY`), on two projects of the spec's
  * own.
  */
@@ -544,15 +545,46 @@ test.describe('The table', () => {
     });
     const wrapTop = await dashboard.table.evaluate((wrap) => wrap.getBoundingClientRect().top);
     await expect.poll(() => dashboard.byHeading.evaluate((heading) => Math.round(heading.getBoundingClientRect().top))).toBe(Math.round(wrapTop));
-    const left = await dashboard.table.evaluate((wrap) => wrap.scrollTop);
-    expect(left).toBe(120);
+    expect(await dashboard.tableScroll()).toEqual({ top: 120, left: 60 });
 
-    // Another tab and back: the table where it was left.
+    // Another tab and back, then a reload: the table where it was left, down and sideways.
     await dashboard.newView.click();
     await expect(dashboard.panel).toBeVisible();
     await dashboard.lineTab('Call').click();
     await expect(dashboard.tableRows).toHaveCount(TALLY.calls);
-    await expect.poll(() => dashboard.table.evaluate((wrap) => wrap.scrollTop)).toBe(left);
+    await expect.poll(() => dashboard.tableScroll()).toEqual({ top: 120, left: 60 });
+    await page.reload();
+    await expect(dashboard.tableRows).toHaveCount(TALLY.calls);
+    await expect.poll(() => dashboard.tableScroll()).toEqual({ top: 120, left: 60 });
+  });
+
+  test('and Rows each keep their own scroll: neither takes the other’s as the presentation changes, nor after a reload', async ({ page, people, projects, collection, shell, dashboard }) => {
+    await setDesktopViewport(page, { width: 1000, height: 560 });
+    const { recipeBox, chip } = await tally(people, projects, collection);
+    const measures = 'm=cost.sum&m=tokens.sum&m=misses.sum&m=ctx.max&m=calls.count&m=cost.median.call&m=r:overhead';
+    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=call&${measures}&${chip}&col=psession`)}`);
+    await expect(dashboard.rows).toHaveCount(TALLY.calls);
+    // Less than hides the card's head, which the click would scroll back to.
+    await dashboard.main.evaluate((main) => (main.scrollTop = 40));
+    await expect.poll(() => dashboard.keptScroll('t1')).toEqual({ main: 40, drawer: 0, table: { top: 0, left: 0 } });
+
+    await dashboard.tablePresentation.click();
+    await expect(dashboard.tableRows).toHaveCount(TALLY.calls);
+    expect(await dashboard.tableScroll()).toEqual({ top: 0, left: 0 });
+    await dashboard.table.evaluate((wrap) => wrap.scrollTo(60, 90));
+    await expect.poll(() => dashboard.keptScroll('t1')).toEqual({ main: 40, drawer: 0, table: { top: 90, left: 60 } });
+
+    await dashboard.rowsPresentation.click();
+    await expect(dashboard.rows).toHaveCount(TALLY.calls);
+    await expect.poll(() => dashboard.scrollTop()).toBe(40);
+    await dashboard.tablePresentation.click();
+    await expect.poll(() => dashboard.tableScroll()).toEqual({ top: 90, left: 60 });
+
+    await page.reload();
+    await expect(dashboard.tableRows).toHaveCount(TALLY.calls);
+    await expect.poll(() => dashboard.tableScroll()).toEqual({ top: 90, left: 60 });
+    await dashboard.rowsPresentation.click();
+    await expect.poll(() => dashboard.scrollTop()).toBe(40);
   });
 
   test('’s Copy puts every row on the clipboard tab-separated, the All row first, and CSV downloads them comma-separated', async ({
