@@ -98,7 +98,9 @@ class Read:
 
 
 class ChartsLayer(RowsLayer):
-    """Builds a series' reads and the lanes'."""
+    """Builds a series' reads and the lanes'. Each reads its scope before the
+    row's `source()`, which holds the joins read by then alone: a table that
+    the scope alone reads would else be crossed with every row."""
 
     # ------------------------------------------------------------ a series'
 
@@ -139,11 +141,9 @@ class ChartsLayer(RowsLayer):
             columns.append(part.name(self.row).label("name"))
         if self.row.fact.key in self.catalogue.offered(ROLE):
             columns.append(self.catalogue.dimension(ROLE).path(self.row).label("role"))
+        where = [*self.scoped(), b.is_not(None), item.is_not(None)]
         rows = (
-            select(*columns)
-            .select_from(self.row.source())
-            .where(*self.scoped(), b.is_not(None), item.is_not(None))
-            .subquery("r")
+            select(*columns).select_from(self.row.source()).where(*where).subquery("r")
         )
         value = _within(self.catalogue.figure(planned.answered.figure), rows.c.v)
         grouped: list[ColumnElement[Any]] = [
@@ -405,15 +405,14 @@ class ChartsLayer(RowsLayer):
         )
 
     def counted(self, kind: Dimension, error: Dimension) -> Read:
+        columns = [
+            self.by().path(self.row).label("b"),
+            kind.path(self.row).label("kind"),
+            error.path(self.row).label("error"),
+        ]
+        where = self.scoped()
         rows = (
-            select(
-                self.by().path(self.row).label("b"),
-                kind.path(self.row).label("kind"),
-                error.path(self.row).label("error"),
-            )
-            .select_from(self.row.source())
-            .where(*self.scoped())
-            .subquery("r")
+            select(*columns).select_from(self.row.source()).where(*where).subquery("r")
         )
         return self.read(
             select(
@@ -480,9 +479,10 @@ class ChartsLayer(RowsLayer):
         ]
         if dimension.name is not None:
             columns.append(dimension.name(self.row).label("name"))
+        where = self.scoped()
         rows = (
-            select(*columns).select_from(self.row.source()).where(*self.scoped())
-        ).subquery("r")
+            select(*columns).select_from(self.row.source()).where(*where).subquery("r")
+        )
         r = rows.c
 
         def over(value: FunctionElement[Any]) -> ColumnElement[Any]:

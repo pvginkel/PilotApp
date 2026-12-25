@@ -480,6 +480,26 @@ class TestRuns:
             (_at(3), _at(3), 1)
         ]
 
+    def test_a_chip_of_two_projects_keeps_their_runs_each_row_once(
+        self, service: LanesService, session: DbSession, person: User, worked: Record
+    ) -> None:
+        other = Project(created_by_user_id=person.id)
+        session.add(other)
+        session.flush()
+
+        written = "t=all&p=lanes&by=conversation&c=project:"
+
+        both = _lanes(service, f"{written}{worked.project.id},{other.id}")
+
+        assert [
+            (lane.key, sum(run.n for run in lane.runs), lane.runs[0].cost)
+            for lane in both.lanes
+        ] == [
+            (worked.thread.id, 3, 0.5),
+            (worked.sub_agent.id, 1, 0.1),
+            (None, 1, 0.75),
+        ]
+
 
 def _run(
     start: float, end: float, color: int, cost: float | None, thread: int = 1

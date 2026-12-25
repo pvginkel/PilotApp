@@ -232,6 +232,29 @@ class TestOverTime:
         assert panel.measure.baseline.over == "3 conversations"
         assert panel.total_dots == 3
 
+    def test_a_chip_of_two_projects_keeps_their_dots_each_rows_figure_once(
+        self,
+        service: SeriesService,
+        session: DbSession,
+        person: User,
+        worked: Record,
+    ) -> None:
+        other = Project(created_by_user_id=person.id)
+        session.add(other)
+        session.flush()
+        written = "t=all&p=time,day&m=cost.max.conversation&c=project:"
+
+        both = _series(service, f"{written}{worked.project.id},{other.id}")
+        none = _series(service, f"{written}{other.id}")
+
+        dots = both.panels[0].dots
+        assert dots is not None
+        assert [(dot.key, round(dot.value, 6)) for dot in dots] == [
+            (worked.thread.id, 1.75),
+            (worked.sub_agent.id, 0.1),
+        ]
+        assert none.panels[0].dots == ()
+
     def test_a_parts_dot_has_its_name(
         self, service: SeriesService, worked: Record
     ) -> None:
