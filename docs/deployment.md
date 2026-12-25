@@ -29,9 +29,10 @@ number):
 | Store environment ([below](#the-store-environments)) | the record's `pilot-store`, `pvginkel-pilotprojects-160b95` | the record's `pilot-store` once the store's update has created it; until then the hand-made `pvginkel-pilotprojects-8b0225` |
 | The store's `pilot-sync` | `:dev-latest` | `:prd-latest` |
 | The collector's fleet's home, on srvk8s4 | `/zpool5/kubecoder-dev/system/home` | `/zpool5/kubecoder/system/home` |
-| OpenBao leaves | `eso/prd/pilot/dev/{kubecoder,sync,vapid}` and the shared `eso/prd/pilot/projects-token` | `eso/prd/pilot/prd/{kubecoder,sync,vapid,youtrack-webhook-token}` and the shared `eso/prd/pilot/projects-token` |
+| OpenBao leaves | `eso/prd/pilot/dev/{kubecoder,sync,vapid}` and the shared `eso/prd/pilot/projects-token` | `eso/prd/pilot/prd/{kubecoder,sync,vapid,youtrack-webhook-token,status-matrix-mqtt}` and the shared `eso/prd/pilot/projects-token` |
 | Sign-in's Keycloak client | `pilot-app-dev` | `pilot-app` |
 | Service user's Keycloak client | `pilot-app-dev-service` | `pilot-app-service` |
+| The status-matrix glue's Keycloak client ([below](#what-runs)) | none, the glue not running there | `pilot-status-matrix` |
 | Database | `pilot_dev_db` | `pilot_prd_db` |
 
 ## How a change gets to dev
@@ -214,7 +215,7 @@ freed, the new pod stays `Pending`, and Pilot down, until enough of it is free.
 ## What runs
 
 PilotDeploy's chart `pilot`, on the estate's `homelab-shared` library chart, renders the same
-objects into each stage's namespace:
+objects into each stage's namespace, and the status-matrix glue into production's alone:
 
 - **Deployment `pilot`**, one pod. Its init container `migrate` applies the database migrations
   (`python -m app.cli upgrade-db`) to completion before the pod's containers start, then runs the
@@ -342,6 +343,19 @@ objects into each stage's namespace:
   probes are TCP probes of that port, since every path there asks for the bearer. A walk that meets
   Pilot down in a roll gets no answer and ends there, its end untold; the next starts over an
   interval later ([`collector.md`](collector.md#the-walk)).
+- **Deployment `pilot-status-matrix`**, the status-matrix glue (`pvginkel/PilotStatusMatrix`), which
+  draws Pilot's board on the LED displays on the operator's desk, rendered only where the stage's
+  `statusMatrix.image` is set, production's alone (`chart/templates/status-matrix.yaml`). One pod,
+  the image's own command as uid 1000, one at a time (`Recreate`). It follows production's Pilot at
+  `https://pilot.ginbov.nl` through its event stream, reads it as a service user of its own, whose
+  Keycloak client is `pilot-status-matrix`, and publishes the board, retained, to each display's
+  topic on the house's MQTT broker, where it keeps its own state too. The operator's handle, the
+  displays' device ids and the broker's address are in `statusMatrix` of `config/prd/values.yaml`.
+  It listens on no port and writes no file, so it has no Service, no probe and no volume: a setting
+  it refuses, or a token Keycloak or Pilot refuses, ends the process, a crash loop whose log names
+  the cause. No PilotApp build pins its image and the promotion retags nothing of it: the pin is a
+  build of the Jenkins job `PilotStatusMatrix`, a new one is a commit by hand on PilotDeploy's
+  `main`, and production takes it at the next promotion.
 - **Service `pilot`**, port 80 to the UI, its annotation `nginx.webathome.org/server-name` the
   stage's host. Production's `nginx.webathome.org/is-public: "true"` has the estate's front door
   serve it as a public site, over HTTPS with a Let's Encrypt certificate. Dev's `is-public: "false"`
@@ -468,10 +482,11 @@ reads its own OpenBao leaves, under `eso/prd/pilot/<stage>/`, and the one leaf b
 projects surface's token, through the `openbao-prd` store.
 
 - **The Keycloak clients' ids and secrets** are no OpenBao leaf: the stage's Terraform, which
-  declares both clients, writes each one's (`client_id`, `client_secret`) into the namespace
+  declares the clients, writes each one's (`client_id`, `client_secret`) into the namespace
   (`terraform/keycloak.tf`). The Secret `keycloak-client` is the sign-in client's, for the backend,
   and its id alone for `codeproxy`; `keycloak-client-service` is the service user's
-  ([below](#sign-in)), for `mcp` alone.
+  ([below](#sign-in)), for `mcp` alone. On production `keycloak-client-status-matrix` is the
+  status-matrix glue's, which reads its secret there and has its id from the values.
 - **The KubeCoder controller's token**, Pilot's named client credential on the stage's KubeCoder,
   is the operator's to write, to the stage's `kubecoder` leaf (`token`): production's is for
   `https://kubecoder.home`, dev's for `https://kubecoder-dev.home`. The ExternalSecret
@@ -505,6 +520,11 @@ projects surface's token, through the `openbao-prd` store.
   of the YouTrack instance's one shared webhook token that SecretRotator keeps, and the
   ExternalSecret `pilot-youtrack-webhook-token` brings it into the namespace for the backend's
   `YOUTRACK_WEBHOOK_TOKEN` (D129, [`waits.md`](waits.md)).
+- **The status-matrix glue's broker login** is production's alone: the MQTT broker's user
+  `pilot-status-matrix`, in production's `status-matrix-mqtt` leaf (`username`, `password`). It is
+  not the operator's to write: Pilot's work in `pvginkel/Ansible` minted it. The ExternalSecret
+  `pilot-status-matrix-mqtt` brings it into the namespace for the glue alone, and the broker's half,
+  the password's hash, is in HomelabAppsDeploy's `mosquitto/` values.
 - **The projects surface's token** is one random value for both stages (D208), since a session
   pointed at dev's surface sends what it sends production's, so its leaf,
   `eso/prd/pilot/projects-token` (`token`), sits under neither stage's tree. It is placed through Ansible's tooling as Pilot's work
