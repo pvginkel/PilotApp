@@ -236,17 +236,17 @@ function placeOf(series: Series, at: number): number | null {
   return null;
 }
 
-/** The running quota week's stretch of the axis: from its start, or the axis' where that begins inside it, to its end. */
+/** The running quota week's stretch of the axis: from its start, or the axis' where that begins inside it, to its end; none once it has ended. */
 function runningOf(series: Series, step: number, { width, measure, words, now }: Options): SeriesLayout['running'] {
   const week = words.time?.quota_weeks?.find((each) => each.running);
-  if (week === undefined) return null;
+  if (week === undefined || Date.parse(week.ends_at) <= now.getTime()) return null;
   const starts = Date.parse(week.starts_at);
   const ends = Date.parse(week.ends_at);
   const first = series.points[0].starts_at;
   const from = placeOf(series, starts) ?? (first !== null && Date.parse(first) >= starts ? 0 : null);
   if (from === null) return null;
   const x = LEFT + from * step;
-  const elapsed = Math.round(Math.min(1, (now.getTime() - starts) / (ends - starts)) * 100);
+  const elapsed = Math.round(((now.getTime() - starts) / (ends - starts)) * 100);
   const said = `Week ${weekWords(week.starts_at, words)} · ${elapsed}% elapsed`;
   return {
     x: px(x),

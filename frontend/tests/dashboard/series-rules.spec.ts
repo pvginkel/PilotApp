@@ -121,8 +121,8 @@ const WORDS = {
 } as unknown as Pick<Words, 'time'>;
 
 /** A chart whose points stand 100 px apart, the plot 74 px from its left and 18 px short of its right; half a week into the running one, on a text of 5 px a letter. */
-const layOut = (answer: Series, { width = 92 + 100 * answer.points.length, locale = 'nl-NL' } = {}) =>
-  layOutSeries(answer, { width, measure: (text) => text.length * 5, words: WORDS, now: new Date('2026-11-22T22:00:00Z'), locale });
+const layOut = (answer: Series, { width = 92 + 100 * answer.points.length, locale = 'nl-NL', now = '2026-11-22T22:00:00Z' } = {}) =>
+  layOutSeries(answer, { width, measure: (text) => text.length * 5, words: WORDS, now: new Date(now), locale });
 
 /** The boxes of a path of columns, each as its left, its top, its width and its height. */
 const boxes = ({ d }: Fill) =>
@@ -292,12 +292,14 @@ test.describe('The running quota week', () => {
     expect(layOut(series('session_start', cost, items)).running).toMatchObject({ x: 274, width: 200 });
   });
 
-  test('is on no axis that ends before it, nor on a weekday’s or an hour’s, nor before the catalogue’s weeks have come', () => {
+  test('is on no axis that ends before it, nor on a weekday’s or an hour’s, nor once it has ended, nor before the catalogue’s weeks have come', () => {
+    expect(layOut(series('qweek', cost, [week(19, [1])]), { now: '2026-11-26T09:00:00Z' }).running).not.toBeNull();
+    expect(layOut(series('qweek', cost, [week(19, [1])]), { now: '2026-11-26T10:00:00Z' }).running).toBeNull();
     expect(layOut(series('qweek', cost, [week(5, [1]), week(12, [1])])).running).toBeNull();
     expect(layOut(series('session_start', cost, [ordered('2026-11-18T10:00:00Z', [1])])).running).toBeNull();
     expect(layOut(series('weekday', cost, [point(4, [1], { label: 'Thu' })])).running).toBeNull();
     expect(layOut(series('hod', cost, [point(9, [1])])).running).toBeNull();
-    expect(layOutSeries(series('qweek', cost, [week(19, [1])]), { width: 400, measure: () => 10, words: { time: undefined }, now: new Date() }).running).toBeNull();
+    expect(layOutSeries(series('qweek', cost, [week(19, [1])]), { width: 400, measure: () => 10, words: { time: undefined }, now: new Date('2026-11-22T22:00:00Z') }).running).toBeNull();
   });
 });
 

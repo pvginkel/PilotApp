@@ -11,12 +11,12 @@
  * move of more than 4 px lift it, its name following the pointer, and a line marks where it would
  * drop, between two columns or two panels, where that moves it; a release there moves it, Esc or a
  * release on its own place leaves it, and the release's click sorts nothing. What a drag holds is the
- * page's, read on each move from the extents the presentation marks with `data-slot`, the measure's place: the walk's event
- * reading the rows again under it leaves it as it is. Its name and the line are drawn by hand into
- * the node `DragLayer` renders empty (F164.1), so that a move renders nothing; the card renders as
- * a heading lifts and as its drag ends. Where the rows keep the first measure's sort by default, a
- * move pins it to that measure, which would otherwise hand it to the new first one. Each of these
- * moves replaces the entry (F160.4), the mockup's.
+ * page's, read on each move from the extents the presentation marks with `data-slot`, the measure's
+ * place: the walk's event reading the answer again under it leaves it as it is. Its name and the line
+ * are drawn by hand into the node `DragLayer` renders empty (F164.1), so that a move renders nothing;
+ * the card renders as a heading lifts and as its drag ends. Where the rows keep the first measure's
+ * sort by default, a move pins it to that measure, which would otherwise hand it to the new first
+ * one. Each of these moves replaces the entry (F160.4), the mockup's.
  */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
