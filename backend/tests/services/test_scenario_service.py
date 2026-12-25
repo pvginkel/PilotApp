@@ -1,18 +1,23 @@
 """The scenarios' load (F122.2, F122.6): an invented scenario in the record,
 published through the service a collector's call writes through, what Pilot
 holds of the sessions it ran on the projects given for the scenario's, and
-held once however often it is loaded; and the dev seed's history, written the
-same way at its own times."""
+held once however often it is loaded; the weeks at their own times of the
+calendar; and the dev seed's history, written the same way at its own
+times."""
 
 import uuid
-from datetime import date, timedelta
+from collections import Counter
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
-from pilot_scenario import SCENARIO, TALLY, labeller_records
+from pilot_scenario import SCENARIO, TALLY, WEEKS, labeller_records
+from pilot_scenario.history import ZONE
+from pilot_scenario.long import conversation
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.dashboard.readings import ReadingsService, Served
 from app.exceptions import (
     NoServiceUserException,
     RecordNotFoundException,
@@ -31,6 +36,7 @@ from app.models import (
     Launch,
     Model,
     Project,
+    QuotaWeek,
     Repository,
     ToolCall,
     Transcript,
@@ -50,7 +56,13 @@ from app.models.reference import (
     WorkTrigger,
 )
 from app.services.container import ServiceContainer
-from app.services.scenario_service import HISTORY, HISTORY_DAYS, ScenarioService
+from app.services.scenario_service import (
+    HISTORY,
+    HISTORY_DAYS,
+    SCENARIOS,
+    ScenarioService,
+    first_day,
+)
 from tests.support.database import Written, writes
 from tests.support.workflow_words import workflow_words
 
@@ -711,6 +723,127 @@ class TestLoadTheTally:
             )
 
         assert missing.value.message == "Person ben was not found"
+
+
+class TestFirstDay:
+    """The midnight the last weeks over by a moment begin on."""
+
+    @pytest.mark.parametrize(
+        ("now", "first"),
+        [
+            pytest.param(
+                datetime(2026, 11, 26, 10, tzinfo=UTC), date(2026, 10, 29), id="begun"
+            ),
+            pytest.param(
+                datetime(2026, 11, 26, 9, 59, tzinfo=UTC),
+                date(2026, 10, 22),
+                id="a minute before",
+            ),
+            pytest.param(
+                datetime(2026, 11, 25, 23, 30, tzinfo=UTC),
+                date(2026, 10, 22),
+                id="its Thursday begun in the zone alone",
+            ),
+            pytest.param(
+                datetime(2026, 12, 1, 12, tzinfo=UTC), date(2026, 10, 29), id="later"
+            ),
+        ],
+    )
+    def test_it_is_the_thursday_four_weeks_before_the_running_one(
+        self, now: datetime, first: date
+    ) -> None:
+        found = first_day(4, now)
+
+        assert found == datetime(first.year, first.month, first.day, tzinfo=ZONE)
+        assert found.tzinfo is ZONE
+
+
+class TestWeeks:
+    @pytest.fixture
+    def weeks(
+        self,
+        session: DbSession,
+        scenario_service: ScenarioService,
+        project: Project,
+        person: User,
+        ben: User,
+    ) -> list[Transcript]:
+        """The weeks loaded, the recipe box and the bike log one project."""
+        return scenario_service.load(
+            WEEKS, {"recipe-box": project.id, "bike-log": project.id}
+        )
+
+    def test_its_weeks_are_the_last_four_over_each_moment_at_its_own_time(
+        self, session: DbSession, weeks: list[Transcript]
+    ) -> None:
+        now = session.scalar(select(func.now()))
+        assert now is not None
+        first = first_day(4, now)
+        completed = [
+            at.astimezone(ZONE) for at in session.scalars(select(Call.completed_at))
+        ]
+
+        assert max(completed) < now
+        assert Counter(
+            (at.date() - first.date()).days // 7 for at in completed
+        ) == dict.fromkeys(range(4), 102)
+        assert Counter(at.hour for at in completed) == {9: 120, 11: 160, 14: 120, 16: 8}
+        weeks_held = session.scalars(
+            select(QuotaWeek.id)
+            .join(
+                Call,
+                (Call.completed_at >= QuotaWeek.starts_at)
+                & (Call.completed_at < QuotaWeek.ends_at),
+            )
+            .distinct()
+        ).all()
+        assert len(weeks_held) == 4
+
+    def test_a_second_load_replaces_the_first(
+        self,
+        session: DbSession,
+        scenario_service: ScenarioService,
+        project: Project,
+        weeks: list[Transcript],
+    ) -> None:
+        again = scenario_service.load(
+            WEEKS, {"recipe-box": project.id, "bike-log": project.id}
+        )
+
+        assert [one.id for one in again] == [one.id for one in weeks]
+        assert session.scalar(select(func.count()).select_from(Call)) == 408
+        assert session.scalar(select(func.count()).select_from(Turn)) == 204
+
+    def test_its_conversations_readings_are_served(
+        self, readings_service: ReadingsService, weeks: list[Transcript]
+    ) -> None:
+        read = readings_service.read(weeks[-1])
+
+        assert isinstance(read, Served)
+        assert len(read.reading.calls) == 40
+
+
+class TestLong:
+    def test_its_1136_calls_are_loaded_on_no_project_with_their_texts(
+        self,
+        session: DbSession,
+        readings_service: ReadingsService,
+        scenario_service: ScenarioService,
+    ) -> None:
+        main, *agents = scenario_service.load(SCENARIOS["long"](), {})
+
+        assert len(_calls(session, main)) == 1_136
+        assert agents
+        assert session.scalar(select(func.count()).select_from(models.Session)) == 0
+        read = readings_service.read(main)
+        assert isinstance(read, Served)
+        assert len(read.reading.calls) == 1_136
+
+    def test_each_scenario_is_loaded_by_its_own_name(self) -> None:
+        assert {name: found().name for name, found in SCENARIOS.items()} == {
+            name: name for name in ("supper", "tally", "weeks", "long")
+        }
+        assert workflow_words(conversation()) == set()
 
 
 class TestHistory:

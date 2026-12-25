@@ -1,13 +1,16 @@
 /**
  * What a collector gives Pilot, as a spec drives it: an invented scenario's conversations, each
- * published whole, its last moment now, with what Pilot holds of those it ran on the projects the
- * spec gives (POST /api/testing/scenarios, F122.6), a second load replacing the first; and a walk's
- * end (POST /api/testing/walks, F152.14), which sends every person's connections
- * `collection_changed` where a transcript was published since the walk before, a load's among them.
+ * published whole, with what Pilot holds of those it ran on the projects the spec gives
+ * (POST /api/testing/scenarios, F122.6), a second load replacing the first; and a walk's end
+ * (POST /api/testing/walks, F152.14), which sends every person's connections `collection_changed`
+ * where a transcript was published since the walk before, a load's among them.
  *
- * Two scenarios: `supper`, the invented story, and `tally`, all of it Pilot's, whose figures the
- * dashboard's specs assert (`TALLY`). The tally's Turns by a person are Ada's and Ben's, whom the seed
- * holds.
+ * Four scenarios. `supper` is the invented story, and `tally`, all of it Pilot's, has the figures the
+ * dashboard's specs assert (`TALLY`); the last moment of each is now. `weeks`, all of it Pilot's too, is
+ * the last four quota weeks that are over, for a view over time: its load takes some three seconds, and
+ * `backend/tests/dashboard/test_weeks.py` pins its figures. `long` is one conversation by hand of 1,136
+ * Calls with their texts, for a measure, and no spec of the suite's loads it. The Turns by a person are
+ * Ada's and Ben's, whom the seed holds.
  */
 
 import { expect, type Page } from '@playwright/test';
@@ -40,9 +43,10 @@ export class Collection {
 
   /**
    * The scenario loaded, `projects` the project that stands for each of its projects Pilot ran a session
-   * on, by the scenario's name of it: `recipe-box` for `supper`, `recipe-box` and `bike-log` for
-   * `tally`. Answers its transcripts in the scenario's order, each with the adopted project that adopted
-   * it; `supper`'s group's is made by the stage's service user (`people.serviceUser()`).
+   * on, by the scenario's name of it: `recipe-box` for `supper`, `recipe-box` and `bike-log` for `tally`
+   * and `weeks`, none for `long`. Answers its transcripts in the scenario's order, each with its id in the
+   * record, by which the reader opens it, and the adopted project that adopted it; `supper`'s group's is
+   * made by the stage's service user (`people.serviceUser()`).
    */
   async loadScenario(scenario: ScenarioLoad['scenario'], projects: ScenarioLoad['projects']): Promise<Scenario['transcripts']> {
     const response = await this.page.request.post(`${this.backendUrl}/api/testing/scenarios`, { data: { scenario, projects } });

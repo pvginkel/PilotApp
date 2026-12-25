@@ -718,7 +718,8 @@ class Lines:
         if call.thinking is not None:
             signature = uuid.uuid5(_IDS, f"{message_id}/thinking").hex * 4
             blocks.append({"type": "thinking", "thinking": "", "signature": signature})
-        blocks.append({"type": "text", "text": text(96)})
+        said = text(96) if call.said is None else call.said
+        blocks.append({"type": "text", "text": said})
         final = len(blocks) if requests else len(blocks) - 1
         blocks += requests
         spent = call.tokens

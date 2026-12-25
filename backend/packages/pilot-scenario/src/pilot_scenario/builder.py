@@ -212,7 +212,8 @@ class Builder:
     @classmethod
     def starting(cls, scenario: Scenario, start: datetime) -> "Builder":
         """A build of the scenario whose moment 0 falls at `start`, cut to
-        the millisecond."""
+        the millisecond, each other moment counted on the clock of `start`'s
+        time zone."""
         return cls(scenario, start + timedelta(seconds=_last(scenario)))
 
     def when(self, moment: int) -> datetime:

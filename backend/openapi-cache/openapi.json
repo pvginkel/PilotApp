@@ -4133,17 +4133,110 @@
         "type": "object"
       },
       "DashboardBoundsSchema.467cb1a": {
-        "description": "The dashboard engine's timeout (F154.5); left out or null, the one\nthe app booted with. And its hold, for a spec that sees a task between\nits progress and its end.",
+        "description": "The dashboard engine's timeout (F154.5) and its answers' limits, each\nthe one the app booted with where it is left out or null; its hold, for a\nspec that sees a task between its progress and its end; and what becomes\nof a series' events strip while the series itself is answered.",
         "properties": {
+          "batch": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The calls one batch of a conversation's texts holds",
+            "examples": [
+              2,
+              null
+            ],
+            "title": "Batch"
+          },
+          "calls": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The calls of a conversation the reader and its rail hold at most, the first",
+            "examples": [
+              4,
+              null
+            ],
+            "title": "Calls"
+          },
+          "dots": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The dots a panel of a series draws at most, the latest",
+            "examples": [
+              5,
+              null
+            ],
+            "title": "Dots"
+          },
           "hold": {
             "default": false,
-            "description": "Whether the reads that may be held, By's counts after their first statement, wait until the bounds are set again or their deadline passes",
+            "description": "Whether By's counts wait after their first statement until the bounds are set again or their deadline passes",
             "examples": [
               true,
               false
             ],
             "title": "Hold",
             "type": "boolean"
+          },
+          "points": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The points a series answers at most, the latest",
+            "examples": [
+              3,
+              null
+            ],
+            "title": "Points"
+          },
+          "strip": {
+            "anyOf": [
+              {
+                "enum": [
+                  "held",
+                  "refused"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "What becomes of the read of a series' events strip: `held`, it waits until the bounds are set again or its deadline passes; `refused`, it is refused as past the timeout; null, it is answered",
+            "examples": [
+              "held",
+              null
+            ],
+            "title": "Strip"
           },
           "timeout_seconds": {
             "anyOf": [
@@ -7980,10 +8073,12 @@
             "type": "object"
           },
           "scenario": {
-            "description": "The scenario: `supper`, the invented story, or `tally`, all of it Pilot's, whose figures the dashboard's specs know",
+            "description": "The scenario: `supper`, the invented story; `tally`, all of it Pilot's, whose figures the dashboard's specs know; `weeks`, the last four quota weeks that are over, all of it Pilot's too; or `long`, one conversation by hand of 1,136 calls with their texts, on no project, for a measure and for no spec of the suite's",
             "enum": [
               "supper",
-              "tally"
+              "tally",
+              "weeks",
+              "long"
             ],
             "examples": [
               "tally"
@@ -8040,7 +8135,7 @@
         "type": "object"
       },
       "InventedScenarioSchema.6d6b324.InventedTranscriptSchema": {
-        "description": "A transcript of the scenario, by Claude Code's ids of it.",
+        "description": "A transcript of the scenario, by its id and Claude Code's of it.",
         "properties": {
           "adopted_by": {
             "anyOf": [
@@ -8065,6 +8160,12 @@
             "description": "Claude Code's id of the sub-agent, none on a main thread",
             "title": "Agent Id"
           },
+          "id": {
+            "description": "Its id in the record, by which the reader opens it",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
           "session_id": {
             "description": "Claude Code's id of its main thread",
             "title": "Session Id",
@@ -8072,6 +8173,7 @@
           }
         },
         "required": [
+          "id",
           "session_id",
           "agent_id",
           "adopted_by"
@@ -49080,7 +49182,7 @@
     },
     "/api/testing/dashboard-bounds": {
       "put": {
-        "description": "Returns:     200: The engine's timeout and hold as the app now holds them     400: A timeout that is not above zero, or a hold not true or false",
+        "description": "Returns:     200: What the app now holds: the timeout, the holds and the limits     400: A timeout that is not above zero, a hold not true or false, a         strip neither held nor refused, or a limit below one",
         "operationId": "put__api_testing_dashboard-bounds",
         "parameters": [],
         "requestBody": {
@@ -49120,7 +49222,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Set the engine's timeout; left out, the one the app booted with. The reads that start from here on take it. And its hold: held, By's counts wait after their first statement until the next PUT; left out, none waits.",
+        "summary": "Set the engine's timeout and its answers' limits; each left out, the one the app booted with. The reads that start from here on take them. And its holds: held, By's counts wait after their first statement, and a series' events strip before its one, until the next PUT; the strip refused, its read is, one that was held among them; left out, none waits and none is refused.",
         "tags": [],
         "x-required-role": "editor"
       }
@@ -51749,7 +51851,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Load an invented scenario: its conversations, each published whole through the service a collector's publication writes through, its last moment now, and what Pilot holds of those it ran, each on the project given for the scenario's: its Session and Turns, and its work item, job or chat (F122.6). The conversation the scenario names a group for is adopted by the group's adopted project, made where the record has none (F152.8). A second load on the same projects replaces the first, the record holding the scenario there once, as it was loaded last; a load on other projects is a scenario of its own beside it.",
+        "summary": "Load an invented scenario: its conversations, each published whole through the service a collector's publication writes through, its last moment now, the weeks' four quota weeks the last that are over, and what Pilot holds of those it ran, each on the project given for the scenario's: its Session and Turns, and its work item, job or chat (F122.6). The conversation the scenario names a group for is adopted by the group's adopted project, made where the record has none (F152.8). A second load on the same projects replaces the first, the record holding the scenario there once, as it was loaded last; a load on other projects is a scenario of its own beside it.",
         "tags": [],
         "x-required-role": "editor"
       }

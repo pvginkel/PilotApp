@@ -1,8 +1,11 @@
 """The scenarios' load (F122.2, F122.6): an invented scenario put into the
-record as it stands now, its conversations through the service a
-collector's publication writes through; and the dev seed's history, days of
-the fleet's work drawn from a seed, written the same way at their own
-times.
+record, its conversations through the service a collector's publication
+writes through; and the dev seed's history, days of the fleet's work drawn
+from a seed, written the same way at their own times. A scenario's last moment
+is now, but for one that spans quota weeks (`script.Scenario.weeks`): it holds
+the last that are over, each moment at its own time of day in the history's
+zone, so that its weeks, its days and its hours are the same whenever it is
+loaded.
 
 A scenario's package knows nothing of the record, so what Pilot holds of a
 conversation before a collector reads its transcript is written here (its
@@ -31,14 +34,15 @@ Project, which the first load makes and a later one finds by the group's key
 
 import hashlib
 import uuid
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import replace
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 
 from pilot_collection.publication import PublicationSchema
 from pilot_collection.vocabularies import VocabulariesSchema
-from pilot_scenario import SCENARIO, TALLY, Builder, Scenario, SentRun
+from pilot_scenario import SCENARIO, TALLY, WEEKS, Builder, Scenario, SentRun
 from pilot_scenario.history import ZONE, History, Place
+from pilot_scenario.long import conversation
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
@@ -58,10 +62,20 @@ from app.models.reference import (
 from app.services.fake_collector import FakeCollector
 from app.services.launch_placement import conversation_turn
 from app.services.publication_service import PublicationService
+from app.services.quota_week_service import THURSDAY, WEEK
 from app.services.vocabulary_service import VocabularyService
 
-SCENARIOS = {scenario.name: scenario for scenario in (SCENARIO, TALLY)}
-"""The scenarios a spec loads, by name."""
+SCENARIOS: Mapping[str, Callable[[], Scenario]] = {
+    "supper": lambda: SCENARIO,
+    "tally": lambda: TALLY,
+    "weeks": lambda: WEEKS,
+    "long": conversation,
+}
+"""The scenarios a spec loads, by name, the long one drawn as it is asked
+for."""
+
+RESET = time(10, tzinfo=UTC)
+"""When the quota weeks no usage reading names begin, on a Thursday."""
 
 HISTORY = History(
     name="seed",
@@ -100,8 +114,9 @@ class ScenarioService:
     def load(
         self, scenario: Scenario, projects: Mapping[str, uuid.UUID]
     ) -> list[Transcript]:
-        """Load `scenario` in the caller's transaction, its last moment now,
-        hand it to the collector's fake, and return its Transcripts (`write`).
+        """Load `scenario` in the caller's transaction, its last moment now or
+        its weeks the last that are over, hand it to the collector's fake, and
+        return its Transcripts (`write`).
 
         Raises:
             ValidationException: `projects` names another set of the
@@ -114,7 +129,12 @@ class ScenarioService:
         """
         now = self.db.scalar(select(func.now()))
         assert now is not None
-        builder = Builder(_on(scenario, projects), now)
+        placed = _on(scenario, projects)
+        builder = (
+            Builder(placed, now)
+            if placed.weeks is None
+            else Builder.starting(placed, first_day(placed.weeks, now))
+        )
         transcripts = self.write(builder, projects)
         self.fake_collector.scenario(builder)
         return transcripts
@@ -240,9 +260,11 @@ class ScenarioService:
                 select(Turn).where(Turn.session_id == session.id)
             )
         }
+        authors = {sent.author for sent in run.turns if sent.author is not None}
+        people = {handle: self._person(handle) for handle in sorted(authors)}
         for seq, sent in enumerate(run.turns, start=1):
             turn = held.get(seq) or Turn(session_id=session.id, seq=seq)
-            author = None if sent.author is None else self._person(sent.author)
+            author = None if sent.author is None else people[sent.author]
             turn.message = sent.message
             turn.cause_code = TurnCause(sent.cause)
             turn.author_user_id = None if author is None else author.id
@@ -304,6 +326,19 @@ class ScenarioService:
         if person is None:
             raise RecordNotFoundException("Person", handle)
         return person
+
+
+def first_day(weeks: int, now: datetime) -> datetime:
+    """The midnight, in the history's zone, that opens the day the first of the
+    last `weeks` quota weeks over by `now` began on, by the weeks' fixed rule:
+    a week that a reading of the usage cut short is counted as if it had not.
+    A time counted on from it is one of the calendar, a day 24 hours of it
+    whether or not its clock is set forward or back."""
+    today = now.astimezone(UTC)
+    began = today.date() - timedelta(days=(today.weekday() - THURSDAY) % 7)
+    if datetime.combine(began, RESET) > now:
+        began -= WEEK
+    return datetime.combine(began - weeks * WEEK, time.min, ZONE)
 
 
 def _on(scenario: Scenario, projects: Mapping[str, uuid.UUID]) -> Scenario:

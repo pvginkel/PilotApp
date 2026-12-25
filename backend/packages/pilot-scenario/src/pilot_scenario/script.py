@@ -102,6 +102,8 @@ class Call:
     fallback had `model` answer it instead, and `stop` how the response
     ended where it was no ordinary end, a Stop Reason's code. `back_to`
     makes it a rewind: the earlier Call, by name, its chain continues from.
+    `said` are the words of its response, a few invented ones where the script
+    gives none.
     `miss` is the cause of a cache miss. `retried` are the attempts at its
     request that failed before the one it answered. `carried` are its
     Context Parts: on a Launch's first Call its system prompt, its tools and
@@ -122,6 +124,7 @@ class Call:
     plugin: str | None = None
     miss: str | None = None
     back_to: str | None = None
+    said: str | None = None
     tools: tuple[ToolUse, ...] = ()
     retried: tuple[Retry, ...] = ()
     occurred: tuple[Occurrence, ...] = ()
@@ -279,7 +282,10 @@ class Scenario:
     """A short script in invented words, under the name its conversations'
     ids are drawn from. `kinds` are its kinds of work, the widest first: each
     but the first is a part of the one before it, unless `nesting` pairs
-    them, each an inner kind and the outer one it is a part of."""
+    them, each an inner kind and the outer one it is a part of. `weeks` are
+    the quota weeks one spans whose moments are times of the calendar, its
+    moment 0 the midnight that opens the day the first of them begins on;
+    none where only the time between its moments counts."""
 
     name: str
     people: tuple[str, ...]
@@ -288,3 +294,4 @@ class Scenario:
     units: tuple[Unit, ...]
     sessions: tuple[Session, ...]
     nesting: tuple[tuple[str, str], ...] = ()
+    weeks: int | None = None
