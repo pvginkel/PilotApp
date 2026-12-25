@@ -93,6 +93,16 @@ their order, each `url` as the file writes it and `dir` the checkout's absolute 
 be read, in `recovery` mode among them, lists its own alone; KubeCoder reads the manifest on disk at
 each read, so after an edit it may list what the pod has not cloned yet.
 
+`editor`, required on the wire as `capabilities.editor`, is VS Code's web server in the environment,
+an `EnvironmentEditor(state, address, base_path, opens)`: its `state`, text, `none` while the
+controller holds no status of the pod's worker, `starting`, `running` or `failed`; its `base_path`,
+`/code/<env id>`, in every status; and, while it is `running` alone, its `address`, that of
+KubeCoder's gate in front of it, reachable in the cluster alone, and `opens`, the absolute path it
+opens, a folder or a `.code-workspace` file. The fleet consumer holds it in memory with the rest, and
+no row keeps it. The gate's token is on no read: it has a route of its own, which this client never
+calls. The editors' proxy reads the address and the token itself, under the same credential
+([`codeproxy.md`](codeproxy.md#a-requests-way)).
+
 **Failures.** An answer of `404 not-found`, `409 conflict`, `409 name-conflict` (a name the
 fleet holds already: KubeCoder's names are unique across it), `409 session-busy`, `409
 admission-blocked` (the node at its cap), `403 namespace-not-whitelisted` (a repository whose owner
@@ -735,7 +745,11 @@ ten at most, and those its search matches, where each word of the query begins t
 name, with no typo allowed; it serves the search alone, never the owners' whole list. Each environment's `repos` lists its own repository
 first, `<CLONE_HOST>/<owner>/<Name>.git` (`CLONE_HOST`, `https://clone.example`) at
 `/work/<Name>`, then the extras a test gave it, each with a null `ref`, none while its mode is
-`recovery`. Its restart, of a `running` environment alone (`409
+`recovery`. It serves each environment's `editor` as a test sets it, `none` until then, and its token
+on `GET …/editor/token`, `409 conflict` for an environment that does not run and `409
+capability-unavailable` for one whose editor holds none. An environment that leaves `running` has its
+editor read `none` until a test sets it again; the token stays through a stop, a start and a restart,
+and a reset mints another. Its restart, of a `running` environment alone (`409
 conflict` otherwise), brings up a new pod with a later `startedAt`, its sessions gone and its drift
 cleared, held with `wait` and answered with `KubeCoder-Wait`; `GET …/image-drift` answers the drift
 a test set, empty with no pod; `GET /timers` lists the timers' runs a test set. Its node's cap is a
@@ -826,7 +840,11 @@ reason while it comes up with no error issue), `add_issue` (an issue recorded af
 `setup_steps` (its setup's steps as its worker last reported them, served while it runs until a new
 pod), `set_ports` (its repository's ports and its services' exposed ports), `set_folders` (the
 folders its launch-folder read answers, in KubeCoder's display form, and the configured one, its own
-repository's folder where none is given), `repositories` (the repositories of the owners it takes,
+repository's folder where none is given), `set_editor` (the environment's editor, `409 conflict` for
+one with no pod: its `state`, `running` by default, one Pilot may not know among them; while it runs
+its `address`, by default one where nothing answers, and what it `opens`, by default its own
+repository's folder; and the `token` its gate checks, kept where none is given, and minted for a
+`running` one that holds none; a `state` frame announces it), `repositories` (the repositories of the owners it takes,
 which its search matches over in this order), `recent_repositories`, `github_unreachable` (its
 search `502 github-unreachable`), `hold_search` (the search for a query, as given, answers only once
 `on=False` releases it), `hold_folders` (the environment's launch-folder read answers only once

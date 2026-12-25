@@ -11,10 +11,12 @@ One append-only timeline per managed project shows its work, its decision docume
 and a side chat talks to Pilot's brain, a headless Claude Code session in the store environment;
 beside the projects, Chat holds chats on no project, with Claude in a fleet environment or with
 Pilot, and a dashboard reads what the fleet's Claude Code work cost from its transcripts.
-The app is a Flask backend with Pilot's MCP server beside it, a React + Vite frontend,
-`pilot-sync`, the store environment's sync sidecar, and the collector, which reads the fleet's
-Claude Code transcripts. It is built on the ModernAppTemplate stack (Flask on PostgreSQL,
-React + Vite, Playwright), which CI builds and Argo CD deploys: every green build, but one of docs
-or environment configuration alone, to the dev stage at `https://pilot-dev.home`, and production at
-`https://pilot.ginbov.nl` when the operator promotes it ([`docs/deployment.md`](docs/deployment.md)).
+Pilot's site serves each fleet environment's VS Code too, to whoever is signed in.
+The app is a Flask backend with Pilot's MCP server beside it, a React + Vite frontend, the editors'
+proxy, which carries the environments' VS Codes, `pilot-sync`, the store environment's sync sidecar,
+and the collector, which reads the fleet's Claude Code transcripts. It is built on the
+ModernAppTemplate stack (Flask on PostgreSQL, React + Vite, Playwright), which CI builds and Argo CD
+deploys: every green build, but one of docs or environment configuration alone, to the dev stage at
+`https://pilot-dev.home`, and production at `https://pilot.ginbov.nl` when the operator promotes it
+([`docs/deployment.md`](docs/deployment.md)).
 The topic docs under [`docs/`](docs/) describe each part as built.

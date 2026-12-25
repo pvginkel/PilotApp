@@ -846,25 +846,27 @@ says how): `tower-blue-<size>.png`, the white tower on a rounded tile in the the
 96px, and `tower-blue-512-maskable.png`, the blue tile full-bleed with the tower at 0.8 of its size.
 The app takes the renders as they are: `vite-icons.ts`, a plugin of `loadAppPlugins()`, serves them
 from the dev server and writes them to the build's root under the names the app asks for, so a new
-render is in the next build with nothing copied: the favicon (`favicon.png`, the 384px blue one)
-and the manifest's icons (`icon-192.png`, `icon-512.png` and the maskable `icon-512-maskable.png`)
-from the blue renders, and the top bar's `logo.png`, the phone home's head's too, from the 96px white
+render is in the next build with nothing copied: the favicon (`favicon.png`, the 384px blue one) and
+the manifest's icons (`icon-192.png`, `icon-512.png` and the maskable `icon-512-maskable.png`) from
+the blue renders, and the top bar's `logo.png`, the phone home's head's too, from the 96px white
 one, three times the bar's 32px, the bar being the theme's blue itself (D020). Beside them stand
 `public/`'s manifest (`manifest.json`), which names no `theme_color`, and service worker, `sw.js`;
-the page head links the manifest, names the page "Pilot - AI powered work orchestration" (D205) and sets
-the three `theme-color`s of the browser's bar (above), in the template-owned `index.html`.
-`registerServiceWorker()`
-(`src/lib/service-worker.ts`) registers the worker when the shell's module loads, on any page,
-before sign-in too, wherever the browser offers service workers (a secure context). The worker
-shows the server's pushes and opens the app at a tap on one
-([`notifications.md`](notifications.md)), and caches nothing. It answers only a navigation the network does not, with one line, "Pilot is
-unreachable. Try again when you are back on the network.", and never a request under `/api/`, where
-sign-in, its callback and sign-out are. The UI's nginx caches the build's hashed `/assets/` for a
-year and has the browser revalidate the root's files — the icons, the logo, the manifest, the worker
-— on every load, so a changed icon shows under its name. It hands every path under `/api/` to the
-backend, whatever its extension, so the cache rule never answers one from the static root, the
-sync's `/api/sync/files/*.json` among them. Both are in the template-owned `nginx.conf`, which
-`tests/infrastructure/nginx.spec.ts` pins.
+the page head links the manifest, names the page "Pilot - AI powered work orchestration" (D205) and
+sets the three `theme-color`s of the browser's bar (above), in the template-owned `index.html`.
+`registerServiceWorker()` (`src/lib/service-worker.ts`) registers the worker when the shell's module
+loads, on any page, before sign-in too, wherever the browser offers service workers (a secure
+context). The worker shows the server's pushes and opens the app at a tap on one
+([`notifications.md`](notifications.md)), and caches nothing. It answers only a navigation the
+network does not, with one line, "Pilot is unreachable. Try again when you are back on the
+network.", and never a request under `/api/`, where sign-in, its callback and sign-out are, or under
+`/code/`, where an environment's editor that cannot be reached shows the browser's own error. The
+UI's nginx caches the build's hashed `/assets/` for a year and has the browser revalidate the root's
+files — the icons, the logo, the manifest, the worker — on every load, so a changed icon shows under
+its name. It hands every path under `/api/` to the backend, whatever its extension, so the cache
+rule never answers one from the static root, the sync's `/api/sync/files/*.json` among them, and
+every path under `/code/` to the editors' proxy, with none of the headers it puts on the app's own
+answers ([`codeproxy.md`](codeproxy.md#a-requests-way)). All of it is in the template-owned
+`nginx.conf`, which `tests/infrastructure/nginx.spec.ts` pins.
 
 ## Testing it
 
@@ -872,21 +874,25 @@ A whole run of the frontend suite is on one production build in test mode (D278)
 verb builds it with `VITE_TEST_MODE=true pnpm build-fast`, the lint verb running the check
 `pnpm build` adds, and `run-suite`, CI's entry point, with `VITE_TEST_MODE=true pnpm build`, its
 check included; then each runs the suite once on it under `PLAYWRIGHT_PREVIEW_MODE=true`, the whole
-suite, or for `run-suite` the selection `--frontend-args` gives it, its report `frontend.xml`.
-Under that setting each worker's frontend is `vite preview` on `dist/`
+suite, or for `run-suite` the selection `--frontend-args` gives it, its report `frontend.xml`. Under
+that setting each worker's frontend is `vite preview` on `dist/`
 (`frontend/scripts/testing-server.sh`), which refuses a `dist/` without the Playwright bridges that
-`VITE_TEST_MODE` puts into the bundle; the image's own build stays plain. The verb is one
-statement, so that a failed build runs no test on the `dist/` an earlier build left. A phase's gate
-has it run a selection of the suite on the same build, at as many workers: the specs the phase
-changed, the tests it named and the core, the tests tagged `@core`, one a spec at most and at least
-one in every folder of screens
-([`slice-test-plan.md`](slice-test-plan.md#the-tests-a-phases-gate-runs)).
-A direct `pnpm playwright test`, as on one spec, stays on the Vite dev server and builds nothing.
-The build is the lighter load: at four workers a run peaks at 4.0 to 4.3 GiB on it, at 6.0 to 6.3 on the dev
-servers. What the dev server alone shows, a direct run alone sees: React's StrictMode is inert in
-the build, so its development warnings never reach a spec's console check, and
-`tests/infrastructure/dev-server.spec.ts` skips on the preview. A test that needs the build, the
-SharedWorker's, carries the `@preview` tag and skips on the dev server.
+`VITE_TEST_MODE` puts into the bundle; the image's own build stays plain. The build and the run are
+one statement of the verb, so that a failed build runs no test on the `dist/` an earlier build left.
+The statement before it builds the editors' proxy and the fake editor, which every worker runs
+beside its backend and its frontend (`startAppServices()`,
+[`codeproxy.md`](codeproxy.md#testing-it)); a run that finds either missing ends before its first
+test. A phase's gate has it run a selection of the suite on the same build, at as many workers: the
+specs the phase changed, the tests it named and the core, the tests tagged `@core`, one a spec at
+most and at least one in every folder of screens
+([`slice-test-plan.md`](slice-test-plan.md#the-tests-a-phases-gate-runs)). A direct
+`pnpm playwright test`, as on one spec, stays on the Vite dev server and builds nothing, the two
+programs included: `cexec go codeproxy/scripts/build.sh`, from the root, comes before the first such
+run and after a change to `codeproxy/`. The build is the lighter load: at four workers a run peaks
+at 4.0 to 4.3 GiB on it, at 6.0 to 6.3 on the dev servers. What the dev server alone shows, a direct
+run alone sees: React's StrictMode is inert in the build, so its development warnings never reach a
+spec's console check, and `tests/infrastructure/dev-server.spec.ts` skips on the preview. A test
+that needs the build, the SharedWorker's, carries the `@preview` tag and skips on the dev server.
 
 The frontend suite's fixtures (`frontend/tests/support/fixtures.ts`):
 
@@ -923,6 +929,11 @@ The frontend suite's fixtures (`frontend/tests/support/fixtures.ts`):
 - `controller` drives the worker's fake controller, and `conditions` reads what the gold bar and the
   usage ring read ([`work.md`](work.md)); `haltSettings` sets what the usage halts do
   ([`usage.md`](usage.md#testing-it)).
+- `editors` puts environments on the worker's fake controller whose VS Code is the worker's fake
+  editor: `running()` one whose editor runs and `none()` one whose does not, each
+  `{id, name, path}`; `arrivals(editor)` the requests that reached its gate; and the fake page's
+  parts, `environment`, `socket`, `message`, `send` and `echoes`
+  ([`codeproxy.md`](codeproxy.md#the-fake-editor)).
 - `outage`: `drop()` has every attempt to open the page's stream answer `503`, and `silence()` has
   the streams that are open send nothing too, their heartbeat included, as a connection that died
   without saying so, through `POST /api/testing/sse/outage` (`?silent=true`), which

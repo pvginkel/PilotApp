@@ -7,17 +7,18 @@ names it. Read it top to bottom and do what it says.
 ## What this phase proves, and what it does not
 
 **Pilot has two stages, and a push deploys to dev** ([`deployment.md`](deployment.md)). A push to
-`main` runs the Jenkins job `PilotApp/Build-Main` (the suites, the sidecar's and the collector's
-tests, the `pilot`, `pilot-ui`, `pilot-sync` and `pilot-collector` images, pushed as `dev-<n>`),
-which, once all of it is green, pins `pilot`, `pilot-ui` and `pilot-collector` for both stages in
-`pvginkel/PilotDeploy`'s `main`, from which Argo CD rolls the Application `pilot-dev`: the pod behind
-`https://pilot-dev.home`, internal, whose sessions and environments are `kubecoder-dev`'s. A push of
-docs or environment configuration alone builds and rolls nothing
-([Following a build](slice-test-deployed.md#following-a-build)). Production, `pilot-prd` behind
-`https://pilot.ginbov.nl`, which the operator and their wife use, follows PilotDeploy's `prd` branch,
-which only `PilotApp/Promote-PRD` moves, and only the operator starts it. So this phase proves the slice **locally first** (the suites, then the dev
-stack running here), pushes only what that proved, confirms the rollout on `pilot-dev`, and then
-checks `pilot-dev` for what only a deployment can show.
+`main` runs the Jenkins job `PilotApp/Build-Main` (the suites, the sidecar's, the editors' proxy's
+and the collector's tests, the `pilot`, `pilot-ui`, `pilot-sync`, `pilot-collector` and
+`pilot-codeproxy` images, pushed as `dev-<n>`), which, once all of it is green, pins all of them but
+`pilot-sync` for both stages in `pvginkel/PilotDeploy`'s `main`, from which Argo CD rolls the
+Application `pilot-dev`: the pod behind `https://pilot-dev.home`, internal, whose sessions and
+environments are `kubecoder-dev`'s. A push of docs or environment configuration alone builds and
+rolls nothing ([Following a build](slice-test-deployed.md#following-a-build)). Production,
+`pilot-prd` behind `https://pilot.ginbov.nl`, which the operator and their wife use, follows
+PilotDeploy's `prd` branch, which only `PilotApp/Promote-PRD` moves, and only the operator starts
+it. So this phase proves the slice **locally first** (the suites, then the dev stack running here),
+pushes only what that proved, confirms the rollout on `pilot-dev`, and then checks `pilot-dev` for
+what only a deployment can show.
 
 Three things follow:
 
@@ -81,17 +82,18 @@ collected nothing is not taken for a green one: one a row in the slice folder's 
 the gate's log the row names (`phases/<P>/gate_r<N>.log`). In this repo such a row is a build's or a
 lint's: a phase's gate runs [a selection of the tests](#the-tests-a-phases-gate-runs), whose green
 stands for no later gate. A test log ends on its suite's count: the backend's and the collector's
-`N passed in …`, Playwright's `N skipped` and `N passed (…)`, and the sidecar's a line per package,
-`ok`, or `?` for `cmd/pilot-sync`, which has no tests. A row that says `nothing ran` found nothing
-to run and counts nothing. A repo of the slice the dispatch names no row of has its verbs run here,
-from its root.
+`N passed in …`, Playwright's `N skipped` and `N passed (…)`, and the sidecar's and the editors'
+proxy's a line per package, `ok`, or `?` for one with no tests, as each program's `cmd/` is. A row
+that says `nothing ran` found nothing to run and counts nothing. A repo of the slice the dispatch
+names no row of has its verbs run here, from its root.
 
-**After a rebase** ([§3](slice-test-deployed.md#3-push-and-confirm-the-rollout), step 3) the tree is one nothing has run
-against, and this phase runs the gate itself: the build and lint verbs, and each suite once,
-directly, at its verb's settings, its counts read from that run (D279). The backend runs on eight
-processes, Playwright at four workers on the test-mode build ([`ui.md`](ui.md#testing-it)), the
-collector and the sidecar as their verbs run them. A `kc project` verb prints its output only on
-failure, so read its exit code directly and never through a pipe; a direct run writes its output
+**After a rebase** ([§3](slice-test-deployed.md#3-push-and-confirm-the-rollout), step 3) the tree is
+one nothing has run against, and this phase runs the gate itself: the build and lint verbs, and each
+suite once, directly, at its verb's settings, its counts read from that run (D279). The backend runs
+on eight processes, Playwright at four workers on the test-mode build ([`ui.md`](ui.md#testing-it)),
+once the editors' proxy and the fake editor that its workers run are built, and the collector, the
+sidecar and the editors' proxy as their verbs run them. A `kc project` verb prints its output only
+on failure, so read its exit code directly and never through a pipe; a direct run writes its output
 to a file under `tmp/` and has its exit code read beside it. `TEST_SUITE_LOCK_WAIT=1` has the
 backend's and the frontend's wait for the test suite lock (below), as their verbs do:
 
@@ -101,8 +103,10 @@ kc project lint
 mkdir -p tmp/suites
 TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'cd backend && uv run pytest -n 8' > tmp/suites/backend.log 2>&1; echo "exit $?"; tail -1 tmp/suites/backend.log
 cexec modern-app sh -c 'cd collector && uv run pytest' > tmp/suites/collector.log 2>&1; echo "exit $?"; tail -1 tmp/suites/collector.log
+cexec go codeproxy/scripts/build.sh; echo "exit $?"
 TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'cd frontend && VITE_TEST_MODE=true pnpm build-fast && PLAYWRIGHT_PREVIEW_MODE=true pnpm playwright test --workers=4' > tmp/suites/frontend.log 2>&1; echo "exit $?"; tail -4 tmp/suites/frontend.log
 cexec go sh -c 'cd sidecar && go test -race ./...'; echo "exit $?"
+cexec go sh -c 'cd codeproxy && go test -race ./...'; echo "exit $?"
 ```
 
 Both suites run in the detect-flakes mode in every run a session makes, a targeted one and a gate's
@@ -185,7 +189,8 @@ more than one slice in three has such a red, which `.aiworkflowrc` says how to c
 The driver sets two variables on the `kc project test` of a phase's gate, each the path of a file:
 `DEV_CHANGED_FILES`, the paths the phase changed, and `DEV_NAMED_TESTS`, the tests its code-writers
 named in their verdicts, one a line. The backend's and the frontend's `test` verbs then run their
-selection in place of the suite. The collector's and the sidecar's run whole.
+selection in place of the suite. The collector's, the sidecar's and the editors' proxy's run whole.
+A change to `codeproxy/` alone selects no spec, but the core opens an editor through the proxy.
 
 **The doc phase's gate runs a selection too** (`[doc_gate] selection`), by the same two variables:
 `DEV_CHANGED_FILES` then holds what changed since that suite's last full green, and
@@ -354,21 +359,23 @@ console. The worker databases of a run are dropped when it ends.
 
 ## 2. The local live check
 
-The dev stack is the backend (Flask, debug mode) on 3501, which serves the SSE stream too, and the
-Vite dev server on 3500, both in the `modern-app` tool container, against the `pilot` database on
-the environment's PostgreSQL sidecar. `scripts/dev.py` starts both; it runs until stopped, so start
-it in the background under a timeout:
+The dev stack is the backend (Flask, debug mode) on 3501, which serves the SSE stream too, the Vite
+dev server on 3500, the editors' proxy on 3504 and the fake editor on 3505
+([`codeproxy.md`](codeproxy.md#the-fake-editor)), all in the `modern-app` tool container, against
+the `pilot` database on the environment's PostgreSQL sidecar. `scripts/dev.py` builds the last two,
+whose failed build starts nothing, and starts all four; it runs until stopped, so start it in the
+background under a timeout:
 
 ```bash
 timeout 900 scripts/dev.py > /tmp/pilot-dev.log 2>&1 &
 ```
 
-Wait for the two ports with a socket connect, not with `curl` on the SSE stream: it never ends, and
+Wait for the four ports with a socket connect, not with `curl` on the SSE stream: it never ends, and
 a `curl` against it burns its whole timeout.
 
 ```bash
 for i in $(seq 1 60); do
-  python3 -c "import socket; [socket.create_connection(('localhost', p), 1).close() for p in (3500, 3501)]" 2>/dev/null && break
+  python3 -c "import socket; [socket.create_connection(('localhost', p), 1).close() for p in (3500, 3501, 3504, 3505)]" 2>/dev/null && break
   sleep 1
 done
 ```
@@ -380,6 +387,11 @@ curl -s -m 10 http://localhost:3501/health/readyz      # "status": "ok": checks.
 curl -s -m 10 -o /dev/null -w '%{http_code}\n' http://localhost:3500/
 curl -s -m 10 http://localhost:3500/api/auth/self      # through the Vite proxy; the dev stack runs without OIDC, as "Local Admin"
 ```
+
+An editor opens in the stack, at `http://localhost:3500/code/example-1`, once its backend serves the
+fake controller: `Procfile.dev` has the two settings, put into `backend/.env` for the check and
+taken out after it, and the two calls that make the environment and its editor. Until then every
+editor "does not answer".
 
 The frontend is also published at the `frontend` URL `kc env describe` lists
 (`https://frontend.<environment id>.home`); a check that needs the page as a browser on another
@@ -744,8 +756,8 @@ and only that, before it runs again: step 1's seed recreates the database step 8
 
 ```bash
 scripts/dev.py stop          # prints "dev stack stopped"
-python3 -c "import socket; print([p for p in (3500, 3501) if socket.socket().connect_ex(('localhost', p)) == 0])"   # []
-cexec modern-app ps -eo pid,ppid,etime,args --no-headers   # read it: no honcho, flask or vite left
+python3 -c "import socket; print([p for p in (3500, 3501, 3504, 3505) if socket.socket().connect_ex(('localhost', p)) == 0])"   # []
+cexec modern-app ps -eo pid,ppid,etime,args --no-headers   # read it: no honcho, flask, vite, pilot-codeproxy or fake-editor left
 ```
 
 Never stop it by killing the background job or the `cexec` client: the services run in sessions of

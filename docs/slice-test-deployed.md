@@ -21,12 +21,13 @@ honouring any repo named in `plan.md`'s `## Push holds`, in an order that holds:
    ```
 
 2. **PilotDeploy first when it adds a pin key the PilotApp build writes.** The build's last stage,
-   `cicd.writeVersionPins`, edits `images.pilot`, `images.pilotUI` and `images.collector` in PilotDeploy's
-   `config/dev/values.yaml` and `config/prd/values.yaml` in place, in one commit, and fails on a
-   file or key that `origin/main` does not already hold. Every green build that did not
-   [skip its work](#following-a-build) pins, so the rule is about a key the PilotDeploy change adds,
-   not about pinning as such. Otherwise push the chart first when the new image needs what the chart
-   adds, the image first when the chart needs the new image, and either when neither does.
+   `cicd.writeVersionPins`, edits `images.pilot`, `images.pilotUI`, `images.collector` and
+   `images.codeproxy` in PilotDeploy's `config/dev/values.yaml` and `config/prd/values.yaml` in
+   place, in one commit, and fails on a file or key that `origin/main` does not already hold. Every
+   green build that did not [skip its work](#following-a-build) pins, so the rule is about a key the
+   PilotDeploy change adds, not about pinning as such. Otherwise push the chart first when the new
+   image needs what the chart adds, the image first when the chart needs the new image, and either
+   when neither does.
 3. **Rebase, never force.** A green PilotApp build commits its pins to PilotDeploy's `main`, so
    before a PilotDeploy push, `git -C ../PilotDeploy fetch -q && git -C ../PilotDeploy rebase
    origin/main`. A rejected push means a pin commit landed first: fetch and rebase again. The same
@@ -68,7 +69,7 @@ Each push starts its repo's jobs, and each is followed to its end:
 
 | Push to | Starts |
 |---------|--------|
-| PilotApp | `PilotApp/Build-Main` (`Jenkinsfile`: the suites, the sidecar's and the collector's tests, four images pushed as `dev-<n>`, their `dev-latest` moved and the pin commit of three for both stages made once all of it is green) and `AaC/PilotApp` (`Jenkinsfile.architecture`: validates and archives `docs/architecture/*.yaml`) |
+| PilotApp | `PilotApp/Build-Main` (`Jenkinsfile`: the suites, the sidecar's, the editors' proxy's and the collector's tests, five images pushed as `dev-<n>`, their `dev-latest` moved and the pin commit of four for both stages made once all of it is green) and `AaC/PilotApp` (`Jenkinsfile.architecture`: validates and archives `docs/architecture/*.yaml`) |
 | PilotDeploy's `main`, the build's pin commits included | `AaC/PilotDeployDev` (`Jenkinsfile.architecture-dev`: generates and publishes the `pilot-dev-deploy` model, the dev stage's), and `pilot-dev` rolls it |
 | PilotDeploy's `prd`, which a promotion moves | `AaC/PilotDeploy` (generates and publishes the `pilot-deploy` model, production's) |
 | Architecture | `AaC/Architecture` |
@@ -299,11 +300,11 @@ Steps 1 to 4 of the order above decide it; this is how each push is followed. Th
    On the first sync `module.db`'s role, database and Secret are among the resources it created; a
    later sync applies `0 added`. The site's name and certificate follow the sync (step 4.5).
 5. **PilotApp**, last, now that the stage runs, so that its build's pin commit rolls `pilot-dev`
-   under the roll check, as every later one does. Follow `PilotApp/Build-Main` and
-   `AaC/PilotApp` to green as above; then `git -C ../PilotDeploy fetch -q && git -C ../PilotDeploy
-   show origin/main:config/dev/values.yaml` pins the three images to `:dev-<n>` and `config/prd/values.yaml`
-   to `:prd-<n>`, `<n>` the build's number. Bring the local PilotDeploy up to it
-   (`git -C ../PilotDeploy rebase origin/main`).
+   under the roll check, as every later one does. Follow `PilotApp/Build-Main` and `AaC/PilotApp` to
+   green as above; then
+   `git -C ../PilotDeploy fetch -q && git -C ../PilotDeploy show origin/main:config/dev/values.yaml`
+   pins the four images to `:dev-<n>` and `config/prd/values.yaml` to `:prd-<n>`, `<n>` the build's
+   number. Bring the local PilotDeploy up to it (`git -C ../PilotDeploy rebase origin/main`).
 
 ## 4. The deployed checks
 
@@ -338,20 +339,20 @@ POD=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot -o
      -o jsonpath='{range .items[*]}{.metadata.name} {.spec.containers[*].image}{"\n"}{end}' | diff tmp/prd/before - && echo "pilot-prd unchanged"
    ```
 
-2. **The pod and its images.** One pod, `3/3 Running`; `migrate` terminated `Completed`; `backend`,
-   `mcp` and `ui` ready with no restarts; `pilot`, which `backend` and `mcp` both run, and `pilot-ui`
-   at the tag `origin/main`'s
-   `config/dev/values.yaml` pins, `:dev-<n>`, `<n>` the latest green `PilotApp/Build-Main` build
-   that did not skip its work, which the third command prints, and each `imageID` the digest the
-   registry holds for that tag. The build pushed `pilot-sync` and `pilot-collector` too, and each
-   image's `dev-latest` is its `dev-<n>`:
+2. **The pod and its images.** One pod, `4/4 Running`; `migrate` terminated `Completed`; `backend`,
+   `mcp`, `ui` and `codeproxy` ready with no restarts; `pilot`, which `backend` and `mcp` both run,
+   `pilot-ui` and `pilot-codeproxy` at the tag `origin/main`'s `config/dev/values.yaml` pins,
+   `:dev-<n>`, `<n>` the latest green `PilotApp/Build-Main` build that did not skip its work, which
+   the third command prints, and each `imageID` the digest the registry holds for that tag. The
+   build pushed `pilot-sync` and `pilot-collector` too, and each image's `dev-latest` is its
+   `dev-<n>`:
 
    ```bash
    cexec iac kubectl -n pilot-dev get pod $POD -o wide
    cexec iac kubectl -n pilot-dev get pod $POD -o jsonpath='{range .status.initContainerStatuses[*]}{.name} {.state.terminated.reason}{"\n"}{end}{range .status.containerStatuses[*]}{.name} {.ready} {.restartCount} {.image} {.imageID}{"\n"}{end}'
    curl -fsSg -u "$JENKINS_USER:$JENKINS_TOKEN" "$JENKINS_URL/job/PilotApp/job/Build-Main/api/json?tree=builds[number,result,description]" |
      python3 -c 'import json, sys; print(next(b["number"] for b in json.load(sys.stdin)["builds"] if b["result"] == "SUCCESS" and not (b["description"] or "").startswith("Skipped:")))'
-   for img in pilot pilot-ui pilot-sync pilot-collector; do for tag in dev-<n> dev-latest; do
+   for img in pilot pilot-ui pilot-sync pilot-collector pilot-codeproxy; do for tag in dev-<n> dev-latest; do
      echo "$img:$tag $(curl -sI -H 'Accept: application/vnd.oci.image.manifest.v1+json' http://registry:5000/v2/$img/manifests/$tag | grep -i docker-content-digest)"
    done; done
    cexec iac kubectl -n pilot-dev logs $POD -c migrate    # the migrations, run before the backend served
@@ -409,13 +410,14 @@ POD=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot -o
    cexec iac kubectl -n pilot-dev logs $POD -c backend | grep -E 'Fleet stream connected|Loop fleet'
    ```
 
-4. **The secrets.** Seven ExternalSecrets, each `SecretSynced` and ready: `pilot-kubecoder`,
+4. **The secrets.** Eight ExternalSecrets, each `SecretSynced` and ready: `pilot-kubecoder`,
    `pilot-sync` and `pilot-vapid` (from `openbao-prd`, `eso/prd/pilot/dev/kubecoder`,
    `eso/prd/pilot/dev/sync` and `eso/prd/pilot/dev/vapid`), `pilot-projects-token` (the shared
-   `eso/prd/pilot/projects-token`), and the generated `pilot-secret-key`, `pilot-drain-auth` and
-   `pilot-collector-token`. The two Keycloak clients' ids and secrets, the sign-in client's and the
-   MCP server's service user's, are no ExternalSecret: the stage's Terraform writes them to the
-   Secrets `keycloak-client` and `keycloak-client-service` (PilotDeploy `terraform/keycloak.tf`):
+   `eso/prd/pilot/projects-token`), and the generated `pilot-secret-key`, `pilot-drain-auth`,
+   `pilot-collector-token` and `pilot-extensions-key`. The two Keycloak clients' ids and secrets,
+   the sign-in client's and the MCP server's service user's, are no ExternalSecret: the stage's
+   Terraform writes them to the Secrets `keycloak-client` and `keycloak-client-service` (PilotDeploy
+   `terraform/keycloak.tf`):
 
    ```bash
    cexec iac kubectl -n pilot-dev get externalsecrets
@@ -450,19 +452,23 @@ POD=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot -o
    resolves on the LAN alone, and there is no outside path to check.
 
    Pilot's MCP server's host the same way: `https://pilot-dev-mcp.home/health/readyz` answers `200`
-   `{"status":"ok"}` against the homelab root alone, a `POST /mcp` with no bearer `401`, a `POST
-   /mcp/projects` with no bearer `401` too, from the projects surface's door, where a `503` is an
-   `mcp` container that started without the surface's settings ([`deployment.md`](deployment.md)),
-   and the Service `pilot-mcp` carries `server-name: pilot-dev-mcp.home`, `is-public: "false"` and
-   `enable-ssl: "yes"`. The site never reaches the worker's routes: the UI's nginx answers a `POST`
-   to `https://pilot-dev.home/tools/pilot-work/documents` itself, `405` `text/html`
-   ([`mcp.md`](mcp.md)):
+   `{"status":"ok"}` against the homelab root alone, a `POST /mcp` with no bearer `401`, a
+   `POST /mcp/projects` with no bearer `401` too, from the projects surface's door, where a `503` is
+   an `mcp` container that started without the surface's settings
+   ([`deployment.md`](deployment.md)), and the Service `pilot-mcp` carries
+   `server-name: pilot-dev-mcp.home`, `is-public: "false"` and `enable-ssl: "yes"`. The site never
+   reaches the worker's routes: the UI's nginx answers a `POST` to
+   `https://pilot-dev.home/tools/pilot-work/documents` itself, `405` `text/html`
+   ([`mcp.md`](mcp.md)). Everything under `/code/` is the editors' proxy's: with no sign-in it
+   answers `401`, an empty body to curl, where the UI's nginx's own `502` page is a proxy that does
+   not run ([`codeproxy.md`](codeproxy.md#when-an-editor-cannot-answer)):
 
    ```bash
    curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none -w '\n%{http_code}\n' https://pilot-dev-mcp.home/health/readyz
    curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none -o /dev/null -w '%{http_code}\n' -X POST https://pilot-dev-mcp.home/mcp
    curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none -o /dev/null -w '%{http_code}\n' -X POST https://pilot-dev-mcp.home/mcp/projects
    curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none -o /dev/null -w '%{http_code} %{content_type}\n' -X POST -H 'Content-Type: application/json' -d '{}' https://pilot-dev.home/tools/pilot-work/documents
+   curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none -o /dev/null -w '%{http_code}\n' https://pilot-dev.home/code/no-such-environment
    cexec iac kubectl -n pilot-dev get service pilot-mcp -o jsonpath='{.metadata.annotations}{"\n"}'
    ```
 
@@ -481,7 +487,7 @@ POD=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot -o
    form's post answers `302` to the app's callback with a code; the callback answers `302` to `/`
    and sets `access_token`, `refresh_token` and `id_token`; the signed-in `/api/auth/self` answers
    `200` with `editor` among its roles. The test account holds the dev client's `editor` role alone,
-   so that role shows the backend signs in on dev's own client (`eso/prd/pilot/dev/oidc`). A step
+   so that role shows the backend signs in on dev's own client (`pilot-app-dev`). A step
    that answers otherwise ends the script with exit `1` and a `FAIL:` line naming it, a Keycloak
    page by what it asks (refused credentials, a required action). Exit `2` is the two variables
    unset, which leaves every signed-in check *not verified*, never passed.
@@ -543,6 +549,14 @@ POD=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot -o
    The UI shows the signed-in person, so a check reads what it checks, never a page's text whole.
    A failed call's error carries Playwright's call log, the request's `cookie` header in it, so a
    script prints the first line of an error's message alone, never the error whole.
+
+   An environment's editor opens at `https://pilot-dev.home/code/<env id>`, for a running
+   environment of `kubecoder-dev` whose `editor.state` reads `running` in `GET /api/environments`
+   ([`codeproxy.md`](codeproxy.md)). Nothing renews the sign-in while a script works in an editor
+   alone, so a check that takes minutes asks `/api/auth/self` once a minute from its page. An edit
+   is on the environment's disk about a second after it is typed, VS Code saving by itself, so a
+   check of unsaved work across a roll turns that off first.
+
    When the phase ends, `rm -rf tmp/dev-session tmp/dev-ui`: the cookies are a live session.
 
    **The dev stage's store**, `pilot-store`, `pvginkel-pilotprojects-160b95` on `kubecoder-dev`
