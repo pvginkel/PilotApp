@@ -5,6 +5,7 @@ going on, and the project's finish; and the verbs of the tools' effect lines
 
 import uuid
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from sqlalchemy import exists, select
@@ -12,7 +13,7 @@ from sqlalchemy import exists, select
 from app.engine import researches
 from app.engine.paths import DRAFT
 from app.exceptions import InvalidOperationException, RecordNotFoundException
-from app.models import Block, Document, Item, PilotNote, Turn, User, Wait, Work
+from app.models import Block, Document, Item, PilotNote, Project, Turn, User, Wait, Work
 from app.models import Session as AgentSession
 from app.models.reference import (
     AnswerChannel,
@@ -28,7 +29,8 @@ from app.services.handing import hand_over, sides
 from app.services.pilot_store_brain import JOB, Brain, BrainLayer
 from app.services.project_draft import project_name
 from app.services.session_start_stops import PILOTS_OWN
-from app.services.working_on_reading import in_flight
+from app.services.working_on import pilots_refusal
+from app.services.working_on_reading import Reading, in_flight
 
 DRAFT_BLOCK = f"{DRAFT}/"
 """How a block of the draft's id starts, `project.md/<local id>`, the name
@@ -47,6 +49,20 @@ CLOSED = "Closed"
 FINISHED = "Finished"
 FINISHED_AND_ARCHIVED = "Finished and archived"
 """The verbs of the tools' effect lines (F41)."""
+
+
+@dataclass(frozen=True)
+class _Ask:
+    """A block a call names, as its document holds it."""
+
+    document: Document
+    local_id: str
+    item: Item | None
+    """The document's item; none for the draft's."""
+    title: str
+    """What its document is called on an effect line."""
+    block_id: str
+    """Its id as the effect line gives it."""
 
 
 class AsksLayer(BrainLayer):
@@ -80,41 +96,10 @@ class AsksLayer(BrainLayer):
                 draft's definition chat; the record refuses the answer.
         """
         project = self._project(brain)
-        if block_id.startswith(DRAFT_BLOCK):
-            local_id = block_id.removeprefix(DRAFT_BLOCK)
-            if not self._in_definition_chat(brain):
-                raise InvalidOperationException(
-                    f"answer block {block_id}",
-                    f"`{DRAFT}` takes answers in its draft's definition chat alone",
-                )
-            document = self.db.scalars(
-                select(Document).where(
-                    Document.project_id == project.id,
-                    Document.role_code == DocumentRole.DRAFT,
-                )
-            ).one()
-            # The record's refusal names the block by the draft's row id,
-            # which the brain does not hold.
-            if not self.db.scalar(
-                select(
-                    exists().where(
-                        Block.document_id == document.id, Block.local_id == local_id
-                    )
-                )
-            ):
-                raise RecordNotFoundException("Block", block_id)
-            item_id, title = None, project.name or DRAFT
-        else:
-            item_uuid, local_id = _parts(block_id)
-            item = self._item(brain, item_uuid)
-            found = self.db.get(Document, item.id)
-            if found is None:
-                raise RecordNotFoundException("Block", block_id)
-            document, item_id, title = found, item.id, self._title(item)
-            block_id = f"{item.id}/{local_id}"
+        ask = self._ask(brain, project, block_id, f"answer block {block_id}")
         self.record_service.answer(
-            document,
-            local_id,
+            ask.document,
+            ask.local_id,
             self._person(person),
             value,
             via=AnswerChannel.CHAT,
@@ -122,13 +107,64 @@ class AsksLayer(BrainLayer):
             to=to,
             session_id=brain.session_id,
         )
+        return self._ask_settled(brain, ask, ANSWERED, tool_use_id)
+
+    def _ask(
+        self, brain: Brain, project: Project, block_id: str, operation: str
+    ) -> _Ask:
+        """The block `block_id`, `<item id>/<local id>`, of the brain's
+        project, or `project.md/<local id>`, a block of the draft, in its
+        definition chat (F47.4)."""
+        if not block_id.startswith(DRAFT_BLOCK):
+            item_id, local_id = _parts(block_id)
+            item = self._item(brain, item_id)
+            document = self.db.get(Document, item.id)
+            if document is None:
+                raise RecordNotFoundException("Block", block_id)
+            return _Ask(
+                document, local_id, item, self._title(item), f"{item.id}/{local_id}"
+            )
+        local_id = block_id.removeprefix(DRAFT_BLOCK)
+        if not self._in_definition_chat(brain):
+            raise InvalidOperationException(
+                operation,
+                f"`{DRAFT}` takes answers in its draft's definition chat alone",
+            )
+        draft = self.db.scalars(
+            select(Document).where(
+                Document.project_id == project.id,
+                Document.role_code == DocumentRole.DRAFT,
+            )
+        ).one()
+        # The record's refusal names the block by the draft's row id, which
+        # the brain does not hold.
+        if not self.db.scalar(
+            select(
+                exists().where(
+                    Block.document_id == draft.id, Block.local_id == local_id
+                )
+            )
+        ):
+            raise RecordNotFoundException("Block", block_id)
+        return _Ask(draft, local_id, None, project.name or DRAFT, block_id)
+
+    def _ask_settled(
+        self, brain: Brain, ask: _Ask, verb: str, tool_use_id: str | None
+    ) -> EffectLine:
+        """The effect of the call `tool_use_id`, which recorded a person's
+        answer to `ask` or their Done on it: "<verb> · <local id> · <title>",
+        of kind `answered`, the one that names a block, by which *In the chat*
+        finds the call (F42.3)."""
         block = self.db.scalars(
             select(Block).where(
-                Block.document_id == document.id, Block.local_id == local_id
+                Block.document_id == ask.document.id, Block.local_id == ask.local_id
             )
         ).one()
         line = EffectLine(
-            ANSWERED, f"{local_id} · {title}", item_id=item_id, block_id=block_id
+            verb,
+            f"{ask.local_id} · {ask.title}",
+            item_id=None if ask.item is None else ask.item.id,
+            block_id=ask.block_id,
         )
         self.effect_service.record(
             brain.session_id,
@@ -141,11 +177,12 @@ class AsksLayer(BrainLayer):
     def mark(
         self,
         brain: Brain,
-        item_id: uuid.UUID,
+        item_id: uuid.UUID | None,
         mark: Mark,
         person: str | None,
         tool_use_id: str | None,
         *,
+        block_id: str | None = None,
         note: str | None = None,
     ) -> EffectLine:
         """`mark` on the item for the person whose handle is `person`, given
@@ -156,16 +193,29 @@ class AsksLayer(BrainLayer):
         Pilot's own Done on a document it settled whole (DB decision 42), or
         on a registered document of one block it settled, or on an open wait,
         with its `note` (F27.4, DB 300). The call `tool_use_id`'s effect is
-        "Marked <mark> · <title>".
+        "Marked <mark> · <title>". With `block_id` in place of `item_id`,
+        that person's Done on the one action (`_mark_action`).
 
         Raises:
-            RecordNotFoundException: the item is not of the brain's project,
-                or no person has the handle.
-            InvalidOperationException: Read or Reviewed without a person; a
-                wait's mark with a person, or without a note, or a note on
-                any other item; the record refuses the mark.
+            RecordNotFoundException: the item or the block is not of the
+                brain's project, or no person has the handle.
+            InvalidOperationException: both `item_id` and `block_id`, or
+                neither; Read or Reviewed without a person; a wait's mark
+                with a person, or without a note, or a note on any other
+                item; on a block, what `_mark_action` refuses; the record
+                refuses the mark.
         """
         project = self._project(brain)
+        if item_id is None and block_id is not None:
+            return self._mark_action(
+                brain, project, block_id, mark, person, tool_use_id, note=note
+            )
+        if item_id is None or block_id is not None:
+            raise InvalidOperationException(
+                f"mark {mark}",
+                "a mark is on an `item` or on one action's `block`, and the call"
+                f" names {'neither' if item_id is None else 'both'}",
+            )
         item = self._item(brain, item_id)
         operation = f"mark item {item.id} {mark}"
         wait = self.db.get(Wait, item.id)
@@ -216,6 +266,59 @@ class AsksLayer(BrainLayer):
             [Change(EffectKind.MARKED, item_id=item.id)],
         )
         return line
+
+    def _mark_action(
+        self,
+        brain: Brain,
+        project: Project,
+        block_id: str,
+        mark: Mark,
+        person: str | None,
+        tool_use_id: str | None,
+        *,
+        note: str | None,
+    ) -> EffectLine:
+        """Done on the action `block_id`, named as `answer` names a block, by
+        the person whose handle is `person`, given through the chat with
+        `note`, their words (F42.1): what the app's Done on it records and
+        closes, an item of Pilot's own it closes consumed by the brain's
+        Session, which offers no undo (D225). It is refused where the app's
+        is, on an item that is Pilot's and on a block Pilot holds. The call
+        `tool_use_id`'s effect is "Marked done · <local id> · <title>".
+
+        Raises:
+            RecordNotFoundException: the block is not of the brain's project,
+                or no person has the handle.
+            InvalidOperationException: another mark than Done, or no person;
+                a block of `project.md` outside its draft's definition chat;
+                the item is Pilot's or the block held; the record refuses the
+                Done.
+        """
+        operation = f"mark block {block_id} {mark}"
+        if mark != "done":
+            raise InvalidOperationException(
+                operation, "a block takes `done` alone: Read and Reviewed are an item's"
+            )
+        if person is None:
+            raise InvalidOperationException(
+                operation,
+                "Done on one action is a person's, named by `for`: Pilot settles"
+                " an action in the file",
+            )
+        ask = self._ask(brain, project, block_id, operation)
+        if ask.item is not None:
+            refusal = pilots_refusal(Reading(self.db), ask.item.id, ask.local_id)
+            if refusal is not None:
+                raise InvalidOperationException(operation, refusal)
+        self.record_service.done_action(
+            ask.document,
+            ask.local_id,
+            self._person(person),
+            via=AnswerChannel.CHAT,
+            note=note,
+            session_id=brain.session_id,
+        )
+        return self._ask_settled(brain, ask, MARKED[mark], tool_use_id)
 
     def cancel_ask(
         self,

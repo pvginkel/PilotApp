@@ -1,0 +1,11 @@
+{
+  "rule": "splice: Done on an action writes `note` and `via` where given, in that order, after `done` and `by`",
+  "write": {
+    "op": "done",
+    "block": "A1",
+    "by": "ben",
+    "at": "2026-10-12T09:40:00Z",
+    "via": "chat",
+    "note": "Receipt 4471."
+  }
+}

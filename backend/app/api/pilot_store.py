@@ -239,22 +239,28 @@ def mark(
         ServiceContainer.pilot_store_service
     ],
 ) -> Any:
-    """`mark(item, done | read | reviewed, for?, note?)` (F86.3): Done, Read
-    or Reviewed on an item for the person `for` names, else Pilot's own Done,
-    a wait's with its `note` (F27.4).
+    """`mark(item | block, done | read | reviewed, for?, note?)` (F86.3,
+    F42.1): Done, Read or Reviewed on an item for the person `for` names, else
+    Pilot's own Done, a wait's with its `note` (F27.4); or, on the `block` of
+    one action, the Done of the person `for` names, given in the chat, with
+    their words as the `note`: a block of the draft, `project.md/<local id>`,
+    in its definition chat alone (F47.4).
 
     Returns:
         200: The call's effect line
-        400: The body is not an item's id, a mark, an optional handle and an
-            optional note
+        400: The body is not an item's or a block's id, a mark, an optional
+            handle and an optional note
         401: No bearer, or one no session has
         403: The bearer's session is not a chat's or a job's, or has no turn
             running
-        404: The item is not of the session's project, or no person has the
-            handle
-        409: Read or Reviewed without a person, a wait's mark with a person or
-            without a note, a note on any other item, or the record refuses
-            the mark: the reason
+        404: The item or the block is not of the session's project, or no
+            person has the handle
+        409: Both an item and a block, or neither, Read or Reviewed without a
+            person, a wait's mark with a person or without a note, a note on
+            any other item, a block's mark that is not Done or names no
+            person, a block of the draft outside its definition chat, an
+            action whose item is Pilot's, that Pilot holds or that is done
+            already, or the record refuses the mark: the reason
     """
     body = MarkRequestSchema.model_validate(request.get_json())
     line = pilot_store_service.mark(
@@ -263,6 +269,7 @@ def mark(
         body.mark,
         body.for_,
         request.headers.get(TOOL_USE_ID_HEADER),
+        block_id=body.block,
         note=body.note,
     )
     return _recorded(line), 200

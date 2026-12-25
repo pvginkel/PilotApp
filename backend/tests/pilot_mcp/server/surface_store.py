@@ -246,16 +246,25 @@ STORE_SURFACE = {
     "mark": (
         {
             "properties": {
-                "item": {**_ITEM, "description": "The item's id"},
                 "mark": {
                     "description": (
-                        "`done` on a document or a wait, `read` on a notice or"
-                        " a debrief's notice, `reviewed` on a review"
+                        "`done` on a document, a wait or an action's `block`, `read`"
+                        " on a notice or a debrief's notice, `reviewed` on a review"
                     ),
                     "enum": ["done", "read", "reviewed"],
                     "title": "Mark",
                     "type": "string",
                 },
+                "item": _optional(
+                    "Item", "The item's id; leave it out with `block`", format="uuid"
+                ),
+                "block": _optional(
+                    "Block",
+                    "In place of `item`, one action a person did: its block's id,"
+                    " `<item id>/<local id>`; in a draft's definition chat,"
+                    " `project.md/<local id>` for a block of the draft",
+                    pattern=r"^(?:[0-9A-Fa-f-]{36}|project\.md)/\S+$",
+                ),
                 "for": _optional(
                     "For",
                     "The handle of the person the mark is for; without it, your"
@@ -265,11 +274,12 @@ STORE_SURFACE = {
                 "note": _optional(
                     "Note",
                     "Your words at a wait's close, shown on its line: what you"
-                    " read and when, and the action after it started",
+                    " read and when, and the action after it started; with"
+                    " `block`, the person's words, as they gave them",
                     minLength=1,
                 ),
             },
-            "required": ["item", "mark"],
+            "required": ["mark"],
             "title": "markArguments",
             "type": "object",
         },
@@ -277,22 +287,33 @@ STORE_SURFACE = {
         "Mark an item on behalf of the person `for` names: `done` on a document,"
         " its unanswered blocks answered with their recommendations as Done"
         " answers them; `read` on a notice or a debrief's notice; `reviewed` on a"
-        " review. Without `for`,"
-        " the mark is your own, and only `done`, on a document you settled whole,"
+        " review. With `block` in place of `item`, record that the person did that"
+        " one action, once they say so in the chat: `done`, with `for` and, as the"
+        " `note`, their words. It is their Done, through the chat, and leaves the"
+        " document's other blocks as they stand; on an item's one block it is the"
+        " item's Done; an action with options is answered with one of them,"
+        " through `answer`; in a draft's definition chat, a block of the draft is"
+        " `project.md/<local id>`. Without `for`,"
+        " the mark is your own, on an `item` alone, and only `done`, on a document"
+        " you settled whole,"
         " every block of it answered, and on a registered document of one block,"
         " whatever its kind, once that block is answered or deferred: a claimed"
         " action counts once its `done` is written; and on an open wait, with your"
         " `note`, which closes it for good. A registered document's Done writes its"
         " answers back and resumes its worker once none of its run's documents is"
-        " open. A `done` or `reviewed` for a person on an item you added is yours"
-        " to carry out in this turn, and has no undo. An item not of your"
+        " open. A `done` or `reviewed` for a person that closes an item you added"
+        " is yours to carry out in this turn, and has no undo. An item not of your"
         " project, a `for` that names no person, a mark"
         " its kind does not take, an item that is done, a document with a block"
         " neither answered nor recommended, or, without `for`, one with a block"
         " unanswered or a claimed action not yet done, a wait's mark with `for` or"
         " without a `note`, or a `note` on any other item is refused with the"
-        " reason, and nothing is marked. Answers `{effect}`, the call's effect"
-        " line.",
+        " reason, and nothing is marked. So is a `block` with `item`, without"
+        " `for` or with another mark, one not of your project, one of `project.md`"
+        " outside its draft's definition chat, one that is no action, has options"
+        " or is done already, one of an item that is done or that you are still"
+        " reading or settling, and one your work holds. Answers `{effect}`, the"
+        " call's effect line.",
     ),
     "cancel_ask": (
         {

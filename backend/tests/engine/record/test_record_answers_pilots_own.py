@@ -420,6 +420,7 @@ class TestRecordServiceChatsRuling:
         ("kind", "text", "close"),
         [
             pytest.param("decision", DECISION, "answer", id="answered"),
+            pytest.param("action", ACTION, "done_action", id="done-on-its-action"),
             pytest.param("document", RECOMMENDED, "done", id="done"),
             pytest.param("review", REVIEW, "reviewed", id="reviewed"),
         ],
@@ -445,6 +446,14 @@ class TestRecordServiceChatsRuling:
                     "D1",
                     person,
                     "Tunnel",
+                    via=AnswerChannel.CHAT,
+                    session_id=brain.id,
+                )
+            case "done_action":
+                records.done_action(
+                    document,
+                    "A1",
+                    person,
                     via=AnswerChannel.CHAT,
                     session_id=brain.id,
                 )

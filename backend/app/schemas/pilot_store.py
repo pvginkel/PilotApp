@@ -102,8 +102,9 @@ BlockId = Annotated[
 
 
 def _answered_block(value: str) -> str:
-    """A block `answer` takes: a block's id, or `project.md/<local id>`, a
-    block of the draft, which has no item (F47.4)."""
+    """A block `answer` and `mark` take: a block's id, or
+    `project.md/<local id>`, a block of the draft, which has no item
+    (F47.4)."""
     if not value.startswith(f"{DRAFT}/"):
         return _block_id(value)
     local = value.removeprefix(f"{DRAFT}/")
@@ -161,17 +162,23 @@ class AnswerRequestSchema(BaseModel):
 
 
 class MarkRequestSchema(BaseModel):
-    """A mark on an item, for a person or Pilot's own."""
+    """A mark on an item, for a person or Pilot's own, or a person's Done on
+    one action, by its block in the item's place."""
 
     model_config = ConfigDict(extra="forbid")
 
-    item: uuid.UUID = Field(
-        description="The item's id", examples=["0f8a1c2e-5b7d-4e3a-9c61-2d4f8b0e7a15"]
+    item: uuid.UUID | None = Field(
+        default=None,
+        description="The item's id; none with `block`",
+        examples=["0f8a1c2e-5b7d-4e3a-9c61-2d4f8b0e7a15"],
+    )
+    block: AnsweredBlockId | None = Field(
+        default=None, description="The action's block's id, in place of `item`"
     )
     mark: Mark = Field(
         description=(
-            "Done on a document or a wait, Read on a notice or a debrief's notice,"
-            " Reviewed on a review"
+            "Done on a document, a wait or one action's block, Read on a notice or"
+            " a debrief's notice, Reviewed on a review"
         )
     )
     for_: str | None = Field(
@@ -186,7 +193,8 @@ class MarkRequestSchema(BaseModel):
         min_length=1,
         description=(
             "A wait's close, Pilot's own Done: what was read and when, and the"
-            " action after it started"
+            " action after it started; on `block`, the person's words, as they"
+            " gave them"
         ),
         examples=["SR-4 read Done at 01:14; the card pass goes on"],
     )

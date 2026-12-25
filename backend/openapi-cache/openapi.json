@@ -15476,8 +15476,26 @@
       },
       "MarkRequestSchema.4ff8b5e": {
         "additionalProperties": false,
-        "description": "A mark on an item, for a person or Pilot's own.",
+        "description": "A mark on an item, for a person or Pilot's own, or a person's Done on\none action, by its block in the item's place.",
         "properties": {
+          "block": {
+            "anyOf": [
+              {
+                "description": "The block's id, `<item id>/<local id>` (TD §4.9), or `project.md/<local id>` for a block of the draft, in its definition chat",
+                "examples": [
+                  "0f8a1c2e-5b7d-4e3a-9c61-2d4f8b0e7a15/D1",
+                  "project.md/Q1"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The action's block's id, in place of `item`",
+            "title": "Block"
+          },
           "for": {
             "anyOf": [
               {
@@ -15496,16 +15514,24 @@
             "title": "For"
           },
           "item": {
-            "description": "The item's id",
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The item's id; none with `block`",
             "examples": [
               "0f8a1c2e-5b7d-4e3a-9c61-2d4f8b0e7a15"
             ],
-            "format": "uuid",
-            "title": "Item",
-            "type": "string"
+            "title": "Item"
           },
           "mark": {
-            "description": "Done on a document or a wait, Read on a notice or a debrief's notice, Reviewed on a review",
+            "description": "Done on a document, a wait or one action's block, Read on a notice or a debrief's notice, Reviewed on a review",
             "enum": [
               "done",
               "read",
@@ -15525,7 +15551,7 @@
               }
             ],
             "default": null,
-            "description": "A wait's close, Pilot's own Done: what was read and when, and the action after it started",
+            "description": "A wait's close, Pilot's own Done: what was read and when, and the action after it started; on `block`, the person's words, as they gave them",
             "examples": [
               "SR-4 read Done at 01:14; the card pass goes on"
             ],
@@ -15533,7 +15559,6 @@
           }
         },
         "required": [
-          "item",
           "mark"
         ],
         "title": "MarkRequestSchema",
@@ -53240,7 +53265,7 @@
     },
     "/tools/pilot-store/marks": {
       "post": {
-        "description": "Returns:     200: The call's effect line     400: The body is not an item's id, a mark, an optional handle and an         optional note     401: No bearer, or one no session has     403: The bearer's session is not a chat's or a job's, or has no turn         running     404: The item is not of the session's project, or no person has the         handle     409: Read or Reviewed without a person, a wait's mark with a person or         without a note, a note on any other item, or the record refuses         the mark: the reason",
+        "description": "Returns:     200: The call's effect line     400: The body is not an item's or a block's id, a mark, an optional         handle and an optional note     401: No bearer, or one no session has     403: The bearer's session is not a chat's or a job's, or has no turn         running     404: The item or the block is not of the session's project, or no         person has the handle     409: Both an item and a block, or neither, Read or Reviewed without a         person, a wait's mark with a person or without a note, a note on         any other item, a block's mark that is not Done or names no         person, a block of the draft outside its definition chat, an         action whose item is Pilot's, that Pilot holds or that is done         already, or the record refuses the mark: the reason",
         "operationId": "post__tools_pilot-store_marks",
         "parameters": [],
         "requestBody": {
@@ -53315,7 +53340,7 @@
             "description": "Conflict"
           }
         },
-        "summary": "`mark(item, done | read | reviewed, for?, note?)` (F86.3): Done, Read or Reviewed on an item for the person `for` names, else Pilot's own Done, a wait's with its `note` (F27.4).",
+        "summary": "`mark(item | block, done | read | reviewed, for?, note?)` (F86.3, F42.1): Done, Read or Reviewed on an item for the person `for` names, else Pilot's own Done, a wait's with its `note` (F27.4); or, on the `block` of one action, the Done of the person `for` names, given in the chat, with their words as the `note`: a block of the draft, `project.md/<local id>`, in its definition chat alone (F47.4).",
         "tags": []
       }
     },

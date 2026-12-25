@@ -45,6 +45,8 @@ SECTION_6_4 = (
     " its `to` and `note` with it",
     "splice: undo removes the answer lines and restores nothing",
     "splice: Done on an action writes `done` and `by`",
+    "splice: Done on an action writes `note` and `via` where given, in that order,"
+    " after `done` and `by`",
     "splice: Done's recommended answers, `via: recommended`, never an action's",
     "splice: the switch's `Yes`, `via: autopilot`, by the person",
     "splice: the lines written take the text's own line ending",
@@ -109,7 +111,12 @@ def _splice(text: str, write: dict[str, Any]) -> str:
         return write_recommended(text, by=write["by"], at=at)
     if operation == "done":
         return write_done(
-            text, write["block"], by=write["by"], at=at, note=write.get("note")
+            text,
+            write["block"],
+            by=write["by"],
+            at=at,
+            via=AnswerChannel(write.get("via", "app")),
+            note=write.get("note"),
         )
     return write_answer(
         text,
@@ -475,6 +482,24 @@ class TestWriteDone:
         )
 
         assert written.endswith("by: ben\nnote: Receipt 4471.\n```\n")
+
+    def test_the_chats_done_writes_its_via_after_the_note(self) -> None:
+        written = write_done(
+            "```action id=A1\n```\n",
+            "A1",
+            by="ben",
+            at=AT,
+            via=AnswerChannel.CHAT,
+            note="Receipt 4471.",
+        )
+
+        assert written == (
+            "```action id=A1\ndone: 2026-10-12T09:40:00Z\nby: ben\n"
+            "note: Receipt 4471.\nvia: chat\n```\n"
+        )
+        [block] = parse(written).blocks
+        assert (block.done, block.by, block.via) == (AT, "ben", "chat")
+        assert clear_answer(written, "A1") == "```action id=A1\n```\n"
 
     def test_a_paste_back_holding_a_fence_stays_in_the_block(self) -> None:
         text = "# Shed\n\n```action id=A1\ncheck: the drill is back\n```\n\nAfter.\n"

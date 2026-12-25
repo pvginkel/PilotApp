@@ -500,6 +500,49 @@ class TestRecordServiceDoneAction:
         assert (block.answer, block.answered_by_user_id) == (None, person.id)
         assert _done(item) == (block.done_at, "answered", person.id)
 
+    def test_done_through_the_chat_writes_its_via_and_no_second_one(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        project_session: models.Session,
+        person: User,
+    ) -> None:
+        """The app's Done writes over the one there; the chat's does not."""
+        item, document = _bear(
+            session,
+            container,
+            project,
+            project_session,
+            "document",
+            "Camp chores",
+            UNREADY,
+        )
+        records = container.record_service()
+
+        records.done_action(
+            document, "A1", person, via=AnswerChannel.CHAT, note="Both pitched."
+        )
+
+        block = _block(session, document, "A1")
+        assert (block.via_code, block.note) == (AnswerChannel.CHAT, "Both pitched.")
+        done = UNREADY.replace(
+            "```action id=A1\n",
+            f"```action id=A1\ndone: {_z(block.done_at)}\nby: ada\n"
+            "note: Both pitched.\nvia: chat\n",
+        )
+        assert document.published_text == done
+        with pytest.raises(InvalidOperationException) as refused:
+            records.done_action(document, "A1", person, via=AnswerChannel.CHAT)
+        assert refused.value.cause == "action A1 is done already"
+        assert document.published_text == done
+
+        records.done_action(document, "A1", person, note="All three.")
+
+        block = _block(session, document, "A1")
+        assert (block.via_code, block.note) == (AnswerChannel.APP, "All three.")
+        assert _done(item) == (None, None, None)
+
     def test_the_opening_has_no_action_to_mark_done(
         self,
         session: DbSession,

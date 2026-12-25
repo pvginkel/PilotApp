@@ -148,9 +148,7 @@ class TestRecordServiceSentAgain:
 
         assert _standing(session, item, document) == before
 
-    @pytest.mark.parametrize(
-        ("close", "kind", "text"), [each for each in RESENT if each[0] != "done_action"]
-    )
+    @pytest.mark.parametrize(("close", "kind", "text"), RESENT)
     def test_the_same_close_through_the_chat_is_refused(
         self,
         session: DbSession,
@@ -172,6 +170,8 @@ class TestRecordServiceSentAgain:
         with pytest.raises(InvalidOperationException) as refused:
             if close == "answer":
                 records.answer(document, "D1", person, "Tunnel", via=AnswerChannel.CHAT)
+            elif close == "done_action":
+                records.done_action(document, "A1", person, via=AnswerChannel.CHAT)
             else:
                 getattr(records, close)(item, person, via=AnswerChannel.CHAT)
 

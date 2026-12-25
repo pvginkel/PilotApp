@@ -172,8 +172,8 @@ FilePath = Annotated[
 
 
 ANSWERED_BLOCK = r"^(?:[0-9A-Fa-f-]{36}|project\.md)/\S+$"
-"""A block `answer` takes: a block's id, or `project.md/<local id>`, a block of
-the draft, which has no item."""
+"""A block `answer` and `mark` take: a block's id, or `project.md/<local id>`, a
+block of the draft, which has no item."""
 
 _FOR = "for"
 

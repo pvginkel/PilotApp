@@ -156,17 +156,27 @@ class AnswersLayer(WorkItemsLayer):
         local_id: str,
         user: User,
         *,
+        via: AnswerChannel = AnswerChannel.APP,
         note: str | None = None,
+        session_id: uuid.UUID | None = None,
     ) -> None:
-        """Done on action `local_id`: `done` and `by`, with `note`, what
-        `user` pasted back (FM §4). An action with options is answered with
-        one of them instead. Done on a one-ask item's action is its done (DB
-        163). A Done a done item's action holds from `user` already, with the
-        same `note`, is taken as done and changes nothing, ahead of every
-        refusal."""
+        """Done on action `local_id`, given through `via`, the chat's in the
+        brain's Session `session_id` (`answer`): `done` and `by`, with `note`,
+        what `user` pasted back (FM §4). An action with options is answered
+        with one of them instead. Done on a one-ask item's action is its done
+        (DB 163). A Done through the app that a done item's action holds from
+        `user` already, with the same `note`, is taken as done and changes
+        nothing, ahead of every refusal; the chat's is refused there, as its
+        answer is, and on an action that has its `done` in an open item too,
+        so that it writes over no Done."""
         project, item = self._closing(document)
         held = _closed_by(item, document, local_id, user)
-        if held is not None and held.done is not None and held.note == _value(note):
+        if (
+            via is AnswerChannel.APP
+            and held is not None
+            and held.done is not None
+            and held.note == _value(note)
+        ):
             return
         operation = (
             f"mark action {local_id} of {tree_path(project, document.path)} done"
@@ -185,21 +195,23 @@ class AnswersLayer(WorkItemsLayer):
             raise InvalidOperationException(
                 operation, "an action with options is answered with one of them"
             )
+        if via is AnswerChannel.CHAT and block.done is not None:
+            raise InvalidOperationException(
+                operation, f"action {local_id} is done already"
+            )
         at = _now()
         with _refusal_as_invalid():
             text = dsl.write_done(
-                _published(document), local_id, by=user.handle, at=at, note=_value(note)
+                _published(document),
+                local_id,
+                by=user.handle,
+                at=at,
+                via=dsl.AnswerChannel(via.value),
+                note=_value(note),
             )
         self.document_service.publish(document, text)
         self._done_by_its_answer(
-            project,
-            item,
-            document,
-            blocks,
-            user,
-            at,
-            via=AnswerChannel.APP,
-            session_id=None,
+            project, item, document, blocks, user, at, via=via, session_id=session_id
         )
 
     def take_offer(
