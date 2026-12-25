@@ -31,7 +31,9 @@ export const dashboardAddress = (state: string, tab = 't1') => `#dash/${tab}/${s
  * beside its title (F164.2), the points named on its axis and the axis' own name, the running quota
  * week, what lies off the axis, and the lines under it past the points and the dots answered; and
  * what follows the pointer over a chart (F164.3), its panel and its lines, the crosshair and the dot
- * under it, and a series' surface it is read on.
+ * under it, and a series' surface it is read on; and the window of a series on a line (F164.5), its
+ * tools in the card's head, its Undo and the words of what is in view, and the brush of a drag that
+ * zooms.
  */
 export class DashboardPage {
   readonly screen: Locator;
@@ -177,6 +179,10 @@ export class DashboardPage {
   readonly cross: Locator;
   readonly crossWords: Locator;
   readonly hotDot: Locator;
+  readonly brush: Locator;
+  readonly windowTools: Locator;
+  readonly inViewWords: Locator;
+  readonly undoZoom: Locator;
 
   constructor(private readonly page: Page) {
     this.screen = page.getByTestId('dashboard');
@@ -322,6 +328,10 @@ export class DashboardPage {
     this.cross = page.getByTestId('dashboard.cross').locator('line');
     this.crossWords = page.getByTestId('dashboard.cross.words');
     this.hotDot = page.getByTestId('dashboard.cross').locator('.hotdot');
+    this.brush = page.getByTestId('dashboard.brush');
+    this.windowTools = page.getByTestId('dashboard.window');
+    this.inViewWords = page.getByTestId('dashboard.window.words');
+    this.undoZoom = page.getByTestId('dashboard.window.undo');
   }
 
   /** The lines of the pointer's panel under its head, each a figure at its name, "Cost: $1.18 · n 3", or a note, one of the figure the pointer is on after a `>`. */
@@ -378,6 +388,11 @@ export class DashboardPage {
       medianName: panel.getByTestId('dashboard.series.median'),
       rings: panel.locator('path.outring'),
     };
+  }
+
+  /** A tool of the chart's window in the card's bar: a pan to its left or right, a zoom in or out, or Fit. */
+  windowTool(tool: 'left' | 'right' | 'in' | 'out' | 'fit'): Locator {
+    return this.page.getByTestId(`dashboard.window.${tool}`);
   }
 
   /** A choice of the heading's panel: an aggregate or a grain, by its key. */

@@ -20,10 +20,15 @@ function ordinal(value: number): string {
   return `${whole(value)}${(teen ? undefined : ['st', 'nd', 'rd'][(value % 10) - 1]) ?? 'th'}`;
 }
 
+/** What the points of a series in order are, one and many of them: the things of the part its order is of; none over time. */
+export function orderedNoun({ by }: Series, words: Pick<Words, 'dimensions'>) {
+  const part = (key: string | null | undefined) => words.dimensions?.dimensions?.find((dimension) => dimension.key === key);
+  return part(part(by.key)?.base);
+}
+
 /** `count` of what a panel's marks are: the items of its grain, or the series' own along an order. */
 function counted(series: Series, panel: Panel, count: number, words: Nouns): string {
-  const part = (key: string | null | undefined) => words.dimensions?.dimensions?.find((dimension) => dimension.key === key);
-  const noun = panel.kind === 'items' ? words.measures?.grains?.find((grain) => grain.key === panel.grain) : part(part(series.by.key)?.base);
+  const noun = panel.kind === 'items' ? words.measures?.grains?.find((grain) => grain.key === panel.grain) : orderedNoun(series, words);
   return `${whole(count)} ${(count === 1 ? noun?.one : noun?.many) ?? (count === 1 ? 'point' : 'points')}`;
 }
 

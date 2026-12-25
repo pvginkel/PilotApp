@@ -400,6 +400,11 @@
   .dash .dash-cardbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: 1px solid hsl(var(--border)); }
   .dash .dash-cardbar-part { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
   .dash .dash-cardbar-part.end { margin-left: auto; }
+  /* The tools of a chart's window (window-tools.tsx; the mockup's `.lanetools`), on one line: what is
+     in view gives way first, down to a few letters, before the bar wraps. */
+  .dash .dash-cardbar > .window { flex: 1 1 auto; flex-wrap: nowrap; gap: 5px; }
+  .dash .dash-cardbar > .window > .btn { flex: none; }
+  .dash .dash-cardbar > .window > .sub { flex: 1 1 auto; width: 8em; max-width: max-content; margin-left: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-xs); color: hsl(var(--muted-foreground)); }
   /* A button that picks from a list names what it picks, muted, before the choice at hand, and
      ends in the chevron, a size down. */
   .dash .dash-pick .k { margin-right: -1px; color: hsl(var(--muted-foreground)); font-weight: 400; }
@@ -598,13 +603,16 @@
   /* What follows the pointer over a chart (pointer-paint.ts), which takes no pointer itself: the
      crosshair's lines, solid under the pointer and dashed at the same place elsewhere, their words cut
      out of what they lie over; the dot under the pointer, larger and brighter over its own, in a
-     ring. */
+     ring; the brush of a drag that zooms, under them. While a drag pans, the page's cursor holds the
+     chart. */
   .dash svg.chart .cross-layer { pointer-events: none; }
   .dash svg.chart .cross { stroke: hsl(var(--foreground)); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.55; }
   .dash svg.chart .cross.on { stroke-dasharray: none; opacity: 0.8; }
   .dash svg.chart .crosslab { font-size: 11px; paint-order: stroke; stroke: hsl(var(--card)); stroke-width: 3px; }
   .dash svg.chart .hotdot { stroke: hsl(var(--card)); stroke-width: 1.2; filter: brightness(1.18) saturate(1.25); }
   .dash svg.chart .hovring { fill: none; stroke: hsl(var(--foreground)); stroke-width: 1.5; }
+  .dash svg.chart .brush { fill: hsl(var(--primary)); opacity: 0.16; }
+  .dash-grabbing, .dash-grabbing * { cursor: grabbing !important; }
 
   /* The pointer's panel (the mockup's `.dash-tip`), held in the window by the pointer: the popover's
      surface, a size down; a line's name at its left, its figure at its right. Its width is its own

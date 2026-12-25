@@ -37,6 +37,9 @@ const REPEATED: readonly PartKey[] = ['m', 'dr', 'c'];
 /** The look-only parts, the server's `LOOK`. */
 const LOOK: readonly PartKey[] = ['d', 'rel', 'mk', 'dw', 'lit', 'ev', 'z'];
 
+/** The parts that place a view: its time, its By, its presentation, its drill, its chips, its quick filters and its focus. */
+const PLACE: readonly PartKey[] = ['t', 'by', 'p', 'dr', 'c', 'b', 'f'];
+
 const PRESENTATIONS = ['rows', 'order', 'time', 'lanes', 'table'] as const;
 const DOTS = ['all', 'out', 'none'] as const;
 /** The parts of what a series draws that are on unless turned off, in the order `dw` writes them. */
@@ -633,3 +636,7 @@ export function withoutLook(state: ViewState): string {
   return joined(parts(state).filter(([key]) => !LOOK.includes(key)));
 }
 
+/** The parts that place the view, as its normal form writes them: a chart's window lies in one place (`window.ts`). */
+export function placeKey(state: ViewState): string {
+  return joined(parts(state).filter(([key]) => PLACE.includes(key)));
+}

@@ -8,7 +8,8 @@
  * to itself and steps the grain down, a weekday's or an hour's kept in a chip on rows; a step back up
  * puts back the By and the presentation the next level was drilled from, the next level's own part
  * where it does not say its By, and over time the part the levels left open; a drill and a step let go
- * of the sort, the drawer's row, its item and its call, and the chart's window. A level is named by a lookup in the view's time and the levels down to it, a
+ * of the sort, the drawer's row, its item and its call, the chart's window going by a rule of its own
+ * (`window-rules.spec.ts`). A level is named by a lookup in the view's time and the levels down to it, a
  * chip's value in the view's time alone. In the path a level says only what no level before it said;
  * a chip's values are cut past three, before "n more". No browser, no backend.
  */
@@ -52,8 +53,8 @@ const drill = (written: string, value: string | null, next: string | null) => {
 };
 
 test.describe('A drill', () => {
-  test('into a part’s row pushes its level, drilled from the By, and moves the By to what the row opens, letting go of the sort, the drawer’s row, its item and its call, and the window', () => {
-    const projects = 't=qw&by=project&m=cost.sum&col=none&o=asc,cost.sum&d=items&sel=p1&ig=conversation&it=conversation,c1&call=7&z=1,2';
+  test('into a part’s row pushes its level, drilled from the By, and moves the By to what the row opens, letting go of the sort, the drawer’s row, its item and its call', () => {
+    const projects = 't=qw&by=project&m=cost.sum&col=none&o=asc,cost.sum&d=items&sel=p1&ig=conversation&it=conversation,c1&call=7';
     expect(drill(projects, 'p1', 'psession')).toBe('t=qw&by=psession&m=cost.sum&dr=project:p1@project&col=none&d=items');
     expect(drill(projects, 'p2', 'errand')).toBe('t=qw&by=errand&m=cost.sum&dr=project:p2@project&col=none&d=items');
     expect(drill('t=qw&by=psession&m=cost.sum&dr=project:p1@project&col=none', 's1', 'pturn')).toBe(
@@ -108,7 +109,7 @@ test.describe('A click on a point over time', () => {
   const rest = 'm=cost.sum&dr=project:p1@project&c=source:work&col=none';
 
   test('sets the time to a quota week or a day and steps the grain down, the By, the drill and the chips kept', () => {
-    expect(click(`t=l8&by=source&p=time,qweek&${rest}&sel=~&ig=pturn&it=pturn,1&call=7&z=1,2`, '2026-11-12T10:00:00Z')).toBe(`t=wk,2026-11-12T10%3A00%3A00Z&by=source&p=time,day&${rest}`);
+    expect(click(`t=l8&by=source&p=time,qweek&${rest}&sel=~&ig=pturn&it=pturn,1&call=7`, '2026-11-12T10:00:00Z')).toBe(`t=wk,2026-11-12T10%3A00%3A00Z&by=source&p=time,day&${rest}`);
     expect(click(`t=l8&by=source&p=time,day&${rest}`, '2026-11-12')).toBe(`t=c,2026-11-12,2026-11-12&by=source&p=time,hod&${rest}`);
   });
 
@@ -123,7 +124,7 @@ test.describe('A click on a point over time', () => {
 });
 
 test.describe('A step back up the drill path', () => {
-  const deep = 't=qw&by=pturn&m=cost.sum&dr=project:p1@project&dr=psession:s1@psession&col=none&o=asc,cost.sum&sel=~&ig=conversation&it=conversation,c1&call=7&z=1,2';
+  const deep = 't=qw&by=pturn&m=cost.sum&dr=project:p1@project&dr=psession:s1@psession&col=none&o=asc,cost.sum&sel=~&ig=conversation&it=conversation,c1&call=7';
   const up = (written: string, index: number) => writeState(upTo(view(written), index, DIMENSIONS));
 
   test('to a level drops those under it and puts back the By the next was drilled from; to All clears the drill', () => {

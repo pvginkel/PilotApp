@@ -26,6 +26,7 @@ import { changed, measureNames, moved, removed } from '@/lib/dashboard/measures'
 import { stateOf, type Answer } from '@/lib/dashboard/queries';
 import { sortedBy, type Sort } from '@/lib/dashboard/sorts';
 import { measureKey, readState, type Chip, type ViewState } from '@/lib/dashboard/state';
+import { swallow } from '@/lib/swallow';
 import { cssPx } from '@/lib/zoom';
 
 type Measure = ViewState['measures'][number];
@@ -227,12 +228,7 @@ class HeadDrag {
     this.end();
     if (!this.lifted) return;
     // The release's click is the drag's, not the heading's sort.
-    const eat = (click: MouseEvent) => {
-      click.stopPropagation();
-      click.preventDefault();
-    };
-    window.addEventListener('click', eat, true);
-    setTimeout(() => window.removeEventListener('click', eat, true), 0);
+    swallow('click');
     const { state: was, answer: drawn, place: to } = this.hook.latest.current;
     if (this.off || this.at === null || was === null || drawn === undefined || !inStep(was, drawn)) return;
     const next = moved(was, this.j, this.at);

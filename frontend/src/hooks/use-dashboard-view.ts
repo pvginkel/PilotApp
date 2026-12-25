@@ -10,7 +10,8 @@
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { addressQuery, answerQuery, stateOf, type Answer, type Shape } from '@/lib/dashboard/queries';
-import { isSeries, readState, withoutLook, type ViewState } from '@/lib/dashboard/state';
+import { isSeries, placeKey, readState, withoutLook, type ViewState } from '@/lib/dashboard/state';
+import { sameZoom, type Zoom } from '@/lib/dashboard/window';
 import { useUiStateInstrumentation } from '@/lib/test/ui-state';
 
 /** What failed: what it said, when, and a read's Retry; a write has none. */
@@ -51,6 +52,10 @@ interface DashboardView {
   table: boolean;
   /** Whether Relative reads the figures drawn (`rel=1`), a look-only part. */
   relative: boolean;
+  /** The answer drawn is of the place the state is in: its time, its By, its presentation and its scope. */
+  inPlace: boolean;
+  /** The window the answer is drawn in, the state's; while the next place's is on its way, the one it was drawn in last. */
+  zoom: Zoom;
   /** An answer for another state is on its way. */
   changing: boolean;
   failure: Failure | null;
@@ -84,12 +89,17 @@ export function useDashboardView(written: string | null): DashboardView {
   // A table's rows stay a table until the series that follows them has come.
   const [table, setTable] = useState(false);
   if (state !== null && shape === 'rows' && table !== (state.presentation === 'table')) setTable(!table);
+  const inPlace = state !== null && drawn !== undefined && placeKey(readState(stateOf(drawn.address))) === placeKey(state);
+  const [zoom, setZoom] = useState<Zoom>(null);
+  if (inPlace && !sameZoom(zoom, state.zoom)) setZoom(state.zoom);
 
   return {
     state,
     answer: drawn,
     table,
     relative: state?.relative ?? false,
+    inPlace,
+    zoom,
     changing: answer.isPlaceholderData || (written !== null && address.isPending),
     failure: failureOf(address) ?? failureOf(answer),
   };

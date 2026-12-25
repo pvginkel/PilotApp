@@ -1,7 +1,7 @@
 /**
  * What follows the pointer over a chart, drawn by hand (F164.1) into nodes React renders empty: the
- * pointer's panel, held in the window, and the chart's crosshair, with the dot under the pointer
- * larger and brighter over its own.
+ * pointer's panel, held in the window, the chart's crosshair, with the dot under the pointer larger
+ * and brighter over its own, and the brush of a drag that zooms.
  */
 
 import { tipSpot, type CrossLine, type Spot, type TipLine } from '@/lib/dashboard/pointer';
@@ -70,5 +70,14 @@ export function paintCross(cross: SVGGElement, lines: readonly CrossLine[], dot:
           node('circle', { cx: dot.x, cy: dot.y, r: grown, class: 'hotdot', style: `fill:${dot.fill}` }),
           node('circle', { cx: dot.x, cy: dot.y, r: grown + 2.6, class: 'hovring' }),
         ]),
+  );
+}
+
+/** The brush in `layer`, from `from` to `to` across the plot between `top` and `bottom`, in place of the one it held; none takes it away. */
+export function paintBrush(layer: SVGGElement, brush: { from: number; to: number; top: number; bottom: number } | null): void {
+  layer.replaceChildren(
+    ...(brush === null
+      ? []
+      : [node('rect', { x: brush.from, y: brush.top, width: brush.to - brush.from, height: brush.bottom - brush.top, class: 'brush', 'data-testid': 'dashboard.brush' })]),
   );
 }

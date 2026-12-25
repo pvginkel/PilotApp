@@ -12,9 +12,10 @@
  * presentation is one segmented control, Rows, In order where the By has an order, Over time and
  * Table (`presentations`), and over time its grain stands beside it, smaller, the By then dimmed, as
  * it plays no part in what is drawn; a view in lanes, drawn as rows until its slice draws it, has
- * none pressed. Relative is greyed while the table is drawn, which shows the figures as they are. A
- * By, a presentation, a grain or a color picked is a new entry, Relative, a look, the entry in place
- * (F160.4).
+ * none pressed. After them stand the tools of the chart's window, where the one drawn has one
+ * (`window-tools.tsx`). Relative is greyed while the table is drawn, which shows the figures as they
+ * are. A By, a presentation, a grain or a color picked is a new entry, Relative, a look, the entry in
+ * place (F160.4).
  */
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -42,11 +43,13 @@ interface CardHeadProps {
   state: ViewState;
   /** The rows drawn, which Copy and CSV take; none before the first, and while a series is drawn. */
   rows: Rows | undefined;
+  /** The tools of the window of the chart drawn; none where it has none. */
+  tools: ReactNode;
   /** The view moved to `state`: a new entry, or the entry in place where `replace`. */
   onState: (state: ViewState, replace?: boolean) => void;
 }
 
-export function CardHead({ state, rows, onState }: CardHeadProps) {
+export function CardHead({ state, rows, tools, onState }: CardHeadProps) {
   const dimensions = useQuery(catalogueQuery('dimensions')).data;
   const table = state.presentation === 'table';
   const overTime = state.presentation === 'time';
@@ -90,6 +93,7 @@ export function CardHead({ state, rows, onState }: CardHeadProps) {
           />
         )}
       </div>
+      {tools}
       <div className="dash-cardbar-part end">
         <AddMeasure state={state} onState={onState} />
         <Picker

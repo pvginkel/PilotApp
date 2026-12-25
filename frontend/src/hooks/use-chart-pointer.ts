@@ -6,7 +6,7 @@
  *
  * The page moving under a pointer that stands still, by a scroll or as the chart is drawn anew by the
  * walk's event, is read as a move, so that the panel never says what the pointer has left. With a
- * button held the pointer drags, and reads nothing.
+ * button held the pointer drags, and reads nothing: the panel is the drag's (`use-chart-window.ts`).
  */
 
 import { useEffect, useLayoutEffect, useState, type MouseEvent, type RefObject } from 'react';
@@ -18,7 +18,7 @@ import { cssPx } from '@/lib/zoom';
 type ReadPointer = (at: Spot | null) => readonly TipLine[];
 
 /** The spot of a chart at `client`, in the window's pixels, `surface` its SVG or a part of it. */
-function spotOn(surface: SVGElement, client: Spot): Spot {
+export function spotOn(surface: SVGElement, client: Spot): Spot {
   const { left, top } = (surface.ownerSVGElement ?? surface).getBoundingClientRect();
   return { x: cssPx(client.x - left), y: cssPx(client.y - top) };
 }
@@ -45,12 +45,17 @@ class ChartPointer {
   };
 
   readonly onMouseMove = (event: MouseEvent<SVGElement>) => {
-    this.over = event.buttons === 0 ? { surface: event.currentTarget, client: { x: event.clientX, y: event.clientY } } : null;
+    if (event.buttons !== 0) {
+      this.leave();
+      return;
+    }
+    this.over = { surface: event.currentTarget, client: { x: event.clientX, y: event.clientY } };
     this.show();
   };
 
   /** The panel and what follows the pointer are taken away until it moves again: it has left, or a click leads elsewhere. */
   readonly leave = () => {
+    if (this.over === null) return;
     this.over = null;
     this.show();
   };
@@ -66,6 +71,8 @@ interface Followed {
   /** The handlers of the chart's surface, an SVG element. */
   surface: Pick<ChartPointer, 'onMouseMove'> & { onMouseLeave: () => void };
   leave: () => void;
+  /** The chart was drawn anew by hand under it. */
+  stays: () => void;
 }
 
 /** The spot of `event` on its chart. */
@@ -79,5 +86,5 @@ export function useChartPointer(tip: RefObject<HTMLDivElement | null>, read: Rea
     document.addEventListener('scroll', pointer.stays, { capture: true, passive: true });
     return () => document.removeEventListener('scroll', pointer.stays, { capture: true });
   }, [pointer]);
-  return { surface: { onMouseMove: pointer.onMouseMove, onMouseLeave: pointer.leave }, leave: pointer.leave };
+  return { surface: { onMouseMove: pointer.onMouseMove, onMouseLeave: pointer.leave }, leave: pointer.leave, stays: pointer.stays };
 }

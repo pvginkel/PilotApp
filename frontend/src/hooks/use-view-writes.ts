@@ -34,6 +34,7 @@ import {
   type SavedView,
 } from '@/lib/dashboard/queries';
 import { readState, StateFormError, writeState } from '@/lib/dashboard/state';
+import { windowed } from '@/lib/dashboard/window';
 import type { components } from '@/lib/api/generated/types';
 
 /** By's list or Color's, where a dimension is a favorite. */
@@ -237,7 +238,7 @@ export function useQuickFilterWrites() {
 function withoutRatioIn(written: string, key: string): string {
   try {
     const state = readState(written);
-    return namesRatio(state, key) ? writeState(withoutRatio(state, key)) : written;
+    return namesRatio(state, key) ? writeState(windowed(state, withoutRatio(state, key))) : written;
   } catch (error) {
     if (error instanceof StateFormError) return written;
     throw error;

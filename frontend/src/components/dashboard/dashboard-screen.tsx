@@ -13,38 +13,46 @@
  * into its value (`use-drills.ts`), as a table (`rows-table.tsx`), which scrolls inside the card,
  * the main area then standing still at the room it has, or in order or over time as a series
  * (`series-chart.tsx`), whose points and items drill too; in each the measures are the columns, a
- * series' panels, each changed in its heading (`measure-heads.tsx`). Each move of the view keeps the
- * sorts the tab remembers by By (`sorts.ts`), the state the tab opened with read for the first of
- * them. The tabs follow the address (`use-view-tabs.ts`), read off the hash as the browser holds it;
- * `#dash` names none and shows the tab at hand as it was left, the panel at the first opening. The
- * toolbar's left holds the view's time after the one view's tab (`time-picker.tsx`), its right Reset
- * and Save view, and no Refresh (F160.7): the screen reads again by itself.
+ * series' panels, each changed in its heading (`measure-heads.tsx`). A series on a line is drawn in
+ * the view's window, its tools in the card's head (`window-tools.tsx`, `use-chart-window.ts`). Each
+ * move of the view keeps the sorts the tab remembers by By (`sorts.ts`), the state the tab opened with
+ * read for the first of them, and lets the window go with the place it lay in (`window.ts`); one that
+ * changes the view's look alone asks nothing. The tabs follow the address (`use-view-tabs.ts`), read
+ * off the hash as the browser holds it; `#dash` names none and shows the tab at hand as it was left,
+ * the panel at the first opening. The toolbar's left holds the view's time after the one view's tab
+ * (`time-picker.tsx`), its right Reset and Save view, and no Refresh (F160.7): the screen reads again
+ * by itself.
  *
  * Each tab's answers are kept for as long as the tab (F160.6), By's counts among them: a tab out of
  * sight holds its view's queries without reading them, so that the walk's event leaves them stale
  * and they are read again as the tab is brought into view. By's counts under way are the screen's,
  * each followed over the stream until it ends or no tab stands in its scope (`by-counts.ts`). A
  * tab's scroll is kept with it in the browser (F160.10): the main area's, or the table's where it
- * shows one.
+ * shows one. The windows its zooms left, which Undo goes back over, are the page's alone, kept for as
+ * long as the tab is open.
  */
 
-import { useCallback, useState, useSyncExternalStore, type RefCallback } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore, type RefCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSseContext } from '@/contexts/sse-context';
 import { ByCounts, useByCountTasks, useCountFollowed } from '@/hooks/use-by-counts';
+import { useChartWindow } from '@/hooks/use-chart-window';
 import { ReadFailures, shapeOf, useDashboardView, type Failure } from '@/hooks/use-dashboard-view';
 import { useDrills } from '@/hooks/use-drills';
 import { useMeasureHeads } from '@/hooks/use-measure-heads';
 import { ScreenInView } from '@/hooks/use-screens';
 import { keepScroll, scrollOf, useViewTabMoves, useViewTabs, useViewTabsAt, type ViewTab } from '@/hooks/use-view-tabs';
 import { useValueLabels } from '@/hooks/use-value-labels';
+import { useViewWords } from '@/hooks/use-view-words';
 import { WriteFailures } from '@/hooks/use-view-writes';
 import { useWalkReads } from '@/hooks/use-walk-reads';
 import { byCountsQuery, scopeOf, type ByCountTasks, type Count } from '@/lib/dashboard/by-counts';
-import { addressQuery, answerQuery, catalogueQuery, quickFilterCountsQuery, stateOf } from '@/lib/dashboard/queries';
+import { addressQuery, answerQuery, knowNormal, quickFilterCountsQuery, stateOf } from '@/lib/dashboard/queries';
 import { valuesNamed } from '@/lib/dashboard/scope';
+import { seriesLine } from '@/lib/dashboard/series-window';
 import { settle } from '@/lib/dashboard/sorts';
-import { readState, withoutLook, writeState, type ViewState } from '@/lib/dashboard/state';
+import { placeKey, readState, withoutLook, writeState, type ViewState } from '@/lib/dashboard/state';
+import { stepped, stepsAt, undone, windowed, type Steps } from '@/lib/dashboard/window';
 import { cn } from '@/lib/utils';
 import { Banner, type Wrote } from './banner';
 import { CardHead } from './card-head';
@@ -57,6 +65,7 @@ import { SeriesChart } from './series-chart';
 import { TimePicker } from './time-picker';
 import { NewViewButton, OneTab, ViewTabLine } from './view-tabs';
 import { ViewsPanel } from './views-panel';
+import { WindowTools } from './window-tools';
 import './dashboard.css';
 
 export function DashboardScreen({ shown }: { shown: boolean }) {
@@ -66,6 +75,10 @@ export function DashboardScreen({ shown }: { shown: boolean }) {
   useViewTabsAt(shown);
   const { tabs, at } = useViewTabs();
   const moves = useViewTabMoves();
+  // Each open tab's windows before its zooms: a tab closed and opened again by Back has none.
+  const [zooms, setZooms] = useState<Readonly<Record<string, Steps>>>({});
+  const ofOpen = Object.entries(zooms).filter(([id]) => tabs.some((tab) => tab.id === id));
+  if (ofOpen.length < Object.keys(zooms).length) setZooms(Object.fromEntries(ofOpen));
   // A write's failure, until its banner is closed.
   const [failed, setFailed] = useState<Failure | null>(null);
   const wrote = { failure: failed, close: () => setFailed(null) };
@@ -95,7 +108,17 @@ export function DashboardScreen({ shown }: { shown: boolean }) {
                   {at.now === null ? (
                     <ViewsPanel key={at.id} tab={at} moves={moves} wrote={wrote} />
                   ) : (
-                    <View key={at.id} tab={at} now={at.now} one={tabs.length === 1} moves={moves} wrote={wrote} reads={[...reads.values()]} />
+                    <View
+                      key={at.id}
+                      tab={at}
+                      now={at.now}
+                      one={tabs.length === 1}
+                      moves={moves}
+                      wrote={wrote}
+                      reads={[...reads.values()]}
+                      steps={zooms[at.id]}
+                      onSteps={(steps) => setZooms((was) => ({ ...was, [at.id]: steps }))}
+                    />
                   )}
                   {tabs.map((tab) => tab !== at && tab.now !== null && <KeptView key={tab.id} now={tab.now} />)}
                 </>
@@ -120,15 +143,18 @@ interface ViewProps {
   wrote: Wrote;
   /** The reads of its scope that stand failed. */
   reads: readonly Failure[];
+  /** The windows it had before its zooms, none before the first, and their keeping. */
+  steps: Steps | undefined;
+  onSteps: (steps: Steps) => void;
 }
 
-function View({ tab, now, one, moves, wrote, reads }: ViewProps) {
+function View({ tab, now, one, moves, wrote, reads, steps, onSteps }: ViewProps) {
   const queryClient = useQueryClient();
   const view = useDashboardView(now);
   const { answer, state } = view;
   const series = answer !== undefined && 'points' in answer ? answer : undefined;
   const rows = answer !== undefined && 'rows' in answer ? answer : undefined;
-  const dimensions = useQuery(catalogueQuery('dimensions')).data;
+  const { dimensions, time: weeks } = useViewWords();
   const scope = state === null ? null : withoutLook(state);
   // By's counts in the view's scope, kept while the tab stands there, its panel open or not; the
   // card reads none of them, so their updates re-render By's list alone.
@@ -144,15 +170,30 @@ function View({ tab, now, one, moves, wrote, reads }: ViewProps) {
   const opened = openedRead.data === undefined ? null : readState(stateOf(openedRead.data.address));
   const place = (next: ViewState, replace = false) => {
     const settled = settle({ sorts: tab.sorts, opened }, state!, next, dimensions);
-    moves.set(tab.id, writeState(settled.state), replace, settled.sorts);
+    const moved = windowed(state!, settled.state);
+    if (placeKey(moved) !== placeKey(state!)) onSteps({ place: placeKey(moved), zoom: null, before: [] });
+    const written = writeState(moved);
+    // A normal form with another look is the server's own: the page asks nothing of it.
+    if (withoutLook(moved) === scope) knowNormal(queryClient, written);
+    moves.set(tab.id, written, replace, settled.sorts);
   };
   const heads = useMeasureHeads(state, answer, place);
   const drills = useDrills(state, answer, place);
+  const line = useMemo(() => (series === undefined ? null : seriesLine(series, { dimensions, time: weeks })), [series, dimensions, weeks]);
+  const rezoom = (next: Steps) => {
+    onSteps(next);
+    place({ ...state!, zoom: next.zoom }, true);
+  };
+  const chartWindow = useChartWindow(
+    { line, zoom: view.zoom, write: view.inPlace ? (zoom, zoomed) => rezoom(stepped(steps, state!, zoom, zoomed)) : null },
+    state === null ? '' : placeKey(state),
+  );
+  const before = state === null ? [] : stepsAt(steps, state);
   return (
     <>
       <div className="dash-bar" role="toolbar" aria-label="Dashboard" data-testid="dashboard.toolbar">
         {one && <OneTab tab={tab} moves={moves} />}
-        {state !== null && <TimePicker state={state} window={window} onTime={(time) => moves.set(tab.id, writeState({ ...state, time, selected: null }))} />}
+        {state !== null && <TimePicker state={state} window={window} onTime={(time) => place({ ...state, time, selected: null })} />}
         <span className="grow" />
         <ResetButton tab={tab} now={now} moves={moves} />
         <SaveViewButton tab={tab} now={now} />
@@ -162,14 +203,23 @@ function View({ tab, now, one, moves, wrote, reads }: ViewProps) {
       <div ref={table ? undefined : kept} className={cn('dash-main', table && 'fit')} data-testid="dashboard.main">
         {state !== null && <Scope state={state} scope={scope!} label={label} onState={place} />}
         <section className={view.changing ? 'dash-card changing' : 'dash-card'} aria-label="View" aria-busy={view.changing} data-testid="dashboard.card">
-          {state !== null && <CardHead state={state} rows={rows} onState={place} />}
+          {state !== null && (
+            <CardHead
+              state={state}
+              rows={rows}
+              tools={line !== null && <WindowTools window={chartWindow} whole={line.wholeWords} steps={before.length} onUndo={() => rezoom(undone(before, state))} />}
+              onState={place}
+            />
+          )}
           <div className="dash-chart">
             {heads === null ? (
               <p className="empty">Loading the view…</p>
             ) : (
               <>
                 <Refused heads={heads} />
-                {series !== undefined && <SeriesChart series={series} heads={heads} draw={heads.state.draw} relative={view.relative} drill={drills.series} />}
+                {series !== undefined && (
+                  <SeriesChart series={series} heads={heads} draw={heads.state.draw} relative={view.relative} zoom={view.zoom} chartWindow={chartWindow} drill={drills.series} />
+                )}
                 {rows !== undefined && (table ? <RowsTable rows={rows} heads={heads} scrollRef={kept} /> : <RowsChart rows={rows} heads={heads} relative={view.relative} onDrill={drills.rows} />)}
               </>
             )}

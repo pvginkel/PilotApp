@@ -26,7 +26,7 @@
  * its By. One drilled from a series over time says its grain alone, and the item may be of another part
  * than the By, which plays no part in that series: the By is then what the levels left open by the
  * catalogue, the mockup's `underStack`. A drill and a step back up leave the sort at its default and
- * let go the drawer's row, its item, the call selected in it and the chart's window.
+ * let go the drawer's row, its item and the call selected in it.
  */
 
 import { measureWords, type Words } from './describe';
@@ -47,8 +47,8 @@ export function asked(state: ViewState, dimensions: Dimensions): string {
   return state.by;
 }
 
-/** What a drill and a step back up let go of. */
-const LET_GO = { sort: null, selected: null, item: null, itemGrain: null, call: null, zoom: null } as const;
+/** What a drill and a step back up let go of; the chart's window goes with the place they leave (`window.ts`). */
+const LET_GO = { sort: null, selected: null, item: null, itemGrain: null, call: null } as const;
 
 /** The view on rows where it is a series, else as it is presented. */
 const onRows = (state: ViewState): Pick<ViewState, 'presentation' | 'axis'> => (isSeries(state) ? { presentation: 'rows', axis: null } : { presentation: state.presentation, axis: state.axis });

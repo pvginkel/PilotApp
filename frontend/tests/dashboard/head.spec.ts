@@ -450,7 +450,7 @@ test.describe('Relative', () => {
     await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=psession&m=cost.sum&${chip}&col=none`)}`);
     await expect(dashboard.values(dashboard.rows.first())).toHaveText(['$1.18 · 52%']);
     const entries = await historyLength(page);
-    const reads = dashboard.rowsReads();
+    const [rows, forms] = [dashboard.rowsReads(), dashboard.addressReads()];
 
     await dashboard.relative.click();
 
@@ -460,7 +460,7 @@ test.describe('Relative', () => {
     await dashboard.relative.click();
     await expect(dashboard.values(dashboard.rows.first())).toHaveText(['$1.18 · 52%']);
     expect(await historyLength(page)).toBe(entries);
-    expect(reads()).toEqual([]);
+    expect([rows(), forms()]).toEqual([[], []]);
   });
 });
 
