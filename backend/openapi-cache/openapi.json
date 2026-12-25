@@ -4199,6 +4199,24 @@
             "title": "Hold",
             "type": "boolean"
           },
+          "items": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The items behind a row a list answers at most, the earliest",
+            "examples": [
+              2,
+              null
+            ],
+            "title": "Items"
+          },
           "points": {
             "anyOf": [
               {

@@ -50,6 +50,12 @@ class DashboardBoundsSchema(BaseModel):
         description="The dots a panel of a series draws at most, the latest",
         examples=[5, None],
     )
+    items: int | None = Field(
+        default=None,
+        ge=1,
+        description="The items behind a row a list answers at most, the earliest",
+        examples=[2, None],
+    )
     calls: int | None = Field(
         default=None,
         ge=1,

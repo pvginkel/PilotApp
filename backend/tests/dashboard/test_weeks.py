@@ -215,7 +215,7 @@ class TestPastTheLimits:
 
     @pytest.fixture(autouse=True)
     def _low(self, client: FlaskClient) -> Any:
-        low = {"points": 3, "dots": 5, "calls": 4, "batch": 3}
+        low = {"points": 3, "dots": 5, "items": 2, "calls": 4, "batch": 3}
         assert client.put("/api/testing/dashboard-bounds", json=low).status_code == 200
         yield
         assert client.put("/api/testing/dashboard-bounds", json={}).status_code == 200
@@ -228,6 +228,17 @@ class TestPastTheLimits:
         assert (len(found["points"]), found["total_points"]) == (3, 20)
         dots = found["measures"][0]
         assert (len(dots["dots"]), dots["total_dots"]) == (5, 204)
+
+    def test_a_list_answers_its_earliest_items(self, reads: Reads) -> None:
+        found = reads.read(
+            "/api/dashboard/items", f"t=all&by=project&ig=errand&{reads.chip}"
+        )
+
+        assert [item["label"] for item in found["items"]] == [
+            "Cook supper 1",
+            "(No Errand)",
+        ]
+        assert found["total"] == 41
 
     @pytest.mark.usefixtures("readings_service")
     def test_a_conversation_stops_and_comes_in_batches(

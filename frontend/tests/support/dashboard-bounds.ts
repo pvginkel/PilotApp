@@ -22,8 +22,9 @@ export class DashboardBounds {
   /**
    * The engine's bounds, each left out the one the backend booted with: its timeout; `hold`, By's counts
    * waiting after their first statement until the next `set`; `strip`, a series' events strip `held` until
-   * then or `refused`, its series answered; and the answers' limits, a series' `points` and `dots`, and the
-   * `calls` the reader holds of a conversation with those of one `batch` of its texts.
+   * then or `refused`, its series answered; and the answers' limits, a series' `points` and `dots`, a
+   * list's `items`, and the `calls` the reader holds of a conversation with those of one `batch` of its
+   * texts.
    */
   async set(bounds: Bounds): Promise<void> {
     const response = await this.page.request.put(`${this.backendUrl}/api/testing/dashboard-bounds`, { data: bounds });

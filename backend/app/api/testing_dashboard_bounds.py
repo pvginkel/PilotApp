@@ -4,8 +4,8 @@ the tests only its environment sets it, at boot (TEST-6). It also holds By's
 counts after their first statement, so that a spec sees the task between
 its progress and its end; holds a series' events strip or refuses it alone,
 its series answered (F164.6); and sets the answers' limits, a series' points
-and dots and the reader's calls and batch, so that a spec reads what the page
-says past each on a few rows (F154.1, F165.7)."""
+and dots, a list's items and the reader's calls and batch, so that a spec
+reads what the page says past each on a few rows (F154.1, F165.1, F165.7)."""
 
 from dataclasses import asdict
 from typing import Any
@@ -76,6 +76,7 @@ def put_dashboard_bounds(
     bounds.hold(*held)
     limits.points = data.points or Limits.points
     limits.dots = data.dots or Limits.dots
+    limits.items = data.items or Limits.items
     limits.calls = data.calls or Limits.calls
     limits.batch = data.batch or Limits.batch
     return DashboardBoundsSchema(

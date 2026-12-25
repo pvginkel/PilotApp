@@ -13,7 +13,7 @@ items, a conversation's calls").
   item that is one row of a fact, the dimensions shown with it, its
   conversation where the items listed lie in several, each conversation
   named once. They are in the order they began, the earliest first, at most
-  `ITEMS`, with the count of all.
+  `Limits.items`, with the count of all.
 - An item that is one row of a fact is its own: a call, its Call's or its
   stand-in Turn's, by the Call's id, none on a stand-in, and named as its
   row of the By is, "Call 12"; an event by its key (`facts.event_key`), with
@@ -64,9 +64,6 @@ from app.dashboard.state import Item, Selected, State, Value, write_value
 from app.dashboard.statements_charts import Read
 from app.exceptions import RecordNotFoundException
 from app.models import Transcript
-
-ITEMS = 2_000
-"""The items an answer carries at most."""
 
 CALL = "call"
 """The grain of a conversation's calls, and of an opened item's."""
@@ -220,7 +217,7 @@ class ItemsService:
                 if len(shaper.rows) < len(read):
                     found = replace(found, rows=tuple(shaper.rows))
             found = replace(found, marks=(), thresholds=(), outliers=None)
-            listed = _Lister(db, catalogue, state)
+            listed = _Lister(db, catalogue, state, self.limits)
             shows, items, total = listed.items(listed.narrowed(found, state), grain)
         return Items(
             address=view.address,
@@ -261,8 +258,8 @@ class ItemsService:
         with self.bounds.read(self.db, view.deadline) as db:
             if db.get(Transcript, conversation) is None:
                 raise RecordNotFoundException("Conversation", str(conversation))
-            shows, calls, total = _Lister(db, catalogue, state).calls(
-                found, grain, conversation, self.limits.calls
+            shows, calls, total = _Lister(db, catalogue, state, self.limits).calls(
+                found, grain, conversation
             )
         return Calls(
             address=view.address,
@@ -362,10 +359,13 @@ class _Own:
 
 
 class _Lister:
-    def __init__(self, db: Session, catalogue: Catalogue, state: State) -> None:
+    def __init__(
+        self, db: Session, catalogue: Catalogue, state: State, limits: Limits
+    ) -> None:
         self.db = db
         self.catalogue = catalogue
         self.state = state
+        self.limits = limits
 
     def ran(self, read: Read) -> Sequence[Any]:
         return self.db.execute(read.select).all()
@@ -416,7 +416,9 @@ class _Lister:
         part = self.catalogue.dimension(grain.key)
         mine = _of(fact, figures)
         rows = self.ran(
-            statement.grouped(found, self.catalogue, fact.key, part, mine, ITEMS)
+            statement.grouped(
+                found, self.catalogue, fact.key, part, mine, self.limits.items
+            )
         )
         keys = [row.item for row in rows]
         others = self.others(found, part, figures, fact, keys)
@@ -479,7 +481,9 @@ class _Lister:
         mine = _of(fact, _figures(self.catalogue, grain))
         shown = _shown(self.catalogue, grain)
         rows = self.ran(
-            statement.own(found, self.catalogue, fact.key, mine, shown, ITEMS)
+            statement.own(
+                found, self.catalogue, fact.key, mine, shown, self.limits.items
+            )
         )
         told = self.told(found, fact, grain, rows)
         return (
@@ -581,10 +585,10 @@ class _Lister:
     # ------------------------------------------------------------ the calls
 
     def calls(
-        self, found: Plan, grain: Grain, conversation: uuid.UUID, most: int
+        self, found: Plan, grain: Grain, conversation: uuid.UUID
     ) -> tuple[tuple[Dimension, ...], tuple[ReadCall, ...], int]:
-        """The dimensions shown with each call of the thread, the first
-        `most` calls and the count of all."""
+        """The dimensions shown with each call of the thread, the calls and
+        the count of all."""
         fact = listing_fact(self.catalogue, grain)
         rows = self.ran(
             statement.thread(
@@ -594,7 +598,7 @@ class _Lister:
                 _of(fact, _figures(self.catalogue, grain)),
                 _shown(self.catalogue, grain),
                 conversation,
-                most,
+                self.limits.calls,
             )
         )
         told = self.told(found, fact, grain, rows)
@@ -693,10 +697,15 @@ def described(view: View, now: datetime) -> dict[str, Any] | None:
     mine = _of(fact, _figures(catalogue, grain))
     if is_own(fact, grain):
         shown = _shown(catalogue, grain)
-        read = statement.own(listed, catalogue, fact.key, mine, shown, ITEMS)
+        read = statement.own(listed, catalogue, fact.key, mine, shown, Limits.items)
     else:
         read = statement.grouped(
-            listed, catalogue, fact.key, catalogue.dimension(grain.key), mine, ITEMS
+            listed,
+            catalogue,
+            fact.key,
+            catalogue.dimension(grain.key),
+            mine,
+            Limits.items,
         )
     entry: dict[str, Any] = {
         "grain": grain.key,

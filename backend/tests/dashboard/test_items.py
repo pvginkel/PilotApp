@@ -22,7 +22,6 @@ from sqlalchemy import Select, select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.dashboard import items as items_module
 from app.dashboard import statements
 from app.dashboard.catalogue import Catalogue, Dimension
 from app.dashboard.items import Calls, Detail, Items, ItemsService, items_grain
@@ -502,9 +501,13 @@ class TestItems:
         ]
 
     def test_at_most_items_the_earliest(
-        self, service: ItemsService, worked: Record, monkeypatch: pytest.MonkeyPatch
+        self,
+        container: ServiceContainer,
+        service: ItemsService,
+        worked: Record,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        monkeypatch.setattr(items_module, "ITEMS", 1)
+        monkeypatch.setattr(container.dashboard_limits(), "items", 1)
 
         found = _items(service, "t=all&ig=conversation")
 

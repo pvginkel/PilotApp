@@ -3,10 +3,11 @@ set on the running app, for the specs that meet the engine's refusal of a
 read; its hold of By's counts after their first fact, for those that see
 the task between its progress and its end; a series' events strip held, or
 refused alone (F164.6); and the answers' limits, for those that read what the
-page says past one (F154.1, F165.7)."""
+page says past one (F154.1, F165.1, F165.7)."""
 
 import threading
 from collections.abc import Iterator
+from dataclasses import asdict
 from typing import Any
 
 import pytest
@@ -24,7 +25,13 @@ STRIP = "/api/dashboard/series/events"
 STATE = "t=all&by=project&m=cost.sum"
 BY_DAY = "t=all&p=time,day&m=cost.sum"
 
-LIMITS = {"points": 2_000, "dots": 4_000, "calls": 2_000, "batch": 200}
+LIMITS = {
+    "points": 2_000,
+    "dots": 4_000,
+    "items": 2_000,
+    "calls": 2_000,
+    "batch": 200,
+}
 """The answers' limits the app boots with."""
 
 # Shorter than any read takes: each is refused at its start.
@@ -137,32 +144,18 @@ class TestPutDashboardBounds:
         self, client: FlaskClient, container: ServiceContainer
     ) -> None:
         limits = container.dashboard_limits()
+        low = {"points": 3, "dots": 5, "items": 6, "calls": 4}
 
-        response = client.put(BOUNDS, json={"points": 3, "dots": 5, "calls": 4})
+        response = client.put(BOUNDS, json=low)
 
         assert response.status_code == 200
         body = response.get_json()
-        assert {name: body[name] for name in LIMITS} == {
-            "points": 3,
-            "dots": 5,
-            "calls": 4,
-            "batch": 200,
-        }
-        assert (limits.points, limits.dots, limits.calls, limits.batch) == (
-            3,
-            5,
-            4,
-            200,
-        )
+        assert {name: body[name] for name in LIMITS} == LIMITS | low
+        assert asdict(limits) == LIMITS | low
         client.put(BOUNDS, json={"batch": 2})
-        assert (limits.points, limits.dots, limits.calls, limits.batch) == (
-            2_000,
-            4_000,
-            2_000,
-            2,
-        )
+        assert asdict(limits) == LIMITS | {"batch": 2}
         client.put(BOUNDS, json={})
-        assert limits.batch == 200
+        assert asdict(limits) == LIMITS
 
     @pytest.mark.parametrize(
         "body",
