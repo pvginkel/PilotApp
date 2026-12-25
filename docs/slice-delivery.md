@@ -46,10 +46,12 @@ Two checks of this project's run over the range about to be pushed, and one that
   pattern, an excerpt of a real project, chat or decision document, is the slice review's to find
   ([`change-discipline.md`](change-discipline.md#public-code-private-specs)).
 - **Production as it stands**, `scripts/production-record.py`, before a push of PilotApp or
-  PilotDeploy. Production's pod and its images, the commit PilotDeploy's `prd` is at and the release
-  that moved it there are recorded in the file `production` in the command's folder, for Acceptance,
-  which compares them once the stage has rolled ([`slice-test-deployed.md`](slice-test-deployed.md),
-  step 1).
+  PilotDeploy. Production's pod of the Deployment `pilot` and its images, the commit PilotDeploy's
+  `prd` is at and the release that moved it there are recorded in the file `production` in the
+  command's folder, for Acceptance, which compares them once the stage has rolled
+  ([`slice-test-deployed.md`](slice-test-deployed.md), step 1). The two other pods there, the
+  collector's and the status-matrix glue's ([`deployment.md`](deployment.md#what-runs)), are not in
+  the record.
 
 **The devlock** (D024) is the lease `slices/.devlock.lock` in the spec repo, the mount every
 environment of the project shares, so that two slices never push, roll and check `pilot-dev` at once.
@@ -269,11 +271,12 @@ that has none, is the plugin's `docs/run-loop.md`'s to say. A test that Playwrig
 passed is not red there, and is in no list.
 
 **The list is all that is red, or there is none**, since the driver takes a part for the whole.
-There is none where a stage beside the two suites is red (the sidecar's tests, the collector's, an
-image), where a red suite reported no failed test, as one that ran out of its time does, where
-Playwright met an error that belongs to no test, and where `AaC/PilotApp` is known to be red too. The
-output says why, and the test-fixer goes by it and by the logs in the command's folder: the build's
-console, and each red suite's own output, which the console does not have.
+There is none where a stage beside the two suites is red (the sidecar's tests, the editors' proxy's,
+the collector's, an image, or `Build codeproxy`, after which no suite runs), where a red suite
+reported no failed test, as one that ran out of its time does, where Playwright met an error that
+belongs to no test, and where `AaC/PilotApp` is known to be red too. The output says why, and the
+test-fixer goes by it and by the logs in the command's folder: the build's console, and each red
+suite's own output, which the console does not have.
 
 ## The roll check
 
@@ -300,7 +303,8 @@ later one, and decides whether it has a roll check:
   stage, as Argo CD does, at the pushed commit and at the one `pilot-dev` last synced, and compares
   the pod the Deployment `pilot` gets. Nothing else there replaces it: no reloader restarts it for a
   changed Secret, and `pilot-collector` is a Deployment of its own. A push that leaves the pod alone
-  is a plain `git push`.
+  is a plain `git push`. So is one of the status-matrix glue alone, which dev does not run
+  ([`deployment.md`](deployment.md#what-runs)).
 - It waits for a roll under way first, eleven minutes at most, until a ready pod stands, and then
   settles whether the push rolls. After that time it has the check watch the only pod there is,
   ready or not. With no pod, or with one that does not end its termination beside a successor that

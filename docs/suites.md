@@ -34,8 +34,10 @@ is known red, so a red is the work's own until a run on an earlier commit shows 
 says `nothing ran` found nothing to run and counts nothing.
 
 **A targeted check runs on one process**: the backend with a plain `uv run pytest <tests>`,
-Playwright at `--workers 1`, its config's own count. It takes no lock and starts at once. A run
-expected to take more than about 5 minutes is no targeted check ([the lock](#the-test-suite-lock)).
+Playwright at `--workers 1`, its config's own count, once `cexec go codeproxy/scripts/build.sh`,
+from the root, has built the two programs its worker runs ([`ui.md`](ui.md#testing-it)). It takes no
+lock and starts at once. A run expected to take more than about 5 minutes is no targeted check
+([the lock](#the-test-suite-lock)).
 
 ## The tests a gate selects
 

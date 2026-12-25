@@ -59,7 +59,7 @@ environment's tree of Markdown and JSON files is a projection of the record, kep
 directions by the sync sidecar, and is disposable: deleting it must cost a re-materialisation and
 nothing else. No data lives in Git, and no state that matters lives only in a process's memory. The
 engine (parsing, ownership, splicing, the projection, the sidecar protocol) is a module of the
-server, not a separate app; only the sidecar is Go.
+server, not a separate app; of it only the sidecar is Go.
 
 Ids are minted by the server: an item's and an attachment's are GUIDs, and a block's is composed
 from its item's id and its local id, a draft's from its file's path, `project.md`, which has no
@@ -120,10 +120,10 @@ substitute: the point of a test is that it runs again next time.
 `kc project test` is hermetic. It reaches no KubeCoder controller, no push service, no collector,
 no Claude session, no YouTrack and no GitHub: the server's jobs are tested against a fake
 controller, a fake sidecar and a fake push service, a conversation's reading against a fake
-collector, the block
-DSL as a pure library, and the UI through the Playwright suite against the backend it boots per
-worker. It is green from any environment with no credentials. Checks that need the real fleet belong
-to the slice's Acceptance ([`slice-test-plan.md`](slice-test-plan.md)), not to the suite.
+collector, the editors' proxy against a fake editor, the block DSL as a pure library, and the UI
+through the Playwright suite against the backend it boots per worker. It is green from any
+environment with no credentials. Checks that need the real fleet belong to the slice's Acceptance
+([`slice-test-plan.md`](slice-test-plan.md)), not to the suite.
 
 ## What a plan owes the delivery
 

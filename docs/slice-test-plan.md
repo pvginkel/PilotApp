@@ -37,8 +37,9 @@ Two things follow:
   where it was (step 4.1).
 
 What the checks cannot show from here is reported as *not verified*: production after a promotion,
-its store included, and YouTrack's deliveries, which reach production alone. On the dev stage a
-check delivers a card's change of state through the record's testing route
+its store included, the status-matrix glue, which runs in production alone
+([`deployment.md`](deployment.md#what-runs)), and YouTrack's deliveries, which reach production
+alone. On the dev stage a check delivers a card's change of state through the record's testing route
 `POST /api/testing/tracker-events/youtrack` ([`waits.md`](waits.md)). The dev stage's store is wired, and a check that needs it works it
 (step 4.7). The KubeCoder controller is wired: what Pilot does with it is proven on two
 real turns against `kubecoder-dev` (§2, the fleet's live check), and `pilot-dev` shows that its
