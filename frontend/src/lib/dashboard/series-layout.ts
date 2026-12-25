@@ -16,8 +16,8 @@
  * short numeric form at as many points as have room: a quota week by its number and the day it
  * starts on, a day with its weekday, an hour, an item in order by its day; a name the same as the
  * last one read is left out. The running quota week is hatched where time falls on the axis, which it
- * does not on a weekday's or an hour's, whose values come round again. A marked point stands on the
- * marks' tint.
+ * does not on a weekday's or an hour's, whose values come round again. The markers stand at their
+ * moments, their labels over the plot (`series-markers.ts`). A marked point stands on the marks' tint.
  *
  * A view with no point has its panels' headings alone, one under the other.
  */
@@ -29,6 +29,9 @@ import { weekWords, type Words } from './describe';
 import { figure, multiple } from './figures';
 import { valueFill } from './palette';
 import { kindOf, type Draws } from './series-draws';
+import { drawnMarkers, type MarkerMark } from './series-markers';
+import { placing } from './series-place';
+import type { ViewState } from './state';
 import { hourWords, readBound, startedWords, WEEKDAYS, weekdayOf } from './time';
 
 export type Series = components['schemas']['SeriesResponseSchema.7edbcdf'];
@@ -38,7 +41,7 @@ type Panel = Series['measures'][number];
 /** The plot's sides: the scales' figures at its left. */
 const LEFT = 74;
 const RIGHT = 18;
-/** Over the first panel, the running week's words. */
+/** Over the first panel, the running week's words and the markers' labels. */
 const TOP = 30;
 /** A panel's heading, with the room under the panel above it. */
 const HEAD = 36;
@@ -68,6 +71,8 @@ const NAME_GAP = 10;
 /** The text's sizes (dashboard.css, `.serieschart`). */
 const NAME_SIZE = 10.5;
 const RUNNING_SIZE = 11;
+/** The room round the running week's words. */
+const LABEL_GAP = 4;
 
 /** A column or a dot no color fills. */
 const PLAIN = 'var(--series-0)';
@@ -126,6 +131,7 @@ export interface SeriesLayout {
   marked: { x: number; width: number }[];
   /** The running quota week's stretch, its words and its title; none where it is not on the axis. */
   running: { x: number; width: number; labelX: number; words: string; title: string } | null;
+  markers: MarkerMark[];
   panels: PanelMarks[];
   /** The points named on the axis. */
   names: { x: number; words: string }[];
@@ -136,10 +142,11 @@ export interface SeriesLayout {
 interface Options {
   width: number;
   measure: Measure;
-  words: Pick<Words, 'time'>;
+  words: Pick<Words, 'dimensions' | 'time'>;
   now: Date;
-  /** What is drawn of the series, and whether its figures read in multiples of their medians. */
+  /** What is drawn of the series, its kinds of marker, and whether its figures read in multiples of their medians. */
   draws: Draws;
+  markers: ViewState['markers'];
   relative: boolean;
   /** The locale the axis' days are written in; the browser's where none is given. */
   locale?: string;
@@ -336,42 +343,23 @@ function namesOf(series: Series, step: number, options: Options): SeriesLayout['
   return names;
 }
 
-/**
- * Where the moment `at` falls on the axis, in points from its start, a point's middle at its place
- * and a half: over time within the point that holds it, or at the start of the next one; in order at
- * the first point no earlier. None past the axis' ends, and where no time falls on it.
- */
-function placeOf(series: Series, at: number): number | null {
-  if (series.presentation === 'order') {
-    const index = series.points.findIndex((point) => point.axis !== null && Date.parse(point.axis) >= at);
-    return index < 0 ? null : index;
-  }
-  for (const [index, point] of series.points.entries()) {
-    if (point.starts_at === null || point.ends_at === null) return null;
-    const start = Date.parse(point.starts_at);
-    const end = Date.parse(point.ends_at);
-    if (at < start) return index === 0 ? null : index;
-    if (at < end) return index + (at - start) / (end - start);
-  }
-  return null;
-}
-
 /** The running quota week's stretch of the axis: from its start, or the axis' where that begins inside it, to its end; none once it has ended. */
 function runningOf(series: Series, step: number, { width, measure, words, now }: Options): SeriesLayout['running'] {
   const week = words.time?.quota_weeks?.find((each) => each.running);
   if (week === undefined || Date.parse(week.ends_at) <= now.getTime()) return null;
+  const place = placing(series);
   const starts = Date.parse(week.starts_at);
   const ends = Date.parse(week.ends_at);
   const first = series.points[0].starts_at;
-  const from = placeOf(series, starts) ?? (first !== null && Date.parse(first) >= starts ? 0 : null);
+  const from = place(starts) ?? (first !== null && Date.parse(first) >= starts ? 0 : null);
   if (from === null) return null;
   const x = LEFT + from * step;
   const elapsed = Math.round(((now.getTime() - starts) / (ends - starts)) * 100);
   const said = `Week ${weekWords(week.starts_at, words)} · ${elapsed}% elapsed`;
   return {
     x: px(x),
-    width: px(Math.max((placeOf(series, ends) ?? series.points.length) * step + LEFT - x, 2)),
-    labelX: px(Math.max(LEFT, Math.min(x + 4, width - RIGHT - measure(said, RUNNING_SIZE, 400)))),
+    width: px(Math.max((place(ends) ?? series.points.length) * step + LEFT - x, 2)),
+    labelX: px(Math.max(LEFT, Math.min(x + LABEL_GAP, width - RIGHT - measure(said, RUNNING_SIZE, 400)))),
     words: said,
     title: `The running quota week, since ${startedWords(week.starts_at, series.zone, now)}, ${elapsed}% elapsed`,
   };
@@ -389,6 +377,8 @@ export function layOutSeries(series: Series, given: Options): SeriesLayout {
   const height = empty ? 0 : Math.max(LEAST, Math.min(MOST, Math.floor(PANELS / measures.length)));
   const bottom = top + measures.length * (height + HEAD) + 2;
   const hues = (series.color?.values ?? []).map((value, index) => valueFill(value.others, index));
+  const running = empty ? null : runningOf(series, step, options);
+  const said = running === null ? null : ([running.labelX - LABEL_GAP, running.labelX + options.measure(running.words, RUNNING_SIZE, 400) + LABEL_GAP] as const);
   return {
     width,
     height: empty ? bottom : bottom + FOOT,
@@ -398,7 +388,8 @@ export function layOutSeries(series: Series, given: Options): SeriesLayout {
     bottom,
     step,
     marked: points.flatMap((point, index) => (point.marked ? [{ x: px(LEFT + index * step), width: px(step) }] : [])),
-    running: empty ? null : runningOf(series, step, options),
+    running,
+    markers: drawnMarkers(series, options.markers, { left: LEFT, step, top, width, running: said }, options.words, options.measure),
     panels: measures.map((_, j) => panelOf(series, j, { top: top + j * (height + HEAD) + HEAD, height, step }, options, hues)),
     names: namesOf(series, step, options),
     caption: `${by.label}${series.presentation === 'order' ? ' →' : ''}`,

@@ -17,6 +17,8 @@ export type TipLine =
   | { kind: 'head'; words: string; inner?: boolean }
   /** A figure at its name: the one the pointer is on (`on`), one of the line above it (`sub`), a color's value with its hue. */
   | { kind: 'figure'; name: string; words: string; tone?: 'on' | 'sub'; fill?: string }
+  /** A marker, in its line's colour: a change of a role's configuration, or a value first seen. */
+  | { kind: 'marker'; words: string; shift: boolean }
   | { kind: 'note'; words: string };
 
 /** A vertical line of a chart's crosshair: the one the pointer is on, or one that stands at the same place elsewhere; with its words where it carries some. */

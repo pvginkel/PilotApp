@@ -5,6 +5,7 @@
  */
 
 import type { Fill, PanelMarks, SeriesLayout } from '@/lib/dashboard/series-layout';
+import type { MarkerMark } from '@/lib/dashboard/series-markers';
 import { line, node } from './svg-node';
 
 /** A path of the class, where there is one to draw. */
@@ -45,9 +46,26 @@ function panelNode(panel: PanelMarks, { left, right }: SeriesLayout): SVGElement
   );
 }
 
+/** The markers' dashed lines down to `bottom`, and over them all their labels, whose halo cuts them, each with what it marks in its tooltip. */
+const markerNodes = (markers: readonly MarkerMark[], bottom: number) => [
+  ...markers.map(({ x, top, shift }) => node('line', { x1: x, x2: x, y1: top, y2: bottom, class: shift ? 'marker shift' : 'marker', 'data-testid': 'dashboard.series.marker' })),
+  ...markers.flatMap(({ label, shift, words }) =>
+    label === null
+      ? []
+      : [
+          node(
+            'text',
+            { x: label.x, y: label.y, class: shift ? 'markerlab shift' : 'markerlab', 'text-anchor': label.end ? 'end' : 'start', 'data-testid': 'dashboard.series.marker.label' },
+            label.words,
+            node('title', {}, words),
+          ),
+        ],
+  ),
+];
+
 /** Paints `layout` into `plot`, in place of what it held. */
 export function paintSeries(plot: SVGGElement, layout: SeriesLayout): void {
-  const { left, right, top, bottom, marked, running, panels, names, caption } = layout;
+  const { left, right, top, bottom, marked, running, markers, panels, names, caption } = layout;
   plot.replaceChildren(
     hatch(),
     ...marked.map(({ x, width }) => node('rect', { x, y: top, width, height: bottom - top, class: 'markedcol' })),
@@ -63,6 +81,7 @@ export function paintSeries(plot: SVGGElement, layout: SeriesLayout): void {
           ),
         ]),
     ...panels.map((panel) => panelNode(panel, layout)),
+    ...markerNodes(markers, bottom),
     line(left, right, bottom, bottom, 'axis'),
     ...names.flatMap(({ x, words }) => [
       line(x, x, bottom, bottom + 4, 'axis'),

@@ -150,7 +150,7 @@ test.describe('A series in a window', () => {
     const days = series('day', COST, Array.from({ length: 8 }, (_, index) => day(16 + index, [1])));
     const line = seriesLine(days, NOUNS)!;
     // The week runs from Thursday the 19th at eleven; it is the 22nd.
-    const running = (from: number, to: number) => layOutSeries(inWindow(days, line.zoomOf([from, to])), { width: 392, measure: (text) => text.length * 5, words: WORDS, now: new Date('2026-11-22T22:00:00Z'), draws: drawing(days), relative: false }).running;
+    const running = (from: number, to: number) => layOutSeries(inWindow(days, line.zoomOf([from, to])), { width: 392, measure: (text) => text.length * 5, words: WORDS, now: new Date('2026-11-22T22:00:00Z'), draws: drawing(days), markers: null, relative: false }).running;
     expect(running(0, 8)!.x).toBeGreaterThan(74 + 3 * 37.5);
     expect(running(5, 8)).toMatchObject({ x: 74, width: 300 });
     expect(running(0, 3)).toBeNull();

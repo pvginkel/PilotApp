@@ -7,7 +7,7 @@
  * drawn too, the failure beside it with its Retry.
  */
 
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { addressQuery, answerQuery, stateOf, type Answer, type Shape } from '@/lib/dashboard/queries';
 import { isSeries, placeKey, readState, withoutLook, type ViewState } from '@/lib/dashboard/state';
@@ -73,7 +73,8 @@ export function useDashboardView(written: string | null): DashboardView {
   const [normal, setNormal] = useState<string | null>(null);
   const read = address.data === undefined ? null : stateOf(address.data.address);
   if (read !== null && read !== normal) setNormal(read);
-  const state = normal === null ? null : readState(normal);
+  // One object for as long as the state stands: a render moves nothing that is drawn from its parts.
+  const state = useMemo(() => (normal === null ? null : readState(normal)), [normal]);
   const key = state === null ? null : withoutLook(state);
 
   const shape = state === null ? 'rows' : shapeOf(state);

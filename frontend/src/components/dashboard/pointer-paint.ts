@@ -22,6 +22,8 @@ function tipLine(each: TipLine): HTMLElement {
       return box('div', each.inner ? 't inner' : 't', each.words);
     case 'note':
       return box('div', 'note', each.words);
+    case 'marker':
+      return box('div', each.shift ? 'marker shift' : 'marker', each.words);
     case 'figure': {
       const swatch = each.fill === undefined ? [] : [box('span', 'sw')];
       for (const hue of swatch) hue.style.background = each.fill!;

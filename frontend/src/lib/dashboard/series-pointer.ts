@@ -5,7 +5,8 @@
  * a quota week by its number and its start, a day with its weekday, an item in order with its place
  * on the axis; then each measure's figure there, its multiple of the median and its n, the part a
  * mark in the scope holds with its share, and the rolling median with its quartiles; then the item
- * under the pointer; and what a click does. Pure, with no DOM.
+ * under the pointer; what a click does; and the point's markers, the first six of them. Pure, with no
+ * DOM.
  */
 
 import { dayTime } from './dates';
@@ -23,6 +24,9 @@ type Quartiles = NonNullable<Panel['band']>[number];
 /** Past a panel's top and foot the pointer still reads its dots; the farthest an item's dot is read from. */
 const PAST = 4;
 const NEAR = 9;
+
+/** The markers of a point its panel names, a week holding a dozen. */
+const NAMED = 6;
 
 /** What is under the pointer: the point, by its place, and the dot of the panel `panel` it is on. */
 interface SeriesHit {
@@ -102,4 +106,15 @@ export function seriesTip(series: Series, hit: SeriesHit, names: readonly string
     if (drills && item.next !== null) lines.push({ kind: 'note', words: 'A click opens this item' });
   } else if (drills && point.starts_at !== null) lines.push({ kind: 'note', words: 'A click sets the time to it' });
   return lines;
+}
+
+/** The panel's lines of the markers in the point at `hit`, its first six and how many more there are; none where it has none. */
+export function markerLines({ markers }: SeriesLayout, { point }: SeriesHit): TipLine[] {
+  const held = markers.filter((marker) => marker.point === point);
+  if (held.length === 0) return [];
+  return [
+    { kind: 'head', words: held.length === 1 ? 'A marker' : `${whole(held.length)} markers`, inner: true },
+    ...held.slice(0, NAMED).map(({ words, shift }): TipLine => ({ kind: 'marker', words, shift })),
+    ...(held.length > NAMED ? [{ kind: 'note', words: `and ${whole(held.length - NAMED)} more` } as const] : []),
+  ];
 }

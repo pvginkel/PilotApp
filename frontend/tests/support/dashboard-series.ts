@@ -1,7 +1,7 @@
 /**
  * An invented series for the specs that hold its rules with no page: a panel, a point over time or in
- * order, an item's dot, a band, a color, and the answer of them; and that answer laid out, on a text
- * measured at 5 px a letter.
+ * order, an item's dot, a band, a color, a marker, and the answer of them; and that answer laid out, on
+ * a text measured at 5 px a letter.
  */
 
 import type { Words } from '@/lib/dashboard/describe';
@@ -14,6 +14,7 @@ export type Panel = Series['measures'][number];
 type Color = NonNullable<Series['color']>;
 export type Draw = ViewState['draw'];
 type Dot = NonNullable<Panel['dots']>[number];
+type Marker = Series['markers'][number];
 
 export function panel(key: string, more: Partial<Panel> = {}): Panel {
   return {
@@ -102,8 +103,22 @@ export function series(by: keyof typeof GRAINS | 'session_start', measures: Pane
   };
 }
 
-/** Quota weeks 45 to 47 of the catalogue's, and one cut short that has no number; the 47th is running. */
+/** Where a version of the oven, `value`, was first seen, after the one before it. */
+export const version = (at: string, value: string, before = '1.0'): Marker => ({ kind: 'oven_version', value, before, at });
+
+/** Where `role` began to run on the model `value`, at high effort, after another. */
+export const shift = (at: string, role: string, value: string, before = 'claude-opus-4-5'): Marker => ({ kind: 'model', role, value: { model: value, effort: 'high' }, before: { model: before, effort: null }, at });
+
+/** Three kinds of marker; and quota weeks 45 to 47 of the catalogue's, and one cut short that has no number; the 47th is running. */
 export const WORDS = {
+  dimensions: {
+    part: 'dimensions',
+    markers: [
+      { key: 'oven_version', label: 'Oven version', line: 'Where a version of the oven was first seen', dimension: 'oven_version' },
+      { key: 'pan_version', label: 'Pan version', line: 'Where a version of the pan was first seen', dimension: 'pan_version' },
+      { key: 'model', label: 'Model and effort', line: 'Where the model or the effort a role ran with changed', dimension: null },
+    ],
+  },
   time: {
     part: 'time',
     quota_weeks: [
@@ -113,7 +128,7 @@ export const WORDS = {
       { starts_at: '2026-10-29T10:00:00Z', ends_at: '2026-11-05T10:00:00Z', year: null, week: null, starts_on: '2026-10-29', running: false },
     ],
   },
-} as unknown as Pick<Words, 'time'>;
+} as unknown as Pick<Words, 'dimensions' | 'time'>;
 
 /** What `more` picks of a series is drawn, the rest as a state with no `dw=` has it. */
 export const drawing = (answer: Series, more: Partial<Draw> = {}) => drawsOf(answer, { dots: null, cols: true, med: true, band: true, ...more });
@@ -125,8 +140,8 @@ export const item = (at: number, value: number, more: Partial<Dot> = {}): Dot =>
 export const quartiles = ([first, median, third]: readonly [number, number, number]) => ({ first, median, third });
 
 /** A chart whose points stand 100 px apart, three of them at the least, the plot 74 px from its left and 18 px short of its right; half a week into the running one, on a text of 5 px a letter; every part of it drawn but those `draw` leaves out. */
-export const layOut = (answer: Series, { width = 92 + 100 * answer.points.length, locale = 'nl-NL', now = '2026-11-22T22:00:00Z', draw = {} as Partial<Draw>, relative = false } = {}) =>
-  layOutSeries(answer, { width, measure: (text) => text.length * 5, words: WORDS, now: new Date(now), locale, draws: drawing(answer, draw), relative });
+export const layOut = (answer: Series, { width = 92 + 100 * answer.points.length, locale = 'nl-NL', now = '2026-11-22T22:00:00Z', draw = {} as Partial<Draw>, markers = null as ViewState['markers'], relative = false } = {}) =>
+  layOutSeries(answer, { width, measure: (text) => text.length * 5, words: WORDS, now: new Date(now), locale, draws: drawing(answer, draw), markers, relative });
 
 export const colored = (...others: number[]): Color => ({
   key: 'source',

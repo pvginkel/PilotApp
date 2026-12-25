@@ -14,14 +14,14 @@
  * the main area then standing still at the room it has, or in order or over time as a series
  * (`series-chart.tsx`), whose points and items drill too; in each the measures are the columns, a
  * series' panels, each changed in its heading (`measure-heads.tsx`). A series on a line is drawn in
- * the view's window, its tools in the card's head (`window-tools.tsx`, `use-chart-window.ts`). Each
- * move of the view keeps the sorts the tab remembers by By (`sorts.ts`), the state the tab opened with
- * read for the first of them, and lets the window go with the place it lay in (`window.ts`); one that
- * changes the view's look alone asks nothing. The tabs follow the address (`use-view-tabs.ts`), read
- * off the hash as the browser holds it; `#dash` names none and shows the tab at hand as it was left,
- * the panel at the first opening. The toolbar's left holds the view's time after the one view's tab
- * (`time-picker.tsx`), its right Reset and Save view, and no Refresh (F160.7): the screen reads again
- * by itself.
+ * the view's window, its tools in the card's head (`window-tools.tsx`, `use-chart-window.ts`), and
+ * what a series draws is chosen in Options there (`series-options.tsx`). Each move of the view keeps
+ * the sorts the tab remembers by By (`sorts.ts`), the state the tab opened with read for the first of
+ * them, and lets the window go with the place it lay in (`window.ts`); one that changes the view's look
+ * alone asks nothing. The tabs follow the address (`use-view-tabs.ts`), read off the hash as the
+ * browser holds it; `#dash` names none and shows the tab at hand as it was left, the panel at the first
+ * opening. The toolbar's left holds the view's time after the one view's tab (`time-picker.tsx`), its
+ * right Reset and Save view, and no Refresh (F160.7): the screen reads again by itself.
  *
  * Each tab's answers are kept for as long as the tab (F160.6), By's counts among them: a tab out of
  * sight holds its view's queries without reading them, so that the walk's event leaves them stale
@@ -51,7 +51,7 @@ import { addressQuery, answerQuery, knowNormal, quickFilterCountsQuery, stateOf 
 import { valuesNamed } from '@/lib/dashboard/scope';
 import { seriesLine } from '@/lib/dashboard/series-window';
 import { settle } from '@/lib/dashboard/sorts';
-import { placeKey, readState, withoutLook, writeState, type ViewState } from '@/lib/dashboard/state';
+import { isSeries, placeKey, readState, withoutLook, writeState, type ViewState } from '@/lib/dashboard/state';
 import { stepped, stepsAt, undone, windowed, type Steps } from '@/lib/dashboard/window';
 import { cn } from '@/lib/utils';
 import { Banner, type Wrote } from './banner';
@@ -62,6 +62,7 @@ import { RowsTable } from './rows-table';
 import { ResetButton, SaveViewButton } from './save-view';
 import { Scope } from './scope';
 import { SeriesChart } from './series-chart';
+import { SeriesOptions } from './series-options';
 import { TimePicker } from './time-picker';
 import { NewViewButton, OneTab, ViewTabLine } from './view-tabs';
 import { ViewsPanel } from './views-panel';
@@ -173,8 +174,8 @@ function View({ tab, now, one, moves, wrote, reads, steps, onSteps }: ViewProps)
     const moved = windowed(state!, settled.state);
     if (placeKey(moved) !== placeKey(state!)) onSteps({ place: placeKey(moved), zoom: null, before: [] });
     const written = writeState(moved);
-    // A normal form with another look is the server's own: the page asks nothing of it.
-    if (withoutLook(moved) === scope) knowNormal(queryClient, written);
+    // A normal form with another look, or another length of the band, is the server's own: the page asks no other of it.
+    if (withoutLook({ ...moved, roll: state!.roll }) === scope) knowNormal(queryClient, written);
     moves.set(tab.id, written, replace, settled.sorts);
   };
   const heads = useMeasureHeads(state, answer, place);
@@ -208,6 +209,7 @@ function View({ tab, now, one, moves, wrote, reads, steps, onSteps }: ViewProps)
               state={state}
               rows={rows}
               tools={line !== null && <WindowTools window={chartWindow} whole={line.wholeWords} steps={before.length} onUndo={() => rezoom(undone(before, state))} />}
+              options={isSeries(state) && series !== undefined ? <SeriesOptions state={state} series={series} zoom={view.zoom} onState={(next) => place(next, true)} /> : null}
               onState={place}
             />
           )}
@@ -218,7 +220,16 @@ function View({ tab, now, one, moves, wrote, reads, steps, onSteps }: ViewProps)
               <>
                 <Refused heads={heads} />
                 {series !== undefined && (
-                  <SeriesChart series={series} heads={heads} draw={heads.state.draw} relative={view.relative} zoom={view.zoom} chartWindow={chartWindow} drill={drills.series} />
+                  <SeriesChart
+                    series={series}
+                    heads={heads}
+                    draw={heads.state.draw}
+                    markers={heads.state.markers}
+                    relative={view.relative}
+                    zoom={view.zoom}
+                    chartWindow={chartWindow}
+                    drill={drills.series}
+                  />
                 )}
                 {rows !== undefined && (table ? <RowsTable rows={rows} heads={heads} scrollRef={kept} /> : <RowsChart rows={rows} heads={heads} relative={view.relative} onDrill={drills.rows} />)}
               </>

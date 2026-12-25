@@ -22,9 +22,11 @@ interface SegmentedProps<T> {
   onChange: (value: T) => void;
   /** A size down, beside another choice it belongs to. */
   small?: boolean;
+  /** None of it can be picked. */
+  disabled?: boolean;
 }
 
-export function Segmented<T>({ label, options, value, onChange, small = false }: SegmentedProps<T>) {
+export function Segmented<T>({ label, options, value, onChange, small = false, disabled = false }: SegmentedProps<T>) {
   return (
     <div className={cn('dash-seg', small && 'small')} role="group" aria-label={label}>
       {options.map((option) => (
@@ -34,6 +36,7 @@ export function Segmented<T>({ label, options, value, onChange, small = false }:
           className={cn(option.value === value && 'on')}
           aria-pressed={option.value === value}
           title={option.title}
+          disabled={disabled}
           onClick={() => onChange(option.value)}
           data-testid={option.testId}
         >

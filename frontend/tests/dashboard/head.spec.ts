@@ -1,6 +1,7 @@
 /**
  * The view's card's head (F163.1 to F163.3, F163.7): By, the presentation; at the right Color,
- * Relative and the table's Copy and CSV; no Options, Items or Discuss, which later slices bring.
+ * Relative, Options (`options.spec.ts`) and the table's Copy and CSV; no Items or Discuss, which later
+ * work brings.
  * By's list holds the parts and the attributes, each its count of values in scope, asked as the list
  * opens, a task's progress updates bringing each statement's (F154.6), once for a scope, a walk asking
  * nothing while it is open; a close and a reopen while they run taking the count under way, kept
@@ -63,7 +64,7 @@ const counted = (dashboard: DashboardPage, page: Page) =>
 const headings = (dashboard: DashboardPage, of: 'by' | 'color') => dashboard.listGroups(of).evaluateAll((groups) => groups.map((group) => group.querySelector('.menu-head')?.textContent ?? null));
 
 test.describe('The card’s head', () => {
-  test('holds By and the presentation, at the right + Measure, Color and Relative, and nothing a later slice brings', async ({ people, projects, collection, shell, dashboard }) => {
+  test('holds By and the presentation, at the right + Measure, Color, Relative and Options, an icon alone, and nothing later work brings', async ({ people, projects, collection, shell, dashboard }) => {
     const { recipeBox, chip } = await tally(people, projects, collection);
     await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&col=psession`)}`);
 
@@ -72,7 +73,8 @@ test.describe('The card’s head', () => {
     await expect(dashboard.tablePresentation).toHaveAttribute('aria-pressed', 'false');
     await expect(dashboard.colorWords).toHaveText('Pilot session');
     await expect(dashboard.relative).toHaveAttribute('aria-pressed', 'false');
-    await expect(dashboard.cardHead.getByRole('button')).toHaveText(['ByProject', 'Rows', 'Over time', 'Table', 'Measure', 'ColorPilot session', 'Relative']);
+    await expect(dashboard.cardHead.getByRole('button')).toHaveText(['ByProject', 'Rows', 'Over time', 'Table', 'Measure', 'ColorPilot session', 'Relative', '']);
+    await expect(dashboard.cardHead.getByRole('button').last()).toHaveAccessibleName('Options');
     await expect(dashboard.copy).toHaveCount(0);
     await expect(dashboard.csv).toHaveCount(0);
   });

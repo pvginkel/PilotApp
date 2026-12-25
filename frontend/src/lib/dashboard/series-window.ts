@@ -1,17 +1,18 @@
 /**
  * A series' window (F164.5; the mockup's `series.js`, `windowIdx`, `zOf`, `viewOf` and `tools`): a
- * slice of the points that were loaded, its bands, its outliers and its items' dots with them, so
- * that nothing is asked again and each panel's scale fits what is in view. The window is the state's,
- * in epoch seconds, and holds the points whose place it takes in, a week's or a day's its middle, one
- * in order its time; one that holds none, or a series whose axis is no line, a weekday's or an hour's
- * whose values come round again, draws them all. On its line a point is one long, and a window holds
- * whole points, two at the least. Pure, with no DOM.
+ * slice of the points that were loaded, its bands, its outliers, its items' dots and its markers with
+ * them, so that nothing is asked again and each panel's scale fits what is in view. The window is the
+ * state's, in epoch seconds, and holds the points whose place it takes in, a week's or a day's its
+ * middle, one in order its time; one that holds none, or a series whose axis is no line, a weekday's or
+ * an hour's whose values come round again, draws them all. On its line a point is one long, and a
+ * window holds whole points, two at the least. Pure, with no DOM.
  */
 
 import { dayTime } from './dates';
 import { weekWords, type Words } from './describe';
 import { whole } from './figures';
 import type { Series } from './series-layout';
+import { placing } from './series-place';
 import { orderedNoun } from './series-words';
 import { dayWords, readBound, WEEKDAYS, weekdayOf } from './time';
 import type { Span, WindowLine, Zoom } from './window';
@@ -81,11 +82,23 @@ function panelIn(series: Series, j: number, first: number, last: number): Panel 
   };
 }
 
-/** `series` as the window `zoom` has it: the points it holds, each panel with what is of them; how many there are in all stays. */
+/** The markers of `series` that fall among the points of `view`, those of it from `first` on. */
+function markersIn(series: Series, view: Series, first: number): Series['markers'] {
+  const place = placing(view);
+  // In order a moment stands at the first point no earlier: one no later than the point before the view's first stands there, out of view.
+  const after = series.presentation === 'order' && first > 0 ? Date.parse(series.points[first - 1].axis!) : -Infinity;
+  return series.markers.filter((marker) => {
+    const at = Date.parse(marker.at);
+    return at > after && place(at) !== null;
+  });
+}
+
+/** `series` as the window `zoom` has it: the points it holds, each panel with what is of them, and the markers among them; how many points there are in all stays. */
 export function inWindow(series: Series, zoom: Zoom): Series {
   const [first, last] = pointsIn(series, zoom);
   if (last - first === series.points.length - 1) return series;
-  return { ...series, points: series.points.slice(first, last + 1), measures: series.measures.map((_, j) => panelIn(series, j, first, last)) };
+  const view = { ...series, points: series.points.slice(first, last + 1), measures: series.measures.map((_, j) => panelIn(series, j, first, last)) };
+  return { ...view, markers: markersIn(series, view, first) };
 }
 
 /** A point by its place on the line: its week, its day, or in order its time. */

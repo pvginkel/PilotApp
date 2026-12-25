@@ -7,13 +7,14 @@
  * what the panel says of itself (`series-words.ts`), cut to its room and whole in its tooltip. What
  * is drawn is the state's (`draw`, `series-draws.ts`), as is Relative: a change of either asks
  * nothing. Over the plot lies the surface the pointer is read on (`series-pointer.ts`,
- * `use-chart-pointer.ts`): the crosshair, the dot under it and its panel are drawn by hand too, and
- * a click there drills into the point, or into the item whose dot it is on. The series is drawn in the
- * view's window, a slice of the points loaded (`series-window.ts`), which a drag or the wheel over
- * the plot moves outside React (`use-chart-window.ts`): the plot is then painted by hand in the
- * window at hand, and the page takes the one the gesture ends in; the headings, the legend and the
- * lines under the chart stand meanwhile. Past the points and the dots the server answers a line under
- * the chart says how many there are. A view with nothing on its axis keeps its headings.
+ * `use-chart-pointer.ts`): the crosshair, the dot under it and its panel, which names the markers
+ * there, are drawn by hand too, and a click there drills into the point, or into the item whose dot it
+ * is on. The series is drawn in the view's window, a slice of the points loaded (`series-window.ts`),
+ * which a drag or the wheel over the plot moves outside React (`use-chart-window.ts`): the plot is then
+ * painted by hand in the window at hand, and the page takes the one the gesture ends in; the headings,
+ * the legend and the lines under the chart stand meanwhile. Past the points and the dots the server
+ * answers a line under the chart says how many there are. A view with nothing on its axis keeps its
+ * headings.
  */
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type MouseEvent } from 'react';
@@ -27,7 +28,7 @@ import { figure, whole } from '@/lib/dashboard/figures';
 import { legendOf } from '@/lib/dashboard/legend';
 import { drawsOf } from '@/lib/dashboard/series-draws';
 import { layOutSeries, type Series, type SeriesLayout } from '@/lib/dashboard/series-layout';
-import { itemUnder, seriesCross, seriesTip, seriesUnder } from '@/lib/dashboard/series-pointer';
+import { itemUnder, markerLines, seriesCross, seriesTip, seriesUnder } from '@/lib/dashboard/series-pointer';
 import { inWindow } from '@/lib/dashboard/series-window';
 import { dotsCut, panelWords } from '@/lib/dashboard/series-words';
 import type { ViewState } from '@/lib/dashboard/state';
@@ -41,6 +42,8 @@ interface SeriesChartProps {
   series: Series;
   heads: Heads;
   draw: ViewState['draw'];
+  /** The kinds of marker drawn. */
+  markers: ViewState['markers'];
   relative: boolean;
   /** The window it is drawn in, and what moves it. */
   zoom: Zoom;
@@ -55,22 +58,22 @@ interface Drawn {
   layout: SeriesLayout;
 }
 
-export function SeriesChart({ series, heads, draw: { dots, cols, med, band }, relative, zoom, chartWindow, drill }: SeriesChartProps) {
+export function SeriesChart({ series, heads, draw: { dots, cols, med, band }, markers, relative, zoom, chartWindow, drill }: SeriesChartProps) {
   const holder = useRef<HTMLDivElement>(null);
   const plot = useRef<SVGGElement>(null);
   const brush = useRef<SVGGElement>(null);
   const cross = useRef<SVGGElement>(null);
   const { width, measure } = useChartBox(holder);
   const words = useViewWords();
-  const { time } = words;
+  const { dimensions, time } = words;
   // The series in a window: the points it holds, what is drawn of them, and their layout, none before the chart's box is measured.
   const drawIn = useCallback(
     (at: Zoom) => {
       const view = inWindow(series, at);
       const draws = drawsOf(view, { dots, cols, med, band });
-      return { view, draws, layout: width > 0 && measure !== null ? layOutSeries(view, { width, measure, words: { time }, now: new Date(), draws, relative }) : null };
+      return { view, draws, layout: width > 0 && measure !== null ? layOutSeries(view, { width, measure, words: { dimensions, time }, now: new Date(), draws, markers, relative }) : null };
     },
-    [series, width, measure, time, dots, cols, med, band, relative],
+    [series, width, measure, dimensions, time, dots, cols, med, band, markers, relative],
   );
   const { view, draws, layout } = useMemo(() => drawIn(zoom), [drawIn, zoom]);
   const { off_axis: off } = series;
@@ -88,7 +91,7 @@ export function SeriesChart({ series, heads, draw: { dots, cols, med, band }, re
     const { view, layout } = drawn.current;
     const hit = seriesUnder(layout, view.points.length, at);
     paintCross(cross.current, seriesCross(layout, hit), hit.dot === null ? null : { ...hit.dot, radius: layout.panels[hit.dot.panel].radius });
-    return seriesTip(view, hit, heads.names, words, drill !== undefined);
+    return [...seriesTip(view, hit, heads.names, words, drill !== undefined), ...markerLines(layout, hit)];
   });
   useLayoutEffect(() => {
     if (layout === null || points.length === 0) {

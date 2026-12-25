@@ -33,7 +33,9 @@ export const dashboardAddress = (state: string, tab = 't1') => `#dash/${tab}/${s
  * what follows the pointer over a chart (F164.3), its panel and its lines, the crosshair and the dot
  * under it, and a series' surface it is read on; and the window of a series on a line (F164.5), its
  * tools in the card's head, its Undo and the words of what is in view, and the brush of a drag that
- * zooms.
+ * zooms; and a series' markers, their lines and their labels, and Options (F164.2), its panel, its
+ * switches, each with its count where it has one, its choice of the dots and what the automatic one
+ * chose, and the two fields of the band's length.
  */
 export class DashboardPage {
   readonly screen: Locator;
@@ -183,6 +185,17 @@ export class DashboardPage {
   readonly windowTools: Locator;
   readonly inViewWords: Locator;
   readonly undoZoom: Locator;
+  readonly seriesMarkers: Locator;
+  readonly seriesMarkerLabels: Locator;
+  readonly options: Locator;
+  readonly optionsPanel: Locator;
+  readonly optionsClose: Locator;
+  readonly dotsOption: Locator;
+  readonly dotsInfo: Locator;
+  readonly dotsInfoWords: Locator;
+  readonly bandLength: Locator;
+  readonly bandReads: Locator;
+  readonly bandBefore: Locator;
 
   constructor(private readonly page: Page) {
     this.screen = page.getByTestId('dashboard');
@@ -332,12 +345,40 @@ export class DashboardPage {
     this.windowTools = page.getByTestId('dashboard.window');
     this.inViewWords = page.getByTestId('dashboard.window.words');
     this.undoZoom = page.getByTestId('dashboard.window.undo');
+    this.seriesMarkers = page.getByTestId('dashboard.series.marker');
+    this.seriesMarkerLabels = page.getByTestId('dashboard.series.marker.label');
+    this.options = page.getByTestId('dashboard.options');
+    this.optionsPanel = page.getByTestId('dashboard.options.panel');
+    this.optionsClose = page.getByTestId('dashboard.options.close');
+    this.dotsOption = page.getByTestId('dashboard.options.dots');
+    this.dotsInfo = page.getByTestId('dashboard.options.dots.info');
+    this.dotsInfoWords = page.getByTestId('dashboard.options.dots.info.words');
+    this.bandLength = page.getByTestId('dashboard.options.length');
+    this.bandReads = page.getByTestId('dashboard.options.length.read');
+    this.bandBefore = page.getByTestId('dashboard.options.length.before');
   }
 
-  /** The lines of the pointer's panel under its head, each a figure at its name, "Cost: $1.18 · n 3", or a note, one of the figure the pointer is on after a `>`. */
+  /** A switch of Options, a part of a series, or a kind of marker, by its key. */
+  option(part: 'cols' | 'med' | 'band' | `marker.${string}`): Locator {
+    return this.page.getByTestId(`dashboard.options.${part}`);
+  }
+
+  /** Options' choice of which dots a series draws. */
+  dotsChoice(dots: 'all' | 'out' | 'none'): Locator {
+    return this.page.getByTestId(`dashboard.options.dots.${dots}`);
+  }
+
+  /** The switches of Options' kinds of marker, each its name and its count, "Model and effort 2". */
+  markerOptions(): Promise<string[]> {
+    return this.optionsPanel.getByRole('group', { name: 'Markers' }).evaluate((group) =>
+      Array.from(group.querySelectorAll('.l'), (kind) => Array.from(kind.childNodes, (part) => part.textContent).join(' ')),
+    );
+  }
+
+  /** The lines of the pointer's panel under its head, each a figure at its name, "Cost: $1.18 · n 3", a marker or a note, one of the figure the pointer is on after a `>`. */
   tipLines(): Promise<string[]> {
     return this.tip.evaluate((tip) =>
-      Array.from(tip.querySelectorAll('.r, .note'), (line) => {
+      Array.from(tip.querySelectorAll('.r, .marker, .note'), (line) => {
         const [name, words] = Array.from(line.children, (part) => part.textContent);
         return `${line.classList.contains('on') ? '> ' : ''}${line.children.length === 0 ? line.textContent : `${name}: ${words}`}`;
       }),

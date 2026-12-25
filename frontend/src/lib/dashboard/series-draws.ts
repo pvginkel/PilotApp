@@ -12,7 +12,7 @@ type Draw = ViewState['draw'];
 type Panel = Series['measures'][number];
 
 /** The dots in view up to which the automatic choice draws every one. */
-const AUTO_DOTS = 200;
+export const AUTO_DOTS = 200;
 
 /** What is drawn, the dots' choice made. */
 export type Draws = Draw & { dots: NonNullable<Draw['dots']> };
@@ -21,7 +21,7 @@ export type Draws = Draw & { dots: NonNullable<Draw['dots']> };
 export const kindOf = (panel: Panel, { cols }: Pick<Draw, 'cols'>): Panel['kind'] => (panel.kind === 'column' && !cols ? 'point' : panel.kind);
 
 /** The dots in view: the most one panel would draw. */
-function dotsInView(series: Series, draw: Draw): number {
+export function dotsInView(series: Series, draw: Draw): number {
   const counts = series.measures.map((panel, j) => {
     switch (kindOf(panel, draw)) {
       case 'items':
