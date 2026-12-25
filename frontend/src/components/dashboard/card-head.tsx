@@ -1,8 +1,8 @@
 /**
  * The view's card's head, its toolbar (F163.1; the mockup's `view.js`, `renderView`, and `by.js`):
  * By and the presentation at the left; at the right + Measure (`measure-heads.tsx`), Color, Relative,
- * Options (`options.tsx`) and, with a table, its Copy and CSV, these three each an icon named by its
- * tooltip.
+ * Options (`options.tsx`), with a table its Copy and CSV, and Items, which opens the drawer and closes
+ * it, these each an icon named by its tooltip.
  *
  * By names the By at hand and opens its list (`head.ts`): the parts and the attributes, each with
  * its count of values in the view's scope, asked as the list opens and each shown as it arrives
@@ -16,12 +16,12 @@
  * none pressed. After them stand the tools of the chart's window, where the one drawn has one
  * (`window-tools.tsx`). Relative is greyed while the table is drawn, which shows the figures as they
  * are, and Options where the chart has nothing to choose. A By, a presentation, a grain or a color
- * picked is a new entry, Relative, a look, the entry in place (F160.4).
+ * picked is a new entry, Relative and Items, a look, the entry in place (F160.4).
  */
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, Download, Star } from 'lucide-react';
+import { ChevronDown, Download, PanelRight, Star } from 'lucide-react';
 import { CopyButton } from '@/components/shared/copy-button';
 import { Popover } from '@/components/shared/popover';
 import { useByCounts } from '@/hooks/use-by-counts';
@@ -49,11 +49,13 @@ interface CardHeadProps {
   tools: ReactNode;
   /** The parts of Options that the chart drawn brings; none where it has nothing to choose. */
   options: ReactNode;
+  /** The drawer opened, or closed. */
+  onItems: () => void;
   /** The view moved to `state`: a new entry, or the entry in place where `replace`. */
   onState: (state: ViewState, replace?: boolean) => void;
 }
 
-export function CardHead({ state, rows, tools, options, onState }: CardHeadProps) {
+export function CardHead({ state, rows, tools, options, onItems, onState }: CardHeadProps) {
   const dimensions = useQuery(catalogueQuery('dimensions')).data;
   const table = state.presentation === 'table';
   const overTime = state.presentation === 'time';
@@ -132,6 +134,17 @@ export function CardHead({ state, rows, tools, options, onState }: CardHeadProps
         </button>
         <Options>{options}</Options>
         {table && rows !== undefined && <TableTools rows={rows} />}
+        <button
+          type="button"
+          className={cn('btn btn-sm btn-icon dash-toggle', state.drawer && 'on')}
+          aria-label="Items"
+          aria-pressed={state.drawer}
+          title="Items"
+          onClick={onItems}
+          data-testid="dashboard.items"
+        >
+          <PanelRight className="icon" aria-hidden="true" />
+        </button>
       </div>
     </div>
   );

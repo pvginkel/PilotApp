@@ -38,7 +38,10 @@ export const dashboardAddress = (state: string, tab = 't1') => `#dash/${tab}/${s
  * chose, and the two fields of the band's length; and the events under a series (F164.6), their strip,
  * its cells and the line that says why it holds none, the line under the chart where they failed, and
  * Options' switch of each kind; and the legend's values, which light and mute the chart's (F164.4), and
- * the focus's ring on a row and its label in a series (F164.7).
+ * the focus's ring on a row and its label in a series (F164.7); and the drawer (F165.1), the head's
+ * Items toggle and a row's sign that open it, its divider, its head, its cross, how many items it lists,
+ * their grain, the way back from an item's calls, and the list, its headings, which sort it, and its items,
+ * each its name, its time, its cells and its ring.
  */
 export class DashboardPage {
   readonly screen: Locator;
@@ -205,6 +208,20 @@ export class DashboardPage {
   readonly bandReads: Locator;
   readonly bandBefore: Locator;
   readonly focusLabels: Locator;
+  readonly items: Locator;
+  readonly drawer: Locator;
+  readonly drawerDivider: Locator;
+  readonly drawerTitle: Locator;
+  readonly drawerClose: Locator;
+  readonly drawerCount: Locator;
+  readonly drawerGrain: Locator;
+  readonly drawerBack: Locator;
+  readonly drawerList: Locator;
+  readonly drawerSorts: Locator;
+  readonly drawerItems: Locator;
+  readonly drawerNames: Locator;
+  readonly drawerTimes: Locator;
+  readonly drawerEmpty: Locator;
 
   constructor(private readonly page: Page) {
     this.screen = page.getByTestId('dashboard');
@@ -371,6 +388,20 @@ export class DashboardPage {
     this.bandReads = page.getByTestId('dashboard.options.length.read');
     this.bandBefore = page.getByTestId('dashboard.options.length.before');
     this.focusLabels = page.getByTestId('dashboard.series.focus');
+    this.items = page.getByTestId('dashboard.items');
+    this.drawer = page.getByTestId('dashboard.drawer');
+    this.drawerDivider = page.getByTestId('dashboard.drawer.divider');
+    this.drawerTitle = page.getByTestId('dashboard.drawer.title');
+    this.drawerClose = page.getByTestId('dashboard.drawer.close');
+    this.drawerCount = page.getByTestId('dashboard.drawer.count');
+    this.drawerGrain = page.getByTestId('dashboard.drawer.grain');
+    this.drawerBack = page.getByTestId('dashboard.drawer.back');
+    this.drawerList = page.getByTestId('dashboard.drawer.list');
+    this.drawerSorts = page.getByTestId('dashboard.drawer.sort');
+    this.drawerItems = page.getByTestId('dashboard.drawer.item');
+    this.drawerNames = page.getByTestId('dashboard.drawer.item.name');
+    this.drawerTimes = page.getByTestId('dashboard.drawer.item.at');
+    this.drawerEmpty = page.getByTestId('dashboard.drawer.empty');
   }
 
   /** A switch of Options, a part of a series, or a kind of marker or of event, by its key. */
@@ -418,7 +449,36 @@ export class DashboardPage {
     return this.rows.filter({ has: this.page.getByTestId('dashboard.row.label').getByText(label, { exact: true }) });
   }
 
-  /** The focus's ring on a row: at rest where the row holds the focus, else there while the pointer is on the row. */
+  /** A row's sign that opens the drawer on the items behind it, there while the pointer is on the row. */
+  rowItems(row: Locator): Locator {
+    return row.getByTestId('dashboard.row.items');
+  }
+
+  /** The drawer's heading named `name`, its arrow left out, which sorts the list. */
+  drawerSort(name: string): Locator {
+    return this.drawerSorts.filter({ hasText: new RegExp(`^${name}[▲▼]?$`) });
+  }
+
+  /** The item of the drawer's list named `name`. */
+  drawerItem(name: string): Locator {
+    return this.drawerItems.filter({ has: this.page.getByTestId('dashboard.drawer.item.name').getByText(name, { exact: true }) });
+  }
+
+  /** What the drawer's list says of each of its items under the heading `name`, in its order. */
+  async drawerColumn(name: string): Promise<string[]> {
+    return this.drawerList.evaluate((list, heading) => {
+      const at = Array.from(list.querySelectorAll('th'), (head) => head.textContent.replace(/[▲▼]$/, '')).indexOf(heading);
+      if (at < 0) throw new Error(`The drawer's list has no column ${heading}`);
+      return Array.from(list.querySelectorAll('tbody tr'), (row) => row.children[at].textContent);
+    }, name);
+  }
+
+  /** The drawer's list's scroll, down and sideways. */
+  drawerScroll(): Promise<{ top: number; left: number }> {
+    return this.drawerList.evaluate((list) => ({ top: list.scrollTop, left: list.scrollLeft }));
+  }
+
+  /** The focus's ring on a row, or on an item of the drawer's list: at rest where the row holds the focus, else there while the pointer is on the row. */
   ring(row: Locator): Locator {
     return row.getByTestId('dashboard.focus-ring');
   }

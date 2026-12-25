@@ -449,7 +449,7 @@ test.describe('What a series draws', () => {
     await shell.open(`${projectAddress(project)}${dashboardAddress(`t=all&by=pturn&p=order&m=cost.sum&${chip}&col=none`)}`);
     const said = dashboard.seriesSaid;
     await expect(said).toHaveText(/ · band withheld: 5 Pilot turns, drawn from the 16th on$/);
-    await dashboard.main.evaluate((main) => (main.style.width = '400px'));
+    await dashboard.main.evaluate((main) => (main.style.maxWidth = '400px'));
     await expect.poll(async () => (await box(dashboard.series)).width).toBeLessThan(400);
 
     const [plot, title, words] = [await box(dashboard.series), await box(dashboard.measure('Cost').head), await box(said)];
@@ -484,16 +484,16 @@ test.describe('The plot', () => {
     expect(await kept()).toBe(true);
     await dashboard.measurePaneClose.click();
 
-    // The main area narrowed, as the drawer beside it will: the chart at the width it is left.
+    // The main area narrowed by the drawer beside it: the chart at the width it is left.
     const wide = (await box(dashboard.series)).width;
-    await dashboard.main.evaluate((main) => (main.style.width = '700px'));
+    await dashboard.items.click();
     await expect.poll(async () => (await box(dashboard.series)).width).toBeLessThan(700);
     expect(await kept()).toBe(false);
     const card = await box(dashboard.card);
     const narrow = await box(dashboard.series);
     expect(narrow.width).toBeLessThan(wide);
     expect(card.x + card.width - (narrow.x + narrow.width)).toBeCloseTo(narrow.x - card.x, 0);
-    await dashboard.main.evaluate((main) => (main.style.width = '300px'));
+    await dashboard.main.evaluate((main) => (main.style.maxWidth = '300px'));
     await expect.poll(async () => (await box(dashboard.series)).width).toBe(320);
     expect(await drawn(dashboard.seriesPanel(0).columns)).toEqual([TALLY.turns]);
   });

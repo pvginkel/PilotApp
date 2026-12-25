@@ -6,9 +6,10 @@
  * median as a tick per column. Under Relative every figure with a median is a multiple of it, the
  * columns on one scale. A row's label is cut to its column (`clip.ts`); a By whose values have a
  * time (a Pilot session, a Pilot turn, a conversation, a Call) gives each row a second line, its
- * time in the engine's zone. The focus's ring (`focus.ts`) stands in the label's column, short of its
- * end: at rest the label is cut short of it, and one that shows under the pointer cuts the label while
- * it does. The rows that hold the focus stand first, a line under the last of them.
+ * time in the engine's zone. The items' sign and, before it, the focus's ring (`focus.ts`) stand in the
+ * label's column, short of its end: a ring at rest has the label cut short of it, and what shows under the
+ * pointer cuts the label while it does. The rows that hold the focus stand first, a line under the last of
+ * them.
  *
  * Its coordinates are the chart's own, under the headings' row, which the page draws over the
  * columns from `head`: each measure's heading its name (`measures.ts`), the arrow of the sort
@@ -47,9 +48,10 @@ const ROW = 26;
 /** A row with its time on a second line. */
 const ROW_TWO_LINES = 38;
 const BAR = 15;
-/** The ring, from the end of the label's column, and the least before it. */
+/** The items' sign and the ring, from the end of the label's column, and the least before either. */
+const ITEMS_BACK = 14;
 const RING_BACK = 30;
-const RING_GAP = 4;
+const SIGN_GAP = 4;
 const FOCUS_WEIGHT = 600;
 
 interface Segment {
@@ -142,8 +144,9 @@ export interface Layout {
   top: number;
   bottom: number;
   rows: RowLine[];
-  /** Where the rings stand. */
+  /** Where the rings stand, and the items' signs. */
   ringX: number;
+  itemsX: number;
   /** The line under the rows that hold the focus; none where none does. */
   focusEnd: number | null;
   medians: Median[];
@@ -296,6 +299,7 @@ export function layOut(answer: Rows, { width: wide, relative, all, measure, name
   const colorValues = answer.color?.values ?? [];
 
   const ringX = labelWidth - RING_BACK;
+  const itemsX = labelWidth - ITEMS_BACK;
   const held = rows.filter((row) => row.focus).length;
 
   const columns = columnsOf(measures, rows, relative, labelWidth, columnWidth);
@@ -309,7 +313,7 @@ export function layOut(answer: Rows, { width: wide, relative, all, measure, name
     const ring = ringOf(row);
     const end = Math.min(labelWidth - 6, nX - 8 - measure(n, 12, 400));
     const cut = (to: number) => clip(name, to - 6, measure, 12, row.focus ? FOCUS_WEIGHT : 400);
-    const short = cut(Math.min(end, ringX - RING_GAP));
+    const short = cut(Math.min(end, (ring === null ? itemsX : ringX) - SIGN_GAP));
     const cells = columns.map((column) => cellOf(row, column, colorValues, barWidth, one, total));
     const barY = y + (rowHeight - 2 - BAR) / 2;
     return {
@@ -321,7 +325,7 @@ export function layOut(answer: Rows, { width: wide, relative, all, measure, name
       marked: row.marked,
       focus: row.focus,
       label: ring === 'rest' ? short : cut(end),
-      hover: ring === null ? cut(end) : short,
+      hover: short,
       whole: name,
       ring,
       at: row.at === null ? null : dayTime(row.at, answer.zone),
@@ -365,6 +369,7 @@ export function layOut(answer: Rows, { width: wide, relative, all, measure, name
     bottom,
     rows: lines,
     ringX,
+    itemsX,
     focusEnd: held > 0 ? top + held * rowHeight - 1 : null,
     medians,
     shown: rows.length,

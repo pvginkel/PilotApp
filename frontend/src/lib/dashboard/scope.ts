@@ -175,6 +175,27 @@ export function valuesNamed(state: ViewState): Named[] {
 export const focusNamed = (state: ViewState): Named[] =>
   state.focus === null || !isSeries(state) ? [] : [{ dimension: state.focus.dimension, value: state.focus.key, scope: scopeOf(state, []) }];
 
+/** The part an event's kind is a value of, and the grain of the events, no part, whose items' keys open on their kind. */
+const EVENT_KIND = 'event_kind';
+const EVENT = 'event';
+
+/** What names the item opened in the drawer: the item, or an event's kind. */
+export const openedNamed = ({ grain, key }: NonNullable<ViewState['item']>): Pick<Named, 'dimension' | 'value'> =>
+  grain === EVENT && key !== null ? { dimension: EVENT_KIND, value: key.slice(0, key.indexOf(':')) } : { dimension: grain, value: key };
+
+/** The dimension the drawer's row is a value of: over time the grain, else the By, in order too, whose points are its values. */
+export const rowDimension = (state: ViewState): string => (state.presentation === 'time' ? state.axis! : state.by);
+
+/** What the open drawer's head names, the row it lists and the item opened in it, looked up in the view's time alone; none while it is closed. */
+export function drawerNamed(state: ViewState): Named[] {
+  if (!state.drawer) return [];
+  const scope = scopeOf(state, []);
+  return [
+    ...(state.selected === null ? [] : [{ dimension: rowDimension(state), value: state.selected.value, scope }]),
+    ...(state.item === null ? [] : [{ ...openedNamed(state.item), scope }]),
+  ];
+}
+
 /**
  * A chip's words, in four parts: what it is on, its "is not" where it is negated, what it names,
  * and how many more values it names than it shows, past three ("2 more"); and every value, for its

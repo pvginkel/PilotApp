@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import { answerKey, countsKey, eventsKey, formKey, lookOf, readState, scopeKey, StateFormError, writeState, type ViewState } from '@/lib/dashboard/state';
+import { answerKey, countsKey, eventsKey, formKey, itemsKey, lookOf, readState, scopeKey, StateFormError, writeState, type ViewState } from '@/lib/dashboard/state';
 
 const FILE = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -71,12 +71,12 @@ test('a change of each look-only part, on its own, asks nothing', () => {
     ];
     for (const changed of changes) {
       expect(lookOf(changed), about).not.toEqual(lookOf(state));
-      expect(keysOf(changed), about).toEqual(keysOf(state));
+      expect([...keysOf(changed), itemsKey(changed)], about).toEqual([...keysOf(state), itemsKey(state)]);
     }
   }
 });
 
-test('a row selected, its grain picked, an item opened and a call selected, each on its own, ask nothing', () => {
+test('a row selected, its grain picked, an item opened and a call selected, each on its own, ask nothing but the drawer’s list, which a call selected does not', () => {
   for (const { about, normal } of READING) {
     const state = readState(normal);
     const changes = [
@@ -89,6 +89,9 @@ test('a row selected, its grain picked, an item opened and a call selected, each
       expect(writeState(changed), about).not.toBe(normal);
       expect(keysOf(changed), about).toEqual(keysOf(state));
     }
+    const [row, grain, item] = changes.map(itemsKey);
+    expect(new Set([itemsKey(state), row, grain, item]).size, about).toBe(4);
+    expect(itemsKey({ ...changes[3], call: 99 }), about).toBe(itemsKey(changes[3]));
   }
 });
 
@@ -104,6 +107,10 @@ test('each read is keyed by the parts it is read of, a state of its own', () => 
     expect(countsKey(whole(presentation))).toBe(`t=all&by=psession&${figures}&${rest}`);
     expect(scopeKey(whole(presentation))).toBe(`t=all&${rest}`);
   }
+  // The drawer's list takes its grain from the first measure alone, and its row from a series' points.
+  const listed = 'sel=s1&ig=conversation&it=conversation,7&f=project:p1';
+  for (const presentation of ['', '&p=table', '&p=lanes']) expect(itemsKey(whole(presentation))).toBe(`t=all&by=psession&m=cost.sum&${rest}&${listed}`);
+  for (const presentation of ['&p=order', '&p=time,day']) expect(itemsKey(whole(presentation))).toBe(`t=all&by=psession${presentation}&m=cost.sum&${rest}&${listed}`);
   // The band's length is the page's to write: a series is asked again, the server for no form.
   const longer = { ...whole('&p=order'), roll: { read: 20, before: 30 } };
   expect(answerKey(longer)).not.toBe(answerKey(whole('&p=order')));

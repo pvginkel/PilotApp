@@ -1,61 +1,29 @@
 /**
- * The focus's ring in a chart's SVG (F164.7; `lib/dashboard/focus.ts`), a button of its own on what may be
- * a button too, as a row is: at rest on what holds the focus, else there while its row, the `ringed`
- * around it, has the pointer or the keyboard's focus (dashboard.css, `.ringed`). Over it the chart's own
- * panel gives way to its title, what a press on it does.
+ * The focus's ring (F164.7; `lib/dashboard/focus.ts`): at rest on what holds the focus, else there while
+ * its row has the pointer or the keyboard's focus. In a chart it is a control of the row's
+ * (`row-control.tsx`); in a table a button in a cell of its own (dashboard.css, `.focusbtn`).
  */
 
-import type { KeyboardEvent, MouseEvent } from 'react';
+import type { MouseEvent } from 'react';
 import { RING, type Ring } from '@/lib/dashboard/focus';
 import { cn } from '@/lib/utils';
+import { RowControl, type RowControlProps } from './row-control';
 
-/** From the ring's left to that of what takes its press, and that one's width. */
-const REACH = 2;
-const WIDTH = 16;
+const TEST_ID = 'dashboard.focus-ring';
 
-interface FocusRingProps {
-  ring: Ring;
-  /** The ring's left and its baseline. */
-  x: number;
-  y: number;
-  /** The top and the height of its row, which take its press. */
-  top: number;
-  height: number;
-  title: string;
-  /** None while the chart drawn is not the view's. */
-  onPress: (() => void) | undefined;
-  /** The pointer is over it: what the chart draws by the pointer is taken away. */
-  onOver: () => void;
+export function FocusRing({ ring, ...at }: { ring: Ring } & Omit<RowControlProps, 'sign' | 'on' | 'testId'>) {
+  return <RowControl {...at} sign={RING} on={ring === 'rest'} testId={TEST_ID} />;
 }
 
-export function FocusRing({ ring, x, y, top, height, title, onPress, onOver }: FocusRingProps) {
-  const press = (event: MouseEvent | KeyboardEvent) => {
+/** The ring in a table's row, which may take a press too. */
+export function FocusButton({ ring, title, onPress }: { ring: Ring; title: string; onPress: () => void }) {
+  const press = (event: MouseEvent) => {
     event.stopPropagation();
-    onPress?.();
+    onPress();
   };
   return (
-    <g
-      className={cn('ring', ring === 'rest' && 'on')}
-      role="button"
-      tabIndex={0}
-      aria-label={title}
-      onClick={press}
-      onKeyDown={(event) => {
-        if (event.key !== 'Enter' && event.key !== ' ') return;
-        event.preventDefault();
-        press(event);
-      }}
-      onMouseMove={(event) => {
-        event.stopPropagation();
-        onOver();
-      }}
-      data-testid="dashboard.focus-ring"
-    >
-      <title>{title}</title>
-      <rect x={x - REACH} y={top} width={WIDTH} height={height} className="reach" />
-      <text x={x} y={y}>
-        {RING}
-      </text>
-    </g>
+    <button type="button" className={cn('focusbtn', ring === 'rest' && 'on')} title={title} aria-label={title} onClick={press} data-testid={TEST_ID}>
+      {RING}
+    </button>
   );
 }

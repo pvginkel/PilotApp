@@ -30,6 +30,7 @@ import { toApiError } from '@/lib/api/api-error';
 import { api } from '@/lib/api/client';
 import { WRITES_PASS_OVER } from '@/lib/api/generated/hooks';
 import type { components } from '@/lib/api/generated/types';
+import type { Items } from './items';
 import type { Rows } from './rows-layout';
 import type { Strip } from './series-events';
 import type { Series } from './series-layout';
@@ -160,6 +161,21 @@ export function eventsQuery(key: string) {
     queryKey: [FIGURES, 'events', key],
     queryFn: async ({ signal }): Promise<Strip> => {
       const { data, error, response } = await api.GET('/api/dashboard/series/events', { params: { query: { state: key } }, signal });
+      if (error !== undefined) throw toApiError(error, response.status);
+      return data;
+    },
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    meta: KEPT_FROM_WRITES,
+  });
+}
+
+/** The items behind a row of a view, or behind all of it, or an opened item's calls, `key` the parts of its state they are read of (`itemsKey`). */
+export function itemsQuery(key: string) {
+  return queryOptions({
+    queryKey: [FIGURES, 'items', key],
+    queryFn: async ({ signal }): Promise<Items> => {
+      const { data, error, response } = await api.GET('/api/dashboard/items', { params: { query: { state: key } }, signal });
       if (error !== undefined) throw toApiError(error, response.status);
       return data;
     },

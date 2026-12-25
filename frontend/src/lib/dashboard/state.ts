@@ -6,7 +6,8 @@
  * server's `LOOK`, which no answer of the engine reads. Each read of the page's is keyed by the parts
  * its answer is read of and no other (F160.6), a state of its own that the server is asked with, so
  * that a change of another part asks it nothing: a view's answer (`answerKey`), a series' events
- * (`eventsKey`), the quick filters' counts (`countsKey`) and what is listed of its scope (`scopeKey`).
+ * (`eventsKey`), the quick filters' counts (`countsKey`), the drawer's list (`itemsKey`) and what is
+ * listed of its scope (`scopeKey`).
  *
  * The page reads the forms the server writes, its answers' `address`, a saved view's and its own
  * writes, in any order of their parts, a part left out taking its default. A spelling the server
@@ -53,6 +54,9 @@ const EVENTS: readonly PartKey[] = ['t', 'by', 'p', 'dr', 'c', 'b'];
 
 /** The parts the quick filters' counts are read of: the scope, and for one on the By's rows the By and the measures they are judged on. */
 const COUNTS: readonly PartKey[] = ['t', 'by', 'm', 'dr', 'c', 'b'];
+
+/** The parts the drawer's list is read of: the view's scope and its By, the row listed, its grain and the item opened, and the focus, which it marks. */
+const ITEMS: readonly PartKey[] = ['t', 'by', 'm', 'dr', 'c', 'b', 'sel', 'ig', 'it', 'f'];
 
 /** The parts that scope a view: its time, its drill, its chips and its quick filters. */
 const SCOPE: readonly PartKey[] = ['t', 'dr', 'c', 'b'];
@@ -667,6 +671,13 @@ export const eventsKey = (state: ViewState): string => only(state, EVENTS);
 
 /** What the quick filters' counts are read of. */
 export const countsKey = (state: ViewState): string => only(state, COUNTS);
+
+/**
+ * What the drawer's list is read of: of the measures the first alone, whose grain is the list's where
+ * none is picked and which the outlier rows are judged on; and in a series the presentation, whose
+ * points its row is one of.
+ */
+export const itemsKey = (state: ViewState): string => only({ ...state, measures: state.measures.slice(0, 1) }, isSeries(state) ? [...ITEMS, 'p'] : ITEMS);
 
 /** The view's scope, which By's counts and a filter's values are read of. */
 export const scopeKey = (state: ViewState): string => only(state, SCOPE);

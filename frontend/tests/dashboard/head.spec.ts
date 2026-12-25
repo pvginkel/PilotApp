@@ -65,7 +65,7 @@ const counted = (dashboard: DashboardPage, page: Page) =>
 const headings = (dashboard: DashboardPage, of: 'by' | 'color') => dashboard.listGroups(of).evaluateAll((groups) => groups.map((group) => group.querySelector('.menu-head')?.textContent ?? null));
 
 test.describe('The card’s head', () => {
-  test('holds By and the presentation, at the right + Measure, Color, Relative and Options, an icon alone, and nothing later work brings', async ({ people, projects, collection, shell, dashboard }) => {
+  test('holds By and the presentation, at the right + Measure, Color, Relative, and Options and Items, an icon each, and nothing later work brings', async ({ people, projects, collection, shell, dashboard }) => {
     const { recipeBox, chip } = await tally(people, projects, collection);
     await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&col=psession`)}`);
 
@@ -74,8 +74,9 @@ test.describe('The card’s head', () => {
     await expect(dashboard.tablePresentation).toHaveAttribute('aria-pressed', 'false');
     await expect(dashboard.colorWords).toHaveText('Pilot session');
     await expect(dashboard.relative).toHaveAttribute('aria-pressed', 'false');
-    await expect(dashboard.cardHead.getByRole('button')).toHaveText(['ByProject', 'Rows', 'Over time', 'Table', 'Measure', 'ColorPilot session', 'Relative', '']);
-    await expect(dashboard.cardHead.getByRole('button').last()).toHaveAccessibleName('Options');
+    await expect(dashboard.cardHead.getByRole('button')).toHaveText(['ByProject', 'Rows', 'Over time', 'Table', 'Measure', 'ColorPilot session', 'Relative', '', '']);
+    await expect(dashboard.cardHead.getByRole('button').nth(-2)).toHaveAccessibleName('Options');
+    await expect(dashboard.cardHead.getByRole('button').last()).toHaveAccessibleName('Items');
     await expect(dashboard.copy).toHaveCount(0);
     await expect(dashboard.csv).toHaveCount(0);
   });

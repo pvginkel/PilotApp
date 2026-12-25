@@ -45,6 +45,9 @@ const PANEL_WIDTHS: PanelWidths = { project: 420, draft: 0.5 };
 /** The lists' width off a phone until set (F175.7). */
 const LIST_WIDTH = 300;
 
+/** The dashboard's drawer's width until set, a share of the window (F165.1). */
+const DRAWER_SHARE = 0.5;
+
 /** What a tab of the desktop's tab line shows (F28.8). */
 const DOC_TAB_KINDS = ['document', 'attachment', 'handbook', 'journal', 'project-document'] as const;
 type DocTabKind = (typeof DOC_TAB_KINDS)[number];
@@ -128,6 +131,8 @@ interface BrowserState {
   panelWidths: PanelWidths;
   /** The one width of the project list and Chat's list off a phone, in pixels, as the person last set it (F175.7). */
   listWidth: number;
+  /** The width of the dashboard's drawer, one for every view tab, as a share of the window, as the person last set it (F165.1). */
+  drawerShare: number;
   /** The chat last open in Chat, by its id, which `#chat/` opens off a phone (F175.2); none where it was a new chat, or none was. */
   lastChat: string | null;
   /** Each project's tab line, by the project's id, while a tab of it is open (F1.6, F28.8). */
@@ -158,6 +163,7 @@ function load(): BrowserState {
     panels: loadPanels(saved.panels),
     panelWidths: loadPanelWidths(saved.panelWidths),
     listWidth: typeof saved.listWidth === 'number' && saved.listWidth > 0 ? saved.listWidth : LIST_WIDTH,
+    drawerShare: typeof saved.drawerShare === 'number' && saved.drawerShare > 0 && saved.drawerShare < 1 ? saved.drawerShare : DRAWER_SHARE,
     lastChat: typeof saved.lastChat === 'string' ? saved.lastChat : null,
     lines: loadLines(saved.lines),
     viewTabs: loadViewTabs(saved.viewTabs),

@@ -46,6 +46,9 @@ export function dayTime(at: string, zone: string, now: Date = new Date()): strin
   return `${shown.day} ${MONTHS[shown.month - 1]}${year} ${pad(shown.hour)}:${pad(shown.minute)}`;
 }
 
+/** `dayTime` to the second, which a zone's offset leaves as it is: "7 Nov 09:52:07". */
+export const dayTimeSeconds = (at: string, zone: string, now?: Date): string => `${dayTime(at, zone, now)}:${pad(new Date(at).getUTCSeconds())}`;
+
 const axisFormats = new Map<string | undefined, Intl.DateTimeFormat>();
 
 /** A day on a chart's axis, its day and its month as numbers as `locale` orders them, the browser's by default: "7-11", "07/11". */

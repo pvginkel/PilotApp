@@ -17,7 +17,9 @@
  * tools in the card's head (`window-tools.tsx`, `use-chart-window.ts`), and what a series draws is
  * chosen in Options there (`series-options.tsx`); its events are a read of their own, asked once it
  * stands (`use-series-events.ts`). The legend of the rows and of a series lights the color's values,
- * and the focus's ring on them drops it, or opens the view on another thing (`use-focus.ts`). Each move
+ * and the focus's ring on them drops it, or opens the view on another thing (`use-focus.ts`). At the
+ * main area's right stands the drawer, once opened from a row, from All or from the head, the items
+ * behind it a list (`items-drawer.tsx`). Each move
  * of the view keeps the sorts the tab remembers by By (`sorts.ts`), the state the tab opened with read
  * for the first of them, and lets the window go with the place it lay in (`window.ts`); one that
  * changes the view's look alone asks nothing. The tabs follow the address (`use-view-tabs.ts`), read
@@ -30,9 +32,9 @@
  * sight holds its view's queries without reading them, so that the walk's event leaves them stale
  * and they are read again as the tab is brought into view. By's counts under way are the screen's,
  * each followed over the stream until it ends or no tab stands in its scope (`by-counts.ts`). Where
- * a tab's main area and its table were scrolled to is kept with it in the browser, each its own
- * (`use-kept-scroll.ts`). The windows its zooms left, which Undo goes back over, are the page's alone,
- * kept for as long as the tab is open.
+ * a tab's main area, its table and its drawer were scrolled to is kept with it in the browser, each its
+ * own (`use-kept-scroll.ts`). The windows its zooms left, which Undo goes back over, are the page's alone,
+ * kept for as long as the tab is open; and so is the sort of the drawer's lists, one for every tab.
  */
 
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
@@ -41,6 +43,7 @@ import { useSseContext } from '@/contexts/sse-context';
 import { ByCounts, useByCountTasks, useCountFollowed } from '@/hooks/use-by-counts';
 import { useChartWindow } from '@/hooks/use-chart-window';
 import { ReadFailures, shapeOf, useDashboardView, type Failure } from '@/hooks/use-dashboard-view';
+import { useDrawer } from '@/hooks/use-drawer';
 import { useDrills } from '@/hooks/use-drills';
 import { useFocus } from '@/hooks/use-focus';
 import { useKeptScroll } from '@/hooks/use-kept-scroll';
@@ -53,15 +56,17 @@ import { useViewWords } from '@/hooks/use-view-words';
 import { WriteFailures } from '@/hooks/use-view-writes';
 import { useWalkReads } from '@/hooks/use-walk-reads';
 import { byCountsQuery, type ByCountTasks, type Count } from '@/lib/dashboard/by-counts';
-import { addressQuery, answerQuery, eventsQuery, knowNormal, quickFilterCountsQuery, stateOf } from '@/lib/dashboard/queries';
-import { focusNamed, valuesNamed } from '@/lib/dashboard/scope';
+import { UNSORTED, type ItemSorts } from '@/lib/dashboard/items';
+import { addressQuery, answerQuery, eventsQuery, itemsQuery, knowNormal, quickFilterCountsQuery, stateOf } from '@/lib/dashboard/queries';
+import { drawerNamed, focusNamed, valuesNamed } from '@/lib/dashboard/scope';
 import { seriesLine } from '@/lib/dashboard/series-window';
 import { settle } from '@/lib/dashboard/sorts';
-import { answerKey, countsKey, eventsKey, formKey, isSeries, placeKey, readState, scopeKey, writeState, type ViewState } from '@/lib/dashboard/state';
+import { answerKey, countsKey, eventsKey, formKey, isSeries, itemsKey, placeKey, readState, scopeKey, writeState, type ViewState } from '@/lib/dashboard/state';
 import { stepped, stepsAt, undone, windowed, type Steps } from '@/lib/dashboard/window';
 import { cn } from '@/lib/utils';
 import { Banner, type Wrote } from './banner';
 import { CardHead } from './card-head';
+import { ItemsDrawer } from './items-drawer';
 import { DragLayer, Refused } from './measure-heads';
 import { RowsChart } from './rows-chart';
 import { RowsTable } from './rows-table';
@@ -86,6 +91,7 @@ export function DashboardScreen({ shown }: { shown: boolean }) {
   const [zooms, setZooms] = useState<Readonly<Record<string, Steps>>>({});
   const ofOpen = Object.entries(zooms).filter(([id]) => tabs.some((tab) => tab.id === id));
   if (ofOpen.length < Object.keys(zooms).length) setZooms(Object.fromEntries(ofOpen));
+  const [itemSorts, setItemSorts] = useState<ItemSorts>(UNSORTED);
   // A write's failure, until its banner is closed.
   const [failed, setFailed] = useState<Failure | null>(null);
   const wrote = { failure: failed, close: () => setFailed(null) };
@@ -125,6 +131,8 @@ export function DashboardScreen({ shown }: { shown: boolean }) {
                       reads={[...reads.values()]}
                       steps={zooms[at.id]}
                       onSteps={(steps) => setZooms((was) => ({ ...was, [at.id]: steps }))}
+                      itemSorts={itemSorts}
+                      onItemSorts={setItemSorts}
                     />
                   )}
                   {tabs.map((tab) => tab !== at && tab.now !== null && <KeptView key={tab.id} now={tab.now} />)}
@@ -153,9 +161,12 @@ interface ViewProps {
   /** The windows it had before its zooms, none before the first, and their keeping. */
   steps: Steps | undefined;
   onSteps: (steps: Steps) => void;
+  /** The sorts of the drawer's lists, and their keeping. */
+  itemSorts: ItemSorts;
+  onItemSorts: (sorts: ItemSorts) => void;
 }
 
-function View({ tab, now, one, moves, wrote, reads, steps, onSteps }: ViewProps) {
+function View({ tab, now, one, moves, wrote, reads, steps, onSteps, itemSorts, onItemSorts }: ViewProps) {
   const queryClient = useQueryClient();
   const view = useDashboardView(now);
   const { answer, state } = view;
@@ -167,12 +178,13 @@ function View({ tab, now, one, moves, wrote, reads, steps, onSteps }: ViewProps)
   useQuery({ ...byCountsQuery(state === null ? '' : scopeKey(state)), notifyOnChangeProps: [] });
   const drawn = answer === undefined ? null : readState(stateOf(answer.address));
   // The focus of the series drawn is named until the next one is.
-  const label = useValueLabels([...(state === null ? [] : valuesNamed(state)), ...(drawn === null ? [] : focusNamed(drawn))]);
+  const label = useValueLabels([...(state === null ? [] : [...valuesNamed(state), ...drawerNamed(state)]), ...(drawn === null ? [] : focusNamed(drawn))]);
   const inTime = drawn !== null && state !== null && JSON.stringify(drawn.time) === JSON.stringify(state.time);
   // The answer's window, where the answer drawn is of the time shown.
   const window = inTime ? answer!.window : undefined;
-  const mainScroll = useKeptScroll(tab.id, 'main');
-  const tableScroll = useKeptScroll(tab.id, 'table');
+  const mainScroll = useKeptScroll(tab.id, 'main', '');
+  const tableScroll = useKeptScroll(tab.id, 'table', '');
+  const drawerScroll = useKeptScroll(tab.id, 'drawer', state === null ? undefined : state.drawer ? itemsKey(state) : null);
   const table = view.table && series === undefined;
   const openedRead = useQuery({ ...addressQuery(queryClient, tab.opened ?? ''), enabled: tab.opened !== null });
   const opened = openedRead.data === undefined ? null : readState(stateOf(openedRead.data.address));
@@ -191,6 +203,10 @@ function View({ tab, now, one, moves, wrote, reads, steps, onSteps }: ViewProps)
   const drills = useDrills(state, answer, place);
   const focus = useFocus({ now, state, place, landed: (next) => settling(next).state });
   const ringed = view.inPlace ? focus : undefined;
+  const drawer = useDrawer(state, (next) => place(next, true));
+  const listItems = view.inPlace ? drawer?.list : undefined;
+  // The main area's box and the drawer's, which the divider between them measures.
+  const [body, setBody] = useState<HTMLDivElement | null>(null);
   const inColor = state !== null && answer !== undefined && (answer.color?.key ?? null) === state.color;
   const light = inColor ? (lit: ViewState['lit']) => place({ ...state, lit }, true) : undefined;
   const changing = view.changing || focus.opening;
@@ -216,53 +232,59 @@ function View({ tab, now, one, moves, wrote, reads, steps, onSteps }: ViewProps)
         {one && <NewViewButton moves={moves} />}
       </div>
       <Banner failures={[view.failure, ...reads, wrote.failure]} onClose={(failure) => failure === wrote.failure && wrote.close()} />
-      <div ref={table ? undefined : mainScroll} className={cn('dash-main', table && 'fit')} data-testid="dashboard.main">
-        {state !== null && <Scope state={state} label={label} onState={place} />}
-        <section className={changing ? 'dash-card changing' : 'dash-card'} aria-label="View" aria-busy={changing} data-testid="dashboard.card">
-          {state !== null && (
-            <CardHead
-              state={state}
-              rows={rows}
-              tools={line !== null && <WindowTools window={chartWindow} whole={line.wholeWords} steps={before.length} onUndo={() => rezoom(undone(before, state))} />}
-              options={isSeries(state) && series !== undefined ? <SeriesOptions state={state} series={series} zoom={view.zoom} events={events} onState={(next) => place(next, true)} /> : null}
-              onState={place}
-            />
-          )}
-          <div className="dash-chart">
-            {heads === null ? (
-              <p className="empty">Loading the view…</p>
-            ) : (
-              <>
-                <Refused heads={heads} />
-                {series !== undefined && (
-                  <SeriesChart
-                    series={series}
-                    heads={heads}
-                    draw={heads.state.draw}
-                    markers={heads.state.markers}
-                    events={events}
-                    eventKinds={heads.state.events}
-                    relative={view.relative}
-                    onLit={light}
-                    focus={drawn!.focus === null ? null : label(drawn!.focus.dimension, drawn!.focus.key)}
-                    onDropFocus={ringed?.drop}
-                    zoom={view.zoom}
-                    chartWindow={chartWindow}
-                    drill={drills.series}
-                  />
-                )}
-                {rows !== undefined && (table ? <RowsTable rows={rows} heads={heads} scrollRef={tableScroll} /> : <RowsChart rows={rows} heads={heads} relative={view.relative} onLit={light} onDrill={drills.rows} focus={ringed} />)}
-              </>
+      <div ref={setBody} className="dash-body">
+        <div ref={table ? undefined : mainScroll} className={cn('dash-main', table && 'fit')} data-testid="dashboard.main">
+          {state !== null && <Scope state={state} label={label} onState={place} />}
+          <section className={changing ? 'dash-card changing' : 'dash-card'} aria-label="View" aria-busy={changing} data-testid="dashboard.card">
+            {state !== null && (
+              <CardHead
+                state={state}
+                rows={rows}
+                tools={line !== null && <WindowTools window={chartWindow} whole={line.wholeWords} steps={before.length} onUndo={() => rezoom(undone(before, state))} />}
+                options={isSeries(state) && series !== undefined ? <SeriesOptions state={state} series={series} zoom={view.zoom} events={events} onState={(next) => place(next, true)} /> : null}
+                onItems={drawer!.toggle}
+                onState={place}
+              />
             )}
-          </div>
-        </section>
+            <div className="dash-chart">
+              {heads === null ? (
+                <p className="empty">Loading the view…</p>
+              ) : (
+                <>
+                  <Refused heads={heads} />
+                  {series !== undefined && (
+                    <SeriesChart
+                      series={series}
+                      heads={heads}
+                      draw={heads.state.draw}
+                      markers={heads.state.markers}
+                      events={events}
+                      eventKinds={heads.state.events}
+                      relative={view.relative}
+                      onLit={light}
+                      focus={drawn!.focus === null ? null : label(drawn!.focus.dimension, drawn!.focus.key)}
+                      onDropFocus={ringed?.drop}
+                      zoom={view.zoom}
+                      chartWindow={chartWindow}
+                      drill={drills.series}
+                    />
+                  )}
+                  {rows !== undefined && (table ? <RowsTable rows={rows} heads={heads} onItems={listItems} scrollRef={tableScroll} /> : <RowsChart rows={rows} heads={heads} relative={view.relative} onLit={light} onDrill={drills.rows} onItems={listItems} focus={ringed} />)}
+                </>
+              )}
+            </div>
+          </section>
+        </div>
+        {state !== null && state.drawer && (
+          <ItemsDrawer body={body} state={state} moves={drawer!} focus={focus} label={label} sorts={itemSorts} onSorts={onItemSorts} scrollRef={drawerScroll} />
+        )}
       </div>
       {heads !== null && <DragLayer layer={heads.layer} />}
     </>
   );
 }
 
-/** A tab out of sight: its view's answers held, never read, so that they stay for as long as the tab, its series' events, its values' labels and its two counts with them. */
+/** A tab out of sight: its view's answers held, never read, so that they stay for as long as the tab, its series' events, its drawer's list, its values' labels and its two counts with them. */
 function KeptView({ now }: { now: string }) {
   const queryClient = useQueryClient();
   const { addEventListener, isConnected, requestId } = useSseContext();
@@ -270,9 +292,10 @@ function KeptView({ now }: { now: string }) {
   const state = address.data === undefined ? null : readState(stateOf(address.data.address));
   useQuery({ ...answerQuery(state === null ? 'rows' : shapeOf(state), state === null ? '' : answerKey(state)), enabled: false });
   useQuery({ ...eventsQuery(state === null ? '' : eventsKey(state)), enabled: false });
+  useQuery({ ...itemsQuery(state === null ? '' : itemsKey(state)), enabled: false });
   useQuery({ ...quickFilterCountsQuery(state === null ? '' : countsKey(state), addEventListener, isConnected ? requestId : null), enabled: false });
   useQuery({ ...byCountsQuery(state === null ? '' : scopeKey(state)), notifyOnChangeProps: [] });
-  useValueLabels(state === null ? [] : [...valuesNamed(state), ...focusNamed(state)], false);
+  useValueLabels(state === null ? [] : [...valuesNamed(state), ...drawerNamed(state), ...focusNamed(state)], false);
   return null;
 }
 

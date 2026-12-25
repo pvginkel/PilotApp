@@ -99,10 +99,10 @@ test.describe('In the rows', () => {
     return layOutRows(answer, { width, relative: false, all: false, measure, names: ['Cost', 'Calls'], ringOf: ({ key }) => rows.find(([label]) => label === key)![2] });
   };
 
-  test('a label is cut short of the ring where it stands at rest, and while it shows under the pointer; one with no ring has its column', () => {
-    // The label's column is 220 px, the ring 30 before its end.
+  test('a label is cut short of the ring where it stands at rest, and while it shows under the pointer; one with no ring has its column, and under the pointer is cut short of the items’ sign', () => {
+    // The label's column is 220 px, the ring 30 before its end and the items' sign 14.
     const layout = chart(1000, [LONG, true, 'rest'], [`${LONG}.`, false, 'hover'], [`${LONG}!`, false, null], ['Bikes', false, 'hover']);
-    expect(layout.ringX).toBe(190);
+    expect([layout.ringX, layout.itemsX]).toEqual([190, 206]);
     const [rest, hover, none, short] = layout.rows;
     const end = (label: string) => 6 + measure(label);
     expect(end(rest.label)).toBeLessThanOrEqual(186);
@@ -111,8 +111,9 @@ test.describe('In the rows', () => {
     expect(end(hover.label)).toBeGreaterThan(190);
     expect(end(hover.hover)).toBeLessThanOrEqual(186);
     expect(hover.hover).toMatch(/…$/);
-    expect(none.hover).toBe(none.label);
-    expect(end(none.label)).toBeGreaterThan(190);
+    expect(end(none.label)).toBeGreaterThan(202);
+    expect(end(none.hover)).toBeLessThanOrEqual(202);
+    expect(end(none.hover)).toBeGreaterThan(190);
     expect([short.label, short.hover]).toEqual(['Bikes', 'Bikes']);
     expect(layout.rows.map(({ whole }) => whole)).toEqual([LONG, `${LONG}.`, `${LONG}!`, 'Bikes']);
   });

@@ -5,12 +5,14 @@
  * before its name; each row's share of All with a bar against the largest's. A measure's heading
  * is its figure's column's (`measure-heads.tsx`), its slot the figure's and its n's. It scrolls both ways
  * inside the card, its headings in sight above the rows. The first 1,000 rows are drawn; Copy and
- * CSV take them all.
+ * CSV take them all. A press on a row opens the drawer on the items behind it, one on the All row on all
+ * of them, each row's name a button that does the same; the row whose items the drawer lists is tinted.
  */
 
 import type { Ref } from 'react';
 import { dayTime } from '@/lib/dashboard/dates';
 import { whole } from '@/lib/dashboard/figures';
+import { valueText } from '@/lib/dashboard/queries';
 import { SHOW_ALL, type Rows } from '@/lib/dashboard/rows-layout';
 import { columnsOf, type Column } from '@/lib/dashboard/table';
 import { cn } from '@/lib/utils';
@@ -23,12 +25,15 @@ const BAR = 40;
 interface RowsTableProps {
   rows: Rows;
   heads: Heads;
+  /** Opens the drawer on the items of a row, or of all with none; none while the rows drawn are not the view's. */
+  onItems: ((row: Rows['rows'][number] | null) => void) | undefined;
   /** The box that scrolls, whose scroll the tab keeps. */
   scrollRef: Ref<HTMLDivElement>;
 }
 
-export function RowsTable({ rows, heads, scrollRef }: RowsTableProps) {
+export function RowsTable({ rows, heads, onItems, scrollRef }: RowsTableProps) {
   const columns = columnsOf(rows, heads.names);
+  const listed = heads.state.drawer ? heads.state.selected : null;
   const shown = rows.rows.slice(0, SHOW_ALL);
   const share = columns.find((column) => column.kind === 'share');
   const widest = share === undefined ? 0 : Math.max(...shown.map((row) => share.value(row) ?? 0), 1e-9);
@@ -73,16 +78,26 @@ export function RowsTable({ rows, heads, scrollRef }: RowsTableProps) {
           </thead>
           {shown.length > 0 && (
             <tbody>
-              <tr className="allrow" data-testid="dashboard.table.all">
-                <td className="lab">All · {whole(rows.total_rows)}</td>
+              <tr className={cn('allrow', onItems !== undefined && 'press')} onClick={onItems && (() => onItems(null))} data-testid="dashboard.table.all">
+                <td className="lab">
+                  <button type="button" className="t">
+                    All · {whole(rows.total_rows)}
+                  </button>
+                </td>
                 {cells(rows.all, true)}
               </tr>
               {shown.map((row, index) => (
-                <tr key={index} className={cn(row.marked && 'marked')} data-key={row.key === null ? '~' : String(row.key)} data-testid="dashboard.table.row">
+                <tr
+                  key={index}
+                  className={cn(row.marked && 'marked', onItems !== undefined && 'press', listed !== null && listed.value === valueText(row.key) && 'sel')}
+                  onClick={onItems && (() => onItems(row))}
+                  data-key={row.key === null ? '~' : String(row.key)}
+                  data-testid="dashboard.table.row"
+                >
                   <td className="lab">
-                    <div className="t" data-testid="dashboard.table.row.label">
+                    <button type="button" className="t" data-testid="dashboard.table.row.label">
                       {`${row.marked ? '◇ ' : ''}${row.label ?? String(row.key)}`}
-                    </div>
+                    </button>
                     {row.at !== null && (
                       <div className="at" data-testid="dashboard.table.row.at">
                         {dayTime(row.at, rows.zone)}

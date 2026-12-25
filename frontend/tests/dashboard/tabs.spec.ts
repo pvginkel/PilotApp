@@ -408,7 +408,7 @@ test.describe('The view tabs', () => {
     expect(answered()[1]).toContain('by=call');
   });
 
-  test('keep a tab’s answers out of sight for as long as the tab, past the five minutes a query no one reads is kept for: brought into view it draws them with every read refused', async ({
+  test('keep a tab’s answers out of sight for as long as the tab, its drawer’s list and the row that is of among them, past the five minutes a query no one reads is kept for: brought into view it draws them with every read refused', async ({
     page,
     people,
     projects,
@@ -419,8 +419,10 @@ test.describe('The view tabs', () => {
   }) => {
     await page.clock.install();
     const { first, chip } = await fourProjects(people, projects, collection);
-    await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`, 'byproj')}`);
+    await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&d=items&sel=${first}`, 'byproj')}`);
     await expect(dashboard.rows).toHaveCount(2);
+    await expect(dashboard.drawerItems).toHaveCount(3);
+    await expect(dashboard.drawerTitle).toHaveText(/^Items of Project Recipes/);
     await dashboard.go(dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`, 'bycall'));
     await expect(dashboard.rows).toHaveCount(TALLY.calls);
 
@@ -431,6 +433,8 @@ test.describe('The view tabs', () => {
     await lineTab(dashboard, 'Project').click();
     await expect(lineTab(dashboard, 'Project')).toHaveAttribute('aria-selected', 'true');
     await expect(dashboard.rows).toHaveCount(2);
+    await expect(dashboard.drawerItems).toHaveCount(3);
+    await expect(dashboard.drawerTitle).toHaveText(/^Items of Project Recipes/);
   });
 
   test('come back after a reload, each one’s state, the tab at hand and its scroll; Dashboard opens on the tab the browser holds; a window beside it keeps its own', async ({
