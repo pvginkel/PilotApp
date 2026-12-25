@@ -147,7 +147,8 @@ SUITES = {
     "Test frontend": "pilot-frontend-validation",
 }
 """The stages of the Jenkinsfile whose suites report to Jenkins, each with the
-Job that names its artifacts' folder. The sidecar's and the collector's do not."""
+Job that names its artifacts' folder. The sidecar's, the collector's and the
+editors' proxy's do not."""
 
 SKIPPED_STAGE = re.compile(
     r'^(?:\[\S+\] )?Stage "(.+)" skipped due to earlier failure', re.MULTILINE

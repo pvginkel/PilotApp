@@ -26,11 +26,13 @@ PRD_VALUES = "config/prd/values.yaml"
 
 
 def _images(build: int) -> list[str]:
-    """What the backend's, the MCP server's and the UI's containers run."""
-    backend, ui = (
-        f"registry:5000/{image}:prd-{build}" for image in ("pilot", "pilot-ui")
+    """What the backend's, the MCP server's, the UI's and the editors' proxy's
+    containers run."""
+    backend, ui, editors = (
+        f"registry:5000/{image}:prd-{build}"
+        for image in ("pilot", "pilot-ui", "pilot-codeproxy")
     )
-    return [backend, backend, ui]
+    return [backend, backend, ui, editors]
 
 
 def _pod(
@@ -56,7 +58,8 @@ def _line(name: str, build: int = 7) -> str:
 def _values(build: int, ui: int | None = None) -> str:
     """Production's values, as a build's pins and a promotion have them."""
     pins = f"  pilot: ':prd-{build}'\n  pilotUI: ':prd-{ui or build}'\n"
-    return f"stage: prd\nimages:\n{pins}  collector: ':prd-{build}'\n"
+    others = f"  collector: ':prd-{build}'\n  codeproxy: ':prd-{build}'\n"
+    return f"stage: prd\nimages:\n{pins}{others}  glue: ':1'\n"
 
 
 OLD = _pod("pilot-old")
@@ -329,6 +332,20 @@ class TestAComparison:
         assert prd.removeprefix("# ") in printed
         pins = f"registry:5000/pilot-ui:prd-{build}, registry:5000/pilot:prd-{build}"
         assert pins in printed
+
+    @pytest.mark.parametrize("pin", ["", "  codeproxy: ''\n"], ids=["no", "an empty"])
+    def test_with_a_rollback_to_a_release_that_has_no_editors_proxy_is_0(
+        self, deploy: Repo, record: Record, recorded: str, pin: str
+    ) -> None:
+        _move(
+            deploy,
+            _values(6).replace("  codeproxy: ':prd-6'\n", pin),
+            "release-82",
+        )
+        now = _pod("pilot-new", build=6)
+        now["spec"] = {"containers": [{"image": image} for image in _images(6)[:-1]]}
+
+        assert record("--compare", recorded, listings=[_pods(now)]) == 0
 
     @pytest.mark.parametrize(
         ("release", "end"),

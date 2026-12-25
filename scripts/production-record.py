@@ -13,9 +13,10 @@ push), into `production` in the folder DEV_DELIVERY_DIR names, `tmp/delivery`
 without one, and Acceptance compares (docs/slice-test-deployed.md, step 1). Both
 print what they read:
 
-- a line for each of pilot-prd's pods, its name and its containers' images. A pod
-  that ended, `Failed` or `Succeeded`, has none: it runs nothing, and an eviction
-  leaves one that nothing deletes.
+- a line for each pod of Pilot's own in pilot-prd, its name and its containers'
+  images. The collector's and the status matrix's glue's have none. A pod that
+  ended, `Failed` or `Succeeded`, has none either: it runs nothing, and an
+  eviction leaves one that nothing deletes.
 - a line on the commit `prd` is at on origin, fetched in the clone beside this
   checkout, and on the release that moved it there: the promotion job tags each
   such commit `release-<m>`. One with no such tag has its committer's name
@@ -75,9 +76,14 @@ NO_POD = "no pod\n"
 ENDED = ("Failed", "Succeeded")
 """The phases of a pod that runs nothing and never will."""
 
-PINS = {"pilot": "registry:5000/pilot", "pilotUI": "registry:5000/pilot-ui"}
+PINS = {
+    "pilot": "registry:5000/pilot",
+    "pilotUI": "registry:5000/pilot-ui",
+    "codeproxy": "registry:5000/pilot-codeproxy",
+}
 """The keys of a stage's values, under `images`, that pin the pod's images, each
-with the image that the chart puts before the pin."""
+with the image that the chart puts before the pin. One that is empty, or that an
+older release's commit lacks, which a rollback goes to, has no container."""
 
 
 def _say(text: str) -> None:
@@ -162,7 +168,7 @@ def _prd() -> Prd | None:
 def _pinned(commit: str) -> set[str]:
     """The pod's images as the commit pins them for production."""
     pins = yaml.safe_load(_git("show", f"{commit}:config/prd/values.yaml"))["images"]
-    return {f"{image}{pins[key]}" for key, image in PINS.items()}
+    return {f"{image}{pins[key]}" for key, image in PINS.items() if pins.get(key)}
 
 
 def _record() -> int:
