@@ -128,9 +128,9 @@ test.describe('The calls', () => {
     const calls = conversation([call(1, '2026-11-12T08:00:00Z', { waited: 3_800, missCost: 0.24, missCause: 'ttl', events: past }), call(2, '2026-11-12T08:01:00Z', { waited: 20, events: past.slice(0, 1) })]);
     const [long, short] = placed(calls, NOW);
     expect([long.past, short.past]).toEqual([true, false]);
-    expect(wrongsOf(calls, long.call, long.past).map(({ words }) => words)).toEqual(['Cache miss: $0.24, ttl']);
-    expect(wrongsOf(calls, short.call, short.past).map(({ words }) => words)).toEqual(['Wait past the cache’s lifetime']);
-    expect(signsOf(long.call).map(({ kind }) => kind)).toEqual(['past_ttl', 'cache_miss']);
+    expect(wrongsOf(calls, long.call, long.past, []).map(({ words }) => words)).toEqual(['Cache miss: $0.24, ttl']);
+    expect(wrongsOf(calls, short.call, short.past, []).map(({ words }) => words)).toEqual(['Wait past the cache’s lifetime']);
+    expect(signsOf(long.call, []).map(({ kind }) => kind)).toEqual(['past_ttl', 'cache_miss']);
   });
 
   test('have a wait’s and a conversation’s length in words', () => {
@@ -167,7 +167,7 @@ test.describe('A call’s bar', () => {
         event('gate_red', 'Gate red', { is_error: true }),
       ],
     });
-    expect(wrongsOf(COLUMNS, held, false).map(({ words }) => words)).toEqual([
+    expect(wrongsOf(COLUMNS, held, false, []).map(({ words }) => words)).toEqual([
       'API error: 529',
       'Gate red',
       'Compaction: auto',
@@ -175,7 +175,7 @@ test.describe('A call’s bar', () => {
       'Tool use denied: Read, rule',
       'Output saved to disk: Bash, 90k characters',
     ]);
-    expect(signsOf(held).map(({ kind, words }) => [kind, words])).toEqual([
+    expect(signsOf(held, []).map(({ kind, words }) => [kind, words])).toEqual([
       ['api_error', 'API error'],
       ['gate_red', 'Gate red'],
       ['compaction', 'Compaction'],

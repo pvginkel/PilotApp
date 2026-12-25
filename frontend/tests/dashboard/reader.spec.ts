@@ -96,7 +96,7 @@ test.describe('A conversation', () => {
     await expect(dashboard.drawerList).toHaveCount(0);
 
     // The rail: the time, what the call did, its signs and its cost; the day, and the wait of more than an hour.
-    await expect(reader.line('Call 1')).toHaveText(/^\d{2}:\d{2}Look\$0\.22$/);
+    await expect(reader.line('Call 1')).toHaveText(/^\d{2}:\d{2}Read list\.md\$0\.22$/);
     await expect(reader.days.first()).toHaveText(/^\w{3} \d{1,2} \w{3}$/);
     await expect(reader.waits).toHaveText(['1 h 3 min']);
     expect(await reader.signs(reader.line('Call 4'))).toEqual(['Compaction', 'Cache miss']);
@@ -107,7 +107,8 @@ test.describe('A conversation', () => {
     await expect(reader.figures(reader.bar('Call 6'))).toHaveText(['Cost $0.24', 'Took 13s', 'Waited 1h 03m', 'Context 24k', 'Output 300']);
     expect(await reader.wrongs(reader.bar('Call 4'))).toEqual(['Compaction: auto', 'Cache miss: $0.25, compaction']);
     expect(await reader.wrongs(reader.bar('Call 6'))).toEqual(['Cache miss: $0.24, ttl']);
-    await expect(reader.gaps.last()).toHaveText('1 h 3 min wait, past the cache’s lifetime');
+    // After midnight the wait may run over it, its line then saying the day too.
+    await expect(reader.gaps.last()).toHaveText(/1 h 3 min wait, past the cache’s lifetime$/);
 
     await reader.back.click();
     await expect(dashboard.drawerNames).toHaveText([SPICES]);
@@ -295,13 +296,13 @@ test.describe('The rail', () => {
     return { ...loaded, state };
   }
 
-  /** The bar of the call `name`, as it stands from the conversation's top, the day and the wait before it over it. */
+  /** The bar of the call `name`, as it stands from the conversation's top, the day and the wait before it over it, in whole pixels. */
   const fromTop = (dashboard: DashboardPage, name: string) =>
     dashboard.reader.bar(name).evaluate((bar) => {
       const section = bar.closest('section')!;
       const before = section.previousElementSibling!;
       const start = before.matches('section') ? section : before;
-      return start.getBoundingClientRect().top - bar.closest('.rd-conversation')!.getBoundingClientRect().top;
+      return Math.trunc(start.getBoundingClientRect().top - bar.closest('.rd-conversation')!.getBoundingClientRect().top);
     });
 
   test('selects a call by a press on its line and steps through them by the up and down keys, Home and End, in place of the entry and asking nothing: the conversation goes to it and its line stays in sight', async ({ page, people, projects, collection, shell, dashboard }) => {
@@ -313,10 +314,10 @@ test.describe('The rail', () => {
 
     await reader.line('Call 3').click();
     expect(await reader.selected()).toEqual({ lines: ['Call 3'], bars: ['Call 3'] });
-    expect(await fromTop(dashboard, 'Call 3')).toBeCloseTo(0, 0);
+    expect(await fromTop(dashboard, 'Call 3')).toBeCloseTo(0);
     await page.keyboard.press('ArrowDown');
     expect((await reader.selected()).bars).toEqual(['Call 4']);
-    expect(await fromTop(dashboard, 'Call 4')).toBeCloseTo(0, 0);
+    expect(await fromTop(dashboard, 'Call 4')).toBeCloseTo(0);
     await page.keyboard.press('ArrowUp');
     await page.keyboard.press('ArrowUp');
     expect((await reader.selected()).lines).toEqual(['Call 2']);
@@ -426,6 +427,9 @@ test.describe('A conversation that cannot be read whole', () => {
     await expect(reader.startedBy).toHaveText(`Started by ${SPICES}`);
     await expect(reader.lines).toHaveCount(3);
     await expect(reader.figures(reader.bar('Call 1')).first()).toHaveText('Cost $0.01');
+    // No text stands for one that is not read, and the rail says what the labeller does.
+    await expect(reader.did).toHaveText(['Look', 'Look', 'Muse']);
+    await expect(reader.absent).toHaveCount(0);
 
     await collection.refuse();
     await dashboard.go(dashboardAddress(`${listing(chip)}&it=conversation,${chat.id}`));

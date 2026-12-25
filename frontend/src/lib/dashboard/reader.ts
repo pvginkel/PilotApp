@@ -4,7 +4,7 @@
  * list behind it; what its rail and its calls' bars say of each call, and its facts, from the calls'
  * answer, every call over all time in the file's order. Its texts are an answer of their own, the
  * collector's (`readingQuery`), of which the head's name and what stands for texts that cannot be read are
- * here.
+ * here, and the texts themselves in `reader-texts.ts`.
  *
  * Before a call stand its day, where it is another than the call's before it, and the wait it ended, where
  * that is long. *Took* runs from a call's sending to its completion, *Waited* from the completion of the
@@ -144,7 +144,10 @@ export function barOf(columns: CallColumns, call: Call): { time: string; exact: 
 
 // ------------------------------------------------------------------ what went wrong
 
-/** Events of a call that read alike, one sign for them all. */
+/** The kind of a tool's error, which no event says: the rail and the bar tell it beside the events. */
+export const TOOL_ERROR = 'tool_error';
+
+/** What happened in a call, an event or a tool's error; those that read alike have one sign for them all. */
 interface WentWrong {
   kind: string;
   isError: boolean;
@@ -158,31 +161,33 @@ function detailOf(columns: CallColumns, call: Call, { kind, detail }: CallEvent)
   return [...miss, qualifier, tool, characters === null ? null : `${figure('tokens', characters)} characters`, denial, command, trigger, model].filter((part) => part !== null).join(', ');
 }
 
-/** The events told once by `saying`, how often each past once, the errors first, else as they came. */
-function told(events: readonly CallEvent[], saying: (event: CallEvent) => string): WentWrong[] {
-  const held = new Map<string, { event: CallEvent; words: string; count: number }>();
-  for (const event of events) {
-    const words = saying(event);
-    const key = `${event.kind} ${words}`;
-    held.set(key, { event, words, count: (held.get(key)?.count ?? 0) + 1 });
+/** What happened told once, how often each past once, the errors first, else as it came. */
+function told(happened: readonly WentWrong[]): WentWrong[] {
+  const held = new Map<string, WentWrong & { count: number }>();
+  for (const each of happened) {
+    const key = `${each.kind} ${each.words}`;
+    held.set(key, { ...each, count: (held.get(key)?.count ?? 0) + 1 });
   }
   return [...held.values()]
-    .sort((one, other) => Number(other.event.is_error) - Number(one.event.is_error))
-    .map(({ event, words, count }) => ({ kind: event.kind, isError: event.is_error, words: count > 1 ? `${words} ×${whole(count)}` : words }));
+    .sort((one, other) => Number(other.isError) - Number(one.isError))
+    .map(({ kind, isError, words, count }) => ({ kind, isError, words: count > 1 ? `${words} ×${whole(count)}` : words }));
 }
 
-/** What went wrong in a call, as its rail line signs it: each kind once. */
-export const signsOf = ({ events }: Call): WentWrong[] => told(events, ({ label }) => label);
+/** What went wrong in a call, as its rail line signs it: each kind once, `failed` its tools that failed (`failedTools`) one more. */
+export const signsOf = ({ events }: Call, failed: readonly string[]): WentWrong[] =>
+  told([...events.map(({ kind, is_error, label }) => ({ kind, isError: is_error, words: label })), ...failed.map(() => ({ kind: TOOL_ERROR, isError: true, words: 'Tool error' }))]);
 
 /** The same as its bar says it, each with its detail; not the wait past the cache's lifetime where the line over the bar says it, `past`. */
-export const wrongsOf = (columns: CallColumns, call: Call, past: boolean): WentWrong[] =>
-  told(
-    call.events.filter(({ kind }) => !past || kind !== PAST_TTL),
-    (event) => {
-      const detail = detailOf(columns, call, event);
-      return detail === '' ? event.label : `${event.label}: ${detail}`;
-    },
-  );
+export const wrongsOf = (columns: CallColumns, call: Call, past: boolean, failed: readonly string[]): WentWrong[] =>
+  told([
+    ...call.events
+      .filter(({ kind }) => !past || kind !== PAST_TTL)
+      .map((event) => {
+        const detail = detailOf(columns, call, event);
+        return { kind: event.kind, isError: event.is_error, words: detail === '' ? event.label : `${event.label}: ${detail}` };
+      }),
+    ...failed.map((tool) => ({ kind: TOOL_ERROR, isError: true, words: `Tool error: ${tool}` })),
+  ]);
 
 // ------------------------------------------------------------------ the conversation
 
@@ -205,6 +210,9 @@ export function factsOf(calls: Calls, now: Date = new Date()): string[] {
     ...(models.length === 0 ? [] : [models.length > 2 ? `${models.length} models` : models.join(', ')]),
   ];
 }
+
+/** What stands over what followed the last call, of those the reader holds where it has more. */
+export const afterWords = ({ calls, total }: Calls): string => (calls.length < total ? 'After the last call shown' : 'After the last call');
 
 /** Where the reader stopped short of the conversation's end; none where it holds it whole. */
 export const stopWords = ({ calls, total }: Calls): string | null => (calls.length < total ? `Only the first ${whole(calls.length)} of its ${whole(total)} calls are shown` : null);

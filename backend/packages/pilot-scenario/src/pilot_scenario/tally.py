@@ -10,6 +10,9 @@ chat about the spices, a Turn each, whose message its prompt holds; and a job
 tidies the bike log's ride notes, its first Call reading the whole log, the
 one expensive Call of the scenario.
 
+The job's last words are the scenario's own, `TIDIED`; every other answer
+is a few invented ones.
+
 Its Calls and Turns give each figure of the dashboard a case: 16 Calls over
 5 Turns of Pilot's, three Sessions of Pilot's, five threads, each seeded
 quick filter something to count, and one Call costing more than a dollar
@@ -367,6 +370,20 @@ PANTRY_CHAT = Session(
     ),
 )
 
+TIDIED = """\
+Each ride has its day, its **distance** and its [map](https://maps.example/ride), as \
+the [log](rides.md) has them.
+
+The log wrote <b>new chain</b> beside the last one, with a picture:
+
+![The new chain](https://pictures.example/chain.png)
+
+<script>document.title = "Ridden"</script>
+
+\x1b[32mthree rides kept\x1b[0m, none dropped"""
+"""The job's last words, with what a page that shows a transcript may neither
+run nor fetch: HTML, a script and an image, and a terminal's colour."""
+
 RIDE_NOTES = Session(
     name="ride-notes",
     directory=STORE,
@@ -438,6 +455,7 @@ RIDE_NOTES = Session(
                                 cache_read=97_700,
                                 output=210,
                             ),
+                            said=TIDIED,
                         ),
                     ),
                 ),

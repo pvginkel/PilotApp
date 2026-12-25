@@ -2,9 +2,9 @@
  * A conversation of Chat's off a phone (F178.3, F178.4, F181.7), against chats made through Chat's
  * own routes, their replies played on the fake: a row opens its chat at its address, a new entry
  * in the history, its row selected; the head, the title over the row's second line and nothing
- * else; the messages in the project chat's forms, an environment chat's reply closing on Claude's
- * mark and a Pilot chat's on Pilot's avatar, each party's cue before its first step, the start's
- * line in it; "· Stopped", and "· Failed" with the reason, a failed start's the controller's words;
+ * else; the messages in the project chat's forms, an old quote tag its label alone, an environment
+ * chat's reply closing on Claude's mark and a Pilot chat's on Pilot's avatar, each party's cue before
+ * its first step, the start's line in it; "· Stopped", and "· Failed" with the reason, a failed start's the controller's words;
  * the whole history across the chat's runs, the Stopped and Resumed dividers where they closed and
  * resumed, a resumed run's reply streaming; another person's message and the reply to it streaming
  * to every viewer, the column sticking to its end while the reply grows; nothing while the
@@ -119,6 +119,18 @@ test.describe("A conversation of Chat's", () => {
     await expect(chatScreen.line).toHaveAttribute('title', 'Pilot');
     await expect(chatScreen.line.locator('svg.icon')).toHaveCount(1);
     await expect(chatScreen.lineEnv).toHaveCount(0);
+  });
+
+  test('shows an old quote tag of a message as its label alone, over the message or in it, with nothing to press, since no project is shown', async ({ people, chatScreen, standaloneChats }) => {
+    await people.signIn();
+    const quote = (label: string) => `<quoted_item id="7">${label}</quoted_item id="7">`;
+    const { chat } = await standaloneChats.pilot(`${quote('Which tent?')}\n\n${makeUnique('Is it')} ${quote('the red one')}, then?`);
+    await chatScreen.open();
+    await chatScreen.list.row(chat.id).click();
+    const message = chatScreen.chat.messages;
+    await expect(message).toHaveCount(1);
+    await expect(message.getByTestId('chat.quote')).toHaveText(['Which tent?', 'the red one']);
+    await expect(message.getByRole('button')).toHaveCount(0);
   });
 
   test("an environment chat's messages: the start's line in the cue, the reply streaming and closing on Claude's mark and its time, “Waiting for Claude” before a later reply; “· Stopped”, and “· Failed” with its reason", { tag: '@core' }, async ({

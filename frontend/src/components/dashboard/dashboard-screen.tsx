@@ -49,6 +49,7 @@ import { useDrills } from '@/hooks/use-drills';
 import { useFocus } from '@/hooks/use-focus';
 import { useKeptScroll } from '@/hooks/use-kept-scroll';
 import { useMeasureHeads } from '@/hooks/use-measure-heads';
+import { useHeldTexts } from '@/hooks/use-reader-texts';
 import { ScreenInView } from '@/hooks/use-screens';
 import { useSeriesEvents } from '@/hooks/use-series-events';
 import { useViewTabMoves, useViewTabs, useViewTabsAt, type ViewTab } from '@/hooks/use-view-tabs';
@@ -58,7 +59,7 @@ import { WriteFailures } from '@/hooks/use-view-writes';
 import { useWalkReads } from '@/hooks/use-walk-reads';
 import { byCountsQuery, type ByCountTasks, type Count } from '@/lib/dashboard/by-counts';
 import { itemLeft, UNSORTED, type ItemSorts } from '@/lib/dashboard/items';
-import { addressQuery, answerQuery, callsQuery, eventsQuery, itemsQuery, knowNormal, quickFilterCountsQuery, readingQuery, stateOf } from '@/lib/dashboard/queries';
+import { addressQuery, answerQuery, callsQuery, eventsQuery, itemsQuery, knowNormal, quickFilterCountsQuery, stateOf } from '@/lib/dashboard/queries';
 import { readIn } from '@/lib/dashboard/reader';
 import { drawerNamed, focusNamed, valuesNamed } from '@/lib/dashboard/scope';
 import { seriesLine } from '@/lib/dashboard/series-window';
@@ -290,7 +291,7 @@ function View({ tab, now, one, moves, wrote, reads, steps, onSteps, itemSorts, o
   );
 }
 
-/** A tab out of sight: its view's answers held, never read, so that they stay for as long as the tab, its series' events, its drawer's list, the conversation read in it, its values' labels and its two counts with them. */
+/** A tab out of sight: its view's answers held, never read, so that they stay for as long as the tab, its series' events, its drawer's list, the conversation read in it with its texts, its values' labels and its two counts with them. */
 function KeptView({ now }: { now: string }) {
   const queryClient = useQueryClient();
   const { addEventListener, isConnected, requestId } = useSseContext();
@@ -301,7 +302,7 @@ function KeptView({ now }: { now: string }) {
   const conversation = state === null ? null : readIn(state);
   useQuery({ ...itemsQuery(state === null ? '' : itemsKey(conversation === null ? state : itemLeft(state))), enabled: false });
   useQuery({ ...callsQuery(conversation ?? ''), enabled: false });
-  useQuery({ ...readingQuery(conversation ?? '', null), enabled: false });
+  useHeldTexts(conversation);
   useQuery({ ...quickFilterCountsQuery(state === null ? '' : countsKey(state), addEventListener, isConnected ? requestId : null), enabled: false });
   useQuery({ ...byCountsQuery(state === null ? '' : scopeKey(state)), notifyOnChangeProps: [] });
   useValueLabels(state === null ? [] : [...valuesNamed(state), ...drawerNamed(state), ...focusNamed(state)], false);

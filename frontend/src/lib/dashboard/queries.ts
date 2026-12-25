@@ -205,20 +205,36 @@ export function callsQuery(conversation: string) {
   });
 }
 
+/** What the reader asks of `conversation`'s texts: its head and the batch `batch`, or with none the one that holds `call`. */
+async function readingOf(conversation: string, call: number | null, batch: number | null, signal: AbortSignal): Promise<Reading> {
+  const query = { state: writeState(reading(WHOLE, conversation, call)), ...(batch === null ? {} : { batch }) };
+  const { data, error, response } = await api.GET('/api/dashboard/conversations/{transcript_id}/reading', { params: { path: { transcript_id: conversation }, query }, signal });
+  if (error !== undefined) throw toApiError(error, response.status);
+  return data;
+}
+
 /**
  * The reading of `conversation`, its head and its first batch of texts, the one that holds `call`, the
- * call selected as it is asked. Asked again at every opening of a reader (F154.7), what the page holds of
- * it drawn meanwhile.
+ * call selected as it is first asked; asked again it is of the batch the page holds of it, so that no
+ * text leaves the page. Asked again at every opening of a reader (F154.7), what the page holds of it drawn
+ * meanwhile.
  */
 export function readingQuery(conversation: string, call: number | null) {
   return queryOptions({
     queryKey: [FIGURES, 'reading', conversation],
-    queryFn: async ({ signal }): Promise<Reading> => {
-      const params = { path: { transcript_id: conversation }, query: { state: writeState(reading(WHOLE, conversation, call)) } };
-      const { data, error, response } = await api.GET('/api/dashboard/conversations/{transcript_id}/reading', { params, signal });
-      if (error !== undefined) throw toApiError(error, response.status);
-      return data;
-    },
+    queryFn: ({ signal, client, queryKey }): Promise<Reading> => readingOf(conversation, call, client.getQueryData<Reading>(queryKey)?.batch ?? null, signal),
+    staleTime: Infinity,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+    meta: KEPT_FROM_WRITES,
+  });
+}
+
+/** Another batch of the texts of `conversation`, `batch` its place, read as its first is. */
+export function batchQuery(conversation: string, batch: number) {
+  return queryOptions({
+    queryKey: [FIGURES, 'reading', conversation, batch],
+    queryFn: ({ signal }): Promise<Reading> => readingOf(conversation, null, batch, signal),
     staleTime: Infinity,
     refetchOnMount: 'always',
     refetchOnWindowFocus: false,

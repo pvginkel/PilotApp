@@ -20,7 +20,6 @@
 
 import { createContext, memo, useContext, useMemo, type ComponentProps, type ComponentType, type MouseEvent, type ReactNode } from 'react';
 import ReactMarkdown, { defaultUrlTransform, type Components, type ExtraProps, type Options } from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import { useRouter } from '@tanstack/react-router';
 import type { ElementContent, Root } from 'hast';
 import { rehypeDeltas, type DeltaMarks } from '@/components/chat/delta-fade';
@@ -28,6 +27,7 @@ import { QuoteChip } from '@/components/chat/quote-chip';
 import { CopyButton } from '@/components/shared/copy-button';
 import { NestedLink } from '@/components/shared/linked-text';
 import { useLinker } from '@/components/shared/links-context';
+import { remarkPlugins, typedPlugins } from '@/components/shared/markdown-syntax';
 import { ProseOfContext } from '@/components/shared/prose-of';
 import { Reference } from '@/components/shared/reference';
 import { usePhone } from '@/hooks/use-phone';
@@ -37,49 +37,6 @@ import type { Linker } from '@/lib/links';
 import { isOwn, openLinkAtEnd, trimLink } from '@/lib/permalinks';
 import { hashOf, screenOf } from '@/lib/screens';
 import { cn } from '@/lib/utils';
-
-/** GFM, but only a double `~` strikes text out: a single one, as in `[!-~]+`, stays as written (P-139). */
-const remarkPlugins: Options['remarkPlugins'] = [[remarkGfm, { singleTilde: false }]];
-
-/** A node of the Markdown's syntax tree, as `remarkTyped` reads one. */
-interface SyntaxNode {
-  type: string;
-  value?: string;
-  children?: SyntaxNode[];
-}
-
-/** The nodes whose children are blocks, where HTML stands as a block of its own. */
-const FLOW = new Set(['root', 'blockquote', 'listItem', 'footnoteDefinition']);
-
-/** A text's lines, a break between each two. */
-function lines(value: string): SyntaxNode[] {
-  return value.split(/\r?\n|\r/).flatMap((line, index): SyntaxNode[] => {
-    const text: SyntaxNode[] = line === '' ? [] : [{ type: 'text', value: line }];
-    return index === 0 ? text : [{ type: 'break' }, ...text];
-  });
-}
-
-function typedIn(parent: SyntaxNode) {
-  parent.children = parent.children!.flatMap((child) => {
-    if (child.type === 'html') {
-      const text = lines(child.value!);
-      return FLOW.has(parent.type) ? [{ type: 'paragraph', children: text }] : text;
-    }
-    if (child.type === 'text') return lines(child.value!);
-    if (child.children !== undefined) typedIn(child);
-    return [child];
-  });
-}
-
-/**
- * A person's words as they typed them (F186.2): a single line break stays a break, where Markdown
- * would join the two lines, and HTML is its text, a block of it a paragraph.
- */
-function remarkTyped() {
-  return (tree: SyntaxNode) => typedIn(tree);
-}
-
-const typedPlugins: Options['remarkPlugins'] = [...remarkPlugins, remarkTyped];
 
 const UNLINKED = new Set(['a', 'code', 'pre']);
 
