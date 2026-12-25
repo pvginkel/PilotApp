@@ -291,7 +291,8 @@ test.describe('On a phone’s Chrome', () => {
     await expect(bar.root).toHaveCSS('opacity', '1');
     // While it shows from the scroll, a finger on its thumb pans the timeline as anywhere else: up,
     // towards the end, where a drag would have scrolled it back. The pan flings on past its last
-    // touch, so where it got to is read once it has stood still, over frames and time both.
+    // touch, so where it got to is read once it has stood still, over frames and time both. On a
+    // loaded node the bar can have hidden by then, so a pixel's scroll shows it for its moment anew.
     const panned = await timeline.root.evaluate(
       (feed) =>
         new Promise<number>((rested) => {
@@ -301,12 +302,15 @@ test.describe('On a phone’s Chrome', () => {
           const frame = () => {
             if (feed.scrollTop !== at) [at, since, frames] = [feed.scrollTop, performance.now(), 0];
             else frames += 1;
-            if (frames >= 10 && performance.now() - since >= 200) rested(at);
-            else requestAnimationFrame(frame);
+            if (frames >= 10 && performance.now() - since >= 200) {
+              feed.addEventListener('scroll', () => rested(feed.scrollTop), { once: true });
+              feed.scrollBy({ top: 1 });
+            } else requestAnimationFrame(frame);
           };
           requestAnimationFrame(frame);
         }),
     );
+    await expect(bar.root).toHaveCSS('opacity', '1');
     await bar.touchDrag(cdp, -60);
     await expect.poll(() => timeline.scrollTop()).toBeGreaterThan(panned);
 
