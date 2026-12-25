@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session as DbSession
 from app import models
 from app.models import Document, Project, ProjectMember, User, Work
 from app.models.reference import ProjectState, TransitionKind, UserKind
+from app.services.brief_frame import PROJECT_LINK, STAGE_ADDRESS
 from app.services.brief_service import BriefService
 from app.services.container import ServiceContainer
 from tests.services.brief.support import (
@@ -523,3 +524,14 @@ class TestTheProjectsLink:
             "Pilot's brief · a chat with Pilot · 2026-10-26T09:30:15Z\n"
             "The stage's address: https://pilot.example.com/projects/",
         ]
+
+    @pytest.mark.parametrize(
+        "opening", [PROJECT_LINK, STAGE_ADDRESS], ids=["project", "stage"]
+    )
+    def test_its_opening_holds_an_apostrophe(self, opening: str) -> None:
+        """The one that ends the brief's first word. Claude Code splits a
+        skill's arguments as a shell does, so the word that opens on "Pilot's"
+        runs on to the next apostrophe, and each of PilotProjects' skills
+        repeats that word. With none in this line, the brief would stand twice
+        in its session up to the next one, wherever that comes."""
+        assert "'" in opening
