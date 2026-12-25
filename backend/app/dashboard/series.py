@@ -6,13 +6,13 @@ them, with what a series draws besides.
 
 - The **points** are the dimension's values in the order of the axis: an
   order's members by their place, the earliest first; a time's by its key.
-  The row of none is no point and is answered beside them. At most `ROWS`
-  points are answered, the latest, with the count of all.
+  The row of none is no point and is answered beside them. At most
+  `Limits.points` are answered, the latest, with the count of all.
 - A **panel** is a measure as the series draws it: a sum or a count a column
   per point, stacked by the color; a measure over the items of a part other
-  than the points' own the items' dots in each point, the latest `DOTS` of
-  them in the points answered, with the count of all; any other, a ratio
-  among them, one dot at each point.
+  than the points' own the items' dots in each point, the latest
+  `Limits.dots` of them in the points answered, with the count of all; any
+  other, a ratio among them, one dot at each point.
 - The **band** is the rolling median with its quartiles over the previous
   `Roll.read` values with one, drawn from the value with `Roll.before`
   values before it on: in order over the points, or the dots where the
@@ -63,6 +63,7 @@ from app.dashboard.catalogue import COUNT, Catalogue, Dimension, Marker
 from app.dashboard.dimensions import ROLE
 from app.dashboard.drill import opening, rows_opening
 from app.dashboard.facts import CALL
+from app.dashboard.limits import Limits
 from app.dashboard.outliers import LEAST, outliers, quantile
 from app.dashboard.planner import (
     Measured,
@@ -74,7 +75,6 @@ from app.dashboard.planner import (
     series_plan,
 )
 from app.dashboard.rows import (
-    ROWS,
     ByRow,
     Color,
     Line,
@@ -89,9 +89,6 @@ from app.dashboard.statements import read_described
 from app.dashboard.statements_charts import Read
 from app.dashboard.strip import strip_read
 from app.dashboard.things import Peers, part_of, peers, standings, told_apart
-
-DOTS = 4_000
-"""The dots a panel draws at most."""
 
 MARKERS = 24
 """The markers of one kind a series answers at most, the latest."""
@@ -277,11 +274,16 @@ class SeriesService:
     """A view's series, from its state as the URL writes it."""
 
     def __init__(
-        self, db: Session, address_service: AddressService, bounds: Bounds
+        self,
+        db: Session,
+        address_service: AddressService,
+        bounds: Bounds,
+        limits: Limits,
     ) -> None:
         self.db = db
         self.address_service = address_service
         self.bounds = bounds
+        self.limits = limits
 
     def series(self, written: str, now: datetime | None = None) -> Series:
         """The series of the state `written`, its time as it stands at `now`.
@@ -304,13 +306,14 @@ class SeriesService:
         found = series_plan(state, view.catalogue, view.weeks, now)
         presented = presentation(state)
         with self.bounds.read(self.db, view.deadline) as db:
-            return _Drawer(db, view, found).drawn(presented)
+            return _Drawer(db, view, found, self.limits).drawn(presented)
 
 
 class _Drawer:
-    def __init__(self, db: Session, view: View, found: Plan) -> None:
+    def __init__(self, db: Session, view: View, found: Plan, limits: Limits) -> None:
         self.db = db
         self.view = view
+        self.limits = limits
         self.catalogue = view.catalogue
         self.state = view.address.state
         self.colored = colored(found, view.catalogue)
@@ -332,7 +335,8 @@ class _Drawer:
         )
         rows = shaper.shaped(opens, Sort("asc", "axis"), every=True)
         on = [row for row in rows.rows if row.key is not None]
-        left_out, latest = on[:-ROWS], on[-ROWS:]
+        most = self.limits.points
+        left_out, latest = on[:-most], on[-most:]
         color, places = rows.color, dict[Value, int]()
         if self.colored is not None:
             color, places = point_colors.placed(
@@ -455,18 +459,19 @@ class _Drawer:
         points: Sequence[Point],
         start: datetime | None,
     ) -> Panel:
-        """The panel of the items' dots: of the latest `DOTS` of the series,
-        those in a point answered. They are read with as many ahead of them as
+        """The panel of the items' dots: of the latest `Limits.dots` of the
+        series, those in a point answered. They are read with as many ahead of them as
         the band reads, which rolls over those no dot is drawn for."""
         assert planned.grain is not None
         grain = self.catalogue.dimension(planned.grain)
         rolls = on_a_line(self.by)
-        found = self.latest(planned, DOTS + (self.reach() if rolls else 0), points)
+        most = self.limits.dots
+        found = self.latest(planned, most + (self.reach() if rolls else 0), points)
         values = [_number(row.v) for row in found]
         place = {point.key: at for at, point in enumerate(points)}
         shown = [
             at
-            for at in range(max(0, len(found) - DOTS), len(found))
+            for at in range(max(0, len(found) - most), len(found))
             if found[at].b in place
         ]
         first = shown[0] if shown else 0
@@ -826,7 +831,7 @@ def described(view: View, now: datetime) -> dict[str, Any] | None:
                 {
                     "measure": measure_key(measured.measure),
                     **read_described(
-                        statement.bucketed(found, catalogue, measured, DOTS)
+                        statement.bucketed(found, catalogue, measured, Limits.dots)
                     ),
                     "items": measured.grain,
                 }

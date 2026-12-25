@@ -1,9 +1,13 @@
 """/api/testing/dashboard-bounds: the dashboard engine's timeout (F154.5),
 set on the running app, for the specs that meet the engine's refusal of a
-read, and its hold of By's counts after their first fact, for those that see
-the task between its progress and its end."""
+read; its hold of By's counts after their first fact, for those that see
+the task between its progress and its end; a series' events strip held, or
+refused alone (F164.6); and the answers' limits, for those that read what the
+page says past one (F154.1, F165.7)."""
 
+import threading
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from flask import Flask
@@ -15,7 +19,13 @@ from app.services.container import ServiceContainer
 
 BOUNDS = "/api/testing/dashboard-bounds"
 ROWS = "/api/dashboard/rows"
+SERIES = "/api/dashboard/series"
+STRIP = "/api/dashboard/series/events"
 STATE = "t=all&by=project&m=cost.sum"
+BY_DAY = "t=all&p=time,day&m=cost.sum"
+
+LIMITS = {"points": 2_000, "dots": 4_000, "calls": 2_000, "batch": 200}
+"""The answers' limits the app boots with."""
 
 # Shorter than any read takes: each is refused at its start.
 NONE_LEFT = 1e-9
@@ -23,9 +33,14 @@ NONE_LEFT = 1e-9
 
 @pytest.fixture(autouse=True)
 def _booted_bounds(client: FlaskClient) -> Iterator[None]:
-    """The session app's engine back at the timeout it booted with."""
+    """The session app's engine back as it booted."""
     yield
     assert client.put(BOUNDS, json={}).status_code == 200
+
+
+def _held(**held: Any) -> dict[str, Any]:
+    """What the app says it holds, as it booted but for `held`."""
+    return {"hold": False, "strip": None, **LIMITS, **held}
 
 
 class TestPutDashboardBounds:
@@ -35,7 +50,7 @@ class TestPutDashboardBounds:
         response = client.put(BOUNDS, json={"timeout_seconds": NONE_LEFT})
 
         assert response.status_code == 200
-        assert response.get_json() == {"timeout_seconds": NONE_LEFT, "hold": False}
+        assert response.get_json() == _held(timeout_seconds=NONE_LEFT)
         assert container.dashboard_bounds().timeout_seconds == NONE_LEFT
         refused = client.get(ROWS, query_string={"state": STATE})
         assert refused.status_code == 409
@@ -50,11 +65,11 @@ class TestPutDashboardBounds:
 
         response = client.put(BOUNDS, json={})
 
-        assert response.get_json() == {"timeout_seconds": booted, "hold": False}
+        assert response.get_json() == _held(timeout_seconds=booted)
         assert container.dashboard_bounds().timeout_seconds == booted
         assert client.get(ROWS, query_string={"state": STATE}).status_code == 200
 
-    def test_held_a_holdable_read_waits_until_another_put_and_another_goes_on(
+    def test_held_the_counts_reads_wait_until_another_put_and_every_other_goes_on(
         self, client: FlaskClient, container: ServiceContainer
     ) -> None:
         bounds = container.dashboard_bounds()
@@ -63,17 +78,107 @@ class TestPutDashboardBounds:
         response = client.put(BOUNDS, json={"timeout_seconds": 0.5, "hold": True})
 
         assert response.status_code == 200
-        assert response.get_json() == {"timeout_seconds": 0.5, "hold": True}
-        assert client.get(ROWS, query_string={"state": STATE}).status_code == 200
+        assert response.get_json() == _held(timeout_seconds=0.5, hold=True)
+        for path, state in ((ROWS, STATE), (STRIP, BY_DAY)):
+            assert client.get(path, query_string={"state": state}).status_code == 200
         with (
             pytest.raises(QueryRefusedException) as refused,
-            bounds.read(db, holdable=True),
+            bounds.read(db, holdable="counts"),
         ):
             pass
         assert refused.value.reason == "timeout"
         client.put(BOUNDS, json={})
-        with bounds.read(db, holdable=True) as read:
+        with bounds.read(db, holdable="counts") as read:
             assert read.execute(text("SELECT 1")).scalar_one() == 1
+
+    def test_the_strip_held_waits_alone_and_is_answered_after_another_put(
+        self, committed_app: Flask
+    ) -> None:
+        with committed_app.test_client() as client:
+            client.put(BOUNDS, json={"strip": "held"})
+            answered: list[int] = []
+
+            def ask() -> None:
+                with committed_app.test_client() as other:
+                    found = other.get(STRIP, query_string={"state": BY_DAY})
+                    answered.append(found.status_code)
+
+            asking = threading.Thread(target=ask)
+            asking.start()
+            try:
+                asking.join(0.5)
+                assert answered == []
+                for path, state in ((SERIES, BY_DAY), (ROWS, STATE)):
+                    found = client.get(path, query_string={"state": state})
+                    assert found.status_code == 200
+                assert answered == []
+            finally:
+                assert client.put(BOUNDS, json={}).get_json()["strip"] is None
+                asking.join()
+
+        assert answered == [200]
+
+    def test_the_strip_refused_is_refused_alone_until_another_put(
+        self, client: FlaskClient
+    ) -> None:
+        response = client.put(BOUNDS, json={"strip": "refused"})
+
+        assert response.get_json()["strip"] == "refused"
+        refused = client.get(STRIP, query_string={"state": BY_DAY})
+        assert (refused.status_code, refused.get_json()["code"]) == (
+            409,
+            "QUERY_TIMEOUT",
+        )
+        assert client.get(SERIES, query_string={"state": BY_DAY}).status_code == 200
+        client.put(BOUNDS, json={})
+        assert client.get(STRIP, query_string={"state": BY_DAY}).status_code == 200
+
+    def test_the_answers_limits_are_set_and_given_back(
+        self, client: FlaskClient, container: ServiceContainer
+    ) -> None:
+        limits = container.dashboard_limits()
+
+        response = client.put(BOUNDS, json={"points": 3, "dots": 5, "calls": 4})
+
+        assert response.status_code == 200
+        body = response.get_json()
+        assert {name: body[name] for name in LIMITS} == {
+            "points": 3,
+            "dots": 5,
+            "calls": 4,
+            "batch": 200,
+        }
+        assert (limits.points, limits.dots, limits.calls, limits.batch) == (
+            3,
+            5,
+            4,
+            200,
+        )
+        client.put(BOUNDS, json={"batch": 2})
+        assert (limits.points, limits.dots, limits.calls, limits.batch) == (
+            2_000,
+            4_000,
+            2_000,
+            2,
+        )
+        client.put(BOUNDS, json={})
+        assert limits.batch == 200
+
+    @pytest.mark.parametrize(
+        "body",
+        [{"strip": "gone"}, *({name: 0} for name in LIMITS), {"points": "few"}],
+        ids=str,
+    )
+    def test_a_strip_or_a_limit_out_of_shape_is_refused_and_nothing_is_set(
+        self,
+        client: FlaskClient,
+        container: ServiceContainer,
+        body: dict[str, object],
+    ) -> None:
+        response = client.put(BOUNDS, json={"calls": 7} | body)
+
+        assert response.status_code == 400
+        assert container.dashboard_limits().calls == 2_000
 
     @pytest.mark.parametrize("hold", ["one", -1])
     def test_a_hold_not_true_or_false_is_refused(

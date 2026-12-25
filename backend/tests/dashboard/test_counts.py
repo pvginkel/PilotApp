@@ -260,7 +260,7 @@ class TestAttributes:
         booted = bounds.timeout_seconds
         handed: list[int] = []
         bounds.timeout_seconds = 0.5
-        bounds.hold(True)
+        bounds.hold("counts")
         try:
             with clock_stopped(), pytest.raises(QueryRefusedException) as refused:
                 service.attributes(
@@ -269,7 +269,7 @@ class TestAttributes:
                     lambda part, done, facts: handed.append(done),
                 )
         finally:
-            bounds.hold(False)
+            bounds.hold()
             bounds.timeout_seconds = booted
 
         assert handed == [1]

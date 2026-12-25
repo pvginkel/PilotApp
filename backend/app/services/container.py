@@ -11,6 +11,7 @@ from app.dashboard.counts import CountsService
 from app.dashboard.digest import DigestService
 from app.dashboard.items import ItemsService
 from app.dashboard.lanes import LanesService
+from app.dashboard.limits import Limits
 from app.dashboard.master_data import MasterDataService
 from app.dashboard.reader import ReaderService
 from app.dashboard.readings import ReadingsService
@@ -235,6 +236,8 @@ class ServiceContainer(ProcessLayer):
             ProcessLayer.config,
         ),
     )
+    # How much an answer of the engine's carries at most, the process's one
+    dashboard_limits = providers.Singleton(Limits)
     # A view's state checked and written back as its address (F159)
     address_service = providers.Factory(
         AddressService,
@@ -255,6 +258,7 @@ class ServiceContainer(ProcessLayer):
         db=ProcessLayer.db_session,
         address_service=address_service,
         bounds=dashboard_bounds,
+        limits=dashboard_limits,
     )
     strip_service = providers.Factory(
         StripService,
@@ -274,6 +278,7 @@ class ServiceContainer(ProcessLayer):
         db=ProcessLayer.db_session,
         address_service=address_service,
         bounds=dashboard_bounds,
+        limits=dashboard_limits,
     )
     # A conversation's reading, asked of the collector and kept on the pod's
     # scratch volume, the process's one (F154.7)
@@ -290,6 +295,7 @@ class ServiceContainer(ProcessLayer):
         db=ProcessLayer.db_session,
         address_service=address_service,
         bounds=dashboard_bounds,
+        limits=dashboard_limits,
         readings_service=readings_service,
     )
     # A view's two counts, each answered as a task, and an attribute's values

@@ -14,7 +14,6 @@ import pytest
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.dashboard import series as series_module
 from app.dashboard.series import Dot, Panel, Series, SeriesService, rolling
 from app.dashboard.state import Roll
 from app.dashboard.words import WordsService
@@ -31,16 +30,17 @@ from tests.support.dashboard import record, sent
 
 COSTS = ["1", "2", "9", "4", "1", "6", "2", "8"]
 
-Limits = Callable[..., None]
+Limited = Callable[..., None]
 
 
 @pytest.fixture
-def limits(monkeypatch: pytest.MonkeyPatch) -> Limits:
+def limits(container: ServiceContainer, monkeypatch: pytest.MonkeyPatch) -> Limited:
     """Sets what a series draws at most: its points, its dots."""
 
     def limited(points: int = 2_000, dots: int = 4_000) -> None:
-        monkeypatch.setattr(series_module, "ROWS", points)
-        monkeypatch.setattr(series_module, "DOTS", dots)
+        held = container.dashboard_limits()
+        monkeypatch.setattr(held, "points", points)
+        monkeypatch.setattr(held, "dots", dots)
 
     return limited
 
@@ -74,7 +74,7 @@ class TestThePoints:
     WRITTEN = "t=all&by=psession&p=order&roll=2,3"
 
     def test_they_are_the_latest_with_the_count_of_all(
-        self, service: SeriesService, runs: list[models.Session], limits: Limits
+        self, service: SeriesService, runs: list[models.Session], limits: Limited
     ) -> None:
         limits(points=3)
 
@@ -85,7 +85,7 @@ class TestThePoints:
         assert found.all.values == (33.0,)
 
     def test_the_band_is_the_whole_series(
-        self, service: SeriesService, runs: list[models.Session], limits: Limits
+        self, service: SeriesService, runs: list[models.Session], limits: Limited
     ) -> None:
         whole = _panel(service.series(self.WRITTEN, now=NOW))
         limits(points=3)
@@ -101,7 +101,7 @@ class TestThePoints:
         service: SeriesService,
         session: DbSession,
         project: Project,
-        limits: Limits,
+        limits: Limited,
     ) -> None:
         members(session, project, ["9", "1", "1", "1", "1", "1"])
         limits(points=5)
@@ -116,7 +116,7 @@ class TestThePoints:
         )
 
     def test_those_left_out_too_few_the_band_reads_on_before_the_range(
-        self, service: SeriesService, runs: list[models.Session], limits: Limits
+        self, service: SeriesService, runs: list[models.Session], limits: Limited
     ) -> None:
         written = "t=c,2026-10-05,2026-10-08&by=psession&p=order&roll=2,4"
         whole = _panel(service.series(written, now=NOW))
@@ -134,7 +134,7 @@ class TestThePoints:
         service: SeriesService,
         session: DbSession,
         runs: list[models.Session],
-        limits: Limits,
+        limits: Limited,
     ) -> None:
         written = "t=c,2026-10-03,2026-10-08&by=psession&p=order&roll=2,3"
         limits(points=3)
@@ -153,7 +153,7 @@ class TestThePoints:
         service: SeriesService,
         session: DbSession,
         runs: list[models.Session],
-        limits: Limits,
+        limits: Limited,
     ) -> None:
         # The fifth and the sixth cost nothing that was recorded.
         for run in runs[4:6]:
@@ -181,7 +181,7 @@ class TestThePoints:
         person: User,
         project: Project,
         project_session: models.Session,
-        limits: Limits,
+        limits: Limited,
     ) -> None:
         worked = record(session, person, project, project_session)
         _a_later_version(session, worked)
@@ -199,7 +199,7 @@ class TestTheDots:
     WRITTEN = "t=all&p=time,day&m=cost.max.psession&roll=2,3"
 
     def test_they_are_the_latest_over_time_with_the_count_of_all(
-        self, service: SeriesService, runs: list[models.Session], limits: Limits
+        self, service: SeriesService, runs: list[models.Session], limits: Limited
     ) -> None:
         limits(dots=3)
 
@@ -215,7 +215,7 @@ class TestTheDots:
         assert found.total_points == len(found.points) == 8
 
     def test_the_band_is_the_whole_series(
-        self, service: SeriesService, runs: list[models.Session], limits: Limits
+        self, service: SeriesService, runs: list[models.Session], limits: Limited
     ) -> None:
         whole = _panel(service.series(self.WRITTEN, now=NOW))
         limits(dots=3)
@@ -231,7 +231,7 @@ class TestTheDots:
         service: SeriesService,
         session: DbSession,
         project: Project,
-        limits: Limits,
+        limits: Limited,
     ) -> None:
         members(session, project, ["9", "1", "1", "1", "1", "1"])
         limits(dots=5)
@@ -243,7 +243,7 @@ class TestTheDots:
         assert panel.measure.baseline.count == 5
 
     def test_those_left_out_too_few_the_band_reads_on_before_the_range(
-        self, service: SeriesService, runs: list[models.Session], limits: Limits
+        self, service: SeriesService, runs: list[models.Session], limits: Limited
     ) -> None:
         written = "t=c,2026-10-05,2026-10-08&p=time,day&m=cost.max.psession&roll=2,4"
         whole = _panel(service.series(written, now=NOW))
@@ -261,7 +261,7 @@ class TestTheDots:
         service: SeriesService,
         session: DbSession,
         runs: list[models.Session],
-        limits: Limits,
+        limits: Limited,
     ) -> None:
         _a_later_turn(session, runs[2], datetime(2026, 10, 5, 12, tzinfo=UTC), "7")
         written = "t=c,2026-10-05,2026-10-08&p=time,day&m=cost.max.psession&roll=5,5"
@@ -280,7 +280,7 @@ class TestTheDots:
         service: SeriesService,
         session: DbSession,
         runs: list[models.Session],
-        limits: Limits,
+        limits: Limited,
     ) -> None:
         for run, cost in ((runs[5], "7"), (runs[7], "3")):
             _a_later_turn(session, run, run.created_at + timedelta(hours=1), cost)
@@ -301,7 +301,7 @@ class TestTheDots:
         assert panel.band == whole.band[-3:]
 
     def test_a_point_a_threshold_drops_holds_none_of_them(
-        self, service: SeriesService, runs: list[models.Session], limits: Limits
+        self, service: SeriesService, runs: list[models.Session], limits: Limited
     ) -> None:
         limits(dots=2)
 
@@ -311,7 +311,7 @@ class TestTheDots:
         assert panel.total_dots == 6
 
     def test_by_an_hour_they_have_no_band(
-        self, service: SeriesService, runs: list[models.Session], limits: Limits
+        self, service: SeriesService, runs: list[models.Session], limits: Limited
     ) -> None:
         limits(dots=3)
 
@@ -325,7 +325,7 @@ class TestTheDots:
 
 class TestInWords:
     def test_its_rows_are_the_points_drawn_by_their_rank_among_all(
-        self, words: WordsService, runs: list[models.Session], limits: Limits
+        self, words: WordsService, runs: list[models.Session], limits: Limited
     ) -> None:
         limits(points=3)
 
@@ -342,7 +342,7 @@ class TestInWords:
         )
 
     def test_a_thing_among_the_points_left_out_is_a_note(
-        self, words: WordsService, runs: list[models.Session], limits: Limits
+        self, words: WordsService, runs: list[models.Session], limits: Limited
     ) -> None:
         limits(points=3)
         gone, drawn = (f"psession:{run.id}" for run in (runs[0], runs[7]))
@@ -358,7 +358,7 @@ class TestInWords:
         )
 
     def test_the_dots_left_out_are_a_note(
-        self, words: WordsService, runs: list[models.Session], limits: Limits
+        self, words: WordsService, runs: list[models.Session], limits: Limited
     ) -> None:
         limits(dots=5)
 

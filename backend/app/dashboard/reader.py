@@ -8,7 +8,7 @@ by the id the facts carry, under the size rule, the server's (F154.7).
   conversation.
 - **The calls are the chart's**: the Calls of the thread in the order a
   conversation's calls are (`items.ItemsService.calls`), at most
-  `items.CALLS`; past it the answer stops and says so. Each takes its blocks
+  `Limits.calls`; past it the answer stops and says so. Each takes its blocks
   from the reading's Call of its `message_id`; a Call the reading does not
   hold has none, and what follows the reading's last Call stands on that
   Call where the reader holds it.
@@ -16,8 +16,8 @@ by the id the facts carry, under the size rule, the server's (F154.7).
   its text then their own words alone, with nothing Pilot sent ahead of them
   (`reader_senders`); else the writer the reading names, `unknown` where it
   names none.
-- **Blocks cut at `CUT` characters, in batches of `BATCH` calls**: each text
-  a block holds, its words, its result's or what its tool call was given,
+- **Blocks cut at `CUT` characters, in batches of `Limits.batch` calls**: each
+  text a block holds, its words, its result's or what its tool call was given,
   cut to its first `CUT` characters, those a tool call was given taken
   together in their order; a cut block carries its full length. The batches
   are taken in their order, the one holding the selected call first.
@@ -53,7 +53,7 @@ from sqlalchemy.orm import Session
 from app.dashboard import statements as statement
 from app.dashboard.address import Address, AddressService, View
 from app.dashboard.bounds import Bounds
-from app.dashboard.items import CALLS
+from app.dashboard.limits import Limits
 from app.dashboard.reader_senders import Senders, Sending, sendings
 from app.dashboard.reading import READER
 from app.dashboard.readings import Gone, ReadingsService, Refused, Served
@@ -66,9 +66,6 @@ from app.schemas.dashboard_items import (
 
 CUT = 1_500
 """The characters of a block's text before it is cut."""
-
-BATCH = 200
-"""The calls a batch holds."""
 
 WHOLE = 2_000_000
 """The characters a conversation's full texts add up to at most, for them to
@@ -137,7 +134,7 @@ class Head:
     conversation's name and, a sub-agent's, what started it, where the record
     holds that; the read's status and why, where it is refused; and, where
     the reading is served, the calls the reader holds of the thread's
-    `total`, whether it stopped at `items.CALLS`, the batches in the order to
+    `total`, whether it stopped at `Limits.calls`, the batches in the order to
     take them, the selected call's first, the characters the full texts add
     up to and whether they come in one answer."""
 
@@ -233,11 +230,13 @@ class ReaderService:
         db: Session,
         address_service: AddressService,
         bounds: Bounds,
+        limits: Limits,
         readings_service: ReadingsService,
     ) -> None:
         self.db = db
         self.address_service = address_service
         self.bounds = bounds
+        self.limits = limits
         self.readings_service = readings_service
 
     def batch(
@@ -259,12 +258,13 @@ class ReaderService:
         taken = head.batches[0] if batch is None and head.batches else batch
         if blocks is None or taken is None:
             return Batch(head, None, ())
+        size = self.limits.batch
         return Batch(
             head,
             taken,
             tuple(
                 _cut_call(call, blocks.get(call))
-                for call, _ in thread.calls[taken * BATCH : (taken + 1) * BATCH]
+                for call, _ in thread.calls[taken * size : (taken + 1) * size]
             ),
         )
 
@@ -351,7 +351,7 @@ class ReaderService:
                 select(Call.id, Call.message_id)
                 .where(Call.transcript_id == conversation)
                 .order_by(Call.position, Call.id)
-                .limit(CALLS)
+                .limit(self.limits.calls)
             ).all()
             total = db.scalar(
                 select(func.count())
@@ -405,7 +405,7 @@ class ReaderService:
                 total=thread.total,
                 held=len(thread.calls),
                 stopped=thread.total > len(thread.calls),
-                batches=_batches(address, thread),
+                batches=_batches(address, thread, self.limits.batch),
                 characters=characters,
                 whole=characters <= WHOLE,
             ),
@@ -471,13 +471,13 @@ def _unread(
     )
 
 
-def _batches(address: Address, thread: _Thread) -> tuple[int, ...]:
-    """The batches of the thread's calls, the one holding the selected call
-    first, then the others in their order."""
+def _batches(address: Address, thread: _Thread, size: int) -> tuple[int, ...]:
+    """The batches of the thread's calls, `size` calls each, the one holding
+    the selected call first, then the others in their order."""
     ids = [call for call, _ in thread.calls]
-    batches = range(-(-len(ids) // BATCH))
+    batches = range(-(-len(ids) // size))
     selected = address.state.call
-    first = ids.index(selected) // BATCH if selected in ids else 0
+    first = ids.index(selected) // size if selected in ids else 0
     return tuple(sorted(batches, key=lambda batch: batch != first))
 
 

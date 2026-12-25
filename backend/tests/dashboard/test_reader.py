@@ -389,12 +389,13 @@ class TestBatch:
 
     def test_in_batches_the_one_holding_the_selected_call_first(
         self,
+        container: ServiceContainer,
         service: ReaderService,
         worked: Record,
         fake_collector: ServedFakeCollector,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        monkeypatch.setattr(reader_module, "BATCH", 2)
+        monkeypatch.setattr(container.dashboard_limits(), "batch", 2)
         fake_collector.serve(_thread_reading())
         first, second, third = _thread_calls(worked)
         selecting = f"t=all&d=items&it=conversation,{worked.thread.id}&call={third}"
@@ -424,12 +425,13 @@ class TestBatch:
 
     def test_past_calls_it_stops_and_says_so(
         self,
+        container: ServiceContainer,
         service: ReaderService,
         worked: Record,
         fake_collector: ServedFakeCollector,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        monkeypatch.setattr(reader_module, "CALLS", 2)
+        monkeypatch.setattr(container.dashboard_limits(), "calls", 2)
         fake_collector.serve(_thread_reading(after=[_said("Thanks")]))
 
         found = service.batch("t=all", worked.thread.id)

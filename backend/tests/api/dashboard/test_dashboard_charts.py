@@ -11,7 +11,6 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.dashboard import series as series_module
 from app.dashboard.bounds import Bounds
 from app.services.container import ServiceContainer
 from tests.api.dashboard.support import SETUP_ROOM, _busy
@@ -145,10 +144,14 @@ class TestGetSeries:
         assert [point["color"] for point in body["points"]] == [0, 0]
 
     def test_past_its_limits_it_says_how_many_there_are(
-        self, client: FlaskClient, worked: Record, monkeypatch: pytest.MonkeyPatch
+        self,
+        client: FlaskClient,
+        container: ServiceContainer,
+        worked: Record,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        monkeypatch.setattr(series_module, "ROWS", 1)
-        monkeypatch.setattr(series_module, "DOTS", 1)
+        monkeypatch.setattr(container.dashboard_limits(), "points", 1)
+        monkeypatch.setattr(container.dashboard_limits(), "dots", 1)
 
         body = client.get(
             SERIES,

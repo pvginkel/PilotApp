@@ -53,7 +53,7 @@ import time
 from collections import deque
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import Any
+from typing import Any, Literal, get_args
 
 from flask import has_request_context, request
 from sqlalchemy import event, text
@@ -81,6 +81,10 @@ whether whoever asked for it is gone."""
 Gone = Callable[[], bool]
 """Whether whoever asked for a read is gone."""
 
+Holdable = Literal["counts", "strip"]
+"""The reads a spec may hold or have refused by themselves: By's counts after
+their first statement, and a series' events strip."""
+
 
 class Bounds:
     """The engine's bounds, the process's one: its timeout, and its slots,
@@ -98,17 +102,26 @@ class Bounds:
         self.at_once = at_once
         self._slots = _Slots(at_once)
         self._counts = _Slots(at_once - 1)
-        self._unheld = threading.Event()
-        self._unheld.set()
+        self._refused: frozenset[Holdable] = frozenset()
+        self._unheld = {name: threading.Event() for name in get_args(Holdable)}
+        self.hold()
 
-    def hold(self, held: bool) -> None:
-        """For a spec, through `PUT /api/testing/dashboard-bounds`: while
-        held, each read that may be held waits, before its slot, until the
-        hold ends, refused where its deadline passes first."""
-        if held:
-            self._unheld.clear()
-        else:
-            self._unheld.set()
+    def hold(self, *held: Holdable) -> None:
+        """For a spec, through `PUT /api/testing/dashboard-bounds`: from now
+        on each read `held` waits, before its slot, until a later call leaves
+        it out, refused where its deadline passes first; every other goes
+        on."""
+        for name, unheld in self._unheld.items():
+            if name in held:
+                unheld.clear()
+            else:
+                unheld.set()
+
+    def refuse(self, *refused: Holdable) -> None:
+        """For a spec, as `hold`: from now on each read `refused`, one that
+        was held among them, is refused as past its deadline; no other
+        is."""
+        self._refused = frozenset(refused)
 
     def deadline(self) -> float:
         """The end of the timeout from now, on `time.monotonic()`'s clock,
@@ -120,7 +133,7 @@ class Bounds:
         self,
         db: Session,
         deadline: float | None = None,
-        holdable: bool = False,
+        holdable: Holdable | None = None,
         count: bool = False,
         gone: Gone | None = None,
         serial: bool = False,
@@ -130,7 +143,7 @@ class Bounds:
         before `deadline`, the timeout from now where none is given; the
         caller's transaction committed first, so a caller with writes of its
         own makes them after; a `holdable` read waiting first while a spec
-        holds it (`hold`); a `count` task's read in one of the counts' slots
+        holds it (`hold`), and refused where one refuses it (`refuse`); a `count` task's read in one of the counts' slots
         and serial, a `serial` view's read in a slot of the engine's; stopped
         once `gone`, the request's client gone where none is given and
         Waitress serves the request.
@@ -144,8 +157,9 @@ class Bounds:
             gone = _client_gone()
         if gone is not None and gone():
             raise ReadStoppedException()
-        if holdable and not self._unheld.wait(
-            timeout=max(deadline - time.monotonic(), 0)
+        if holdable is not None and (
+            not self._unheld[holdable].wait(max(deadline - time.monotonic(), 0))
+            or holdable in self._refused
         ):
             raise self._timeout()
         waiting = time.monotonic()

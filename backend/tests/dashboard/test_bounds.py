@@ -315,41 +315,90 @@ class TestBounds:
             with bounds.read(session, count=count) as db:
                 assert db.execute(text("SELECT 1")).scalar_one() == 1
 
-    def test_held_a_holdable_read_waits_for_the_hold_to_end_and_another_goes_on(
+    def test_held_a_read_waits_for_the_hold_to_end_and_every_other_goes_on(
         self, session: DbSession, other: DbSession
     ) -> None:
         bounds = Bounds(timeout_seconds=5, at_once=2, pool=5)
-        bounds.hold(True)
+        bounds.hold("strip")
         with bounds.read(session) as db:
+            assert db.execute(text("SELECT 1")).scalar_one() == 1
+        with bounds.read(session, holdable="counts") as db:
             assert db.execute(text("SELECT 1")).scalar_one() == 1
         entered = threading.Event()
 
         def held() -> None:
-            with bounds.read(other, holdable=True):
+            with bounds.read(other, holdable="strip"):
                 entered.set()
 
         waiting = threading.Thread(target=held)
         waiting.start()
         try:
             assert not entered.wait(0.3)
-            bounds.hold(False)
+            bounds.hold()
             assert entered.wait(2)
         finally:
-            bounds.hold(False)
+            bounds.hold()
             waiting.join()
 
     def test_a_held_read_past_its_deadline_is_refused_as_one(
         self, session: DbSession, bounds: Bounds
     ) -> None:
-        bounds.hold(True)
+        bounds.hold("strip")
 
         with (
             pytest.raises(QueryRefusedException) as refused,
-            bounds.read(session, holdable=True),
+            bounds.read(session, holdable="strip"),
         ):
             pass
 
         assert refused.value.reason == "timeout"
+
+    def test_a_read_refused_by_name_is_refused_at_once_and_every_other_goes_on(
+        self, session: DbSession
+    ) -> None:
+        bounds = Bounds(timeout_seconds=5, at_once=2, pool=5)
+        bounds.refuse("strip")
+
+        with (
+            pytest.raises(QueryRefusedException) as refused,
+            bounds.read(session, holdable="strip"),
+        ):
+            pass
+
+        assert refused.value.reason == "timeout"
+        with bounds.read(session) as db:
+            assert db.execute(text("SELECT 1")).scalar_one() == 1
+        with bounds.read(session, holdable="counts") as db:
+            assert db.execute(text("SELECT 1")).scalar_one() == 1
+        bounds.refuse()
+        with bounds.read(session, holdable="strip") as db:
+            assert db.execute(text("SELECT 1")).scalar_one() == 1
+
+    def test_a_read_let_go_of_its_hold_meets_a_refusal_set_meanwhile(
+        self, other: DbSession
+    ) -> None:
+        bounds = Bounds(timeout_seconds=5, at_once=2, pool=5)
+        bounds.hold("strip")
+        reasons: list[str] = []
+
+        def held() -> None:
+            try:
+                with bounds.read(other, holdable="strip"):
+                    reasons.append("answered")
+            except QueryRefusedException as refused:
+                reasons.append(refused.reason)
+
+        waiting = threading.Thread(target=held)
+        waiting.start()
+        try:
+            waiting.join(0.2)
+            assert reasons == []
+            bounds.refuse("strip")
+        finally:
+            bounds.hold()
+            waiting.join()
+
+        assert reasons == ["timeout"]
 
     def test_a_slot_that_ends_goes_to_the_read_that_waited_longest(
         self, session: DbSession

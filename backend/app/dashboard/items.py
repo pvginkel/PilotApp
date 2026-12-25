@@ -21,7 +21,7 @@ items, a conversation's calls").
   all that is held on it, whatever the view's window and scope keep of them,
   as the reader lists them; a count is 0 where nothing is.
 - A **conversation's calls** are every Call of one thread over all time with
-  no chips, in its file's order, at most `CALLS`, with the count of all: each
+  no chips, in its file's order, at most `Limits.calls`, with the count of all: each
   with the call's columns, its events with their details and whether the
   view's window and scope hold it. *Took* runs from a Call's sending to its
   completion, none where it has no sending time; *Waited* is the record's
@@ -56,6 +56,7 @@ from app.dashboard.catalogue import (
     Grain,
 )
 from app.dashboard.facts import DETAIL, event_key, read_event_key
+from app.dashboard.limits import Limits
 from app.dashboard.planner import Condition, Plan, Planned, Window, plan, series_plan
 from app.dashboard.reading import READER
 from app.dashboard.rows import answered, value_label
@@ -66,9 +67,6 @@ from app.models import Transcript
 
 ITEMS = 2_000
 """The items an answer carries at most."""
-
-CALLS = 2_000
-"""The calls of a conversation an answer carries at most (F154.7)."""
 
 CALL = "call"
 """The grain of a conversation's calls, and of an opened item's."""
@@ -193,11 +191,16 @@ class ItemsService:
     writes it."""
 
     def __init__(
-        self, db: Session, address_service: AddressService, bounds: Bounds
+        self,
+        db: Session,
+        address_service: AddressService,
+        bounds: Bounds,
+        limits: Limits,
     ) -> None:
         self.db = db
         self.address_service = address_service
         self.bounds = bounds
+        self.limits = limits
 
     def items(self, written: str, now: datetime | None = None) -> Items:
         """The items of the state `written`, its time as it stands at `now`.
@@ -259,7 +262,7 @@ class ItemsService:
             if db.get(Transcript, conversation) is None:
                 raise RecordNotFoundException("Conversation", str(conversation))
             shows, calls, total = _Lister(db, catalogue, state).calls(
-                found, grain, conversation
+                found, grain, conversation, self.limits.calls
             )
         return Calls(
             address=view.address,
@@ -578,10 +581,10 @@ class _Lister:
     # ------------------------------------------------------------ the calls
 
     def calls(
-        self, found: Plan, grain: Grain, conversation: uuid.UUID
+        self, found: Plan, grain: Grain, conversation: uuid.UUID, most: int
     ) -> tuple[tuple[Dimension, ...], tuple[ReadCall, ...], int]:
-        """The dimensions shown with each call of the thread, the calls and
-        the count of all."""
+        """The dimensions shown with each call of the thread, the first
+        `most` calls and the count of all."""
         fact = listing_fact(self.catalogue, grain)
         rows = self.ran(
             statement.thread(
@@ -591,7 +594,7 @@ class _Lister:
                 _of(fact, _figures(self.catalogue, grain)),
                 _shown(self.catalogue, grain),
                 conversation,
-                CALLS,
+                most,
             )
         )
         told = self.told(found, fact, grain, rows)
@@ -717,7 +720,7 @@ def described(view: View, now: datetime) -> dict[str, Any] | None:
                 _of(theirs, _figures(catalogue, calls)),
                 _shown(catalogue, calls),
                 opened.key,
-                CALLS,
+                Limits.calls,
             )
         )
     return entry

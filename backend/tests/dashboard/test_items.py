@@ -625,9 +625,13 @@ class TestCalls:
         assert found.calls[0].events == ()
 
     def test_at_most_calls_the_first(
-        self, service: ItemsService, worked: Record, monkeypatch: pytest.MonkeyPatch
+        self,
+        container: ServiceContainer,
+        service: ItemsService,
+        worked: Record,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        monkeypatch.setattr(items_module, "CALLS", 2)
+        monkeypatch.setattr(container.dashboard_limits(), "calls", 2)
 
         found = _calls(service, "t=all", worked.thread.id)
 
