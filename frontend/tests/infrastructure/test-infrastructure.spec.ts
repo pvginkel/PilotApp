@@ -1,5 +1,5 @@
 import type { RouteTestEvent, ToastTestEvent } from '@/lib/test/test-events';
-import { test, expect } from '../support/fixtures-infrastructure';
+import { test, expect } from '../support/fixtures';
 import { emitTestEvent } from '../support/helpers/test-events';
 
 const ROUTE_EVENT_KIND = 'route';

@@ -8,7 +8,7 @@
  * How the person's name, avatar and menu look is src/components/shell/avatar-menu.browser.test.tsx's.
  */
 
-import { test, expect } from '../../support/fixtures-infrastructure'
+import { test, expect } from '../../support/fixtures'
 import { AuthPage } from './AuthPage'
 
 test.describe('Authentication', () => {
