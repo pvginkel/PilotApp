@@ -118,7 +118,7 @@ function ViewRow({ view, count, onView }: { view: ListView; count?: number; onVi
  * New project, an icon button of New chat's form, the project glyph with a plus: a new project's
  * definition chat, nothing behind it on the server until its first message makes the draft (F46.1).
  */
-function NewProjectButton() {
+export function NewProjectButton() {
   const phone = usePhone();
   return (
     <Link

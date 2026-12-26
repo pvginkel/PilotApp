@@ -1,7 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import type { components } from '@/lib/api/generated/types';
 import type { UiStateTestEvent } from '@/lib/test/test-events';
-import { barColour, pageThemeColours } from '../browser-bar';
 import { waitTestEvent } from '../helpers';
 
 type ConditionCode = components['schemas']['ConditionsSchema.6c014b4.ConditionCode'];
@@ -26,10 +25,9 @@ export class ShellPage {
   readonly dashboardTab: Locator;
   /** At the narrow width, the drawer's toggle, in the top bar. */
   readonly drawerToggle: Locator;
-  /** On a phone, the home (F98.6): its head, the top bar's block of colour, and Pilot's name in it, and its list. */
+  /** On a phone, the home (F98.6): its head, the top bar's block of colour, and its list. */
   readonly home: Locator;
   readonly homeHead: Locator;
-  readonly homeBrand: Locator;
   readonly homeList: Locator;
   /** On a phone, the arrow to the home: a head's first part, or alone on a screen with no head. */
   readonly homeButton: Locator;
@@ -57,7 +55,6 @@ export class ShellPage {
   readonly avatar: Locator;
   readonly userName: Locator;
   readonly profileMenu: Locator;
-  readonly profileName: Locator;
   readonly theme: Locator;
   /** The profile menu's UI size: its slider between a small A and a large one, its value the step from 0. */
   readonly size: Locator;
@@ -81,7 +78,6 @@ export class ShellPage {
     this.drawerToggle = page.getByTestId('shell.drawer-toggle');
     this.home = page.getByTestId('home');
     this.homeHead = page.getByTestId('shell.home-head');
-    this.homeBrand = this.homeHead.locator('.brand');
     this.homeList = page.getByTestId('home.list');
     this.homeTabs = page.getByTestId('home.tabs').filter({ visible: true });
     this.homeProjectsTab = this.homeTabs.getByTestId('home.tabs.projects');
@@ -101,7 +97,6 @@ export class ShellPage {
     this.avatar = this.user.locator('.avatar');
     this.userName = page.getByTestId('app-shell.topbar.user.name');
     this.profileMenu = page.getByTestId('app-shell.topbar.user.dropdown');
-    this.profileName = page.getByTestId('shell.profile.name');
     this.theme = page.getByTestId('shell.profile.theme');
     this.size = page.getByTestId('shell.profile.size');
     this.profileItem = page.getByTestId('shell.profile.page');
@@ -154,10 +149,5 @@ export class ShellPage {
       'ui_state',
       (event) => event.scope === 'shell.app-page' && event.phase === 'ready' && event.metadata?.status !== 'aborted',
     );
-  }
-
-  /** The colour the page asks the browser to paint its own bar in, as the browser computes it. */
-  async browserBarColour(): Promise<string | null> {
-    return barColour(this.page, await pageThemeColours(this.page));
   }
 }

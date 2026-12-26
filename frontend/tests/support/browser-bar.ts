@@ -1,5 +1,5 @@
 /**
- * The browser's own bar: the `theme-color`s a page's head names, and the one the browser paints
+ * The browser's own bar: the `theme-color`s a page is served with, and the one the browser paints
  * its bar in, the first whose `media` holds.
  */
 
@@ -9,13 +9,6 @@ interface ThemeColour {
   /** Empty for one that holds everywhere. */
   media: string;
   content: string;
-}
-
-/** The theme-colors of the page as it stands, in their order. */
-export function pageThemeColours(page: Page): Promise<ThemeColour[]> {
-  return page.evaluate(() =>
-    Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'), (meta) => ({ media: meta.media, content: meta.content })),
-  );
 }
 
 /** The theme-colors of the page as the server sends it, before any script ran, in their order. */
