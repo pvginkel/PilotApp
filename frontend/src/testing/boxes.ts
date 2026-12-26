@@ -17,5 +17,15 @@ export function scrolled(scroller: Locator): { top: number; furthest: number } {
   return { top: scrollTop, furthest: scrollHeight - clientHeight };
 }
 
+/** How far each edge of `frame` stands from the window's, and how far the page scrolls, in whole pixels: `FILLED` for one that fills the window. */
+export function fromTheWindow(frame: Locator): Record<'left' | 'top' | 'right' | 'bottom' | 'across' | 'down', number> {
+  const { left, top, right, bottom } = boxOf(frame);
+  window.scrollTo(10_000, 10_000);
+  const off = (length: number) => Math.abs(Math.round(length));
+  return { left: off(left), top: off(top), right: off(right - innerWidth), bottom: off(bottom - innerHeight), across: off(scrollX), down: off(scrollY) };
+}
+
+export const FILLED = { left: 0, top: 0, right: 0, bottom: 0, across: 0, down: 0 };
+
 /** The words of each element the locator finds, in order. */
 export const textsOf = (locator: Locator): (string | null)[] => locator.elements().map((element) => element.textContent);
