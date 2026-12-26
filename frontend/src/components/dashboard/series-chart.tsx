@@ -19,16 +19,18 @@
  * view with nothing on its axis keeps its headings.
  */
 
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type KeyboardEvent, type MouseEvent } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type KeyboardEvent, type MouseEvent, type RefObject } from 'react';
 import { useChartBox } from '@/hooks/use-chart-box';
 import { spotOf, spotOn, useChartPointer } from '@/hooks/use-chart-pointer';
 import type { ChartWindow } from '@/hooks/use-chart-window';
 import type { SeriesDrill } from '@/hooks/use-drills';
 import type { Heads } from '@/hooks/use-measure-heads';
 import { useViewWords } from '@/hooks/use-view-words';
+import type { Words } from '@/lib/dashboard/describe';
 import { figure, whole } from '@/lib/dashboard/figures';
 import { legendOf } from '@/lib/dashboard/legend';
-import { drawsOf } from '@/lib/dashboard/series-draws';
+import type { Spot, TipLine } from '@/lib/dashboard/pointer';
+import { drawsOf, type Draws } from '@/lib/dashboard/series-draws';
 import { eventLines, EVENTS_FAILED, type SeriesEvents } from '@/lib/dashboard/series-events';
 import { layOutSeries, type Series, type SeriesLayout } from '@/lib/dashboard/series-layout';
 import { itemUnder, markerLines, seriesCross, seriesTip, seriesUnder } from '@/lib/dashboard/series-pointer';
@@ -70,18 +72,29 @@ interface Drawn {
   layout: SeriesLayout;
 }
 
-export function SeriesChart({ series, heads, draw: { dots, cols, med, band }, markers, events, eventKinds, relative, onLit, focus, onDropFocus, zoom, chartWindow, drill }: SeriesChartProps) {
-  const holder = useRef<HTMLDivElement>(null);
-  const plot = useRef<SVGGElement>(null);
-  const brush = useRef<SVGGElement>(null);
-  const cross = useRef<SVGGElement>(null);
-  const focusLabels = useRef<SVGGElement>(null);
-  const { width, measure } = useChartBox(holder);
-  const words = useViewWords();
-  const { dimensions, time } = words;
-  // The series in a window: the points it holds, what is drawn of them, and their layout, none before the chart's box is measured.
-  const drawIn = useCallback(
-    (at: Zoom) => {
+/** The series in a window: the points it holds, what is drawn of them, and their layout, none before the chart's box is measured. */
+interface InWindow {
+  view: Series;
+  draws: Draws;
+  layout: SeriesLayout | null;
+}
+
+/** The chart's box, and the nodes a gesture's window is painted into, each rendered empty. */
+interface PlotNodes {
+  holder: RefObject<HTMLDivElement | null>;
+  plot: RefObject<SVGGElement | null>;
+  brush: RefObject<SVGGElement | null>;
+  focusLabels: RefObject<SVGGElement | null>;
+  tip: RefObject<HTMLDivElement | null>;
+}
+
+/** What of the chart's a window of it is drawn from. */
+type Shown = Pick<SeriesChartProps, 'series' | 'draw' | 'markers' | 'events' | 'eventKinds' | 'relative' | 'focus'>;
+
+/** What draws the series in a window, in the chart's box as it was measured: the same function for as long as it would draw the same. */
+function useDrawnIn({ series, draw: { dots, cols, med, band }, markers, events, eventKinds, relative, focus }: Shown, { width, measure }: ReturnType<typeof useChartBox>, { dimensions, time }: Words): (at: Zoom) => InWindow {
+  return useCallback(
+    (at) => {
       const view = inWindow(series, at);
       const draws = drawsOf(view, { dots, cols, med, band });
       const given = { events, draws, markers, eventKinds, relative, focus };
@@ -89,32 +102,49 @@ export function SeriesChart({ series, heads, draw: { dots, cols, med, band }, ma
     },
     [series, width, measure, dimensions, time, dots, cols, med, band, markers, events, eventKinds, relative, focus],
   );
-  const { view, draws, layout } = useMemo(() => drawIn(zoom), [drawIn, zoom]);
-  const { off_axis: off } = series;
-  const { points } = view;
+}
 
-  // On the plot now: the page's own drawing, or a gesture's while it moves the window.
-  const drawn = useRef<Drawn | null>(null);
-  const tip = useRef<HTMLDivElement>(null);
-  const pointer = useChartPointer(tip, (at) => {
-    if (cross.current === null || drawn.current === null) return [];
-    if (at === null) {
-      paintCross(cross.current, []);
-      return [];
-    }
-    const { view, layout } = drawn.current;
-    const hit = seriesUnder(layout, view.points.length, at);
-    paintCross(cross.current, seriesCross(layout, hit), hit.dot === null ? null : { ...hit.dot, radius: layout.panels[hit.dot.panel].radius });
-    const held = eventLines(events, view.points[hit.point], eventKinds);
-    return [...seriesTip(view, hit, heads.names, words, held, drill !== undefined), ...markerLines(layout, hit)];
-  });
+/** What the pointer's panel is told beside what the plot holds. */
+interface Told {
+  names: readonly string[];
+  words: Words;
+  events: SeriesEvents | null;
+  eventKinds: ViewState['events'];
+  /** A click there leads somewhere now. */
+  drills: boolean;
+}
+
+/** Paints into `cross` what follows the pointer at the spot `at` of the plot, or takes it away as the pointer has left; answers the lines of its panel. */
+function crossAt(cross: SVGGElement, { view, layout }: Drawn, at: Spot | null, { names, words, events, eventKinds, drills }: Told): readonly TipLine[] {
+  if (at === null) {
+    paintCross(cross, []);
+    return [];
+  }
+  const hit = seriesUnder(layout, view.points.length, at);
+  paintCross(cross, seriesCross(layout, hit), hit.dot === null ? null : { ...hit.dot, radius: layout.panels[hit.dot.panel].radius });
+  const held = eventLines(events, view.points[hit.point], eventKinds);
+  return [...seriesTip(view, hit, names, words, held, drills), ...markerLines(layout, hit)];
+}
+
+/** What a click at the spot `at` of the plot does: it drills into the item whose dot it is on, or into the point. */
+function drillAt({ view, layout }: Drawn, at: Spot, drill: SeriesDrill): void {
+  const hit = seriesUnder(layout, view.points.length, at);
+  const item = itemUnder(view, hit);
+  const point = view.points[hit.point];
+  if (item === null) drill.point(point);
+  else drill.item(view.measures[hit.dot!.panel].grain!, item, point);
+}
+
+/** Paints the plot by hand as the page has it, `now`, and has `chartWindow` paint it, by `drawIn`, in the window a gesture is at; `drawn` is what is on it. */
+function usePainted({ holder, plot, brush, focusLabels, tip }: PlotNodes, drawn: RefObject<Drawn | null>, now: InWindow, drawIn: (at: Zoom) => InWindow, chartWindow: ChartWindow, pointer: ReturnType<typeof useChartPointer>): void {
+  const { layout } = now;
   useLayoutEffect(() => {
-    if (layout === null || points.length === 0) {
+    if (layout === null || now.view.points.length === 0) {
       chartWindow.plotted(null);
       return;
     }
     const { left, right, top, bottom } = layout;
-    const paint = ({ view, layout }: { view: Series; layout: SeriesLayout | null }) => {
+    const paint = ({ view, layout }: InWindow) => {
       if (layout === null || plot.current === null || focusLabels.current === null) return;
       drawn.current = { view, layout };
       paintSeries(plot.current, layout);
@@ -126,7 +156,7 @@ export function SeriesChart({ series, heads, draw: { dots, cols, med, band }, ma
       right,
       spot: (client) => spotOn(plot.current!, client),
       draw: (at) => paint(drawIn(at)),
-      redraw: () => paint({ view, layout }),
+      redraw: () => paint(now),
       brush: (area) => {
         if (brush.current === null || tip.current === null) return;
         pointer.leave();
@@ -137,31 +167,44 @@ export function SeriesChart({ series, heads, draw: { dots, cols, med, band }, ma
   });
   useLayoutEffect(() => chartWindow.laidOut(), [chartWindow, layout]);
   useLayoutEffect(() => () => chartWindow.plotted(null), [chartWindow]);
-  useEffect(() => chartWindow.over(holder.current!), [chartWindow]);
+  useEffect(() => chartWindow.over(holder.current!), [chartWindow, holder]);
+}
+
+export function SeriesChart(props: SeriesChartProps) {
+  const { series, heads, events, eventKinds, onLit, onDropFocus, zoom, chartWindow, drill } = props;
+  const holder = useRef<HTMLDivElement>(null);
+  const plot = useRef<SVGGElement>(null);
+  const brush = useRef<SVGGElement>(null);
+  const cross = useRef<SVGGElement>(null);
+  const focusLabels = useRef<SVGGElement>(null);
+  const tip = useRef<HTMLDivElement>(null);
+  const box = useChartBox(holder);
+  const words = useViewWords();
+  const drawIn = useDrawnIn(props, box, words);
+  const now = useMemo(() => drawIn(zoom), [drawIn, zoom]);
+  const { view, draws, layout } = now;
+  const { points } = view;
+
+  // On the plot now: the page's own drawing, or a gesture's while it moves the window.
+  const drawn = useRef<Drawn | null>(null);
+  const told: Told = { names: heads.names, words, events, eventKinds, drills: drill !== undefined };
+  const pointer = useChartPointer(tip, (at) => (cross.current === null || drawn.current === null ? [] : crossAt(cross.current, drawn.current, at, told)));
+  usePainted({ holder, plot, brush, focusLabels, tip }, drawn, now, drawIn, chartWindow, pointer);
   const press = (event: MouseEvent<SVGElement>) => {
     if (drill === undefined || drawn.current === null) return;
-    const { view, layout } = drawn.current;
-    const hit = seriesUnder(layout, view.points.length, spotOf(event));
-    const item = itemUnder(view, hit);
-    const point = view.points[hit.point];
+    const at = spotOf(event);
     pointer.leave();
-    if (item === null) drill.point(point);
-    else drill.item(view.measures[hit.dot!.panel].grain!, item, point);
+    drillAt(drawn.current, at, drill);
   };
   const pressFocus = (event: MouseEvent | KeyboardEvent) => {
     event.preventDefault();
     onDropFocus?.();
   };
   const legend = legendOf(series, heads.names);
-  const said = points.length === 0 ? null : view.measures.map((_, j) => panelWords(view, j, draws, words));
   return (
     <>
       {legend !== null && <Legend legend={legend} lit={heads.state.lit} onLit={onLit} show={(values, lit) => paintLit(holder.current!, values, lit)} />}
-      {off !== null && (
-        <p className="charttitle" title="What has no value here is no point on this axis" data-testid="dashboard.series.off">
-          Off the axis: {off.label}, {figure(series.measures[0].format, off.values[0])}
-        </p>
-      )}
+      <OffAxis series={series} />
       <div ref={holder} className="series">
         {layout !== null && (
           <>
@@ -195,28 +238,53 @@ export function SeriesChart({ series, heads, draw: { dots, cols, med, band }, ma
             ) : (
               <div style={{ height: layout.height }} />
             )}
-            {layout.panels.map((panel, j) => (
-              <Fragment key={j}>
-                <div className="dash-slot" style={{ left: layout.left, top: panel.slot.top, width: layout.right - layout.left, height: panel.slot.height }} data-slot={j} />
-                <div className="dash-phead" style={{ left: layout.left, top: panel.headTop, width: layout.right - layout.left }}>
-                  <MeasureHead heads={heads} j={j} />
-                  {said !== null && (
-                    <span className="said" title={said[j]} data-testid="dashboard.series.said">
-                      {said[j]}
-                    </span>
-                  )}
-                </div>
-              </Fragment>
-            ))}
+            <PanelHeads heads={heads} layout={layout} said={points.length === 0 ? null : view.measures.map((_, j) => panelWords(view, j, draws, words))} />
           </>
         )}
       </div>
-      {points.length === 0 && (
+      <UnderChart series={series} names={heads.names} empty={points.length === 0} eventsFailed={events === 'failed'} />
+      <div ref={tip} className="dash-tip" hidden data-testid="dashboard.tip" />
+    </>
+  );
+}
+
+/** What of `series` lies off its axis, over the plot; nothing where nothing does. */
+function OffAxis({ series: { off_axis: off, measures } }: { series: Series }) {
+  if (off === null) return null;
+  return (
+    <p className="charttitle" title="What has no value here is no point on this axis" data-testid="dashboard.series.off">
+      Off the axis: {off.label}, {figure(measures[0].format, off.values[0])}
+    </p>
+  );
+}
+
+/** Each panel's heading over it, its slot, and beside it what the panel says of itself, `said`, none where there is no point. */
+function PanelHeads({ heads, layout: { left, right, panels }, said }: { heads: Heads; layout: SeriesLayout; said: readonly string[] | null }) {
+  return panels.map((panel, j) => (
+    <Fragment key={j}>
+      <div className="dash-slot" style={{ left, top: panel.slot.top, width: right - left, height: panel.slot.height }} data-slot={j} />
+      <div className="dash-phead" style={{ left, top: panel.headTop, width: right - left }}>
+        <MeasureHead heads={heads} j={j} />
+        {said !== null && (
+          <span className="said" title={said[j]} data-testid="dashboard.series.said">
+            {said[j]}
+          </span>
+        )}
+      </div>
+    </Fragment>
+  ));
+}
+
+/** The lines under the chart: that it is `empty`, that its events did not come, and how many points and dots there are past those the server answers. */
+function UnderChart({ series, names, empty, eventsFailed }: { series: Series; names: readonly string[]; empty: boolean; eventsFailed: boolean }) {
+  return (
+    <>
+      {empty && (
         <div className="empty" data-testid="dashboard.empty">
-          {off === null ? 'Nothing in this scope' : 'Nothing on this axis'}
+          {series.off_axis === null ? 'Nothing in this scope' : 'Nothing on this axis'}
         </div>
       )}
-      {events === 'failed' && (
+      {eventsFailed && (
         <div className="showall" data-testid="dashboard.series.events-failed">
           {EVENTS_FAILED}
         </div>
@@ -226,12 +294,11 @@ export function SeriesChart({ series, heads, draw: { dots, cols, med, band }, ma
           The latest {whole(series.points.length)} of {whole(series.total_points)} points
         </div>
       )}
-      {dotsCut(series, heads.names).map((cut) => (
+      {dotsCut(series, names).map((cut) => (
         <div key={cut} className="showall" data-testid="dashboard.series.dots-cut">
           {cut}
         </div>
       ))}
-      <div ref={tip} className="dash-tip" hidden data-testid="dashboard.tip" />
     </>
   );
 }
