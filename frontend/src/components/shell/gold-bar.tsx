@@ -17,34 +17,39 @@ import { StartsWork } from '@/components/shared/job-glyph';
 import { Popover } from '@/components/shared/popover';
 import { Time } from '@/components/shared/time';
 import type { Condition } from '@/hooks/use-conditions';
+import type { MakeOverrule, OverruleKind } from '@/hooks/use-overrule';
 import { usePress } from '@/hooks/use-press';
 import { useToast } from '@/hooks/use-toast';
 import { useToday } from '@/hooks/use-today';
-import { usePostQuotaOverrules } from '@/lib/api/generated/hooks';
-import { trackFormError, trackFormSubmit, trackFormSuccess } from '@/lib/test/form-instrumentation';
 import { conditionLine, overruleWords } from '@/lib/utils/status-labels';
 import { clockFormat, formatTime } from '@/lib/utils/time-format';
 
-type OverruleKind = NonNullable<Condition['offer']>;
-
 interface GoldProps {
   conditions: Condition[];
+  /** Makes the overrule a condition offers. */
+  onOverrule: MakeOverrule;
 }
 
 /** The top bar's badges; the phone has the lines instead. */
-export function GoldBadges({ conditions }: GoldProps) {
+export function GoldBadges({ conditions, onOverrule }: GoldProps) {
   const today = useToday();
   return (
     // A live region from the first render on, so that a badge coming in is announced.
     <div className="gold-badges" role="status" aria-label="What holds all work" data-testid="shell.gold-badges">
       {conditions.map((condition) => (
-        <GoldBadge key={condition.code} condition={condition} today={today} />
+        <GoldBadge key={condition.code} condition={condition} today={today} onOverrule={onOverrule} />
       ))}
     </div>
   );
 }
 
-function GoldBadge({ condition, today }: { condition: Condition; today: string }) {
+interface GoldOneProps {
+  condition: Condition;
+  today: string;
+  onOverrule: MakeOverrule;
+}
+
+function GoldBadge({ condition, today, onOverrule }: GoldOneProps) {
   const { title, detail, badge, icon: Icon } = conditionLine(condition, today);
   const since = formatTime(condition.since, clockFormat(condition.since, today));
   const words = (
@@ -88,26 +93,26 @@ function GoldBadge({ condition, today }: { condition: Condition; today: string }
         </button>
       )}
     >
-      {(close) => <GoldLine condition={condition} today={today} testId="shell.gold-badges.popover.line" onOverrule={close} />}
+      {(close) => <GoldLine condition={condition} today={today} onOverrule={onOverrule} onMade={close} testId="shell.gold-badges.popover.line" />}
     </Popover>
   );
 }
 
 /** The phone's lines, across the page's top. */
-export function GoldBar({ conditions }: GoldProps) {
+export function GoldBar({ conditions, onOverrule }: GoldProps) {
   const today = useToday();
   return (
     // A live region from the first render on, so that a line coming in is announced.
     <div className="gold-bar" role="status" aria-label="What holds all work" data-testid="shell.gold-bar">
       {conditions.map((condition) => (
-        <GoldStrip key={condition.code} condition={condition} today={today} />
+        <GoldStrip key={condition.code} condition={condition} today={today} onOverrule={onOverrule} />
       ))}
     </div>
   );
 }
 
 /** A condition's one line on the phone's bar, the badge's words, and the flyout it opens. */
-function GoldStrip({ condition, today }: { condition: Condition; today: string }) {
+function GoldStrip({ condition, today, onOverrule }: GoldOneProps) {
   const { badge, icon: Icon } = conditionLine(condition, today);
   return (
     <Popover
@@ -132,21 +137,19 @@ function GoldStrip({ condition, today }: { condition: Condition; today: string }
         </button>
       )}
     >
-      {(close) => <GoldLine condition={condition} today={today} testId="shell.gold-bar.popover.line" onOverrule={close} />}
+      {(close) => <GoldLine condition={condition} today={today} onOverrule={onOverrule} onMade={close} testId="shell.gold-bar.popover.line" />}
     </Popover>
   );
 }
 
-interface GoldLineProps {
-  condition: Condition;
-  today: string;
+interface GoldLineProps extends GoldOneProps {
+  /** Called as the press on its overrule is taken. */
+  onMade: () => void;
   testId: string;
-  /** Called as its overrule is made. */
-  onOverrule?: () => void;
 }
 
 /** A condition's whole line, with the overrule it offers: in the week's halt's popover, and in a phone's flyout. */
-function GoldLine({ condition, today, testId, onOverrule }: GoldLineProps) {
+function GoldLine({ condition, today, onOverrule, onMade, testId }: GoldLineProps) {
   const { title, detail, icon: Icon } = conditionLine(condition, today);
   return (
     <div className="gold-line" data-condition={condition.code} data-testid={testId}>
@@ -160,7 +163,7 @@ function GoldLine({ condition, today, testId, onOverrule }: GoldLineProps) {
         </p>
         {condition.offer !== null && (
           <div className="gold-actions">
-            <OverruleButton kind={condition.offer} target={condition.target} onMade={onOverrule} />
+            <OverruleButton kind={condition.offer} target={condition.target} onOverrule={onOverrule} onMade={onMade} />
           </div>
         )}
       </div>
@@ -168,46 +171,40 @@ function GoldLine({ condition, today, testId, onOverrule }: GoldLineProps) {
   );
 }
 
-const FORM = 'shell.overrule';
-
 interface OverruleButtonProps {
   kind: OverruleKind;
   /** The allowance's target, a fraction. */
   target: number | null;
-  onMade?: () => void;
+  onOverrule: MakeOverrule;
+  onMade: () => void;
 }
 
 /**
  * The overrule the week's halt offers now (F135.2), one at a time; its toast says what it did. It
  * lets the held starts go: its icon, Lucide's play, is the job's mark under the mouse (F59.3).
  */
-function OverruleButton({ kind, target, onMade }: OverruleButtonProps) {
-  const overrule = usePostQuotaOverrules();
+function OverruleButton({ kind, target, onOverrule, onMade }: OverruleButtonProps) {
   const press = usePress();
   const { showSuccess } = useToast();
   const { label, does } = overruleWords(kind, target);
   const make = () => {
     // One press that writes at a time (F148); the popover closes on it, so it shows no spinner.
-    const made = press.run(() => {
-      trackFormSubmit(FORM, { kind });
+    const made = press.run(() =>
       // The halt's lifting can take the button off the screen before the answer comes: the toast
       // follows the request, not the button. The query client toasts a refusal (UI-2).
-      return overrule.mutateAsync({ body: { kind } }).then(
-        (answer) => {
-          trackFormSuccess(FORM, { kind });
-          showSuccess(overruleWords(answer.kind, answer.target).does);
-        },
-        () => trackFormError(FORM, { kind }),
-      );
-    });
-    if (made !== null) onMade?.();
+      onOverrule(kind).then(
+        (answer) => showSuccess(overruleWords(answer.kind, answer.target).does),
+        () => undefined,
+      ),
+    );
+    if (made !== null) onMade();
   };
   return (
     <button
       type="button"
       className="gold-btn"
       title={does}
-      disabled={press.held !== null || overrule.isPending}
+      disabled={press.held !== null}
       onClick={make}
       data-testid="shell.gold-line.overrule"
     >

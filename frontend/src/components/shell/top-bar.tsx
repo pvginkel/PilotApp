@@ -17,6 +17,7 @@ import { ProfileMenu } from '@/components/shell/profile-menu';
 import { ScreenNav } from '@/components/shell/screen-nav';
 import { UsageRing } from '@/components/shell/usage-ring';
 import type { Condition } from '@/hooks/use-conditions';
+import { useOverrule } from '@/hooks/use-overrule';
 import type { Screens } from '@/hooks/use-screens';
 import { isPerson, type Self } from '@/hooks/use-self';
 import { cssPx } from '@/lib/zoom';
@@ -34,6 +35,7 @@ interface TopBarProps {
 export function TopBar({ self, drawer, screens, conditions }: TopBarProps) {
   const bar = useRef<HTMLElement>(null);
   useBadgesFirst(bar);
+  const overrule = useOverrule();
   return (
     <header ref={bar} className="topbar" data-testid="app-shell.topbar">
       {drawer && <DrawerToggle drawer={drawer} />}
@@ -42,7 +44,7 @@ export function TopBar({ self, drawer, screens, conditions }: TopBarProps) {
         Pilot
       </div>
       {screens && <ScreenNav screens={screens} />}
-      <GoldBadges conditions={conditions} />
+      <GoldBadges conditions={conditions} onOverrule={overrule} />
       <div className="spacer" />
       {self && isPerson(self) && <UsageRing />}
       {self && <ProfileMenu self={self} />}

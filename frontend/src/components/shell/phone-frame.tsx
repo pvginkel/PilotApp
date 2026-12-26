@@ -17,6 +17,7 @@ import { HomeHead } from '@/components/shell/home-head';
 import { LoadingBar } from '@/components/shell/loading-bar';
 import { NotificationsOffer } from '@/components/shell/notifications-offer';
 import type { Condition } from '@/hooks/use-conditions';
+import { useOverrule } from '@/hooks/use-overrule';
 import { ScreenInView } from '@/hooks/use-screens';
 import { isPerson, PersonProvider, type Self } from '@/hooks/use-self';
 
@@ -29,6 +30,7 @@ interface PhoneFrameProps {
 }
 
 export function PhoneFrame({ self, conditions, away, children }: PhoneFrameProps) {
+  const overrule = useOverrule();
   if (self === undefined) return null;
   if (!isPerson(self)) {
     return (
@@ -43,7 +45,7 @@ export function PhoneFrame({ self, conditions, away, children }: PhoneFrameProps
       <LinksProvider>
         <NotificationsOffer handle={self.handle} />
         <LoadingBar />
-        <GoldBar conditions={conditions} />
+        <GoldBar conditions={conditions} onOverrule={overrule} />
         <div className="app" data-testid="shell.app">
           <ScreenInView value={!away}>
             <main className={away ? 'centre away' : 'centre'} inert={away} data-testid="shell.centre">

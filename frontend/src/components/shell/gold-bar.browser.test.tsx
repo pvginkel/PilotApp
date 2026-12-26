@@ -34,22 +34,25 @@ const UPDATE = condition({ code: 'store_update' });
 const WEEK = condition({ code: 'week_halt', setting: 'cooperative_stop', share: 0.92, stale: false, taken_at: '2026-10-20T10:00:00Z', offer: 'allowance', target: 0.97 });
 const FIVE_HOURS = condition({ code: 'five_hour_halt', setting: 'hard_stop', share: 0.8, stale: false, taken_at: '2026-10-20T10:00:00Z' });
 
+/** No test here makes the overrule a halt offers. */
+const none = () => Promise.reject(new Error('An overrule was made'));
+
 /** The badges the top bar draws. */
 async function badges(...conditions: Condition[]) {
-  const screen = await mount(<GoldBadges conditions={conditions} />);
+  const screen = await mount(<GoldBadges conditions={conditions} onOverrule={none} />);
   return screen.getByTestId('shell.gold-badges.badge');
 }
 
 /** The lines on a phone, and what the flyout open says. */
 async function lines(...conditions: Condition[]) {
   await page.viewport(390, 844);
-  const screen = await mount(<GoldBar conditions={conditions} />);
+  const screen = await mount(<GoldBar conditions={conditions} onOverrule={none} />);
   return {
     lines: screen.getByTestId('shell.gold-bar.line'),
     line: (words: string) => screen.getByRole('button', { name: words }),
     flyout: screen.getByRole('dialog'),
     text: screen.getByTestId('shell.gold-line.text'),
-    now: (...now: Condition[]) => screen.rerender(<GoldBar conditions={now} />),
+    now: (...now: Condition[]) => screen.rerender(<GoldBar conditions={now} onOverrule={none} />),
   };
 }
 
