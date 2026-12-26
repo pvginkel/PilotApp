@@ -3,13 +3,13 @@
  * Chat's own routes, their replies played on the fake. Send puts the message at the column's end at
  * once, its record taking its place; while the party answers Stop stands in Send's place and ends the
  * answer; a stopped chat takes a message, which resumes it. What the composer shows, its keys and its
- * focus are src/components/chats/chat-composer.browser.test.tsx's, and the words not sent, kept by the
- * chat, src/components/chat/composer.browser.test.tsx's. Seen at its end: a reply's dot on its row
- * while its chat is not shown at its end, gone once it is, here and at once on the person's other
- * device; a reply watched as it lands leaving none, and one below where the reader scrolled its dot
- * until they are back at the end. A mark that fails is
- * src/components/chats/chat-seen.browser.test.tsx's, and the open chat's row kept in view where a
- * message moves it src/components/chats/chat-list-moved.browser.test.tsx's.
+ * focus are src/components/chats/chat-composer.browser.test.tsx's, the words not sent, kept by the
+ * chat, src/components/chat/composer.browser.test.tsx's, and a message the server refuses
+ * new-chat.spec.ts's. Seen at its end: a reply's dot on its row while its chat is not shown at its
+ * end, gone once it is, here and at once on the person's other device; a reply watched as it lands
+ * leaving none, and one below where the reader scrolled its dot until they are back at the end. A mark
+ * that fails is src/components/chats/chat-seen.browser.test.tsx's, and the open chat's row kept in view
+ * where a message moves it src/components/chats/chat-list-moved.browser.test.tsx's.
  *
  * The worker's backend holds every chat its earlier specs made, everyone's, so a spec names its
  * chats uniquely and reads the rows it made, which stand first, being the newest.

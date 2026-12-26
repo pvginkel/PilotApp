@@ -10,12 +10,12 @@
  * src/components/chat/runs-on-menu.browser.test.tsx's. Send makes the chat on the pick, the model
  * and the effort: the message at the column's end from the press, the chat the list's first row, its
  * address in the new chat's entry, the environment's start in the cue, then the session's, then the
- * reply; a Send the server refuses makes nothing and puts the words back; a start that fails ends
- * the turn with its reason, the chat staying, stopped. The environment's start, which a folder's
- * pick asks as it lands, goes on in the background: one that failed shows nothing before the Send,
- * which starts the environment again, and one still under way the Send joins, on the server
- * (backend/tests/services/environment_person_start/). A pick the page form completes while the modal
- * stands is src/hooks/use-new-chat.browser.test.tsx's.
+ * reply; a Send the server refuses makes nothing and puts the words back, as a message refused in a
+ * chat that exists does; a start that fails ends the turn with its reason, the chat staying, stopped.
+ * The environment's start, which a folder's pick asks as it lands, goes on in the background: one
+ * that failed shows nothing before the Send, which starts the environment again, and one still under
+ * way the Send joins, on the server (backend/tests/services/environment_person_start/). A pick the page
+ * form completes while the modal stands is src/hooks/use-new-chat.browser.test.tsx's.
  *
  * The worker's backend holds every chat its earlier specs made, everyone's, and its fleet their
  * environments, so a spec names its chats and environments uniquely.
@@ -256,14 +256,19 @@ test.describe('Send on a new chat', () => {
     expect(await hashOf(page)).toBe(`#chat/${before.id}`);
   });
 
-  test('refused by the server, takes the message away and puts its words back over what was typed since, a toast in the API\'s words; nothing is made and the pick stays', async ({
+  test('refused by the server, takes the message away and puts its words back over what was typed since, a toast in the API\'s words; nothing is made and the pick stays; a message refused in a chat that exists gives its words back too', async ({
     people,
+    controller,
+    chats,
     chatScreen,
+    standaloneChats,
     storeUpdate,
     toastHelper,
     page,
   }) => {
     await people.signIn();
+    const { chat, session } = await standaloneChats.pilot(makeUnique('Which stove?'));
+    await controller.finish(chats.store, session, 'success', 'The gas one.');
     await chatScreen.open();
     const list = chatScreen.list;
     const view = chatScreen.chat;
@@ -292,6 +297,24 @@ test.describe('Send on a new chat', () => {
     await expect(chatScreen.title).toHaveText('New chat');
     await expect(chatScreen.linePilot).toHaveText('Pilot');
     expect(await list.ids()).toEqual(rows);
+
+    // A message to the chat that exists, its words kept by the chat; the first refusal's toast is closed, so that the next is its own.
+    await toastHelper.expectNoToast();
+    await list.row(chat.id).click();
+    await expect(view.messageTexts).toHaveText([chat.title]);
+    await view.field.fill('And the lighter?');
+    const again = await slowNetwork(page, 1_000);
+    await view.send.click();
+    await expect(view.standInTexts).toHaveText(['And the lighter?']);
+    await view.expectWords('');
+    expect((await kept(page))[`chats/${chat.id}`]).toBe('And the lighter?');
+    await view.field.pressSequentially('And the fuel?');
+    await toastHelper.expectErrorToast('Cannot send a message to Pilot because Pilot is updating');
+    await expect(view.standIns).toHaveCount(0);
+    await expect(view.messageTexts).toHaveText([chat.title]);
+    await view.expectWords('And the lighter?\nAnd the fuel?');
+    expect((await kept(page))[`chats/${chat.id}`]).toBe('And the lighter?\nAnd the fuel?');
+    await again();
   });
 
   test("after a start the folder's pick began fails, shows nothing of it; the Send starts the environment again, a failure then ending the turn with its reason, the chat made and stopped", async ({
