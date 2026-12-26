@@ -17,6 +17,10 @@
  * (`window-tools.tsx`). Relative is greyed while the table is drawn, which shows the figures as they
  * are, and Options where the chart has nothing to choose. A By, a presentation, a grain or a color
  * picked is a new entry, Relative and Items, a look, the entry in place (F160.4).
+ *
+ * `CardHeadFrame` draws the head around what reads and writes for itself, which `CardHead` gives it:
+ * + Measure, and By's list and Color's, each read as it opens (`ByPanel`, `ColorPanel`) and drawn from
+ * what came (`ByList`, `ColorList`).
  */
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -56,7 +60,28 @@ interface CardHeadProps {
   onState: (state: ViewState, replace?: boolean) => void;
 }
 
-export function CardHead({ state, rows, words, tools, options, onItems, onState }: CardHeadProps) {
+export function CardHead(props: CardHeadProps) {
+  const { state, words, onState } = props;
+  return (
+    <CardHeadFrame
+      {...props}
+      addMeasure={<AddMeasure state={state} words={words} onState={onState} />}
+      byPanel={(panel) => <ByPanel {...panel} />}
+      colorPanel={(panel) => <ColorPanel {...panel} />}
+    />
+  );
+}
+
+interface CardHeadFrameProps extends CardHeadProps {
+  /** + Measure. */
+  addMeasure: ReactNode;
+  /** By's list and Color's, each in the popover of its button. */
+  byPanel: (panel: PanelProps) => ReactNode;
+  colorPanel: (panel: PanelProps) => ReactNode;
+}
+
+/** The head's one line, around + Measure and the two lists. */
+export function CardHeadFrame({ state, rows, words, tools, options, addMeasure, byPanel, colorPanel, onItems, onState }: CardHeadFrameProps) {
   const { dimensions } = words;
   const table = state.presentation === 'table';
   const overTime = state.presentation === 'time';
@@ -69,17 +94,17 @@ export function CardHead({ state, rows, words, tools, options, onItems, onState 
           title={overTime ? 'Over time draws the whole scope: the By is that of the other presentations' : dimensions?.dimensions?.find((dimension) => dimension.key === state.by)?.line}
           idle={overTime}
           testId="dashboard.by"
-          panel={(close) => (
-            <ByPanel
-              state={state}
-              words={words}
-              onPick={(key) => {
+          panel={(close) =>
+            byPanel({
+              state,
+              words,
+              onPick: (key) => {
                 close();
                 if (key !== null && key !== state.by) onState(byPicked(state, key, dimensions));
-              }}
-              onClose={close}
-            />
-          )}
+              },
+              onClose: close,
+            })
+          }
         />
         <Segmented<ViewState['presentation']>
           label="Presentation"
@@ -103,24 +128,24 @@ export function CardHead({ state, rows, words, tools, options, onItems, onState 
       </div>
       {tools}
       <div className="dash-cardbar-part end">
-        <AddMeasure state={state} words={words} onState={onState} />
+        {addMeasure}
         <Picker
           kind="Color"
           words={colorWords(dimensions, state.color)}
           title="Split the bars by a part, an attribute or the token’s kind"
           end
           testId="dashboard.color"
-          panel={(close) => (
-            <ColorPanel
-              state={state}
-              words={words}
-              onPick={(key) => {
+          panel={(close) =>
+            colorPanel({
+              state,
+              words,
+              onPick: (key) => {
                 close();
                 if (key !== state.color) onState(colored(state, key));
-              }}
-              onClose={close}
-            />
-          )}
+              },
+              onClose: close,
+            })
+          }
         />
         <button
           type="button"
@@ -193,24 +218,53 @@ interface PanelProps {
   onClose: () => void;
 }
 
-function ByPanel({ state, words: { dimensions }, onPick, onClose }: PanelProps) {
-  useDimensionsAgain();
+interface ListProps extends PanelProps {
+  /** The person's favorites in the list, in the order starred. */
+  favourites: readonly string[];
+  /** A press on a dimension's star: a favorite from now on where `on`, else no longer one. */
+  onStar: (dimension: string, on: boolean) => void;
+}
+
+/** The person's favorites in the list `menu`, read as it opens, and the star that writes one. */
+function useStars(menu: 'by' | 'color'): Pick<ListProps, 'favourites' | 'onStar'> {
   const favourites = useQuery(favouritesQuery());
   useFailureShown(favourites);
-  const counts = useByCounts(state);
+  const { favour } = useFavouriteWrites();
+  return { favourites: favourites.data?.[menu] ?? [], onStar: (dimension, on) => favour.mutate({ menu, dimension, on }) };
+}
+
+/** By's list, read as it opens. */
+function ByPanel(panel: PanelProps) {
+  useDimensionsAgain();
+  const stars = useStars('by');
+  return <ByList {...panel} {...stars} counts={useByCounts(panel.state)} />;
+}
+
+/** Color's list, read as it opens. */
+function ColorPanel(panel: PanelProps) {
+  useDimensionsAgain();
+  return <ColorList {...panel} {...useStars('color')} />;
+}
+
+interface ByListProps extends ListProps {
+  /** The counts of values in the view's scope come so far, by dimension. */
+  counts: ReadonlyMap<string, number>;
+}
+
+export function ByList({ state, words: { dimensions }, favourites, counts, onPick, onStar, onClose }: ByListProps) {
   const [search, setSearch] = useState('');
   const [unfolded, setUnfolded] = useState(false);
   if (dimensions?.dimensions == null) return <p className="empty dash-pane-wait">Loading the dimensions…</p>;
-  const { groups, hidden } = byList(dimensions, { by: state.by, favourites: favourites.data?.by ?? [], counts, search, unfolded });
+  const { groups, hidden } = byList(dimensions, { by: state.by, favourites, counts, search, unfolded });
   return (
     <DimensionList
-      menu="by"
       testId="dashboard.by"
       searchLabel="Search the dimensions"
       search={search}
       onSearch={setSearch}
       groups={groups}
       onPick={onPick}
+      onStar={onStar}
       onClose={onClose}
       more={
         hidden > 0 && (
@@ -223,34 +277,29 @@ function ByPanel({ state, words: { dimensions }, onPick, onClose }: PanelProps) 
   );
 }
 
-function ColorPanel({ state, words: { dimensions }, onPick, onClose }: PanelProps) {
-  useDimensionsAgain();
-  const favourites = useQuery(favouritesQuery());
-  useFailureShown(favourites);
+export function ColorList({ state, words: { dimensions }, favourites, onPick, onStar, onClose }: ListProps) {
   const [search, setSearch] = useState('');
   if (dimensions?.dimensions == null) return <p className="empty dash-pane-wait">Loading the dimensions…</p>;
   return (
     <DimensionList
-      menu="color"
       testId="dashboard.color"
       searchLabel="Search the colors"
       search={search}
       onSearch={setSearch}
-      groups={colorList(dimensions, { color: state.color, favourites: favourites.data?.color ?? [], search })}
+      groups={colorList(dimensions, { color: state.color, favourites, search })}
       onPick={onPick}
+      onStar={onStar}
       onClose={onClose}
     />
   );
 }
 
-interface DimensionListProps {
-  menu: 'by' | 'color';
+interface DimensionListProps extends Pick<ListProps, 'onPick' | 'onStar'> {
   testId: string;
   searchLabel: string;
   search: string;
   onSearch: (search: string) => void;
   groups: Group[];
-  onPick: (key: string | null) => void;
   /** Esc in the search with nothing typed: the list closed, as the search holds Esc from the page's keys. */
   onClose: () => void;
   /** What follows the groups. */
@@ -258,8 +307,7 @@ interface DimensionListProps {
 }
 
 /** A list of dimensions with its search and its stars, its groups as `head.ts` lists them; Esc in the search clears it, then closes the list. */
-function DimensionList({ menu, testId, searchLabel, search, onSearch, groups, onPick, onClose, more }: DimensionListProps) {
-  const { favour } = useFavouriteWrites();
+function DimensionList({ testId, searchLabel, search, onSearch, groups, onPick, onStar, onClose, more }: DimensionListProps) {
   // Focused once the list stands where it is shown, so that nothing scrolls to it before.
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => field.current!.focus({ preventScroll: true }), []);
@@ -308,7 +356,7 @@ function DimensionList({ menu, testId, searchLabel, search, onSearch, groups, on
                     aria-pressed={entry.starred}
                     title={act}
                     aria-label={`${act}: ${entry.label}`}
-                    onClick={() => favour.mutate({ menu, dimension: entry.key!, on: !entry.starred })}
+                    onClick={() => onStar(entry.key!, !entry.starred)}
                     data-testid={`${testId}.entry.star`}
                   >
                     <Star className="icon" aria-hidden="true" />
