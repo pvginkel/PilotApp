@@ -19,8 +19,12 @@ import { chatScreenHref } from '@/lib/screens';
 type HomeTab = 'projects' | 'chat';
 
 export function HomeTabs({ shown }: { shown: HomeTab }) {
+  return <HomeTabLine shown={shown} dot={useChatTabDot()} />;
+}
+
+/** The line itself, Chat's tab with its `dot`. */
+export function HomeTabLine({ shown, dot }: { shown: HomeTab; dot: boolean }) {
   const router = useRouter();
-  const dot = useChatTabDot();
   const tabs = [
     { key: 'projects' as const, name: 'Projects', icon: ProjectGlyph },
     { key: 'chat' as const, name: 'Chat', icon: MessageSquareText, dot },
