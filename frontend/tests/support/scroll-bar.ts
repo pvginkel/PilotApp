@@ -15,42 +15,6 @@ export class DrawnBar {
     this.thumb = page.getByTestId(`${testId}.thumb`);
   }
 
-  /** The pane's scroll and box, and the bar's and its thumb's boxes. */
-  async geometry() {
-    const [pane, bar, thumb] = await Promise.all([
-      this.pane.evaluate((element) => {
-        const box = element.getBoundingClientRect();
-        return {
-          top: box.top,
-          right: box.right,
-          scrollTop: element.scrollTop,
-          over: element.scrollHeight - element.clientHeight,
-          scrollHeight: element.scrollHeight,
-          clientHeight: element.clientHeight,
-        };
-      }),
-      this.root.boundingBox(),
-      this.thumb.boundingBox(),
-    ]);
-    return { pane, bar: bar!, thumb: thumb! };
-  }
-
-  /** How far the pane scrolls for a pixel the thumb moves. */
-  async ratio(): Promise<number> {
-    const { pane, bar, thumb } = await this.geometry();
-    return pane.over / (bar.height - thumb.height);
-  }
-
-  /** Drags the thumb by `dy` pixels with the mouse, from its middle. */
-  async drag(page: Page, dy: number): Promise<void> {
-    const thumb = (await this.thumb.boundingBox())!;
-    const [x, y] = [thumb.x + thumb.width / 2, thumb.y + thumb.height / 2];
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x, y + dy, { steps: 5 });
-    await page.mouse.up();
-  }
-
   /** Drags the thumb by `dy` pixels with a finger, from its middle. */
   async touchDrag(cdp: CDPSession, dy: number): Promise<void> {
     const thumb = (await this.thumb.boundingBox())!;
