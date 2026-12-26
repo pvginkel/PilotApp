@@ -2,7 +2,8 @@
  * Save view and Reset, the global toolbar's two that are the tab's (F161.5, F162.1), with no
  * Refresh (F160.7): Save view asks a name, for everyone, and the tab takes it, the state kept whole,
  * its look-only parts with it; a saved view's name taken is replaced, a system view's has the saved
- * view stand beside it, the pane saying which (R40); Reset puts the tab back to what it opened with,
+ * view stand beside it (R40), what the pane says of either being
+ * src/components/dashboard/save-view.browser.test.tsx's; Reset puts the tab back to what it opened with,
  * there to press only where the tab differs from it. A save that fails shows in the banner alone.
  */
 
@@ -100,7 +101,7 @@ test.describe('Save view and Reset', () => {
     await expect(dashboard.reset).toBeEnabled();
   });
 
-  test('replaces the saved view of a name taken, the pane saying so; from a tab a system view opened it saves a view beside it under that name, the field holding the name and the pane saying so', async ({
+  test('replaces the saved view of a name taken, the pane saying so; from a tab a system view opened it saves a view beside it under that name', async ({
     page,
     people,
     projects,
@@ -133,8 +134,6 @@ test.describe('Save view and Reset', () => {
       await open(dashboard, dashboard.systemViews, SYSTEM_VIEW);
       await expect(dashboard.lineNames).toHaveText([name, SYSTEM_VIEW]);
       await dashboard.saveView.click();
-      await expect(dashboard.saveName).toHaveValue(SYSTEM_VIEW);
-      await expect(dashboard.saveNote).toHaveText('A system view has this name: yours is saved beside it, in Saved views.');
       await dashboard.save.click();
       await expect(toast(page).last()).toContainText(`Saved the view "${SYSTEM_VIEW}" for everyone`);
       expect(await savedViews.named(SYSTEM_VIEW)).toHaveLength(1);
