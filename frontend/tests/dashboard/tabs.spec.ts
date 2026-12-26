@@ -205,6 +205,7 @@ test.describe('The view tabs', () => {
 
     await open(dashboard, dashboard.systemViews, 'Work types');
     await expect(dashboard.tab).toHaveText('Work types');
+    await expect(dashboard.byHeading).toHaveText('Work type');
     await dashboard.tab.click({ button: 'middle' });
     await expect(dashboard.panel).toBeVisible();
   });
@@ -325,6 +326,9 @@ test.describe('The view tabs', () => {
 
     await page.reload();
     await expect(dashboard.lineNames).toHaveText(['Project', 'Call']);
+    // On the line, not at the toolbar's left as the one view's.
+    await expect(dashboard.toolbar).toBeVisible();
+    await expect(dashboard.tab).toHaveCount(0);
     await expect(lineTab(dashboard, 'Call')).toHaveAttribute('aria-selected', 'true');
     await expect(dashboard.rows).toHaveCount(TALLY.calls);
     await expect.poll(() => dashboard.scrollTop()).toBe(left);
