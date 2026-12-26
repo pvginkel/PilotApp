@@ -1,6 +1,6 @@
-/** An item's document as it opens in its tab, or on a phone in its view, on a read the test builds, in the stage it fills under the project's head. */
+/** What opens in its tab, or on a phone in its view, in the stage it fills under the project's head: `Opened` around whatever a test draws there, and an item's document, on a read the test builds. */
 
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { DocumentSheet } from '@/components/overlay/document-overlay';
 import { DocTabContext } from '@/hooks/use-doc-tabs';
 import type { ItemDocument } from '@/hooks/use-document';
@@ -19,8 +19,7 @@ export const documentOf = (over: Partial<TimelineItem>, text: string | null = nu
   text,
 });
 
-interface Given extends Partial<ComponentProps<typeof DocumentSheet>> {
-  data: ItemDocument;
+interface OpenedProps {
   /** What the project's screens hand down around it. */
   project?: Omit<ComponentProps<typeof InProject>, 'children'>;
   /** It is a phone's view over the tabs, not a tab. */
@@ -29,28 +28,37 @@ interface Given extends Partial<ComponentProps<typeof DocumentSheet>> {
   onClose?: () => void;
 }
 
-const sheet = ({ project, view = false, onClose = () => undefined, data, ...given }: Given) => (
+/** What opens, a document, an attachment or one of the project's own, in its tab or in a phone's view. */
+export const Opened = ({ project, view = false, onClose = () => undefined, children }: OpenedProps & { children: ReactNode }) => (
   <InProject {...project}>
     <div className="flex h-window flex-col">
       <div className="stage">
         <PhoneViewContext value={view ? { back: onClose, under: null, scroll: 0, keep: () => undefined } : null}>
-          <DocTabContext value={view ? null : { close: onClose, scroll: 0, keep: () => undefined }}>
-            <DocumentSheet
-              projectId={PROJECT_ID}
-              documentId={data.id}
-              block={null}
-              attachment={null}
-              box={false}
-              data={data}
-              error={null}
-              writes={writes()}
-              {...given}
-            />
-          </DocTabContext>
+          <DocTabContext value={view ? null : { close: onClose, scroll: 0, keep: () => undefined }}>{children}</DocTabContext>
         </PhoneViewContext>
       </div>
     </div>
   </InProject>
+);
+
+interface Given extends Partial<ComponentProps<typeof DocumentSheet>>, OpenedProps {
+  data: ItemDocument;
+}
+
+const sheet = ({ project, view, onClose, data, ...given }: Given) => (
+  <Opened project={project} view={view} onClose={onClose}>
+    <DocumentSheet
+      projectId={PROJECT_ID}
+      documentId={data.id}
+      block={null}
+      attachment={null}
+      box={false}
+      data={data}
+      error={null}
+      writes={writes()}
+      {...given}
+    />
+  </Opened>
 );
 
 /** The document opened, by its parts. */
