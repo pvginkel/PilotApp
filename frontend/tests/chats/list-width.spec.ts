@@ -1,26 +1,17 @@
 /**
  * The lists' one width off a phone (F175.7): Chat's divider at its list's right edge and the project
- * list's at the side column's, one piece, a drag line whose rule turns the primary while it is
- * pointed at, dragged or focused, 300 px until set; one width for the project list and Chat's, kept in
- * the browser, the project list standing at it beside the centre and in the narrow width's drawer,
- * which has no divider; no divider on a phone. Its bounds, its arrow keys and a width held in for want
- * of room are list-divider.browser.test.tsx's.
+ * list's at the side column's, one piece, 300 px until set; one width for the project list and Chat's,
+ * kept in the browser, the project list standing at it beside the centre and in the narrow width's
+ * drawer, which has no divider; no divider on a phone. Where it stands, the colour of its rule, its
+ * bounds, its arrow keys and a width held in for want of room are list-divider.browser.test.tsx's.
  */
 
-import type { Locator, Page } from '@playwright/test';
-import { cssColour } from '../support/contrast';
 import { test, expect } from '../support/fixtures';
-
-/** The colour of the divider's rule, its `::after`. */
-const rule = (divider: Locator) => divider.evaluate((line) => getComputedStyle(line, '::after').backgroundColor);
-
-/** The lists' width the page holds, `--tabs`. */
-const pageWidth = (page: Page) => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tabs'));
 
 test.describe('The lists’ width', () => {
   test.use({ viewport: { width: 1600, height: 800 } });
 
-  test('Chat’s divider, at its list’s right edge, its rule the primary while pointed at, dragged or focused, sets the one width from 300 px, which the project list takes beside the centre, where its own divider sets it too, and in the narrow width’s drawer, which has none, and a reload keeps; a phone has none', async ({
+  test('Chat’s divider sets the lists’ one width from 300 px, which the project list takes beside the centre, where its own divider sets it too, and in the narrow width’s drawer, which has none, and a reload keeps; a phone has none', async ({
     page,
     people,
     projectList,
@@ -31,49 +22,16 @@ test.describe('The lists’ width', () => {
     await chatScreen.open();
     const list = chatScreen.list;
     const divider = list.divider;
-    const primary = await cssColour(page, 'hsl(var(--primary))');
 
-    // 300 px until set, from 240 px to half the window.
-    await expect(divider).toHaveAttribute('role', 'separator');
-    await expect(divider).toHaveAccessibleName('The list’s width');
+    // 300 px until set; dragged, the list follows as it goes, and keeps the width where it is let go.
     await expect(divider).toHaveAttribute('aria-valuenow', '300');
-    await expect(divider).toHaveAttribute('aria-valuemin', '240');
-    await expect(divider).toHaveAttribute('aria-valuemax', '800');
     expect(await list.width()).toBe(300);
-    expect(await pageWidth(page)).toBe('300px');
-
-    // Over the list's rule, taking no room: its own rule on the list's edge.
-    const [pane, line, column] = await Promise.all([list.root, divider, chatScreen.conversation].map(async (each) => (await each.boundingBox())!));
-    expect(line.x).toBe(pane.x + pane.width - 3);
-    expect(line.width).toBe(8);
-    expect(column.x).toBe(pane.x + pane.width);
-
-    // Its rule the primary under the pointer, while dragged and while it has the focus; none at rest.
-    const rest = await rule(divider);
-    expect(rest).not.toBe(primary);
-    await divider.hover();
-    expect(await rule(divider)).toBe(primary);
-    await page.mouse.move(800, 400);
-    expect(await rule(divider)).toBe(rest);
-
-    // Dragged, the list follows as it goes, and keeps the width where it is let go.
     await list.drag(60, false);
-    await expect(divider).toHaveAttribute('data-dragging', '');
-    expect(await rule(divider)).toBe(primary);
     await expect.poll(() => list.width()).toBe(360);
     await page.mouse.up();
-    await expect(divider).not.toHaveAttribute('data-dragging');
     await expect(divider).toHaveAttribute('aria-valuenow', '360');
     expect(await list.width()).toBe(360);
     expect((await chatScreen.conversation.boundingBox())!.x).toBe(360);
-    expect(await pageWidth(page)).toBe('360px');
-
-    await divider.focus();
-    await page.keyboard.press('ArrowRight');
-    await page.keyboard.press('ArrowLeft');
-    await page.mouse.move(800, 400);
-    await expect(divider).toBeFocused();
-    expect(await rule(divider)).toBe(primary);
 
     // One width for both: the project list stands at it beside the centre, and its divider sets it.
     await shell.projectsTab.click();
