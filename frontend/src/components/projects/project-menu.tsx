@@ -114,23 +114,45 @@ interface ProjectMenuProps {
 }
 
 export function ProjectMenu({ project, autopilot }: ProjectMenuProps) {
+  // Each write answers once every query is read again, the list's and the head's.
+  const { mutateAsync: join } = usePostProjectsMembershipByProjectId(UNTIL_READ);
+  const { mutateAsync: leave } = useDeleteProjectsMembershipByProjectId(UNTIL_READ);
+  const { mutateAsync: transition } = usePostProjectsTransitionsByProjectId(UNTIL_READ);
+  const path = { project_id: project.id };
+  return (
+    <StandingMenu
+      project={project}
+      autopilot={autopilot}
+      onJoin={() => join({ path })}
+      onLeave={() => leave({ path })}
+      onTransition={(kind) => transition({ path, body: { kind } })}
+    />
+  );
+}
+
+interface StandingMenuProps extends ProjectMenuProps {
+  /** Writes the person's Join, and answers once the list and the head are read again, or is refused, which the query client has toasted by then. */
+  onJoin: () => Promise<unknown>;
+  /** Writes their Leave, answering as `onJoin` does. */
+  onLeave: () => Promise<unknown>;
+  /** Writes what a dialog confirmed, answering as `onJoin` does. */
+  onTransition: (kind: Kind) => Promise<unknown>;
+}
+
+/** The menu itself, its items by the project's standing, with its toasts and its dialogs. */
+export function StandingMenu({ project, autopilot, onJoin, onLeave, onTransition }: StandingMenuProps) {
   const { showSuccess } = useToast();
-  // Each write stays pending until every query is read again, the list's and the head's.
-  const join = usePostProjectsMembershipByProjectId(UNTIL_READ);
-  const leave = useDeleteProjectsMembershipByProjectId(UNTIL_READ);
-  const transition = usePostProjectsTransitionsByProjectId(UNTIL_READ);
   // Each is a press that writes, one at a time across the app (use-press.ts).
   const press = usePress();
   const [asking, setAsking] = useState<Ask | null>(null);
   // The item that opened a dialog is gone once it is chosen: the focus goes back to the menu's button.
   const menuButton = useRef<HTMLButtonElement>(null);
   const name = project.name ?? 'New project';
-  const path = { project_id: project.id };
 
   const membership = (form: 'project.join' | 'project.leave', toast: string) => {
     press.run(() => {
       trackFormSubmit(form);
-      return (form === 'project.join' ? join : leave).mutateAsync({ path }).then(
+      return (form === 'project.join' ? onJoin : onLeave)().then(
         () => {
           trackFormSuccess(form);
           showSuccess(toast);
@@ -144,7 +166,7 @@ export function ProjectMenu({ project, autopilot }: ProjectMenuProps) {
     press.run(() => {
       const form = `project.${ask}`;
       trackFormSubmit(form, { kind });
-      return transition.mutateAsync({ path, body: { kind } }).then(
+      return onTransition(kind).then(
         () => {
           trackFormSuccess(form, { kind });
           setAsking(null);
@@ -236,7 +258,7 @@ export function ProjectMenu({ project, autopilot }: ProjectMenuProps) {
           lines={asked.lines}
           note={asked.note}
           act={asked.act}
-          pending={press.held !== null || transition.isPending}
+          pending={press.held !== null}
           onConfirm={() => confirm(asking, asked.kind)}
           onCancel={() => setAsking(null)}
           returnFocus={menuButton}
