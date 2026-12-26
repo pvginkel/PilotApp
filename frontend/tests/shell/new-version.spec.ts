@@ -1,7 +1,7 @@
 /**
  * A new version deployed: Pilot reloads itself (`src/lib/config/new-version.ts`), with no banner,
- * once the reload takes nothing being typed in: no field holds words it would put out of sight, no
- * write is on its way, and no field has the focus but as the tab comes back into view.
+ * once the reload takes nothing being typed in, a write on its way among it. What of a field holds it
+ * is src/hooks/use-owed-reload.browser.test.tsx's.
  */
 
 import type { Page } from '@playwright/test';
@@ -13,7 +13,7 @@ import type { UiStateTestEvent } from '@/lib/test/test-events';
 
 const DECISION = 'Which tent for the trip?\n\n```decision id=D1\noptions:\n  - Dome\n  - Tunnel\n```\n';
 
-type Hold = 'words' | 'write' | 'focus';
+type Hold = 'words' | 'write';
 
 /**
  * The page's stream connected, its first version taken as the one it runs; the returned call
@@ -54,7 +54,7 @@ test.describe('A new version', () => {
     await expect(page.getByTestId('deployment.banner')).toHaveCount(0);
   });
 
-  test('waits while a console holds words, its field without the focus, then while their answer is on its way, and reloads once it is saved', async ({
+  test('waits while a console holds words, then while their answer is on its way, and reloads once it is saved', async ({
     page,
     backendUrl,
     people,
@@ -71,13 +71,9 @@ test.describe('A new version', () => {
 
     await block.other.click();
     await block.field.fill('Neither: the van');
-    // To the console's cross, a button.
-    await block.field.press('Tab');
-    await expect(block.cancel).toBeFocused();
     const holding = held(page, 'words');
     await newer();
     await holding;
-    await expect(block.field).toHaveValue('Neither: the van');
 
     // The console closes on the block's Send, before its answer is saved.
     const restore = await slowNetwork(page, 3_000);
@@ -89,56 +85,5 @@ test.describe('A new version', () => {
     await restore();
     await reloaded;
     expect((await projects.block(id, decision)).answer).toBe('Neither: the van');
-  });
-
-  test('waits while a field has the focus, its words kept in the browser, and reloads once it loses it', async ({
-    page,
-    backendUrl,
-    people,
-    projects,
-    timeline,
-    chat,
-    deploymentSse,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.make({ name: makeUnique('Focused'), members: [me.handle!] });
-    await timeline.open(id);
-    const newer = await deployed(page, backendUrl, deploymentSse);
-
-    await chat.field.fill('Shall we go after all?');
-    const holding = held(page, 'focus');
-    await newer();
-    await holding;
-    await expect(chat.field).toBeFocused();
-
-    const reloaded = page.waitForEvent('load');
-    await chat.field.press('Tab');
-    await reloaded;
-    await chat.expectWords('Shall we go after all?');
-  });
-
-  test('reloads as the tab comes back into view, the focus in a field aside', async ({ page, backendUrl, people, projects, timeline, chat, deploymentSse }) => {
-    const me = await people.signIn();
-    const id = await projects.make({ name: makeUnique('Back in view'), members: [me.handle!] });
-    await timeline.open(id);
-    const newer = await deployed(page, backendUrl, deploymentSse);
-
-    await chat.field.focus();
-    const holding = held(page, 'focus');
-    await newer();
-    await holding;
-
-    const view = (state: DocumentVisibilityState) =>
-      page.evaluate((state) => {
-        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
-        Object.defineProperty(document, 'hidden', { configurable: true, get: () => state === 'hidden' });
-        // After the evaluate has answered: the reload it sets off ends the page's context.
-        setTimeout(() => document.dispatchEvent(new Event('visibilitychange')));
-      }, state);
-    await view('hidden');
-    await expect(chat.field).toBeFocused();
-    const reloaded = page.waitForEvent('load');
-    await view('visible');
-    await reloaded;
   });
 });
