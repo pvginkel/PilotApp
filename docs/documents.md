@@ -469,7 +469,8 @@ both widths), `draft-panel.spec.ts` and, for the views on a phone, `phone-views.
 tab that waits for its document in `tests/shell/screen-switch.spec.ts`. The unit suite has what each
 of them draws of its read, beside its part in `frontend/src/components/overlay/`: a document's head at
 both widths (`document-head.browser.test.tsx`), its body and its foot
-(`document-overlay.browser.test.tsx`), the project's own documents
+(`document-overlay.browser.test.tsx`), one opened and untouched, whole
+(`document-opened.browser.test.tsx`), the project's own documents
 (`read-only-overlay.browser.test.tsx`), an attachment's head and its text, a link to attached material,
 the strip over a document that is Pilot's, its words and its body before its read
 (`pilot-strip.browser.test.tsx`), the box of Pilot's questions (`clarification-box.browser.test.tsx`), a

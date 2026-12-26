@@ -540,8 +540,9 @@ has, in `frontend/src/components/shell/`, the gold bar's lines as their conditio
 (`gold-bar.browser.test.tsx`), the outage and both halts on it together
 (`gold-bar-halts.browser.test.tsx`), the week's overrule in its popover and its flyout
 (`week-overrule.browser.test.tsx`), the usage ring and its popover as they are drawn
-(`usage-ring.browser.test.tsx` and `usage-popover.browser.test.tsx`) and a pre-approval's press on its
-way (`usage-ahead.browser.test.tsx`); and it has how a start that a halt holds reads
+(`usage-ring.browser.test.tsx` and `usage-popover.browser.test.tsx`), the pre-approvals as each is
+given and taken back (`usage-ahead-given.browser.test.tsx`) and a press on one on its way
+(`usage-ahead.browser.test.tsx`); and it has how a start that a halt holds reads
 (`src/lib/utils/status-labels.test.ts`), and that a job dead at the wall offers no Retry while its
 nudge is owed (`src/hooks/use-work-acts.test.ts`). The `controller` fixture's
 `usage({seven_day?, five_hour?}, {answer?, weekLifted?})` has the fake's poll answer with those

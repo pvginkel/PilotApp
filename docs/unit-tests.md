@@ -23,7 +23,7 @@ Its settings are `frontend/vitest.config.ts`, and what its tests share stands in
 | `touch.ts` | a finger's `tap()` and `pan()` on the page, and `tapOn()`, a tap on an element |
 | `size.ts` | `pickSize()`, the UI's size as the person picks it |
 | `shell-keys.tsx` | `ShellKeys`, which draws nothing and has the shell's keys, for a component Esc closes |
-| `boxes.ts` | where elements stand and how far a box is scrolled: `boxOf()`, `underMiddle()`, `scrolled()`; `fromTheWindow()`, whether a frame fills the window; and `textsOf()` |
+| `boxes.ts` | where elements stand and how far a box is scrolled: `boxOf()`, a box as plain figures, `underMiddle()`, `scrolled()`; `fromTheWindow()`, whether a frame fills the window; and `textsOf()` |
 | `colours.ts` | an element's colours as the browser computes them, and a colour of the stylesheet's in the same words: `coloursOf()`, `computedColour()`, `cssColour()` |
 | `prose.ts` | a size of the type scale, and a heading's own size and room: `scaleOf()`, `headingOf()` |
 | `lines.ts` | `iconOf()`, a step line's icon against its words |
@@ -31,21 +31,25 @@ Its settings are `frontend/vitest.config.ts`, and what its tests share stands in
 | `autopilot-icon.ts` | `expectAutopilotIcon()`, that a mark is drawn as auto pilot's icon |
 | `new-tabs.ts` | `newTabs()`, the links pressed that open a new tab, kept from opening it |
 | `on-timeline.tsx` | `OnTimeline`, a project's timeline around the items drawn, its people and the address a press leads to; `InProject`, what the project's screens hand down alone |
-| `writes.ts` | `writes()`, the writes of a timeline, each the test's own call or refused |
+| `writes.ts` | `writes()`, the writes of a timeline, each the test's own call or refused, and `unexpected()`, a write the test did not give |
 | `item-box.tsx` | `boxOfItem()`, an open item on its timeline, whole, by its parts, and `blockIn()`, a block's |
 | `feed.tsx` | `feedOf()`, a timeline's feed on a whole read, how far it stands from its end, and where a jump leaves an item and a block; `endFlash()`, a flash's end |
 | `sheet.tsx` | `Opened`, the tab, or a phone's view, around what a test opens, `sheetOf()`, an item's document in it, and `documentOf()`, its read |
 | `panel.tsx` | `Panel`, a block's open panel in its item |
 | `chat.tsx` | `Transcript`, a chat's column pinned to its end, and `Box`, its composer |
+| `project-chat.tsx` | `projectChat()`, a project's chat whole with its composer, by its parts, on the chats and the writes the test gives, and `chatOf()`, one of its chats with what its stream gave |
+| `chats.tsx` | `WholeChatList`, Chat's list in the screen's frame, `OpenedChat`, a chat open beside it, and `chatOf()` and `transcriptOf()`, a chat of Chat's and its runs; `IN_CAMP` makes one an environment's |
+| `env-picker.tsx` | `PagePicker` and `ModalPicker`, the environment picker in its two forms, and `pickerIn()`, either by its parts |
+| `env-popup.tsx` | `envPopup()`, the Environments popup opened over its screen, by its parts, on the fleet and the calls the test gives; `EnvsOn` and `openedPopup()` for one that holds its starts itself, and `envActs()`, what its rows read and write |
 | `item-line.tsx`, `pane.tsx` | an item drawn on its timeline with the parts of its line, and a pane that scrolls with its drawn scrollbar, for the tests on both kinds of page |
-| `heads.tsx` | `WholeTopBar` and `WholeHomeHead`, the top bar and a phone's home's head with their parts in place, and the usage they show, `usageOf()` and `usageLimit()` |
+| `heads.tsx` | `WholeTopBar` and `WholeHomeHead`, the top bar and a phone's home's head with their parts in place, Chat's dot among them, and the usage they show, `usageOf()` and `usageLimit()` |
 | `project-list.tsx` | `WholeProjectList`, the project list with its tiles, `Tile`, one of them with its status icon, `Column`, the side column around either, and `projectTab()`, a project as the list has it |
 | `project-head.tsx` | `WholeProjectHead` and `WholePhoneHead`, a project's head off a phone and on one, with its switch and its menu in place, on the writes the test gives |
 | `documents-tab.tsx` | `documentsTab()`, the side panel's Documents tab by its parts, on the reads the test gives, `DocumentsOn`, its body alone, and `CAMP`, a timeline with files attached, each by `attached()` |
 | `session-log.tsx` | `SessionLog`, a session's log in its overlay, `logOf()`, that log by its parts, and `sentTurns()`, what its turns were sent |
 | `debrief.tsx` | `debriefOf()`, a work item's debrief or its full debrief in the overlay, by its parts, and the sections of one |
 | `dash.tsx` | `Dash`, the dashboard's main area and card around a part of its view |
-| `timeline.ts`, `document.ts`, `alert.ts`, `pilots-work.ts`, `things.ts`, `project.ts`, `draft.ts`, `plan.ts`, `people.ts`, `conditions.ts`, `chat-lines.ts`, `dashboard.ts`, `fleet.ts` | an area's data, invented, by builders: the timeline's items, a document and Pilot's alert on one, each with its parts, an action Pilot claimed and the work item that does it, what a link of Pilot's own names, a project's head and the work that runs in it, a draft's text and the writes of its asks, a plan's steps and notes, with the look of a step's sign, who is signed in, what holds all work, a chat's records, the dashboard's answers, the fleet's environments |
+| `timeline.ts`, `document.ts`, `alert.ts`, `pilots-work.ts`, `things.ts`, `project.ts`, `draft.ts`, `plan.ts`, `people.ts`, `conditions.ts`, `chat-lines.ts`, `dashboard.ts`, `fleet.ts` | an area's data, invented, by builders: the timeline's items, a document and Pilot's alert on one, each with its parts, an action Pilot claimed and the work item that does it, what a link of Pilot's own names, a project's head and the work that runs in it, a draft's text and the writes of its asks, a plan's steps and notes, with the look of a step's sign, who is signed in, what holds all work, a chat's records by who sent them and in which turn, the dashboard's answers, the fleet's environments |
 | `listed-tests.ts` | the names a gate lists and runs again ([`suites.md`](suites.md#the-tests-that-went-red-run-again-alone)) |
 
 `capabilities.browser.test.tsx` and `capabilities.touch.test.tsx` there are the suite's own proof:

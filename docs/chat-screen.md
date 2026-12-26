@@ -269,14 +269,47 @@ and `#chat/` then opens a chat; coming to one closes the modals and the popup.
 ## Testing it
 
 The browser's specs are `frontend/tests/chats/`: `tab.spec.ts` (the tab and its dot),
-`addresses.spec.ts`, `found-as-left.spec.ts`, `list.spec.ts`, `list-width.spec.ts` (the one width
-the two lists share, kept in the browser), `conversation.spec.ts`, `composer.spec.ts`,
-`new-chat.spec.ts`, `gone.spec.ts`, `phone.spec.ts`, `phone-conversation.spec.ts` and
-`crossing.spec.ts`, beside the picker's and the popup's
-([`environments.md`](environments.md#tests)). The divider itself, its bounds and its arrow keys are
-in `frontend/src/components/shared/list-divider.browser.test.tsx`, a tab's dot in
-`tab-line.browser.test.tsx` beside it, and the composer's box and a message's words kept until the
-server takes them in `src/components/chat/composer.browser.test.tsx`. The fixture `chatScreen`
+`addresses.spec.ts`, `found-as-left.spec.ts` (Chat left for another screen and come back to),
+`list.spec.ts` (the pages, the server's find, the rows following live and a read that fails),
+`list-width.spec.ts` (the one width the two lists share, kept in the browser), `conversation.spec.ts`
+(a row that opens its chat, and the replies and the runs as they stream), `composer.spec.ts` (a
+message sent, a Stop, and a chat seen on every device), `new-chat.spec.ts` (New chat over an open
+chat, and the first Send, made, refused or its start failing), `gone.spec.ts` (the bar as the
+environment goes, and the pick that binds the chat), `phone.spec.ts` (the history over the home's, the
+list under its views and the dot), `phone-conversation.spec.ts` (the gone environment's picker as a view
+over its chat's) and `crossing.spec.ts` (what is kept as the window crosses a phone's width), beside
+the picker's and the popup's ([`environments.md`](environments.md#tests)).
+
+What the screen draws of what it read, and what a press on it calls, is the unit tests', beside the
+components in `frontend/src/components/chats/`:
+
+- **The list**: its place, its head and its lines, a phone's too (`chat-list.browser.test.tsx`), a row
+  (`chat-row.browser.test.tsx`), and the open chat's row kept in view
+  (`chat-list-moved.browser.test.tsx`).
+- **A conversation**: its head and its transcript across its runs
+  (`chat-conversation.browser.test.tsx`), its composer (`chat-composer.browser.test.tsx`), a reply
+  below where the reader scrolled and its mark as seen (`chat-seen.browser.test.tsx`), the head of its
+  view on a phone (`chat-screen-head.browser.test.tsx`), and the bar and the picker where its
+  environment is gone (`gone-environment.browser.test.tsx`; which chats have the bar in
+  `src/hooks/use-open-chat.test.ts`).
+- **A new chat**: its page and New chat's picker, how each opens and closes
+  (`chat-screen-picker.browser.test.tsx`), the line a pick puts under "New chat" and the start it asks
+  (`chat-screen-line.browser.test.tsx`), a pick that waits under the modal
+  (`src/hooks/use-new-chat.browser.test.tsx`), and the `…` menu
+  (`src/components/chat/runs-on-menu.browser.test.tsx`).
+- **The Environments popup** over the screen, how it opens and closes
+  (`chat-screen-popup.browser.test.tsx`), and the gone environment's picker as the window crosses a
+  phone's width (`chat-screen-crossing.browser.test.tsx`).
+- **The tabs**: Chat's dot in the top bar and the tab marked there
+  (`src/components/shell/screen-nav.browser.test.tsx` and `screen-nav-shown.browser.test.tsx`), and the
+  home's tab line (`home-tabs.browser.test.tsx` beside them), its dot in
+  `src/components/shared/tab-line.browser.test.tsx`.
+
+The divider itself, its bounds and its arrow keys are in
+`src/components/shared/list-divider.browser.test.tsx`, and the composer's box and a message's words
+kept until the server takes them in `src/components/chat/composer.browser.test.tsx`.
+
+The fixture `chatScreen`
 (`frontend/tests/support/page-objects/chat-screen-page.ts`) opens Chat (`open()`: off a phone by the
 top bar's tab, on one by the home's Chat tab, landing on the list) and reads the head (`title`,
 `line`, `mark`, `back`), `list`, a `ChatListPage` (`row(id)`, `ids()`, `part(id, …)`, `newChat`,

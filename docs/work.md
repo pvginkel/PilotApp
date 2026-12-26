@@ -729,19 +729,17 @@ Each Playwright backend's controller is the fake it serves itself
 it, each read from its work item (`projects.environment`, below); by the environment's id,
 `play(env, session, lines)` (answering the lines' offsets), `finish(env, session, outcome?,
 result?)`, `restart`, `setStatus`, `settleStarts`, `removeEnvironment` and `unreachable`; then
-`capped(on?)`, the node at a cap of 0, which no stop lifts, so that a create, a start or a reset is
-refused even once the room made there has stopped an environment ([`controller.md`](controller.md#room-made-at-the-nodes-cap)); `settleCreates(status)`,
-what a create brings its environment to, null holding it `provisioning`; `outage(on)`,
-returning once the backend reads the controller as asked; and `dropStreams()`, once the fleet stream
-has reconnected; `addEnvironment(env, repo, {exempt?, name?, status?, managedBy?})` puts an
+`settleCreates(status)`, what a create brings its environment to, null holding it `provisioning`;
+`outage(on)`, returning once the backend reads the controller as asked; and `dropStreams()`, once the
+fleet stream has reconnected; `addEnvironment(env, repo, {exempt?, name?, status?, managedBy?})` puts an
 environment in the fake, running by default, as `recordStore()` puts the store
 ([`chats.md`](chats.md)), and the Environments popup's specs drive more of it
 ([`environments.md`](environments.md#tests)), and `sessions(env)` and `sessionViews(env)`
 read its headless sessions; and the files of an environment as a process in it writes them,
 `putFile(env, path, content)`, `removeFile(env, path)` and `fileText(env, path)`, null where there
 is none. The fake's verbs that act on every environment hold across a worker's specs, so the
-fixture's teardown (`restore()`) undoes an outage, the node's cap, a limit left unconfigured
-(`noLimit`), held creates, GitHub not answering and a held search that a spec left.
+fixture's teardown (`restore()`) undoes an outage, held creates, and a held search or folder read
+that a spec left.
 A headless session in an environment takes the lowest free name of `claude-1`, `claude-2`, …, as
 KubeCoder's do, so a session created anew, by a Resume or after a restart, can get the old one's
 name back. `rawTurn(name)` reads the backend

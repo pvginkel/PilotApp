@@ -300,22 +300,46 @@ outside the popup, the menu or any other `PopSheet`.
 
 The backend's are `backend/tests/api/test_environments.py`, and in `backend/tests/services/`
 `test_fleet_view.py`, `environment_person_start/`, `test_environment_folders.py`,
-`test_environment_acts.py` and `test_environment_warnings.py`. The browser's are in
-`frontend/tests/chats/`: `picker.spec.ts`, `folders.spec.ts`, `popup.spec.ts`,
-`popup-buttons.spec.ts`, `popup-menu.spec.ts`, `popup-warnings.spec.ts`, `popup-create.spec.ts` and
-`popup-rename.spec.ts`, with the one repository's picker in `gone.spec.ts`. The rules that need no
-page are the unit suite's, in `frontend/src/lib/`: KubeCoder's order (`fleet.test.ts`), the two
-lists (`env-list.test.ts`), a row's tooltip (`env-row.test.ts`) and which of Pilot's warnings a verb
-asks with (`env-warnings.test.ts`). The fixture `chatScreen`
+`test_environment_acts.py` and `test_environment_warnings.py`.
+
+The browser's specs are in `frontend/tests/chats/`, each on the worker's own fleet: `picker.spec.ts`
+(New chat's picker and a new chat's page on a phone, each an entry of its own in the history, and
+the picker as the window leaves a phone's width), `folders.spec.ts` (the folders read at a pick, the
+start at a folder's alone, and a read the controller does not answer), `popup.spec.ts` (the rows and
+the counts following the fleet, and the popup on a phone with its way back), `popup-buttons.spec.ts`
+(Start, Stop and Kill on KubeCoder, and its refusals), `popup-menu.spec.ts` (Restart, Reset and
+Delete), `popup-rename.spec.ts` (the new name on the popup, the picker and the pick's line),
+`popup-warnings.spec.ts` (Pilot's record read as each question opens) and `popup-create.spec.ts` (a
+search, a create and its refusal). The picker of a chat whose environment is gone is in
+`gone.spec.ts`, on a phone in `phone-conversation.spec.ts`.
+
+What the picker and the popup draw of the fleet, and what a press or a key in them calls, is the unit
+tests', beside the components in `frontend/src/components/environments/`:
+
+- **The picker**: its lists and its find field (`env-picker-list.browser.test.tsx`), its keys
+  (`env-picker-keys.browser.test.tsx`) and the folder screen (`env-picker-folders.browser.test.tsx`).
+- **The popup**: a row (`env-popup.browser.test.tsx`), its buttons (`env-buttons.browser.test.tsx`),
+  its menu with its questions (`env-menu.browser.test.tsx`, its place at a larger size in
+  `env-menu-size.browser.test.tsx`), Rename (`env-rename.browser.test.tsx`), Pilot's warnings in the
+  questions (`env-warned.browser.test.tsx`) and Create (`env-create.browser.test.tsx`).
+
+How the two open and close on Chat's screen, and the gone environment's picker, are in
+`src/components/chats/` ([`chat-screen.md`](chat-screen.md#testing-it)). The rules that need no page
+are in `src/lib/`, KubeCoder's order (`fleet.test.ts`), the two lists (`env-list.test.ts`), a row's
+tooltip (`env-row.test.ts`) and which of Pilot's warnings a verb asks with (`env-warnings.test.ts`),
+and in `src/hooks/`, a press on what the fleet no longer offers (`use-env-acts-offered.test.ts`), a
+refusal's words (`use-env-acts.test.ts`, a start's in `use-env-starts.test.ts`) and when Create reads
+the repositories (`use-repo-search.test.ts`).
+
+The fixture `chatScreen`
 (`frontend/tests/support/page-objects/chat-screen-page.ts`, [`chat-screen.md`](chat-screen.md#testing-it))
 opens Chat (`open()`) and reads `picker`, `modal` and `gonePicker`, each an `EnvPickerPage`, the list's
 `newChat` and `envs`, KubeCoder's icon, and `popup`, an `EnvPopupPage`. The `controller` fixture drives the fake's environments
 ([`controller.md`](controller.md#the-fake)): `addEnvironment`, `rename`, `settleStarts`, `setFolders`,
-`addIssue`, `repositories`, `recentRepositories`,
-`githubUnreachable`, `notWhitelisted`, `holdSearch`, `holdFolders`, `unreadable`, `noLimit`, and
+`addIssue`, `repositories`, `recentRepositories`, `notWhitelisted`, `holdSearch`, `holdFolders`, and
 `restore()`, which releases what a spec left held; `status()` reads an environment's status as the
 fake has it. A worker's fleet holds what its earlier specs left, so a spec names its
-environments uniquely and reads their order among the rows. The folder screen emits test events
-under `env-picker.folders`, `loading` at the pick and `ready` as it lands, its outcome `picked`,
-`folders` or `failed`; Create's reads under `envs.create.repositories`; and each act its
-form event, `envs.<verb>`.
+environments uniquely and reads the description's counts by their change. The folder
+screen emits test events under `env-picker.folders`, `loading` at the pick and `ready` as it lands,
+its outcome `picked`, `folders` or `failed`; Create's reads under `envs.create.repositories`; and each
+act its form event, `envs.<verb>`.

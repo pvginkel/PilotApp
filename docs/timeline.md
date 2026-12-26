@@ -853,10 +853,10 @@ mark, an Undo, a wait's request and a fold saved and read back (`decision.spec.t
 the documents (`card.spec.ts`, `settled.spec.ts`), Pilot's note and its alert (`pilots-note.spec.ts`,
 `send-alert.spec.ts`), Pilot's jobs on their items (`jobs.spec.ts`), a conversation
 (`conversations.spec.ts`, [`conversations.md`](conversations.md#testing-it)) and the debrief's notice
-as it is placed (`debrief-notice.spec.ts`). `tests/work/close.spec.ts` and
-`tests/chat/cancel-ask.spec.ts` have the cancelled mark, `frontend/tests/work/timeline.spec.ts` the
-work items ([`work.md`](work.md)), and the `waits` fixture a wait, its firings and its run
-([`waits.md`](waits.md)).
+as it is placed (`debrief-notice.spec.ts`). `tests/work/close.spec.ts` has a work item closed under
+the cancelled mark, `tests/chat/cancel-ask.spec.ts` an ask the chat calls off, done as cancelled,
+`frontend/tests/work/timeline.spec.ts` the work items ([`work.md`](work.md)), and the `waits` fixture
+a wait, its firings and its run ([`waits.md`](waits.md)).
 
 What the timeline draws of what it read, and what a press on it calls, is the unit tests', beside the
 components in `frontend/src/components/timeline/`:
@@ -868,8 +868,9 @@ components in `frontend/src/components/timeline/`:
   items, and the order of its rows, their dividers and their conversations (`rows.test.ts`).
 - **An item**: its head with the parts it carries and its wraps on a phone, its title on one line, its
   text, its fold, a done line with its actions, its answer, its job and its menu on a phone, by the
-  files whose names begin with `item`, and the link icon beside Discuss wherever the two stand
-  (`link-pair.browser.test.tsx`).
+  files whose names begin with `item`, a cancelled one's mark (`cancelled-mark.browser.test.tsx`), the
+  link icon beside Discuss wherever the two stand (`link-pair.browser.test.tsx`), and *In the chat* on
+  a done line and in a block's head (`src/components/chat/in-chat-button.browser.test.tsx`).
 - **A block**, from its choice to the answer the record holds, closed, opened and drawn twice: a file
   for each kind (`block-decision.browser.test.tsx` and its like), Pilot's note in it
   (`block-note.browser.test.tsx`), which buttons have the mark of Pilot's job

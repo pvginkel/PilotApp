@@ -680,12 +680,11 @@ unsent words, which the browser keeps by the project (`chat/<project id>` in `pi
 Chat tab at the bottom, while the list's `unread` says Pilot replied after the person last saw the
 chat to its end, and this page does not show it at its end. At its end means the Chat tab shown, on a
 phone no view over it, its transcript pinned to its end, and the page visible; there, while
-the list says a reply is unread, `useChatSeen` marks the chat seen (`PUT …/chat/read`), by the
-seen rule a project's chat shares with Chat's chats (`useSeen`, `hooks/use-seen.ts`, keyed here by
-the project), and writes
-the answer into the list, so a reply watched as it arrives leaves no dot. A failed mark is made
-again once the chat is shown again. No other browser hears of the mark: each drops its dot at its
-next read of the list.
+the list says a reply is unread, the seen rule a project's chat shares with Chat's chats
+(`useSeen`, `hooks/use-seen.ts`, keyed here by the project) marks the chat seen, by `useSeenMark`'s
+mark (`PUT …/chat/read`), which writes the answer into the list, so a reply watched as it arrives
+leaves no dot. A failed mark is made again once the chat is shown again. No other browser hears of
+the mark: each drops its dot at its next read of the list.
 
 ***In the chat*** (`InChatButton`, `in-chat-button.tsx`), the chat icon and "In the chat", stands on
 a block whose answer, or an action's Done, was given in the chat (`in_chat`,
@@ -726,17 +725,40 @@ start and the chat's Stop in `session_start/`, its follow-up turn in
 environment's tree, so a chat's start in the store needs a file under `/work/PilotProjects` and one
 under the project's folder (`put_file`), or its create is `422`.
 
-The browser suites are `frontend/tests/chat/` (`chat-tab/`, `composer.spec.ts`,
-`composer-box.spec.ts` for the box of a draft's and a new project's chat, `discuss.spec.ts`,
-`in-chat.spec.ts`, `steps.spec.ts` for a step line's colours and words),
-`tests/timeline/quotes.spec.ts` for the chips, and
+The browser suites are `frontend/tests/chat/` (`chat-tab/chat-tab.spec.ts` for a chat as it streams
+to every viewer, `chat-tab/closed-chats.spec.ts` for the chats before it, over a tab, a project and a
+reload, and a read that fails, `composer.spec.ts` for what the server takes, refuses and stops and the
+words kept, `composer-box.spec.ts` for the box of a draft's and a new project's chat,
+`discuss.spec.ts` for a thing's link from Discuss or a paste to the message sent, and the unread dot,
+`in-chat.spec.ts` for *In the chat* into an earlier chat and on a phone, `steps.spec.ts` for a run of
+calls and an agent's as the session streams them, and `cancel-ask.spec.ts` for an ask the chat calls
+off), `tests/timeline/quotes.spec.ts` for a quote's chip outside the chat, and
 `tests/projects/new-project.spec.ts`, `create-project.spec.ts` and `draft-panel.spec.ts` for the
-definition chat. How the chat's pieces are drawn is the unit tests', beside them in
-`frontend/src/components/chat/`: the composer's box with its hint, its foot and its Stop, the column
-under it, a new project's empty chat, a person's bubble, and a reply's steps with their icons, their
-spinner and their hold. What a turn's records come to is in
-`src/lib/chat/`, and what keeps the chat at its end and marks a reply seen in
-`src/hooks/use-sticky-bottom.browser.test.tsx`, `use-kept-line.browser.test.tsx` and
+definition chat.
+
+How the chat's pieces are drawn, and what a press on one calls, is the unit tests', beside them in
+`frontend/src/components/chat/`:
+
+- **A chat in its column**: its day, its messages and its reply, on a phone too
+  (`chat-section.browser.test.tsx`), the column under the composer (`chat-column.browser.test.tsx`)
+  and a new project's empty chat (`chat-empty-state.browser.test.tsx`).
+- **The project's chat whole**: before it has a chat to show (`project-chat-read.browser.test.tsx`),
+  how far back it shows (`project-chat-reach.browser.test.tsx`), a message from its Send until its
+  record (`project-chat-sent.browser.test.tsx`), and the message *In the chat* goes to
+  (`project-chat-gone-to.browser.test.tsx`), its button in `in-chat-button.browser.test.tsx`.
+- **The composer**: its box with its hint, its foot and its Stop (`composer.browser.test.tsx`), its
+  field with the chips, a paste and the text as Send writes it (`chat-field.browser.test.tsx`), and
+  its keys, its writes and an archived project's (`project-composer.browser.test.tsx`).
+- **A person's message**: its bubble (`person-message.browser.test.tsx`), its words and an old
+  message's quotes (`person-message-words.browser.test.tsx`).
+- **A reply**: its texts and their fades (`reply.browser.test.tsx`), its steps with their icons, their
+  spinner and their hold (`reply-steps.browser.test.tsx`), a run of them opened
+  (`reply-steps-run.browser.test.tsx`), the cue's Thinking (`reply-cue.browser.test.tsx`), and its end
+  with its copy (`reply-end.browser.test.tsx`), whose links are the full ones by
+  `src/lib/permalinks-full.browser.test.ts`.
+
+What a turn's records come to is in `src/lib/chat/`, and what keeps the chat at its end and marks a
+reply seen in `src/hooks/use-sticky-bottom.browser.test.tsx`, `use-kept-line.browser.test.tsx` and
 `use-seen.browser.test.tsx`.
 
 The Playwright backends start every chat in the store environment of their own fake,
