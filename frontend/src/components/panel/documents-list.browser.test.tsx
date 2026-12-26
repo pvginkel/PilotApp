@@ -3,7 +3,7 @@
  * project document, the handbook right under it and the journal right under that, each named by its
  * title, or by what it is until its text gives one; a draft has no row for any of them. What each
  * row opens is tests/projects/doc-tabs.spec.ts's and, on a phone, phone-views.spec.ts's beside it;
- * the lists under them are panel.spec.ts's there.
+ * the lists under them are documents-lists.browser.test.tsx's.
  */
 
 import type { ComponentProps } from 'react';

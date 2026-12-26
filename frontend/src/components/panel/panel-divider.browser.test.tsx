@@ -2,8 +2,8 @@
  * The side panel's divider (F133), beside a project's page as wide as the window leaves it: the panel
  * stands no narrower than 320 px and leaves 440 px to its left at every width that holds both, at
  * 320 px where one does not, 744 px included, a width held in for want of room kept as it was; the
- * arrow keys move it, and the browser keeps it. A draft's share of the window, a reload and a phone,
- * which has no divider, are tests/projects/panel.spec.ts's.
+ * arrow keys move it, and the browser keeps it. A draft's share of the window is
+ * panel-divider-share.browser.test.tsx's, a reload tests/projects/panel.spec.ts's.
  */
 
 import { useState } from 'react';
