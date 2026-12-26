@@ -70,8 +70,6 @@ interface Issue {
 }
 /** How a turn ends: `claude`'s own result, a failed one, an interrupt, or the spawn failing or the session ending, which the worker alone reports. */
 type FinishOutcome = 'success' | 'error' | 'interrupted' | 'spawn-failure' | 'ended';
-/** How a call goes unanswered while the controller is down: its connection closed with no answer, or an ingress's `502` page. */
-type Unanswered = 'none' | 'ingress';
 /** The backend suite's invented turns, in `backend/tests/fixtures/raw/`. */
 type RawTurn = 'turn_text' | 'turn_tool' | 'turn_subagent' | 'turn_wall' | 'turn_background';
 
@@ -384,9 +382,9 @@ export class Controller {
    * The controller unreachable as a whole, every call unanswered and every stream ended, or (`on`
    * false) answering again; returns once the backend reads it so.
    */
-  async outage(on: boolean, answer?: Unanswered): Promise<void> {
+  async outage(on: boolean): Promise<void> {
     if (on) this.unanswered = true;
-    await this.verb('outage', answer === undefined ? { on } : { on, answer });
+    await this.verb('outage', { on });
     await this.conditions.outage(on);
     this.unanswered = on;
   }
