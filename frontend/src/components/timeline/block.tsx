@@ -61,7 +61,7 @@ import { LockedContext } from '@/components/timeline/locked';
 import { autopilotMayTake } from '@/components/timeline/may-take';
 import { PilotsNote, type PilotsNoteData } from '@/components/timeline/pilots-note';
 import { QuestionAnswer } from '@/components/timeline/question';
-import { Deferral, DEFERRED } from '@/components/timeline/said';
+import { Deferral } from '@/components/timeline/said';
 import { SectionsContext } from '@/components/timeline/sections';
 import { takeOf } from '@/components/timeline/take-note';
 import { TakenFocusContext, type FocusAsk } from '@/components/timeline/taken-focus';
@@ -71,7 +71,7 @@ import { useAnswer, type Answering } from '@/hooks/use-answer';
 import { useChoice, useNoChoice } from '@/hooks/use-choice';
 import type { AnswerWrites, ItemWrites } from '@/hooks/use-item-writes';
 import { useShownProject } from '@/hooks/use-project-address';
-import { isAnswered, titleOf, type Block as BlockData, type BodyPart, type TimelineItem } from '@/hooks/use-timeline';
+import { DEFERRED, isAnswered, titleOf, type Block as BlockData, type BodyPart, type TimelineItem } from '@/hooks/use-timeline';
 import { cn } from '@/lib/utils';
 
 interface BlockProps {

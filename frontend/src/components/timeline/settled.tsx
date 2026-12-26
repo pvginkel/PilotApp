@@ -13,9 +13,8 @@ import { ChevronDown, ChevronUp, StickyNote } from 'lucide-react';
 import { DiscussPair } from '@/components/chat/discuss-button';
 import { LinkedText } from '@/components/shared/linked-text';
 import { HeadingWords } from '@/components/shared/markdown';
-import { DEFERRED } from '@/components/timeline/said';
 import { UserAvatar } from '@/components/timeline/user-avatar';
-import type { Block } from '@/hooks/use-timeline';
+import { DEFERRED, type Block } from '@/hooks/use-timeline';
 
 /** A proposal's answer, which its closed block shows as the proposal. */
 const AGREE = 'Agree';

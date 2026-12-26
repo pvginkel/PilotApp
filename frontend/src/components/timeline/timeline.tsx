@@ -50,7 +50,7 @@ import { FoldsContext, useTimelineFolds } from '@/components/timeline/fold';
 import { Item } from '@/components/timeline/item';
 import { Opening } from '@/components/timeline/opening';
 import { ProjectReady } from '@/components/timeline/project-ready';
-import { placedOf, rowsOf, type Row } from '@/components/timeline/rows';
+import { placedOf, rowsOf, urgentIn, type Row } from '@/components/timeline/rows';
 import { landingOf, SectionsContext, useSections } from '@/components/timeline/sections';
 import { GONE, useSayGone } from '@/hooks/use-landing';
 import { useOwnGrowth } from '@/hooks/use-own-growth';
@@ -117,8 +117,7 @@ const Feed = memo(function Feed({ data, reading, readAgain, muted, writes, addre
   const finishedAt = data?.finished_at ?? null;
   const ready = (data?.ready_after ?? null) !== null;
   const question = items?.find((item) => item.id === data?.archive_question);
-  const urgent =
-    finishedAt === null ? (items ?? []).filter((item) => item.urgent && item.done === null && item.pilots_work === null) : [];
+  const urgent = urgentIn(items ?? [], finishedAt);
   const { fresh, flashing, flashed, flash } = useFresh(drawn);
   const sayGone = useSayGone();
   const folds = useTimelineFolds(writes.fold, writes.unfold);

@@ -35,7 +35,7 @@ import { Markdown } from '@/components/shared/markdown';
 import { Attachments } from '@/components/timeline/attachments';
 import { AutopilotChip } from '@/components/timeline/autopilot-mark';
 import { Block } from '@/components/timeline/block';
-import { askOf, countsOf, differs, isUnsent, readOf, recommendationOf, type Counts } from '@/components/timeline/document-state';
+import { askOf, countsOf, differs, isUnsent, readOf, recommendationOf, recommendedWords, type Counts } from '@/components/timeline/document-state';
 import { blockKey, GoToContext } from '@/components/timeline/flash';
 import { Edited, ItemHead } from '@/components/timeline/item-head';
 import { LockedContext } from '@/components/timeline/locked';
@@ -287,11 +287,6 @@ export function SegmentBar({ item }: { item: TimelineItem }) {
       })}
     </div>
   );
-}
-
-/** What a recommendation answers, as the dialog lists it. */
-function recommendedWords(block: BlockData, answer: string): string {
-  return block.proposal === null ? answer : `${answer}: ${block.proposal}`;
 }
 
 /** Why *Send answers* is disabled, or what it does: first the open blocks Pilot's note differs on. */

@@ -22,7 +22,7 @@ import { TextField } from '@/components/shared/text-field';
 import { Console, ConsoleBox } from '@/components/timeline/console';
 import { OTHER } from '@/components/timeline/decision';
 import { Note } from '@/components/timeline/note';
-import { DEFERRED, Said } from '@/components/timeline/said';
+import { Said } from '@/components/timeline/said';
 import { SendChoice } from '@/components/timeline/send-choice';
 import { useTakenFocus } from '@/components/timeline/taken-focus';
 import type { Answer, Saving, Sent } from '@/hooks/use-answer';
@@ -30,7 +30,7 @@ import type { Choosing } from '@/hooks/use-choice';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import { useShownProject } from '@/hooks/use-project-address';
 import { pressed } from '@/hooks/use-reached';
-import type { Block } from '@/hooks/use-timeline';
+import { DEFERRED, type Block } from '@/hooks/use-timeline';
 import { useUnsentText } from '@/hooks/use-unsent-text';
 import { cn } from '@/lib/utils';
 

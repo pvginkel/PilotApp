@@ -11,11 +11,11 @@
 import { Send } from 'lucide-react';
 import { BusyIcon } from '@/components/shared/busy-icon';
 import { TextField } from '@/components/shared/text-field';
-import { DEFERRED, Said } from '@/components/timeline/said';
+import { Said } from '@/components/timeline/said';
 import { SentNote } from '@/components/timeline/sent-note';
 import { useTakenFocus } from '@/components/timeline/taken-focus';
 import type { Answer, Saving } from '@/hooks/use-answer';
-import type { Block } from '@/hooks/use-timeline';
+import { DEFERRED, type Block } from '@/hooks/use-timeline';
 import { useUnsentText } from '@/hooks/use-unsent-text';
 
 interface QuestionAnswerProps {

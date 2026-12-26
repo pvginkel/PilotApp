@@ -6,8 +6,7 @@
  */
 
 import { blockKindOf } from '@/components/timeline/kinds';
-import { DEFERRED } from '@/components/timeline/said';
-import { blocksOf, isAnswered, type Block, type TimelineItem } from '@/hooks/use-timeline';
+import { blocksOf, DEFERRED, isAnswered, type Block, type TimelineItem } from '@/hooks/use-timeline';
 
 /** Up to this many words of its own, a document stands inline; past it, it leaves a card. */
 const INLINE_WORDS = 150;
@@ -88,4 +87,9 @@ export function recommendationOf(block: Block): string | null {
 /** What a block asks, as a segment and the dialog name it: its own section's heading, else its kind. */
 export function askOf(block: Block): string {
   return block.section?.heading ?? blockKindOf(block).label;
+}
+
+/** What a recommendation answers, as the dialog lists it. */
+export function recommendedWords(block: Block, answer: string): string {
+  return block.proposal === null ? answer : `${answer}: ${block.proposal}`;
 }

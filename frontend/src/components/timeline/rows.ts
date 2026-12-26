@@ -99,3 +99,7 @@ function runsOf(entries: Entry[]): Entry[][] {
   }
   return runs;
 }
+
+/** The items the banner names, the first and how many more: the open urgent ones that are not Pilot's; none on a finished project (F10.2). */
+export const urgentIn = (items: TimelineItem[], finishedAt: string | null): TimelineItem[] =>
+  finishedAt === null ? items.filter((item) => item.urgent && item.done === null && item.pilots_work === null) : [];

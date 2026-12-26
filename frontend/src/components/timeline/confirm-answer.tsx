@@ -17,11 +17,11 @@ import { useState } from 'react';
 import { BusyIcon } from '@/components/shared/busy-icon';
 import { LinkedText } from '@/components/shared/linked-text';
 import { Console, ConsoleBox } from '@/components/timeline/console';
-import { DEFERRED, Said } from '@/components/timeline/said';
+import { Said } from '@/components/timeline/said';
 import { SendChoice } from '@/components/timeline/send-choice';
 import type { Answer, Saving } from '@/hooks/use-answer';
 import type { Choosing } from '@/hooks/use-choice';
-import type { Block } from '@/hooks/use-timeline';
+import { DEFERRED, type Block } from '@/hooks/use-timeline';
 import { useUnsentText } from '@/hooks/use-unsent-text';
 import { cn } from '@/lib/utils';
 

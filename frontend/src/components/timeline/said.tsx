@@ -9,9 +9,6 @@ import { Note } from '@/components/timeline/note';
 import type { Block } from '@/hooks/use-timeline';
 import { cn } from '@/lib/utils';
 
-/** The answer that stands for a block sent to a task of the plan, or to the project's end. */
-export const DEFERRED = 'deferred';
-
 export function Said({ words, note, boxed }: { words: string; note: string | null; boxed: boolean }) {
   return (
     <div className="answer" data-testid="timeline.block.said">

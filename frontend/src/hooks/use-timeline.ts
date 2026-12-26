@@ -142,6 +142,9 @@ export function pathOfLink(href: string): string {
 /** Whether a link names a path in the project's attached material, `attachments/…`. */
 export const linksMaterial = (href: string) => pathOfLink(href).startsWith(`${ATTACHMENTS}/`);
 
+/** The answer that stands for a block sent to a task of the plan, or to the project's end. */
+export const DEFERRED = 'deferred';
+
 /**
  * Whether the record counts the block answered: an answer, a deferral included, or an action's Done;
  * never an action Pilot claimed and has not done, which stays open (F21.6; DB 154).

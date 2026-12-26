@@ -62,6 +62,7 @@ import { isOneAsk, kindOf } from '@/components/timeline/kinds';
 import { onControl } from '@/components/timeline/line-tap';
 import { PilotsButton } from '@/components/timeline/pilots';
 import { DocumentNote } from '@/components/timeline/pilots-note';
+import { saidIn } from '@/components/timeline/said-in';
 import { sectionOpenings } from '@/components/timeline/sections';
 import { SendAlert } from '@/components/timeline/send-alert';
 import { UserAvatar } from '@/components/timeline/user-avatar';
@@ -85,7 +86,6 @@ import {
   type BodyPart,
   type PilotsWork,
   type TimelineItem,
-  type TimelineUser,
 } from '@/hooks/use-timeline';
 import { usePerson } from '@/hooks/use-self';
 import { cn } from '@/lib/utils';
@@ -308,31 +308,6 @@ export function ItemText({ body, ask }: { body: BodyPart[]; ask: ReactNode }) {
       ))}
     </>
   );
-}
-
-interface Said {
-  by: TimelineUser;
-  words: string;
-  note: string | null;
-}
-
-/**
- * A person's answer to a one-ask item, which its line shows under its title, and its note; never what Pilot did. A confirmation's Yes or
- * No is no words: only its reason is.
- */
-function saidIn(item: TimelineItem): Said | null {
-  if (!isOneAsk(item)) return null;
-  const [block] = blocksOf(item);
-  if (block === undefined || block.by === null || block.by.kind === 'agent') return null;
-  const words =
-    item.kind === 'confirmation' || block.answer === null
-      ? ''
-      : block.answer === 'deferred'
-        ? // The API gives a deferred block its deferral; a title of none is the project's end.
-          `Deferred to ${block.deferral!.title ?? "the project's end"}`
-        : block.answer;
-  if (words === '' && block.note === null) return null;
-  return { by: block.by, words, note: block.note };
 }
 
 /** Where a one-ask item's answer given in the chat was recorded, which *In the chat* goes to. */

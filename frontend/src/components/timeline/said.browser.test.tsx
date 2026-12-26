@@ -1,7 +1,8 @@
 /** Where a block was sent, as it reads it (F31.4). */
 
 import { describe, expect, test } from 'vitest';
-import { DEFERRED, Deferral } from '@/components/timeline/said';
+import { Deferral } from '@/components/timeline/said';
+import { DEFERRED } from '@/hooks/use-timeline';
 import { mount } from '@/testing/mount';
 import { block } from '@/testing/timeline';
 

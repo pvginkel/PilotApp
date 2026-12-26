@@ -24,7 +24,7 @@ import { usePress } from '@/hooks/use-press';
 import { useToday } from '@/hooks/use-today';
 import { titleOf, type TimelineItem } from '@/hooks/use-timeline';
 import type { components } from '@/lib/api/generated/types';
-import { clockFormat, formatTime } from '@/lib/utils/time-format';
+import { clockFormat, dueWords, formatTime } from '@/lib/utils/time-format';
 
 type Wait = components['schemas']['TimelineSchema.1fdd8ae.WaitSchema'];
 type Firing = Wait['firings'][number];
@@ -42,28 +42,6 @@ const REQUESTED: Record<WaitKind, string> = { card_wait: 'Check', timed_wait: 'S
 
 /** How often a timed wait's due time is counted again, in milliseconds. */
 const TICK = 15_000;
-
-const MINUTE = 60_000;
-/** The coarse units, the largest count each is used for before the next takes over. */
-const UNITS: [string, number, number][] = [
-  ['minute', MINUTE, 60],
-  ['hour', 60 * MINUTE, 24],
-  ['day', 24 * 60 * MINUTE, 7],
-  ['week', 7 * 24 * 60 * MINUTE, Infinity],
-];
-
-function coarse(span: number): string {
-  // The last unit has no bound.
-  const [unit, size] = UNITS.find(([, each, below]) => Math.round(span / each) < below)!;
-  const count = Math.round(span / size);
-  return `${count} ${unit}${count === 1 ? '' : 's'}`;
-}
-
-/** "Due in 7 minutes", "Due now" under a minute either side, "Due 5 minutes ago". */
-function dueWords(left: number): string {
-  if (Math.abs(left) < MINUTE) return 'Due now';
-  return left > 0 ? `Due in ${coarse(left)}` : `Due ${coarse(-left)} ago`;
-}
 
 /** "Done", "Done or Won't fix", "Done, Won't fix or Duplicate". */
 function either(states: string[]): string {
