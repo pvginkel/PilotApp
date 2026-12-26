@@ -521,7 +521,11 @@
                 ]
               ],
               "joins": [
-                "session"
+                "work",
+                "item",
+                "chat",
+                "session",
+                "session_kind"
               ]
             },
             {
@@ -1490,7 +1494,11 @@
                 ]
               ],
               "joins": [
-                "session"
+                "work",
+                "item",
+                "chat",
+                "session",
+                "session_kind"
               ]
             }
           ],
@@ -1988,7 +1996,11 @@
                 ]
               ],
               "joins": [
-                "session"
+                "work",
+                "item",
+                "chat",
+                "session",
+                "session_kind"
               ]
             },
             {
