@@ -13,10 +13,9 @@ type ConditionCode = components['schemas']['ConditionsSchema.6c014b4.ConditionCo
  * it, the keys list.
  */
 export class ShellPage {
-  /** The offer of the browser's notifications, across the page's top, and its two buttons. */
+  /** The offer of the browser's notifications, across the page's top, and its Turn on. */
   readonly offer: Locator;
   readonly offerOn: Locator;
-  readonly offerNotNow: Locator;
   readonly topBar: Locator;
   readonly brand: Locator;
   /** The three screens' tabs after the name (F160.1, F175.1), and each; Chat's dot (F175.4). */
@@ -72,7 +71,6 @@ export class ShellPage {
   constructor(private readonly page: Page) {
     this.offer = page.getByTestId('shell.notifications-offer');
     this.offerOn = page.getByTestId('shell.notifications-offer.on');
-    this.offerNotNow = page.getByTestId('shell.notifications-offer.not-now');
     this.topBar = page.getByTestId('app-shell.topbar');
     this.brand = this.topBar.locator('.brand');
     this.screens = page.getByTestId('shell.screens');
