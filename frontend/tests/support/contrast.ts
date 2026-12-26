@@ -37,41 +37,6 @@ export async function coloursOf(locator: Locator): Promise<Colours> {
   });
 }
 
-/** An element's text against the first opaque background at or above it: one drawn with none of its own. */
-export async function coloursOver(locator: Locator): Promise<Colours> {
-  return locator.evaluate((element) => {
-    const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
-    const rgba = (colour: string): [number, number, number, number] => {
-      probe.clearRect(0, 0, 1, 1);
-      probe.fillStyle = colour;
-      probe.fillRect(0, 0, 1, 1);
-      const [r, g, b, a] = probe.getImageData(0, 0, 1, 1).data;
-      return [r, g, b, a];
-    };
-    const luminance = ([r, g, b]: [number, number, number]) => {
-      const linear = (c: number) => {
-        const s = c / 255;
-        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-      };
-      return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
-    };
-    const [r, g, b] = rgba(getComputedStyle(element).color);
-    const text: [number, number, number] = [r, g, b];
-    let under: Element | null = element;
-    let background: [number, number, number] = [255, 255, 255];
-    while (under !== null) {
-      const [br, bg, bb, alpha] = rgba(getComputedStyle(under).backgroundColor);
-      if (alpha === 255) {
-        background = [br, bg, bb];
-        break;
-      }
-      under = under.parentElement;
-    }
-    const [hi, lo] = [luminance(text), luminance(background)].sort((x, y) => y - x);
-    return { text, background, ratio: (hi + 0.05) / (lo + 0.05) };
-  });
-}
-
 /** A colour as the browser computes it, from the page's tokens: `hsl(var(--primary))`. */
 export function cssColour(page: Page, colour: string): Promise<string> {
   return page.evaluate((css) => {
