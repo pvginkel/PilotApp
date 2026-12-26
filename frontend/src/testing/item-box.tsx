@@ -18,8 +18,12 @@ export function blockIn(root: Locator) {
   return {
     root,
     head: part('head'),
+    /** The head's kind, which a document's block has and an answered one-ask item's. */
+    kind: part('kind'),
     toggle: part('toggle'),
+    answered: part('answered'),
     who: part('who'),
+    time: part('time'),
     options: part('option'),
     /** The option, or an action's, whose own words start with `label`. */
     option: (label: string) => part('option').filter({ hasText: new RegExp(`^${label}`) }),
