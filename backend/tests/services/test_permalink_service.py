@@ -371,6 +371,30 @@ class TestBlocks:
             "Cook on the fire.",
         )
 
+    def test_two_blocks_under_one_heading_are_each_named_by_the_title_and_their_id(
+        self,
+        container: ServiceContainer,
+        camp: Project,
+        project_session: models.Session,
+    ) -> None:
+        """A heading over two asks is neither's own (F186.3); the next one's is."""
+        container.document_service().bear_item(
+            camp,
+            "document",
+            "Packing",
+            project_session,
+            "What we take.\n\n## Gear\n\n"
+            f"{DECIDE.format(n=1)}\n{DECIDE.format(n=2)}\n"
+            f"## Stove\n\n{DECIDE.format(n=3)}",
+        )
+
+        names = [
+            _thing(container, _link(f"/items/2/blocks/B{number}")).name
+            for number in (1, 2, 3)
+        ]
+
+        assert names == ["Packing · B1", "Packing · B2", "Stove"]
+
     def test_an_items_block_it_has_not_names_nothing(
         self, container: ServiceContainer, camp: Project
     ) -> None:
