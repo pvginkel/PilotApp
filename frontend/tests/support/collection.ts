@@ -39,10 +39,6 @@ export const TALLY = {
   cost: 2.285275,
   calls: 16,
   turns: 5,
-  /** Its `bike-log`'s cost, Calls and Turns: the job. */
-  bikeLog: [1.178595, 3, 1],
-  /** Its `recipe-box`'s: the work item's run and the chat. */
-  recipeBox: [1.10668, 13, 4],
 } as const;
 
 export class Collection {
