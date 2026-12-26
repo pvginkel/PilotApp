@@ -1,14 +1,15 @@
 /**
  * A project's screen on a phone (F98.3): tabs at the bottom, Timeline, Chat, Plan and Documents, drawn
  * as src/components/projects/phone-project.browser.test.tsx says; the head's Discuss, Documents and Draft buttons gone, the tabs being them (F2.3). Chat carries the
- * unread dot (F43) and Documents its count (F37.3) on the icon's corner; Chat and Documents are the
+ * unread dot (F43) until its tap reads the reply, and Documents its count (F37.3), where
+ * src/components/projects/phone-tabs-marks.browser.test.tsx says; Chat and Documents are the
  * side panel's tabs between the head and the tabs, without the panel's head (F38.1); Plan, which the
  * head's donut shows too, is the plan popover's content as a page (F3.7;
  * src/components/projects/plan-popover.browser.test.tsx). A draft's tabs are Chat, the
  * definition chat in the timeline's place with Create project at its end, Draft and Documents.
  * Every project opens on its Timeline, and a draft on its Chat, whatever panel the browser keeps for
- * it, which the phone neither reads nor changes. A conversation with Pilot about the project adds no
- * tab, the timeline showing it (F150.24). Discuss and *In the chat* show the Chat tab, a
+ * it, which the phone neither reads nor changes; which tab shows for the one an entry keeps is
+ * src/hooks/tab-kept.browser.test.ts's. Discuss and *In the chat* show the Chat tab, a
  * draft's its Chat, a view taken off; an ask of the draft gone to shows the Draft tab at it.
  * Back (F98.5): leaving the Timeline is one entry, a change between the other tabs none, so Back
  * from any of them shows the Timeline and Back there shows the home, the head's arrow showing it
@@ -52,7 +53,7 @@ async function expectBetween(locator: Locator, projectHead: ProjectHeadPage, pho
 test.describe('The tabs at the bottom on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('Chat and Documents are the side panel’s tabs between the head and the tabs, without its head, the Timeline under them; Chat carries the unread dot and Documents its count on the icon’s corner', { tag: '@core' }, async ({
+  test('Chat and Documents are the side panel’s tabs between the head and the tabs, without its head, the Timeline under them; a reply dots Chat until its tap reads it, Documents carries its count, and a row of it opens over the tabs', { tag: '@core' }, async ({
     people,
     projects,
     controller,
@@ -73,24 +74,10 @@ test.describe('The tabs at the bottom on a phone', () => {
     await timeline.open(id);
 
     await expect(phoneTabs.chatDot).toBeVisible();
-    await expect(phoneTabs.tab('chat')).toHaveAccessibleName('Chat, a reply unread');
     await expect(phoneTabs.count).toHaveText('1');
-    const [chatPill, dot, documentsPill, count] = await Promise.all([
-      boxOf(phoneTabs.tab('chat').locator('.pill')),
-      boxOf(phoneTabs.chatDot),
-      boxOf(phoneTabs.tab('documents').locator('.pill')),
-      boxOf(phoneTabs.count),
-    ]);
-    // On the icon's top right corner, within the pill.
-    expect(dot.x).toBeGreaterThan(chatPill.x + chatPill.width / 2);
-    expect(dot.y + dot.height).toBeLessThan(chatPill.y + chatPill.height / 2);
-    expect(count.x).toBeGreaterThan(documentsPill.x + documentsPill.width / 2 - 1);
-    expect(count.y).toBeLessThan(documentsPill.y);
 
     const seen = chat.acted('read');
     await phoneTabs.tab('chat').tap();
-    await expect(phoneTabs.tab('chat')).toHaveAttribute('aria-selected', 'true');
-    await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'false');
     await expect(chat.texts).toHaveText(['The dome is lighter.']);
     await seen;
     await expect(phoneTabs.chatDot).toHaveCount(0);
@@ -101,22 +88,10 @@ test.describe('The tabs at the bottom on a phone', () => {
     expect(composer.y + composer.height).toBeCloseTo(side.y + side.height, 0);
 
     await phoneTabs.tab('documents').tap();
-    await expect(phoneTabs.tab('documents')).toHaveAttribute('aria-selected', 'true');
-    await expect(panel.head).toHaveCount(0);
     await expect(panel.document(trip).title).toHaveText('The trip');
-    await expectBetween(panel.root, projectHead, phoneTabs);
-
-    // A row opens in the overlay, over the head and the tabs.
     await panel.document(trip).root.tap();
     await expect(overlay.title).toHaveText('The trip');
     expect(await isOnTop(overlay.root)).toBe(true);
-    await expect(overlay.maximize).toBeHidden();
-    await expect(
-      phoneTabs.tab('chat').evaluate((tab) => {
-        const box = tab.getBoundingClientRect();
-        return tab.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
-      }),
-    ).resolves.toBe(false);
   });
 
   test('Back from Chat, Plan or Documents shows the Timeline, leaving it the one entry, and Back there shows the home; a reload keeps the tab; the head’s arrow shows the home from any tab, whose row opens another project on its Timeline', async ({
@@ -205,37 +180,6 @@ test.describe('The tabs at the bottom on a phone', () => {
     await phoneTabs.tab('timeline').tap();
     await expect(panel.root).toHaveCount(0);
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pilot')!).panels)).toEqual(kept);
-  });
-
-  test('stay four on a project a conversation with Pilot has opened on, which the timeline shows, and an entry the browser kept on the Conversations tab shows the Timeline', async ({
-    page,
-    people,
-    projects,
-    controller,
-    timeline,
-    panel,
-    phoneTabs,
-    chats,
-    conversations,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.make({ name: makeUnique('Talk'), members: [me.handle!] });
-    await timeline.open(id);
-    const { caller } = await conversations.caller('RecipeBox-2');
-    const { conversation, session } = await caller.start(id, 'How is the fix going?');
-    await expect(timeline.conversation(conversation).root).toBeVisible();
-    await expect(phoneTabs.tabs).toHaveText(['Timeline', 'Chat', 'Plan', 'Documents']);
-
-    // An entry kept on the Conversations tab, which the phone no longer has.
-    await phoneTabs.tab('documents').tap();
-    await expect(phoneTabs.tab('documents')).toHaveAttribute('aria-selected', 'true');
-    await page.evaluate(() => history.replaceState({ ...(history.state as object), phoneTab: 'conversations' }, ''));
-    await page.reload();
-    await waitForUiState(page, 'project.head', 'ready');
-    await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
-    await expect(panel.root).toHaveCount(0);
-    await expect(phoneTabs.tabs).toHaveText(['Timeline', 'Chat', 'Plan', 'Documents']);
-    await controller.finish(chats.store, session, 'success', 'Done.');
   });
 
   test('Discuss on an item, and in a view, shows the Chat tab with the quote in its composer, the view taken off', async ({
