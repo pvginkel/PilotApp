@@ -1,13 +1,13 @@
 /**
  * What the pointer reads off a series (F164.3): the point whose place a spot is in, and the dot it is on,
  * the point's own or the nearest item's; and the panel's lines, the point named, each measure's figure,
- * the item, what a click does.
+ * the item, what a click does, and the markers in the point, the first six of them.
  */
 
 import { describe, expect, test } from 'vitest';
 import type { Series } from '@/lib/dashboard/series-layout';
-import { itemUnder, seriesCross, seriesTip, seriesUnder } from '@/lib/dashboard/series-pointer';
-import { colored, day, item, layOut, ordered, panel, point, quartiles, ratio, series, week, WORDS } from '@/testing/dashboard-series';
+import { itemUnder, markerLines, seriesCross, seriesTip, seriesUnder } from '@/lib/dashboard/series-pointer';
+import { colored, day, item, layOut, ordered, panel, point, quartiles, ratio, series, version, week, WORDS } from '@/testing/dashboard-series';
 import { said } from '@/testing/tip-lines';
 
 describe('Over a series', () => {
@@ -78,5 +78,25 @@ describe('Over a series', () => {
     expect(on(0).slice(1)).toEqual(['# Turn 1 · brief — 12 Nov 11:00', '> Cost: $2.00 (1.0×)', 'A click opens this item']);
     expect(on(1).slice(1)).toEqual(['# i8 — 12 Nov 11:00', '> Cost: $8.00 (4.0×)', 'A click reads its conversation, at this call']);
     expect(on(2)).toEqual(['# i4 — 12 Nov 11:00', '> Cost: $4.00 (2.0×)', '- rolling median, IQR: $2.00, $1.00–$3.00', 'A click opens this item']);
+  });
+});
+
+describe('The pointer’s panel', () => {
+  const weeks = (...markers: Series['markers']) => series('qweek', [panel('cost.sum')], [week(5, [1]), week(12, [1])], { markers });
+  const lines = (count: number, at = 1) => {
+    const markers = Array.from({ length: count }, (_, index) => version(`2026-11-1${4 + (index % 5)}T1${index % 5}:00:00Z`, `1.${index}`));
+    return markerLines(layOut(weeks(...markers)), { point: at, dot: null });
+  };
+
+  test('names the markers in its point, drawn or left out over the plot, the first six and how many more; none in a point with none', () => {
+    expect(lines(1)).toEqual([
+      { kind: 'head', words: 'A marker', inner: true },
+      { kind: 'marker', words: 'Oven version 1.0, first seen 14 Nov 11:00 (the one before it: 1.0)', shift: false },
+    ]);
+    expect(lines(1, 0)).toEqual([]);
+    expect(lines(6).map(({ kind }) => kind)).toEqual(['head', ...Array(6).fill('marker')]);
+    const eight = lines(8);
+    expect(eight[0]).toEqual({ kind: 'head', words: '8 markers', inner: true });
+    expect(eight.slice(7)).toEqual([{ kind: 'note', words: 'and 2 more' }]);
   });
 });
