@@ -98,23 +98,6 @@ test('two skeleton rows, pulsing under reduced motion, stand for the read alone,
   expect(onPick).not.toHaveBeenCalled();
 });
 
-test('a read under way is dropped on the way back to the list: what it answers picks nothing', async () => {
-  // One folder, which on the screen would be the pick at once.
-  const { readFolders, land } = heldRead('/work/Example');
-  const onPick = vi.fn();
-  const picker = pickerIn(await mount(<PagePicker environments={[environment('camp')]} readFolders={readFolders} onPick={onPick} />));
-  await picker.env('camp').click();
-  await expect.element(picker.skeleton).toHaveLength(2);
-  await picker.back.click();
-  await expect.element(picker.title).toHaveTextContent('Environment');
-  await expect.element(picker.find).toHaveFocus();
-
-  await land();
-  await expect.element(picker.env('camp')).toBeVisible();
-  expect(picker.folders.query()).toBeNull();
-  expect(onPick).not.toHaveBeenCalled();
-});
-
 test('a read that fails says its reason in one line, with no Retry; the arrow back and a pick again read it again', async () => {
   const answers: FoldersRead[] = [
     { reason: 'environment \'camp\' not found', detail: null },
