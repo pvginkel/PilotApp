@@ -1,16 +1,14 @@
 /**
- * What stands under a call in the reader (F165.4), held with no page, the modules being pure: what came in
- * since the call before, its tools' results on the call they came in with, in time order, the images with
- * what they stood in, an interruption by itself and the harness's lines together, last; who sent a message;
- * what the call put out; a terminal's codes and Claude Code's wrappers left out of a text, and a cut one's
- * end; a tool call in words; and what a call did and which of its tools failed, for the rail and the bar. No
- * browser, no backend.
+ * What stands under a call in the reader (F165.4): what came in since the call before, its tools' results on
+ * the call they came in with, in time order, the images with what they stood in, an interruption by itself
+ * and the harness's lines together, last; who sent a message; what the call put out; a terminal's codes and
+ * Claude Code's wrappers left out of a text, and a cut one's end; and what a call did and which of its tools
+ * failed, for the rail and the bar. A tool call in words is tool-words.test.ts's.
  */
 
-import { expect, test } from '@playwright/test';
+import { describe, expect, test } from 'vitest';
 import { signsOf, wrongsOf, type Call, type CallColumns } from '@/lib/dashboard/reader';
 import { cleaned, didWords, failedTools, followed, putOut, received, senderWords, unwrapped, type CallTexts } from '@/lib/dashboard/reader-texts';
-import { callWords, givenText, givenWords, toolName } from '@/lib/dashboard/tool-words';
 
 type Shown = CallTexts['sent'][number];
 type Block = Shown['block'];
@@ -25,7 +23,27 @@ const result = (second: number, text: string, more: { error?: boolean; images?: 
 const tool = (name: string, input: Record<string, unknown>, held: ReturnType<typeof result> | null = null, conversation: string | null = null): Shown =>
   shown({ kind: 'tool_call', at: at(1), tool: name, tool_use_id: `${name}:1`, input, result: held, started: null, conversation });
 
-test.describe('What came in with a call', () => {
+/** A call as the calls' answer has it, with what happened in it. */
+const callOf = (events: Call['events']): Call => ({
+  key: 1,
+  call: 1,
+  conversation: 'c1',
+  session: null,
+  turn_seq: null,
+  position: null,
+  in_scope: true,
+  focus: false,
+  label: 'Call 1',
+  first: at(1),
+  last: null,
+  detail: null,
+  values: [],
+  kinds: [],
+  shown: [],
+  events,
+});
+
+describe('What came in with a call', () => {
   test('is its messages and the results of the tools the call before it called, in time order, a result at a message’s own time first, each under what its call was given', () => {
     const before = texts({ sent: [tool('Bash', { command: 'make test' }, result(9, 'two failed', { error: true })), tool('Read', { file_path: 'notes.md' }, result(4, 'the notes'))] });
     const own = texts({ received: [user(6, 'person', 'Which first?'), user(9, 'brief', 'Carry on.')] });
@@ -107,7 +125,7 @@ test.describe('What came in with a call', () => {
   });
 });
 
-test.describe('A message', () => {
+describe('A message', () => {
   test('says who sent it but where a person did', () => {
     expect((['person', 'brief', 'parent', 'unknown'] as const).map(senderWords)).toEqual([null, 'Pilot or a script', 'The agent that started it', 'Sender not recorded']);
   });
@@ -127,7 +145,7 @@ test.describe('A message', () => {
   });
 });
 
-test.describe('A text', () => {
+describe('A text', () => {
   const [ESC, BEL] = ['\u001b', '\u0007'];
 
   test('is without a terminal’s codes: a colour’s, a cursor’s, a link’s, a character set’s, and one the text was cut in', () => {
@@ -149,7 +167,7 @@ test.describe('A text', () => {
   });
 });
 
-test.describe('What a call put out', () => {
+describe('What a call put out', () => {
   const thinking = (text: string) => shown({ kind: 'thinking', at: at(1), text });
 
   test('is its words, its thinking and its tool calls in order, one that started a sub-agent with its conversation', () => {
@@ -169,24 +187,7 @@ test.describe('What a call put out', () => {
   });
 });
 
-test('A tool call in words is its tool and the field that says it best, on one line: a command without the directory it changes to, a long path by its end, a pattern with where; on the rail a file by its name', () => {
-  expect(['Bash', 'mcp__gitblit__read_file'].map(toolName)).toEqual(['Bash', 'gitblit · read_file']);
-  expect(givenWords('Bash', { description: 'Run them', command: 'cd /work/RecipeBox && make test\nmake lint' })).toBe('make test');
-  expect(givenWords('Bash', { command: 'cd "/work/a b"; ls' })).toBe('ls');
-  expect(givenWords('Bash', { command: 'cd /work/RecipeBox' })).toBe('cd /work/RecipeBox');
-  const path = '/work/RecipeBox/recipes/winter/soups/stew-with-dumplings.md';
-  expect(givenWords('Read', { file_path: path })).toBe('…/winter/soups/stew-with-dumplings.md');
-  expect(givenWords('Read', { file_path: '/work/RecipeBox/stew.md' })).toBe('/work/RecipeBox/stew.md');
-  expect(givenWords('Grep', { pattern: 'servings', path: 'recipes/soups/' })).toBe('servings  in soups');
-  expect(givenWords('Agent', { description: '', prompt: 'Count the jars' })).toBe('Count the jars');
-  expect(givenWords('mcp__pilot__mark', { ids: [3, 4], as: 'done' })).toBe('[3,4]');
-  expect(givenWords('ExitPlanMode', {})).toBe('');
-  expect(callWords('Edit', { file_path: path })).toBe('Edit stew-with-dumplings.md');
-  expect(callWords('ExitPlanMode', {})).toBe('ExitPlanMode');
-  expect(givenText({ file_path: 'a.md', edits: [{ to: 'b' }] })).toBe('file_path: a.md\nedits: [{"to":"b"}]');
-});
-
-test.describe('What a call did', () => {
+describe('What a call did', () => {
   const says = (text: string) => shown({ kind: 'text', at: at(1), text });
 
   test('is its tools, each with what it was given; else its first words, Markdown’s signs left out; else that it thought; nothing before its texts have come', () => {
@@ -198,9 +199,9 @@ test.describe('What a call did', () => {
   });
 
   test('has each of its tools that failed, on the call that asked for it, but one whose use an event says was denied', () => {
-    const denied = { kind: 'denied', label: 'Tool use denied', is_error: false, detail: { tool: 'Bash', denial: 'rule', qualifier: null, characters: null, command: null, trigger: null, model: null } };
-    const gate = { ...denied, kind: 'gate_red', label: 'Gate red', is_error: true, detail: { ...denied.detail, tool: null, denial: null } };
-    const one = { events: [denied, gate] } as unknown as Call;
+    const denied = { key: 'denied:1', kind: 'denied', label: 'Tool use denied', is_error: false, at: at(1), detail: { tool: 'Bash', denial: 'rule', qualifier: null, characters: null, command: null, trigger: null, model: null } };
+    const gate = { ...denied, key: 'gate_red:1', kind: 'gate_red', label: 'Gate red', is_error: true, detail: { ...denied.detail, tool: null, denial: null } };
+    const one = callOf([denied, gate]);
     const failing = () => result(4, 'no', { error: true });
     const own = texts({ sent: [tool('Bash', { command: 'a' }, failing()), tool('Bash', { command: 'b' }, failing()), tool('mcp__gitblit__read_file', {}, failing()), tool('Read', {}, result(4, 'yes'))] });
     expect(failedTools(own, one)).toEqual(['Bash', 'gitblit · read_file']);
@@ -210,7 +211,7 @@ test.describe('What a call did', () => {
       ['tool_error', 'Tool error ×2'],
       ['denied', 'Tool use denied'],
     ]);
-    const columns = { figures: [], shows: [], zone: 'Europe/Amsterdam' } as CallColumns;
+    const columns: CallColumns = { figures: [], shows: [], zone: 'Europe/Amsterdam' };
     expect(wrongsOf(columns, one, false, ['Bash', 'Bash']).map(({ words }) => words)).toEqual(['Gate red', 'Tool error: Bash ×2', 'Tool use denied: Bash, rule']);
   });
 });
