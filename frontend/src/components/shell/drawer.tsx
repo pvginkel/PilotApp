@@ -13,7 +13,11 @@ export interface Drawer {
 }
 
 export function DrawerToggle({ drawer }: { drawer: Drawer }) {
-  const tinted = useListTinted();
+  return <DrawerButton drawer={drawer} tinted={useListTinted()} />;
+}
+
+/** The toggle, `tinted` while a tile has its badge tinted. */
+export function DrawerButton({ drawer, tinted }: { drawer: Drawer; tinted: boolean }) {
   return (
     <button
       type="button"

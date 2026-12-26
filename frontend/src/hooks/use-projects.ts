@@ -31,7 +31,7 @@ type Badge = ProjectTab['badge'];
 export const isRing = (badge: Badge): boolean => badge.count === 1 && badge.folded === 1;
 
 /** Whether a tile's badge is tinted: one of its items urgent, and the badge no ring, which is blue (F1.4). */
-const isTinted = (badge: Badge): boolean => badge.urgent && !isRing(badge);
+export const isTinted = (badge: Badge): boolean => badge.urgent && !isRing(badge);
 
 /**
  * Whether any project's tile in the list has its badge tinted (F1.4), from the list's own read: the

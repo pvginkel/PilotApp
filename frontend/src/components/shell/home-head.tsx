@@ -29,7 +29,11 @@ export function HomeHead({ self }: { self: Self }) {
 }
 
 export function HomeButton({ onHome }: { onHome: () => void }) {
-  const tinted = useListTinted();
+  return <HomeArrow tinted={useListTinted()} onHome={onHome} />;
+}
+
+/** The arrow to the home, `tinted` while a tile has its badge tinted. */
+export function HomeArrow({ tinted, onHome }: { tinted: boolean; onHome: () => void }) {
   return (
     <button
       type="button"
