@@ -43,13 +43,13 @@ import { ChatWhere } from '@/components/chats/chat-where';
 import { GonePicker } from '@/components/chats/gone-environment';
 import { useSseContext } from '@/contexts/sse-context';
 import { chatComposerKey, useChatSeen } from '@/hooks/use-chat-acts';
+import { useChatEnd, type ChatReads } from '@/hooks/use-chat-end';
 import { useChatTranscript, type ChatTranscript } from '@/hooks/use-chat-transcript';
 import { useFleet } from '@/hooks/use-fleet';
 import { goneEnvironment, useOpenChat, type OpenChat } from '@/hooks/use-open-chat';
 import { usePhone } from '@/hooks/use-phone';
 import { usePerson } from '@/hooks/use-self';
 import { useStandIns, type StandIn } from '@/hooks/use-stand-ins';
-import { useStickyBottom } from '@/hooks/use-sticky-bottom';
 import { dayKey } from '@/lib/chat/format';
 import type { ChatRecord } from '@/lib/chat/records';
 import type { Fleet } from '@/lib/fleet';
@@ -114,11 +114,8 @@ export function ChatConversation({ chatId, picking, onPicking, onHeld }: ChatCon
   const members = chat?.people ?? NO_PEOPLE;
   const people = useMemo(() => chatPeople(person, members), [person, members]);
   const standIns = useStandIns(chatComposerKey(chatId));
-  const container = useRef<HTMLDivElement>(null);
-  const wrapper = useRef<HTMLDivElement>(null);
-  const { stick, stuck } = useStickyBottom(container, wrapper, 'chats.chat');
-  const shown = chat !== undefined && transcript.read && !failed && !transcript.failed;
-  useChatSeen(chatId, shown && stuck && !covered, chat?.unread === true);
+  const { container, wrapper, stick, atEnd } = useChatEnd({ chat, failed, transcript }, covered);
+  useChatSeen(chatId, atEnd, chat?.unread === true);
   const { isConnected } = useSseContext();
   useUiStateInstrumentation('chats.chat', {
     isLoading: transcript.status !== 'open',
@@ -141,21 +138,32 @@ export function ChatConversation({ chatId, picking, onPicking, onHeld }: ChatCon
         composer={chat === undefined ? null : <ChatComposer chat={chat} onSent={stick} picking={picking} onPick={() => onPicking(true)} pickButton={pickButton} />}
         testId="chats.chat"
       >
-        {notHeld ? null : failed || transcript.failed ? (
-          <p className="mx-2 my-auto text-center text-base/[1.6] text-muted-foreground" data-testid="chat.failed">
-            The chat did not load.
-          </p>
-        ) : chat !== undefined && transcript.read ? (
-          <Runs chat={chat} transcript={transcript} people={people} standIns={standIns} />
-        ) : (
-          <StandIns standIns={standIns} people={people} after={null} />
-        )}
+        {notHeld ? null : <ChatHistory chat={chat} failed={failed} transcript={transcript} people={people} standIns={standIns} />}
       </ChatColumn>
       {picking && gone !== null && (
         <GonePicker chatId={chatId} environment={gone} onClose={() => onPicking(false)} opener={(target) => pickButton.current!.contains(target)} />
       )}
     </>
   );
+}
+
+interface ChatHistoryProps extends ChatReads {
+  people: ChatPeople;
+  /** The messages sent from this page that no record shows yet. */
+  standIns: readonly StandIn[];
+}
+
+/** What stands in the column by the chat's reads: this page's messages on their way until both land, then its runs, and the failed line while the latest of either failed. */
+export function ChatHistory({ chat, failed, transcript, people, standIns }: ChatHistoryProps) {
+  if (failed || transcript.failed) {
+    return (
+      <p className="mx-2 my-auto text-center text-base/[1.6] text-muted-foreground" data-testid="chat.failed">
+        The chat did not load.
+      </p>
+    );
+  }
+  if (chat === undefined || !transcript.read) return <StandIns standIns={standIns} people={people} after={null} />;
+  return <Runs chat={chat} transcript={transcript} people={people} standIns={standIns} />;
 }
 
 interface RunsProps {
