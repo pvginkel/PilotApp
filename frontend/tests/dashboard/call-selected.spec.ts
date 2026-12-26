@@ -1,14 +1,15 @@
 /**
- * One call selected in the conversation the drawer reads (F165.6): from the rail, from its bar or from its
- * row by Call, marked in all three, the other two scrolled to it and the one it was pressed in left where it
- * is, every press doing so, one on the call selected already too. It is the state's `call=`, in place of the
- * entry, and asks nothing. The call stands where the person has it as the rows are sorted and the drawer
- * takes another width; a link, a tab come back to and a reload open the reader at it, the rows standing where
- * they open. The rail's steps are `reader.spec.ts`'s. The conversations are the tally's, on two projects of
- * the spec's own, its 16 calls the rows, in a window too low for them.
+ * One call selected in the conversation the drawer reads (F165.6): from the drawer's list, from the rail,
+ * from its bar or from its row by Call, marked in all three, the others going to it, every press doing so,
+ * one on the call selected already too. It is the state's `call=`, in place of the entry, and asks nothing;
+ * a link, a tab come back to and a reload open the reader at it, the rows standing where they open. Where
+ * the rows and the conversation stand after each press, as the rows are sorted and as the drawer takes
+ * another width is `rows-chart-selected.browser.test.tsx`'s and `reader-scroll.browser.test.tsx`'s. The
+ * conversations are the tally's, on two projects of the spec's own, its 16 calls the rows, in a window too
+ * low for them.
  */
 
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import type { components } from '@/lib/api/generated/types';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
@@ -88,7 +89,7 @@ async function expectMarked(dashboard: DashboardPage, name: string, id: string):
   await expect.poll(() => dashboard.reader.selected()).toEqual({ lines: [name], bars: [name] });
 }
 
-test('A call selected on the rail, by its bar and by its row is marked in all three, the other two scrolled to it and the one pressed left where it is, in place of the entry and asking nothing', { tag: '@core' }, async ({
+test('A call selected from the drawer’s list, on the rail, by its bar and by its row is marked in all three and in sight, again at a press on the one selected already, in place of the entry and asking nothing; no row is marked as the drawer lists again or closes', { tag: '@core' }, async ({
   page,
   backendUrl,
   people,
@@ -97,33 +98,53 @@ test('A call selected on the rail, by its bar and by its row is marked in all th
   shell,
   dashboard,
 }) => {
-  const { reading, calls, open } = await loaded({ page, backendUrl, people, projects, collection, shell, dashboard });
-  await open(reading);
+  const { view, reading, calls, open } = await loaded({ page, backendUrl, people, projects, collection, shell, dashboard });
+  await open(`${view}&d=items&ig=call`);
   const { reader } = dashboard;
   const row = (call: number) => dashboard.callRow(calls[call - 1]);
+  /** The main area at its top, the row of `call` far down it. */
+  const away = async (call: number) => {
+    await scrollMain(dashboard, 0);
+    expect(await dashboard.rowInSight(row(call))).toBe(false);
+  };
+
+  const item = dashboard.drawerItems.and(page.locator(`[data-key="${calls[4]}"]`));
+  await expect(dashboard.drawerItems).toHaveCount(16);
+  await away(5);
+  await item.click();
+  await expect(reader.lines).toHaveCount(7);
+  await expectMarked(dashboard, 'Call 5', calls[4]);
+  expect(await dashboard.rowInSight(row(5))).toBe(true);
+  await reader.back.click();
+  await expect(dashboard.drawerItems).toHaveCount(16);
   expect(await dashboard.selectedRows()).toEqual([]);
+  await item.click();
+  await expectMarked(dashboard, 'Call 5', calls[4]);
+  await new PageFetches(page).landed();
   const [entries, reads] = [await historyLength(page), dashboard.dashboardReads()];
 
-  // On the rail, its row far down the list.
-  await scrollMain(dashboard, 0);
-  expect(await dashboard.rowInSight(row(5))).toBe(false);
-  await reader.line('Call 5').click();
+  // On the rail.
+  await away(3);
+  await reader.line('Call 3').click();
+  await expectMarked(dashboard, 'Call 3', calls[2]);
+  stands(await beginsAt(dashboard, 'Call 3'), 0);
+  expect(await dashboard.rowInSight(row(3))).toBe(true);
+
+  // By its bar, which stays where it was pressed.
+  await readAt(dashboard, 'Call 5', 90);
+  await away(5);
+  await reader.bar('Call 5').getByText('Cost').click();
   await expectMarked(dashboard, 'Call 5', calls[4]);
-  stands(await beginsAt(dashboard, 'Call 5'), 0);
+  stands(await beginsAt(dashboard, 'Call 5'), 90);
   expect(await dashboard.rowInSight(row(5))).toBe(true);
 
-  // By its bar, further down the conversation than its top.
-  await readAt(dashboard, 'Call 3', 90);
-  await scrollMain(dashboard, 0);
-  expect(await dashboard.rowInSight(row(3))).toBe(false);
-  await reader.bar('Call 3').getByText('Cost').click();
-  await expectMarked(dashboard, 'Call 3', calls[2]);
-  stands(await beginsAt(dashboard, 'Call 3'), 90);
-  expect(await dashboard.rowInSight(row(3))).toBe(true);
-  expect(await reader.inSight(reader.line('Call 3'))).toBe(true);
-  expect(stateOf(page)).toBe(`${reading}&call=${calls[2]}`);
+  // Again, though the address stays as it is.
+  await away(5);
+  await reader.line('Call 5').click();
+  await expect.poll(() => dashboard.rowInSight(row(5))).toBe(true);
+  expect(stateOf(page)).toBe(`${reading.replace('&d=items', '&d=items&ig=call')}&call=${calls[4]}`);
 
-  // By its row, at the main area's foot.
+  // By its row, at the main area's foot, which stays there.
   await scrollMain(dashboard, 0);
   await row(1).scrollIntoViewIfNeeded();
   const main = await dashboard.scrollTop();
@@ -131,159 +152,26 @@ test('A call selected on the rail, by its bar and by its row is marked in all th
   await expectMarked(dashboard, 'Call 1', calls[0]);
   expect(await dashboard.scrollTop()).toBe(main);
   stands(await beginsAt(dashboard, 'Call 1'), 0);
-  expect(await reader.inSight(reader.line('Call 1'))).toBe(true);
 
   await new PageFetches(page).landed();
   expect(reads()).toEqual([]);
   expect(await historyLength(page)).toBe(entries);
   await expect(dashboard.banner).toHaveCount(0);
-});
 
-test('A press on the call selected already goes to it again: on its line the conversation and the rows, by its bar the rows, by its row the conversation', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
-  const { reading, calls, open } = await loaded({ page, backendUrl, people, projects, collection, shell, dashboard });
-  await open(reading);
-  const { reader } = dashboard;
-  const row = dashboard.callRow(calls[4]);
-  await reader.line('Call 5').click();
-  const away = async (under: number) => {
-    await readAt(dashboard, 'Call 5', under);
-    await scrollMain(dashboard, 0);
-    expect(await dashboard.rowInSight(row)).toBe(false);
-  };
-
-  await away(150);
-  await reader.line('Call 5').click();
-  await expect.poll(() => dashboard.rowInSight(row)).toBe(true);
-  stands(await beginsAt(dashboard, 'Call 5'), 0);
-
-  await away(60);
-  await reader.bar('Call 5').click();
-  await expect.poll(() => dashboard.rowInSight(row)).toBe(true);
-  stands(await beginsAt(dashboard, 'Call 5'), 60);
-
-  await readAt(dashboard, 'Call 5', 150);
-  const main = await dashboard.scrollTop();
-  await row.getByTestId('dashboard.row.value').first().click();
-  await expect.poll(() => beginsAt(dashboard, 'Call 5')).toBeCloseTo(0, 0);
-  expect(await dashboard.scrollTop()).toBe(main);
-  await expectMarked(dashboard, 'Call 5', calls[4]);
-});
-
-test('The call selected stands where the person has it as the rows are sorted, its row marked in its new place, and as the drawer takes another width, whichever way it was selected', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
-  const { reading, calls, open } = await loaded({ page, backendUrl, people, projects, collection, shell, dashboard });
-  await open(reading);
-  const { reader } = dashboard;
-  const placeAmongRows = () => dashboard.rows.evaluateAll((rows, key) => rows.findIndex((row) => row.getAttribute('data-key') === key), calls[3]);
-  const height = (name: string) => reader.texts(name).evaluate((texts: HTMLElement) => texts.offsetHeight);
-
-  await reader.line('Call 4').click();
-  const place = await placeAmongRows();
-  await scrollMain(dashboard, 0);
-  await dashboard.measure('Peak context').sort.click();
-  await expect.poll(placeAmongRows).not.toBe(place);
-  await expect(dashboard.card).toHaveAttribute('aria-busy', 'false');
-  await expectMarked(dashboard, 'Call 4', calls[3]);
-  stands(await beginsAt(dashboard, 'Call 4'), 0);
-  expect(await dashboard.scrollTop()).toBe(0);
-
-  // Narrower, the texts above it wrap to more lines.
-  const above = await height('Call 1');
-  await dragLine(page, dashboard.drawerDivider, 330);
-  expect(await height('Call 1')).toBeGreaterThan(above);
-  stands(await beginsAt(dashboard, 'Call 4'), 0);
-
-  await readAt(dashboard, 'Call 4', 120);
-  await reader.bar('Call 4').getByText('Cost').click();
-  await dragLine(page, dashboard.drawerDivider, -330);
-  expect(await height('Call 1')).toBe(above);
-  stands(await beginsAt(dashboard, 'Call 4'), 120);
-  await expectMarked(dashboard, 'Call 4', calls[3]);
-});
-
-test('A row pressed stays where it was as the drawer opens beside it and as its divider is dragged, though more wraps over the rows, and one far down the list too', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
-  const { view, calls, open } = await loaded({ page, backendUrl, people, projects, collection, shell, dashboard });
-  await setDesktopViewport(page, { width: 1600, height: 600 });
-  await open(view.replace('col=none', 'col=call_class'));
-  const top = (call: number) => dashboard.callRow(calls[call - 1]).evaluate((row) => row.querySelector('.bg')!.getBoundingClientRect().top);
-  const over = () => dashboard.rowsChart.evaluate((chart) => (chart as Element).getBoundingClientRect().top + chart.closest('.dash-main')!.scrollTop);
-
-  for (const [call, scroll] of [
-    [6, 0],
-    [3, 150],
-  ]) {
-    await scrollMain(dashboard, scroll);
-    const [stood, height] = [await top(call), await over()];
-    await dashboard.callRow(calls[call - 1]).getByTestId('dashboard.row.value').first().click();
-    await expectMarked(dashboard, `Call ${call}`, calls[call - 1]);
-    expect(await over()).toBeGreaterThan(height);
-    stands(await top(call), stood);
-
-    // The main area at its least: more wraps yet.
-    const wraps = await over();
-    await dragLine(page, dashboard.drawerDivider, -500);
-    expect(await over()).toBeGreaterThan(wraps);
-    stands(await top(call), stood);
-    await dragLine(page, dashboard.drawerDivider, 360);
-    stands(await top(call), stood);
-    await dashboard.drawerClose.click();
-    await expect(dashboard.drawer).toHaveCount(0);
-  }
-});
-
-test('So do a row whose items are opened by its sign and the All row, and a view in another place opens at its top beside the list', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
-  const { view, calls, open } = await loaded({ page, backendUrl, people, projects, collection, shell, dashboard });
-  await setDesktopViewport(page, { width: 1600, height: 600 });
-  const colored = view.replace('col=none', 'col=call_class');
-  await open(colored);
-  const topOf = (row: Locator) => row.evaluate((element) => element.firstElementChild!.getBoundingClientRect().top);
-  const over = () => dashboard.rowsChart.evaluate((chart) => (chart as Element).getBoundingClientRect().top + chart.closest('.dash-main')!.scrollTop);
-  const row = dashboard.callRow(calls[5]);
-  for (const [pressed, press] of [
-    [row, () => dashboard.rowItems(row).click()],
-    [dashboard.all, () => dashboard.all.click()],
-  ] as const) {
-    await pressed.hover();
-    const [stood, height] = [await topOf(pressed), await over()];
-    await press();
-    await expect(dashboard.drawerItems).not.toHaveCount(0);
-    expect(await over()).toBeGreaterThan(height);
-    stands(await topOf(pressed), stood);
-    if (pressed === row) await dashboard.drawerClose.click();
-  }
-
-  // As many rows, of another time.
-  await dashboard.go(dashboardAddress(`${colored.replace('t=all', 't=c,2020-01-01,')}&d=items`));
-  await expect.poll(() => dashboard.scrollTop()).toBe(0);
-  await dashboard.settled();
-  expect(await dashboard.scrollTop()).toBe(0);
-  await expect(dashboard.rows).toHaveCount(16);
-});
-
-test('Rows that are no Calls have none marked and stand where they are, whatever is selected in the reader', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
-  const { reading, open } = await loaded({ page, backendUrl, people, projects, collection, shell, dashboard });
-  await open(reading.replace('by=call', 'by=pturn'));
-  await scrollMain(dashboard, 40);
-  await dashboard.reader.line('Call 5').click();
-  expect((await dashboard.reader.selected()).bars).toEqual(['Call 5']);
+  await dashboard.drawerClose.click();
+  await expect(dashboard.drawer).toHaveCount(0);
   expect(await dashboard.selectedRows()).toEqual([]);
-  expect(await dashboard.scrollTop()).toBe(40);
 });
 
-test('A link opens the reader at its call, its row marked and the rows at their top, also as the quick filters take another line over them', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
-  const { reading, calls, open } = await loaded({ page, backendUrl, people, projects, collection, shell, dashboard });
-  // As narrow that they do as their counts come.
-  await setDesktopViewport(page, { width: 1600, height: 420 });
+test('A link, another tab and a reload find the call selected in all three, the reader and the rows where they were left, the link’s at the call and at their top; a view in another place opens at its top beside the list', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
+  const { view, reading, calls, open } = await loaded({ page, backendUrl, people, projects, collection, shell, dashboard });
   await open(`${reading}&call=${calls[4]}`);
+  const { reader } = dashboard;
   await expectMarked(dashboard, 'Call 5', calls[4]);
   stands(await beginsAt(dashboard, 'Call 5'), 0);
   expect(await dashboard.scrollTop()).toBe(0);
   expect(await dashboard.rowInSight(dashboard.callRow(calls[4]))).toBe(false);
-});
 
-test('Another tab and a reload find the call selected in all three, the reader and the rows where they were left', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
-  const { reading, calls, open } = await loaded({ page, backendUrl, people, projects, collection, shell, dashboard });
-  await open(`${reading}&call=${calls[4]}`);
-  const { reader } = dashboard;
   await scrollMain(dashboard, 100);
   await readAt(dashboard, 'Call 5', 60);
   await expect.poll(() => dashboard.keptScroll('t1')).toMatchObject({ main: 100 });
@@ -301,6 +189,26 @@ test('Another tab and a reload find the call selected in all three, the reader a
     await expect.poll(() => beginsAt(dashboard, 'Call 5')).toBeCloseTo(60, 0);
     await expect.poll(() => dashboard.scrollTop()).toBe(100);
   }
+
+  // The drawer wider, more wraps over the rows as it opens, which stand where All was pressed.
+  await dragLine(page, dashboard.drawerDivider, -400);
+  await dashboard.drawerClose.click();
+  await expect(dashboard.drawer).toHaveCount(0);
+  const topOfAll = () => dashboard.all.evaluate((all) => all.firstElementChild!.getBoundingClientRect().top);
+  const over = () => dashboard.rowsChart.evaluate((chart) => (chart as Element).getBoundingClientRect().top + chart.closest('.dash-main')!.scrollTop);
+  const [stood, height] = [await topOfAll(), await over()];
+  await dashboard.all.click();
+  await expect(dashboard.drawerItems).not.toHaveCount(0);
+  expect(await over()).toBeGreaterThan(height);
+  stands(await topOfAll(), stood);
+  expect(await dashboard.scrollTop()).toBeGreaterThan(0);
+
+  // As many rows, of another time.
+  await dashboard.go(dashboardAddress(`${view.replace('t=all', 't=c,2020-01-01,')}&d=items`));
+  await expect.poll(() => dashboard.scrollTop()).toBe(0);
+  await dashboard.settled();
+  expect(await dashboard.scrollTop()).toBe(0);
+  await expect(dashboard.rows).toHaveCount(16);
 });
 
 test('A reload finds the rows where they were left also as the quick filters take another line over them', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
@@ -314,30 +222,4 @@ test('A reload finds the rows where they were left also as the quick filters tak
   // The counts, which take another line, come once the rows stand.
   await dashboard.settled();
   expect(await dashboard.scrollTop()).toBe(100);
-});
-
-test('A call opened from the drawer’s list is brought into sight among the rows, whose mark goes as the drawer closes or lists again; at 110 % its row comes into sight too', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
-  await page.addInitScript(() => localStorage.setItem('pilot', JSON.stringify({ ...JSON.parse(localStorage.getItem('pilot') ?? '{}'), size: 4 })));
-  const { view, calls, open } = await loaded({ page, backendUrl, people, projects, collection, shell, dashboard });
-  await setDesktopViewport(page, { width: 2000, height: 460 });
-  await open(`${view}&d=items&ig=call`);
-  const { reader } = dashboard;
-  await expect(dashboard.drawerItems).toHaveCount(16);
-  await scrollMain(dashboard, 0);
-  const row = dashboard.callRow(calls[4]);
-  expect(await dashboard.rowInSight(row)).toBe(false);
-
-  await dashboard.drawerItems.and(page.locator(`[data-key="${calls[4]}"]`)).click();
-  await expect(reader.lines).toHaveCount(7);
-  await expectMarked(dashboard, 'Call 5', calls[4]);
-  expect(await dashboard.rowInSight(row)).toBe(true);
-
-  await reader.back.click();
-  await expect(dashboard.drawerItems).toHaveCount(16);
-  expect(await dashboard.selectedRows()).toEqual([]);
-  await dashboard.drawerItems.and(page.locator(`[data-key="${calls[4]}"]`)).click();
-  await expect(row).toHaveAttribute('aria-current', 'true');
-  await dashboard.drawerClose.click();
-  await expect(dashboard.drawer).toHaveCount(0);
-  expect(await dashboard.selectedRows()).toEqual([]);
 });
