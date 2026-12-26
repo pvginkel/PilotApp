@@ -219,7 +219,7 @@ function docTabOf(tab: unknown): DocTab[] {
 
 const TAB_ID = /^[A-Za-z0-9]+$/;
 
-function loadViewTabs(saved: unknown): KeptViewTabs {
+export function loadViewTabs(saved: unknown): KeptViewTabs {
   const { tabs, seen } = (typeof saved === 'object' && saved !== null ? saved : {}) as Partial<Record<keyof KeptViewTabs, unknown>>;
   const kept = Array.isArray(tabs) ? tabs.flatMap(viewTabOf) : [];
   const ids = new Set(kept.map((tab) => tab.id));
