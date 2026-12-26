@@ -1,4 +1,4 @@
-/** Which confirmations carry the auto pilot mark (F4.4); the mark as it is drawn is tests/timeline/autopilot-mark.spec.ts's. */
+/** Which confirmations carry the auto pilot mark (F4.4); the mark as it is drawn is autopilot-mark.browser.test.tsx's. */
 
 import { expect, test } from 'vitest';
 import { autopilotMayTake } from '@/components/timeline/may-take';

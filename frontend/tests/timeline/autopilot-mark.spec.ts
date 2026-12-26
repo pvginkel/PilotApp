@@ -1,18 +1,15 @@
 /**
- * The auto pilot mark (F4.4): on an open confirmation the switch would answer while the project's
- * auto pilot is off, the mockup's icon, its hover saying auto pilot will handle it; in a confirmation
- * card's head (src/components/timeline/item-head.browser.test.tsx); in a confirmation block's head beside its kind, in a document inline and in the
- * overlay; on a document's card a grey chip beside the counts, the mark and "<n> auto pilot may
- * take". An answer hides it, and so does auto pilot turned on; a confirmation that asks under auto
- * pilot too, or of an item closed unanswered (src/components/timeline/may-take.test.ts), carries none.
+ * The auto pilot mark (F4.4) as the app keeps it: on an open confirmation the switch would answer
+ * while the project's auto pilot is off, on its card, in a document's block and counted on a
+ * document's card. An answer hides it, and so does auto pilot turned on, live. How it stands is
+ * src/components/timeline/autopilot-mark.browser.test.tsx's and, in a card's head,
+ * item-head.browser.test.tsx's; which confirmations carry it may-take.test.ts's.
  */
 
-import { expectAutopilotIcon } from '../support/autopilot-icon';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 
 const HANDLES_THIS = 'Auto pilot will handle this for you';
-const HANDLES_THESE = 'Auto pilot will handle these for you';
 
 const confirming = (because: string, id = 'C1') =>
   `\`\`\`decision id=${id}\ntype: confirmation\nproposal: Push the release to production\nbecause: ${because}\n\`\`\`\n`;
@@ -24,60 +21,6 @@ const words = Array.from({ length: 160 }, (_, index) => `word${index}`).join(' '
 const long = (...becauses: string[]) => `${words}\n\n${document(...becauses)}`;
 
 test.describe('The auto pilot mark', () => {
-  test('stands in a confirmation block’s head beside its kind, in a document inline and in the overlay', async ({
-    people,
-    projects,
-    timeline,
-    overlay,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Block mark'), members: [me.handle!] });
-    const release = await projects.place(id, { kind: 'document', title: 'The release', text: document('auto-pilot-off', 'irreversible') });
-    await timeline.open(id);
-    const item = timeline.item(release);
-
-    const marked = item.blockAt('C1');
-    await expect(marked.autopilotMark).toBeVisible();
-    await expect(marked.autopilotMark).toHaveAttribute('title', HANDLES_THIS);
-    await expectAutopilotIcon(marked.autopilotMark);
-    const [kind, mark] = await Promise.all([marked.kind, marked.autopilotMark].map(async (part) => (await part.boundingBox())!));
-    expect(mark.x).toBeGreaterThan(kind.x + kind.width);
-    expect(mark.x - (kind.x + kind.width)).toBeLessThan(12);
-    await expect(item.blockAt('C2').autopilotMark).toHaveCount(0);
-    await expect(item.blockAt('Q1').autopilotMark).toHaveCount(0);
-    await expect(item.autopilotMark).toHaveCount(0);
-
-    await overlay.open(id, release);
-    await expect(overlay.blockAt('C1').autopilotMark).toBeVisible();
-    await expect(overlay.blockAt('C1').autopilotMark).toHaveAttribute('title', HANDLES_THIS);
-    await expect(overlay.blockAt('C2').autopilotMark).toHaveCount(0);
-  });
-
-  test('stands on a document’s card as a grey chip beside the counts, its count and its hover', async ({ people, projects, timeline }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Chip'), members: [me.handle!] });
-    const two = await projects.place(id, { kind: 'document', title: 'Two to take', text: long('auto-pilot-off', 'rider', 'irreversible') });
-    const one = await projects.place(id, { kind: 'document', title: 'One to take', text: long('rider') });
-    const none = await projects.place(id, { kind: 'document', title: 'None to take', text: long('irreversible') });
-    await timeline.open(id);
-
-    const { card } = timeline.item(two);
-    await expect(card.autopilotChip).toHaveText('2 auto pilot may take');
-    await expect(card.autopilotChip).toHaveAttribute('title', HANDLES_THESE);
-    await expect(card.autopilotChip).toHaveClass(/\bchip\b/);
-    await expectAutopilotIcon(card.autopilotChip);
-    expect(await card.autopilotChip.evaluate((element) => getComputedStyle(element).cursor)).toBe('help');
-    expect(await card.autopilotChip.evaluate((element) => element.previousElementSibling?.getAttribute('data-testid'))).toBe(
-      'timeline.item.count',
-    );
-    await expect(card.counts).toHaveText(['3 decisions', '1 question']);
-
-    await expect(timeline.item(one).card.autopilotChip).toHaveText('1 auto pilot may take');
-    await expect(timeline.item(one).card.autopilotChip).toHaveAttribute('title', HANDLES_THIS);
-    await expect(timeline.item(none).card.counts).toHaveText(['1 decision', '1 question']);
-    await expect(timeline.item(none).card.autopilotChip).toHaveCount(0);
-  });
-
   test('goes once the confirmation is answered or auto pilot is on, and stands again once it is off', async ({
     people,
     projects,
