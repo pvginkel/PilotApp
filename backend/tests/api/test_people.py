@@ -320,6 +320,20 @@ class TestSwitchAlarms:
         session.refresh(person)
         assert person.alarms is True
 
+    def test_turned_it_leaves_the_join_switch_as_it_stood(
+        self, client: FlaskClient, person: User, session: Session
+    ) -> None:
+        person.join_calls = False
+        session.flush()
+        _sign_in(client, subject="subject-ada")
+
+        for alarms in (False, True):
+            body = client.put(ALARMS, json={"alarms": alarms}).get_json()
+
+            assert (body["alarms"], body["join_calls"]) == (alarms, False)
+            session.refresh(person)
+            assert (person.alarms, person.join_calls) == (alarms, False)
+
     @pytest.mark.parametrize(
         "body",
         [

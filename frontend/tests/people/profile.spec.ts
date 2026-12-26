@@ -1,8 +1,8 @@
 /**
- * The profile page (F134), opened from the profile menu (F126): the person and their handle,
- * shown and not editable (F137); the switch of this browser's notifications, its subscription
- * from the worker's fake push service (F146.1), which Sign out removes (F146.3); the alarms
- * switch, the person's on every browser (F142.1); and the switch *Join projects started on my
+ * The profile page (F134), opened from the profile menu (F126), what it shows
+ * src/components/people/profile-page.browser.test.tsx's; the switch of this browser's notifications,
+ * its subscription from the worker's fake push service (F146.1), which Sign out removes (F146.3); the
+ * alarms switch, the person's on every browser (F142.1); and the switch *Join projects started on my
  * behalf* (F134.2).
  */
 
@@ -18,8 +18,8 @@ function subscriptionWrite(page: Page, method: 'POST' | 'DELETE'): Promise<Reque
 }
 
 test.describe('The profile page', () => {
-  test('opens from Profile in the profile menu: the handle shown, not editable', async ({ page, people, shell, profile }) => {
-    const me = await people.signIn({ name: 'Ada Example' });
+  test('opens from Profile in the profile menu, with the handle of who is signed in', { tag: '@core' }, async ({ page, people, shell, profile }) => {
+    const me = await people.signIn();
     await shell.open();
 
     await shell.user.click();
@@ -27,19 +27,6 @@ test.describe('The profile page', () => {
 
     await expect(shell.profileMenu).toBeHidden();
     await expect(page).toHaveURL(/\/profile$/);
-    await expect(profile.heading).toHaveText('Profile');
-    await expect(profile.name).toHaveText('Ada Example');
-    await expect(profile.avatar).toHaveText('AE');
-    await expect(profile.avatar).toHaveAttribute('data-colour', String(((me.avatar_slot! - 1) % 6) + 1));
-    await expect(profile.handle).toHaveText(me.handle!);
-    // Nothing on the page is typed into.
-    await expect(profile.root.locator('input, textarea, select, [contenteditable]')).toHaveCount(0);
-  });
-
-  test('opens at its own address', async ({ people, shell, profile }) => {
-    const me = await people.signIn();
-    await shell.open('/profile');
-
     await expect(profile.handle).toHaveText(me.handle!);
   });
 });
@@ -116,15 +103,9 @@ test.describe("The profile page's notifications switch", () => {
     await expect(profile.deviceNote).toHaveText('This browser blocks Pilot’s notifications: its site settings for Pilot unblock them.');
     expect(await browserPush.subscription()).toBeNull();
     expect(writes).toEqual([]);
-  });
 
-  test("says so in a browser that blocks Pilot's notifications", async ({ page, people, shell, profile }) => {
-    // The suite's headless shell keeps its permission denied.
-    await people.signIn();
-    await shell.open('/profile');
-    await waitForUiState(page, 'notifications.device', 'ready');
-
-    await expect(profile.device).toHaveAttribute('aria-checked', 'false');
+    // The permission as the browser holds it when the page loads.
+    await page.reload();
     await expect(profile.deviceNote).toHaveText('This browser blocks Pilot’s notifications: its site settings for Pilot unblock them.');
   });
 
@@ -176,19 +157,6 @@ test.describe("The profile page's notifications switch", () => {
 });
 
 test.describe("The profile page's alarms switch", () => {
-  test("is on by default, whatever this browser's notifications, and names the outage and the week's limit", async ({ people, shell, profile }) => {
-    await people.signIn();
-    await shell.open('/profile');
-
-    await expect(profile.alarms).toHaveAttribute('role', 'switch');
-    await expect(profile.alarms).toHaveAccessibleName('Send me alarms');
-    await expect(profile.alarms).toHaveAttribute('aria-checked', 'true');
-    await expect(profile.alarms).toBeEnabled();
-    await expect(profile.alarmsNote).toHaveText(
-      'A notification while Pilot cannot reach KubeCoder for five minutes, or while the week’s usage limit halts the work, on every device whose notifications are on.',
-    );
-  });
-
   test('turns off and on again, and stays as turned', async ({ page, people, shell, profile }) => {
     await people.signIn();
     await shell.open('/profile');
@@ -206,21 +174,6 @@ test.describe("The profile page's alarms switch", () => {
 });
 
 test.describe("The profile page's switch Join projects started on my behalf", () => {
-  test('is the third switch, under the alarms switch, on by default, and says whose projects it joins', async ({ people, shell, profile }) => {
-    await people.signIn();
-    await shell.open('/profile');
-
-    await expect(profile.root.getByRole('switch')).toHaveCount(3);
-    await expect(profile.root.getByRole('switch').nth(1)).toHaveAccessibleName('Send me alarms');
-    await expect(profile.root.getByRole('switch').nth(2)).toHaveAccessibleName('Join projects started on my behalf');
-    await expect(profile.joinCalls).toHaveAttribute('role', 'switch');
-    await expect(profile.joinCalls).toHaveAttribute('aria-checked', 'true');
-    await expect(profile.joinCalls).toBeEnabled();
-    await expect(profile.joinCallsNote).toHaveText(
-      'A member, from its start, of every project a session outside Pilot starts here. Off, only of one started for you by name.',
-    );
-  });
-
   test('turns off and on again, stays as turned, and leaves the alarms switch as it stood', async ({ page, people, shell, profile }) => {
     await people.signIn();
     await shell.open('/profile');
@@ -235,17 +188,5 @@ test.describe("The profile page's switch Join projects started on my behalf", ()
     await profile.turnJoinCalls();
     await expect(profile.joinCalls).toHaveAttribute('aria-checked', 'true');
     expect((await people.self()).join_calls).toBe(true);
-  });
-
-  test('the alarms switch turned leaves it as it stood', async ({ people, shell, profile }) => {
-    await people.signIn();
-    await shell.open('/profile');
-    await profile.turnJoinCalls();
-
-    await profile.turnAlarms();
-
-    await expect(profile.alarms).toHaveAttribute('aria-checked', 'false');
-    await expect(profile.joinCalls).toHaveAttribute('aria-checked', 'false');
-    expect(await people.self()).toMatchObject({ join_calls: false, alarms: false });
   });
 });
