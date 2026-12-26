@@ -71,6 +71,17 @@ export function groupProjects(projects: ProjectTab[]): Groups {
   };
 }
 
+/**
+ * The project the bare address opens off a phone: the one the browser remembers, `remembered` its
+ * id, while it is in the list, else the list's first (F1.6, F133), the finished ones after both
+ * groups; none where the list is empty.
+ */
+export function projectToOpen(projects: ProjectTab[], remembered: string | null): ProjectTab | undefined {
+  const { mine, others, finished } = groupProjects(projects);
+  const listed = [...mine, ...others, ...finished];
+  return listed.find((tab) => tab.id === remembered) ?? listed[0];
+}
+
 /** The views at the list's foot, each a list of its own (F1.5, F128.2), by their names. */
 export const LIST_VIEWS = { finished: 'Finished', archived: 'Archived' } as const;
 export type ListView = keyof typeof LIST_VIEWS;

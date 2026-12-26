@@ -10,7 +10,7 @@ import { FolderKanban } from 'lucide-react';
 import { PhoneHome } from '@/components/projects/phone-home';
 import { EmptyState } from '@/components/shared/empty-state';
 import { usePhone } from '@/hooks/use-phone';
-import { groupProjects, useProjectList } from '@/hooks/use-projects';
+import { projectToOpen, useProjectList } from '@/hooks/use-projects';
 import { browserState } from '@/lib/browser-state';
 import { hashOf } from '@/lib/screens';
 
@@ -26,9 +26,7 @@ function DeskHome() {
   const { data } = useProjectList();
   const hash = useRouterState({ select: (state) => hashOf(state.location.href) });
   if (!data) return null;
-  const { mine, others, finished } = groupProjects(data.projects);
-  const listed = [...mine, ...others, ...finished];
-  const project = listed.find((tab) => tab.id === browserState().project) ?? listed[0];
+  const project = projectToOpen(data.projects, browserState().project);
   if (!project) return <EmptyState icon={FolderKanban} title="No projects yet" testId="projects.empty" />;
   // As the browser holds it: the router's own hash is decoded, which would change what it says.
   return <Navigate to="/projects/$address" params={{ address: project.address }} hash={hash.slice(1)} replace />;
