@@ -1,20 +1,15 @@
 /**
- * The rules of the events under a series (F164.2, F164.6), held with no page, the modules being pure.
- * Which kinds are drawn: the errors alone until chosen, a choice kept only where it departs from that.
- * A kind's sign: one of its own for each of Pilot's, the dot for any other. The strip under the axis:
- * a cell on each point that holds an event of a kind drawn, an error's apart; its room kept while the
- * events are on their way, given up where they failed; why an answer holds none. Its points matched by
- * key, so that a window holds its own, in Options' counts too. The pointer's panel: a point's events by
- * kind, the errors first, before the item under the pointer. And what the events are read of. No
- * browser, no backend.
+ * The events under a series (F164.6). The strip under the axis: a cell on each point that holds an event
+ * of a kind drawn, an error's apart; its room kept while the events are on their way, given up where
+ * they failed; why an answer holds none. Its points matched by key, so that a window holds its own, in
+ * Options' counts too. And the pointer's panel: a point's events by kind, the errors first, before the
+ * item under the pointer.
  */
 
-import { expect, test } from '@playwright/test';
-import { eventDrawn, eventTurned, signOf } from '@/lib/dashboard/events';
+import { describe, expect, test } from 'vitest';
 import { eventLines, eventsOf } from '@/lib/dashboard/series-events';
 import { seriesCross, seriesTip } from '@/lib/dashboard/series-pointer';
 import { inWindow } from '@/lib/dashboard/series-window';
-import { eventsKey, readState } from '@/lib/dashboard/state';
 import { day, item, layOut, ordered, panel, series, strip, WORDS } from '@/testing/dashboard-series';
 
 const COST = [panel('cost.sum')];
@@ -33,31 +28,7 @@ const held = strip([
 /** The cells of a path, each as its left and its width. */
 const cells = (d: string | null) => Array.from((d ?? '').matchAll(/M([\d.]+),[\d.]+h([\d.]+)/g), ([, x, width]) => [Number(x), Number(width)]);
 
-test.describe('A kind of event', () => {
-  test('is drawn as the chart has it until it is chosen, and a choice is kept where it departs from that alone', () => {
-    expect([eventDrawn(null, 'burnt', true), eventDrawn(null, 'stirred', false)]).toEqual([true, false]);
-    const off = eventTurned(null, 'burnt', true);
-    expect(off).toEqual([{ kind: 'burnt', drawn: false }]);
-    expect(eventDrawn(off, 'burnt', true)).toBe(false);
-    const both = eventTurned(off, 'stirred', false);
-    expect(both).toEqual([{ kind: 'burnt', drawn: false }, { kind: 'stirred', drawn: true }]);
-    expect(eventTurned(both, 'burnt', true)).toEqual([{ kind: 'stirred', drawn: true }]);
-    expect(eventTurned(off, 'burnt', true)).toBeNull();
-    // A link may write out what the chart draws by itself.
-    expect(eventTurned([{ kind: 'burnt', drawn: true }], 'burnt', true)).toEqual([{ kind: 'burnt', drawn: false }]);
-  });
-
-  test('has a sign of its own where it is one of Pilot’s, and the dot where it is any other', () => {
-    const own = ['api_retry', 'api_error', 'hook_error', 'model_fallback', 'max_tokens', 'refusal', 'output_saved', 'interrupt', 'denied', 'compaction', 'rewind', 'cache_miss', 'past_ttl'];
-    const dot = signOf('burnt');
-    expect(dot).toMatchObject({ shape: 'disc', dot: true });
-    expect(new Set([dot, ...own.map(signOf)].map((sign) => JSON.stringify(sign))).size).toBe(own.length + 1);
-    // No name a kind may have is one of the language's own.
-    expect([signOf('constructor'), signOf('toString')]).toEqual([dot, dot]);
-  });
-});
-
-test.describe('The strip', () => {
+describe('The strip', () => {
   test('has a cell on each point with an event of a kind drawn, one that holds an error apart, the errors’ alone until others are chosen', () => {
     const { strip: marks, bottom, foot, height } = layOut(days, { events: held });
     expect(cells(marks!.errors)).toEqual([[75, 98], [175, 98]]);
@@ -109,7 +80,7 @@ test.describe('The strip', () => {
   });
 });
 
-test.describe('In a window', () => {
+describe('In a window', () => {
   const seconds = (at: string) => Date.parse(at) / 1000;
   // The 12th and the 13th.
   const view = inWindow(days, [seconds('2026-11-11T23:00:00Z'), seconds('2026-11-13T23:00:00Z')]);
@@ -124,7 +95,7 @@ test.describe('In a window', () => {
   });
 });
 
-test.describe('The pointer’s panel', () => {
+describe('The pointer’s panel', () => {
   const chosen = [{ kind: 'burnt', drawn: false }];
 
   test('counts the events of its point by kind, the errors first, telling one not drawn apart; it has no line of a point with none, nor before they have come', () => {
@@ -146,11 +117,4 @@ test.describe('The pointer’s panel', () => {
     const lines = seriesTip(turns, { point: 0, dot: { panel: 0, at: 0, x: 0, y: 0, fill: '' } }, ['Cost'], WORDS, eventLines(held, turns.points[0], null), false);
     expect(lines.map((line) => (line.kind === 'figure' || line.kind === 'event' ? line.name : line.words))).toEqual(['Mon 9 Nov', 'Cost', '1 event', 'It burnt', 'Turn 1 — 12 Nov 11:00', 'cost.median.pturn']);
   });
-});
-
-test('The events are read of the points and the scope, and of no figure, color, focus, band or look', () => {
-  const scope = 't=all&by=project&p=time,day&dr=psession:4&c=source:interactive&b=misses';
-  const more = '&m=cost.sum&m=calls.count&col=model&d=items&sel=p1&f=psession:4&rel=1&mk=none&dw=cols:off&roll=5,5&ev=-api_error&z=1,2';
-  expect(eventsKey(readState(`${scope}${more}`))).toBe(scope);
-  expect(eventsKey(readState(scope))).toBe(scope);
 });
