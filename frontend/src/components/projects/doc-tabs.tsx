@@ -5,10 +5,11 @@
  * each with its icon, its title cut short to the tab's widths and whole in its tooltip, and its
  * cross, the middle button closing it too; *Close all* at the line's far right. Where the tabs do
  * not fit, the line scrolls, the tab showing scrolled into it. The line's model is
- * `use-doc-tabs.ts`.
+ * `use-doc-tabs.ts`. `DocTabLine` is the line itself and `TabFace` a document's tab in it, whose
+ * title and icon come from what the tab reads.
  */
 
-import { useLayoutEffect, useRef, type MouseEvent } from 'react';
+import { useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { flushSync } from 'react-dom';
 import { BookOpen, BookText, CopyX, FileText, List, MessageSquare, NotebookText, Paperclip, X, type LucideIcon } from 'lucide-react';
@@ -33,6 +34,24 @@ interface DocTabsProps {
 }
 
 export function DocTabs({ projectId, draft, line }: DocTabsProps) {
+  return <DocTabLine draft={draft} line={line} tab={(each) => <Tab projectId={projectId} {...each} />} />;
+}
+
+/** A document's tab in the line: whether it is the one showing, and what its press and its cross do. */
+interface TabInLine {
+  tab: DocTab;
+  on: boolean;
+  onShow: () => void;
+  onClose: () => void;
+}
+
+interface DocTabLineProps extends Omit<DocTabsProps, 'projectId'> {
+  /** How a document's tab is drawn: `TabFace`, with the title and the icon it has. */
+  tab: (tab: TabInLine) => ReactNode;
+}
+
+/** The line itself; none while no document is open. */
+export function DocTabLine({ draft, line, tab: drawTab }: DocTabLineProps) {
   const row = useRef<HTMLDivElement>(null);
   const { tabs, on } = line;
   useLayoutEffect(() => {
@@ -66,14 +85,7 @@ export function DocTabs({ projectId, draft, line }: DocTabsProps) {
           <span className="t">{draft ? 'Chat' : 'Timeline'}</span>
         </button>
         {tabs.map((tab) => (
-          <Tab
-            key={tab.key}
-            projectId={projectId}
-            tab={tab}
-            on={tab.key === on}
-            onShow={() => line.show(tab)}
-            onClose={() => close(tab.key)}
-          />
+          <LineTab key={tab.key} draw={drawTab} tab={tab} on={tab.key === on} onShow={() => line.show(tab)} onClose={() => close(tab.key)} />
         ))}
       </div>
       <button
@@ -90,12 +102,11 @@ export function DocTabs({ projectId, draft, line }: DocTabsProps) {
   );
 }
 
-interface TabProps {
+/** A document's tab, as `draw` draws it. */
+const LineTab = ({ draw, ...tab }: TabInLine & { draw: DocTabLineProps['tab'] }) => draw(tab);
+
+interface TabProps extends TabInLine {
   projectId: string;
-  tab: DocTab;
-  on: boolean;
-  onShow: () => void;
-  onClose: () => void;
 }
 
 /** A document's tab, by what it shows. */
@@ -160,7 +171,13 @@ function ProjectDocumentTab(props: TabProps) {
   return <TabFace {...props} title={data?.title ?? 'Project document'} icon={FileText} />;
 }
 
-function TabFace({ tab, on, onShow, onClose, title, icon: Icon }: TabProps & { title: string; icon: LucideIcon }) {
+interface TabFaceProps extends TabInLine {
+  title: string;
+  icon: LucideIcon;
+}
+
+/** A document's tab as it is drawn. */
+export function TabFace({ tab, on, onShow, onClose, title, icon: Icon }: TabFaceProps) {
   // The middle button's press scrolls nothing; its click closes the tab, as a browser's does.
   const onMouseDown = (event: MouseEvent) => {
     if (event.button === 1) event.preventDefault();
