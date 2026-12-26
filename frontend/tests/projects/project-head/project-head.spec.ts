@@ -16,36 +16,6 @@ import { makeUnique, waitTestEvent } from '../../support/helpers';
 import { projectAddress } from '../../support/projects';
 import { note, step } from './support';
 
-test.describe('The head', () => {
-  test('reads the record again when the window comes back into focus', async ({
-    page,
-    backendUrl,
-    people,
-    projects,
-    projectHead,
-    links,
-  }) => {
-    await links.set({ ticket_url_template: `${backendUrl}/tickets/{id}` });
-    const me = await people.signIn();
-    const id = await projects.make({ name: makeUnique('Focus'), ticket: 'PL-7', repo: 'pvginkel/Example', members: [me.handle!] });
-    await projectHead.open(id);
-    // The record as first read: its ticket, linked by the deployment's settings, and its repo.
-    await expect(projectHead.ticket.getByRole('link', { name: 'PL-7' })).toHaveAttribute('href', `${backendUrl}/tickets/PL-7`);
-    await expect(projectHead.repo).toHaveText('pvginkel/Example');
-    await expect(projectHead.autopilot).toHaveAttribute('aria-checked', 'false');
-
-    await projects.transition(id, 'autopilot_on');
-    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
-    await expect(projectHead.autopilot).toHaveAttribute('aria-checked', 'true');
-
-    // Archived, its switch is not to be flipped.
-    await projects.transition(id, 'archived');
-    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
-    await expect(projectHead.archived).toBeVisible();
-    await expect(projectHead.autopilot).toBeDisabled();
-  });
-});
-
 /** The switch's flip answered, by the server's yes or its refusal: each in turn, as they come. */
 const flipAnswered = (page: Page) =>
   waitTestEvent<FormTestEvent>(page, 'form', (event) => event.formId === 'project.autopilot' && event.phase !== 'submit');
@@ -66,6 +36,41 @@ async function behind(page: Page, backendUrl: string, id: string, kind: string, 
   const response = await page.request.post(`${backendUrl}/api/projects/${id}/transitions`, { data: { kind }, headers: { 'X-Sender': sender } });
   expect(response.status(), await response.text()).toBe(201);
 }
+
+test.describe('The head', () => {
+  test('reads the record again when the window comes back into focus', async ({
+    page,
+    backendUrl,
+    people,
+    projects,
+    projectHead,
+    links,
+  }) => {
+    await links.set({ ticket_url_template: `${backendUrl}/tickets/{id}` });
+    const me = await people.signIn();
+    const id = await projects.make({ name: makeUnique('Focus'), ticket: 'PL-7', repo: 'pvginkel/Example', members: [me.handle!] });
+    await projectHead.open(id);
+    // The record as first read: its ticket, linked by the deployment's settings, and its repo.
+    await expect(projectHead.ticket.getByRole('link', { name: 'PL-7' })).toHaveAttribute('href', `${backendUrl}/tickets/PL-7`);
+    await expect(projectHead.repo).toHaveText('pvginkel/Example');
+    await expect(projectHead.autopilot).toHaveAttribute('aria-checked', 'false');
+
+    // Behind the page's back, so that its return to focus alone has it read.
+    const sender = await flipThrough(page, projectHead, id);
+    await expect(projectHead.autopilot).toHaveAttribute('aria-checked', 'true');
+    await behind(page, backendUrl, id, 'autopilot_off', sender);
+    await expect(projectHead.autopilot).toHaveAttribute('aria-checked', 'true');
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
+    await expect(projectHead.autopilot).toHaveAttribute('aria-checked', 'false');
+
+    // Archived, its switch is not to be flipped.
+    await behind(page, backendUrl, id, 'archived', sender);
+    await expect(projectHead.archived).toHaveCount(0);
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
+    await expect(projectHead.archived).toBeVisible();
+    await expect(projectHead.autopilot).toBeDisabled();
+  });
+});
 
 test.describe('Auto pilot', () => {
   test('the switch flips auto pilot on the record, each way', { tag: '@core' }, async ({ people, projects, projectHead }) => {
