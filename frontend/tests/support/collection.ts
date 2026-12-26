@@ -12,6 +12,11 @@
  * Calls with their texts, for a measure, and no spec of the suite's loads it. The Turns by a person are
  * Ada's and Ben's, whom the seed holds.
  *
+ * The kinds of work a load declares stay in the worker's record. `supper` alone declares a second, the leg
+ * inside the errand, and an errand opens its legs from then on, where the dashboard's specs have it open its
+ * conversations (`scope.spec.ts`, `focus.spec.ts`). A run takes the files in their order, so a spec that
+ * loads `supper` stands after `tests/dashboard/`, and none of those there loads it.
+ *
  * The collector that serves a conversation's reading is the worker backend's own fake, under
  * /api/testing/collector (`backend-env-extensions.ts`), driven by its verbs: a transcript gone from its
  * home, one that goes on with a long line, past what comes in one answer as well (F154.7), and every read
