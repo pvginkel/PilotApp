@@ -2,46 +2,26 @@
  * What stands under a call in the reader (F165.4): what came in since the call before, its tools' results on
  * the call they came in with, in time order, the images with what they stood in, an interruption by itself
  * and the harness's lines together, last; who sent a message; what the call put out; a terminal's codes and
- * Claude Code's wrappers left out of a text, and a cut one's end; and what a call did and which of its tools
- * failed, for the rail and the bar. A tool call in words is tool-words.test.ts's.
+ * Claude Code's wrappers left out of a text, how long a result is said to be, and a cut one's end, with
+ * where the rest of it is had (F154.7); and what a call did and which of its tools failed, for the rail and
+ * the bar. A tool call in words is tool-words.test.ts's.
  */
 
 import { describe, expect, test } from 'vitest';
-import { signsOf, wrongsOf, type Call, type CallColumns } from '@/lib/dashboard/reader';
+import { signsOf, wrongsOf, type CallColumns } from '@/lib/dashboard/reader';
 import { cleaned, didWords, failedTools, followed, putOut, received, senderWords, unwrapped, type CallTexts } from '@/lib/dashboard/reader-texts';
+import { callOf, FIRST, lines, readBlock, shown, texts } from '@/testing/reader';
 
 type Shown = CallTexts['sent'][number];
 type Block = Shown['block'];
 type Person = Extract<Block, { kind: 'user' }>['person'];
 
 const at = (second: number) => `2026-11-12T08:31:${String(second).padStart(2, '0')}Z`;
-const shown = (block: Block, length: number | null = null): Shown => ({ block, length });
-const texts = (more: Partial<CallTexts>): CallTexts => ({ call: 1, held: true, received: [], sent: [], after: [], ...more });
 
 const user = (second: number, writer: 'person' | 'brief' | 'parent' | 'notice' | 'unknown', text: string, person: Person = null): Shown => shown({ kind: 'user', at: at(second), writer, person, text });
 const result = (second: number, text: string, more: { error?: boolean; images?: { media_type: string; size: number }[] } = {}) => ({ at: at(second), error: false, images: [], text, ...more });
 const tool = (name: string, input: Record<string, unknown>, held: ReturnType<typeof result> | null = null, conversation: string | null = null): Shown =>
   shown({ kind: 'tool_call', at: at(1), tool: name, tool_use_id: `${name}:1`, input, result: held, started: null, conversation });
-
-/** A call as the calls' answer has it, with what happened in it. */
-const callOf = (events: Call['events']): Call => ({
-  key: 1,
-  call: 1,
-  conversation: 'c1',
-  session: null,
-  turn_seq: null,
-  position: null,
-  in_scope: true,
-  focus: false,
-  label: 'Call 1',
-  first: at(1),
-  last: null,
-  detail: null,
-  values: [],
-  kinds: [],
-  shown: [],
-  events,
-});
 
 describe('What came in with a call', () => {
   test('is its messages and the results of the tools the call before it called, in time order, a result at a message’s own time first, each under what its call was given', () => {
@@ -167,6 +147,32 @@ describe('A text', () => {
   });
 });
 
+test('A result says how long it is where it is more than it shows: its lines, or the characters of one the server cut, where it cut nothing else of the call’s', () => {
+  const sizeOf = (sent: Shown) => received(texts({ sent: [sent] }), texts({}))[0];
+  expect(sizeOf(shown(readBlock({}, `${lines(1_490)}\n`)))).toMatchObject({ size: '1,490 lines', cut: null });
+  expect(sizeOf(shown(readBlock({}, `${lines(6)}\n\n`)))).toMatchObject({ size: null, text: lines(6) });
+  expect(sizeOf(shown(readBlock({ file_path: 'notes.md' }, FIRST), 48_008))).toMatchObject({ size: '48,000 characters', text: `${FIRST} …` });
+  expect(sizeOf(shown(readBlock({ content: FIRST }, FIRST), 48_000))).toMatchObject({ size: null });
+});
+
+describe('A text the server cut', () => {
+  const place = { call: 1, part: 'sent' as const, index: 0 };
+
+  test('says where the rest of it is had, a tool’s input and its result each by itself', () => {
+    const input = texts({ sent: [shown(readBlock({ list: [FIRST.slice(700), { more: FIRST.slice(800) }] }, 'short'), 9_000)] });
+    expect(putOut(input)).toMatchObject([{ kind: 'tool', cut: place }]);
+    expect(received(input, texts({ call: 2 }))).toMatchObject([{ kind: 'result', text: 'short', cut: null }]);
+    const result = texts({ sent: [shown(readBlock({ file_path: 'notes.md' }, FIRST), 9_000)] });
+    expect(putOut(result)).toMatchObject([{ kind: 'tool', whole: 'file_path: notes.md', cut: null }]);
+    expect(received(result, texts({ call: 2 }))).toMatchObject([{ kind: 'result', cut: place }]);
+  });
+
+  test('is cut still where it ended on blank lines, and is a command as it was typed where it was cut in one', () => {
+    expect(putOut(texts({ sent: [shown({ kind: 'text', at: at(1), text: `${'x'.repeat(1_490)}${'\n'.repeat(10)}` }, 9_000)] }))).toMatchObject([{ text: `${'x'.repeat(1_490)} …`, cut: place }]);
+    expect(unwrapped('<command-message>chat</command-message>\n<command-name>/chat</command-name>\n<command-args>\nWhich spi …')).toBe('/chat Which spi …');
+  });
+});
+
 describe('What a call put out', () => {
   const thinking = (text: string) => shown({ kind: 'thinking', at: at(1), text });
 
@@ -201,7 +207,7 @@ describe('What a call did', () => {
   test('has each of its tools that failed, on the call that asked for it, but one whose use an event says was denied', () => {
     const denied = { key: 'denied:1', kind: 'denied', label: 'Tool use denied', is_error: false, at: at(1), detail: { tool: 'Bash', denial: 'rule', qualifier: null, characters: null, command: null, trigger: null, model: null } };
     const gate = { ...denied, key: 'gate_red:1', kind: 'gate_red', label: 'Gate red', is_error: true, detail: { ...denied.detail, tool: null, denial: null } };
-    const one = callOf([denied, gate]);
+    const one = callOf({ events: [denied, gate] });
     const failing = () => result(4, 'no', { error: true });
     const own = texts({ sent: [tool('Bash', { command: 'a' }, failing()), tool('Bash', { command: 'b' }, failing()), tool('mcp__gitblit__read_file', {}, failing()), tool('Read', {}, result(4, 'yes'))] });
     expect(failedTools(own, one)).toEqual(['Bash', 'gitblit · read_file']);

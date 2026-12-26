@@ -2,16 +2,18 @@
  * The reader's rules (F165.2 to F165.4): which state reads a conversation, and the moves that open it at a
  * call; where the days and the long waits stand between the calls; a call's bar, its *Took* and its
  * *Waited* two intervals that never overlap, and what went wrong in it; the conversation's facts, and the
- * words for one the reader stops short in, one that is gone and one refused. Which items a press reads is
- * items.test.ts's, the colour an event is told in events-tone.test.ts's, and the room a row by Call keeps
- * for the transcript's sign rows-transcript.test.ts's.
+ * words for one the reader stops short in, one that is gone, one refused, and one whose texts come as they
+ * open (F154.7). Which items a press reads is items.test.ts's, the colour an event is told in
+ * events-tone.test.ts's, and the room a row by Call keeps for the transcript's sign
+ * rows-transcript.test.ts's.
  */
 
 import { describe, expect, test } from 'vitest';
 import { itemLeft } from '@/lib/dashboard/items';
-import { barOf, factsOf, lengthWords, placed, readIn, reading, readingFrom, signsOf, stopWords, unreadWords, wrongsOf, type Call, type CallColumns, type Calls, type Reading } from '@/lib/dashboard/reader';
+import { barOf, cutWords, factsOf, lengthWords, placed, readIn, reading, readingFrom, signsOf, stopWords, unreadWords, wrongsOf, type Call, type CallColumns, type Calls, type Reading } from '@/lib/dashboard/reader';
 import { drawerNamed } from '@/lib/dashboard/scope';
 import { readState, writeState } from '@/lib/dashboard/state';
+import { callOf } from '@/testing/reader';
 
 const NO_DETAIL = { qualifier: null, tool: null, characters: null, denial: null, command: null, trigger: null, model: null };
 
@@ -46,28 +48,21 @@ interface Said {
 }
 
 /** The call `id` at `first`. */
-const call = (id: number, first: string, { waited = null, took = 12, missCost, missCause, model = 'claude-opus-4-5', effort = 'high', events = [] }: Said = {}): Call => ({
-  key: id,
-  call: id,
-  conversation: 'c1',
-  session: null,
-  turn_seq: null,
-  position: null,
-  in_scope: true,
-  focus: false,
-  label: `Call ${id}`,
-  first,
-  last: null,
-  detail: null,
-  values: [0.5, 22_200, 21_920, waited, took, missCost ?? null],
-  kinds: [null, [1_320, 20_600, 0, 280], null, null, null, null],
-  shown: [
-    { key: model, label: model },
-    { key: effort, label: null },
-    { key: missCause ?? null, label: missCause === undefined ? '(No cause)' : null },
-  ],
-  events,
-});
+const call = (id: number, first: string, { waited = null, took = 12, missCost, missCause, model = 'claude-opus-4-5', effort = 'high', events = [] }: Said = {}): Call =>
+  callOf({
+    key: id,
+    call: id,
+    label: `Call ${id}`,
+    first,
+    values: [0.5, 22_200, 21_920, waited, took, missCost ?? null],
+    kinds: [null, [1_320, 20_600, 0, 280], null, null, null, null],
+    shown: [
+      { key: model, label: model },
+      { key: effort, label: null },
+      { key: missCause ?? null, label: missCause === undefined ? '(No cause)' : null },
+    ],
+    events,
+  });
 
 const conversation = (calls: Call[], total = calls.length): Calls => ({ ...COLUMNS, address: '', look: [], notes: [], conversation: 'c1', window: null, calls, total });
 
@@ -223,4 +218,10 @@ describe('The conversation', () => {
     expect(read('refused', 'the collector answered 500')).toBe('The texts cannot be read: the collector answered 500.');
     expect(read('served')).toBeNull();
   });
+});
+
+test('A conversation of more text than comes at once says so and how much there is; any other says nothing', () => {
+  const reading = (all: boolean | null, characters: number | null) => readingOf({ whole: all, characters });
+  expect(cutWords(reading(false, 2_345_678))).toBe('It holds 2.3 million characters: a long block loads the rest of its text as it opens');
+  expect([cutWords(reading(true, 1_999_999)), cutWords(reading(null, null))]).toEqual([null, null]);
 });
