@@ -52,7 +52,7 @@ test.describe('Off a phone, the session log’s popover', () => {
   // Tall enough that the timeline's last lines stand clear of the popover over it.
   test.use({ viewport: { width: 1280, height: 1200 } });
 
-  test('gives way to a done work item’s debrief at its Debrief, there from its turn’s end, in its place and of its frame, with no entry in the history, its own head carrying no Debrief; the Debrief again closes it, the item’s Open shows the log in its place again, and Esc gives the focus back to the Debrief', async ({
+  test('gives way to a done work item’s debrief at its Debrief, in its place and of its frame, with no entry in the history, its own head carrying no Debrief; the Debrief again closes it, the item’s Open shows the log in its place again, and Esc gives the focus back to the Debrief', async ({
     page,
     people,
     projects,
