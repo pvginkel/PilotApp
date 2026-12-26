@@ -14,7 +14,7 @@ import { Time } from '@/components/shared/time';
 import { UsageAhead } from '@/components/shell/usage-ahead';
 import { useToday } from '@/hooks/use-today';
 import { useUsage, type Usage } from '@/hooks/use-usage';
-import { useUsageAhead } from '@/hooks/use-usage-ahead';
+import { useUsageAhead, type AheadPress } from '@/hooks/use-usage-ahead';
 import { cn } from '@/lib/utils';
 import { asOf, sharePercent, usageLimitName, usageRingLabel } from '@/lib/utils/status-labels';
 import { resetFormat } from '@/lib/utils/time-format';
@@ -26,10 +26,20 @@ function levelOf(share: number): 'warn' | 'over' | undefined {
 
 export function UsageRing() {
   const usage = useUsage();
-  const share = usage?.share ?? null;
-  const ahead = usage?.ahead ?? null;
   // The ring's, so that a press still shows as waiting in a popover closed and opened meanwhile.
   const aheadPress = useUsageAhead();
+  return <UsageButton usage={usage} {...aheadPress} />;
+}
+
+interface UsageButtonProps extends AheadPress {
+  /** The week's usage; undefined until it is read. */
+  usage: Usage | undefined;
+}
+
+/** The ring and the popover it opens, its presses those on what may be pre-approved. */
+export function UsageButton({ usage, onPress, held }: UsageButtonProps) {
+  const share = usage?.share ?? null;
+  const ahead = usage?.ahead ?? null;
   return (
     <Popover
       label="The week’s usage"
@@ -52,7 +62,7 @@ export function UsageRing() {
       )}
     >
       <Figures limits={usage?.limits ?? []} products={usage?.products ?? []} takenAt={usage?.as_of ?? null} />
-      {ahead !== null && <UsageAhead ahead={ahead} {...aheadPress} />}
+      {ahead !== null && <UsageAhead ahead={ahead} onPress={onPress} held={held} />}
     </Popover>
   );
 }
@@ -78,7 +88,7 @@ function outline(share: number): string {
   return `M${at(OUTER, 0)} A${OUTER} ${OUTER} 0 ${large} 1 ${at(OUTER, end)} L${at(INNER, end)} A${INNER} ${INNER} 0 ${large} 0 ${at(INNER, 0)} Z`;
 }
 
-function Ring({ share, stopsAt }: { share: number | null; stopsAt: number | null }) {
+export function Ring({ share, stopsAt }: { share: number | null; stopsAt: number | null }) {
   return (
     <svg className={cn('usage', share !== null && levelOf(share))} viewBox="0 0 36 36" aria-hidden="true">
       <g transform="rotate(-90 18 18)">
@@ -102,7 +112,7 @@ interface FiguresProps {
   takenAt: string | null;
 }
 
-function Figures({ limits, products, takenAt }: FiguresProps) {
+export function Figures({ limits, products, takenAt }: FiguresProps) {
   const today = useToday();
   return (
     <>
