@@ -266,68 +266,104 @@ interface PanelRoom {
   step: number;
 }
 
+/** A panel's scale in its room. */
+interface PanelScale {
+  /** The largest figure it holds. */
+  most: number;
+  /** How tall a figure stands on it, and where. */
+  high: (value: number) => number;
+  y: (value: number) => number;
+}
+
+/** The scale of a panel that draws `marks`: it holds all the panel can draw, so that a part turned on or off leaves the rest in place. Nothing above zero: a scale of one unit. */
+function panelScale({ median, band }: Panel, marks: readonly Mark[], { top, height }: PanelRoom): PanelScale {
+  const most = Math.max(0, median ?? 0, ...marks.map(({ value }) => value ?? 0), ...(band ?? []).map((quartiles) => quartiles?.third ?? 0)) || 1;
+  const high = (value: number) => (value / (most * HEADROOM)) * height;
+  return { most, high, y: (value) => top + height - high(value) };
+}
+
+/** The columns of the answer's measure `j` at `marks`, a point's stacked by the color from the panel's foot up. */
+function columnsOf({ points }: Series, j: number, marks: readonly Mark[], { top, height, step }: PanelRoom, { high }: PanelScale, hues: readonly string[]): Fill[] {
+  const columns = new Fills(hues);
+  const width = px(Math.max(1, Math.min(step * COLUMN, WIDEST)));
+  marks.forEach(({ x: middle, value }, index) => {
+    if (value === null || value <= 0) return;
+    const split = (points[index].split?.[j] ?? []).flatMap((amount, at): [number | null, number][] => (amount > 0 ? [[at, amount]] : []));
+    const x = px(middle - width / 2);
+    let foot = top + height;
+    for (const [at, amount] of split.length > 0 ? split : [[null, value] as const]) {
+      const tall = Math.max(high(amount), 0.5);
+      foot -= tall;
+      columns.add(at, `M${x},${px(foot)}h${width}v${px(tall)}h-${width}z`);
+    }
+  });
+  return columns.drawn();
+}
+
+/** The dots of `marks`, each `radius` in size and in its hue: every one, the outliers' or none, as `which` says, and the focus's whichever are. */
+function dotsOf(marks: readonly Mark[], which: Draws['dots'], outliers: ReadonlySet<number>, { y }: PanelScale, radius: number, hues: readonly string[]): Pick<PanelMarks, 'dots' | 'places'> {
+  const dots = new Fills(hues);
+  const places: Dot[] = [];
+  marks.forEach(({ x, value, color, focus }, at) => {
+    if (value === null || !(which === 'all' || (which === 'out' && outliers.has(at)) || focus)) return;
+    dots.add(color, circle(x, y(value), radius));
+    places.push({ at, x, y: y(value), fill: dots.of(color) });
+  });
+  return { dots: dots.drawn(), places };
+}
+
+/** The line that joins `marks`; none through fewer than two. */
+function lineOf(marks: readonly Mark[], { y }: PanelScale): string | null {
+  const valued = marks.flatMap(({ x, value }) => (value === null ? [] : [[x, y(value)] as const]));
+  return valued.length > 1 ? `M${joined(valued)}` : null;
+}
+
+/** The rings of the outliers among `marks`; none where there is none. */
+function ringsOf(marks: readonly Mark[], outliers: ReadonlySet<number>, { y }: PanelScale): string | null {
+  const rings = marks.map(({ x, value }, at) => (value !== null && outliers.has(at) ? circle(x, y(value), RING_RADIUS) : '')).join('');
+  return rings === '' ? null : rings;
+}
+
+/** The rings of what holds the focus among `marks`, and its labels where it is named. */
+function focusOf(marks: readonly Mark[], median: number | null, { top, right }: PanelRoom, { y }: PanelScale, { focus: name, measure }: Options): Pick<PanelMarks, 'focusRings' | 'focusLabels'> {
+  const held = marks.flatMap(({ x, value, focus }) => (focus && value !== null ? [{ x, y: y(value), value }] : []));
+  return {
+    focusRings: held.length === 0 ? null : held.map(({ x, y: at }) => circle(x, at, FOCUS_RADIUS)).join(''),
+    focusLabels: name === null ? [] : focusLabels(held, { name, median }, { left: LEFT, right, top }, measure),
+  };
+}
+
 /** The panel of the answer's measure `j` in its room. */
-function panelOf(series: Series, j: number, { top, height, right, step }: PanelRoom, { draws, relative, focus: focused, measure }: Options, hues: readonly string[]): PanelMarks {
+function panelOf(series: Series, j: number, room: PanelRoom, options: Options, hues: readonly string[]): PanelMarks {
+  const { top, height, step } = room;
+  const { draws, relative } = options;
   const panel = series.measures[j];
+  const { median } = panel;
   const kind = kindOf(panel, draws);
   const marks = marksOf(series, j, kind, step);
-  const { median } = panel;
-  // The scale holds all a panel can draw, so that a part turned on or off leaves the rest in place. Nothing above zero: a scale of one unit.
-  const most = Math.max(0, median ?? 0, ...marks.map(({ value }) => value ?? 0), ...(panel.band ?? []).map((quartiles) => quartiles?.third ?? 0)) || 1;
-  const high = (value: number) => (value / (most * HEADROOM)) * height;
-  const y = (value: number) => top + height - high(value);
+  const scale = panelScale(panel, marks, room);
+  const { y } = scale;
   const by = relative && median !== null && median !== 0 ? median : null;
-
-  const columns = new Fills(hues);
-  const dots = new Fills(hues);
+  const words = (value: number) => (by === null ? figure(panel.format, value) : multiple(value / by));
   const radius = kind === 'items' ? ITEM_RADIUS : px(Math.max(2.2, Math.min(4, step / 3)));
-  const places: Dot[] = [];
   const outliers = new Set(panel.outliers);
-  let line: string | null = null;
-  if (kind === 'column') {
-    const width = px(Math.max(1, Math.min(step * COLUMN, WIDEST)));
-    marks.forEach(({ x: middle, value }, index) => {
-      if (value === null || value <= 0) return;
-      const split = (series.points[index].split?.[j] ?? []).flatMap((amount, at): [number | null, number][] => (amount > 0 ? [[at, amount]] : []));
-      const x = px(middle - width / 2);
-      let foot = top + height;
-      for (const [at, amount] of split.length > 0 ? split : [[null, value] as const]) {
-        const tall = Math.max(high(amount), 0.5);
-        foot -= tall;
-        columns.add(at, `M${x},${px(foot)}h${width}v${px(tall)}h-${width}z`);
-      }
-    });
-  } else {
-    const valued = marks.flatMap(({ x, value }) => (value === null ? [] : [[x, y(value)] as const]));
-    if (kind === 'point' && series.presentation === 'time' && valued.length > 1) line = `M${joined(valued)}`;
-    marks.forEach(({ x, value, color, focus }, at) => {
-      // The focus's dot is drawn whichever are.
-      if (value === null || !(draws.dots === 'all' || (draws.dots === 'out' && outliers.has(at)) || focus)) return;
-      dots.add(color, circle(x, y(value), radius));
-      places.push({ at, x, y: y(value), fill: dots.of(color) });
-    });
-  }
-  const rings = draws.dots === 'none' ? '' : marks.map(({ x, value }, at) => (value !== null && outliers.has(at) ? circle(x, y(value), RING_RADIUS) : '')).join('');
   const band = panel.band === null ? null : bandOf(marks, panel.band, y);
-  const held = marks.flatMap(({ x, value, focus }) => (focus && value !== null ? [{ x, y: y(value), value }] : []));
   return {
     kind,
     top,
     height,
     headTop: top - HEAD_OVER,
     slot: { top: top - SLOT_OVER, height: height + SLOT_OVER },
-    scale: scaleOf(panel, most, by !== null).map((value) => ({ y: px(y(value)), words: value === 0 ? '0' : by === null ? figure(panel.format, value) : multiple(value / by) })),
+    scale: scaleOf(panel, scale.most, by !== null).map((value) => ({ y: px(y(value)), words: value === 0 ? '0' : words(value) })),
     band: draws.band && band !== null ? band.area : null,
     rolling: draws.med && band !== null ? band.median : null,
-    columns: columns.drawn(),
-    line,
-    dots: dots.drawn(),
-    places,
+    columns: kind === 'column' ? columnsOf(series, j, marks, room, scale, hues) : [],
+    line: kind === 'point' && series.presentation === 'time' ? lineOf(marks, scale) : null,
+    ...(kind === 'column' ? { dots: [], places: [] } : dotsOf(marks, draws.dots, outliers, scale, radius, hues)),
     radius,
     median: draws.med && median !== null ? { y: px(y(median)), words: by === null ? 'median' : '1×' } : null,
-    rings: rings === '' ? null : rings,
-    focusRings: held.length === 0 ? null : held.map(({ x, y: at }) => circle(x, at, FOCUS_RADIUS)).join(''),
-    focusLabels: focused === null ? [] : focusLabels(held, { name: focused, median }, { left: LEFT, right, top }, measure),
+    rings: draws.dots === 'none' ? null : ringsOf(marks, outliers, scale),
+    ...focusOf(marks, median, room, scale, options),
   };
 }
 
