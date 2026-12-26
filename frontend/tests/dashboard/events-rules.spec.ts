@@ -15,7 +15,7 @@ import { eventLines, eventsOf } from '@/lib/dashboard/series-events';
 import { seriesCross, seriesTip } from '@/lib/dashboard/series-pointer';
 import { inWindow } from '@/lib/dashboard/series-window';
 import { eventsKey, readState } from '@/lib/dashboard/state';
-import { day, item, layOut, ordered, panel, series, strip, WORDS } from '../support/dashboard-series';
+import { day, item, layOut, ordered, panel, series, strip, WORDS } from '@/testing/dashboard-series';
 
 const COST = [panel('cost.sum')];
 

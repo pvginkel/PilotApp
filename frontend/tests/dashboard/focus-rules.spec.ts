@@ -17,7 +17,7 @@ import { focusNamed } from '@/lib/dashboard/scope';
 import { focusLabels, type FocusMark } from '@/lib/dashboard/series-focus';
 import { seriesTip, seriesUnder } from '@/lib/dashboard/series-pointer';
 import { entryOn, readState, writeState } from '@/lib/dashboard/state';
-import { item, layOut, ordered, panel, point, ratio, series, WORDS } from '../support/dashboard-series';
+import { item, layOut, ordered, panel, point, ratio, series, WORDS } from '@/testing/dashboard-series';
 
 type Dimension = NonNullable<Catalogue['dimensions']>[number];
 

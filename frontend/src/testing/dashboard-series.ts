@@ -1,7 +1,7 @@
 /**
- * An invented series for the specs that hold its rules with no page: a panel, a point over time or in
- * order, an item's dot, a band, a color, a marker, the answer of them and that of its events; and that
- * answer laid out, on a text measured at 5 px a letter.
+ * An invented series as the API answers one: a panel, a point over time or in order, an item's dot, a
+ * band, a color, a marker, the answer of them and that of its events; and that answer laid out, on a
+ * text measured at 5 px a letter.
  */
 
 import type { Words } from '@/lib/dashboard/describe';

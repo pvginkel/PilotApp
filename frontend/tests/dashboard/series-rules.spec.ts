@@ -18,7 +18,7 @@ import type { Words } from '@/lib/dashboard/describe';
 import { legendOf } from '@/lib/dashboard/legend';
 import { layOutSeries, type Fill, type Series } from '@/lib/dashboard/series-layout';
 import { dotsCut, panelWords } from '@/lib/dashboard/series-words';
-import { colored, day, drawing, item, layOut, ordered, panel, point, quartiles, ratio, series, week, type Panel, type Draw } from '../support/dashboard-series';
+import { colored, day, drawing, item, layOut, ordered, panel, point, quartiles, ratio, series, week, type Panel, type Draw } from '@/testing/dashboard-series';
 
 /** The boxes of a path of columns, each as its left, its top, its width and its height. */
 const boxes = ({ d }: Fill) =>

@@ -14,7 +14,7 @@ import { inWindow, seriesLine } from '@/lib/dashboard/series-window';
 import { readState, writeState } from '@/lib/dashboard/state';
 import { onLine, panned, scaled, stepped, stepsAt, undone, wheelScale, windowed, type Span } from '@/lib/dashboard/window';
 import type { Words } from '@/lib/dashboard/describe';
-import { day, drawing, item, layOut, ordered, panel, point, quartiles, series, week, WORDS } from '../support/dashboard-series';
+import { day, drawing, item, layOut, ordered, panel, point, quartiles, series, week, WORDS } from '@/testing/dashboard-series';
 
 const COST = [panel('cost.sum')];
 

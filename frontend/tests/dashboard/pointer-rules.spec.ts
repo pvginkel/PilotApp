@@ -15,7 +15,7 @@ import { layOut as layOutRows, type Rows } from '@/lib/dashboard/rows-layout';
 import { rowsCross, rowsTip, rowsUnder } from '@/lib/dashboard/rows-pointer';
 import type { Series } from '@/lib/dashboard/series-layout';
 import { itemUnder, seriesCross, seriesTip, seriesUnder } from '@/lib/dashboard/series-pointer';
-import { colored, day, item, layOut, ordered, panel, point, quartiles, ratio, series, week, WORDS, type Panel } from '../support/dashboard-series';
+import { colored, day, item, layOut, ordered, panel, point, quartiles, ratio, series, week, WORDS, type Panel } from '@/testing/dashboard-series';
 
 const measure = (text: string) => text.length * 5;
 

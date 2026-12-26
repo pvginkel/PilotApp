@@ -13,7 +13,7 @@ import { litDoes, litOf, pressed, shownOver, type Lit } from '@/lib/dashboard/li
 import { legendOf } from '@/lib/dashboard/legend';
 import { layOut as layOutRows, type Rows } from '@/lib/dashboard/rows-layout';
 import { readState, writeState } from '@/lib/dashboard/state';
-import { colored, item, layOut, panel, point, ratio, series, week } from '../support/dashboard-series';
+import { colored, item, layOut, panel, point, ratio, series, week } from '@/testing/dashboard-series';
 
 const VALUES = ['chat', 'work', null, '…'];
 

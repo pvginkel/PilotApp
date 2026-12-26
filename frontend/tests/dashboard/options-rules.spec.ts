@@ -16,7 +16,7 @@ import type { MarkerMark } from '@/lib/dashboard/series-markers';
 import { dotsChosen, markersOf, turnedOver, undrawable } from '@/lib/dashboard/series-options';
 import { markerLines } from '@/lib/dashboard/series-pointer';
 import { inWindow } from '@/lib/dashboard/series-window';
-import { day, item, layOut, ordered, panel, point, quartiles, ratio, series, shift, version, week, WORDS, type Draw } from '../support/dashboard-series';
+import { day, item, layOut, ordered, panel, point, quartiles, ratio, series, shift, version, week, WORDS, type Draw } from '@/testing/dashboard-series';
 
 const COST = [panel('cost.sum')];
 
