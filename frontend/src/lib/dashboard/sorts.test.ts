@@ -6,6 +6,7 @@
  */
 
 import { describe, expect, test } from 'vitest';
+import { byPicked } from '@/lib/dashboard/head';
 import { added, changed, removed } from '@/lib/dashboard/measures';
 import { drilled, upTo } from '@/lib/dashboard/scope';
 import { settle, sortedBy, type Sorts } from '@/lib/dashboard/sorts';
@@ -33,6 +34,18 @@ describe('A By’s sort within a tab', () => {
 
     const again = settle(memory(back.sorts), back.state, drilled(back.state, 'p1', 'psession', DIMENSIONS)!, DIMENSIONS);
     expect(again.state.sort).toEqual({ direction: 'asc', column: 'cost.sum' });
+  });
+
+  test('is put back where its By is picked again, a By picked with none remembered having none', () => {
+    const kept: Sorts = { psession: { direction: 'asc', column: 'cost.sum' } };
+    const turns = settle(memory(kept), link, byPicked(link, 'pturn', DIMENSIONS), DIMENSIONS);
+    expect(turns.state.by).toBe('pturn');
+    expect(turns.state.sort).toBeNull();
+
+    const back = settle(memory(turns.sorts), turns.state, byPicked(turns.state, 'project', DIMENSIONS), DIMENSIONS);
+    expect(back.state.by).toBe('project');
+    expect(back.state.sort).toEqual({ direction: 'asc', column: 'calls.count' });
+    expect(back.sorts).toEqual(kept);
   });
 
   test('keeps the time and the chips’ moves to themselves: the sort stands as the state has it', () => {

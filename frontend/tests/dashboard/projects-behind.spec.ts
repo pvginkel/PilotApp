@@ -1,9 +1,10 @@
 /**
  * The Projects screen behind the dashboard (F160.5): it shows nothing to what reads "this page
  * shows", so Esc closes nothing open in it but a dialog, which stands over the page whichever
- * screen shows (src/components/shared/dialog.browser.test.tsx), the shell's own keys acting on the dashboard still, and its project's chat, at its
- * end behind, marks no reply seen and moves at no key; and it still hears its events and stays
- * current, so that Projects shows what came meanwhile with nothing read again. Its beat and its
+ * screen shows (src/components/shared/dialog.browser.test.tsx), the shell's own keys acting on the
+ * dashboard still, and its project's chat, at its end behind, marks no reply seen; that it moves at
+ * no key there is src/hooks/use-sticky-bottom.browser.test.tsx's. And it still hears its events and
+ * stays current, so that Projects shows what came meanwhile with nothing read again. Its beat and its
  * closing of notifications are the beat's and the device's specs'.
  */
 
@@ -22,7 +23,7 @@ const text = (id: string, words: string) =>
     session_id: CONVERSATION,
   });
 
-/** A reply longer than the chat's view, so that a key moving up scrolls it. */
+/** A reply longer than the chat's view, so that the chat has an end to stand at. */
 const ROUTE = Array.from({ length: 40 }, (_, index) => `Stage ${index + 1}, by the lake.`).join('\n\n');
 
 const WORDS = Array.from({ length: 160 }, (_, index) => `word${index}`).join(' ');
@@ -36,9 +37,6 @@ function projectReads(page: Page, project: string): () => string[] {
   });
   return () => reads;
 }
-
-/** Nothing focused, so that a key goes to the page's body. */
-const unfocus = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 
 test.describe('The Projects screen behind the dashboard', () => {
   test('has nothing Esc closes while the dashboard shows, where the shell’s own keys still act; Esc closes it again once Projects shows', { tag: '@core' }, async ({
@@ -78,8 +76,7 @@ test.describe('The Projects screen behind the dashboard', () => {
     await expect(projectHead.menu).toHaveCount(0);
   });
 
-  test('marks no reply seen at its chat’s end, and a key moves the chat nowhere; Projects shows the chat at its end, the reply marked seen there', async ({
-    page,
+  test('marks no reply seen at its chat’s end; Projects shows the chat at its end, the reply marked seen there', async ({
     people,
     projects,
     controller,
@@ -103,8 +100,6 @@ test.describe('The Projects screen behind the dashboard', () => {
 
     await shell.dashboardTab.click();
     await expect(dashboard.screen).toBeVisible();
-    await unfocus(page);
-    for (const key of ['ArrowUp', 'PageUp', 'Home']) await page.keyboard.press(key);
     await chats.send(project, 'And the tent?');
     await chats.working(session);
     await controller.play(chats.store, session, [text('tent', 'The dome.')]);
@@ -119,12 +114,6 @@ test.describe('The Projects screen behind the dashboard', () => {
     await marked;
     await expect(chat.tabDot).toHaveCount(0);
     expect((await chats.list(project)).unread).toBe(false);
-
-    // In view, the same key moves it up.
-    await unfocus(page);
-    const up = chat.sticky(false);
-    await page.keyboard.press('PageUp');
-    await up;
   });
 
   test('hears its events and stays current: what came while the dashboard showed is there as Projects shows, nothing read again', async ({

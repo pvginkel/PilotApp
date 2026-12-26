@@ -2,7 +2,8 @@
  * A transcript kept at its end (use-sticky-bottom.ts), the same for each that scrolls so, a chat's,
  * a conversation's and a work item's session log: it follows what arrives, a reply longer than its
  * view too, until the reader scrolls up, by the wheel, by a drag of its drawn bar or by the wheel
- * over the bar, and again once they scroll back down; a list of steps opened at its end grows
+ * over the bar, and again once they scroll back down; a key moving up lets go of it too, while its
+ * screen is in view alone (F160.5); a list of steps opened at its end grows
  * downward, the view standing where it stood and the end let go, and closed again it gives the end
  * back; a view that gets shorter stays at its end, and one scrolled away keeps its place.
  */
@@ -12,6 +13,7 @@ import { page, userEvent } from 'vitest/browser';
 import { PersonMessage } from '@/components/chat/person-message';
 import { chatPeople } from '@/components/chat/people';
 import { ReplyBody } from '@/components/chat/reply';
+import { ScreenInView } from '@/hooks/use-screens';
 import type { ClaudeLine } from '@/lib/chat/claude-lines';
 import { boxOf } from '@/testing/boxes';
 import { answered, called, said, STARTED, Transcript, turnOf } from '@/testing/chat';
@@ -101,6 +103,22 @@ describe('A transcript', () => {
     await stuck(screen, false);
     await screen.rerender(reply([long('Tent'), long('Stove'), long('Boat')]));
     await expect.poll(fromBottom(screen)).toBeGreaterThan(1_000);
+  });
+
+  test('keeps its end at a key moving up while its screen is out of view, and lets go of it once that is in view', async () => {
+    const inView = (shown: boolean, ...names: string[]) => <ScreenInView value={shown}>{reply(names.map(long))}</ScreenInView>;
+    const screen = await mount(inView(false, 'Tent'));
+    await atEnd(screen);
+
+    await userEvent.keyboard('{ArrowUp}{PageUp}{Home}');
+    expect(screen.getByTestId('transcript').element().getAttribute('data-stuck')).toBe('true');
+    await screen.rerender(inView(false, 'Tent', 'Stove'));
+    await expect.element(screen.getByText('Stove 60.')).toBeVisible();
+    await atEnd(screen);
+
+    await screen.rerender(inView(true, 'Tent', 'Stove'));
+    await userEvent.keyboard('{PageUp}');
+    await stuck(screen, false);
   });
 
   test('at its end, opens a run of calls downward: the run’s line and the view stay where they stood, the end is let go, and what arrives after grows under the view', async () => {

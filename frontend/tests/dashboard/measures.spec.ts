@@ -8,16 +8,18 @@
  * drawn by hand as each move is handled (F164.1); + Measure leads the head's right group, the
  * catalogue's measures in their groups; where the By refuses a measure the card says which. A sort
  * and a change of the measures replace the entry (F160.4). Within a tab a By's sort is kept through
- * a drill down and up and a By picked, the link's the first it remembers, one on a measure hidden
- * forgotten, a sort following its column through a change of aggregate or grain; the tab keeps them
- * in the browser (F161.1). The figures are the tally's (`TALLY`), on two projects of the spec's own.
+ * a drill down and up, the link's the first it remembers, one on a measure hidden forgotten, a sort
+ * following its column through a change of aggregate or grain; the tab keeps them in the browser
+ * (F161.1), and Reset forgets them; the rest of what a tab remembers is
+ * src/lib/dashboard/sorts.test.ts's. The figures are the tally's (`TALLY`), on two projects of the
+ * spec's own.
  */
 
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { TALLY, type Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
-import { dashboardAddress, type DashboardPage } from '../support/page-objects/dashboard-page';
+import { dashboardAddress } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import { projectAddress, type Projects } from '../support/projects';
 
@@ -48,13 +50,6 @@ async function tally(people: People, projects: Projects, collection: Collection)
 }
 
 const historyLength = (page: Page) => page.evaluate(() => history.length);
-
-/**
- * By's list once every entry it draws has its count: until then an entry of one value or none moves
- * behind "n hidden" as its count arrives, and the entries under it move up.
- */
-const counted = (dashboard: DashboardPage, page: Page) =>
-  expect(dashboard.listGroups('by').getByTestId('dashboard.by.entry').filter({ hasNot: page.getByTestId('dashboard.by.entry.count') })).toHaveCount(0);
 
 /** The state the address names, its tab's id read off. */
 const stateOf = (page: Page) => decodeURIComponent(new URL(page.url()).hash.replace(/^#dash\/[^/=]+\//, ''));
@@ -106,6 +101,15 @@ test.describe('A measure’s heading', () => {
     await expect(dashboard.measure('Calls').arrow).toHaveText('▲');
     expect(stateOf(page)).toContain('o=asc,calls.count');
     expect(await historyLength(page)).toBe(entries);
+
+    // Its × hides it, its sort forgotten, and + Measure shows it again.
+    await dashboard.measure('Calls').head.hover();
+    await dashboard.measure('Calls').remove.click();
+    await expect(dashboard.measureHeadings).toHaveText(['Cost', 'Cost per conversation (median)']);
+    await dashboard.addMeasure.click();
+    await dashboard.addMeasureEntry('Calls').click();
+    await expect(dashboard.measureHeadings).toHaveText(['Cost', 'Cost per conversation (median)', 'Calls']);
+    expect(stateOf(page)).not.toContain('o=');
   });
 
   test('’s panel holds the aggregate and the grain, stays open over a change, the sort following its column, and closes by Esc', async ({
@@ -360,7 +364,7 @@ test.describe('A By that refuses a measure', () => {
 });
 
 test.describe('A By’s sort within a tab', () => {
-  test('is kept through a drill down and up and a By picked, the link’s the first it remembers, in the browser too; Reset forgets the others', async ({
+  test('is kept through a drill down and up, the link’s the first it remembers, in the browser too; Reset forgets the others', async ({
     page,
     people,
     projects,
@@ -384,17 +388,6 @@ test.describe('A By’s sort within a tab', () => {
     await expect(dashboard.labels.first()).toHaveText(/^Bikes/);
     expect(stateOf(page)).toContain('by=project&');
     expect(stateOf(page)).toContain('o=asc,calls.count');
-
-    await dashboard.by.click();
-    await counted(dashboard, page);
-    await dashboard.entry('by', 'Pilot turn').pick.click();
-    await expect(dashboard.byWords).toHaveText('Pilot turn');
-    expect(stateOf(page)).not.toContain('o=');
-    await dashboard.by.click();
-    await counted(dashboard, page);
-    await dashboard.entry('by', 'Project').pick.click();
-    await expect(dashboard.byWords).toHaveText('Project');
-    expect(stateOf(page)).toContain('o=asc,calls.count');
     expect(await dashboard.keptSorts()).toEqual({ errand: { direction: 'asc', column: 'cost.sum' } });
 
     // A new build's reload: the tab's sorts come back from the browser.
@@ -408,27 +401,6 @@ test.describe('A By’s sort within a tab', () => {
     expect(stateOf(page)).toContain('o=asc,calls.count');
     await dashboard.row(recipes).click();
     await expect(dashboard.labels).toHaveText(['Sort the spices', '(No Errand)']);
-    expect(stateOf(page)).not.toContain('o=');
-  });
-
-  test('forgets a sort on a measure hidden, the link’s among them', async ({ page, people, projects, collection, shell, dashboard }) => {
-    const { recipeBox, recipes, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&m=calls.count&${chip}&col=none&o=asc,calls.count`)}`);
-    await expect(dashboard.labels.first()).toHaveText(/^Bikes/);
-
-    await dashboard.row(recipes).click();
-    await expect(dashboard.labels).toHaveText(['Sort the spices', '(No Errand)']);
-    await dashboard.measure('Calls').head.hover();
-    await dashboard.measure('Calls').remove.click();
-    await expect(dashboard.measureHeadings).toHaveText(['Cost']);
-    await dashboard.addMeasure.click();
-    await dashboard.addMeasureEntry('Calls').click();
-    await expect(dashboard.measureHeadings).toHaveText(['Cost', 'Calls']);
-
-    await dashboard.pathSegments.first().click();
-
-    await expect(dashboard.labels.first()).toHaveText(/^Bikes/);
-    expect(stateOf(page)).toContain('by=project&');
     expect(stateOf(page)).not.toContain('o=');
   });
 });
