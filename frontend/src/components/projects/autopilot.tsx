@@ -5,6 +5,7 @@
  * stand (F2.8).
  */
 
+import type { ReactNode } from 'react';
 import { TriangleAlert } from 'lucide-react';
 import { AutopilotDialog } from '@/components/projects/autopilot-dialog';
 import { AutopilotIcon } from '@/components/shared/autopilot-icon';
@@ -18,9 +19,22 @@ import { useGetProjectsTimelineByProjectId } from '@/lib/api/generated/hooks';
 
 const HANDS_OVER = 'Auto pilot hands the project to Pilot; it still asks on the held column';
 
-/** The head's switch, its triangle after it, and the dialog it asks in. */
+/** The head's switch, its flips written and its triangle's items read here. */
 export function Autopilot({ project }: { project: Project }) {
   const flip = useAutopilotFlip(project);
+  return <AutopilotSwitch flip={flip} archived={project.archived} warning={<BriefedOtherwise project={project} />} />;
+}
+
+interface AutopilotSwitchProps {
+  flip: AutopilotFlip;
+  /** The project is archived: the switch is not to be flipped. */
+  archived: boolean;
+  /** The warning triangle. */
+  warning: ReactNode;
+}
+
+/** The switch itself, its triangle after it, and the dialog it asks in. */
+export function AutopilotSwitch({ flip, archived, warning }: AutopilotSwitchProps) {
   return (
     <>
       <button
@@ -29,7 +43,7 @@ export function Autopilot({ project }: { project: Project }) {
         role="switch"
         aria-checked={flip.on}
         aria-disabled={flip.pending || undefined}
-        disabled={project.archived}
+        disabled={archived}
         title={HANDS_OVER}
         onClick={flip.toggle}
         data-testid="project.autopilot"
@@ -39,7 +53,7 @@ export function Autopilot({ project }: { project: Project }) {
         </span>
         Auto pilot
       </button>
-      <BriefedOtherwise project={project} />
+      {warning}
       {flip.question && <AutopilotDialog question={flip.question} />}
     </>
   );

@@ -5,11 +5,13 @@
  * open asks first, in a dialog whose answer turns it on (F4.2, `autopilot-dialog.tsx`). A refused
  * flip reads the project's head again, and where the project already stands as the flip asked, as
  * after a flip from a page left stale, the flip is answered as done and nothing is toasted; any
- * other refusal is the flip's error, which the query client's handler toasts.
+ * other refusal is the flip's error, which the query client's handler toasts. The press and its
+ * question (`useFlipPress`) take the write as a call of their own.
  */
 
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { told } from '@/hooks/use-item-writes';
 import { usePress } from '@/hooks/use-press';
 import type { ProjectHead } from '@/hooks/use-projects';
 import { toApiError } from '@/lib/api/api-error';
@@ -52,7 +54,16 @@ const standsAsAsked = (head: ProjectHead, { kind, answer_confirmations }: Flip) 
   head.autopilot === (kind === 'autopilot_on') && !(answer_confirmations && head.autopilot_may_take > 0);
 
 export function useAutopilotFlip(project: ProjectHead): AutopilotFlip {
-  const flip = useFlip(project.id);
+  const { mutateAsync } = useFlip(project.id);
+  return useFlipPress(project, (flip) => mutateAsync(flip).finally(told));
+}
+
+/**
+ * The press and what it asks first. `onFlip` writes a flip, and answers once the screens show what
+ * it changed, or is refused, which the query client has toasted by then: until it settles, a second
+ * flip would ask for the same change.
+ */
+export function useFlipPress(project: ProjectHead, onFlip: (flip: Flip) => Promise<void>): AutopilotFlip {
   const press = usePress();
   const [asking, setAsking] = useState(false);
   // The dialog asks only while auto pilot is off on an open, unarchived project: turned on,
@@ -62,7 +73,7 @@ export function useAutopilotFlip(project: ProjectHead): AutopilotFlip {
     press.run(() => {
       const fields = { kind, answer_confirmations: answerConfirmations };
       trackFormSubmit(FORM, fields);
-      return flip.mutateAsync(answerConfirmations ? fields : { kind }).then(
+      return onFlip(answerConfirmations ? fields : { kind }).then(
         () => {
           trackFormSuccess(FORM, fields);
           setAsking(false);
@@ -71,9 +82,9 @@ export function useAutopilotFlip(project: ProjectHead): AutopilotFlip {
       );
     }, String(answerConfirmations));
   };
-  const pending = press.held !== null || flip.isPending;
+  const pending = press.held !== null;
   // Which of the dialog's answers is on its way: Yes, answering the confirmations, or No.
-  const answering = press.held !== null ? press.held === 'true' : flip.isPending ? flip.variables.answer_confirmations === true : null;
+  const answering = press.held === null ? null : press.held === 'true';
   const asksFirst = !pending && !project.autopilot && project.autopilot_may_take > 0;
   const toggle = () => {
     if (pending) return;
