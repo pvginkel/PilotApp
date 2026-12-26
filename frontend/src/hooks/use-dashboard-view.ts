@@ -7,7 +7,7 @@
  * the failure beside it with its Retry.
  */
 
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { addressQuery, answerQuery, stateOf, type Answer, type Shape } from '@/lib/dashboard/queries';
 import { answerKey, isSeries, placeKey, readState, type ViewState } from '@/lib/dashboard/state';
@@ -26,14 +26,38 @@ export function failureOf(query: UseQueryResult<unknown>): Failure | null {
   return query.isError ? { error: query.error, at: query.errorUpdatedAt, retry: () => void query.refetch() } : null;
 }
 
-/** Where the reads of the tab at hand apart from its rows stand: each reader's failure, none where its read stands well. */
-export const ReadFailures = createContext<((reader: string, failure: Failure | null) => void) | null>(null);
+/** Takes how a reader's read stands: its failure, none where it stands well. */
+type Stand = (reader: string, failure: Failure | null) => void;
+
+/** Where the reads of the tab at hand apart from its rows say how they stand. */
+export const ReadFailures = createContext<Stand | null>(null);
+
+/** What `ReadFailures` hands down, `stand`, and the failures of the reads that stand failed, each until its reader has another, none, or leaves. */
+export function useReadFailures(): { reads: readonly Failure[]; stand: Stand } {
+  const [failed, setFailed] = useState<ReadonlyMap<string, Failure>>(new Map());
+  const stand = useCallback<Stand>(
+    (reader, failure) =>
+      setFailed((was) => {
+        if (failure === null ? !was.has(reader) : was.get(reader) === failure) return was;
+        const next = new Map(was);
+        if (failure === null) next.delete(reader);
+        else next.set(reader, failure);
+        return next;
+      }),
+    [],
+  );
+  return { reads: [...failed.values()], stand };
+}
 
 /** A read apart from the view's rows, `query`, in the banner while it stands failed, with its Retry; none, nothing shown. */
 export function useFailureShown(query: UseQueryResult<unknown> | undefined): void {
+  useFailureStands(query === undefined ? null : failureOf(query));
+}
+
+/** `failure`, a read's, in the banner until the read stands well or its reader leaves; the same one for as long as its error is. */
+export function useFailureStands(failure: Failure | null): void {
   const stand = useContext(ReadFailures)!;
   const reader = useId();
-  const failure = query === undefined ? null : failureOf(query);
   const latest = useRef(failure);
   useLayoutEffect(() => {
     latest.current = failure;

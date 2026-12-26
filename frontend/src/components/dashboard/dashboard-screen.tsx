@@ -40,14 +40,14 @@
  * kept for as long as the tab is open; and so is the sort of the drawer's lists, one for every tab.
  */
 
-import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSseContext } from '@/contexts/sse-context';
 import { ByCounts, useByCountTasks, useCountFollowed } from '@/hooks/use-by-counts';
 import { useCallReads } from '@/hooks/use-call-reads';
 import { useCallSelection, type CallSelection, type SelectedFrom } from '@/hooks/use-call-selection';
 import { useChartWindow, type ChartWindow } from '@/hooks/use-chart-window';
-import { ReadFailures, shapeOf, useDashboardView, type Failure } from '@/hooks/use-dashboard-view';
+import { ReadFailures, shapeOf, useDashboardView, useReadFailures, type Failure } from '@/hooks/use-dashboard-view';
 import { useDrawer, type DrawerMoves } from '@/hooks/use-drawer';
 import { useDrills } from '@/hooks/use-drills';
 import { useFocus, type FocusMoves } from '@/hooks/use-focus';
@@ -106,19 +106,8 @@ export function DashboardScreen({ shown }: { shown: boolean }) {
   // A write's failure, until its banner is closed.
   const [failed, setFailed] = useState<Failure | null>(null);
   const wrote = { failure: failed, close: () => setFailed(null) };
-  // The reads of the tab at hand apart from its answer that stand failed, by their readers.
-  const [reads, setReads] = useState<ReadonlyMap<string, Failure>>(new Map());
-  const stand = useCallback(
-    (reader: string, failure: Failure | null) =>
-      setReads((was) => {
-        if (failure === null ? !was.has(reader) : was.get(reader) === failure) return was;
-        const next = new Map(was);
-        if (failure === null) next.delete(reader);
-        else next.set(reader, failure);
-        return next;
-      }),
-    [],
-  );
+  // The reads of the tab at hand apart from its answer that stand failed.
+  const { reads, stand } = useReadFailures();
   return (
     <ScreenInView value={shown}>
       <section className={shown ? 'dash' : 'dash away'} inert={!shown} aria-label="Dashboard" data-testid="dashboard">
@@ -139,7 +128,7 @@ export function DashboardScreen({ shown }: { shown: boolean }) {
                       one={tabs.length === 1}
                       moves={moves}
                       wrote={wrote}
-                      reads={[...reads.values()]}
+                      reads={reads}
                       steps={zooms[at.id]}
                       onSteps={(steps) => setZooms((was) => ({ ...was, [at.id]: steps }))}
                       itemSorts={itemSorts}
