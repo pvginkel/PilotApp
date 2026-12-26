@@ -344,11 +344,6 @@ export class Controller {
     await this.verb('unreachable', { env_id: envId, on });
   }
 
-  /** The controller cannot read the environment's record, or (`on` false) can again: its folder read is `404 not-found`. */
-  async unreadable(envId: string, on = true): Promise<void> {
-    await this.verb('unreadable', { env_id: envId, on });
-  }
-
   /**
    * The controller unreachable as a whole, every call unanswered and every stream ended, or (`on`
    * false) answering again; returns once the backend reads it so.
