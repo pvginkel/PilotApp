@@ -16,6 +16,7 @@
 
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { useSseContext } from '@/contexts/sse-context';
+import { causeOf } from '@/hooks/use-env-acts';
 import { useToast } from '@/hooks/use-toast';
 import { usePostEnvironmentsStartByEnvId, type PersonStartSchema_ccd2dc9 } from '@/lib/api/generated/hooks';
 import { labelOf, type FleetEnvironment } from '@/lib/fleet';
@@ -49,9 +50,6 @@ const set = (next: ReadonlyMap<string, Pending>) => {
   pending = next;
   for (const listener of listeners) listener();
 };
-
-/** A failure's cause: the controller's title and detail, "<title> — <detail>", else its reason, else "Failed". */
-export const causeOf = ({ title, detail, reason }: PersonStart): string => (title === null ? (reason ?? 'Failed') : detail === null ? title : `${title} — ${detail}`);
 
 /** KubeCoder accepted the start: it came up, is under way, or came to rest after its bring-up, which a failure's status says. */
 const acceptedBy = (outcome: PersonStart): boolean => outcome.state !== 'failed' || outcome.status !== null;

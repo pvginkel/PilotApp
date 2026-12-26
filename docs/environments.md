@@ -328,8 +328,8 @@ How the two open and close on Chat's screen, and the gone environment's picker, 
 are in `src/lib/`, KubeCoder's order (`fleet.test.ts`), the two lists (`env-list.test.ts`), a row's
 tooltip (`env-row.test.ts`) and which of Pilot's warnings a verb asks with (`env-warnings.test.ts`),
 and in `src/hooks/`, a press on what the fleet no longer offers (`use-env-acts-offered.test.ts`), a
-refusal's words (`use-env-acts.test.ts`, a start's in `use-env-starts.test.ts`) and when Create reads
-the repositories (`use-repo-search.test.ts`).
+refusal's words and a failed start's (`use-env-acts.test.ts`) and when Create reads the repositories
+(`use-repo-search.test.ts`).
 
 The fixture `chatScreen`
 (`frontend/tests/support/page-objects/chat-screen-page.ts`, [`chat-screen.md`](chat-screen.md#testing-it))

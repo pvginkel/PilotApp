@@ -49,8 +49,14 @@ export interface Refusal {
   detail: string | null;
 }
 
-/** A refusal's or a failed read's cause: the controller's title and detail, "<title> — <detail>", else "Failed". */
-export const causeOf = ({ reason, detail }: Refusal): string => (reason === null ? 'Failed' : detail === null ? reason : `${reason} — ${detail}`);
+/**
+ * The cause of a refusal, a failed read or a failed start: the controller's title and detail,
+ * "<title> — <detail>", the title alone where there is no detail. A refusal and a read give the title
+ * as their `reason`; a start gives it as its `title`, null where no refusal failed it, and then its
+ * `reason` is the cause. "Failed" where nothing is given.
+ */
+export const causeOf = ({ reason, detail, title = reason }: Refusal & { title?: string | null }): string =>
+  title === null ? (reason ?? 'Failed') : detail === null ? title : `${title} — ${detail}`;
 
 /** What a press on an environment reads and writes. */
 export interface EnvActs {
