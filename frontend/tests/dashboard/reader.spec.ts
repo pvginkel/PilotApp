@@ -285,6 +285,29 @@ test('A Call’s dot in a series reads the call’s conversation at it, asked si
   await expect(dashboard.drawerCount).toHaveText('16 calls in 4 conversations');
 });
 
+test('Back from a conversation read by a Call’s dot in order, the items are those of its point, named with nothing looked up', async ({ page, people, projects, collection, shell, dashboard }) => {
+  await setDesktopViewport(page, { width: 1280, height: 900 });
+  const { project, chip } = await tally(people, projects, collection);
+  // The two calls that hold two events each are both one session's, the one point there is, their dots at the top of it.
+  await shell.open(`${projectAddress(project)}${dashboardAddress(`t=all&by=psession&p=order&m=events.mean.call&${chip}&col=none`)}`);
+  await dashboard.settled();
+  const surface = (await dashboard.seriesSurface.boundingBox())!;
+  const scale = await dashboard.seriesPanel(0).scale.evaluateAll((texts) => texts.map((text) => Number(text.getAttribute('y')) - 4));
+  await page.mouse.move(surface.x + surface.width * (0.12 + 0.76 * 0.75), (await dashboard.series.boundingBox())!.y + scale.at(-1)!);
+  await expect(dashboard.tipHeads.last()).toHaveText(/^Call 6 — /);
+  await page.mouse.down();
+  await page.mouse.up();
+  const { reader } = dashboard;
+  await expect(reader.title).toHaveText(SPICES);
+  const reads = dashboard.dashboardReads();
+
+  await reader.back.click();
+
+  await expect(dashboard.drawerTitle).toHaveText('Items of Pilot session, in the order created #2 Sort the spices');
+  await expect(dashboard.drawerItems).not.toHaveCount(0);
+  expect(reads().filter((read) => read.startsWith('/api/dashboard/values'))).toEqual([]);
+});
+
 test.describe('The rail', () => {
   /** The reader open on the tally's first conversation, in a window too low for its calls. */
   async function opened({ page, people, projects, collection, shell, dashboard }: { page: Page; people: People; projects: Projects; collection: Collection; shell: { open: (address: string) => Promise<void> }; dashboard: DashboardPage }, more = '') {

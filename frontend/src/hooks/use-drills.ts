@@ -11,7 +11,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CallReads } from '@/hooks/use-call-reads';
 import { catalogueQuery, knowLabel, stateOf, type Answer } from '@/lib/dashboard/queries';
-import { asked, drilled, intoItem, timed } from '@/lib/dashboard/scope';
+import { asked, drilled, intoItem, rowDimension, timed } from '@/lib/dashboard/scope';
 import type { Series } from '@/lib/dashboard/series-layout';
 import { isSeries, readState, type ViewState } from '@/lib/dashboard/state';
 
@@ -75,8 +75,10 @@ export function useDrills(state: ViewState | null, answer: Answer | undefined, p
         else into(drilled(state, value, next, dimensions), state.by, value, label);
       },
       item: (part, { key, next, label }, point) => {
-        if (next === null) calls.read(String(point.key), Number(key), null);
-        else into(intoItem(state, part, String(key), next, dimensions), part, String(key), label);
+        if (next === null) {
+          knowLabel(queryClient, rowDimension(state), String(point.key), point.label);
+          calls.read(String(point.key), Number(key), null);
+        } else into(intoItem(state, part, String(key), next, dimensions), part, String(key), label);
       },
     },
   };
