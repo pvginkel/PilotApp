@@ -29,8 +29,6 @@ export class ProjectHeadPage {
   /** The switch as the menu's row, on a phone (F4.5). */
   readonly autopilotRow: Locator;
   readonly autopilotWarning: Locator;
-  /** The triangle's words, which a tap on it shows on a phone (F4.3). */
-  readonly autopilotWarningPopover: Locator;
   /** The unattended flag's icon (F151.1). */
   readonly unattended: Locator;
   /** The switch's question as it turns on while confirmations it would take are open (F4.2). */
@@ -67,7 +65,6 @@ export class ProjectHeadPage {
     this.autopilot = page.getByTestId('project.autopilot');
     this.autopilotRow = page.getByTestId('project.menu.autopilot');
     this.autopilotWarning = page.getByTestId('project.autopilot.warning');
-    this.autopilotWarningPopover = page.getByTestId('project.autopilot.warning.popover');
     this.unattended = page.getByTestId('project.unattended');
     this.autopilotDialog = {
       root: page.getByTestId('project.autopilot-dialog'),
