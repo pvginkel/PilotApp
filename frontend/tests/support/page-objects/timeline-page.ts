@@ -292,26 +292,20 @@ export class TimelinePage {
   }
 
   /**
-   * The conversation `id` (F150.24): open, its box, its head with the icon and "Conversation", the
-   * environment's chip, a work item's, with its icon and popover, and the session, the pulse and the
-   * running time while Pilot answers, Stop, and its title, the link to its transcript; closed, its line, its icon, its title, Open under the
-   * mouse and the time it closed.
+   * The conversation `id` (F150.24): open, its box, the environment's chip, the session, the pulse
+   * and the running time while Pilot answers, Stop, and its title, the link to its transcript;
+   * closed, its line's title, Open under the mouse and the time it closed.
    */
   conversation(id: string) {
     const root = this.root.locator(`[data-testid="timeline.conversation"][data-conversation-id="${id}"]`);
     return {
       root,
-      head: root.getByTestId('timeline.conversation.head'),
-      kind: root.getByTestId('timeline.conversation.kind'),
       environment: root.getByTestId('timeline.conversation.environment'),
-      environmentIcon: root.getByTestId('timeline.conversation.environment.icon'),
       session: root.getByTestId('timeline.conversation.session'),
       live: root.getByTestId('timeline.conversation.live'),
       running: root.getByTestId('timeline.conversation.running'),
       stop: root.getByTestId('timeline.conversation.stop'),
       title: root.getByTestId('timeline.conversation.title'),
-      line: root.getByTestId('timeline.conversation.line'),
-      lineKind: root.getByTestId('timeline.conversation.line.kind'),
       lineTitle: root.getByTestId('timeline.conversation.line.title'),
       open: root.getByTestId('timeline.conversation.line.open'),
       lineTime: root.getByTestId('timeline.conversation.line.time'),
