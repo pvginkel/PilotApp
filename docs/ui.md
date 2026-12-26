@@ -235,7 +235,7 @@ both in the screens' box, the centre `.away` and inert under it.
   in the primary before "Connecting…", or "Retrying…" once an attempt to open the stream has failed.
   Down is the live stream gone for more than 3 s since it stood, or not up 3 s after the launch, or
   the browser offline; slow is a request of the generated client under way for more than 8 s
-  (`lateRequest`, `src/lib/api/fetch-extensions.ts`, the fetch `generate-api.js` gives the client),
+  (`lateRequest`, `src/lib/late-request.ts`, timed by the fetch `generate-api.js` gives the client),
   but the analysis dashboard's, under `/api/dashboard/`, whose reads run up to its engine's timeout
   by design ([`dashboard.md`](dashboard.md#the-bounds)).
   The tint lifts at once when the connection is back, and the stream's return reads everything again
@@ -253,8 +253,8 @@ both in the screens' box, the centre `.away` and inert under it.
   sets their `content` and never their `media`. On a phone a screen with no project's head, as the
   profile, stands on the page's colour under the tinted bar.
 - **The phone's screen.** The app is as tall as the screen the browser shows: `h-window` on
-  `__root.tsx`'s root and on the auth gate's screens, `100dvh` over the page's zoom
-  ([below](#the-uis-size)), never `h-screen`, `100vh`, which a phone's
+  the app's frame (`WindowFrame`, `components/shell/window-frame.tsx`) and on the auth gate's screens,
+  `100dvh` over the page's zoom ([below](#the-uis-size)), never `h-screen`, `100vh`, which a phone's
   Chrome measures with its URL bar hidden. The app scrolls inside itself, so the bar never hides,
   and `100vh` cut off its foot by the bar's height. The keyboard shrinks the app with it: the
   viewport's `interactive-widget=resizes-content` (`index.html`) has a phone's Chrome, from version
@@ -323,9 +323,9 @@ tooltip, or a user icon for a name without initials. It is 38px, `sm` 29px and `
 the rule under each line, light and dark; a badge redeclares the light theme's three on
 `.gold-badge`, so that it is the one gold in both themes on the top bar's blue. The
 strip over an opened document Pilot is working on takes the theme's three as the phone's gold line does,
-its button the gold bar's ([`documents.md`](documents.md)). `tests/shell/gold-bar.spec.ts`
-measures the bar's text at 4.5:1 or better and its hue gold in each theme, and
-`tests/work/registered.spec.ts` the strip's.
+its button the gold bar's ([`documents.md`](documents.md)).
+`src/components/shell/gold-bar-look.browser.test.tsx` measures the bar's text at 4.5:1 or better and
+its hue gold in each theme, and `src/components/overlay/pilot-strip.browser.test.tsx` the strip's.
 
 **The dividers and the fields' edges** are `--border` and `--input`: in the dark theme 26 % and
 36 % lightness, so that an unfocused field stands apart from a divider, and in the light theme
@@ -922,27 +922,23 @@ The Playwright suite's fixtures (`frontend/tests/support/fixtures.ts`):
   user on the record, which an adopted project is made by ([`collection.md`](collection.md#testing-it)).
 - `shell`: `open(path)` opens an address once the signed-in person is read; `goldBadges`,
   `goldBadge(code)` and `goldPopover` read the badges and the week's halt's popover, `goldBar` and
-  `goldLine(code)` the phone's lines, `goldLineWords(line)` a phone's line's words and `goldFlyout`
-  its open flyout, `goldText(line)` a whole line's words without its button, in the popover or the
-  flyout, and `goldOverrule(line)` its overrule's button; `browserBarColour()` the browser's bar's
-  colour as the browser computes it, of the first `theme-color` whose `media` holds; `drawerToggle` is the drawer's button
-  at the narrow width and `scrim` its scrim; `projectsTab`, `chatTab`, `chatDot` and `dashboardTab`
-  the top bar's tabs and Chat's dot; `home`, `homeHead`, `homeList` and `homeButton` the
-  phone's home, its head, its list and the arrow to it, and `homeTabs`, `homeProjectsTab`,
-  `homeChatTab` and `homeChatDot` the home's tab line, the one showing, since the home and Chat's
-  list each draw one; `connection` and `connectionBadge` the
-  dropped connection's tint and its badge; `offer`,
-  `offerOn` and `offerNotNow` are the notifications' offer and its two buttons, `loading` the
-  loading bar, `profileVersion` the profile menu's commit, and `listening()`
-  waits until the page hears its person's input, on which it beats. Every spec's page reduces motion
-  (`tests/support/fixtures-infrastructure.ts`), so that the app's own rule makes its transitions
-  and fades instant and its smooth scrolls jumps, the drawer opening at once; a flash still runs its
-  1.6 s. A spec that measures the slide or a fade asks for `reducedMotion: 'no-preference'` first,
-  as `tests/shell/motion.spec.ts` does, which looks at a toast under both settings.
-- `usage` is the usage ring and its popover: `ring`, `drawing`, `filled()`, how much of it is filled
-  as it is drawn, and `notchAt()`, where its notch stands, both in per cent; `limit(index)` and
-  `product(index)` a line's parts, `barFill(bar)` how far its bar is filled; and the pre-approvals'
-  section, its heading and its buttons.
+  `goldLine(code)` the phone's lines, `goldFlyout` a line's open flyout, `goldText(line)` a whole
+  line's words without its button, in the popover or the flyout, and `goldOverrule(line)` its
+  overrule's button; `drawerToggle` is the drawer's button at the narrow width and `scrim` its
+  scrim; `projectsTab`, `chatTab`, `chatDot` and `dashboardTab` the top bar's tabs and Chat's dot;
+  `home`, `homeHead`, `homeList` and `homeButton` the phone's home, its head, its list and the arrow
+  to it, and `homeTabs`, `homeProjectsTab`, `homeChatTab` and `homeChatDot` the home's tab line, the
+  one showing, since the home and Chat's list each draw one; `connection` and `connectionBadge` the
+  dropped connection's tint and its badge; `offer` and `offerOn` are the notifications' offer and
+  its Turn on, `loading` the loading bar, and `listening()` waits until the page hears its person's
+  input, on which it beats. Every spec's page reduces motion
+  (`tests/support/fixtures-infrastructure.ts`), so that the app's own rule makes its transitions and
+  fades instant and its smooth scrolls jumps, the drawer opening at once; a flash still runs its 1.6
+  s. A spec that measures the slide or a fade asks for `reducedMotion: 'no-preference'` first, as
+  `tests/projects/phone-views.spec.ts` does, which looks that a view is drawn at once in its place.
+- `usage` is the usage ring and its popover: `ring`, `filled()`, how much of it is filled as it is
+  drawn, and `notchAt()`, where its notch stands, both in per cent; `limit(index)` and
+  `product(index)` a line's parts; and the pre-approvals' section, its heading and its buttons.
 - `controller` drives the worker's fake controller, and `conditions` reads what the gold bar and the
   usage ring read ([`work.md`](work.md), [`usage.md`](usage.md#testing-it)).
 - `editors` puts environments on the worker's fake controller whose VS Code is the worker's fake
@@ -953,10 +949,12 @@ The Playwright suite's fixtures (`frontend/tests/support/fixtures.ts`):
 - `outage`: `drop()` has every attempt to open the page's stream answer `503`, and `silence()` has
   the streams that are open send nothing too, their heartbeat included, as a connection that died
   without saying so, through `POST /api/testing/sse/outage` (`?silent=true`), which
-  `DELETE /api/testing/sse/outage` ends after the spec ([`sign-in.md`](sign-in.md)); `tests/shell/connection.spec.ts` pins the tint, its
-  SharedWorker cases under the `@preview` tag, which run on the build alone. A spec that
-  holds a request for more than 8 s tints the page, and a press under the tint lands on it; one
-  that holds a read of the dashboard as long leaves it untinted.
+  `DELETE /api/testing/sse/outage` ends after the spec ([`sign-in.md`](sign-in.md));
+  `tests/shell/connection.spec.ts` pins the tint's coming and going, its SharedWorker cases under
+  the `@preview` tag, which run on the build alone, and
+  `src/components/shell/connection-tint.browser.test.tsx` the tint over an open dialog or menu. A
+  spec that holds a request for more than 8 s tints the page, and a press under the tint lands on
+  it; one that holds a read of the dashboard as long leaves it untinted.
 - **A phone in a spec** is its window: headless Chromium's device media features read the screen
   Playwright emulates, which the runner sets to the window, `page.setViewportSize` included, so a
   window under 600px high reads as a phone's, a phone on its side with no option of its own.
@@ -966,8 +964,10 @@ The Playwright suite's fixtures (`frontend/tests/support/fixtures.ts`):
   sized before it is opened. A phone spec stands at 107%, the phone's default size: a figure read
   from a box, a pointer or the root's client size is the page's length times `PHONE_ZOOM`, and a
   position a scroll puts is asserted within 1px. A spec puts its pages at a step by keeping `size` in
-  `localStorage`'s `pilot` before they load, `tests/shell/size.spec.ts` pinning the steps, the slider
-  and the phone's default, and `size-measures.spec.ts` the measures written back under the zoom.
+  `localStorage`'s `pilot` before they load. `tests/shell/size.spec.ts` pins a picked step after a
+  reload, `src/components/shell/size-slider.browser.test.tsx` the steps, the slider and the phone's
+  default, and a component's own unit test the measure it writes back under the zoom, as
+  `src/components/shared/list-divider-size.browser.test.tsx` does the lists' divider's.
 - `DrawnBar` and `expectDrawnBar` (`tests/support/scroll-bar.ts`) read a pane's drawn scrollbar,
   `tests/shell/scrollbar.spec.ts` pinning that every pane has one, and
   `src/components/shared/scroll-bar.browser.test.tsx` what it does; a popover's scroll is read in

@@ -23,7 +23,7 @@ Its settings are `frontend/vitest.config.ts`, and what its tests share stands in
 | `touch.ts` | a finger's `tap()` and `pan()` on the page |
 | `size.ts` | `pickSize()`, the UI's size as the person picks it |
 | `shell-keys.tsx` | `ShellKeys`, which draws nothing and has the shell's keys, for a component Esc closes |
-| `boxes.ts` | where elements stand and how far a box is scrolled: `boxOf()`, `underMiddle()`, `scrolled()`; and `textsOf()` |
+| `boxes.ts` | where elements stand and how far a box is scrolled: `boxOf()`, `underMiddle()`, `scrolled()`; `fromTheWindow()`, whether a frame fills the window; and `textsOf()` |
 | `colours.ts` | an element's colours as the browser computes them, and a colour of the stylesheet's in the same words: `coloursOf()`, `computedColour()`, `cssColour()` |
 | `prose.ts` | a size of the type scale, and a heading's own size and room: `scaleOf()`, `headingOf()` |
 | `lines.ts` | `iconOf()`, a step line's icon against its words |
@@ -35,8 +35,11 @@ Its settings are `frontend/vitest.config.ts`, and what its tests share stands in
 | `panel.tsx` | `Panel`, a block's open panel in its item |
 | `chat.tsx` | `Transcript`, a chat's column pinned to its end, and `Box`, its composer |
 | `item-line.tsx`, `pane.tsx` | an item drawn on its timeline with the parts of its line, and a pane that scrolls with its drawn scrollbar, for the tests on both kinds of page |
+| `heads.tsx` | `WholeTopBar` and `WholeHomeHead`, the top bar and a phone's home's head with their parts in place, and the usage they show, `usageOf()` and `usageLimit()` |
+| `session-log.tsx` | `SessionLog`, a session's log in its overlay, `logOf()`, that log by its parts, and `sentTurns()`, what its turns were sent |
+| `debrief.tsx` | `debriefOf()`, a work item's debrief or its full debrief in the overlay, by its parts, and the sections of one |
 | `dash.tsx` | `Dash`, the dashboard's main area and card around a part of its view |
-| `timeline.ts`, `document.ts`, `alert.ts`, `things.ts`, `plan.ts`, `chat-lines.ts`, `dashboard.ts`, `fleet.ts` | an area's data, invented, by builders: the timeline's items, a document and Pilot's alert on one, each with its parts, what a link of Pilot's own names, a plan's steps and notes, with the look of a step's sign, a chat's records, the dashboard's answers, the fleet's environments |
+| `timeline.ts`, `document.ts`, `alert.ts`, `pilots-work.ts`, `things.ts`, `project.ts`, `plan.ts`, `people.ts`, `conditions.ts`, `chat-lines.ts`, `dashboard.ts`, `fleet.ts` | an area's data, invented, by builders: the timeline's items, a document and Pilot's alert on one, each with its parts, an action Pilot claimed and the work item that does it, what a link of Pilot's own names, a project's head and the work that runs in it, a plan's steps and notes, with the look of a step's sign, who is signed in, what holds all work, a chat's records, the dashboard's answers, the fleet's environments |
 | `listed-tests.ts` | the names a gate lists and runs again ([`suites.md`](suites.md#the-tests-that-went-red-run-again-alone)) |
 
 `capabilities.browser.test.tsx` and `capabilities.touch.test.tsx` there are the suite's own proof:

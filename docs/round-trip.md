@@ -491,11 +491,12 @@ run playing a line naming its conversation first so that its continuation resume
 with `removeFile`, or a broken text, fails its read. `fileText` reads what was written back, and
 `projects.reviewed` closes a review over the API. A write-back the controller refuses is the
 backend's tests' above; how the session log says it is in the unit suite
-(`frontend/src/lib/chat/view.test.ts`), and so is the line of a document Pilot works on, on a phone
-(`src/components/timeline/item.browser.test.tsx`). `clarification.spec.ts` plays the
-clarification run, its held continuation and its reply, and `claimed.spec.ts` a claimed action and
-a researched block, held, handed back, taken over and cancelled. A spec that ends a run which
-registered a document ends the pass after it too, since the pass's job runs in the fake's store
-environment: `const passed = await chats.passing(project)`, then the run's end, then `await
+(`frontend/src/lib/chat/view.test.ts`), and so is the line of a document Pilot works on
+(`src/components/timeline/item-pilots.browser.test.tsx`, on a phone `item.browser.test.tsx`).
+`clarification.spec.ts` plays the clarification run, its held continuation and its reply, and
+`claimed.spec.ts` a claimed action, held, handed back, taken over and cancelled; a researched block
+held is the unit suite's (`src/components/timeline/held.browser.test.tsx`). A spec that ends a run
+which registered a document ends the pass after it too, since the pass's job runs in the fake's
+store environment: `const passed = await chats.passing(project)`, then the run's end, then `await
 passed()`; `chats.pass(project)` answers `{running(), end()}`, the pass running between the two
 ([`chats.md`](chats.md)).

@@ -115,8 +115,8 @@ run to run:
   its parameters in brackets behind it, or `packages/pilot-dsl/tests/test_reader.py::…` for a
   package's.
 - **Playwright's** is the spec's path from `frontend/`, every describe and the title, joined by ` › `:
-  `tests/shell/beat.spec.ts › A page's beat › beats nothing at the handle step`. It has no project,
-  line, column or tag.
+  `tests/shell/beat.spec.ts › A page's beat › beats at once when the project it shows changes`. It has
+  no project, line, column or tag.
 - **The unit suite's** is the test file's path from `frontend/`, every describe and the title,
   joined by ` > `: `src/lib/links.test.ts > Links in text > an environment name without a number
   links only as “the … environment”`.

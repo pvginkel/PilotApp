@@ -646,7 +646,8 @@ The status, its event and the routes are pinned in `backend/tests/services/test_
 `timeline/`, `test_project_event_service.py`, the work item's and the job's uses'
 `test_work_item_use.py` and `test_job_use.py`, and
 `backend/tests/api/sessions/` and `testing_record/`. The browser suites are
-`frontend/tests/work/`: `harness.spec.ts`, `timeline.spec.ts`, `stop-resume.spec.ts`,
+`frontend/tests/work/`: `harness.spec.ts`, the fake controller after its streams were dropped,
+`timeline.spec.ts`, `stop-resume.spec.ts`, `close.spec.ts`, Close for good, the person's and Pilot's,
 `pause.spec.ts`, Pilot's read of a document under its project's pause,
 `progress.spec.ts`, the progress button and its open popover as the list moves,
 `full-debrief.spec.ts`, the full debrief, `session-log/`, `switch-warning.spec.ts`,
@@ -654,13 +655,19 @@ The status, its event and the routes are pinned in `backend/tests/services/test_
 ([`usage.md`](usage.md)), and `registered.spec.ts`, the round trip of a registered document
 ([`round-trip.md`](round-trip.md)), with `clarification.spec.ts`, the clarification run and its
 reply, `claimed.spec.ts`, a claimed action, and `estimate.spec.ts`, the badge of the time it still
-takes, its place on the work item and in the head and its read each minute. What is drawn of a work
-item's data is the unit suite's: how its line and its log's tail read in each state
-(`frontend/src/lib/utils/status-labels.test.ts`), the line itself
-(`src/components/timeline/work-line.browser.test.tsx`), the popover of its steps, a step's why among
-them (`src/components/shared/steps-button.browser.test.tsx`), the estimate's figures and its alert
-(`eta-badge.browser.test.tsx` beside it), and, beside the chat's view code, what the records make of
-a turn (`src/lib/chat/`) and its reply as drawn (`src/components/chat/`). The estimate's rules and
+takes, as it comes, moves and goes with the run on the work item and in the head, and its read each
+minute. What is drawn of a work item's data is the unit suite's: how its line and its log's tail
+read in each state (`frontend/src/lib/utils/status-labels.test.ts`), the open item, by the files of
+`src/components/timeline/` whose names begin with `work`, its head, its line, Stop, Resume and
+Close, the progress button and the badge's place among them, the Close on a done line
+(`item-line-close.browser.test.tsx` there), the popover of its steps, a step's why among them
+(`src/components/shared/steps-button.browser.test.tsx`), the estimate's figures and its alert
+(`eta-badge.browser.test.tsx` beside it), its badge on a phone
+(`src/components/projects/phone-head-estimate.touch.test.tsx`), the switch's warning triangle
+(`autopilot-warning.browser.test.tsx` and `autopilot-warning.touch.test.tsx` beside it), its session
+log and its debrief, by the files of `src/components/overlay/` whose names begin with `session-log`
+and `debrief-sheet`, and, beside the chat's view code, what the records make of a turn
+(`src/lib/chat/`) and its reply as drawn (`src/components/chat/`). The estimate's rules and
 its figures are pinned in `backend/tests/services/step_estimate/`, a step's timing in
 `pilot_work_service/`, the status's `estimate` in `timeline/test_timeline_status.py` and the
 minute's read in `project/test_project_service_head.py` and `backend/tests/api/projects/`, on
@@ -681,11 +688,16 @@ row and in a wait's menu, and its Retry there, in `item-job.browser.test.tsx`, `
 (`frontend/src/components/timeline/`), one held behind another in `job.browser.test.tsx` there, and a
 wait's run coming into its open card's head in `frontend/tests/timeline/waits.spec.ts`; and a job
 the pause holds, on its line until the Undo that withdraws it and nowhere after, in
-`frontend/tests/timeline/undo.spec.ts`. The session log's popover is pinned in `session-log/`, and
-what the log shows a turn was sent there too. The debrief's read and its sections are pinned in
+`frontend/tests/timeline/undo.spec.ts`. The session log's popover, over the timeline and over a tab,
+is pinned in `session-log/`, and its place and size in
+`frontend/src/components/overlay/session-log-place.browser.test.tsx`; what the log shows a turn was
+sent in `session-log-sent.browser.test.tsx` beside it, and as the turn is held and sent in
+`session-log/turns.spec.ts`. The debrief's read and its sections are pinned in
 `TestDebrief` (`timeline/test_timeline_service_debrief.py`) and `TestGetItemDebrief`
 (`backend/tests/api/items/test_items_answers.py`), its brief in `brief/`; the Debrief on the line in
-`timeline.spec.ts` and `frontend/tests/timeline/phone-items.spec.ts`, and that it never moves as the actions show in
+`frontend/src/components/timeline/item-line-debrief.browser.test.tsx`, as it comes at the turn's end
+in `session-log/scroll-and-popover.spec.ts` and on a phone in
+`frontend/tests/timeline/phone-items.spec.ts`, and that it never moves as the actions show in
 `frontend/src/components/timeline/item.browser.test.tsx`; the debrief in the log's popover in
 `session-log/scroll-and-popover.spec.ts`. The debrief's notice, its placing and what it carries, its
 Read and Undo, is pinned in
@@ -717,7 +729,7 @@ it, each read from its work item (`projects.environment`, below); by the environ
 result?)`, `restart`, `setStatus`, `settleStarts`, `removeEnvironment` and `unreachable`; then
 `capped(on?)`, the node at a cap of 0, which no stop lifts, so that a create, a start or a reset is
 refused even once the room made there has stopped an environment ([`controller.md`](controller.md#room-made-at-the-nodes-cap)); `settleCreates(status)`,
-what a create brings its environment to, null holding it `provisioning`; `outage(on, answer?)`,
+what a create brings its environment to, null holding it `provisioning`; `outage(on)`,
 returning once the backend reads the controller as asked; and `dropStreams()`, once the fleet stream
 has reconnected; `addEnvironment(env, repo, {exempt?, name?, status?, managedBy?})` puts an
 environment in the fake, running by default, as `recordStore()` puts the store
@@ -753,25 +765,23 @@ where left out, and `projects.writeNotable(work, text)` writes Pilot's lines on 
 call, its effect while its turn is in flight, `projects.askWriter(document, [{block, question}])` the pass's
 question, and `projects.clarify(document, reply?)` its clarification run, ended with the reply, or
 with none started in the writer's environment, where `controller.finish(env, <its session>,
-'success', reply)` ends it ([`projects.md`](projects.md)). The `sessionLog` fixture's `steps` reads
-a reply's steps in order and `effects` the effects standing on their own. The `timeline` page
+'success', reply)` ends it ([`projects.md`](projects.md)). The `sessionLog` fixture's `tools`,
+`runs` and `agents` read a reply's steps and `effects` the effects standing on their own. The `timeline` page
 object's `item(id).work` reads the open item (`environment`, `running`, `line`, whose `data-state`
-is the Session's state, `cue`, `step`, `sessionLog`, `stop`, `row`, `progress`, with
-`progressRing`, `steps`, its popover, with `whys`, `resume`, `retry` and
-`retryAsk`, `stopAsk`, `close` and `closeAsk`, each question read through `askOf`), `lineClose` a
-done line's Close, and `item(id).debrief` a done line's Debrief; of an open debrief's notice,
-`item(id).stages` the lines of the work items it carries and `item(id).stage(workId)` one of them
-(`title`, `time`), `item(id).notable` Pilot's lines, `item(id).debriefDetails` its Details, and,
-under it, `item(id).debriefs` the work items' parts and `item(id).carried(workId)` one of them
-(`title`, `ended`, `text`, `full`, `sessionLog`); its
-`item(id).job` Pilot's job on the item (`root`, with `data-form` its form, `pulse`, `retry`), and
-the `sessionLog` fixture the log (`sessionLogAddress()`, `overlay`, the popover or the view), its
-head (`head`, `sub`, `close`, the job after a run's turn `job`, a phone's `debrief` and `discuss`)
-and what each turn was sent (`sent`, `sentTexts`, `sentEnds`, `sentMore`). The `debrief` fixture
-(`DebriefPage`, `tests/support/page-objects/debrief-page.ts`) reads the debrief at
-`debriefAddress()` and the full debrief at `fullDebriefAddress()`: the head, the words, `full`, the
-table's rows and the sections with their entries. A job's own entry draws nothing:
-`timeline.item(jobId).root` has none. A spec placing an
+is the Session's state, `cue`, `sessionLog`, `stop`, `row`, `progress`, `steps`, its popover's,
+`items` and their `whys`, `resume`, `retry` and `retryAsk`, `stopAsk`, `close` and `closeAsk`, each
+question read through `askOf`), `lineClose` a done line's Close, and `item(id).debrief` a done
+line's Debrief; of an open debrief's notice, `item(id).stages` the lines of the work items it
+carries and `item(id).stage(workId)` one of them (`title`, `time`), `item(id).notable` Pilot's
+lines, `item(id).debriefDetails` its Details, and, under it, `item(id).carried(workId)` a work
+item's part (`title`, `ended`, `text`, `full`, `sessionLog`); its `item(id).job` Pilot's job on the
+item (`root`, with `data-form` its form, `pulse`, `retry`), and the `sessionLog` fixture the log
+(`sessionLogAddress()`, `overlay`, the popover or the view), its head (`head`, `sub`, `close`, the
+job after a run's turn `job`, a phone's `debrief` and `discuss`) and what each turn was sent
+(`sent`, `sentTexts`). The `debrief` fixture (`DebriefPage`,
+`tests/support/page-objects/debrief-page.ts`) reads the debrief at `debriefAddress()` and the full
+debrief at `fullDebriefAddress()`: the head, the words, `full` and the table's rows. A job's own
+entry draws nothing: `timeline.item(jobId).root` has none. A spec placing an
 item in a project while a work item's start there still writes waits for that item to run first. The
 backends run with `WORK_PARALLELISM_MAX` 10000 and `PROJECT_PARALLELISM_MAX` 3
 (`loadAppBackendEnv()`, [`controller.md`](controller.md), which also gives them their store,

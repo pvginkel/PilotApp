@@ -467,8 +467,11 @@ and, for the views on a phone, `phone-views.spec.ts`; a document's tab that wait
 in `tests/shell/screen-switch.spec.ts`. The unit suite has what each of them draws of its read, beside
 its part in `frontend/src/components/overlay/`: a document's head at both widths
 (`document-head.browser.test.tsx`), its body and its foot (`document-overlay.browser.test.tsx`), the
-project's own documents (`read-only-overlay.browser.test.tsx`), an attachment's head and its text, and
-a link to attached material; and the Documents tab's rows
+project's own documents (`read-only-overlay.browser.test.tsx`), an attachment's head and its text, a
+link to attached material, the strip over a document that is Pilot's, its words and its body before
+its read (`pilot-strip.browser.test.tsx`), the box of Pilot's questions
+(`clarification-box.browser.test.tsx`) and a run's Cancel with its line
+(`run-cancel.browser.test.tsx`); and the Documents tab's rows
 (`src/components/panel/documents-list.browser.test.tsx`), the scroll a document's frame keeps while
 another tab or view shows (`src/components/overlay/overlay.browser.test.tsx`), the one tab
 of an attachment reached at another of its addresses (`src/hooks/use-doc-tabs.browser.test.tsx`),
@@ -485,18 +488,17 @@ head's Discuss, Pilot's job (`job`: `root`, `pulse`, `retry`, `retryAsk`) and Un
 attachment's link to its document (`documentLink`), a link to attached material (`materialLinks`)
 and on a phone the view's arrow back (`back`), its clarification box and sections
 (`clarificationBox`, `clarification(n)`, pinned in `tests/work/clarification.spec.ts`), the strip
-(`strip`: `root`, `text`, `link`, `stop`, and `stopAsk`, its question), the unread body (`unread`)
-and the Cancel (`cancel`: `line`, `links`, `button`, which opens its question, and `ask`, the
-question, `overlay.cancel-ask`, read through `askOf`), pinned in `tests/work/registered.spec.ts` and `claimed.spec.ts`; the
-`docTabs` fixture
-(`doc-tabs-page.ts`) the tab line (`first`, `document(id)`, `attachment(id)`, `tab(key)`, `closeAll`,
-`keys()`), a spec closing a document's tab by `docTabs.document(id).close`; the `panel` fixture
-(`panel-page.ts`) reads the panel, its Documents tab with its find field and its line (`find`,
-`none`, pinned in `tests/projects/documents-find.spec.ts`) and the handbook's and the journal's rows
-(`handbook`, `journal`), a draft's
-Draft tab (`draft`, `draftBlock(id)`) and the divider (`divider`, `drag(by, along?)`, `width()`),
-and the `chat` fixture its Chat tab ([`chats.md`](chats.md)). On the default 1280px viewport the
-panel stands on the Chat tab, a draft's on the Draft tab. Storage is per Playwright context, so a reload or a `page.goto` of a
+(`strip`: `root`, `link`, `stop`, and `stopAsk`, its question) and the Cancel (`cancel`: `links`,
+`button`, which opens its question, and `ask`, the question, `overlay.cancel-ask`, read through
+`askOf`), pinned in `tests/work/registered.spec.ts` and `claimed.spec.ts`; the `docTabs` fixture
+(`doc-tabs-page.ts`) the tab line (`first`, `document(id)`, `attachment(id)`, `tab(key)`,
+`closeAll`, `keys()`), a spec closing a document's tab by `docTabs.document(id).close`; the `panel`
+fixture (`panel-page.ts`) reads the panel, its Documents tab with its find field and its line
+(`find`, `none`, pinned in `tests/projects/documents-find.spec.ts`) and the handbook's and the
+journal's rows (`handbook`, `journal`), a draft's Draft tab (`draft`, `draftBlock(id)`) and the
+divider (`divider`, `drag(by, along?)`, `width()`), and the `chat` fixture its Chat tab
+([`chats.md`](chats.md)). On the default 1280px viewport the panel stands on the Chat tab, a draft's
+on the Draft tab. Storage is per Playwright context, so a reload or a `page.goto` of a
 project finds the tabs its test opened, and the next test none. A draft's page draws no timeline, so `timeline.open()`, which
 waits for the timeline's read, never returns on one: a spec opens a draft with
 `projectList.open(id)` or `projectHead.open(id)`.

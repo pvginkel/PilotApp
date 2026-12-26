@@ -853,7 +853,7 @@ mark, an Undo, a wait's request and a fold saved and read back (`decision.spec.t
 the documents (`card.spec.ts`, `settled.spec.ts`), Pilot's note and its alert (`pilots-note.spec.ts`,
 `send-alert.spec.ts`), Pilot's jobs on their items (`jobs.spec.ts`), a conversation
 (`conversations.spec.ts`, [`conversations.md`](conversations.md#testing-it)) and the debrief's notice
-as it is placed (`debrief-notice.spec.ts`). `tests/work/claimed.spec.ts` and
+as it is placed (`debrief-notice.spec.ts`). `tests/work/close.spec.ts` and
 `tests/chat/cancel-ask.spec.ts` have the cancelled mark, `frontend/tests/work/timeline.spec.ts` the
 work items ([`work.md`](work.md)), and the `waits` fixture a wait, its firings and its run
 ([`waits.md`](waits.md)).
@@ -890,13 +890,13 @@ objects' `topOf(part)`, the timeline's, the `overlay`'s and the panel's, against
 `BLOCK_MARGIN` (`tests/support/landing.ts`). The `timeline` page object
 (`tests/support/page-objects/timeline-page.ts`) opens a project's timeline (`open`), or an
 address (`openAt`), and reads its items, blocks, segments, cards, settled lines, attachments,
-the urgent banner (`banners`, one or none, and `bannerMore`) and done lines, their
-title (`lineTitle`, a link), Open, Undo and Discuss, shown in a desktop spec only after
-`item.line.hover()` or the focus in the line, and *In the chat*, Pilot's job on an item
-(`item(id).job`: `root`, `pulse`, `retry`), an opened settled section's head (`settledHead(blockId)`), an item's head that says Pilot asked its writer
-(`item(id).writerAsked`, pinned in `frontend/tests/work/registered.spec.ts`), a block's head that
-says so, a claimed action's line and its work item's link, and the mark of Pilot's work that left
-it undone (`writerAsked`, `claim`, `claimWork`, `undone`, pinned in
+the urgent banner (`banners`, one or none) and done lines, their title (`lineTitle`, a link), Open,
+Undo and Discuss, shown in a desktop spec only after `item.line.hover()` or the focus in the line,
+and *In the chat*, Pilot's job on an item (`item(id).job`: `root`, `pulse`, `retry`), an opened
+settled section's head (`settledHead(blockId)`), an item's head that says Pilot asked its writer
+(`item(id).writerAsked`, pinned in `src/components/timeline/writer-asked.browser.test.tsx`), a
+block's head that says so, a claimed action's line and its work item's link, and the mark of Pilot's
+work that left it undone (`writerAsked`, `claim`, `claimWork`, `undone`, pinned in
 `tests/work/clarification.spec.ts` and `claimed.spec.ts`), Pilot's line and its button
 (`item(id).pilots`, `data-doing` the API's `doing`), a held block's line (`held`), the auto pilot
 marks and chip

@@ -296,18 +296,17 @@ there is a `reset`, which clears the fake store's tree. No sidecar posts a manif
 reconcile until its lift. The `storeUpdate` fixture (`frontend/tests/support/store-update.ts`)
 gives:
 
-- `make()`, which stocks the store's tree first (`chats.stock()`), so that `reset()` can see the
-  reset clear it;
-- `reset()`, which returns once the reset has cleared the tree;
-- `lift()`, which returns once the condition is gone.
+- `make()`, which puts the store in the fake first (`chats.stock()`), since the update's reset needs
+  it there;
+- `lift()`, which returns once the condition is gone, waiting two ticks at most.
 
-The fixture also lifts an update a spec left standing. The specs wait two ticks, `TICKS_MS`. The
-cases are `tests/chat/composer.spec.ts` (a message refused, its words kept),
-`tests/projects/new-project.spec.ts` and `tests/chats/new-chat.spec.ts` (a first message refused,
-nothing made) and `tests/shell/usage-ring.spec.ts` (the condition's badge among the others). How the
-update reads is the unit suite's: the condition before the week's halt in
-`src/components/shell/gold-bar.browser.test.tsx`, and a held job's button and its log's cue, and a
-stopped job's and its log's tail, in `src/lib/utils/status-labels.test.ts`. The backend's are
+The fixture also lifts an update a spec left standing. The cases are `tests/chat/composer.spec.ts`
+(a message refused, its words kept), `tests/projects/new-project.spec.ts` and
+`tests/chats/new-chat.spec.ts` (a first message refused, nothing made). How the update reads is the
+unit suite's: the condition before the week's halt in
+`src/components/shell/gold-bar.browser.test.tsx`, its badge among all the others in
+`usage-ring.browser.test.tsx` beside it, and a held job's button and its log's cue, and a stopped
+job's and its log's tail, in `src/lib/utils/status-labels.test.ts`. The backend's are
 `tests/services/store_updater/`, its `test_store_updater_lift.py` the retry of each stopped job at
 the lift, `test_store_update_service.py`, `test_environment_store_refresh.py`, `tests/test_cli.py`
 `TestUpdateStore` and `tests/api/testing_record/test_testing_record_scenarios.py` `TestCreateStoreUpdate`.

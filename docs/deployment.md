@@ -155,13 +155,14 @@ sight, any field but one marked `data-survives-reload`, as the composer's, a que
 action's paste-back are, and never a console's; no write on its way; and no field with the focus,
 but as the tab comes back into view. It looks at once, every second after, and on
 `visibilitychange`, and while it waits the page reports why, the ui state `deployment.reload`
-`loading`, its `metadata.held` `words`, `write` or `focus`
-(`contexts/deployment-context-provider.tsx`). Outside a local stage the backend also sends a page,
-at each connect of its stream, the version the frontend's `/version.json` names
-(`backend/app/services/frontend_version_service.py`), and a build under `vite preview` names its
-commit there; so every Playwright backend runs a local stage, `local-tst`, whatever the run's own,
-CI's `STAGE=tst` included (`loadAppBackendEnv()`), and a page takes the version a spec posts.
-`tests/shell/new-version.spec.ts` pins it, and the template's banner spec skips under `reload`.
+`loading`, its `metadata.held` `words`, `write` or `focus` (`src/hooks/use-owed-reload.ts`). Outside
+a local stage the backend also sends a page, at each connect of its stream, the version the
+frontend's `/version.json` names (`backend/app/services/frontend_version_service.py`), and a build
+under `vite preview` names its commit there; so every Playwright backend runs a local stage,
+`local-tst`, whatever the run's own, CI's `STAGE=tst` included (`loadAppBackendEnv()`), and a page
+takes the version a spec posts. `tests/shell/new-version.spec.ts` pins the reload and its wait for a
+console's words and for their answer on its way, and `src/hooks/use-owed-reload.browser.test.tsx`
+what of a field holds it; the template's banner spec skips under `reload`.
 
 ## How a change gets to production
 

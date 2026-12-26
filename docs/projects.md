@@ -516,7 +516,7 @@ inside the head, and nothing overlaps, down to 1200px beside a 420px side panel.
   start was briefed under the switch's other setting (`work.autopilot`, as the timeline reads it),
   its tooltip "The change applies to work started from now on: a running session keeps the grants
   it was briefed with". On a phone it stands in the head where the switch would, a button whose tap
-  shows those words in a popover under it (`BriefedOtherwise`, `autopilot.tsx`).
+  shows those words in a popover under it (`SwitchWarning`, `autopilot.tsx`).
 - **The unattended icon** (`Unattended`, `project-head.tsx`) stands while the head's `unattended` is
   true, in any state, archived included: Lucide's `Bot` in the primary colour (D307), an image and
   never a control, its tooltip and accessible name "Unattended: Pilot creates, finishes and archives
@@ -949,28 +949,28 @@ journal or the project document that changes its text or takes it for the sessio
 document it lets go. The Playwright suite's `projects` fixture (`frontend/tests/support/projects.ts`)
 wraps them (`make`, `makeWithSession`, `makeDraft`, which answers `{id, folder}`, `place`, `save`,
 `saveProjectDocument`, `endTurn`, `doneByPilot`, `attach`, `attachToDraft`, `draft`, `register`,
-`askWriter`, `clarify`, `note`, `alert`, `writeNotable`, `list`, `head`, `transition`, `archiveListed`, `bringBack`, `sightings`, `loadScenario`, the item writes of
-[`timeline.md`](timeline.md), and the work item's of [`work.md`](work.md)), and the page objects
-`projectList` and `projectHead` drive the screens, a spec building a project's URLs with
-`projectAddress(id)`, the folder the testing route answered (a draft created since is at its slug,
-`(await projects.head(id)).address`): `projectList.newProject` is New project and `created()` waits
-for the draft its first message makes, the chats fixture's `openingNew()` putting that draft's
-folder in the store, `projectList.find` and `none` are the head's field and its line,
-`row(view)` a foot row and `view(view)` its view, with its `back`, `find` and `none`,
-`divider` the list's divider, dragged with `drag(by, drop)`, `projectList.statusIcon(name)` reads a tab's icon, its status and
-its glyphs, `projectList.pauseAsk` its question, and `projectList.written(id, kind)` waits for its
-pause or resume to be written;
-`projectHead.autopilot` is the head's switch and `autopilotRow` the phone's menu's, `autopilotWarning`
-the triangle and `autopilotWarningPopover` a phone's popover of its words, `unattended` the
-unattended icon, `autopilotDialog` the switch's dialog,
-`controls()` gives the head's controls' test ids in order, `memberAvatars` and `membersMore` the
-members and their count, and on a phone `donut` the donut alone; the definition chat's page object
-reads Create project (`definitionChat.createReady`, `createButton`, `createLine` and `createAsk`,
-its question), and its `create()` presses it and its question's act and waits for its success ([`chats.md`](chats.md)); `phoneTabs`
-(`phone-tabs-page.ts`) reads a phone's tabs (`tab(key)`, a draft's Chat keyed `timeline`), the Chat
-tab's dot, the Documents tab's count, the page over them and the Plan tab's page. The status and the
-pause are pinned in `tests/projects/project-status.spec.ts`, a tile and its marks in `tile.spec.ts`,
-the badge and its ring in `badge.spec.ts`, the list's head and its field in `list-head.spec.ts`, Finished's
+`askWriter`, `clarify`, `note`, `alert`, `writeNotable`, `list`, `head`, `transition`,
+`archiveListed`, `bringBack`, `loadScenario`, the item writes of [`timeline.md`](timeline.md), and
+the work item's of [`work.md`](work.md)), and the page objects `projectList` and `projectHead` drive
+the screens, a spec building a project's URLs with `projectAddress(id)`, the folder the testing
+route answered (a draft created since is at its slug, `(await projects.head(id)).address`):
+`projectList.newProject` is New project and `created()` waits for the draft its first message makes,
+the chats fixture's `openingNew()` putting that draft's folder in the store, `projectList.find` and
+`none` are the head's field and its line, `row(view)` a foot row and `view(view)` its view, with its
+`back`, `find` and `none`, `divider` the list's divider, dragged with `drag(by, drop)`,
+`projectList.statusIcon(name)` reads a tab's icon, its status and its glyphs, `projectList.pauseAsk`
+its question, and `projectList.written(id, kind)` waits for its pause or resume to be written;
+`projectHead.autopilot` is the head's switch and `autopilotRow` the phone's menu's,
+`autopilotWarning` the triangle, `unattended` the unattended icon, `autopilotDialog` the switch's
+dialog, `controls()` gives the head's controls' test ids in order, `memberAvatars` and `membersMore`
+the members and their count, and on a phone `donut` the donut alone; the definition chat's page
+object reads Create project (`definitionChat.createReady`, `createButton`, `createLine` and
+`createAsk`, its question), and its `create()` presses it and its question's act and waits for its
+success ([`chats.md`](chats.md)); `phoneTabs` (`phone-tabs-page.ts`) reads a phone's tabs
+(`tab(key)`, a draft's Chat keyed `timeline`), the Chat tab's dot, the Documents tab's count, the
+page over them and the Plan tab's page. The status and the pause are pinned in
+`tests/projects/project-status.spec.ts`, a tile and its marks in `tile.spec.ts`, the badge and its
+ring in `badge.spec.ts`, the list's head and its field in `list-head.spec.ts`, Finished's
 and Archived's views in `list-views.spec.ts`, an adopted project's row and head in
 `adopted-project.spec.ts`, the switch's dialog in
 `autopilot.spec.ts` and its row in a phone's menu in `phone-autopilot.spec.ts`; New project in `new-project.spec.ts`, Create project and its pause in

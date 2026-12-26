@@ -536,21 +536,23 @@ turn at the wall, and `turn_resumed.jsonl` beside it an invented turn that carri
 The browser suites are `frontend/tests/shell/gold-bar.spec.ts` and `quota-overrule.spec.ts`,
 `usage-ring.spec.ts`, `usage-popover.spec.ts` and `usage-ahead.spec.ts` beside them, and
 `frontend/tests/work/usage-halts.spec.ts`, `hard-stop.spec.ts` and `nudge.spec.ts`. The unit suite
-has the gold bar's lines as their conditions give them and a pre-approval's press on its way
-(`gold-bar.browser.test.tsx` and `usage-ahead.browser.test.tsx`, in
-`frontend/src/components/shell/`), how a start that a halt holds reads
+has, in `frontend/src/components/shell/`, the gold bar's lines as their conditions give them
+(`gold-bar.browser.test.tsx`), the outage and both halts on it together
+(`gold-bar-halts.browser.test.tsx`), the week's overrule in its popover and its flyout
+(`week-overrule.browser.test.tsx`), the usage ring and its popover as they are drawn
+(`usage-ring.browser.test.tsx` and `usage-popover.browser.test.tsx`) and a pre-approval's press on its
+way (`usage-ahead.browser.test.tsx`); and it has how a start that a halt holds reads
 (`src/lib/utils/status-labels.test.ts`), and that a job dead at the wall offers no Retry while its
 nudge is owed (`src/hooks/use-work-acts.test.ts`). The `controller` fixture's
-`usage({seven_day?, five_hour?}, {answer?, weekResetsAt?, weekLifted?})` has the fake's poll answer
-with those shares, taken now, a window given none left out, and with `answer`, by default an
-invented one that lists those shares (`usageAnswer()`, `frontend/tests/support/usage-answer.ts`),
-null for a reading without one. It returns once the backend's halts are those the shares make at the
-default limits (`conditions.halts(codes)`), the week's none with `weekLifted`, for a share at or
-over the first limit that an overrule lifts, and once `GET /api/usage`, which `conditions.usage()`
-reads, has the week's share, fresh. `usageStale()` has the latest poll fail, the figures going
-stale. After a spec that set the usage, `restore()` puts both shares at 0.1, under every limit, which
-also ends an overrule the spec left holding, and leaves nothing made ahead. A spec that makes one
-ahead sets the usage first, so that it is restored.
+`usage({seven_day?, five_hour?}, {answer?, weekLifted?})` has the fake's poll answer with those
+shares, taken now, a window given none left out, and with `answer`, by default an invented one that
+lists those shares (`usageAnswer()`, `frontend/tests/support/usage-answer.ts`). It returns once the
+backend's halts are those the shares make at the default limits (`conditions.halts(codes)`), the
+week's none with `weekLifted`, for a share at or over the first limit that an overrule lifts, and
+once `GET /api/usage`, which `conditions.usage()` reads, has the week's share, fresh. `usageStale()`
+has the latest poll fail, the figures going stale. After a spec that set the usage, `restore()` puts
+both shares at 0.1, under every limit, which also ends an overrule the spec left holding, and leaves
+nothing made ahead. A spec that makes one ahead sets the usage first, so that it is restored.
 `fileText(env, '/work/.quota-limit-halt-requested')` reads the halt file, `""` while it is written
 and null once deleted. Playwright's backends run the five-hour halt as the hard stop and the week's
 as the cooperative stop (`loadAppBackendEnv()`, [`controller.md`](controller.md)). A spec that needs
@@ -563,5 +565,9 @@ halt of no new work reads is in `src/lib/utils/status-labels.test.ts`.
 A run that stopped halfway is pinned in `test_halted_line.py`, what counts as the line and the reset
 it names; `test_nudge_clock.py`, the clock by itself; `session_start/test_session_start_resume_halted.py`
 and `test_session_start_resume_clock.py` beside it, when its nudge goes and in which words;
-`usage_halts/test_usage_halts_during.py`, what held during a turn; and, in the browser, in
-`nudge.spec.ts`, its lines with their times and a run that finishes under a halt or a pause.
+`usage_halts/test_usage_halts_during.py`, what held during a turn;
+`relay/test_relay_service_usage.py`, a run that finishes under a halt or a pause; in the unit suite,
+`src/components/timeline/work-nudge.browser.test.tsx` and
+`src/components/overlay/session-log-nudge.browser.test.tsx`, its line and its session log with their
+times; and, in the browser, in `nudge.spec.ts`, its way through the week's halt to its nudge, and
+the reset its line names.
