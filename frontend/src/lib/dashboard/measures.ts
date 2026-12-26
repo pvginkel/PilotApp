@@ -19,7 +19,7 @@
  */
 
 import { measureWords, type Words } from './describe';
-import { stateOf, type Answer, type Catalogue } from './queries';
+import { stateOf, type Answer, type Catalogue, type CustomRatio } from './queries';
 import { measureKey, readState, type ViewState } from './state';
 
 type Measure = ViewState['measures'][number];
@@ -132,8 +132,24 @@ export function ratioFormat(measures: Catalogue | undefined, numerator: Simple, 
   return above === undefined || above === formatOf(denominator) ? 'share' : above;
 }
 
+/** The two sides of a ratio, each a figure's measure. */
+export type Sides = Record<'numerator' | 'denominator', Simple>;
+
 /** A side of a ratio, as a state writes it after `m=`. */
 export const sideOf = (written: string): Simple => readState(`m=${written}`).measures[0] as Simple;
+
+/** A side of a new ratio: the figure `key` under its own aggregate, over its fact's own rows; the catalogue's first figure where it has no such one. */
+function freshSide(measures: Catalogue | undefined, key: string): Simple {
+  const figures = measures?.figures ?? [];
+  const figure = figures.find((each) => each.key === key) ?? figures[0];
+  return { kind: 'simple', figure: figure.key, aggregate: figure.aggregate, grain: null, filters: [] };
+}
+
+/** The sides a ratio's form opens on: those of the ratio it changes, and for a new one the cost over the number of Calls. */
+export function sidesOf(measures: Catalogue | undefined, ratio: CustomRatio | null): Sides {
+  if (ratio === null) return { numerator: freshSide(measures, 'cost'), denominator: freshSide(measures, 'calls') };
+  return { numerator: sideOf(ratio.numerator), denominator: sideOf(ratio.denominator) };
+}
 
 const isRatio = (measure: Measure, key: string) => measure.kind === 'ratio' && measure.key === key;
 

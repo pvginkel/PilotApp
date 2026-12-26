@@ -8,18 +8,24 @@
  * (`ratioFormat`), until they pick one. Save keeps it for everyone, under its key: a new one, or one
  * of theirs changed, which every view that shows it shows changed; a name another person's ratio has
  * is said under the field, which stays open. A change keeps the ratio's note, which the form does
- * not show.
+ * not show. `RatioForm` holds the two sides, whose filters' values it reads the labels of, and saves;
+ * what stands is `RatioFormBody`'s.
  */
 
-import { useState } from 'react';
+import { useState, type ComponentType } from 'react';
 import { ArrowLeft, Plus, X } from 'lucide-react';
 import { useValueLabels } from '@/hooks/use-value-labels';
+import { useWordsAgain } from '@/hooks/use-view-words';
 import { isNameTaken, useRatioWrites } from '@/hooks/use-view-writes';
+import type { components } from '@/lib/api/generated/types';
 import { dimensionLabel, type Words } from '@/lib/dashboard/describe';
-import { aggregatesOf, FORMATS, grainOf, grainsOf, overGrain, ratioFormat, sideOf, type Simple } from '@/lib/dashboard/measures';
+import { aggregatesOf, FORMATS, grainOf, grainsOf, overGrain, ratioFormat, sidesOf, type Sides, type Simple } from '@/lib/dashboard/measures';
 import type { CustomRatio } from '@/lib/dashboard/queries';
+import type { LabelOf } from '@/lib/dashboard/scope';
 import { measureKey } from '@/lib/dashboard/state';
-import { FilterPicker } from './scope';
+import { FilterPicker, type PickerProps } from './scope';
+
+type RatioWrite = components['schemas']['CustomRatioWriteSchema.ddf95d6'];
 
 type Format = (typeof FORMATS)[number];
 
@@ -35,11 +41,11 @@ const FORMAT_WORDS: Record<Format, string> = {
   share: 'A percentage',
 };
 
-type Side = 'numerator' | 'denominator';
+type Side = keyof Sides;
 
 const SIDE_WORDS: Record<Side, string> = { numerator: 'Numerator', denominator: 'Denominator' };
 
-interface RatioFormProps {
+export interface RatioFormProps {
   /** The person's ratio it changes; none for a new one. */
   ratio: CustomRatio | null;
   /** The view's scope: what a side's filter's values are read in. */
@@ -51,22 +57,48 @@ interface RatioFormProps {
   onBack: () => void;
 }
 
-export function RatioForm({ ratio, scope, words, onSaved, onBack }: RatioFormProps) {
+export function RatioForm({ onSaved, ...form }: RatioFormProps) {
+  const { ratio, scope, words } = form;
+  useWordsAgain();
   const { save } = useRatioWrites();
+  const [sides, setSides] = useState(() => sidesOf(words.measures, ratio));
+  const label = useValueLabels(Object.values(sides).flatMap((side) => side.filters.flatMap((filter) => filter.values.map((value) => ({ dimension: filter.dimension, value, scope })))));
+  return (
+    <RatioFormBody
+      {...form}
+      sides={sides}
+      onSide={(side, measure) => setSides((was) => ({ ...was, [side]: measure }))}
+      label={label}
+      pending={save.isPending}
+      onSave={(body, refused) => save.mutate({ ratio, body }, { onSuccess: (saved) => onSaved(saved.key), onError: (error) => refused(isNameTaken(error)) })}
+      picker={FilterPicker}
+    />
+  );
+}
+
+interface RatioFormBodyProps extends Omit<RatioFormProps, 'onSaved'> {
+  sides: Sides;
+  /** A side changed to `measure`. */
+  onSide: (side: Side, measure: Simple) => void;
+  /** The words of the values the sides' own filters name. */
+  label: LabelOf;
+  /** The save is under way. */
+  pending: boolean;
+  /** Saves the ratio as the form has it, `refused` called where the write fails, told whether another ratio has the name. */
+  onSave: (write: RatioWrite, refused: (taken: boolean) => void) => void;
+  /** Picks a filter of a side's own, in the form's place. */
+  picker: ComponentType<PickerProps>;
+}
+
+/** The form on its two sides, or the picker of a filter of one side's own in its place. */
+export function RatioFormBody({ ratio, scope, words, onBack, sides, onSide, label, pending, onSave, picker: Picker }: RatioFormBodyProps) {
   const figures = words.measures?.figures ?? [];
   const [name, setName] = useState(ratio?.name ?? '');
-  const [sides, setSides] = useState<Record<Side, Simple>>(() =>
-    ratio === null
-      ? { numerator: fresh(words, 'cost'), denominator: fresh(words, 'calls') }
-      : { numerator: sideOf(ratio.numerator), denominator: sideOf(ratio.denominator) },
-  );
   const [picked, setPicked] = useState<Format | null>(ratio?.format ?? null);
   const [filtering, setFiltering] = useState<Side | null>(null);
   const [taken, setTaken] = useState(false);
-  const label = useValueLabels(Object.values(sides).flatMap((side) => side.filters.flatMap((filter) => filter.values.map((value) => ({ dimension: filter.dimension, value, scope })))));
   const format = picked ?? ratioFormat(words.measures, sides.numerator, sides.denominator);
   const typed = name.trim();
-  const set = (side: Side, measure: Simple) => setSides((was) => ({ ...was, [side]: measure }));
 
   if (filtering !== null) {
     const side = sides[filtering];
@@ -80,13 +112,13 @@ export function RatioForm({ ratio, scope, words, onSaved, onBack }: RatioFormPro
           </button>
           <span className="t">{`A filter of the ${SIDE_WORDS[filtering].toLowerCase()}’s own`}</span>
         </div>
-        <FilterPicker
+        <Picker
           scope={scope}
           label={label}
           words={words}
           forMeasure={fact}
           onAdd={(chip) => {
-            set(filtering, { ...side, filters: [...side.filters.filter((filter) => filter.dimension !== chip.dimension), { dimension: chip.dimension, values: chip.values, negated: chip.negated }] });
+            onSide(filtering, { ...side, filters: [...side.filters.filter((filter) => filter.dimension !== chip.dimension), { dimension: chip.dimension, values: chip.values, negated: chip.negated }] });
             back();
           }}
           onClose={back}
@@ -96,15 +128,9 @@ export function RatioForm({ ratio, scope, words, onSaved, onBack }: RatioFormPro
   }
 
   const submit = () => {
-    if (typed === '' || save.isPending) return;
-    save.mutate(
-      // A change keeps the note the ratio carries, which the form does not show: a write without one sets none.
-      { ratio, body: { name: typed, numerator: measureKey(sides.numerator), denominator: measureKey(sides.denominator), format, ...(ratio === null ? {} : { note: ratio.note }) } },
-      {
-        onSuccess: (saved) => onSaved(saved.key),
-        onError: (error) => setTaken(isNameTaken(error)),
-      },
-    );
+    if (typed === '' || pending) return;
+    // A change keeps the note the ratio carries, which the form does not show: a write without one sets none.
+    onSave({ name: typed, numerator: measureKey(sides.numerator), denominator: measureKey(sides.denominator), format, ...(ratio === null ? {} : { note: ratio.note }) }, setTaken);
   };
   const heading = ratio === null ? 'New ratio' : 'Change the ratio';
   return (
@@ -140,7 +166,7 @@ export function RatioForm({ ratio, scope, words, onSaved, onBack }: RatioFormPro
         </p>
       )}
       {(['numerator', 'denominator'] as const).map((side) => (
-        <SideField key={side} side={side} measure={sides[side]} label={label} words={words} onChange={(measure) => set(side, measure)} onFilter={() => setFiltering(side)} />
+        <SideField key={side} side={side} measure={sides[side]} label={label} words={words} onChange={(measure) => onSide(side, measure)} onFilter={() => setFiltering(side)} />
       ))}
       <label className="dash-ratioside">
         <span className="k">Reads as</span>
@@ -153,7 +179,7 @@ export function RatioForm({ ratio, scope, words, onSaved, onBack }: RatioFormPro
         </select>
       </label>
       <div className="row foot">
-        <button type="button" className="btn btn-primary btn-sm" disabled={typed === '' || save.isPending} onClick={submit} data-testid="dashboard.ratio-form.save">
+        <button type="button" className="btn btn-primary btn-sm" disabled={typed === '' || pending} onClick={submit} data-testid="dashboard.ratio-form.save">
           Save
         </button>
       </div>
@@ -162,17 +188,10 @@ export function RatioForm({ ratio, scope, words, onSaved, onBack }: RatioFormPro
   );
 }
 
-/** A side of a new ratio: the figure `key` under its own aggregate, over its fact's own rows; the catalogue's first figure where it has no such one. */
-function fresh(words: Words, key: string): Simple {
-  const figures = words.measures?.figures ?? [];
-  const figure = figures.find((each) => each.key === key) ?? figures[0];
-  return { kind: 'simple', figure: figure.key, aggregate: figure.aggregate, grain: null, filters: [] };
-}
-
 interface SideFieldProps {
   side: Side;
   measure: Simple;
-  label: (dimension: string, value: string | null) => string;
+  label: LabelOf;
   words: Words;
   onChange: (measure: Simple) => void;
   onFilter: () => void;
