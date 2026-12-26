@@ -14,7 +14,7 @@ projects:
       - cexec aac-tools arch-validate docs/architecture/*.yaml
     # No `test:` here on purpose. The root project owns `run-suite`
     # (tools/suite_runner), which is CI's single entry point and runs the
-    # backend and frontend suites itself — declaring it here would make
+    # backend's suite and the frontend's two itself — declaring it here would make
     # `kc project test` run the suites two extra times. The per-component
     # verbs below are those same suites, once each. CI keeps using
     # `uv run run-suite` because it also needs the JUnit XML, the retries

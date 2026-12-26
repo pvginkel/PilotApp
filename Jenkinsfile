@@ -1,5 +1,5 @@
-// Tests PilotApp and builds its images side by side: the frontend's suite and the backend's in a
-// Kubernetes Job each, and in the pod the pilot-sync sidecar's, the editors' proxy's and the
+// Tests PilotApp and builds its images side by side: Playwright's suite, the frontend's unit suite and
+// the backend's in a Kubernetes Job each, and in the pod the pilot-sync sidecar's, the editors' proxy's and the
 // collector's tests and the pilot, pilot-ui, pilot-sync, pilot-collector and pilot-codeproxy images,
 // each pushed as dev-<n>. Once all of it is green, it moves the images' dev-latest to dev-<n> and pins
 // all but pilot-sync into PilotDeploy's main, which Argo CD syncs to pilot-dev.
@@ -156,12 +156,12 @@ pipeline {
                                 install: 'uv sync --locked --no-dev',
                                 run: 'uv run --no-sync',
                                 suites: ['frontend'],
-                                // Each Job has a PostgreSQL of its own to create and drop its
-                                // databases on, at the default TEST_DATABASE_ADMIN_URL, Playwright's
-                                // for the backend it boots per worker. It starts with the suite, so
-                                // the suite runner waits for it
+                                // This Job and the backend's have a PostgreSQL each to create and
+                                // drop their databases on, at the default TEST_DATABASE_ADMIN_URL,
+                                // Playwright's for the backend it boots per worker. It starts with
+                                // the suite, so the suite runner waits for it
                                 // (backend/scripts/wait-for-services.py). Its major version is
-                                // production's, in every Job.
+                                // production's, in both Jobs.
                                 services: [
                                     [name: 'postgres', image: 'postgres:18-trixie', env: [
                                         POSTGRES_PASSWORD: 'postgres',
@@ -176,6 +176,29 @@ pipeline {
                                     // Playwright's workers (--workers), four as `kc project test` has.
                                     BUILD_CACHE: 'true',
                                     PLAYWRIGHT_WORKERS: '4',
+                                ],
+                                secrets: [],
+                            )
+                        }
+                    }
+                }
+
+                // The frontend's unit tests, in Node and in headless Chromium. They have no backend and
+                // no database, so the Job has no service. It runs where the backend's does and under its
+                // limit, for the few minutes it takes.
+                stage('Test frontend-unit') {
+                    steps {
+                        script {
+                            modernApp.testSuites(
+                                job: 'pilot-frontend-unit-validation',
+                                nodes: 'other',
+                                cpu: [request: '100m', limit: '2400m'],
+                                install: 'uv sync --locked --no-dev',
+                                run: 'uv run --no-sync',
+                                suites: ['frontend-unit'],
+                                services: [],
+                                env: [
+                                    BUILD_CACHE: 'true',
                                 ],
                                 secrets: [],
                             )
@@ -243,7 +266,7 @@ pipeline {
                 }
 
                 // The collector's tests are no suite of a validation Job either: run-suite runs the
-                // backend's and the frontend's alone. They need no service. The walk's proof against
+                // backend's and the frontend's two alone. They need no service. The walk's proof against
                 // Pilot's routes is the backend suite's (backend/tests/collector). The environment is
                 // made outside the tree, and pytest writes no bytecode and no cache into it.
                 stage('Test collector') {

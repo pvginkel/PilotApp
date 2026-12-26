@@ -883,9 +883,9 @@ the component or the module, under its name, and is looked for there: a page her
 its subject, and of its unit tests only some. What only the whole app shows is the Playwright suite's, which
 this section is on
 ([`change-discipline.md`](change-discipline.md#a-behaviour-is-proven-at-the-lowest-layer-that-can-show-it)).
-`run-suite`, CI's entry point, runs the two as its one frontend suite: the unit tests first, whole
-whatever it was asked to select, their report `frontend-unit.xml`, and then Playwright, whether they
-passed or not.
+`run-suite`, CI's entry point, has them as two suites too, each a Job of its own in CI
+([`deployment.md`](deployment.md#the-build)): `frontend-unit`, the unit tests, and `frontend`,
+Playwright's.
 
 A whole run of the Playwright suite is on one production build in test mode (D278). The frontend
 test verb builds it with `VITE_TEST_MODE=true pnpm build-fast`, the lint verb running the check

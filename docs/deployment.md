@@ -67,17 +67,18 @@ dev until all of it is green. Its stages, in order:
    (`codeproxy/scripts/build.sh`, in the `golang` container). Every worker of the browser suite runs
    both, and the suite's Job has no Go to build them with, so they go to it with the tree
    ([`codeproxy.md`](codeproxy.md#the-fake-editor)).
-3. **`Test and build images`** starts six stages at once. A red one stops no other, so a build's
+3. **`Test and build images`** starts seven stages at once. A red one stops no other, so a build's
    page names every failure:
-   - `Test frontend`, the frontend's unit suite ([`unit-tests.md`](unit-tests.md)) and then, red or
-     green, the Playwright suite, once on a test-mode build under `vite preview`
+   - `Test frontend`, the Playwright suite, once on a test-mode build under `vite preview`
      ([`ui.md`](ui.md#testing-it)), at four workers;
+   - `Test frontend-unit`, the frontend's unit suite ([`unit-tests.md`](unit-tests.md)), with no build
+     of the app;
    - `Test backend`, the backend's suite, on three processes;
    - `Test sidecar`, `go vet` and `go test -race` of `sidecar/` in a `golang` container on the image
      this environment's `go` tool runs;
    - `Test codeproxy`, the same of `codeproxy/`, in that container;
    - `Test collector`, the collector's tests in the pod's `modern-app-toolchain` container, on the
-     image the two suites run on ([`collector.md`](collector.md#testing-it)). A red one shows in its
+     image the suites' Jobs run ([`collector.md`](collector.md#testing-it)). A red one shows in its
      stage's console alone: it is no JUnit suite of the build;
    - `Build images`, one after another in the pod's one kaniko container, so that a red one skips
      those after it: `registry:5000/pilot` (the backend), `registry:5000/pilot-ui` (the UI),
@@ -97,19 +98,20 @@ dev until all of it is green. Its stages, in order:
 runs the tests alone and says so in its build's description, which opens with `Tests alone`: it
 counts its builds from 1, so its images would write over old `dev-<n>` of `main`'s. `Checkout` takes
 the branch from what its own checkout answers, `GIT_BRANCH`, `origin/main` in `PilotApp/Build-Main`.
-`BRANCH_NAME`, which `when { branch 'main' }` reads, is set in a multibranch job alone, and neither
-job is one.
+`BRANCH_NAME`, which `when { branch 'main' }` reads, is set in a multibranch job alone, which none of
+these is.
 
 A build with a red test or image reaches neither of the last two: its `dev-<n>` images stay behind
 in the registry, and dev's pod and every `dev-latest`, the dev store's `pilot-sync` among them, stay
 at the last green build's. One that fails as it writes its pins has moved `dev-latest` already. A new
 build aborts one still running, and Jenkins aborts one that takes over 60 minutes (D371).
 
-**Each suite runs in a pod of its own**, a Kubernetes Job with its own PostgreSQL, through the
-pipeline library's `modernApp.testSuites`. The other four stages run in the build's one agent pod,
-which prefers srvk8s1, the node for Jenkins' pods (D366).
+**The backend's suite and the frontend's two run in a pod of their own each**, a Kubernetes Job,
+through the pipeline library's `modernApp.testSuites`; Playwright's and the backend's have a
+PostgreSQL each in it. The other four stages run in the build's one agent pod, which prefers srvk8s1,
+the node for Jenkins' pods (D366).
 
-- **The frontend's**, `pilot-frontend-validation-<n>`, prefers srvk8s1 too, for the cores
+- **Playwright's**, `pilot-frontend-validation-<n>`, prefers srvk8s1 too, for the cores
   Playwright's four workers keep busy, and requests one CPU, which holds its share against the agent
   pod's work.
 - **The backend's**, `pilot-backend-validation-<n>`, goes to srvk8s2 or srvk8s3, so that it takes no
@@ -118,11 +120,13 @@ which prefers srvk8s1, the node for Jenkins' pods (D366).
   three, and requests `100m`, since those pods request none and a larger request would outweigh
   them. `run-suite` stops pytest after 45 minutes, so that a busy node makes a build slow and not red
   (D372).
+- **The unit suite's**, `pilot-frontend-unit-validation-<n>`, goes where the backend's does, at the
+  same limit and request, for the few minutes it takes.
 
-Neither pod tolerates srvk8s4's taint, and neither states a memory request, which the cluster sets.
-The build's description has a part for each suite, in the order they ended, `exit=0; frontend … |
-exit=0; backend …`; its test report counts both, and its archive has each one's logs, in
-`pilot-frontend-validation/` and `pilot-backend-validation/`.
+None of the three tolerates srvk8s4's taint, and none states a memory request, which the cluster sets.
+The build's description has a part for each suite, in the order they ended, `exit=0; frontend-unit … |
+exit=0; frontend … | exit=0; backend …`; its test report counts all three, and its archive has each
+one's logs, in the folder of its Job's name without the number.
 
 #### A push of docs alone
 

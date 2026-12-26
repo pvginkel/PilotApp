@@ -3,20 +3,29 @@
 The same command runs locally and in CI (the Jenkinsfile's validation Jobs,
 each with its --suite).
 
-Flow:
-  1. install the backend (uv)
-  2. wait for services, when backend/scripts/wait-for-services.py exists
-  3. run backend pytest
-  4. install the frontend's npm deps (standalone pnpm project), build the
-     frontend once with VITE_TEST_MODE=true, install the Playwright browser,
-     run the frontend's unit tests (Vitest), and run Playwright once on that
-     build under `vite preview` (PLAYWRIGHT_PREVIEW_MODE=true)
+Flow, each step for the suites that need it:
+  1. backend, frontend: install the backend (uv)
+  2. backend, frontend: wait for services, when
+     backend/scripts/wait-for-services.py exists
+  3. backend: run pytest
+  4. frontend-unit, frontend: install the frontend's npm deps (standalone pnpm
+     project) and the Playwright browser
+  5. frontend-unit: generate the API client and run the frontend's unit tests
+     (Vitest)
+  6. frontend: build the frontend once with VITE_TEST_MODE=true, and run
+     Playwright once on that build under `vite preview`
+     (PLAYWRIGHT_PREVIEW_MODE=true)
 
 Step 2 is the app's hook for sidecars that are slow to come up in CI (a search
 engine, a message broker): the script runs under the backend's uv venv and
 must exit non-zero if a service never becomes ready.
 
-Step 4's build is `pnpm build`, its check (lint, the type check, knip)
+Step 5's tests need no backend, no service and no build. They run whole,
+whatever --frontend-args selects. They need the browser, which a part of them
+runs in, and the API client, which git leaves out and the components import. A
+red one does not stop Playwright.
+
+Step 6's build is `pnpm build`, its check (lint, the type check, knip)
 included, under VITE_TEST_MODE=true, which puts the Playwright bridges into
 the bundle. The whole suite, or the selection --frontend-args gives it, runs
 on that build, the specs tagged @preview with it: they need a production
@@ -24,11 +33,6 @@ build, such as the SSE SharedWorker's, and skip on the dev server. It leaves
 dist/ a test-mode build; .dockerignore keeps dist/ out of the image, whose
 build stays plain. A direct `pnpm playwright test` stays on the Vite dev
 server.
-
-Its unit tests are the frontend suite's too, in a report of their own. They
-run whole, whatever --frontend-args selects, and need no backend and no
-build: they wait for the browser, which part of them runs in, and for the
-API client the build generates. A red one does not stop Playwright.
 
 The build cache (--build-cache, or BUILD_CACHE=true, which CI sets) restores
 the frontend's pnpm store before the install and uploads it after a miss,
@@ -102,13 +106,14 @@ class StepResult(NamedTuple):
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(
-        description=f"Run the {APP_NAME} backend and frontend test suites, the frontend's "
-                    "Playwright tests once on a test-mode build under `vite preview`.",
+        description=f"Run the {APP_NAME} test suites: the backend's, the frontend's unit tests, "
+                    "and its Playwright tests, once on a test-mode build under `vite preview`.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""\
 examples:
   %(prog)s --suite backend
   %(prog)s --suite backend --backend-args "tests/test_foo.py -k bar"
+  %(prog)s --suite frontend-unit
   %(prog)s --suite frontend --frontend-args "tests/e2e/foo.spec.ts"
   %(prog)s --max-failures 10
   %(prog)s --suite backend --junitxml-dir results   # keep the JUnit XML reports
@@ -116,14 +121,13 @@ examples:
     )
     parser.add_argument(
         "--suite", default=",".join(ALL_SUITES),
-        help="Comma-separated suites: backend, frontend (default: all)",
+        help=f"Comma-separated suites: {', '.join(ALL_SUITES)} (default: all)",
     )
     parser.add_argument("--backend-args", default="",
                         help='Extra pytest arguments (e.g., "tests/test_foo.py -k bar")')
     parser.add_argument("--frontend-args", default="",
                         help='Extra playwright arguments, a selection of spec files among them '
-                             '(e.g., "tests/foo.spec.ts"), for the run on the test-mode build; '
-                             'the unit tests run whole')
+                             '(e.g., "tests/foo.spec.ts"), for the run on the test-mode build')
     parser.add_argument("--max-failures", type=int, default=None,
                         help="Max failures before stopping (pytest --maxfail / vitest --bail / "
                              "playwright --max-failures)")
@@ -263,6 +267,13 @@ def _run_pytest(args, report_dir, backend, extra, results):
 # Frontend
 # ---------------------------------------------------------------------------
 
+def _skip(steps, why, results):
+    """Record the steps that do not run, since one before them failed."""
+    for step in steps:
+        progress_skip(progress_start(f"Running {step}"))
+        results.append(StepResult(step, False, f"Skipped ({why})", None))
+
+
 def _install_frontend(args, frontend, results):
     """Install the frontend's npm deps, through the build cache when it is on, and record it.
 
@@ -301,9 +312,39 @@ def _install_frontend(args, frontend, results):
     return ok
 
 
-def _build_and_test_frontend(args, report_dir, frontend, extra, results):
-    """Build the frontend in test mode, install the Playwright browser, run the unit tests
-    and run Playwright on the build, recording each step.
+def _install_browser(frontend, results):
+    """Install the Chromium build the installed Playwright pins, for the unit tests and for
+    Playwright, and record it.
+
+    A no-op when it is already in the browser cache. The CI validation image carries no
+    browser, so every CI run downloads it. The suites run without it too, and go red by
+    themselves.
+    """
+    col = progress_start("Installing Playwright browser")
+    ok, detail = _install_cmd(
+        ["pnpm", "playwright", "install", "chromium"], cwd=frontend, timeout=900
+    )
+    progress_end(ok, col)
+    results.append(StepResult("playwright install", ok, detail, None))
+
+
+def _generate_and_run_vitest(args, report_dir, frontend, results):
+    """Generate the API client and run the unit tests, recording each step.
+
+    Returns success.
+    """
+    col = progress_start("Generating API client")
+    ok, detail = _install_cmd(["pnpm", "generate:api:build"], cwd=frontend, timeout=300)
+    progress_end(ok, col)
+    results.append(StepResult("frontend API client", ok, detail, None))
+    if not ok:
+        _skip(["frontend unit"], "API client failed", results)
+        return False
+    return _run_vitest(args, report_dir, frontend, results)
+
+
+def _build_and_run_playwright(args, report_dir, frontend, extra, results):
+    """Build the frontend in test mode and run Playwright on the build, recording each step.
 
     Returns success.
     """
@@ -316,32 +357,15 @@ def _build_and_test_frontend(args, report_dir, frontend, extra, results):
     )
     progress_end(ok, col)
     results.append(StepResult("frontend build", ok, detail, None))
-
     if not ok:
-        for step in ("unit", "playwright"):
-            col = progress_start(f"Running frontend {step} tests")
-            progress_skip(col)
-            results.append(StepResult(f"frontend {step}", False, "Skipped (build failed)", None))
+        _skip(["frontend playwright"], "build failed", results)
         return False
-
-    # Download the Chromium build the installed Playwright pins; a no-op
-    # when it is already in the browser cache. The CI validation image
-    # carries no browser, so every CI run downloads it.
-    col = progress_start("Installing Playwright browser")
-    ok_pw, detail_pw = _install_cmd(
-        ["pnpm", "playwright", "install", "chromium"], cwd=frontend, timeout=900
-    )
-    progress_end(ok_pw, col)
-    results.append(StepResult("playwright install", ok_pw, detail_pw, None))
-
-    ok_unit = _run_vitest(args, report_dir, frontend, results)
-    return _run_playwright(args, report_dir, frontend, extra, results) and ok_unit
+    return _run_playwright(args, report_dir, frontend, extra, results)
 
 
 def _run_vitest(args, report_dir, frontend, results):
     """Run the frontend's unit tests, in Node and in the Playwright browser, and record it.
 
-    The report's name begins with the suite's, by which CI counts it as the frontend's.
     Returns success.
     """
     report = report_dir / "frontend-unit.xml"
@@ -397,14 +421,43 @@ def _run_playwright(args, report_dir, frontend, extra, results):
 # Suite orchestration
 # ---------------------------------------------------------------------------
 
+def _test_frontend(args, report_dir, frontend, extra, results):
+    """Install the frontend once and run those of its two suites that are selected, the
+    second whatever became of the first.
+
+    Returns success.
+    """
+    if not frontend.is_dir():
+        col = progress_start("Installing npm dependencies")
+        progress_end(False, col)
+        results.append(StepResult("frontend install", False,
+                                  f"Directory not found: {frontend}", None))
+        return False
+
+    unit, playwright = (suite in args.suites for suite in ("frontend-unit", "frontend"))
+    if not _install_frontend(args, frontend, results):
+        _skip((["frontend unit"] if unit else [])
+              + (["frontend build", "frontend playwright"] if playwright else []),
+              "install failed", results)
+        return False
+    _install_browser(frontend, results)
+
+    ok = True
+    if unit:
+        ok = _generate_and_run_vitest(args, report_dir, frontend, results)
+    if playwright:
+        ok = _build_and_run_playwright(args, report_dir, frontend, extra, results) and ok
+    return ok
+
+
 def run_tests(args, report_dir):
     """Run test steps for selected suites. Returns (exit_code, results).
 
     results is a list of StepResult; the test runs write their JUnit XML
-    reports into report_dir. exit_code is 1 when the backend or frontend
-    install fails or its directory is missing, the service wait fails, or the
-    frontend build or a test run fails: CI reads only the exit code, so a
-    suite whose tests never ran must not pass.
+    reports into report_dir. exit_code is 1 when an install that a selected
+    suite needs fails or its directory is missing, the service wait fails, or
+    the API client, the frontend build or a test run fails: CI reads only the
+    exit code, so a suite whose tests never ran must not pass.
     """
     backend = REPO_ROOT / "backend"
     frontend = REPO_ROOT / "frontend"
@@ -415,11 +468,13 @@ def run_tests(args, report_dir):
         "frontend": shlex.split(args.frontend_args) if args.frontend_args else [],
     }
 
-    # --- Backend install (always — the frontend's Playwright harness boots the
-    #     backend per worker, so the backend venv is needed even for frontend-only runs) ---
-    backend_installed = _install_backend(backend, results)
-    if not backend_installed:
-        exit_code = 1
+    # --- Backend install (for the frontend's Playwright suite too, whose harness
+    #     boots the backend per worker) ---
+    backend_installed = False
+    if {"backend", "frontend"}.intersection(args.suites):
+        backend_installed = _install_backend(backend, results)
+        if not backend_installed:
+            exit_code = 1
 
     # --- Service readiness (app hook) ---
     wait_script = backend / "scripts" / "wait-for-services.py"
@@ -443,23 +498,10 @@ def run_tests(args, report_dir):
             exit_code = 1
 
     # --- Frontend ---
-    if "frontend" in args.suites:
-        pnpm_installed = _install_frontend(args, frontend, results)
-
-        if not frontend.is_dir():
-            col = progress_start("Building frontend")
-            progress_end(False, col)
-            results.append(StepResult("frontend build", False, f"Directory not found: {frontend}", None))
-            exit_code = 1
-        elif not pnpm_installed:
-            for step in ("build", "unit", "playwright"):
-                col = progress_start(f"Running frontend {step}" if step != "build" else "Building frontend")
-                progress_skip(col)
-                results.append(StepResult(f"frontend {step}", False, "Skipped (install failed)", None))
-            exit_code = 1
-        elif not _build_and_test_frontend(args, report_dir, frontend, extra_args["frontend"],
-                                          results):
-            exit_code = 1
+    if {"frontend-unit", "frontend"}.intersection(args.suites) and not _test_frontend(
+        args, report_dir, frontend, extra_args["frontend"], results
+    ):
+        exit_code = 1
 
     return exit_code, results
 

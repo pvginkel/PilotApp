@@ -311,9 +311,13 @@ that has none needs `pnpm generate:api:build` before it.
 **The suite takes no test suite lock**, though it runs on four workers: it starts no backend and no
 database, so it starts at once, whatever else runs on the node. A gate runs it whole, whatever the
 phase changed, since a selection would save seconds alone
-([`suites.md`](suites.md#the-tests-a-gate-selects)). In CI it is part of the
-stage `Test frontend`, before Playwright, its report `frontend-unit.xml`
-([`ui.md`](ui.md#testing-it)).
+([`suites.md`](suites.md#the-tests-a-gate-selects)).
+
+**In CI it is a stage and a Job of its own**, `Test frontend-unit`
+([`deployment.md`](deployment.md#the-build)): `run-suite --suite frontend-unit` installs the packages
+and the browser, generates the API client and runs the tests, its report `frontend-unit.xml`, with no
+build of the app, no backend and no database. A test that needs one of those passes here, where the
+checkout has them, and fails there.
 
 **The browser has five minutes to start**, `START` in the config, where Vitest gives it one. On a
 first run, as each of CI's is, the packages are bundled while the pages open, and on a loaded node
