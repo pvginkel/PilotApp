@@ -17,7 +17,7 @@ import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
 import { NONE_LEFT } from '../support/dashboard-bounds';
 import { expectConsoleError, makeUnique } from '../support/helpers';
-import { waitForSseEvent } from '../support/helpers/test-events';
+import { getTestEventBuffer, waitForSseEvent } from '../support/helpers/test-events';
 import { slowNetwork } from '../support/network';
 import { dashboardAddress, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
@@ -167,8 +167,13 @@ test.describe('The strip under a series', () => {
     const { height } = await box(dashboard.series);
     const { y } = await box(dashboard.seriesCaption);
 
-    // Under way for longer than any other request may be: no tint of a slow connection takes the presses.
-    await page.clock.fastForward('00:09');
+    // Under way for longer than any other request may be, 8 s: no tint of a slow connection takes the presses. In two
+    // moves, the stream's next heartbeat between them: one comes each 5 s, and a page that hears none for 10 s opens the
+    // stream again and reads everything anew.
+    await page.clock.fastForward('00:04');
+    getTestEventBuffer(page).clear();
+    await waitForSseEvent(page, { streamId: 'connection', phase: 'message', event: 'heartbeat' });
+    await page.clock.fastForward('00:04');
     await dashboard.options.click();
     await expect(dashboard.optionGroup('Events')).toHaveText(/The events are on their way…$/);
     await page.keyboard.press('Escape');
