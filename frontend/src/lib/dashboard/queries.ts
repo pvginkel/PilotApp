@@ -42,7 +42,7 @@ import { taskAnswer, type Listen } from './task';
 type Address = components['schemas']['AddressResponseSchema.b67cf98'];
 type WholeTexts = components['schemas']['ReadingTextsResponseSchema.ac264a0'];
 type WholeBlock = components['schemas']['ReadingBlockResponseSchema.ac264a0'];
-type Values = components['schemas']['ValuesResponseSchema.b67cf98'];
+export type Values = components['schemas']['ValuesResponseSchema.b67cf98'];
 export type Catalogue = components['schemas']['CatalogueResponseSchema.b67cf98'];
 export type Favourites = components['schemas']['FavouritesSchema.ddf95d6'];
 export type SavedView = components['schemas']['CatalogueResponseSchema.b67cf98.SavedViewSchema'];
@@ -64,7 +64,7 @@ export const OVER_STREAM = 'overStream';
 export const KEPT_FROM_WRITES = { [WRITES_PASS_OVER]: true };
 
 /** The quick filters' counts and amounts of a view (`backend/app/schemas/dashboard.py`, `QuickFilterCountsSchema`), the task's result. */
-interface QuickFilterCounts {
+export interface QuickFilterCounts {
   quick_filters: { key: string; count: number; amount: number | null }[];
 }
 

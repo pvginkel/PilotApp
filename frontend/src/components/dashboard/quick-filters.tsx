@@ -10,7 +10,8 @@
  * are everyone's: read again each time the line shows, as the new tab's panel reads its lists, and
  * their counts asked again once for the line's list where their answer lacks one it lists, which
  * another person made meanwhile. A pane's foot names one it makes (`QuickFilterName`), a dimension's
- * pane's or an each-item threshold's.
+ * pane's or an each-item threshold's. `QuickFilters` and `QuickFilterName` read and write; what
+ * stands is `QuickFiltersBody`'s and `QuickFilterNameBody`'s.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -22,12 +23,12 @@ import { useFailureShown } from '@/hooks/use-dashboard-view';
 import { useQuickFilterWrites } from '@/hooks/use-view-writes';
 import type { Words } from '@/lib/dashboard/describe';
 import { figure, whole } from '@/lib/dashboard/figures';
-import { catalogueQuery, quickFilterCountsQuery, type QuickFilter } from '@/lib/dashboard/queries';
+import { catalogueQuery, quickFilterCountsQuery, type QuickFilter, type QuickFilterCounts } from '@/lib/dashboard/queries';
 import { chipDoes, chipText, chipWords, QUICK_FILTER_NAME_LENGTH, type LabelOf } from '@/lib/dashboard/scope';
 import { chipKey, chipOf, countsKey, type Chip, type ViewState } from '@/lib/dashboard/state';
 import { cn } from '@/lib/utils';
 
-interface QuickFiltersProps {
+export interface QuickFiltersProps {
   state: ViewState;
   label: LabelOf;
   words: Words;
@@ -35,13 +36,13 @@ interface QuickFiltersProps {
   onState: (state: ViewState) => void;
 }
 
-export function QuickFilters({ state, label, words, onState }: QuickFiltersProps) {
+export function QuickFilters(props: QuickFiltersProps) {
+  const { state } = props;
   const held = useQuery({ ...catalogueQuery('stored'), staleTime: 0 }).data?.quick_filters;
   const { addEventListener, isConnected, requestId } = useSseContext();
   const counts = useQuery({ ...quickFilterCountsQuery(countsKey(state), addEventListener, isConnected ? requestId : null), placeholderData: keepPreviousData });
   useFailureShown(counts);
-  const writes = useQuickFilterWrites();
-  const [removing, setRemoving] = useState<QuickFilter | null>(null);
+  const { remove } = useQuickFilterWrites();
   const offered = held?.filter((each) => each.offered) ?? [];
   // A quick filter another person made since the counts were read is not in their answer: the counts are asked again, once for the line's list.
   const listed = offered.map((each) => each.key).join(',');
@@ -54,13 +55,41 @@ export function QuickFilters({ state, label, words, onState }: QuickFiltersProps
     askedFor.current = listed;
     void readCounts();
   }, [lacking, listed, readCounts]);
+  return (
+    <QuickFiltersBody
+      {...props}
+      offered={offered}
+      counts={counts.data?.quick_filters}
+      changing={counts.isPlaceholderData}
+      pending={remove.isPending}
+      onRemove={(quickFilter, over) => remove.mutate(quickFilter, { onSettled: over })}
+    />
+  );
+}
+
+interface QuickFiltersBodyProps extends QuickFiltersProps {
+  /** The quick filters the line lists, in the order they were made. */
+  offered: readonly QuickFilter[];
+  /** Each one's count and its figure's amount in the view's scope; none before the first answer. */
+  counts: QuickFilterCounts['quick_filters'] | undefined;
+  /** The counts are the last scope's, the next on their way. */
+  changing: boolean;
+  /** A remove is under way. */
+  pending: boolean;
+  /** Removes one for everyone, `over` called once the write has ended, well or not. */
+  onRemove: (quickFilter: QuickFilter, over: () => void) => void;
+}
+
+/** The line on what is read of it, and the dialog its × asks in; nothing where none is offered. */
+export function QuickFiltersBody({ state, label, words, onState, offered, counts, changing, pending, onRemove }: QuickFiltersBodyProps) {
+  const [removing, setRemoving] = useState<QuickFilter | null>(null);
   if (offered.length === 0) return null;
-  const counted = new Map(counts.data?.quick_filters.map((each) => [each.key, each]));
+  const counted = new Map(counts?.map((each) => [each.key, each]));
   const formatOf = (amount: string) => words.measures?.figures?.find((each) => each.key === amount)?.format;
   const toggle = (key: string, on: boolean) =>
     onState({ ...state, quickFilters: on ? state.quickFilters.filter((each) => each !== key) : [...state.quickFilters, key], selected: null });
   return (
-    <div className={cn('dash-line dash-quick-line', counts.isPlaceholderData && 'changing')} role="group" aria-label="Quick filters" aria-busy={counts.isPlaceholderData} data-testid="dashboard.quick-filters">
+    <div className={cn('dash-line dash-quick-line', changing && 'changing')} role="group" aria-label="Quick filters" aria-busy={changing} data-testid="dashboard.quick-filters">
       {offered.map((quickFilter) => {
         const on = state.quickFilters.includes(quickFilter.key);
         const count = counted.get(quickFilter.key);
@@ -113,8 +142,8 @@ export function QuickFilters({ state, label, words, onState }: QuickFiltersProps
           lines={['It is removed for everyone.']}
           note="A view that has it on, here or saved, shows without it."
           act={{ label: 'Remove quick filter', icon: Trash2 }}
-          pending={writes.remove.isPending}
-          onConfirm={() => writes.remove.mutate(removing, { onSettled: () => setRemoving(null) })}
+          pending={pending}
+          onConfirm={() => onRemove(removing, () => setRemoving(null))}
           onCancel={() => setRemoving(null)}
           testId="dashboard.quick-filter.remove-dialog"
         />
@@ -123,7 +152,7 @@ export function QuickFilters({ state, label, words, onState }: QuickFiltersProps
   );
 }
 
-interface QuickFilterNameProps {
+export interface QuickFilterNameProps {
   name: string;
   /** Whether the pane has a chip to keep. */
   ready: boolean;
@@ -134,13 +163,25 @@ interface QuickFilterNameProps {
   onSaved: () => void;
 }
 
-/** A pane's foot asking the quick filter's name, filled with its chip's words: Enter or Save makes it, of the chip as the pane has it then. */
-export function QuickFilterName({ name, ready, chip, onName, onBack, onSaved }: QuickFilterNameProps) {
+/** The name's field, and the write it makes the quick filter with. */
+export function QuickFilterName({ onSaved, ...field }: QuickFilterNameProps) {
   const { add } = useQuickFilterWrites();
+  return <QuickFilterNameBody {...field} pending={add.isPending} onSave={(made) => add.mutate(made, { onSuccess: onSaved })} />;
+}
+
+interface QuickFilterNameBodyProps extends Omit<QuickFilterNameProps, 'onSaved'> {
+  /** The write is under way. */
+  pending: boolean;
+  /** Makes the quick filter `label`, of a chip as a state writes it. */
+  onSave: (made: { label: string; chip: string }) => void;
+}
+
+/** A pane's foot asking the quick filter's name, filled with its chip's words: Enter or Save makes it, of the chip as the pane has it then. */
+export function QuickFilterNameBody({ name, ready, chip, onName, onBack, pending, onSave }: QuickFilterNameBodyProps) {
   const typed = name.trim();
   const save = () => {
-    if (typed === '' || !ready || add.isPending) return;
-    add.mutate({ label: typed, chip: chipKey(chip()) }, { onSuccess: onSaved });
+    if (typed === '' || !ready || pending) return;
+    onSave({ label: typed, chip: chipKey(chip()) });
   };
   return (
     <div className="row foot">
@@ -160,7 +201,7 @@ export function QuickFilterName({ name, ready, chip, onName, onBack, onSaved }: 
         }}
         data-testid="dashboard.pane.quick-filter.name"
       />
-      <button type="button" className="btn btn-primary btn-sm" disabled={typed === '' || !ready || add.isPending} onClick={save} data-testid="dashboard.pane.quick-filter.save">
+      <button type="button" className="btn btn-primary btn-sm" disabled={typed === '' || !ready || pending} onClick={save} data-testid="dashboard.pane.quick-filter.save">
         Save
       </button>
     </div>

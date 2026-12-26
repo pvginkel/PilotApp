@@ -7,14 +7,16 @@
  * keeps the items that pass, or with Is not those that fail, or marks the rows that hold one; a
  * quick filter is made of one under a name, for everyone (F162.6). A ratio's threshold is on the
  * By's rows alone: an item has no ratio of its own, and the server refuses one on each item.
+ * `ThresholdPane` reads and brings what writes; what stands is `ThresholdPaneBody`'s.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { ArrowLeft, Diamond, Filter } from 'lucide-react';
+import { useWordsAgain } from '@/hooks/use-view-words';
 import { measureWords, type Words } from '@/lib/dashboard/describe';
 import { chipText, chipWords, eachOf, quickFilterName } from '@/lib/dashboard/scope';
 import type { Chip, ViewState } from '@/lib/dashboard/state';
-import { QuickFilterName } from './quick-filters';
+import { QuickFilterName, type QuickFilterNameProps } from './quick-filters';
 import { Segmented } from './segmented';
 
 type Measure = ViewState['measures'][number];
@@ -34,7 +36,7 @@ function numberOf(typed: string): number | null {
   return Number.isFinite(read) ? read : null;
 }
 
-interface ThresholdPaneProps {
+export interface ThresholdPaneProps {
   /** The measure it is on: the heading's, or the chip's own. */
   measure: Measure;
   /** The chip it changes; none for a new one. */
@@ -49,7 +51,18 @@ interface ThresholdPaneProps {
   onRemove?: () => void;
 }
 
-export function ThresholdPane({ measure, chip, words, onDone, onClose, onBack, onRemove }: ThresholdPaneProps) {
+export function ThresholdPane(props: ThresholdPaneProps) {
+  useWordsAgain();
+  return <ThresholdPaneBody {...props} nameField={QuickFilterName} />;
+}
+
+interface ThresholdPaneBodyProps extends ThresholdPaneProps {
+  /** Asks the quick filter's name, in the foot's place, and makes it. */
+  nameField: ComponentType<QuickFilterNameProps>;
+}
+
+/** The pane: what the threshold is on, its operator and its number, a filter or a mark, and its foot. */
+export function ThresholdPaneBody({ measure, chip, words, onDone, onClose, onBack, onRemove, nameField: NameField }: ThresholdPaneBodyProps) {
   const simple = measure.kind === 'simple' ? measure : null;
   const [items, setItems] = useState(chip?.kind === 'items');
   const [operator, setOperator] = useState<Operator>(chip?.operator ?? 'gt');
@@ -195,7 +208,7 @@ export function ThresholdPane({ measure, chip, words, onDone, onClose, onBack, o
           )}
         </div>
       ) : (
-        <QuickFilterName name={naming} ready={onItems && number !== null} chip={() => built()!} onName={setNaming} onBack={() => setNaming(null)} onSaved={onClose} />
+        <NameField name={naming} ready={onItems && number !== null} chip={() => built()!} onName={setNaming} onBack={() => setNaming(null)} onSaved={onClose} />
       )}
     </div>
   );

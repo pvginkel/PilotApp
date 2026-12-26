@@ -19,25 +19,28 @@
  * pane's foot keeps the chip as the pane has it as a quick filter under a name, for everyone, no chip
  * joining the scope. A measure's own filter (`FilterPicker` with `forMeasure`, a custom ratio's side)
  * is picked in the same pane, Is or Is not, with no mark and no quick filter, its dimensions those
- * that reach the measure's fact.
+ * that reach the measure's fact. What reads for itself draws nothing of its own: `Scope`,
+ * `FilterPicker` and `ValuePane` hand what stands, `ScopeBody`, `FilterPickerBody` and
+ * `ValuePaneBody`, what they read and the parts within it that read or write.
  */
 
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Diamond, Filter, Plus, X } from 'lucide-react';
 import { Popover } from '@/components/shared/popover';
 import { useFailureShown } from '@/hooks/use-dashboard-view';
+import { useDimensionsAgain, useWordsAgain } from '@/hooks/use-view-words';
 import { dimensionLabel, type Words } from '@/lib/dashboard/describe';
 import { figure, whole } from '@/lib/dashboard/figures';
-import { knowLabel, valuesQuery, valueText } from '@/lib/dashboard/queries';
+import { knowLabel, valuesQuery, valueText, type Values } from '@/lib/dashboard/queries';
 import { chipDoes, chipText, chipWords, pathWords, quickFilterName, unchipped, upTo, type LabelOf } from '@/lib/dashboard/scope';
 import { scopeKey, type Chip, type ViewState } from '@/lib/dashboard/state';
 import { cn } from '@/lib/utils';
 import { useDebouncedValue } from '@/lib/utils/debounce';
 import { cssPx } from '@/lib/zoom';
-import { QuickFilterName, QuickFilters } from './quick-filters';
+import { QuickFilterName, QuickFilters, type QuickFilterNameProps, type QuickFiltersProps } from './quick-filters';
 import { Segmented } from './segmented';
-import { ThresholdPane } from './threshold-pane';
+import { ThresholdPane, type ThresholdPaneProps } from './threshold-pane';
 
 type Pin = Extract<Chip, { kind: 'pin' }>;
 
@@ -66,7 +69,27 @@ interface ScopeProps {
   onState: (state: ViewState) => void;
 }
 
-export function Scope({ state, label, words, onState }: ScopeProps) {
+export function Scope(props: ScopeProps) {
+  return <ScopeBody {...props} pane={ValuePane} threshold={ThresholdPane} picker={FilterPicker} quickFilters={QuickFilters} />;
+}
+
+/** The panes a chip's words open, each of which reads for itself. */
+interface ChipPanes {
+  /** A dimension's values. */
+  pane: ComponentType<PaneProps>;
+  /** A measure's threshold. */
+  threshold: ComponentType<ThresholdPaneProps>;
+}
+
+interface ScopeBodyProps extends ScopeProps, ChipPanes {
+  /** What + Filter opens. */
+  picker: ComponentType<PickerProps>;
+  /** The quick filters' line, under the scope's. */
+  quickFilters: ComponentType<QuickFiltersProps>;
+}
+
+/** The scope's line and what each press on it makes of the view, over the quick filters' line. */
+export function ScopeBody({ state, label, words, onState, pane, threshold, picker, quickFilters: QuickLine }: ScopeBodyProps) {
   // What a pane's values are read in.
   const scope = scopeKey(state);
   const { chips } = state;
@@ -85,11 +108,13 @@ export function Scope({ state, label, words, onState }: ScopeProps) {
             onFlip={() => onState({ ...state, chips: replaced(index, { ...chip, marked: !chip.marked }) })}
             onApply={(next) => onState({ ...state, chips: replaced(index, next), selected: null })}
             onRemove={() => onState(unchipped(state, index))}
+            pane={pane}
+            threshold={threshold}
           />
         ))}
-        <AddFilter scope={scope} label={label} words={words} onAdd={(chip) => onState({ ...state, chips: [...chips, chip], selected: null })} />
+        <AddFilter scope={scope} label={label} words={words} onAdd={(chip) => onState({ ...state, chips: [...chips, chip], selected: null })} picker={picker} />
       </div>
-      <QuickFilters state={state} label={label} words={words} onState={onState} />
+      <QuickLine state={state} label={label} words={words} onState={onState} />
     </section>
   );
 }
@@ -137,7 +162,7 @@ function DrillPath({ state, label, words, onUp }: { state: ViewState; label: Lab
   );
 }
 
-interface ChipProps {
+interface ChipProps extends ChipPanes {
   chip: Chip;
   scope: string;
   label: LabelOf;
@@ -147,7 +172,8 @@ interface ChipProps {
   onRemove: () => void;
 }
 
-function ChipView({ chip, scope, label, words, onFlip, onApply, onRemove }: ChipProps) {
+/** A chip of the scope's, its words opening its pane. */
+export function ChipView({ chip, scope, label, words, onFlip, onApply, onRemove, pane: Pane, threshold: Threshold }: ChipProps) {
   const said = chipWords(chip, label, words);
   const flip = chip.marked ? 'Marks. Press to filter instead' : 'Filters. Press to mark instead: what it names is highlighted, nothing is filtered out';
   const title = `${said.all === null ? '' : `${said.all}\n`}${chipDoes(chip)}`;
@@ -195,16 +221,20 @@ function ChipView({ chip, scope, label, words, onFlip, onApply, onRemove }: Chip
           onRemove();
         };
         return chip.kind === 'pin' ? (
-          <ValuePane dimension={chip.dimension} chip={chip} scope={scope} label={label} words={words} onDone={done} onClose={close} onRemove={removed} />
+          <Pane dimension={chip.dimension} chip={chip} scope={scope} label={label} words={words} onDone={done} onClose={close} onRemove={removed} />
         ) : (
-          <ThresholdPane measure={chip.measure} chip={chip} words={words} onDone={done} onClose={close} onRemove={removed} />
+          <Threshold measure={chip.measure} chip={chip} words={words} onDone={done} onClose={close} onRemove={removed} />
         );
       }}
     </Popover>
   );
 }
 
-function AddFilter({ scope, label, words, onAdd }: { scope: string; label: LabelOf; words: Words; onAdd: (chip: Pin) => void }) {
+interface AddFilterProps extends Pick<PickerProps, 'scope' | 'label' | 'words' | 'onAdd'> {
+  picker: ComponentType<PickerProps>;
+}
+
+function AddFilter({ scope, label, words, onAdd, picker: Picker }: AddFilterProps) {
   return (
     <Popover
       label="Filter"
@@ -220,7 +250,7 @@ function AddFilter({ scope, label, words, onAdd }: { scope: string; label: Label
       )}
     >
       {(close) => (
-        <FilterPicker
+        <Picker
           scope={scope}
           label={label}
           words={words}
@@ -235,7 +265,7 @@ function AddFilter({ scope, label, words, onAdd }: { scope: string; label: Label
   );
 }
 
-interface PickerProps {
+export interface PickerProps {
   scope: string;
   label: LabelOf;
   words: Words;
@@ -245,11 +275,17 @@ interface PickerProps {
   forMeasure?: string;
 }
 
+/** The filter picker, the pane it opens one that reads its values. */
+export function FilterPicker(props: PickerProps) {
+  useDimensionsAgain();
+  return <FilterPickerBody {...props} pane={ValuePane} />;
+}
+
 /** The parts and the attributes, a press on one opening its pane in the picker's place. */
-export function FilterPicker({ scope, label, words, onAdd, onClose, forMeasure }: PickerProps) {
+export function FilterPickerBody({ scope, label, words, onAdd, onClose, forMeasure, pane: Pane }: PickerProps & Pick<ChipPanes, 'pane'>) {
   const dimensions = words.dimensions?.dimensions;
   const [picked, setPicked] = useState<string | null>(null);
-  if (picked !== null) return <ValuePane dimension={picked} chip={null} scope={scope} label={label} words={words} onDone={onAdd} onClose={onClose} forMeasure={forMeasure !== undefined} />;
+  if (picked !== null) return <Pane dimension={picked} chip={null} scope={scope} label={label} words={words} onDone={onAdd} onClose={onClose} forMeasure={forMeasure !== undefined} />;
   if (dimensions == null) return <p className="empty dash-pane-wait">Loading the dimensions…</p>;
   return (
     <div className="dash-picker" data-testid="dashboard.filter.picker">
@@ -285,22 +321,56 @@ interface PaneProps {
   forMeasure?: boolean;
 }
 
-/** A dimension's values in the view's scope, those picked checked; Is or Is not; a filter or a mark. */
-function ValuePane({ dimension, chip, scope, label, words, onDone, onClose, onRemove, forMeasure = false }: PaneProps) {
+/** A dimension's pane on its values, read as its search is typed. */
+function ValuePane({ scope, ...pane }: PaneProps) {
+  const { dimension } = pane;
+  useWordsAgain();
   const queryClient = useQueryClient();
+  const [search, setSearch] = useState('');
+  const asked = useDebouncedValue(search.trim(), 250);
+  const values = useQuery({ ...valuesQuery(scope, dimension, asked), placeholderData: keepPreviousData });
+  useFailureShown(values);
+  return (
+    <ValuePaneBody
+      {...pane}
+      search={search}
+      onSearch={setSearch}
+      values={values.data}
+      changing={values.isPlaceholderData}
+      failed={values.isError}
+      onTold={(value, label) => knowLabel(queryClient, dimension, value, label)}
+      nameField={QuickFilterName}
+    />
+  );
+}
+
+interface PaneBodyProps extends Omit<PaneProps, 'scope'> {
+  /** What is typed in the search. */
+  search: string;
+  onSearch: (search: string) => void;
+  /** The values that the search keeps, and how many it keeps in all; none before the first answer. */
+  values: Pick<Values, 'values' | 'total'> | undefined;
+  /** The values are the last search's, the next on their way. */
+  changing: boolean;
+  /** The values did not come. */
+  failed: boolean;
+  /** Told the label the pane lists a value under, as a chip is made of it: the view need not look it up. */
+  onTold: (value: string, label: string | null) => void;
+  /** Asks the quick filter's name, in the foot's place, and makes it. */
+  nameField: ComponentType<QuickFilterNameProps>;
+}
+
+/** A dimension's values in the view's scope, those picked checked; Is or Is not; a filter or a mark. */
+export function ValuePaneBody({ dimension, chip, label, words, onDone, onClose, onRemove, forMeasure = false, search, onSearch, values, changing, failed, onTold, nameField: NameField }: PaneBodyProps) {
   const about = words.dimensions?.dimensions?.find((each) => each.key === dimension);
   const name = about?.label ?? dimension;
-  const [typed, setTyped] = useState('');
-  const search = useDebouncedValue(typed.trim(), 250);
   // Focused once the pane stands where it is shown, so that nothing scrolls to it before.
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => field.current!.focus({ preventScroll: true }), []);
-  const values = useQuery({ ...valuesQuery(scope, dimension, search), placeholderData: keepPreviousData });
-  useFailureShown(values);
   const [picked, setPicked] = useState<readonly (string | null)[]>(chip?.values ?? []);
   const [negated, setNegated] = useState(chip?.negated ?? false);
   const [marked, setMarked] = useState(chip?.marked ?? false);
-  const listed = values.data?.values ?? [];
+  const listed = values?.values ?? [];
   const pick = (value: string | null) => setPicked((was) => (was.includes(value) ? was.filter((each) => each !== value) : [...was, value]));
   // The quick filter's name while it is asked, the foot's place; none, the foot.
   const [naming, setNaming] = useState<string | null>(null);
@@ -309,7 +379,7 @@ function ValuePane({ dimension, chip, scope, label, words, onDone, onClose, onRe
     const shown = listed.map((each) => valueText(each.key)).filter((value) => picked.includes(value));
     for (const each of listed) {
       const value = valueText(each.key);
-      if (value !== null && picked.includes(value)) knowLabel(queryClient, dimension, value, each.label);
+      if (value !== null && picked.includes(value)) onTold(value, each.label);
     }
     return { kind: 'pin', dimension, values: [...shown, ...picked.filter((value) => !shown.includes(value))], negated, marked };
   };
@@ -321,7 +391,7 @@ function ValuePane({ dimension, chip, scope, label, words, onDone, onClose, onRe
     const each = listed.find((one) => valueText(one.key) === value);
     return each === undefined ? label(of, value) : (each.label ?? label(of, value));
   };
-  const total = values.data?.total ?? 0;
+  const total = values?.total ?? 0;
   return (
     <div className="dash-valuepane" data-testid="dashboard.pane">
       <div className="menu-head" title={about?.line}>
@@ -331,24 +401,24 @@ function ValuePane({ dimension, chip, scope, label, words, onDone, onClose, onRe
         ref={field}
         type="search"
         className="field"
-        value={typed}
+        value={search}
         placeholder={`Search ${name}`}
         aria-label={`Search ${name}`}
         autoComplete="off"
         spellCheck={false}
-        onChange={(event) => setTyped(event.target.value)}
+        onChange={(event) => onSearch(event.target.value)}
         onKeyDown={(event) => {
           // The shell's keys pass over Esc in a text field: what is typed is cleared, then the pane closes.
           if (event.key !== 'Escape') return;
           event.preventDefault();
-          if (typed === '') onClose();
-          else setTyped('');
+          if (search === '') onClose();
+          else onSearch('');
         }}
         data-testid="dashboard.pane.search"
       />
-      <div className={cn('dash-values', values.isPlaceholderData && 'changing')} data-testid="dashboard.pane.values">
-        {values.data === undefined ? (
-          <p className="empty">{values.isError ? 'The values did not come.' : 'Loading the values…'}</p>
+      <div className={cn('dash-values', changing && 'changing')} data-testid="dashboard.pane.values">
+        {values === undefined ? (
+          <p className="empty">{failed ? 'The values did not come.' : 'Loading the values…'}</p>
         ) : listed.length === 0 ? (
           <p className="empty">No value in this scope</p>
         ) : (
@@ -440,7 +510,7 @@ function ValuePane({ dimension, chip, scope, label, words, onDone, onClose, onRe
           )}
         </div>
       ) : (
-        <QuickFilterName name={naming} ready={picked.length > 0} chip={built} onName={setNaming} onBack={() => setNaming(null)} onSaved={onClose} />
+        <NameField name={naming} ready={picked.length > 0} chip={built} onName={setNaming} onBack={() => setNaming(null)} onSaved={onClose} />
       )}
     </div>
   );
