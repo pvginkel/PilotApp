@@ -8,11 +8,13 @@
  * the browser's entry replaced, so that Back leaves for where the address was reached from. A link
  * to another project lands in that project. A plan task's link lands in the plan's popover at its
  * step, the Plan tab on a phone; a plan note's under its step, its step's notes shown, or, the
- * plan's own, in the head's notes; each flashed. A link to a removed task, a struck note or an ask
- * the draft dropped opens the plan or the draft with a toast in the destructive colour that it is
- * gone, one that names nothing, by its link or by an item's id, says so, and either stays in the
- * bar as it stands. An attachment opened from its item stays the same tab or view as the bar takes
- * its link, its body at its scroll and the focus in it kept.
+ * plan's own, in the head's notes; each flashed. A link to a removed task opens the plan with a
+ * toast in the destructive colour that it is gone, an address by an id no item has says so, and
+ * either stays in the bar as it stands; what else is gone, or names nothing, is
+ * src/hooks/use-landing.test.ts's, and a step's note among steps that stand open
+ * src/components/projects/plan-note-landing.browser.test.tsx's. An attachment opened from its item
+ * stays the same tab or view as the bar takes its link, its body at its scroll and the focus in it
+ * kept.
  */
 
 import type { Locator, Page } from '@playwright/test';
@@ -315,56 +317,36 @@ test.describe('A link of Pilot’s into the plan', () => {
     await expect(page).toHaveURL(`${projectAddress(id)}/plan/notes/n2-weather`);
   });
 
-  test('to a removed task or a struck note opens the plan with a toast in the destructive colour that it is gone; one to an ask the draft dropped opens the draft; one naming nothing says so, by its link or by an item’s id; each left in the bar', async ({
+  test('to a removed task opens the plan with a toast in the destructive colour that it is gone, and an address by an id no item has says so; each left in the bar', async ({
     page,
     people,
     projects,
     timeline,
     projectHead,
-    panel,
   }) => {
     const me = await people.signIn();
+    const cook = { id: 't2', title: 'Cook', status: 'in_progress' as const, notes: [] };
     const id = await projects.make({
       name: makeUnique('Gone'),
       members: [me.handle!],
-      tasks: [
-        { id: 't1', title: 'Pitch the tent', status: 'done', notes: [] },
-        { id: 't2', title: 'Cook', status: 'in_progress', notes: [note('n1', 'Pegs')] },
-      ],
+      tasks: [{ id: 't1', title: 'Pitch the tent', status: 'done', notes: [] }, cook],
     });
-    await projects.savePlan(id, { tasks: [{ id: 't2', title: 'Cook', status: 'in_progress', notes: [] }], notes: [] });
-    const { id: draft, folder } = await projects.makeDraft({ members: [me.handle!] });
-    await projects.saveProjectDocument(draft, 'draft', SLEEP);
-    await projects.saveProjectDocument(draft, 'draft', '# Summer trip\n\nA week by the lake.\n');
+    await projects.savePlan(id, { tasks: [cook], notes: [] });
     const toast = page.getByTestId('app-shell.toast.item');
-    const says = async (words: string) => {
-      await expect(toast).toHaveText(new RegExp(words));
-      await expect(toast).toHaveAttribute('data-toast-type', 'error');
-    };
 
-    for (const [path, words] of [
-      ['plan/t1-pitch-the-tent', 'That task is no longer in the plan'],
-      ['plan/notes/n1', 'That note is gone: it was struck from the plan'],
-      ['plan/t9', 'That task is no longer in the plan'],
-    ]) {
-      await timeline.openAtPath(`${projectAddress(id)}/${path}`);
-      await expect(projectHead.plan).toBeVisible();
-      await says(words!);
-      await expect(projectHead.planSteps).toHaveText(['Cook']);
-      await expect(page).toHaveURL(`${projectAddress(id)}/${path}`);
-    }
+    await timeline.openAtPath(`${projectAddress(id)}/plan/t1-pitch-the-tent`);
+    await expect(projectHead.plan).toBeVisible();
+    await expect(toast).toHaveText(/That task is no longer in the plan/);
+    await expect(toast).toHaveAttribute('data-toast-type', 'error');
+    await expect(projectHead.planSteps).toHaveText(['Cook']);
+    await expect(page).toHaveURL(`${projectAddress(id)}/plan/t1-pitch-the-tent`);
 
-    for (const path of ['items/99', `items/${crypto.randomUUID()}`]) {
-      await timeline.openAtPath(`${projectAddress(id)}/${path}`);
-      await says('That item is not on the project’s timeline');
-      await expect(projectHead.plan).toHaveCount(0);
-      await expect(page).toHaveURL(`${projectAddress(id)}/${path}`);
-    }
-
-    await page.goto(`/projects/${folder}/project/blocks/D1-where-do-we-sleep`);
-    await expect(panel.draftTab).toHaveAttribute('aria-selected', 'true');
-    await says('That block is no longer in its document');
-    await expect(page).toHaveURL(`/projects/${folder}/project/blocks/D1-where-do-we-sleep`);
+    const nowhere = `${projectAddress(id)}/items/${crypto.randomUUID()}`;
+    await timeline.openAtPath(nowhere);
+    await expect(toast).toHaveText(/That item is not on the project’s timeline/);
+    await expect(toast).toHaveAttribute('data-toast-type', 'error');
+    await expect(projectHead.plan).toHaveCount(0);
+    await expect(page).toHaveURL(nowhere);
   });
 
   test('followed again once the task it names is removed opens the plan with the toast that it is gone, as its reference is drawn as a broken link by its title', async ({
@@ -471,40 +453,6 @@ test.describe('A press on a link of Pilot’s', () => {
       await page.keyboard.press('Escape');
       await expect(projectHead.plan).toHaveCount(0);
       await expect(toast).toHaveCount(0);
-    }
-  });
-
-  test('to a step’s note opens its step among those standing open, which a press then closes as any other, and pressed again opens it again', async ({
-    people,
-    projects,
-    timeline,
-    projectHead,
-  }) => {
-    const me = await people.signIn();
-    const tasks = STEPS.map((step, index) => (index === 0 ? { ...step, notes: [note('n0', 'Stove')] } : step));
-    const id = await projects.makeWithSession({ name: makeUnique('Among'), members: [me.handle!], tasks });
-    const said = await projects.place(id, { kind: 'notice', title: 'Links', text: `Mind ${linkTo(id, 'plan/notes/n1')}.\n` });
-    await timeline.open(id);
-    const [first, noted] = ['Step 1', 'Step 25'].map((title) => projectHead.planStep(title));
-    await projectHead.step.click();
-    await first.root.click();
-    await expect(first.notes).toBeVisible();
-    await projectHead.step.click();
-    await expect(projectHead.plan).toHaveCount(0);
-
-    const reference = timeline.item(said).text.getByTestId('reference');
-    await expect(reference).toHaveText('Pegs');
-    const pegs = noted.notes.getByTestId('project.plan.step.notes.note');
-    for (let press = 0; press < 2; press += 1) {
-      await reference.click();
-      await expect(pegs).toHaveClass(/\bflash\b/);
-      expect(Math.abs(await underMiddle(projectHead.planBody, pegs))).toBeLessThanOrEqual(1);
-      await expect(first.notes).toBeVisible();
-      await noted.root.click({ position: { x: 3, y: 3 } });
-      await expect(noted.notes).toHaveCount(0);
-      await expect(first.notes).toBeVisible();
-      await projectHead.step.click();
-      await expect(projectHead.plan).toHaveCount(0);
     }
   });
 
