@@ -59,6 +59,8 @@ export async function logOf(given: Given, around?: Parameters<typeof mount>[1]) 
     redraw: (next: Given) => screen.rerender(staged(next)),
     title: screen.getByTestId('overlay.title'),
     sub: screen.getByTestId('overlay.sub'),
+    /** The item it is of, in its head. */
+    item: part('item'),
     environment: part('environment'),
     environmentIcon: part('environment.icon'),
     body: screen.getByTestId('overlay.body'),
@@ -71,5 +73,9 @@ export async function logOf(given: Given, around?: Parameters<typeof mount>[1]) 
     cue: part('cue'),
     dots: part('cue').getByTestId('chat.cue.dots'),
     tail: part('tail'),
+    /** That a job's Retry placed a new one, under the tail, and the link in it to that one's log. */
+    retried: part('retried'),
+    retriedLink: part('retried.link'),
+    address: screen.getByTestId('address'),
   };
 }

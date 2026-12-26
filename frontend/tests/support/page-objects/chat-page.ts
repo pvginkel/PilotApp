@@ -74,7 +74,6 @@ export class ChatPage {
   readonly archived: Locator;
   readonly createReady: Locator;
   readonly createButton: Locator;
-  readonly createLine: Locator;
   /** Create project's question, the app's one question under its button: its act Create project and Cancel. */
   readonly createAsk: ReturnType<typeof askOf>;
 
@@ -132,7 +131,6 @@ export class ChatPage {
     this.archived = this.composer.getByTestId('chat.composer.archived');
     this.createReady = this.root.getByTestId('project.create-ready');
     this.createButton = this.createReady.getByTestId('project.create');
-    this.createLine = this.createReady.getByTestId('project.create-ready.line');
     this.createAsk = askOf(page, 'project.create-ask');
   }
 
