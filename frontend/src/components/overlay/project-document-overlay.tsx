@@ -1,31 +1,16 @@
 /**
- * The project's handbook (F129.4), its journal (F169.4) and its project document, `project.md` (F37.4), in the overlay,
- * each at its own address over the project's timeline, opening as an attachment opens: rendered,
- * read only, no foot. Its head is its title alone, led by its icon, the one on its tab (F28.2), and
- * the link icon and Discuss, quoting it by its link (F187.1, F39.1); its body its prose and its asks in their order,
- * each ask read only (D1), then Pilot's dots while a turn saves it (F35), or *Empty* while it has
- * no text past its title, as the handbook and the journal are born (F129.2, F169.1). A link in its prose to the project's
- * attached material, by its path in the project's folder, opens the attachment where it hangs, the
- * draft's material on the opening after Create (F29.3, F18.1): off a phone in a tab of its own, on a
- * phone a view pushed over this one; one naming no attachment is its words alone, and any other
- * link opens in a new browser tab. A read that fails, a draft's handbook included, reads "The
- * document did not load" (F113).
+ * The project's handbook (F129.4), its journal (F169.4) and its project document, `project.md`
+ * (F37.4), each read and drawn at its own address over the project's timeline by the read-only
+ * overlay (read-only-overlay.tsx). A link in its prose to the project's attached material goes by the
+ * timeline's read (material-link.tsx).
  */
 
-import { Link } from '@tanstack/react-router';
-import { BookText, FileText, NotebookText, type LucideIcon } from 'lucide-react';
-import { DiscussPair } from '@/components/chat/discuss-button';
-import { DidNotLoad, Overlay } from '@/components/overlay/overlay';
-import { LinkedText } from '@/components/shared/linked-text';
-import { Markdown, type DocumentLinkProps } from '@/components/shared/markdown';
-import { ProseOfContext } from '@/components/shared/prose-of';
-import { DocumentBlock } from '@/components/timeline/block';
-import { PilotWriting } from '@/components/timeline/writing';
-import { useTabReplace } from '@/hooks/use-doc-tabs';
-import { useHandbook, useJournal, useProjectDraft, type ProjectDocument } from '@/hooks/use-document';
-import { useOverlayClose } from '@/hooks/use-overlay-close';
+import { BookText, FileText, NotebookText } from 'lucide-react';
+import { MaterialLink } from '@/components/overlay/material-link';
+import { ReadOnlyOverlay } from '@/components/overlay/read-only-overlay';
+import type { DocumentLinkProps } from '@/components/shared/markdown';
+import { useHandbook, useJournal, useProjectDraft } from '@/hooks/use-document';
 import { useShownProject } from '@/hooks/use-project-address';
-import { hungAt, pathOfLink } from '@/hooks/use-timeline';
 import { useGetProjectsTimelineByProjectId } from '@/lib/api/generated/hooks';
 
 interface ProjectDocumentOverlayProps {
@@ -34,12 +19,12 @@ interface ProjectDocumentOverlayProps {
 
 export function HandbookOverlay({ projectId }: ProjectDocumentOverlayProps) {
   const read = useHandbook(projectId);
-  return <ReadOnlyOverlay projectId={projectId} read={read} showing="handbook" path="handbook.md" role="Handbook" icon={NotebookText} />;
+  return <ReadOnlyOverlay projectId={projectId} read={read} showing="handbook" path="handbook.md" role="Handbook" icon={NotebookText} materialLink={ReadMaterialLink} />;
 }
 
 export function JournalOverlay({ projectId }: ProjectDocumentOverlayProps) {
   const read = useJournal(projectId);
-  return <ReadOnlyOverlay projectId={projectId} read={read} showing="journal" path="journal.md" role="Journal" icon={BookText} />;
+  return <ReadOnlyOverlay projectId={projectId} read={read} showing="journal" path="journal.md" role="Journal" icon={BookText} materialLink={ReadMaterialLink} />;
 }
 
 export function ProjectDocumentOverlay({ projectId }: ProjectDocumentOverlayProps) {
@@ -52,103 +37,14 @@ export function ProjectDocumentOverlay({ projectId }: ProjectDocumentOverlayProp
       path="project.md"
       role="Project document"
       icon={FileText}
+      materialLink={ReadMaterialLink}
     />
   );
 }
 
-interface ReadOnlyOverlayProps extends ProjectDocumentOverlayProps {
-  read: { data: ProjectDocument | undefined; error: unknown };
-  showing: string;
-  /** Its path in the project's folder. */
-  path: 'handbook.md' | 'journal.md' | 'project.md';
-  /** What it is, which titles it where its text gives no title. */
-  role: string;
-  icon: LucideIcon;
-}
-
-function ReadOnlyOverlay({ projectId, read: { data, error }, showing, path, role, icon: Icon }: ReadOnlyOverlayProps) {
-  const close = useOverlayClose();
-  const failed = error !== null;
-  const title = data?.title ?? role;
-  return (
-    <Overlay
-      showing={showing}
-      titles={
-        !failed &&
-        data && (
-          <h2 title={title} data-testid="overlay.title">
-            <Icon className="icon" aria-hidden="true" /> <LinkedText text={title} />
-          </h2>
-        )
-      }
-      doc
-      acts={!failed && data && <DiscussPair link={data.link} name={title} testId="overlay" />}
-      foot={null}
-      onClose={close}
-    >
-      {failed ? (
-        <DidNotLoad />
-      ) : (
-        data && (
-          // Only the project document's blocks have links of their own (F185.1).
-          <ProseOfContext.Provider value={path === 'project.md' ? data.link : null}>
-            <Body document={data} documentKey={`${projectId}/${path}`} />
-          </ProseOfContext.Provider>
-        )
-      )}
-    </Overlay>
-  );
-}
-
-/** `documentKey` keys its blocks, `<project>/<path>`. */
-function Body({ document, documentKey }: { document: ProjectDocument; documentKey: string }) {
-  return (
-    <>
-      {document.body.length === 0 ? (
-        <p className="item-sub" data-testid="overlay.empty">
-          Empty
-        </p>
-      ) : (
-        <div className="sheet-doc" data-testid="overlay.document">
-          {document.body.map((part, index) =>
-            part.type === 'block' ? (
-              <DocumentBlock key={`block ${part.block.id}`} document={documentKey} block={part.block} />
-            ) : (
-              <Markdown key={`prose ${index}`} text={part.markdown} materialLink={MaterialLink} />
-            ),
-          )}
-        </div>
-      )}
-      {document.writing && <PilotWriting />}
-    </>
-  );
-}
-
-/** A link to the project's attached material: the attachment where it hangs, at its address under its item's or, hung on nothing, the project's. */
-function MaterialLink({ href, children }: DocumentLinkProps) {
-  const { id: projectId, address } = useShownProject();
+/** A link to the project's attached material, with the timeline's read, which says where it hangs. */
+function ReadMaterialLink(props: DocumentLinkProps) {
+  const { id: projectId } = useShownProject();
   const { data } = useGetProjectsTimelineByProjectId({ path: { project_id: projectId } });
-  const replace = useTabReplace();
-  const hung = data === undefined ? undefined : hungAt(data, pathOfLink(href));
-  if (hung === undefined) return <>{children}</>;
-  const attachmentId = hung.attachment.id;
-  return hung.item === null ? (
-    <Link
-      to="/projects/$address/attachments/$"
-      params={{ address, _splat: attachmentId }}
-      replace={replace}
-      data-testid="overlay.material-link"
-    >
-      {children}
-    </Link>
-  ) : (
-    <Link
-      to="/projects/$address/items/$itemId/attachments/$attachmentId"
-      params={{ address, itemId: hung.item.id, attachmentId }}
-      replace={replace}
-      data-testid="overlay.material-link"
-    >
-      {children}
-    </Link>
-  );
+  return <MaterialLink {...props} timeline={data} />;
 }
