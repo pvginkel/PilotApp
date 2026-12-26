@@ -12,7 +12,7 @@ export const dashboardAddress = (state: string, tab = 't1') => `#dash/${tab}/${s
  * (F162.2), Reset and Save view, its pane asking a name (F161.5), the banner under it, the main
  * area, which scrolls; the scope above the card, the drill path and its segments, each a level's
  * kind and value (F162.3), the chips, each its sign, its words and its ×, the filter picker and a
- * dimension's pane, its search, its values, Is or Is not, Filter or Mark, Add or Apply, Add as quick
+ * dimension's pane, its search, its values, Mark, Add or Apply, Add as quick
  * filter and its name, and Remove (F162.4); the quick filters' line under them, each its name, its
  * count, its amount and its ×, and the dialog its × asks (F162.6); and the view's card: its head, By
  * and its list, the presentation's Rows, In order, Over time and Table, the grain over time, Color
@@ -20,8 +20,7 @@ export const dashboardAddress = (state: string, tab = 't1') => `#dash/${tab}/${s
  * its count and its star, By's "n hidden"; + Measure and its groups of measures (F163.4); a
  * measure's heading, its name, its arrow, its menu's sign and its ×, its panel with the aggregate
  * and the grain, Filter… and Edit…, a heading dragged and the line of its drop; a threshold's pane,
- * its way back, what it is on, its operator and number, Is or Is not, Filter or Mark, Add or Apply,
- * Add as quick filter and Remove (F162.5); + Measure's ratios, a person's pencil and ×, New ratio…,
+ * its line on a ratio, its operator and number, Mark, Add or Apply, Add as quick filter and Remove (F162.5); + Measure's ratios, a person's pencil and ×, New ratio…,
  * the dialog the × asks, and the ratio's form, its name, its sides, each its figure, aggregate,
  * items and filters, its format and Save (F163.6); what the By refuses (F163.5); the
  * legend, the headings' row, the All row and a row per
@@ -94,13 +93,11 @@ export class DashboardPage {
   readonly pathValues: Locator;
   readonly chips: Locator;
   readonly addFilter: Locator;
-  readonly filterDimensions: Locator;
   readonly pane: Locator;
   readonly paneSearch: Locator;
   readonly paneValues: Locator;
   readonly paneLabels: Locator;
   readonly paneAmounts: Locator;
-  readonly paneIsNot: Locator;
   readonly paneMark: Locator;
   readonly paneApply: Locator;
   readonly paneQuickFilter: Locator;
@@ -139,13 +136,8 @@ export class DashboardPage {
   readonly measurePaneFilter: Locator;
   readonly measurePaneEdit: Locator;
   readonly threshold: Locator;
-  readonly thresholdBack: Locator;
-  readonly thresholdName: Locator;
-  readonly thresholdRows: Locator;
-  readonly thresholdItems: Locator;
   readonly thresholdRowsAlone: Locator;
   readonly thresholdNumber: Locator;
-  readonly thresholdIsNot: Locator;
   readonly thresholdMark: Locator;
   readonly thresholdApply: Locator;
   readonly thresholdQuickFilter: Locator;
@@ -271,13 +263,11 @@ export class DashboardPage {
     this.pathValues = page.getByTestId('dashboard.path.value');
     this.chips = page.getByTestId('dashboard.chip');
     this.addFilter = page.getByTestId('dashboard.add-filter');
-    this.filterDimensions = page.getByTestId('dashboard.filter.dimension');
     this.pane = page.getByTestId('dashboard.pane');
     this.paneSearch = page.getByTestId('dashboard.pane.search');
     this.paneValues = page.getByTestId('dashboard.pane.value');
     this.paneLabels = page.getByTestId('dashboard.pane.value.label');
     this.paneAmounts = page.getByTestId('dashboard.pane.value.amount');
-    this.paneIsNot = page.getByTestId('dashboard.pane.is-not');
     this.paneMark = page.getByTestId('dashboard.pane.mark');
     this.paneApply = page.getByTestId('dashboard.pane.apply');
     this.paneQuickFilter = page.getByTestId('dashboard.pane.quick-filter');
@@ -316,13 +306,8 @@ export class DashboardPage {
     this.measurePaneFilter = page.getByTestId('dashboard.measure-pane.filter');
     this.measurePaneEdit = page.getByTestId('dashboard.measure-pane.edit');
     this.threshold = page.getByTestId('dashboard.threshold');
-    this.thresholdBack = page.getByTestId('dashboard.threshold.back');
-    this.thresholdName = page.getByTestId('dashboard.threshold.name');
-    this.thresholdRows = page.getByTestId('dashboard.threshold.rows');
-    this.thresholdItems = page.getByTestId('dashboard.threshold.items');
     this.thresholdRowsAlone = page.getByTestId('dashboard.threshold.rows-alone');
     this.thresholdNumber = page.getByTestId('dashboard.threshold.number');
-    this.thresholdIsNot = page.getByTestId('dashboard.threshold.is-not');
     this.thresholdMark = page.getByTestId('dashboard.threshold.mark');
     this.thresholdApply = page.getByTestId('dashboard.threshold.apply');
     this.thresholdQuickFilter = page.getByTestId('dashboard.threshold.quick-filter');
