@@ -209,6 +209,12 @@ function drawerShows(state: ViewState | null): string | null | undefined {
 /** The list that the conversation read at `state` was opened from, by its key; '' where none is read. */
 const listLeft = (state: ViewState | null) => (state === null || readIn(state) === null ? '' : itemsKey(itemLeft(state)));
 
+/** Whether the quick filters' counts of the view at `state` are still to come, which can add a line over the card: the main area is then being filled (`use-kept-scroll.ts`). */
+function useCountsPending(state: ViewState | null): boolean {
+  const { addEventListener, isConnected, requestId } = useSseContext();
+  return useQuery({ ...quickFilterCountsQuery(state === null ? '' : countsKey(state), addEventListener, isConnected ? requestId : null), enabled: false }).isPending;
+}
+
 interface ViewMoves {
   /** The state a move to `next` comes to, on the sort the tab remembers there, with the sorts it remembers then. */
   settling: (next: ViewState) => ReturnType<typeof settle>;
@@ -275,6 +281,7 @@ function View(props: ViewProps) {
   const drawerScroll = useKeptScroll(tab.id, 'drawer', drawerShows(state));
   // The list a conversation was opened from is held while that is read, for the way back.
   useQuery({ ...itemsQuery(listLeft(state)), enabled: false });
+  const counting = useCountsPending(state);
   const { settling, place } = usePlaced(props, state, words);
   const heads = useMeasureHeads(state, answer, place);
   const [selection, selected] = useCallSelection(state);
@@ -298,7 +305,7 @@ function View(props: ViewProps) {
       <ViewBar tab={tab} now={now} one={one} moves={moves} state={state} window={windowIn(view, drawn.state)} onState={place} />
       <Banner failures={[view.failure, ...reads, wrote.failure]} onClose={(failure) => failure === wrote.failure && wrote.close()} />
       <div ref={setBody} className="dash-body">
-        <div ref={table ? undefined : mainScroll.scrollRef} className={cn('dash-main', table && 'fit')} data-testid="dashboard.main">
+        <div ref={table ? undefined : mainScroll.scrollRef} className={cn('dash-main', table && 'fit')} aria-busy={counting} data-testid="dashboard.main">
           {state !== null && <Scope state={state} label={label} onState={place} />}
           <section className={changing ? 'dash-card changing' : 'dash-card'} aria-label="View" aria-busy={changing} data-testid="dashboard.card">
             {state !== null && (

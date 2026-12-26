@@ -303,6 +303,19 @@ test('Another tab and a reload find the call selected in all three, the reader a
   }
 });
 
+test('A reload finds the rows where they were left also as the quick filters take another line over them', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
+  const { reading, open } = await loaded({ page, backendUrl, people, projects, collection, shell, dashboard });
+  await setDesktopViewport(page, { width: 1600, height: 420 });
+  await open(reading);
+  await scrollMain(dashboard, 100);
+  await expect.poll(() => dashboard.keptScroll('t1')).toMatchObject({ main: 100 });
+  await page.reload();
+  await expect(dashboard.rows).toHaveCount(16);
+  // The counts, which take another line, come once the rows stand.
+  await dashboard.settled();
+  expect(await dashboard.scrollTop()).toBe(100);
+});
+
 test('A call opened from the drawer’s list is brought into sight among the rows, whose mark goes as the drawer closes or lists again; at 110 % its row comes into sight too', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
   await page.addInitScript(() => localStorage.setItem('pilot', JSON.stringify({ ...JSON.parse(localStorage.getItem('pilot') ?? '{}'), size: 4 })));
   const { view, calls, open } = await loaded({ page, backendUrl, people, projects, collection, shell, dashboard });
