@@ -1,12 +1,10 @@
 /**
- * A conversation on a phone (F178.3, F175.3, F180.5, F176.12), against chats made through Chat's own
- * routes, their replies played on the fake: a chat's view, its head the arrow back, the status mark
- * and the title on one line, and under them, inside the head and lined up with the title, the
- * environment and the folder, or Pilot, the head growing to its two lines; a new chat's head with no
- * mark. A chat whose environment is gone has its bar over the composer at the view's foot, its button
- * opening the picker as a view of its own over the chat's, an entry Back takes off, the chat under it
- * out of sight and keeping its scroll; a pick closes the view and binds the chat; a reload of the
- * view keeps it.
+ * A chat whose environment is gone on a phone, on the real stack (F180.5, F176.12): the button of the
+ * bar over its composer opens the picker as a view of its own over the chat's, an entry Back takes off,
+ * the chat under it out of sight and keeping its scroll; a pick closes the view and binds the chat; a
+ * reload of the view keeps it. The bar and the picker themselves are
+ * src/components/chats/gone-environment.browser.test.tsx's, and the head of a conversation's view
+ * src/components/chats/chat-screen-head.browser.test.tsx's.
  *
  * The worker's backend holds every chat its earlier specs made, and its fleet their environments, so
  * a spec names its environments and their repositories uniquely.
@@ -50,70 +48,7 @@ async function reply(controller: Controller, envId: string, session: string, wor
 test.use({ viewport: PHONE, hasTouch: true });
 
 test.describe("A conversation's view on a phone", () => {
-  test("its head holds the arrow back, the status mark and the title on one line, and under them, inside the head and lined up with the title, the environment and the folder, the head growing to its two lines; a Pilot chat's line Pilot's; a new chat's head no mark", { tag: '@core' }, async ({
-    people,
-    controller,
-    chats,
-    chatScreen,
-    standaloneChats,
-  }) => {
-    await people.signIn();
-    const env = await environment(controller, `example/${stem()}`);
-    const { chat, session } = await standaloneChats.inEnvironment(env, '/work/Camp', makeUnique('Which trail do we take?'));
-    await reply(controller, env, session, 'The north one.');
-    const pilot = await standaloneChats.pilot(makeUnique('What is open?'));
-    await reply(controller, chats.store, pilot.session, 'Nothing.');
-    await chatScreen.open();
-    await chatScreen.list.row(chat.id).click();
-    await expect(chatScreen.title).toHaveText(chat.title);
-
-    // The arrow back, then the mark, then the title, the mark on the title's line and the arrow beside it.
-    await expect(chatScreen.mark).toHaveAttribute('title', 'Running');
-    await expect(chatScreen.mark.locator('svg')).toHaveClass(/lucide-circle\b/);
-    const [back, mark, title] = [await box(chatScreen.back), await box(chatScreen.mark), await box(chatScreen.title)];
-    expect(back.x + back.width).toBeLessThanOrEqual(mark.x);
-    expect(mark.x + mark.width).toBeLessThanOrEqual(title.x);
-    expect(mark.y + mark.height / 2).toBeCloseTo(title.y + title.height / 2, 0);
-    expect(back.y).toBeLessThan(title.y + title.height / 2);
-    expect(back.y + back.height).toBeGreaterThan(title.y + title.height / 2);
-
-    // Under them, inside the head, the environment and the folder lined up with the title.
-    await expect(chatScreen.lineEnv).toHaveText(`${env}-name`);
-    await expect(chatScreen.lineFolder).toHaveText('Camp');
-    const [where, head] = [await box(chatScreen.line.locator('.env-where')), await box(chatScreen.head)];
-    expect(where.x).toBeCloseTo(title.x, 0);
-    expect(where.y).toBeGreaterThanOrEqual(title.y + title.height);
-    expect(where.y + where.height).toBeLessThanOrEqual(head.y + head.height);
-    // The head grows past its one line's height to hold the two.
-    expect(head.height).toBeGreaterThan(52);
-    expect(head.y + head.height).toBeLessThanOrEqual((await box(chatScreen.chat.root)).y);
-
-    // The mark follows the chat: stopped, a square's outline.
-    await standaloneChats.close(chat.id);
-    await expect(chatScreen.mark).toHaveAttribute('title', 'Stopped');
-    await expect(chatScreen.mark.locator('svg')).toHaveClass(/lucide-square\b/);
-
-    // A Pilot chat's line: Pilot's, lined up with the title.
-    await chatScreen.back.click();
-    await chatScreen.list.row(pilot.chat.id).click();
-    await expect(chatScreen.title).toHaveText(pilot.chat.title);
-    await expect(chatScreen.linePilot).toHaveText('Pilot');
-    await expect(chatScreen.mark).toBeVisible();
-    expect((await box(chatScreen.line.locator('.env-where'))).x).toBeCloseTo((await box(chatScreen.title)).x, 0);
-
-    // A new chat's head: no mark, the pick's line lined up with "New chat".
-    await chatScreen.back.click();
-    await chatScreen.list.newChat.click();
-    await chatScreen.modal.pilot.click();
-    await expect(chatScreen.title).toHaveText('New chat');
-    await expect(chatScreen.linePilot).toHaveText('Pilot');
-    await expect(chatScreen.mark).toHaveCount(0);
-    const fresh = await box(chatScreen.title);
-    expect(fresh.x).toBeCloseTo((await box(chatScreen.back)).x + (await box(chatScreen.back)).width + 6, 0);
-    expect((await box(chatScreen.line.locator('.env-where'))).x).toBeCloseTo(fresh.x, 0);
-  });
-
-  test("a chat whose environment is gone has its bar over the composer at the view's foot; its button opens the picker as a view of its own, an entry over the chat's that Back and its arrow take off, the chat under it out of sight keeping its scroll; a pick closes it and binds the chat", async ({
+  test("the bar's button on a chat whose environment is gone opens the picker as a view of its own, an entry over the chat's that Back and its arrow take off, the chat under it out of sight keeping its scroll; a pick closes it and binds the chat", { tag: '@core' }, async ({
     people,
     controller,
     chatScreen,
@@ -132,16 +67,10 @@ test.describe("A conversation's view on a phone", () => {
     const live = chatScreen.live(chat.id);
     await chatScreen.list.row(chat.id).click();
     await live;
+    await expect(chatScreen.mark).toHaveAttribute('title', 'Running');
     await controller.removeEnvironment(ran);
     await expect(chatScreen.goneLine).toHaveText(`${ran}-name, this chat's environment, is gone.`);
     await expect(chatScreen.mark).toHaveAttribute('title', 'Stopped');
-
-    // The bar over the composer, at the view's foot.
-    const [bar, frame, screen] = [await box(chatScreen.gone), await box(view.box), await box(chatScreen.root)];
-    expect(bar.y + bar.height).toBeLessThanOrEqual(frame.y);
-    expect(frame.y - (bar.y + bar.height)).toBeLessThan(16);
-    expect(screen.y + screen.height - (frame.y + frame.height)).toBeLessThan(24);
-    await expect(view.box).toHaveClass(/\boff\b/);
 
     // The chat scrolled up from its end.
     const up = view.sticky(false);
@@ -157,13 +86,7 @@ test.describe("A conversation's view on a phone", () => {
     await expect(picker.root).toBeVisible();
     expect(await historyLength(page)).toBe(length + 1);
     expect(await hashOf(page)).toBe(`#chat/${chat.id}`);
-    expect(await box(picker.root)).toEqual(screen);
-    await expect(picker.root).toHaveCSS('box-shadow', 'none');
-    await expect(picker.back).toBeVisible();
-    await expect(picker.close).toHaveCount(0);
-    await expect(picker.title).toHaveText('Environment');
-    expect(await picker.ids()).toEqual([stopped]);
-    await expect(picker.pilot).toHaveCount(0);
+    expect(await box(picker.root)).toEqual(await box(chatScreen.root));
     await expect(chatScreen.head).toBeHidden();
     await expect(view.root).toBeHidden();
     await expect(chatScreen.list.root).toBeHidden();

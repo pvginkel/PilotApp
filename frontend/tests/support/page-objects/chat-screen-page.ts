@@ -6,9 +6,8 @@ import { ChatPage } from './chat-page';
 
 /**
  * The environment picker (F176), its page form or its modal by its test id: its frame, its head's
- * title, arrow back and cross, the find field, the rows of the list, the Pilot row, the row that
- * swaps to the managed ones with their count and the line of no match; the folder screen, its list,
- * its skeleton rows, its folders and its failure's line.
+ * title, arrow back and cross, the find field, the rows of the list and the Pilot row; the folder
+ * screen's skeleton rows, its folders and its failure's line.
  */
 class EnvPickerPage {
   readonly root: Locator;
@@ -20,12 +19,7 @@ class EnvPickerPage {
   /** The environments' rows, in the list's order. */
   readonly rows: Locator;
   readonly pilot: Locator;
-  readonly managed: Locator;
-  readonly managedCount: Locator;
-  readonly none: Locator;
-  /** The folder screen, KubeCoder's line over its list. */
-  readonly folders: Locator;
-  readonly folderList: Locator;
+  /** The folder screen's skeleton rows. */
   readonly skeleton: Locator;
   /** The folders' rows, in the list's order. */
   readonly folderRows: Locator;
@@ -40,11 +34,6 @@ class EnvPickerPage {
     this.list = page.getByTestId(`${testId}.list`);
     this.rows = page.getByTestId(`${testId}.env`);
     this.pilot = page.getByTestId(`${testId}.pilot`);
-    this.managed = page.getByTestId(`${testId}.managed`);
-    this.managedCount = page.getByTestId(`${testId}.managed.count`);
-    this.none = page.getByTestId(`${testId}.none`);
-    this.folders = page.getByTestId(`${testId}.folders`);
-    this.folderList = page.getByTestId(`${testId}.folders.list`);
     this.skeleton = page.getByTestId(`${testId}.folders.skeleton`);
     this.folderRows = page.getByTestId(`${testId}.folder`);
     this.failed = page.getByTestId(`${testId}.folders.failed`);
@@ -63,11 +52,6 @@ class EnvPickerPage {
   /** The ids of the rows listed, in their order. */
   async ids(): Promise<string[]> {
     return this.rows.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-env-id')!));
-  }
-
-  /** The row highlighted by the keys where it shows: the list's, or the folder screen's over it. */
-  highlighted(): Locator {
-    return this.root.locator('.ep-row.hl:visible');
   }
 }
 
