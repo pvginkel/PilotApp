@@ -1,7 +1,7 @@
 /**
  * Pilot's warnings on an act of the Environments popup, before KubeCoder's text (F177.9, F177.13);
- * the questions they stand in, and that a turn starting counts as one running, are
- * tests/chats/popup-warnings.spec.ts's and the backend's.
+ * the questions they stand in are env-warned.browser.test.tsx's, and that a turn starting counts as
+ * one running is the backend's.
  */
 
 import { expect, test } from 'vitest';
