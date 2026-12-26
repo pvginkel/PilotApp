@@ -24,7 +24,7 @@ import type { People } from '../support/people';
 import { projectAddress, type Projects } from '../support/projects';
 import { setDesktopViewport } from '../support/screen';
 
-/** The tally loaded on two projects of the person's: their ids and names, the first with the work item and the chat, the second with the job; the chip that keeps them; and a second load of it on two more, which the chip names too. */
+/** The tally loaded on two projects of the person's: the first's id and all their names, the first with the work item and the chat, the second with the job; the chip that keeps them; and a second load of it on two more, which the chip names too. */
 async function tally(people: People, projects: Projects, collection: Collection) {
   const me = await people.signIn();
   const ids: string[] = [];
@@ -32,7 +32,7 @@ async function tally(people: People, projects: Projects, collection: Collection)
   for (const name of names) ids.push(await projects.make({ name, members: [me.handle!] }));
   await collection.loadScenario('tally', { 'recipe-box': ids[0], 'bike-log': ids[1] });
   const more = () => collection.loadScenario('tally', { 'recipe-box': ids[2], 'bike-log': ids[3] });
-  return { recipes: ids[0], bikes: ids[1], names, chip: `c=project:${[...ids].sort().join(',')}`, more };
+  return { recipes: ids[0], names, chip: `c=project:${[...ids].sort().join(',')}`, more };
 }
 
 const historyLength = (page: Page) => page.evaluate(() => history.length);

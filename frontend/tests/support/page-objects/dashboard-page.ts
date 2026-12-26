@@ -28,21 +28,20 @@ export const dashboardAddress = (state: string, tab = 't1') => `#dash/${tab}/${s
  * value of the By, each its label, its time where it has one, and a figure per measure; the medians;
  * the table, its All row and its rows, each its label, its time and its cells; a series
  * (F163.3, F164.1), its plot, a panel per measure with its scale's
- * figures, its columns, its line, its dots, its band, its medians and its rings, and what it says
- * beside its title (F164.2), the points named on its axis and the axis' own name, the running quota
- * week, what lies off the axis, and the lines under it past the points and the dots answered; and
- * what follows the pointer over a chart (F164.3), its panel and its lines, the crosshair and the dot
- * under it, and a series' surface it is read on; and the window of a series on a line (F164.5), its
+ * figures, its columns, its dots, its band and its medians, and what it says
+ * beside its title (F164.2), the points named on its axis and the axis' own name, and the running quota
+ * week's words; and what follows the pointer over a chart (F164.3), its panel and its lines, the crosshair,
+ * and a series' surface it is read on; and the window of a series on a line (F164.5), its
  * tools in the card's head, its Undo and the words of what is in view, and the brush of a drag that
  * zooms; and a series' markers, their lines and their labels, and Options (F164.2), its panel, its
- * switches, each with its count where it has one, its choice of the dots and what the automatic one
- * chose, and the two fields of the band's length; and the events under a series (F164.6), their strip,
- * its cells and the line that says why it holds none, the line under the chart where they failed, and
+ * switches, each with its count where it has one, its choice of the dots, and the band's length with
+ * the field of what it reads; and the events under a series (F164.6), their strip and
+ * its cells, the line under the chart where they failed, and
  * Options' switch of each kind; and the legend's values, which light and mute the chart's (F164.4), and
  * the focus's ring on a row and its label in a series (F164.7); and the drawer (F165.1), the head's
  * Items toggle and a row's sign that open it, its divider, its head, its cross, how many items it lists,
  * their grain, the way back from an item's calls, and the list, its headings, which sort it, and its items,
- * each its name, its time, its cells, its ring and, where a press on it reads a conversation, the
+ * each its name, its cells, its ring and, where a press on it reads a conversation, the
  * transcript's sign, as a row by Call has it; and the reader in its place (F165.2, `dashboard-reader.ts`).
  */
 export class DashboardPage {
@@ -123,7 +122,6 @@ export class DashboardPage {
   readonly measureHeadings: Locator;
   readonly measurePane: Locator;
   readonly measurePaneName: Locator;
-  readonly measurePaneClose: Locator;
   readonly measurePaneFilter: Locator;
   readonly measurePaneEdit: Locator;
   readonly threshold: Locator;
@@ -149,24 +147,17 @@ export class DashboardPage {
   readonly labels: Locator;
   readonly times: Locator;
   readonly medians: Locator;
-  readonly empty: Locator;
   readonly series: Locator;
   readonly seriesPanels: Locator;
   readonly seriesNames: Locator;
   readonly seriesCaption: Locator;
-  readonly runningWeek: Locator;
   readonly runningWords: Locator;
-  readonly offAxis: Locator;
-  readonly seriesCut: Locator;
   readonly seriesSaid: Locator;
-  readonly seriesDotsCut: Locator;
   readonly seriesSurface: Locator;
   readonly rowsChart: Locator;
   readonly tip: Locator;
   readonly tipHeads: Locator;
   readonly cross: Locator;
-  readonly crossWords: Locator;
-  readonly hotDot: Locator;
   readonly brush: Locator;
   readonly windowTools: Locator;
   readonly inViewWords: Locator;
@@ -176,17 +167,12 @@ export class DashboardPage {
   readonly eventStrip: Locator;
   readonly eventCells: Locator;
   readonly errorCells: Locator;
-  readonly noEvents: Locator;
   readonly eventsFailed: Locator;
   readonly options: Locator;
   readonly optionsPanel: Locator;
   readonly optionsClose: Locator;
-  readonly dotsOption: Locator;
-  readonly dotsInfo: Locator;
-  readonly dotsInfoWords: Locator;
   readonly bandLength: Locator;
   readonly bandReads: Locator;
-  readonly bandBefore: Locator;
   readonly focusLabels: Locator;
   readonly items: Locator;
   readonly drawer: Locator;
@@ -200,8 +186,6 @@ export class DashboardPage {
   readonly drawerSorts: Locator;
   readonly drawerItems: Locator;
   readonly drawerNames: Locator;
-  readonly drawerTimes: Locator;
-  readonly drawerEmpty: Locator;
 
   constructor(private readonly page: Page) {
     this.reader = new DashboardReader(page);
@@ -280,7 +264,6 @@ export class DashboardPage {
     this.measureHeadings = page.getByTestId('dashboard.heads.measure');
     this.measurePane = page.getByTestId('dashboard.measure-pane');
     this.measurePaneName = page.getByTestId('dashboard.measure-pane.name');
-    this.measurePaneClose = page.getByTestId('dashboard.measure-pane.close');
     this.measurePaneFilter = page.getByTestId('dashboard.measure-pane.filter');
     this.measurePaneEdit = page.getByTestId('dashboard.measure-pane.edit');
     this.threshold = page.getByTestId('dashboard.threshold');
@@ -306,24 +289,17 @@ export class DashboardPage {
     this.labels = page.getByTestId('dashboard.row.label');
     this.times = page.getByTestId('dashboard.row.at');
     this.medians = page.getByTestId('dashboard.median');
-    this.empty = page.getByTestId('dashboard.empty');
     this.series = page.getByTestId('dashboard.series');
     this.seriesPanels = page.getByTestId('dashboard.series.panel');
     this.seriesNames = page.getByTestId('dashboard.series.name');
     this.seriesCaption = page.getByTestId('dashboard.series.caption');
-    this.runningWeek = page.getByTestId('dashboard.series.running');
     this.runningWords = page.getByTestId('dashboard.series.running.words');
-    this.offAxis = page.getByTestId('dashboard.series.off');
-    this.seriesCut = page.getByTestId('dashboard.series.cut');
     this.seriesSaid = page.getByTestId('dashboard.series.said');
-    this.seriesDotsCut = page.getByTestId('dashboard.series.dots-cut');
     this.seriesSurface = page.getByTestId('dashboard.series.surface');
     this.rowsChart = page.getByTestId('dashboard.rows');
     this.tip = page.getByTestId('dashboard.tip');
     this.tipHeads = this.tip.locator('.t');
     this.cross = page.getByTestId('dashboard.cross').locator('line');
-    this.crossWords = page.getByTestId('dashboard.cross.words');
-    this.hotDot = page.getByTestId('dashboard.cross').locator('.hotdot');
     this.brush = page.getByTestId('dashboard.brush');
     this.windowTools = page.getByTestId('dashboard.window');
     this.inViewWords = page.getByTestId('dashboard.window.words');
@@ -333,17 +309,12 @@ export class DashboardPage {
     this.eventStrip = page.getByTestId('dashboard.series.events');
     this.eventCells = this.eventStrip.locator('path.evcell:not(.err)');
     this.errorCells = this.eventStrip.locator('path.evcell.err');
-    this.noEvents = page.getByTestId('dashboard.series.events.none');
     this.eventsFailed = page.getByTestId('dashboard.series.events-failed');
     this.options = page.getByTestId('dashboard.options');
     this.optionsPanel = page.getByTestId('dashboard.options.panel');
     this.optionsClose = page.getByTestId('dashboard.options.close');
-    this.dotsOption = page.getByTestId('dashboard.options.dots');
-    this.dotsInfo = page.getByTestId('dashboard.options.dots.info');
-    this.dotsInfoWords = page.getByTestId('dashboard.options.dots.info.words');
     this.bandLength = page.getByTestId('dashboard.options.length');
     this.bandReads = page.getByTestId('dashboard.options.length.read');
-    this.bandBefore = page.getByTestId('dashboard.options.length.before');
     this.focusLabels = page.getByTestId('dashboard.series.focus');
     this.items = page.getByTestId('dashboard.items');
     this.drawer = page.getByTestId('dashboard.drawer');
@@ -357,8 +328,6 @@ export class DashboardPage {
     this.drawerSorts = page.getByTestId('dashboard.drawer.sort');
     this.drawerItems = page.getByTestId('dashboard.drawer.item');
     this.drawerNames = page.getByTestId('dashboard.drawer.item.name');
-    this.drawerTimes = page.getByTestId('dashboard.drawer.item.at');
-    this.drawerEmpty = page.getByTestId('dashboard.drawer.empty');
   }
 
   /** A switch of Options, a part of a series, or a kind of marker or of event, by its key. */
@@ -492,22 +461,18 @@ export class DashboardPage {
   }
 
   /**
-   * A series' panel `index`: its scale's figures, from 0 up; its paths, one a hue, its columns and its dots; its line over time;
-   * its band and the rolling median through it; the peers' median, its line and its name; and the outliers' rings and the focus's, a path each.
+   * A series' panel `index`: its scale's figures, from 0 up; its paths, one a hue, its columns and its dots;
+   * its band and the rolling median through it; and the peers' median's line.
    */
-  seriesPanel(index: number): Record<'scale' | 'columns' | 'dots' | 'line' | 'band' | 'rolling' | 'median' | 'medianName' | 'rings' | 'focusRings', Locator> {
+  seriesPanel(index: number): Record<'scale' | 'columns' | 'dots' | 'band' | 'rolling' | 'median', Locator> {
     const panel = this.seriesPanels.nth(index);
     return {
       scale: panel.getByTestId('dashboard.series.scale'),
       columns: panel.locator('path.column'),
       dots: panel.locator('path.dot'),
-      line: panel.locator('path.pline'),
       band: panel.locator('path.band'),
       rolling: panel.locator('path.bandmed'),
       median: panel.locator('line.medline'),
-      medianName: panel.getByTestId('dashboard.series.median'),
-      rings: panel.locator('path.outring'),
-      focusRings: panel.locator('path.focusring'),
     };
   }
 

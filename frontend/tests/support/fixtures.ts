@@ -19,7 +19,7 @@
  * shows, the notifications standing there and the page's visibility,
  * `storeUpdate` makes the store's update and asks its lift, lifting one a spec left standing, and
  * `waits` adds the brain's waits, fires them, places their runs and closes them. `dashboard` is the
- * dashboard, the screen beside Projects, `dashboardBounds` sets its engine's bounds and limits, and
+ * dashboard, the screen beside Projects, `dashboardBounds` sets its engine's bounds, and
  * `savedViews` saves and removes its views through the API and `customRatios` makes its ratios.
  * `chatScreen` is the Chat screen: its head, its list, the open chat's column and the pickers and
  * the Environments popup it opens.
