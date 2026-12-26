@@ -1,9 +1,10 @@
-/** An item's document as it opens in its tab, on a read the test builds, in the stage it fills under the project's head. */
+/** An item's document as it opens in its tab, or on a phone in its view, on a read the test builds, in the stage it fills under the project's head. */
 
 import type { ComponentProps } from 'react';
 import { DocumentSheet } from '@/components/overlay/document-overlay';
 import { DocTabContext } from '@/hooks/use-doc-tabs';
 import type { ItemDocument } from '@/hooks/use-document';
+import { PhoneViewContext } from '@/hooks/use-phone-tab';
 import type { TimelineItem } from '@/hooks/use-timeline';
 import { blockIn } from '@/testing/item-box';
 import { mount } from '@/testing/mount';
@@ -22,25 +23,31 @@ interface Given extends Partial<ComponentProps<typeof DocumentSheet>> {
   data: ItemDocument;
   /** What the project's screens hand down around it. */
   project?: Omit<ComponentProps<typeof InProject>, 'children'>;
+  /** It is a phone's view over the tabs, not a tab. */
+  view?: boolean;
+  /** Its tab's close, or its view's going off. */
+  onClose?: () => void;
 }
 
-const sheet = ({ project, data, ...given }: Given) => (
+const sheet = ({ project, view = false, onClose = () => undefined, data, ...given }: Given) => (
   <InProject {...project}>
     <div className="flex h-window flex-col">
       <div className="stage">
-        <DocTabContext value={{ close: () => undefined, scroll: 0, keep: () => undefined }}>
-          <DocumentSheet
-            projectId={PROJECT_ID}
-            documentId={data.id}
-            block={null}
-            attachment={null}
-            box={false}
-            data={data}
-            error={null}
-            writes={writes()}
-            {...given}
-          />
-        </DocTabContext>
+        <PhoneViewContext value={view ? { back: onClose, under: null, scroll: 0, keep: () => undefined } : null}>
+          <DocTabContext value={view ? null : { close: onClose, scroll: 0, keep: () => undefined }}>
+            <DocumentSheet
+              projectId={PROJECT_ID}
+              documentId={data.id}
+              block={null}
+              attachment={null}
+              box={false}
+              data={data}
+              error={null}
+              writes={writes()}
+              {...given}
+            />
+          </DocTabContext>
+        </PhoneViewContext>
       </div>
     </div>
   </InProject>
