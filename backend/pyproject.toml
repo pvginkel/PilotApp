@@ -155,7 +155,8 @@ markers = [
 filterwarnings = [
     "ignore::pydantic.warnings.PydanticDeprecatedSince20",
     "ignore::pluggy._warnings.PluggyTeardownRaisedWarning",
-    "ignore::DeprecationWarning:pydantic.*"
+    "ignore::DeprecationWarning:pydantic.*",
+    "error:SELECT statement has a cartesian product:sqlalchemy.exc.SAWarning"
 ]
 
 [tool.coverage.run]

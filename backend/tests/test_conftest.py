@@ -1,8 +1,9 @@
 """The suite's own fixtures in tests/conftest.py: `pool_guard` fails a test
 that leaves a nesting of the app's to it, and `statement_cap` one that leaves
 a statement of the app's over its bound; the detect-flakes mode it registers in
-a session's run (tests/support/detect_flakes.py); and its hook's check that
-PostgreSQL answers.
+a session's run (tests/support/detect_flakes.py); its hook's check that
+PostgreSQL answers; and the filter of pyproject.toml that turns SQLAlchemy's
+warning of a cartesian product into a failure.
 
 Each test of the two fixtures runs one of its own on a pytester run inside this
 one, which takes them as they are, on the guard and the cap this run's session
@@ -15,8 +16,12 @@ from pathlib import Path
 
 import pytest
 from flask import Flask
+from sqlalchemy import select
+from sqlalchemy.exc import SAWarning
+from sqlalchemy.orm import Session
 
 from app.extensions import db
+from app.models import Project, User
 from tests import conftest
 
 pytest_plugins = ["pytester"]
@@ -219,6 +224,12 @@ class TestSuiteFixtures:
             in teardown.longreprtext
         )
         assert "app/faults.py:9 in send" in teardown.longreprtext
+
+
+class TestWarningFilters:
+    def test_a_statement_that_crosses_two_tables_raises(self, session: Session) -> None:
+        with pytest.raises(SAWarning, match="has a cartesian product between"):
+            session.execute(select(User.id, Project.id))
 
 
 class TestDetectFlakes:
