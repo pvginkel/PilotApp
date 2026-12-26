@@ -265,8 +265,9 @@ read.
 
 ## The timeline
 
-`Timeline` (`timeline.tsx`) draws under the project's head, from `useTimeline`
-(`hooks/use-timeline.ts`). It draws every item in its order, the opening first. Every project it draws has its opening: a draft draws its definition chat in the
+`Timeline` (`timeline.tsx`) stands under the project's head. It reads the timeline (`useTimeline`,
+`hooks/use-timeline.ts`) and holds its writes (`useTimelineWrites`, `hooks/use-timeline-writes.ts`),
+and `Feed`, beside it, draws from what it is handed. It draws every item in its order, the opening first. Every project it draws has its opening: a draft draws its definition chat in the
 timeline's place ([`chats.md`](chats.md)).
 
 - **Dividers** (`rows.ts`). A day divider falls at each new date in the browser's time zone,
@@ -537,7 +538,8 @@ closes it again. In a document that is Pilot's every block is drawn whole, under
 ## Answering inline
 
 A one-ask item's block, and each of a document's (`block.tsx`), is answered in its place; each
-answer posts through `useAnswer` (`hooks/use-answer.ts`). In a document a press answers. In a
+answer posts through the timeline's or the document's writes (`useItemWrites`, `hooks/use-item-writes.ts`),
+which the block takes as calls of its own and shows being saved (`useAnswer`, `hooks/use-answer.ts`). In a document a press answers. In a
 one-ask item a press only chooses, on the timeline, in its tab and in a phone's view
 (`useChoice`, `hooks/use-choice.ts`): an option, Agree, Yes or No, an action's option,
 Archive or Keep shows as chosen, a soft button or a filled row, and another press moves the
@@ -556,7 +558,7 @@ are. While an answer saves, the button pressed shows the spinner once it has wai
 the one every ask is drawn with: an item's (`Block`), the handbook's, the journal's and the project
 document's,
 opened, read only (`DocumentBlock`), and a draft's in its Draft tab, answered through the
-draft's routes (`DraftBlock`, `useDraftAnswer`, [`documents.md`](documents.md)). A one-ask item
+draft's routes (`DraftBlock`, `useDraftWrites`, [`documents.md`](documents.md)). A one-ask item
 becomes its done line once the screens read it back; a document's block stays, answered, until *Send
 answers*.
 
@@ -667,8 +669,8 @@ text, the recommendation and the option's Recommended stay as written.
 - **The offer**, on an action: while the action is open and unanswered, its item open, the project
   not archived and the block not held, the note's primary button "Start a work item", "Pilot puts a
   work item for this on the timeline; the action stays yours, with its Done" its title and its icon
-  the job's mark under the mouse ([`ui.md`](ui.md)), takes it once (`useOffer`, `hooks/use-offer.ts`,
-  the form `timeline.offer`), naming the note it shows (`POST blocks/<block_id>/offer`, above). The
+  the job's mark under the mouse ([`ui.md`](ui.md)), takes it once (`offer` of
+  `useItemWrites`, the form `timeline.offer`), naming the note it shows (`POST blocks/<block_id>/offer`, above). The
   note then folds to its line, Pilot's job shows on the item ([`work.md`](work.md)), and the action
   stays the person's, with its Done; nothing of the work shows in the document or is written on the
   block. A refusal is a toast in the API's words.
@@ -683,7 +685,7 @@ that is Pilot's too.
 Send starts where another open ask has to be answered first. It is a rounded gold box, as the halt's
 popover is ([`ui.md`](ui.md)), the document's width: the triangle, its text, and, as the popover's
 button, the awaited item's title, "Go to <local id> of “<title>”, to answer it first" its title,
-which opens that ask (`useOpenQuote`). It stands first in an inline document, above the note on the
+which opens that ask (`useOpenBlock`). It stands first in an inline document, above the note on the
 document, and is the opened document's head's last line, under the segment bar, not scrolling, while
 the document is the person's ([`documents.md`](documents.md)). On a phone it is one line, cut with
 an ellipsis, its chevron "Show the whole alert" or "Show the alert’s first line only", a tap
@@ -776,7 +778,7 @@ left: every close of an open item stands disabled, not hidden, as a work item's 
 ([`work.md`](work.md)): a decision's options, a question's field and Send, an action's
 paste-back, Done, options and Other…, a confirmation's Yes and No, a one-ask item's Send, a
 notice's Read, a review's Reviewed, a document's *Send answers*, and an opened document's foot's
-([`documents.md`](documents.md)), each reading the head's `archived` (`useArchived`). No line
+([`documents.md`](documents.md)), each reading the head's `archived` off the project shown (`useShownProject`). No line
 offers Undo while the project is archived, and its items keep the folds they were left with, the
 kind no button; Bring back gives every close, Undo and the fold back.
 

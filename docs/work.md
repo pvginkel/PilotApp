@@ -190,8 +190,8 @@ follows from ([below](#pilots-own-work)):
   Pilot runs a fresh one for the same trigger" (`RETRY_WORDS`). Stop's or Close's question goes
   with its button, as the item is offered it no more, whichever browser's act took it away.
 
-Stop, Resume and Close for good (`useStop`, `useResume`, `useClose`, `frontend/src/hooks/use-work-acts.ts`) call
-[`sessions.md`](sessions.md)'s routes and write the answer into the cached timeline, only while the
+Stop, Resume and Close for good (`useItemWrites`, `frontend/src/hooks/use-item-writes.ts`; their
+buttons' `useAct`, `use-work-acts.ts` beside it) call [`sessions.md`](sessions.md)'s routes and write the answer into the cached timeline, only while the
 item there is still in a state the act was made from (`moveWork`). A refusal is the query client's
 toast in the API's words, and Resume, or the question, stays offered; the keyboard focus, which
 the button pressed lost while it was disabled for its act, goes back to it, Resume or the
@@ -241,7 +241,7 @@ the close lands, the read that follows draws the line under the cancelled mark, 
 was on the act goes to its title. Close and its question leave
 the line once the flag turns false, Pilot's close or the last document's close taking it. The row's
 Close and the line's share their question, `CloseAsk` (`frontend/src/components/timeline/work.tsx`),
-on `useClose` (`frontend/src/hooks/use-work-acts.ts`).
+on `useAct` (`frontend/src/hooks/use-work-acts.ts`).
 
 **A retried setup**, done `cancelled` at its Retry ([below](#pilots-own-work)), reads as its line
 (D190) (`DoneLine`, `item.tsx`), drawn from its retry and never as a cancelled line, quiet as a done

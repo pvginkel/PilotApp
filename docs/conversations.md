@@ -263,7 +263,7 @@ locks the project's row before `stop_chat` locks the Session's), and answers the
 false (`ConversationReadService.one_of_project`); it is a `404` for an unknown id or another
 project's, and a `409` for a caller who has not chosen a handle and where Pilot is not answering,
 in the chat's Stop's words. It is in `backend/app/api/project_conversations.py`, behind the API's
-`editor` gate. The box's Stop and the transcript's (`useStopConversation`,
+`editor` gate. The box's Stop and the transcript's (`useConversationStop`,
 `hooks/use-conversations.ts`) take it at once, with no question first, where a work item's Stop
 asks ([`work.md`](work.md)), and its answer clears `answering` in the timeline as read, so that
 neither shows Stop again before the event's read lands. A conversation's records are its Session's,

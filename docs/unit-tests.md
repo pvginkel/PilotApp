@@ -28,6 +28,7 @@ Its settings are `frontend/vitest.config.ts`, and what its tests share stands in
 | `prose.ts` | a size of the type scale, and a heading's own size and room: `scaleOf()`, `headingOf()` |
 | `lines.ts` | `iconOf()`, a step line's icon against its words |
 | `on-timeline.tsx` | `OnTimeline`, a project's timeline around the items drawn, its people and the address a press leads to |
+| `writes.ts` | `writes()`, the writes of a timeline, each the test's own call or refused |
 | `panel.tsx` | `Panel`, a block's open panel in its item |
 | `chat.tsx` | `Transcript`, a chat's column pinned to its end, and `Box`, its composer |
 | `item-line.tsx`, `pane.tsx` | an item drawn on its timeline with the parts of its line, and a pane that scrolls with its drawn scrollbar, for the tests on both kinds of page |
