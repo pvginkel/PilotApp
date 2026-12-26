@@ -188,7 +188,7 @@ function ChatTab({ projectId, on, onTab }: { projectId: string; on: boolean; onT
 }
 
 /** The panel's head, lined up with the project's: its height, and its tab's baseline on the name's. */
-function useAlignedHead(head: HTMLElement | null): RefObject<HTMLDivElement | null> {
+export function useAlignedHead(head: HTMLElement | null): RefObject<HTMLDivElement | null> {
   const panelHead = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const own = panelHead.current!;
