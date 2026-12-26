@@ -336,8 +336,8 @@ that has none needs `pnpm generate:api:build` before it.
 
 **The suite takes no test suite lock**, though it runs on four workers: it starts no backend and no
 database, so it starts at once, whatever else runs on the node. A gate runs it whole, whatever the
-phase changed, since a selection would save seconds alone
-([`suites.md`](suites.md#the-tests-a-gate-selects)).
+phase changed ([`suites.md`](suites.md#the-tests-a-gate-selects)): that takes about a minute and a
+half on the four workers.
 
 **In CI it is a stage and a Job of its own**, `Test frontend-unit`
 ([`deployment.md`](deployment.md#the-build)): `run-suite --suite frontend-unit` installs the packages
