@@ -56,14 +56,13 @@ class EnvPickerPage {
 }
 
 /**
- * The Environments popup (F177) by its test id: its frame, its head's title, description, swap
+ * The Environments popup (F177) by its test id: its frame, its head's description, swap
  * button (the eye, or Back on the hidden list), help link, cross and, on a phone, its arrow back;
  * its body, the rows of its list, a row's buttons and its ⋯, the row's menu that is open, and the
  * empty default list's line and link.
  */
 export class EnvPopupPage {
   readonly root: Locator;
-  readonly title: Locator;
   readonly description: Locator;
   readonly swap: Locator;
   readonly help: Locator;
@@ -89,7 +88,6 @@ export class EnvPopupPage {
     private readonly testId: string,
   ) {
     this.root = page.getByTestId(testId);
-    this.title = page.getByTestId(`${testId}.title`);
     this.description = page.getByTestId(`${testId}.description`);
     this.swap = page.getByTestId(`${testId}.swap`);
     this.help = page.getByTestId(`${testId}.help`);
@@ -150,11 +148,6 @@ export class EnvPopupPage {
   /** The open menu's verb `verb`: `restart`, `reset`, `delete` or `rename`. */
   menuItem(verb: string): Locator {
     return this.menu.getByTestId(`${this.testId}.env.menu.${verb}`);
-  }
-
-  /** The verbs the open menu shows, in their order. */
-  async menuVerbs(): Promise<string[]> {
-    return this.menu.getByRole('menuitem').evaluateAll((items) => items.filter((item) => item.getClientRects().length > 0).map((item) => item.getAttribute('data-verb')!));
   }
 
   /** The box of the row's buttons, collapsed while they are hidden. */
