@@ -1,8 +1,9 @@
 /**
  * A new project in definition mode (F46): New project, beside the project list's find field, opens a
  * new project's definition chat with nothing behind it on the server, "Tell Pilot what to manage"
- * (F113), its composer under it, the draft's head's form over it (F46.2) and the panel's Draft and
- * Documents beside it, empty;
+ * (F113; src/components/chat/chat-empty-state.browser.test.tsx), its composer under it, the draft's
+ * head's form over it (F46.2) and the panel's Draft and Documents beside it, empty
+ * (src/components/panel/new-panel.browser.test.tsx);
  * on a phone the tabs at the bottom, a draft's. Its first message makes the draft (slice 037's asks
  * D1), which then stands in the person's list as "New project" and "Draft" until its title names it
  * (F46.1, F1.2, F47.1), at its address, `draft-<number>`; leaving before sending, or a first message
@@ -28,13 +29,11 @@ const text = (id: string, words: string) =>
 
 const TELL = 'Tell Pilot what to manage';
 const NO_ATTACHMENTS = 'None yet. Pilot attaches here what you point it at in the chat: a card, a handover, a design.';
-const TELL_HOW =
-  'A card, a handover, or the idea in your own words. Pilot drafts the project beside the chat as you talk, and nothing is created until you press Create project.';
 
 const draftText = (title: string) => `# ${title}\n\nWhere we sleep.\n\n\`\`\`decision id=D1\noptions:\n  - Tent\n  - Cabin\n\`\`\`\n`;
 
 test.describe('New project', () => {
-  test('opens a new project’s definition chat with nothing behind it on the server: “New project” and “Draft” in its head, “Tell Pilot what to manage” in the timeline’s place, its composer under it, the focus in its field, and the panel’s empty Draft and Documents; leaving it makes no project, its words kept for the next', async ({
+  test('opens a new project’s definition chat with nothing behind it on the server: “New project” and “Draft” in its head, the empty chat in the timeline’s place, the focus in its field, and the panel’s empty Draft and Documents; leaving it makes no project, its words kept for the next and over a reload', async ({
     page,
     people,
     projects,
@@ -53,21 +52,14 @@ test.describe('New project', () => {
     await expect(page).toHaveURL('/projects/draft-new');
     await expect(projectHead.name).toHaveText('New project');
     await expect(projectHead.draft).toHaveText('Draft');
-    await expect(definitionChat.empty.getByRole('heading')).toHaveText(TELL);
-    await expect(definitionChat.empty.locator('p')).toHaveText(TELL_HOW);
+    await expect(definitionChat.empty).toBeVisible();
     await expect(definitionChat.field).toBeEditable();
     await expect(definitionChat.field).toBeFocused();
     await expect(definitionChat.send).toBeDisabled();
-    // One line at rest, sized again as the panel beside it takes its width, with nothing typed.
-    const lines = () =>
-      definitionChat.field.evaluate((field) => Math.round(field.clientHeight / parseFloat(getComputedStyle(field).lineHeight)));
-    await expect.poll(lines).toBe(1);
     await expect(timeline.root).toHaveCount(0);
-    await expect(panel.tabs).toHaveText(['Draft', 'Documents']);
-    await expect(panel.draftTab).toHaveAttribute('aria-selected', 'true');
     await expect(panel.draft.empty).toBeVisible();
     await panel.documentsTab.click();
-    await expect(panel.noAttachments).toHaveText(NO_ATTACHMENTS);
+    await expect(panel.noAttachments).toBeVisible();
     await expect(projectList.mine.getByTestId('projects.tab')).toHaveCount(0);
     expect((await projects.list()).filter((tab) => tab.member)).toEqual([]);
 
@@ -268,6 +260,12 @@ test.describe('New project', () => {
       await projectList.newProject.tap();
       await expect(page).toHaveURL('/projects/draft-new');
       await expect(projectHead.name).toHaveText('New project');
+      // Its head's arrow shows the home again.
+      await shell.homeButton.tap();
+      await expect(page).toHaveURL('/');
+      await expect(shell.home).toBeVisible();
+      await projectList.newProject.tap();
+      await expect(page).toHaveURL('/projects/draft-new');
       await expect(phoneTabs.tabs).toHaveText(['Chat', 'Draft', 'Documents']);
       await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
       await expect(definitionChat.empty.getByRole('heading')).toHaveText(TELL);
