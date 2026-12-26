@@ -93,7 +93,7 @@ describe('An action without options', () => {
   });
 });
 
-/** The reload on a new version waits for the words of a field without this mark (deployment-context-provider.tsx). */
+/** The reload on a new version waits for the words of a field without this mark (use-owed-reload.ts). */
 const SURVIVES = 'data-survives-reload';
 
 test('An action’s paste-back holds a reload on what is pasted in it where Pilot’s answer was opened to change, which the reload closes again, and else stands through one', async () => {

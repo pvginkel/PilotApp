@@ -2,9 +2,12 @@
  * The gold bar (F125, F135.7), of the conditions given to it: off a phone a badge each, in the order
  * they come in, with its words and the time it began, its whole line its title; on a phone a line
  * each with the badge's words alone, a tap opening a flyout with the whole line, which goes with its
- * condition; the time dated once it is an earlier day than the viewer's today (R9). The conditions
- * coming and going, the bar's places and colours, and the overrule a week's halt offers are
- * gold-bar.spec.ts's, usage-halts.spec.ts's and quota-overrule.spec.ts's.
+ * condition; the time dated once it is an earlier day than the viewer's today (R9). The bar's colours
+ * are gold-bar-look.browser.test.tsx's, its places top-bar-badges.browser.test.tsx's and
+ * gold-bar-phone.browser.test.tsx's, and the overrule a week's halt offers
+ * week-overrule.browser.test.tsx's; the conditions coming and going, and what the overrule makes, are
+ * tests/shell/gold-bar.spec.ts's, tests/work/usage-halts.spec.ts's and
+ * tests/shell/quota-overrule.spec.ts's.
  */
 
 import { beforeEach, describe, expect, test } from 'vitest';

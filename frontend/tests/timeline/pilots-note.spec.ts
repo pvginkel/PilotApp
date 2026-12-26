@@ -4,7 +4,8 @@
  * then (F168.2); and the work it offers on an action, whose button places Pilot's job, the action
  * staying the person's, with its Done (F168.7, F59.3). What a note shows, where it stands and what
  * taking it fills is src/components/timeline/block-note.browser.test.tsx's, and its line once its
- * block is answered pilots-note.browser.test.tsx's. A claimed action's note, held and handed back, is
+ * block is answered pilots-note.browser.test.tsx's. A claimed action's note shows nowhere while the
+ * action is held (held.browser.test.tsx), and one written once it is handed back is
  * `tests/work/claimed.spec.ts`'s.
  */
 

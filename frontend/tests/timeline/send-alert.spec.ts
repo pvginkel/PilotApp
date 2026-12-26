@@ -3,7 +3,8 @@
  * before the document is sent, it stands at an inline document's top, its button goes to the ask it
  * names, and it goes once that ask's item is done, live. How it is drawn, opened, on a one-ask item
  * and on a phone, is src/components/timeline/send-alert.browser.test.tsx's and
- * send-alert.touch.test.tsx's. None stands on a document that is Pilot's (`tests/work/claimed.spec.ts`).
+ * send-alert.touch.test.tsx's. None stands on a document that is Pilot's
+ * (src/components/overlay/pilot-strip.browser.test.tsx).
  */
 
 import { test, expect } from '../support/fixtures';

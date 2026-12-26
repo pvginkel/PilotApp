@@ -1,8 +1,9 @@
 /**
  * The app's one question for every act that asks first (F67.1; ui-conventions.md, "One question
- * for every act that asks first"), on a button of the test's own (stop-resume.spec.ts has it on a
- * running work item's Stop, with its act, its words and its keys): a popover under the button,
- * centred on it and 9px off it, a triangle on its edge pointing at the button's middle, kept 8px
+ * for every act that asks first"), on a button of the test's own
+ * (src/components/timeline/work-stop.browser.test.tsx has it on a running work item's Stop, with its
+ * act, its words and its keys): a popover under the button, centred on it and 9px off it, a triangle
+ * on its edge pointing at the button's middle, kept 8px
  * inside the window and over the button where the room under it is short, moving with the button as
  * the window is resized; white in the light theme and a step lighter than the page in the dark; the
  * button keeping its hover's look while it asks. While it stands a clear layer lies over the page

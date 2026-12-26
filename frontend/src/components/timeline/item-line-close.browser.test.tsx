@@ -5,8 +5,9 @@
  * Closed, the line stands anew under the cancelled mark, the focus on its title and no Close on it; the
  * Close goes too, its question with it, once Pilot closed the run, his reason under the title, and once
  * no document of it is open. On a phone it stays on the line, as Undo does, and a tap on its question or
- * on the line under it opens nothing. That the server says which run waits, and closes it, is
- * tests/work/close.spec.ts's.
+ * on the line under it opens nothing. That it comes to the page and goes with the run's documents is
+ * tests/work/pause.spec.ts's, and that the server closes the run
+ * backend/tests/api/sessions/test_sessions_stop.py's.
  */
 
 import { expect, test, vi } from 'vitest';

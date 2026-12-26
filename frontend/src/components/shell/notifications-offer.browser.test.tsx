@@ -1,9 +1,10 @@
 /**
  * The offer of the browser's notifications (F146.2): across the full width of the top at a browser's
  * first open, while its notifications are off and its permission not refused, off a phone over the top
- * bar and on one over the conditions' bar; Not now puts it away in that browser. What Turn on writes,
- * and that the profile page's switch puts it away too, are tests/shell/notifications-offer.spec.ts's,
- * and that it does not stand at the handle step tests/people/handle-step.spec.ts's.
+ * bar and on one over the conditions' bar; Not now puts it away in that browser. What Turn on writes
+ * is tests/shell/notifications-offer.spec.ts's, that the profile page's switch puts it away too
+ * tests/people/profile.spec.ts's, and that it does not stand at the handle step
+ * tests/people/handle-step.spec.ts's.
  */
 
 import { describe, expect, test, vi } from 'vitest';

@@ -1,7 +1,8 @@
 /**
  * The theme's lines (P-6): on Dark the dividers at 26 % and a field's edge, a token of its own, at 36 %,
  * on Light both at 91 %; the side panel's head draws the one and the composer's box the other. That a
- * theme follows the system and is picked is tests/shell/theme.spec.ts's.
+ * theme follows the system is src/lib/theme.browser.test.tsx's, and that one is picked
+ * tests/shell/theme.spec.ts's.
  */
 
 import { expect, test } from 'vitest';

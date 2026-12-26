@@ -6,7 +6,7 @@
  * drawer, and where the arrow and the menu's Profile go, is tests/projects/phone-home.spec.ts's.
  */
 
-import type { ComponentProps, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { ProfilePage } from '@/components/people/profile-page';
@@ -18,41 +18,15 @@ import { boxOf, textsOf } from '@/testing/boxes';
 import { cssColour } from '@/testing/colours';
 import { WholeHomeHead } from '@/testing/heads';
 import { mount } from '@/testing/mount';
-import { InProject, PROJECT_ID } from '@/testing/on-timeline';
+import { InProject } from '@/testing/on-timeline';
 import { person } from '@/testing/people';
+import { projectHead } from '@/testing/project';
 
 const PHONE = { width: 390, height: 844 };
 /** A phone's zoom until a step is picked, 107 %. */
 const ZOOM = 32 / 30;
 
 const nothing = () => undefined;
-
-const PROJECT: ComponentProps<typeof PhoneHeadFrame>['project'] = {
-  id: PROJECT_ID,
-  address: 'camping',
-  url: 'https://pilot.example.com/projects/camping',
-  name: 'Camping',
-  state: 'open',
-  status: 'paused',
-  archived: false,
-  autopilot: false,
-  autopilot_may_take: 0,
-  create_refusal: null,
-  creator: null,
-  estimate: null,
-  finished_with: null,
-  member: true,
-  members: [{ handle: 'ada', name: 'Ada Example', initials: 'AE', avatar_slot: 1 }],
-  notes: [],
-  open_items: 0,
-  progress: { done: 0, in_progress: [], total: 0 },
-  repo: null,
-  running_work: [],
-  stopped_work: [],
-  tasks: [],
-  ticket: null,
-  unattended: false,
-};
 
 /** The frame around a screen, nothing holding the work. */
 const around = (screen: ReactNode) => (
@@ -69,7 +43,7 @@ const arrow = <HomeArrow tinted={false} onHome={nothing} />;
 
 const project = (
   <div className="project-main">
-    <PhoneHeadFrame project={PROJECT} home={arrow} warning={null} menu={<button type="button" aria-label="The project’s menu" />} onPlan={nothing} />
+    <PhoneHeadFrame project={projectHead({ status: 'paused' })} home={arrow} warning={null} menu={<button type="button" aria-label="The project’s menu" />} onPlan={nothing} />
   </div>
 );
 

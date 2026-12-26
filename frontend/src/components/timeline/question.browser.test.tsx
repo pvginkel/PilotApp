@@ -100,7 +100,7 @@ test('grows its field from one line with what is typed, Send level with its foot
   expect(boxOf(send).bottom).toBeCloseTo(boxOf(field).bottom, 0);
 });
 
-/** The reload on a new version waits for the words of a field without this mark (deployment-context-provider.tsx). */
+/** The reload on a new version waits for the words of a field without this mark (use-owed-reload.ts). */
 const SURVIVES = 'data-survives-reload';
 
 test('answered by Pilot and opened to change, holds a reload on the person’s words, never on Pilot’s answer as it was', async () => {

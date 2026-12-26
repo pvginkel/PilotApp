@@ -1,7 +1,8 @@
 /**
  * Pilot's questions to a document's writer and the writer's reply (F52.2): a heading in the reply
  * reads as one, a step of the type scale over the reply's words, bold, its space above it (A7). The
- * box and the round trip it tells of are tests/work/clarification.spec.ts's.
+ * box is clarification-box.browser.test.tsx's, and the round trip it tells of
+ * tests/work/clarification.spec.ts's.
  */
 
 import { createRef } from 'react';
