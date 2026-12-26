@@ -545,10 +545,11 @@ Pilot sends alike, a `brief`, so a message a person sent in one of Pilot's chats
 Turns: the first message, on from a Turn's `started_at` and before the next Turn's, over every
 Session that names the conversation, whose words are the Turn's `message`, as it was sent or as the
 command Claude Code writes of one that opens on a skill, white space aside. Such a block's `writer`
-is `person`, its `person` the author's handle and its `text` the Turn's own `words`, without what
-Pilot sent ahead of them. A message sent again after a lost session is taken with the first. An
-author who is a service user is no person, and a person who typed in Claude Code has a null
-`person`. A tool call's block has `conversation`, the id of the sub-agent's conversation it started.
+is `person`, its `person` the author as an avatar draws them, their handle, name, initials and
+avatar slot, and its `text` the Turn's own `words`, without what Pilot sent ahead of them. A message
+sent again after a lost session is taken with the first. An author who is a service user is no
+person, and a person who typed in Claude Code has a null `person`. A tool call's block has
+`conversation`, the id of the sub-agent's conversation it started.
 
 What follows the reading's last Call stands on that Call where the reader holds it; a Call the
 reading lacks is `held` false, with no block. The reader's reads of the record run under the bounds

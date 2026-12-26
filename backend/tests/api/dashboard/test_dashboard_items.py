@@ -420,7 +420,12 @@ class TestGetConversationReading:
             "kind": "user",
             "at": "2026-11-12T11:30:03Z",
             "writer": "person",
-            "person": "ada",
+            "person": {
+                "handle": "ada",
+                "name": "Ada Example",
+                "initials": "AE",
+                "avatar_slot": 1,
+            },
             "text": "How is the scaling going?",
         }
         assert call["sent"][0]["block"]["conversation"] == str(worked.sub_agent.id)

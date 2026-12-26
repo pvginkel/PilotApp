@@ -14,12 +14,13 @@ import { callWords, givenText, givenWords, toolName } from '@/lib/dashboard/tool
 
 type Shown = CallTexts['sent'][number];
 type Block = Shown['block'];
+type Person = Extract<Block, { kind: 'user' }>['person'];
 
 const at = (second: number) => `2026-11-12T08:31:${String(second).padStart(2, '0')}Z`;
 const shown = (block: Block, length: number | null = null): Shown => ({ block, length });
 const texts = (more: Partial<CallTexts>): CallTexts => ({ call: 1, held: true, received: [], sent: [], after: [], ...more });
 
-const user = (second: number, writer: 'person' | 'brief' | 'parent' | 'notice' | 'unknown', text: string, person: string | null = null): Shown => shown({ kind: 'user', at: at(second), writer, person, text });
+const user = (second: number, writer: 'person' | 'brief' | 'parent' | 'notice' | 'unknown', text: string, person: Person = null): Shown => shown({ kind: 'user', at: at(second), writer, person, text });
 const result = (second: number, text: string, more: { error?: boolean; images?: { media_type: string; size: number }[] } = {}) => ({ at: at(second), error: false, images: [], text, ...more });
 const tool = (name: string, input: Record<string, unknown>, held: ReturnType<typeof result> | null = null, conversation: string | null = null): Shown =>
   shown({ kind: 'tool_call', at: at(1), tool: name, tool_use_id: `${name}:1`, input, result: held, started: null, conversation });
@@ -120,8 +121,9 @@ test.describe('A message', () => {
   });
 
   test('of a person’s in one of Pilot’s chats is their words as Pilot keeps them, with who they are', () => {
-    const own = texts({ received: [user(6, 'person', '/clear <command-name>x</command-name>', 'ada')] });
-    expect(received(undefined, own)).toMatchObject([{ kind: 'message', sender: null, person: 'ada', text: '/clear <command-name>x</command-name>' }]);
+    const ada = { handle: 'ada', name: 'Ada Example', initials: 'AE', avatar_slot: 1 };
+    const own = texts({ received: [user(6, 'person', '/clear <command-name>x</command-name>', ada)] });
+    expect(received(undefined, own)).toMatchObject([{ kind: 'message', sender: null, person: ada, text: '/clear <command-name>x</command-name>' }]);
   });
 });
 

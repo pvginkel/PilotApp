@@ -23,6 +23,7 @@ from app.models import Project, Transcript, Turn, User
 from app.models import Session as WorkSession
 from app.models.reference import SessionState, TurnCause, UserKind
 from app.schemas.dashboard_items import MessageBlockSchema
+from app.schemas.projects import MemberSchema
 from app.services.container import ServiceContainer
 from tests.support.dashboard import Record, record
 from tests.support.fake_collector import ServedFakeCollector
@@ -41,6 +42,10 @@ BRIEFED = (
     f"/chat\n\nPilot's brief\n\n{AHEAD}\n\nThe message, from ada (a member):\n{WORDS}"
 )
 """A chat's first message, its skill and its brief ahead of the words."""
+
+ADA = MemberSchema(handle="ada", name="Ada Example", initials="AE", avatar_slot=1)
+BEN = MemberSchema(handle="ben", name="Ben Example", initials="BE", avatar_slot=2)
+"""Who `person` and `ben` are, as an avatar draws them."""
 
 
 @pytest.fixture
@@ -128,12 +133,12 @@ def _read(
 
 
 def _senders(found: Batch) -> list[tuple[str, str | None, str]]:
-    """Each message of the batch's one call: its writer, the person and its
-    text, what follows the call last."""
+    """Each message of the batch's one call: its writer, the person's handle
+    and its text, what follows the call last."""
     (call,) = found.calls
     blocks = [shown.block for shown in (*call.received, *call.after)]
     return [
-        (block.writer, block.person, block.text)
+        (block.writer, block.person and block.person.handle, block.text)
         for block in blocks
         if isinstance(block, MessageBlockSchema)
     ]
@@ -229,7 +234,7 @@ class TestAPersonsMessage:
             kind="user",
             at=SENT + timedelta(seconds=3),
             writer="person",
-            person="ada",
+            person=ADA,
             text=long,
         )
 
@@ -495,6 +500,6 @@ class TestTheTallysChat:
             for shown in call.received
             if isinstance(shown.block, MessageBlockSchema)
         ] == [
-            ("person", "ada", "Which spices run out first?", None),
-            ("person", "ben", "And which do we buy most?", None),
+            ("person", ADA, "Which spices run out first?", None),
+            ("person", BEN, "And which do we buy most?", None),
         ]

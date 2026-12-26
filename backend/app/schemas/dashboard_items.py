@@ -28,6 +28,7 @@ from app.schemas.dashboard import (
     SpanSchema,
     StateQuerySchema,
 )
+from app.schemas.projects import MemberSchema
 
 
 class ItemColumnSchema(BaseModel):
@@ -194,10 +195,11 @@ class MessageBlockSchema(BaseModel):
             "says, unknown"
         )
     )
-    person: str | None = Field(
+    person: MemberSchema | None = Field(
         description=(
-            "The handle of the person who sent it in one of Pilot's chats; null "
-            "on every other message, one a person typed in Claude Code among them"
+            "The person who sent it in one of Pilot's chats, as an avatar draws "
+            "them; null on every other message, one a person typed in Claude Code "
+            "among them"
         )
     )
     text: str = Field(

@@ -143,20 +143,22 @@ test('A call that started a sub-agent reads its conversation in the same reader,
   await expect(reader.words(task)).toHaveText(OPENS);
 });
 
-test('A message a person sent in one of Pilot’s chats stands as theirs, their own words alone, with nothing over it', async ({ people, projects, collection, shell, dashboard }) => {
+test('A message a person sent in one of Pilot’s chats stands as theirs, their own words alone, with nothing over it, their name and their own avatar under it', async ({ people, projects, collection, shell, dashboard }) => {
   const { project, chat } = await tally(people, projects, collection);
   await shell.open(at(project, chat));
   const { reader } = dashboard;
-  for (const [name, words, person] of [
-    ['Call 1', 'Which spices run out first?', 'ada'],
-    ['Call 3', 'And which do we buy most?', 'ben'],
+  for (const [name, words, person, initials, colour] of [
+    ['Call 1', 'Which spices run out first?', 'Ada Example', 'AE', '1'],
+    ['Call 3', 'And which do we buy most?', 'Ben Example', 'BE', '2'],
   ] as const) {
     const message = reader.messages(reader.texts(name));
     await expect(message).toHaveCount(1);
     await expect(reader.words(message)).toHaveText(words);
     await expect(reader.sender(message)).toHaveCount(0);
     await expect(message.getByTestId('dashboard.reader.message.person')).toHaveText(person);
-    await expect(message.getByTitle(person, { exact: true })).toBeVisible();
+    const avatar = message.getByTitle(person, { exact: true });
+    await expect(avatar).toHaveText(initials);
+    await expect(avatar).toHaveAttribute('data-colour', colour);
   }
 });
 

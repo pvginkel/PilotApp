@@ -22654,6 +22654,51 @@
         "title": "ImageBlockSchema",
         "type": "object"
       },
+      "ReadingBlockResponseSchema.ac264a0.MemberSchema": {
+        "description": "A member, as an avatar draws them (F106, F132).",
+        "properties": {
+          "avatar_slot": {
+            "description": "The avatar's palette slot, from 1",
+            "examples": [
+              1
+            ],
+            "title": "Avatar Slot",
+            "type": "integer"
+          },
+          "handle": {
+            "description": "The member's handle",
+            "examples": [
+              "ada"
+            ],
+            "title": "Handle",
+            "type": "string"
+          },
+          "initials": {
+            "description": "The avatar's initials",
+            "examples": [
+              "AE"
+            ],
+            "title": "Initials",
+            "type": "string"
+          },
+          "name": {
+            "description": "The full name, the avatar's tooltip",
+            "examples": [
+              "Ada Example"
+            ],
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "handle",
+          "name",
+          "initials",
+          "avatar_slot"
+        ],
+        "title": "MemberSchema",
+        "type": "object"
+      },
       "ReadingBlockResponseSchema.ac264a0.MessageBlockSchema": {
         "description": "A message that reached the conversation and is no tool's result, with\nwho sent it.",
         "properties": {
@@ -22671,14 +22716,13 @@
           "person": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.MemberSchema"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "The handle of the person who sent it in one of Pilot's chats; null on every other message, one a person typed in Claude Code among them",
-            "title": "Person"
+            "description": "The person who sent it in one of Pilot's chats, as an avatar draws them; null on every other message, one a person typed in Claude Code among them"
           },
           "text": {
             "description": "Its text; the person's own words alone where `person` names them, without what Pilot sent ahead of them",
@@ -23434,6 +23478,51 @@
         "title": "ImageBlockSchema",
         "type": "object"
       },
+      "ReadingResponseSchema.ac264a0.MemberSchema": {
+        "description": "A member, as an avatar draws them (F106, F132).",
+        "properties": {
+          "avatar_slot": {
+            "description": "The avatar's palette slot, from 1",
+            "examples": [
+              1
+            ],
+            "title": "Avatar Slot",
+            "type": "integer"
+          },
+          "handle": {
+            "description": "The member's handle",
+            "examples": [
+              "ada"
+            ],
+            "title": "Handle",
+            "type": "string"
+          },
+          "initials": {
+            "description": "The avatar's initials",
+            "examples": [
+              "AE"
+            ],
+            "title": "Initials",
+            "type": "string"
+          },
+          "name": {
+            "description": "The full name, the avatar's tooltip",
+            "examples": [
+              "Ada Example"
+            ],
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "handle",
+          "name",
+          "initials",
+          "avatar_slot"
+        ],
+        "title": "MemberSchema",
+        "type": "object"
+      },
       "ReadingResponseSchema.ac264a0.MessageBlockSchema": {
         "description": "A message that reached the conversation and is no tool's result, with\nwho sent it.",
         "properties": {
@@ -23451,14 +23540,13 @@
           "person": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.MemberSchema"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "The handle of the person who sent it in one of Pilot's chats; null on every other message, one a person typed in Claude Code among them",
-            "title": "Person"
+            "description": "The person who sent it in one of Pilot's chats, as an avatar draws them; null on every other message, one a person typed in Claude Code among them"
           },
           "text": {
             "description": "Its text; the person's own words alone where `person` names them, without what Pilot sent ahead of them",
@@ -24209,6 +24297,51 @@
         "title": "ImageBlockSchema",
         "type": "object"
       },
+      "ReadingTextsResponseSchema.ac264a0.MemberSchema": {
+        "description": "A member, as an avatar draws them (F106, F132).",
+        "properties": {
+          "avatar_slot": {
+            "description": "The avatar's palette slot, from 1",
+            "examples": [
+              1
+            ],
+            "title": "Avatar Slot",
+            "type": "integer"
+          },
+          "handle": {
+            "description": "The member's handle",
+            "examples": [
+              "ada"
+            ],
+            "title": "Handle",
+            "type": "string"
+          },
+          "initials": {
+            "description": "The avatar's initials",
+            "examples": [
+              "AE"
+            ],
+            "title": "Initials",
+            "type": "string"
+          },
+          "name": {
+            "description": "The full name, the avatar's tooltip",
+            "examples": [
+              "Ada Example"
+            ],
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "handle",
+          "name",
+          "initials",
+          "avatar_slot"
+        ],
+        "title": "MemberSchema",
+        "type": "object"
+      },
       "ReadingTextsResponseSchema.ac264a0.MessageBlockSchema": {
         "description": "A message that reached the conversation and is no tool's result, with\nwho sent it.",
         "properties": {
@@ -24226,14 +24359,13 @@
           "person": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.MemberSchema"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "The handle of the person who sent it in one of Pilot's chats; null on every other message, one a person typed in Claude Code among them",
-            "title": "Person"
+            "description": "The person who sent it in one of Pilot's chats, as an avatar draws them; null on every other message, one a person typed in Claude Code among them"
           },
           "text": {
             "description": "Its text; the person's own words alone where `person` names them, without what Pilot sent ahead of them",

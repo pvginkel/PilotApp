@@ -216,6 +216,7 @@ function Images({ images, className }: { images: readonly ImageShown[]; classNam
 
 function Message({ message, zone }: { message: Extract<CameIn, { kind: 'message' }>; zone: string }) {
   const { key, at, sender, person, text, cut, images } = message;
+  const me = usePerson();
   const exact = dayTimeSeconds(at, zone);
   const fold = useTextFold(key, text === '' ? null : 'message', cut, false);
   return (
@@ -233,10 +234,10 @@ function Message({ message, zone }: { message: Extract<CameIn, { kind: 'message'
       )}
       <Images images={images} />
       <div className="rd-message-end">
-        {person !== null && <PersonName handle={person} />}
+        {person !== null && person.handle !== me.handle && <span data-testid="dashboard.reader.message.person">{person.name}</span>}
         <time title={exact}>{exact.slice(-'HH:MM:SS'.length, -':SS'.length)}</time>
         <FoldToggle fold={fold} />
-        {person !== null && <PersonAvatar handle={person} />}
+        {person !== null && <Avatar who={{ name: person.name, initials: person.initials, slot: person.avatar_slot }} size="xs" />}
       </div>
     </section>
   );
@@ -266,14 +267,4 @@ function PersonWords({ text, fold, cut }: { text: string; fold: TextFold; cut: b
       )}
     </>
   );
-}
-
-/** Another person's handle, as the chat names them; none for the person signed in. */
-function PersonName({ handle }: { handle: string }) {
-  return usePerson().handle === handle ? null : <span data-testid="dashboard.reader.message.person">{handle}</span>;
-}
-
-function PersonAvatar({ handle }: { handle: string }) {
-  const me = usePerson();
-  return <Avatar who={me.handle === handle ? { name: me.name, initials: me.initials, slot: me.avatar_slot } : { name: handle, initials: null, slot: null }} size="xs" />;
 }

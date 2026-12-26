@@ -525,7 +525,7 @@ def _received(block: Received, senders: Senders) -> Block:
             kind="user",
             at=block.at,
             writer="person",
-            person=sent.handle,
+            person=sent.who,
             text=sent.words,
         )
     return MessageBlockSchema(

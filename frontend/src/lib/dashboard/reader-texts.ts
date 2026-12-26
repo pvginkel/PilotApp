@@ -24,6 +24,8 @@ type Shown = CallTexts['sent'][number];
 type Block = Shown['block'];
 type BlockOf<Kind extends Block['kind']> = Extract<Block, { kind: Kind }>;
 type Writer = BlockOf<'user'>['writer'];
+/** Who sent a message in one of Pilot's chats, as the record has them; none of any other. */
+type Person = BlockOf<'user'>['person'];
 type Result = Pick<BlockOf<'tool_result'>, 'error' | 'text' | 'images'>;
 
 type Part = 'received' | 'sent' | 'after';
@@ -120,7 +122,7 @@ export function senderWords(writer: Exclude<Writer, 'notice'>): string | null {
 /** What a call drew in, `key` telling it from every other of the conversation's for as long as it stands there. */
 export type CameIn =
   /** A message, `sender` over it; `person`, who sent it in one of Pilot's chats, its words then theirs as Pilot keeps them. */
-  | ({ kind: 'message'; at: string; sender: string | null; person: string | null; text: string; images: ImageShown[] } & Opens)
+  | ({ kind: 'message'; at: string; sender: string | null; person: Person; text: string; images: ImageShown[] } & Opens)
   /** A tool's result, under what its call was given; `size`, how long it is where that is more than it shows, none where the page cannot tell. */
   | ({ kind: 'result'; tool: string; given: string; error: boolean; text: string; size: string | null; images: ImageShown[] } & Opens)
   | { kind: 'interrupted'; key: string; duringTool: boolean }

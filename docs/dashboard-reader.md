@@ -89,8 +89,8 @@ fetched.
   "Pilot or a script", "The agent that started it", or "Sender not recorded" where neither the file
   nor a Turn of Pilot's says. Over a person's stands nothing. One a person sent in one of Pilot's
   chats is drawn as the chat draws theirs, their own words alone, without what Pilot sent ahead of
-  them, their handle and their avatar under it; one typed in Claude Code names nobody. A command in
-  Claude Code's wrappers reads as it was typed.
+  them, their name and their avatar under it, on your own the avatar alone; one typed in Claude Code
+  names nobody. A command in Claude Code's wrappers reads as it was typed.
 - **A tool's result** stands on the call it came in with, the next one, under the tool and what its
   call was given, an error's marked in the danger colour.
 - **What Claude Code added**, attachments, its own lines and its notices, is one muted line a call,

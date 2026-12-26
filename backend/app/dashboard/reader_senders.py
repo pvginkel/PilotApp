@@ -34,6 +34,8 @@ from sqlalchemy.orm import Session
 from app.models import Session as AgentSession
 from app.models import Turn, User
 from app.models.reference import UserKind
+from app.schemas.projects import MemberSchema
+from app.services.people_service import initials
 
 _COMMAND = re.compile(
     r"<command-message>.*?</command-message>\n"
@@ -50,9 +52,10 @@ Claude Code's SDK, and none where the file does not say."""
 
 @dataclass(frozen=True)
 class Person:
-    """The person who sent a message, by their handle, and their own words."""
+    """The person who sent a message, as an avatar draws them, and their own
+    words."""
 
-    handle: str
+    who: MemberSchema
     words: str
 
 
@@ -79,6 +82,8 @@ def sendings(db: Session, conversation: str) -> tuple[Sending, ...]:
             Turn.author_user_id,
             Turn.words,
             User.handle,
+            User.name,
+            User.avatar_slot,
         )
         .join(AgentSession, AgentSession.id == Turn.session_id)
         .outerjoin(
@@ -97,7 +102,19 @@ def sendings(db: Session, conversation: str) -> tuple[Sending, ...]:
             and turn.message == found[-1].message
         ):
             continue
-        person = None if turn.handle is None else Person(turn.handle, turn.words)
+        person = (
+            None
+            if turn.handle is None
+            else Person(
+                MemberSchema(
+                    handle=turn.handle,
+                    name=turn.name,
+                    initials=initials(turn.name),
+                    avatar_slot=turn.avatar_slot,
+                ),
+                turn.words,
+            )
+        )
         found.append(Sending(turn.session_id, turn.started_at, turn.message, person))
     return tuple(found)
 
