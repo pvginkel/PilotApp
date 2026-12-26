@@ -1,9 +1,9 @@
 /**
  * The profile page (F134), opened from the profile menu (F126), what it shows
  * src/components/people/profile-page.browser.test.tsx's; the switch of this browser's notifications,
- * its subscription from the worker's fake push service (F146.1), which Sign out removes (F146.3); the
- * alarms switch, the person's on every browser (F142.1); and the switch *Join projects started on my
- * behalf* (F134.2).
+ * its subscription from the worker's fake push service (F146.1), which Sign out removes (F146.3), and the
+ * offer over the page, which goes with it and stays away (F146.2); the alarms switch, the person's on
+ * every browser (F142.1); and the switch *Join projects started on my behalf* (F134.2).
  */
 
 import type { Page, Request } from '@playwright/test';
@@ -66,7 +66,10 @@ test.describe("The profile page's notifications switch", () => {
     await browserPush.install();
     await people.signIn();
     await shell.open('/profile');
+    // The offer of the notifications goes with the switch turned on, and stays away once it is off again.
+    await expect(shell.offer).toBeVisible();
     await profile.turnDevice();
+    await expect(shell.offer).toHaveCount(0);
     const { endpoint } = (await browserPush.subscription())!;
 
     const deleted = subscriptionWrite(page, 'DELETE');
@@ -78,10 +81,13 @@ test.describe("The profile page's notifications switch", () => {
     expect((await request.response())?.status()).toBe(204);
     expect(await browserPush.subscription()).toBeNull();
     expect(await page.evaluate(() => Notification.permission)).toBe('granted');
+    await expect(shell.offer).toHaveCount(0);
 
+    // The browser keeps that the offer was answered.
     await page.reload();
     await expect(profile.device).toBeEnabled();
     await expect(profile.device).toHaveAttribute('aria-checked', 'false');
+    await expect(shell.offer).toHaveCount(0);
     await profile.turnDevice();
     await expect(profile.device).toHaveAttribute('aria-checked', 'true');
     expect(await browserPush.prompts()).toBe(1);
@@ -104,9 +110,10 @@ test.describe("The profile page's notifications switch", () => {
     expect(await browserPush.subscription()).toBeNull();
     expect(writes).toEqual([]);
 
-    // The permission as the browser holds it when the page loads.
+    // The permission as the browser holds it when the page loads, by which the offer stays away too.
     await page.reload();
     await expect(profile.deviceNote).toHaveText('This browser blocks Pilot’s notifications: its site settings for Pilot unblock them.');
+    await expect(shell.offer).toHaveCount(0);
   });
 
   test("reads off for a person signing in where the browser's subscription is another's, and on makes it theirs", async ({ page, people, shell, profile, browserPush }) => {

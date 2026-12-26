@@ -1,7 +1,8 @@
 /**
  * The gold bar's offer of the browser's notifications (F146.2): Turn on asks the permission from its
  * tap, on a phone as off one, and subscribes the browser with the worker's fake push service; after
- * that, or after the profile page's switch, it never shows in that browser again, a reload included.
+ * that it never shows in that browser again, a load of the page included. That it goes with the
+ * profile page's switch too is tests/people/profile.spec.ts's.
  * What it says, where it stands, that Not now puts it away and that a refused permission has none are
  * src/components/shell/notifications-offer.browser.test.tsx's.
  */
@@ -33,26 +34,6 @@ test.describe("The notifications' offer", () => {
 
     await shell.open('/profile');
     await expect(profile.device).toHaveAttribute('aria-checked', 'true');
-    await expect(shell.offer).toHaveCount(0);
-  });
-
-  test("goes once the profile page's switch turns them on, and stays away once it turns them off", async ({ page, people, shell, profile, browserPush }) => {
-    await browserPush.install();
-    await people.signIn();
-    await shell.open('/profile');
-    await expect(shell.offer).toBeVisible();
-
-    await profile.turnDevice();
-    await expect(shell.offer).toHaveCount(0);
-    await profile.turnDevice();
-
-    await expect(profile.device).toHaveAttribute('aria-checked', 'false');
-    await expect(shell.offer).toHaveCount(0);
-
-    // The browser keeps that it was answered.
-    await page.reload();
-    await expect(profile.device).toBeEnabled();
-    await expect(profile.device).toHaveAttribute('aria-checked', 'false');
     await expect(shell.offer).toHaveCount(0);
   });
 });
