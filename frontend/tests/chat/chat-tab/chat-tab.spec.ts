@@ -401,6 +401,9 @@ test.describe('The Chat tab', () => {
     expect(short).toMatch(/\/items\/\d+$/);
     await timeline.open(project);
     const { session } = await chats.start(project, 'Which tent do we take?');
+    // While the reply streams in too, once the link is whole.
+    await controller.play(chats.store, session, [blockStart(), delta(`Answer ${short} first`)]);
+    await expect(chat.phantom.getByTestId('reference')).toHaveText('Which tent?');
     const reply = `Answer [the tent](${short}) first, then ${short}. See https://example.com/tents.`;
     await controller.play(chats.store, session, [text('one', reply)]);
     await controller.finish(chats.store, session, 'success', reply);
