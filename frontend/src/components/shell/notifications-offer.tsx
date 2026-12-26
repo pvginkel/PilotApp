@@ -14,8 +14,23 @@ const FORM = 'shell.notifications-offer';
 
 export function NotificationsOffer({ handle }: { handle: string }) {
   const { unavailable, on, blocked, turnOn } = useDeviceNotifications(handle);
+  return <Offer available={unavailable === null} on={on} blocked={blocked} onTurnOn={() => turnOn(FORM)} />;
+}
+
+interface OfferProps {
+  /** Whether notifications can reach this browser at all. */
+  available: boolean;
+  /** Whether they are on; null until read. */
+  on: boolean | null;
+  /** The browser's permission refused. */
+  blocked: boolean;
+  onTurnOn: () => void;
+}
+
+/** The offer, while this browser has not had it answered. */
+export function Offer({ available, on, blocked, onTurnOn }: OfferProps) {
   const { notificationsOffered } = useBrowserState();
-  if (unavailable !== null || on !== false || blocked || notificationsOffered) return null;
+  if (!available || on !== false || blocked || notificationsOffered) return null;
   return (
     <div className="notifications-offer" role="region" aria-label="Notifications" data-testid="shell.notifications-offer">
       <div className="gold-line">
@@ -31,7 +46,7 @@ export function NotificationsOffer({ handle }: { handle: string }) {
               className="gold-btn"
               onClick={() => {
                 rememberInBrowser({ notificationsOffered: true });
-                turnOn(FORM);
+                onTurnOn();
               }}
               data-testid="shell.notifications-offer.on"
             >
