@@ -13,7 +13,8 @@
  *
  * The list is a read of its own (`itemsQuery`), kept current as a figure is (F160.6), the table and its
  * scroll standing meanwhile; one that fails stands in the banner with its Retry (F160.8). It is always of
- * the view at hand: while another one is on its way, no item is listed.
+ * the view at hand: while another one is on its way, no item is listed. `ItemsList` reads it; what stands
+ * is `ItemsBody`'s.
  */
 
 import { memo, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
@@ -96,13 +97,31 @@ export function ItemsDrawer({ tab, body, selection, kept, ...list }: ItemsDrawer
   );
 }
 
-function ItemsList({ state, moves, focus, label, words, sorts, onSorts, scrollRef }: Omit<ItemsDrawerProps, 'tab' | 'body' | 'selection' | 'kept'> & { scrollRef: Ref<HTMLDivElement> }) {
+interface ItemsListProps extends Omit<ItemsDrawerProps, 'tab' | 'body' | 'selection' | 'kept'> {
+  /** The ref of the box the list scrolls in. */
+  scrollRef: Ref<HTMLDivElement>;
+}
+
+function ItemsList(list: ItemsListProps) {
   useWordsAgain();
-  const key = itemsKey(state);
+  const key = itemsKey(list.state);
   const query = useQuery(itemsQuery(key));
   useFailureShown(query);
   useUiStateInstrumentation('dashboard.items', { isLoading: query.isFetching, error: query.error, getReadyMetadata: () => ({ key }), getErrorMetadata: () => ({ key }) });
-  const items = query.data;
+  return <ItemsBody {...list} items={query.data} fetching={query.isFetching} failed={query.isError} />;
+}
+
+interface ItemsBodyProps extends ItemsListProps {
+  /** The items of the view at hand; none until they have come. */
+  items: Items | undefined;
+  /** They are being read, or read again. */
+  fetching: boolean;
+  /** Their read failed. */
+  failed: boolean;
+}
+
+/** The list as it stands: its head, its line with the count and the grain, and its table. */
+export function ItemsBody({ state, moves, focus, label, words, sorts, onSorts, scrollRef, items, fetching, failed }: ItemsBodyProps) {
   const sort = items === undefined ? null : sortOf(items, sorts);
 
   // The table is drawn anew by what it lists alone: what a press in it does is read as it is pressed.
@@ -144,10 +163,10 @@ function ItemsList({ state, moves, focus, label, words, sorts, onSorts, scrollRe
             </select>
           )}
         </div>
-        <div ref={scrollRef} className="dash-tablewrap" aria-busy={query.isFetching} data-testid="dashboard.drawer.list">
+        <div ref={scrollRef} className="dash-tablewrap" aria-busy={fetching} data-testid="dashboard.drawer.list">
           <div>
             {items === undefined || sort === null ? (
-              <p className="empty">{query.isError ? 'The items did not load' : 'Loading the items…'}</p>
+              <p className="empty">{failed ? 'The items did not load' : 'Loading the items…'}</p>
             ) : items.items.length === 0 ? (
               <p className="empty" data-testid="dashboard.drawer.empty">
                 Nothing in this scope
