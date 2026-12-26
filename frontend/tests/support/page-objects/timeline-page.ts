@@ -44,11 +44,8 @@ export class TimelinePage {
   readonly openingAttachments: Locator;
   /** The urgent banners drawn: one at most. */
   readonly banners: Locator;
-  /** The banner's "+<n>", the other urgent items it stands for. */
-  readonly bannerMore: Locator;
   readonly openAbove: Locator;
   readonly finishedEnd: Locator;
-  readonly finishedTime: Locator;
   /** The ready box at the foot of a new project's timeline while Create's pause holds its work, with its Resume (F48.3). */
   readonly ready: { root: Locator; resume: Locator; line: Locator };
   /** *Send answers*' dialog over unanswered recommended blocks. */
@@ -63,10 +60,8 @@ export class TimelinePage {
     this.openingWords = this.opening.getByTestId('timeline.opening.words');
     this.openingAttachments = this.opening.getByTestId('timeline.attachment');
     this.banners = this.root.getByTestId('timeline.banner');
-    this.bannerMore = this.banners.getByTestId('timeline.banner.more');
     this.openAbove = this.root.getByTestId('timeline.open-above');
     this.finishedEnd = this.root.getByTestId('timeline.divider.finished');
-    this.finishedTime = this.root.getByTestId('timeline.divider.finished.time');
     const ready = this.root.getByTestId('timeline.ready');
     this.ready = { root: ready, resume: ready.getByTestId('timeline.ready.resume'), line: ready.getByTestId('timeline.ready.line') };
     const dialog = page.getByTestId('timeline.send-dialog');
