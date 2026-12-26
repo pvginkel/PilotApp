@@ -5,7 +5,7 @@ worker ([`ui.md`](ui.md#testing-it)). The unit suite, Vitest's, has no backend a
 test calls a function with its arguments, or draws one component with props built by hand in the
 test. Which suite a test belongs in is the change discipline's to say
 ([`change-discipline.md`](change-discipline.md#a-behaviour-is-proven-at-the-lowest-layer-that-can-show-it)).
-This page is the unit suite as built: its two projects, what a component gets there and what it
+This page is the unit suite as built: its projects, what a component gets there and what it
 never gets, how a test is written, and how the suite is run and its failures read.
 
 Its settings are `frontend/vitest.config.ts`, and what its tests share stands in
@@ -19,8 +19,8 @@ Its settings are `frontend/vitest.config.ts`, and what its tests share stands in
 | `clock.ts` | `stopClock()`, `advance()` and `setDate()`, the one way a test stops the time |
 | `own.ts` | `own()`, a key or an id of the test's own |
 | `clipboard.ts` | `copies()`, what the page copies from there on |
-| `commands.ts` | what a test asks of Playwright's page: `emulateMedia()`, and `refuseClipboard()`, for a copy the browser refuses |
-| `touch.ts` | `tap()`, a finger's on the page |
+| `commands.ts` | what a test asks of Playwright's page: `emulateMedia()`, `desktopScreen()`, a small window on a desktop's screen, and `refuseClipboard()`, for a copy the browser refuses |
+| `touch.ts` | a finger's `tap()` and `pan()` on the page |
 | `size.ts` | `pickSize()`, the UI's size as the person picks it |
 | `shell-keys.tsx` | `ShellKeys`, which draws nothing and has the shell's keys, for a component Esc closes |
 | `boxes.ts` | where elements stand and how far a box is scrolled: `boxOf()`, `underMiddle()`, `scrolled()`; and `textsOf()` |
@@ -30,36 +30,49 @@ Its settings are `frontend/vitest.config.ts`, and what its tests share stands in
 | `on-timeline.tsx` | `OnTimeline`, a project's timeline around the items drawn, its people and the address a press leads to |
 | `panel.tsx` | `Panel`, a block's open panel in its item |
 | `chat.tsx` | `Transcript`, a chat's column pinned to its end, and `Box`, its composer |
+| `item-line.tsx`, `pane.tsx` | an item drawn on its timeline with the parts of its line, and a pane that scrolls with its drawn scrollbar, for the tests on both kinds of page |
 | `dash.tsx` | `Dash`, the dashboard's main area and card around a part of its view |
-| `timeline.ts`, `plan.ts`, `chat-lines.ts`, `dashboard.ts`, `fleet.ts` | an area's data, invented, by builders: the timeline's items, a plan's steps and notes, a chat's records, the dashboard's answers, the fleet's environments |
+| `timeline.ts`, `plan.ts`, `chat-lines.ts`, `dashboard.ts`, `fleet.ts` | an area's data, invented, by builders: the timeline's items, a plan's steps and notes, with the look of a step's sign, a chat's records, the dashboard's answers, the fleet's environments |
 | `listed-tests.ts` | the names a gate lists and runs again ([`suites.md`](suites.md#the-tests-that-went-red-run-again-alone)) |
 
-`capabilities.browser.test.tsx` there is the suite's own proof: what a browser test can lean on,
-each on a piece of the app, and what fails one.
+`capabilities.browser.test.tsx` and `capabilities.touch.test.tsx` there are the suite's own proof:
+what a test on each kind of page can lean on, each on a piece of the app, and what fails one. What
+holds on both stands in `every-page.tsx`.
 
-## The two projects
+## The projects
 
 | Project | Takes | Runs in | Is for |
 |---|---|---|---|
 | `unit` | `src/**/*.test.ts` | Node | logic, called with its arguments |
-| `browser` | `src/**/*.browser.test.tsx` | headless Chromium, the build Playwright's suite runs on | a component, drawn with its props, or a hook in one |
+| `browser` | `src/**/*.browser.test.tsx` | headless Chromium, the build Playwright's suite runs on, on a page with a mouse | a component, drawn with its props, or a hook in one |
+| `touch` | `src/**/*.touch.test.tsx` | the same Chromium, on a page with a touch screen | what a component does under a finger, or with no hover |
+| `tooling` | `tests/**/*.test.ts` | Node | Playwright's own tooling: the test suite lock, the lists of reds, a gate's selection, a worker's servers |
 
-**The file's name alone decides its project**, and no name leaves a file out: one with `.browser`
-before its `.test` runs in the browser, a `.ts` too, and every other `.test` or `.spec` under `src/`
-runs in Node. A component's test whose name lacks the `.browser` therefore fails as it loads, on
-`vitest/browser can be imported only inside the Browser Mode`.
+`--project chromium` names the two of the browser together. They share a server and its bundled
+packages, the setup and the guards.
+
+**The file's name alone decides its project**, and no name leaves a file out: under `src/`, one with
+`.browser` or `.touch` before its `.test` runs in the browser, a `.ts` too, and every other `.test`
+or `.spec` runs in Node. A component's test whose name lacks the `.browser` therefore fails as it
+loads, on `vitest/browser can be imported only inside the Browser Mode`.
 
 **A test file stands beside the module it tests** and takes its name, `src/lib/links.test.ts` beside
 `links.ts`. It never stands under `src/routes/`, where the route generator takes every file for a
-route, nor under `frontend/tests/`, which is Playwright's folder and whose tests Playwright would
-collect.
+route. That holds for the tooling too, `tests/support/listed-tests.test.ts` beside
+`listed-tests.ts`: in that folder, Playwright's, a `.spec.ts` is Playwright's and a `.test.ts` this
+suite's.
+
+**A test of the tooling needs Node alone.** It calls the module, or runs it in a nested Playwright
+suite of invented tests (`tests/support/nested-runs.ts`), and takes none of the settings of the run
+around it, which `tests/support/tooling-setup.ts` drops. One that needs a database, a worker's
+services or the run it stands in is a spec, in `tests/infrastructure/`.
 
 **There is no jsdom.** The app's modules read `matchMedia` as they load, and its popovers and menus
 stand where measured boxes put them. jsdom has neither, and a test over a stand-in for the platform
 proves the stand-in. A test that needs a DOM runs in the real one.
 
-Both projects read their clocks in Amsterdam's time zone, so that a time's text is the same on every
-machine.
+The tests under `src/` read their clocks in Amsterdam's time zone, so that a time's text is the same
+on every machine.
 
 ## What a component gets
 
@@ -233,12 +246,21 @@ awaited, and a component drawn after it stands in it:
 
 - **`page.viewport(390, 844)`** makes the page a phone's. The window is the screen as well, so the
   phone's layout and its size, 107 %, come with it, and a window under 600 px high reads as a
-  phone's too. A figure read from a box is then the page's length times 32/30, as in a spec
-  ([`ui.md`](ui.md#testing-it)).
+  phone's too: the app's query for a phone (`src/hooks/use-phone.ts`) follows it in each of its
+  parts, the device's size among them. A figure read from a box is then the page's length times
+  32/30, as in a spec ([`ui.md`](ui.md#testing-it)).
+- **`commands.desktopScreen()`** puts the window, as it is, on a desktop's screen, 1920 by 1080, so
+  that a small window there is no phone's by its device, until the next `page.viewport()`.
 - **`commands.emulateMedia({ colorScheme: 'dark' })`** sets the scheme the page reads, and the theme
   with it.
 - **`pickSize(4)`** is a size the person picked, from 0, 97 %, to 4, 110 %.
 - **`commands.emulateMedia({ reducedMotion: 'no-preference' })`** lets a transition run.
+
+**A touch screen is the page's, not a setting**: a test that needs one stands in a
+`*.touch.test.tsx`. There the media read a finger for the pointer and no hover, at every size of the
+window, and the mouse is there beside it, as in a spec on a phone. `tap()` and `pan()` are the
+finger, sent through the browser's own input, and either is over once it has answered. A `tap()`
+works on the other page too, whose media stay the mouse's.
 
 One thing is not put back: what a test sets over the browser's own protocol, `cdp()`, lasts for the
 other files on its worker too, and the test undoes it, in `onTestFinished()`.
@@ -269,8 +291,6 @@ Some things have no counterpart here, and a test of them is a spec:
 - **A reload**, and so what a module reads as it loads. A test here can call the function that reads
   it, where the module exports it.
 - **Back, Forward and a journey over screens.**
-- **A touch screen.** The page has a mouse, and its media say so in a phone's window too. `touch.ts`
-  sends a finger's tap through the browser's own input, for a test whose subject is the tap.
 - **The page as it is served**: the service worker, a push, the SharedWorker, the production build.
 - **The page objects** of `frontend/tests/support/`. A test here addresses one component by its
   roles, its texts and its test ids, not a page.
@@ -279,7 +299,7 @@ Some things have no counterpart here, and a test of them is a spec:
 
 ```bash
 kc project test --project frontend-unit                                            # whole, as a gate runs it
-cexec modern-app sh -c 'cd frontend && pnpm test:unit --project unit'              # one project: unit, or browser
+cexec modern-app sh -c 'cd frontend && pnpm test:unit --project unit'              # one project: unit, browser, touch or tooling
 cexec modern-app sh -c 'cd frontend && pnpm test:unit src/lib/links.test.ts'       # one file
 cexec modern-app sh -c 'cd frontend && pnpm test:unit src/testing/capabilities.browser.test.tsx -t "The pointer > a link underlines"'   # one test
 ```

@@ -908,7 +908,7 @@ spec, stays on the Vite dev server and builds nothing, the two programs included
 change to `codeproxy/`. The build is the lighter load: at four workers a run peaks at 4.0 to 4.3 GiB
 on it, at 6.0 to 6.3 on the dev servers. What the dev server alone shows, a direct run alone sees:
 React's StrictMode is inert in the build, so its development warnings never reach a spec's console
-check, and `tests/infrastructure/dev-server.spec.ts` skips on the preview. A test that needs the
+check. A test that needs the
 build, the SharedWorker's, carries the `@preview` tag and skips on the dev server.
 
 The Playwright suite's fixtures (`frontend/tests/support/fixtures.ts`):

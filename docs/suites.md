@@ -92,7 +92,7 @@ does not count. Any other changed module, a page object, a fixture or a setting 
 since most of the suite runs through each: what tests a change of a screen's code at the gate is the
 core and the specs the phase changed or named, beside the unit suite's whole run. The core is one
 test a spec, its main path, truly end to end, and none that is slow or flakes; not every spec has
-one. A new folder of specs needs one: `tests/infrastructure/selected-tests.spec.ts` is red while a
+one. A new folder of specs needs one: `tests/support/selected-tests.test.ts` is red while a
 folder but `infrastructure` has none, and where a spec has two.
 
 A selection ends with what each part gave, a test that two parts give counted in both, and names
