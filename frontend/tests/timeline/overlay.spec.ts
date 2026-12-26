@@ -1,11 +1,11 @@
 /**
  * A document opened (F28) in its project: a document at its own address opens in its tab, in the
- * timeline's place under the tab line, the side panel beside it (F28.1, F97; the tabs whole in
- * tests/projects/doc-tabs.spec.ts), its title, its step and its segment bar in its head (F28.2), its
- * summary leading its prose and its blocks (F28.3). Its blocks take their answers there, *Send answers*
- * closing its tab, and a review's Reviewed leaving it open (F28.4). It stays live and keeps its
- * scroll, Pilot's dots and then *Edited <time>* with it (F28.7); a read that fails reads "The document
- * did not load" (F113). What it draws, and what each press in it does, are
+ * timeline's place under the tab line, the side panel beside it (F28.1, F97; the tab line whole in
+ * src/components/projects/doc-tabs.browser.test.tsx), its title, its step and its segment bar in its
+ * head (F28.2), its summary leading its prose and its blocks (F28.3). Its blocks take their answers
+ * there, *Send answers* closing its tab, and a review's Reviewed leaving it open (F28.4). It stays live
+ * and keeps its scroll, Pilot's dots and then *Edited <time>* with it (F28.7); a read that fails reads
+ * "The document did not load" (F113). What it draws, and what each press in it does, are
  * src/components/overlay/document-overlay.browser.test.tsx's.
  */
 

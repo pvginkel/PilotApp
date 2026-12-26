@@ -17,7 +17,7 @@ import { waitTestEvent } from '../helpers';
  * archived project's takes no message. The tab
  * carries the unread dot (F43). A draft's definition chat is the same, standing in the timeline's place (`feed`, F46.1),
  * its empty state "Tell Pilot what to manage" (F113) and no tab, and at its end, once the project
- * can be created, Create project's box, its button and its line (F48; D119). A chat of Chat's is
+ * can be created, Create project's box and its button (F48; D119). A chat of Chat's is
  * drawn in the same forms, in the conversation's column (`chats`, F178.4).
  */
 export class ChatPage {

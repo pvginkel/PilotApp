@@ -1,8 +1,9 @@
 /**
- * Auto pilot on a phone (F4.5): a press on its row of the project's menu turns it on the record, with
- * the menu open. How the row is drawn, its keys, the dialog it asks in (F4.2) and the menus without it
- * are src/components/projects/autopilot-row.touch.test.tsx's, its warning triangle, alone in the head,
- * switch-warning.spec.ts's, and the head tight-head.spec.ts's.
+ * Auto pilot on a phone (F4.5): a press on its row of the project's menu turns it on and off on the
+ * record, with the menu open. How the row is drawn, its keys, the dialog it asks in (F4.2) and the
+ * menus without it are src/components/projects/autopilot-row.touch.test.tsx's, the head
+ * phone-head-line.touch.test.tsx's beside it, and its warning triangle, alone in the head,
+ * tests/work/switch-warning.spec.ts's.
  */
 
 import { test, expect } from '../support/fixtures';

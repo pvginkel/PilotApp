@@ -1,6 +1,6 @@
 /**
  * How a popover closes (F3, F2.7): on a press outside it, on Esc and on its button, a press inside it
- * leaving it open. What else a closing press does, nothing, is tests/projects/project-head/project-head.spec.ts's.
+ * leaving it open. That a closing press does nothing else is src/hooks/use-dismiss.browser.test.tsx's.
  */
 
 import { expect, test } from 'vitest';

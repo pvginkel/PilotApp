@@ -9,8 +9,9 @@
  * definition chat in the timeline's place with Create project at its end, Draft and Documents.
  * Every project opens on its Timeline, and a draft on its Chat, whatever panel the browser keeps for
  * it, which the phone neither reads nor changes; which tab shows for the one an entry keeps is
- * src/hooks/tab-kept.browser.test.ts's. Discuss and *In the chat* show the Chat tab, a
- * draft's its Chat, a view taken off; an ask of the draft gone to shows the Draft tab at it.
+ * src/hooks/tab-kept.browser.test.ts's. Discuss shows the Chat tab, a draft's its Chat, a view
+ * taken off, as *In the chat* does (tests/chat/in-chat.spec.ts); an ask of the draft gone to shows the
+ * Draft tab at it.
  * Back (F98.5): leaving the Timeline is one entry, a change between the other tabs none, so Back
  * from any of them shows the Timeline and Back there shows the home, the head's arrow showing it
  * from any tab, and one project leads to another through it; a reload keeps the tab.

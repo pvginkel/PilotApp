@@ -2,8 +2,10 @@
  * The box of a project ready for its next step (F48.1, F48.3): a border, as wide as what it holds and
  * centred in its column, its button left of its muted line at the small size, above it on a phone, at
  * 743 px wide too; stuck, at the foot of the timeline, 12 px up, lifted by a shadow over what scrolls
- * under it, and at the timeline's end once scrolled there. When it stands, and as the last of its
- * chat or timeline, is tests/projects/create-project.spec.ts's.
+ * under it, and at the timeline's end once scrolled there. When it stands is
+ * src/components/projects/create-project.browser.test.tsx's and
+ * src/components/timeline/project-ready.browser.test.tsx's, and that it comes live, the last of its chat
+ * or timeline, tests/projects/create-project.spec.ts's.
  */
 
 import { describe, expect, test } from 'vitest';

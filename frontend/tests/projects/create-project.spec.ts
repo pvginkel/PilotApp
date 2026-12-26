@@ -5,9 +5,10 @@
  * first, the person's words, the draft's copy and the material the definition chat attached on it
  * (F48.2, F18.1, F18.2), the head the open project's and the panel's tabs Chat and Documents, the
  * project document first under Documents (F37.4). The Chat tab shows the definition chat above its
- * line, with no label (F130.1), and Discuss opens a new chat below it (F48.2). The setup, Pilot's first
- * background job, failed, offers Retry: a fresh setup at the project's next place, the failed one its
- * line from then on, its session log saying how it failed and opening the retry's log (D2, F26.4).
+ * line, with no label (F130.1), and the next message opens a new chat below it (F48.2). The setup,
+ * Pilot's first background job, failed, offers Retry: a fresh setup at the project's next place, the
+ * failed one its line from then on, its session log saying how it failed and opening the retry's log
+ * (D2, F26.4).
  * Create pauses the new project, its setup let through: it is pausing while the setup runs, a work item
  * placed meanwhile held, "Paused", and paused once the setup's turn ends, the ready box, with Resume,
  * the timeline's last row, gone for good at its Resume, which lets the held work item go on; a person's

@@ -1,13 +1,15 @@
 /**
  * What the project's menu writes, at the end of its head (F2.4): Join and Leave at once, each with its
  * toast (F127, D011); Finish, Reopen, Archive and Bring back once their dialog is confirmed, no toast
- * after (F5.1, F6, F128); Take the project over switching the unattended flag off and nothing else
- * (F151.1); the list and the head showing the new standing; Finish's open items and Archive's sessions
- * the record's; everything closed on another project (F1.6). What each standing offers is
+ * after (F5.1, F6, F128), and a refused one toasting the server's reason, its dialog still open; Take
+ * the project over switching the unattended flag off and nothing else (F151.1); the list and the head
+ * showing the new standing; Finish's open items and Archive's sessions the record's; everything closed
+ * on another project (F1.6). What each standing offers is
  * src/components/projects/project-menu.browser.test.tsx's, the dialogs' words, what cancels them and
- * their focus project-menu-dialogs.browser.test.tsx's beside it, a phone's project-menu.touch.test.tsx's.
- * The menu's keys and what closes it, the app's menu's (F177.7), are
- * src/components/shared/menu.browser.test.tsx's, and the focus held in a dialog dialog.browser.test.tsx's.
+ * their focus project-menu-dialogs.browser.test.tsx's beside it, a phone's
+ * project-menu.touch.test.tsx's. The menu's keys and what closes it, the app's menu's (F177.7), are
+ * src/components/shared/menu.browser.test.tsx's, and the focus held in a dialog
+ * dialog.browser.test.tsx's.
  */
 
 import { test, expect } from '../support/fixtures';

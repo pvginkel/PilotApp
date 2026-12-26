@@ -1,7 +1,7 @@
 /**
  * The side panel under the UI's size, beside a project's page: at 110 % its divider stands under the
  * pointer that drags it, and its head is lined up with the project's. Its bounds and its keys at 100 %
- * are panel-divider.browser.test.tsx's, its head there tests/projects/panel.spec.ts's.
+ * are panel-divider.browser.test.tsx's, its head there panel-frame.browser.test.tsx's.
  */
 
 import { useState } from 'react';

@@ -1,4 +1,4 @@
-/** The desktop's tab line (use-doc-tabs.ts; F28.8), whose tabs, heads and links attachments.spec.ts and doc-tabs.spec.ts have on the page: an attachment's one tab at each of its addresses. */
+/** The desktop's tab line (use-doc-tabs.ts; F28.8), drawn whole in components/projects/doc-tabs.browser.test.tsx: an attachment's one tab at each of its addresses. That an attachment opens in a tab on the page is tests/timeline/attachments.spec.ts's. */
 
 import { useLocation } from '@tanstack/react-router';
 import { expect, test } from 'vitest';

@@ -2,9 +2,10 @@
  * The project list (F1) as the server fills it: the person's projects, then Other projects, with its
  * count, open while it holds the project on screen, then Finished with its count at the list's foot; a
  * tile's plan as its donut; the group's chevron, remembered; each project at its own address, the bare
- * address opening the one the browser remembers; and the archived projects (D012). How the list, its
- * head and its find field are drawn and behave is src/components/projects/project-list.browser.test.tsx's,
- * a tile's look project-tile.browser.test.tsx's, where the parts stand beside Chat's list's
+ * address opening the one the browser remembers; the archived projects (D012); the list read again as
+ * the window comes back into focus; and "No projects yet" where there is none. How the list, its head
+ * and its find field are drawn and behave is src/components/projects/project-list.browser.test.tsx's, a
+ * tile's look project-tile.browser.test.tsx's, where the parts stand beside Chat's list's
  * list-grid.browser.test.tsx's, a tile's words src/lib/utils/status-labels.test.ts's, and which project
  * the bare address opens once the remembered one left the list src/hooks/project-to-open.test.ts's.
  */

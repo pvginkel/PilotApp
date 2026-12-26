@@ -2,8 +2,8 @@
  * The frame on a phone (F98.3, F111): no bar over the screen, whose own head is the page's top, the
  * arrow to the home its first part, a project's; the profile page, which has no head, has the arrow
  * alone where a head's stands; and the home's head is the top bar's block of colour, a project head's
- * height, its avatar opening the profile menu (F98.6). That a phone has neither the top bar nor the
- * drawer, and where the arrow and the menu's Profile go, is tests/projects/phone-home.spec.ts's.
+ * height, its avatar opening the profile menu (F98.6). That a phone has no top bar, and where the
+ * arrow and the menu's Profile go, is tests/projects/phone-home.spec.ts's.
  */
 
 import type { ReactNode } from 'react';
