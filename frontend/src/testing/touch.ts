@@ -3,7 +3,8 @@
  * have the mouse alone: a touch pans what scrolls under it, and a tap is a touch's click.
  */
 
-import { commands } from 'vitest/browser';
+import { commands, type Locator } from 'vitest/browser';
+import { boxOf } from '@/testing/boxes';
 import type { Point } from '@/testing/commands';
 
 /**
@@ -16,6 +17,12 @@ export async function tap(at: Point): Promise<void> {
   await commands.finger([at]);
   await clicked;
   while (document.querySelector(':active') !== null) await new Promise(requestAnimationFrame);
+}
+
+/** A tap on the middle of an element. */
+export function tapOn(part: Locator): Promise<void> {
+  const { left, top, width, height } = boxOf(part);
+  return tap({ x: left + width / 2, y: top + height / 2 });
 }
 
 /** How many moves a finger's pan has. */

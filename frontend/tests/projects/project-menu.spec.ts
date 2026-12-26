@@ -1,12 +1,13 @@
 /**
- * The project's menu at the end of its head (F2.4): what each standing offers, an archived
- * project only Bring back (D012); Join and Leave at once, each with its toast (F127, D011);
- * Finish, Reopen, Archive and Bring back, each asking first in a dialog with D010's texts,
- * Finish's and Archive's naming the running sessions they stop, no toast after (F5.1, F6, F128);
- * Take the project over while it is unattended and not archived, asking first, switching the flag
- * off and nothing else (F151.1); the list and the head showing the new standing; the dialog
- * taking the focus to Cancel and giving it back to the menu's button; everything closed on another project (F1.6). The menu's keys and what closes it, the app's menu's (F177.7), are
- * src/components/shared/menu.browser.test.tsx's, and the focus held in a dialog dialog.browser.test.tsx's beside it.
+ * What the project's menu writes, at the end of its head (F2.4): Join and Leave at once, each with its
+ * toast (F127, D011); Finish, Reopen, Archive and Bring back once their dialog is confirmed, no toast
+ * after (F5.1, F6, F128); Take the project over switching the unattended flag off and nothing else
+ * (F151.1); the list and the head showing the new standing; Finish's open items and Archive's sessions
+ * the record's; everything closed on another project (F1.6). What each standing offers is
+ * src/components/projects/project-menu.browser.test.tsx's, the dialogs' words, what cancels them and
+ * their focus project-menu-dialogs.browser.test.tsx's beside it, a phone's project-menu.touch.test.tsx's.
+ * The menu's keys and what closes it, the app's menu's (F177.7), are
+ * src/components/shared/menu.browser.test.tsx's, and the focus held in a dialog dialog.browser.test.tsx's.
  */
 
 import { test, expect } from '../support/fixtures';
@@ -17,50 +18,6 @@ type Spec = Omit<Parameters<Projects['make']>[0], 'name'>;
 
 const PILOT_LINE = 'Pilot starts nothing more, and auto pilot’s permissions end with the project.';
 const ARCHIVE_LINE = 'It leaves the project list for Archived, at the list’s foot.';
-const TAKE_OVER = 'Take the project over';
-
-test.describe('The menu', () => {
-  test('offers Join or Leave, Finish or Reopen, and Archive by the project’s standing; an archived project only Bring back', async ({
-    people,
-    projects,
-    projectHead,
-  }) => {
-    const me = await people.signIn();
-    const cases: [Spec, string[]][] = [
-      [{ members: [me.handle!] }, ['Leave the project', 'Finish the project…', 'Archive the project']],
-      [{ members: ['ada'] }, ['Join the project', 'Finish the project…', 'Archive the project']],
-      [{ members: [me.handle!], state: 'finished' }, ['Leave the project', 'Reopen the project', 'Archive the project']],
-      [{ members: ['ada'], state: 'draft' }, ['Join the project', 'Archive the project']],
-      [{ members: [me.handle!], archived: true }, ['Bring back']],
-      [{ members: ['ada'], state: 'finished', archived: true }, ['Bring back']],
-    ];
-    for (const [spec, items] of cases) {
-      await projectHead.open(await projects.make({ name: makeUnique('Menu'), ...spec }));
-      await expect(projectHead.menu).toHaveCount(0);
-      await projectHead.menuButton.click();
-      await expect(projectHead.menuItems).toHaveText(items);
-    }
-  });
-
-  test('offers Take the project over while the project is unattended, between Finish or Reopen and Archive; an archived one only Bring back', async ({
-    people,
-    projects,
-    projectHead,
-  }) => {
-    const me = await people.signIn();
-    const cases: [Spec, string[]][] = [
-      [{ members: [me.handle!] }, ['Leave the project', 'Finish the project…', TAKE_OVER, 'Archive the project']],
-      [{ members: ['ada'], state: 'draft' }, ['Join the project', TAKE_OVER, 'Archive the project']],
-      [{ members: [me.handle!], state: 'finished' }, ['Leave the project', 'Reopen the project', TAKE_OVER, 'Archive the project']],
-      [{ members: [me.handle!], archived: true }, ['Bring back']],
-    ];
-    for (const [spec, items] of cases) {
-      await projectHead.open(await projects.make({ name: makeUnique('Menu'), unattended: true, ...spec }));
-      await projectHead.menuButton.click();
-      await expect(projectHead.menuItems).toHaveText(items);
-    }
-  });
-});
 
 test.describe('Join and Leave', () => {
   test('act at once, each with its toast, the project moving between the person’s projects and Other projects', async ({
@@ -94,83 +51,9 @@ test.describe('Join and Leave', () => {
     await projectHead.menuButton.click();
     await expect(projectHead.menuItems.first()).toHaveText('Join the project');
   });
-
-  test('Leave on a finished project only says the person left, the project staying in Finished', async ({
-    page,
-    people,
-    projects,
-    projectHead,
-    projectList,
-  }) => {
-    const me = await people.signIn({ name: 'Test Person' });
-    const name = makeUnique('Leaving');
-    const id = await projects.make({ name, state: 'finished', members: [me.handle!, 'ada'] });
-    await projectList.open(id);
-    await projectList.row('finished').root.click();
-    const finished = projectList.view('finished').root;
-    await expect(projectList.tab(name, finished)).toBeVisible();
-
-    await projectHead.choose('leave');
-    await expect(page.getByTestId('app-shell.toast.item').getByText(`You left ${name}.`, { exact: true })).toBeVisible();
-    await expect(projectList.tab(name, finished)).toBeVisible();
-    expect((await projects.head(id)).member).toBe(false);
-  });
 });
 
 test.describe('Finish', () => {
-  test('asks in a dialog what finishing does, the name linked; Esc, Cancel and a click beside it cancel', async ({
-    page,
-    people,
-    projects,
-    projectHead,
-    links,
-  }) => {
-    const environment = makeUnique('env');
-    await links.environment(environment, `${makeUnique('Lab')}-1`);
-    const me = await people.signIn();
-    const name = `${makeUnique('Port')} to pvginkel/Example`;
-    const id = await projects.make({ name, members: [me.handle!], open_items: 3, environment_id: environment });
-    await projectHead.open(id);
-    const dialog = projectHead.dialog('finish');
-
-    await projectHead.choose('finish');
-    await expect(dialog.title).toHaveText(`Finish ${name}?`);
-    await expect(dialog.title.getByRole('link', { name: 'pvginkel/Example' })).toHaveAttribute('href', 'https://github.com/pvginkel/Example');
-    await expect(dialog.lines).toHaveText(['3 open items close unanswered.', PILOT_LINE]);
-    await expect(dialog.note).toHaveText('The timeline and the chat stay, and the project can be reopened.');
-    await expect(dialog.cancel).toHaveText('Cancel');
-    await expect(dialog.confirm).toHaveText('Finish project');
-    // No environments line and no YouTrack checkbox (X41), nothing about the notifications (D011).
-    await expect(dialog.root.locator('input')).toHaveCount(0);
-    await expect(dialog.root).not.toContainText(/environment|YouTrack|notif/i);
-
-    await page.keyboard.press('Escape');
-    await expect(dialog.root).toHaveCount(0);
-    await projectHead.choose('finish');
-    await dialog.cancel.click();
-    await expect(dialog.root).toHaveCount(0);
-    await projectHead.choose('finish');
-    await dialog.backdrop.click({ position: { x: 5, y: 5 } });
-    await expect(dialog.root).toHaveCount(0);
-    expect((await projects.head(id)).state).toBe('open');
-  });
-
-  test('counts the open items that close unanswered, the line left out at none', async ({ people, projects, projectHead, links }) => {
-    const environment = makeUnique('env');
-    await links.environment(environment, `${makeUnique('Lab')}-1`);
-    const me = await people.signIn();
-    const one = await projects.make({ name: makeUnique('One'), members: [me.handle!], open_items: 1, environment_id: environment });
-    const none = await projects.make({ name: makeUnique('None'), members: [me.handle!] });
-
-    await projectHead.open(one);
-    await projectHead.choose('finish');
-    await expect(projectHead.dialog('finish').lines).toHaveText(['1 open item closes unanswered.', PILOT_LINE]);
-
-    await projectHead.open(none);
-    await projectHead.choose('finish');
-    await expect(projectHead.dialog('finish').lines).toHaveText([PILOT_LINE]);
-  });
-
   test('confirmed, finishes the project with auto pilot off, its open items closed and its archive question put; it moves under Finished, no toast', { tag: '@core' }, async ({
     page,
     people,
@@ -188,6 +71,7 @@ test.describe('Finish', () => {
     await expect(projectHead.autopilot).toHaveAttribute('aria-checked', 'true');
 
     await projectHead.choose('finish');
+    await expect(projectHead.dialog('finish').lines).toHaveText(['2 open items close unanswered.', PILOT_LINE]);
     await projectHead.confirm('finish');
     await expect(projectHead.dialog('finish').root).toHaveCount(0);
     await expect(projectHead.finished).toHaveText('Finished');
@@ -217,7 +101,7 @@ test.describe('Finish', () => {
     await projectHead.choose('finish');
     await projects.transition(id, 'finished');
     await dialog.confirm.click();
-    await expect(page.getByTestId('app-shell.toast.item').filter({ hasText: `Cannot finish ${name}` })).toBeVisible();
+    await expect(page.getByTestId('app-shell.toast.item').filter({ hasText: `Cannot finish ${name} because it is finished already` })).toBeVisible();
     await expect(dialog.root).toBeVisible();
     await expect(dialog.confirm).toBeEnabled();
     await dialog.cancel.click();
@@ -226,7 +110,7 @@ test.describe('Finish', () => {
 });
 
 test.describe('Reopen', () => {
-  test('asks in a dialog; confirmed, the project is back in its group with auto pilot off, no toast', async ({
+  test('confirmed, the project is back in its group with auto pilot off, no toast', async ({
     page,
     people,
     projects,
@@ -237,21 +121,9 @@ test.describe('Reopen', () => {
     const name = makeUnique('Reopening');
     const id = await projects.make({ name, state: 'finished', members: [me.handle!] });
     await projectList.open(id);
-    const dialog = projectHead.dialog('reopen');
-
-    await projectHead.choose('reopen');
-    await expect(dialog.title).toHaveText(`Reopen ${name}?`);
-    await expect(dialog.lines).toHaveText(['Pilot takes the plan up where it stood.', 'Auto pilot stays off until you turn it on.']);
-    await expect(dialog.note).toHaveCount(0);
-    await expect(dialog.cancel).toHaveText('Cancel');
-    await expect(dialog.confirm).toHaveText('Reopen project');
-    await page.keyboard.press('Escape');
-    await expect(dialog.root).toHaveCount(0);
-    expect((await projects.head(id)).state).toBe('finished');
-
     await projectHead.choose('reopen');
     await projectHead.confirm('reopen');
-    await expect(dialog.root).toHaveCount(0);
+    await expect(projectHead.dialog('reopen').root).toHaveCount(0);
     await expect(projectHead.autopilot).toHaveAttribute('aria-checked', 'false');
     await expect(projectHead.finished).toHaveCount(0);
     await expect(projectList.tab(name, projectList.mine)).toBeVisible();
@@ -262,7 +134,7 @@ test.describe('Reopen', () => {
 });
 
 test.describe('Archive', () => {
-  test('asks in a dialog; confirmed, a draft, an open and a finished project each leave the list for Archived, no toast', async ({
+  test('names the held session it stops; confirmed, the project leaves the list for Archived, the session stopped, no toast', async ({
     page,
     people,
     projects,
@@ -270,79 +142,34 @@ test.describe('Archive', () => {
     projectList,
   }) => {
     const me = await people.signIn();
-    const names: string[] = [];
-    for (const state of ['draft', 'open', 'finished'] as const) {
-      const name = makeUnique(`Archiving ${state}`);
-      names.push(name);
-      const id = await projects.make({ name, state, members: [me.handle!] });
-      await projectList.open(id);
-      const dialog = projectHead.dialog('archive');
-      // A finished project's tab is drawn in the Finished view alone, which a press on its row opens.
-      const finished = projectList.view('finished');
-      if (state === 'finished') {
-        await projectList.row('finished').root.click();
-        await expect(projectList.tab(name, finished.root)).toBeVisible();
-      }
+    const name = makeUnique('Archiving');
+    const id = await projects.make({ name, members: [me.handle!], paused: true });
+    const held = await projects.startWork(id, { title: 'Renaming the badge', brief: 'Rename it.', cwd: '/work/Example' });
+    await expect.poll(async () => (await projects.work(id, held)).state).toBe('held');
+    await projectList.open(id);
+    await expect(projectList.tab(name, projectList.mine)).toBeVisible();
+    const dialog = projectHead.dialog('archive');
 
-      await projectHead.choose('archive');
-      await expect(dialog.title).toHaveText(`Archive ${name}?`);
-      await expect(dialog.lines).toHaveText([ARCHIVE_LINE]);
-      await expect(dialog.note).toHaveText('Nothing is deleted: Bring back returns it where it was.');
-      await expect(dialog.cancel).toHaveText('Cancel');
-      await expect(dialog.confirm).toHaveText('Archive project');
-      await expect(dialog.root).not.toContainText(/notif/i);
-      await page.keyboard.press('Escape');
-      await expect(dialog.root).toHaveCount(0);
-      expect((await projects.head(id)).archived).toBe(false);
-
-      await projectHead.choose('archive');
-      await projectHead.confirm('archive');
-      await expect(dialog.root).toHaveCount(0);
-      await expect(projectHead.archived).toHaveText('Archived');
-      if (state === 'finished') await expect(finished.root).toBeVisible();
-      await expect(projectList.tab(name)).toHaveCount(0);
-      const head = await projects.head(id);
-      expect([head.archived, head.state]).toEqual([true, state]);
-      await projectHead.menuButton.click();
-      await expect(projectHead.menuItems).toHaveText(['Bring back']);
-      await expect(page.getByTestId('app-shell.toast.item')).toHaveCount(0);
-    }
+    await projectHead.choose('archive');
+    await expect(dialog.lines).toHaveText(['The running session stops: Renaming the badge.', ARCHIVE_LINE]);
+    await projectHead.confirm('archive');
+    await expect(dialog.root).toHaveCount(0);
+    await expect(projectHead.archived).toHaveText('Archived');
+    await expect(projectList.tab(name)).toHaveCount(0);
+    const head = await projects.head(id);
+    expect([head.archived, head.state]).toEqual([true, 'open']);
+    expect((await projects.work(id, held)).state).toBe('stopped');
+    await projectHead.menuButton.click();
+    await expect(projectHead.menuItems).toHaveText(['Bring back']);
+    await expect(page.getByTestId('app-shell.toast.item')).toHaveCount(0);
 
     await page.keyboard.press('Escape');
-    await projectList.view('finished').back.click();
     await projectList.row('archived').root.click();
-    for (const name of names) await expect(projectList.tab(name, projectList.view('archived').root)).toBeVisible();
+    await expect(projectList.tab(name, projectList.view('archived').root)).toBeVisible();
   });
 });
 
 test.describe('Take the project over', () => {
-  test('asks in a dialog, the name linked; Esc, Cancel and a click beside it cancel, the flag left on', async ({ page, people, projects, projectHead }) => {
-    const me = await people.signIn();
-    const name = `${makeUnique('Unattended')} for pvginkel/Example`;
-    const id = await projects.make({ name, members: [me.handle!], unattended: true });
-    await projectHead.open(id);
-    const dialog = projectHead.dialog('take-over');
-
-    await projectHead.choose('take-over');
-    await expect(dialog.title).toHaveText(`Take ${name} over?`);
-    await expect(dialog.title.getByRole('link', { name: 'pvginkel/Example' })).toHaveAttribute('href', 'https://github.com/pvginkel/Example');
-    await expect(dialog.lines).toHaveText(['From now on you create, finish and archive it; Pilot no longer does.']);
-    await expect(dialog.note).toHaveCount(0);
-    await expect(dialog.cancel).toHaveText('Cancel');
-    await expect(dialog.confirm).toHaveText('Take it over');
-
-    await page.keyboard.press('Escape');
-    await expect(dialog.root).toHaveCount(0);
-    await projectHead.choose('take-over');
-    await dialog.cancel.click();
-    await expect(dialog.root).toHaveCount(0);
-    await projectHead.choose('take-over');
-    await dialog.backdrop.click({ position: { x: 5, y: 5 } });
-    await expect(dialog.root).toHaveCount(0);
-    await expect(projectHead.unattended).toBeVisible();
-    expect((await projects.head(id)).unattended).toBe(true);
-  });
-
   test('confirmed, switches the flag off and nothing else: the icon goes, the option with it, the project where it stood, no toast', async ({
     page,
     people,
@@ -375,62 +202,10 @@ test.describe('Take the project over', () => {
       await expect(page.getByTestId('app-shell.toast.item')).toHaveCount(0);
     }
   });
-
-  test('refused, shows the reason and stays open', async ({ page, people, projects, projectHead }) => {
-    const me = await people.signIn();
-    const name = makeUnique('Raced');
-    const id = await projects.make({ name, members: [me.handle!], unattended: true });
-    await projectHead.open(id);
-    const dialog = projectHead.dialog('take-over');
-
-    await projectHead.choose('take-over');
-    await projects.transition(id, 'unattended_off');
-    await dialog.confirm.click();
-    await expect(page.getByTestId('app-shell.toast.item').filter({ hasText: `Cannot take over ${name} because it is not unattended` })).toBeVisible();
-    await expect(dialog.root).toBeVisible();
-    await expect(dialog.confirm).toBeEnabled();
-    await dialog.cancel.click();
-    await expect(dialog.root).toHaveCount(0);
-  });
-});
-
-test.describe('The running sessions', () => {
-  test('Finish’s and Archive’s dialogs name the work items whose sessions they stop, a held one among them; confirmed, none runs', async ({
-    page,
-    people,
-    projects,
-    projectHead,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.make({ name: makeUnique('Stopping'), members: [me.handle!] });
-    const brief = { brief: 'Survey.', cwd: '/work/Example' };
-    const running = await projects.startWork(id, { title: 'Surveying the stylesheets', ...brief });
-    await expect.poll(async () => (await projects.work(id, running)).state).toBe('running');
-    await projectHead.open(id);
-
-    await projectHead.choose('finish');
-    await expect(projectHead.dialog('finish').lines).toHaveText(['The running session stops: Surveying the stylesheets.', PILOT_LINE]);
-    await page.keyboard.press('Escape');
-
-    await projects.transition(id, 'paused');
-    const held = await projects.startWork(id, { title: 'Renaming the badge', ...brief });
-    await expect.poll(async () => (await projects.work(id, held)).state).toBe('held');
-    await projectHead.open(id);
-    const both = '2 running sessions stop: Surveying the stylesheets and Renaming the badge.';
-    await projectHead.choose('finish');
-    await expect(projectHead.dialog('finish').lines).toHaveText([both, PILOT_LINE]);
-    await page.keyboard.press('Escape');
-    await expect(projectHead.dialog('finish').root).toHaveCount(0);
-    await projectHead.choose('archive');
-    await expect(projectHead.dialog('archive').lines).toHaveText([both, ARCHIVE_LINE]);
-
-    await projectHead.confirm('archive');
-    for (const work of [running, held]) expect((await projects.work(id, work)).state).toBe('stopped');
-  });
 });
 
 test.describe('Bring back', () => {
-  test('asks in a dialog from the archived project’s menu; confirmed, it returns to the list where it was, no toast', async ({
+  test('confirmed, the project returns to the list where it was, no toast', async ({
     page,
     people,
     projects,
@@ -449,22 +224,10 @@ test.describe('Bring back', () => {
     await projectList.row('archived').root.click();
     await projectList.tab(middle, projectList.view('archived').root).click();
     await expect(projectHead.archived).toBeVisible();
-    const dialog = projectHead.dialog('bring-back');
-
-    await projectHead.choose('bring-back');
-    await expect(dialog.title).toHaveText(`Bring back ${middle}?`);
-    await expect(dialog.lines).toHaveText(['It returns to the project list, where it was.']);
-    await expect(dialog.note).toHaveCount(0);
-    await expect(dialog.cancel).toHaveText('Cancel');
-    await expect(dialog.confirm).toHaveText('Bring back');
-    await expect(dialog.root).not.toContainText(/notif|store/i);
-    await dialog.cancel.click();
-    await expect(dialog.root).toHaveCount(0);
-    expect((await projects.head(ids[1])).archived).toBe(true);
 
     await projectHead.choose('bring-back');
     await projectHead.confirm('bring-back');
-    await expect(dialog.root).toHaveCount(0);
+    await expect(projectHead.dialog('bring-back').root).toHaveCount(0);
     await expect(projectHead.archived).toHaveCount(0);
     await expect(projectList.tab(middle, projectList.view('archived').root)).toHaveCount(0);
     expect((await projects.head(ids[1])).archived).toBe(false);
@@ -472,55 +235,6 @@ test.describe('Bring back', () => {
 
     await projectList.view('archived').back.click();
     await expect(mine).toHaveText([first, middle, last]);
-  });
-});
-
-test.describe('The dialog’s focus', () => {
-  test('chosen with Enter, Finish, Archive, Reopen, Take the project over and Bring back each put the focus on Cancel', async ({
-    page,
-    people,
-    projects,
-    projectHead,
-  }) => {
-    const me = await people.signIn();
-    const cases: [Spec, ('finish' | 'archive' | 'reopen' | 'take-over' | 'bring-back')[]][] = [
-      [{ members: [me.handle!] }, ['finish', 'archive']],
-      [{ members: [me.handle!], unattended: true }, ['take-over']],
-      [{ members: [me.handle!], state: 'finished' }, ['reopen']],
-      [{ members: [me.handle!], archived: true }, ['bring-back']],
-    ];
-    for (const [spec, asks] of cases) {
-      await projectHead.open(await projects.make({ name: makeUnique('Focus'), ...spec }));
-      for (const ask of asks) {
-        const dialog = projectHead.dialog(ask);
-        await projectHead.chooseWithKeys(ask);
-        await expect(dialog.root).toBeVisible();
-        await expect(dialog.cancel).toBeFocused();
-        await page.keyboard.press('Escape');
-        await expect(dialog.root).toHaveCount(0);
-        await expect(projectHead.menuButton).toBeFocused();
-      }
-    }
-  });
-
-  test('Esc or Cancel puts the focus back on the menu’s button', async ({ page, people, projects, projectHead }) => {
-    const me = await people.signIn();
-    const id = await projects.make({ name: makeUnique('Returning'), members: [me.handle!] });
-    await projectHead.open(id);
-    const dialog = projectHead.dialog('archive');
-
-    await projectHead.chooseWithKeys('archive');
-    await expect(dialog.cancel).toBeFocused();
-    await page.keyboard.press('Escape');
-    await expect(dialog.root).toHaveCount(0);
-    await expect(projectHead.menuButton).toBeFocused();
-
-    await projectHead.chooseWithKeys('archive');
-    await expect(dialog.cancel).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(dialog.root).toHaveCount(0);
-    await expect(projectHead.menuButton).toBeFocused();
-    expect((await projects.head(id)).archived).toBe(false);
   });
 });
 
@@ -549,25 +263,5 @@ test.describe('Switching projects', () => {
     await expect(page).toHaveURL(projectAddress(bId));
     await expect(projectHead.menuButton).toBeVisible();
     await expect(projectHead.dialog('finish').root).toHaveCount(0);
-  });
-});
-
-test.describe('The menu on a narrow window', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
-
-  test('the menu and its dialog stand within the window', async ({ people, projects, projectHead }) => {
-    const me = await people.signIn();
-    const id = await projects.make({ name: makeUnique('Phone'), members: [me.handle!] });
-    await projectHead.open(id);
-
-    await projectHead.menuButton.tap();
-    const menu = (await projectHead.menu.boundingBox())!;
-    expect(menu.x).toBeGreaterThanOrEqual(0);
-    expect(menu.x + menu.width).toBeLessThanOrEqual(390);
-
-    await projectHead.menuItem('archive').tap();
-    const dialog = (await projectHead.dialog('archive').root.boundingBox())!;
-    expect(dialog.x).toBeGreaterThanOrEqual(0);
-    expect(dialog.x + dialog.width).toBeLessThanOrEqual(390);
   });
 });
