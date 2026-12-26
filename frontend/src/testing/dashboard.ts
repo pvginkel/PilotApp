@@ -98,6 +98,12 @@ export function savedView(name: string, state: string, over: Partial<SavedView> 
 /** The catalogue's words, as the screen hands them down to a view's parts, its time not read. */
 export const WORDS: Words = { dimensions: DIMENSIONS, measures: MEASURES, time: undefined };
 
+/** `words` with a view opening on a project and on a Pilot session, as the catalogue says of the parts whose values have the focus's ring. */
+export const withFocus = (words: Words): Words => ({
+  ...words,
+  dimensions: { ...words.dimensions!, dimensions: words.dimensions!.dimensions!.map((each) => ({ ...each, focus: ['project', 'psession'].includes(each.key) })) },
+});
+
 /** A measure of an answer's: dollars summed, which a color splits, with no median. */
 export function answered(key: string, label: string, over: Partial<Answered> = {}): Answered {
   return { key, label, format: 'usd', aggregate: 'sum', grain: null, median: null, over: null, refused: null, stand_in: null, stacks: true, ...over };

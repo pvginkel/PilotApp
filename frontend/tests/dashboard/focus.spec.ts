@@ -1,13 +1,13 @@
 /**
- * The focus's ring (F164.7), its one control, no chip naming it. On the rows a value of a part a view can
- * be opened on, as the catalogue says, has it under the pointer and by the keyboard, and the rows that
- * hold the focus stand first with it at rest; in a series the focus is ringed, its label the control,
- * one for neighbouring points. A press on a value's ring opens the view on it: a new entry, the server's
- * entry on the thing with the tab's columns, its color, Relative and what its chart draws, but neither the
- * values lit nor the presentation; where its By refuses those columns, the entry's own. One at rest drops
- * it, the drill and the chips staying. An opening that fails stands in the banner with its Retry, and one
- * a later move overtakes is let go. The rules' own spec is `focus-rules.spec.ts`. The figures are the
- * tally's and the weeks', on two projects of the spec's own.
+ * The focus (F164.7), its ring its one control, no chip naming it, on the page: a press on a value's ring
+ * opens the view on it, a new entry, the server's entry on the thing with the tab's columns, its color,
+ * Relative and what its chart draws, but neither the values lit nor the presentation; where its By refuses
+ * those columns, the entry's own. One at rest, on the row that holds the focus, on its item in the drawer
+ * or in a series its label, drops it, the drill and the chips staying. An opening that fails stands in the
+ * banner with its Retry, and one a later move overtakes is let go. Where the ring shows and what a press on
+ * it calls are rows-chart-signs.browser.test.tsx's, items-drawer.browser.test.tsx's and
+ * series-chart-focus.browser.test.tsx's, its rules focus.test.ts's. The figures are the tally's, on two
+ * projects of the spec's own.
  */
 
 import type { Locator, Page } from '@playwright/test';
@@ -20,20 +20,17 @@ import { slowNetwork } from '../support/network';
 import { dashboardAddress } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import { projectAddress, type Projects } from '../support/projects';
-import { setDesktopViewport } from '../support/screen';
 
 type Rows = components['schemas']['RowsResponseSchema.b67cf98'];
 
-const DROPS = 'The focus. A click drops it; the drill path and the filters stay';
-
-/** The scenario loaded on two projects of the person's, the first's and the second's id, and the chip that keeps both. */
-async function load(people: People, projects: Projects, collection: Collection, scenario: 'tally' | 'weeks') {
+/** The tally loaded on two projects of the person's: the first's id, their names, and the chip that keeps both. */
+async function tally(people: People, projects: Projects, collection: Collection) {
   const me = await people.signIn();
   const ids: string[] = [];
   const names = [makeUnique('Recipes'), makeUnique('Bikes')];
   for (const name of names) ids.push(await projects.make({ name, members: [me.handle!] }));
-  await collection.loadScenario(scenario, { 'recipe-box': ids[0], 'bike-log': ids[1] });
-  return { recipes: ids[0], bikes: ids[1], names, chip: `c=project:${[...ids].sort().join(',')}` };
+  await collection.loadScenario('tally', { 'recipe-box': ids[0], 'bike-log': ids[1] });
+  return { recipes: ids[0], names, chip: `c=project:${[...ids].sort().join(',')}` };
 }
 
 /** The rows of `state` as the server answers them. */
@@ -48,13 +45,12 @@ const historyLength = (page: Page) => page.evaluate(() => history.length);
 /** The state the address names, its tab's id read off. */
 const stateOf = (page: Page) => decodeURIComponent(new URL(page.url()).hash.replace(/^#dash\/[^/=]+\//, ''));
 
-const box = async (locator: Locator) => (await locator.boundingBox())!;
-
 const SPICES = '#2 Sort the spices';
+const CHAT = 'Project chat';
 const RIDES = '#2 Tidy the ride notes';
 
 test.describe('A row’s ring', () => {
-  test('shows under the pointer and opens the view on its value, a new entry: the server’s entry on it with the tab’s columns, color, Relative and look, its rows read once; Back brings back the view with the values it lit', { tag: '@core' }, async ({
+  test('opens the view on its value, a new entry: the server’s entry on it with the tab’s columns, color, Relative and look, its rows read once; Back brings back the view with the values it lit', { tag: '@core' }, async ({
     page,
     backendUrl,
     people,
@@ -63,24 +59,15 @@ test.describe('A row’s ring', () => {
     shell,
     dashboard,
   }) => {
-    const { recipes, names, chip } = await load(people, projects, collection, 'tally');
+    const { recipes, names, chip } = await tally(people, projects, collection);
     const state = `t=all&by=psession&m=calls.count&m=r:per_call&${chip}&col=source&rel=1&mk=model&dw=band:off&roll=5,5&lit=work`;
     await shell.open(`${projectAddress(recipes)}${dashboardAddress(state)}`);
     await dashboard.settled();
     const spices = String((await answered(page, backendUrl, state)).find((row) => row.label === SPICES)!.key);
     const row = dashboard.row(SPICES);
-    await expect(dashboard.ring(dashboard.rows)).toHaveCount(3);
-    await expect(dashboard.ring(row)).toBeHidden();
     const [entries, rows, reads] = [await historyLength(page), dashboard.rowsReads(), dashboard.dashboardReads()];
 
     await row.hover();
-    await expect(dashboard.ring(row)).toBeVisible();
-    await expect(dashboard.ring(dashboard.row(RIDES))).toBeHidden();
-    await expect(dashboard.ring(row)).toHaveAccessibleName('Focus on this Pilot session: open the view on it');
-    // Over the ring its title stands in the place of the pointer's panel.
-    await expect(dashboard.tip).toBeVisible();
-    await dashboard.ring(row).hover();
-    await expect(dashboard.tip).toBeHidden();
     await dashboard.ring(row).click();
 
     await expect(dashboard.labels).toHaveText(['Turn 1 · brief', 'Turn 2 · continuation']);
@@ -103,7 +90,7 @@ test.describe('A row’s ring', () => {
     expect(stateOf(page)).toBe(state);
   });
 
-  test('at rest stands on the row that holds the focus, first whatever its figure, and drops it, the drill and the chips staying, a new entry', async ({
+  test('at rest stands on the row that holds the focus, first whatever its figure, and on its item in the drawer, and its label in a series names it; each drops it, the drill and the chips staying, a new entry; an item’s ring opens the view on it, the drawer closed', async ({
     page,
     backendUrl,
     people,
@@ -112,58 +99,55 @@ test.describe('A row’s ring', () => {
     shell,
     dashboard,
   }) => {
-    const { recipes, chip } = await load(people, projects, collection, 'tally');
+    const { recipes, chip } = await tally(people, projects, collection);
     const rest = `m=cost.sum&dr=project:${recipes}@project&${chip}&col=none`;
-    const rows = await (async () => {
-      await shell.open(`${projectAddress(recipes)}${dashboardAddress(`t=all&by=psession&${rest}`)}`);
-      await dashboard.settled();
-      return answered(page, backendUrl, `t=all&by=psession&${rest}`);
-    })();
-    await expect(dashboard.labels).toHaveText([SPICES, 'Project chat']);
-    const chat = String(rows[1].key);
-
-    await dashboard.go(dashboardAddress(`t=all&by=psession&${rest}&f=psession:${chat}`));
-
-    await expect(dashboard.labels).toHaveText(['Project chat', SPICES]);
-    const ring = dashboard.ring(dashboard.row('Project chat'));
-    await expect(ring).toBeVisible();
-    await expect(ring).toHaveAccessibleName(DROPS);
-    await expect(dashboard.ring(dashboard.row(SPICES))).toBeHidden();
-    await expect(dashboard.chips).toHaveCount(1);
-    const entries = await historyLength(page);
-
-    await ring.click();
-
-    await expect(dashboard.labels).toHaveText([SPICES, 'Project chat']);
-    expect(stateOf(page)).toBe(`t=all&by=psession&${rest}`);
-    expect(await historyLength(page)).toBe(entries + 1);
-    await expect(ring).toBeHidden();
-  });
-
-  test('is reached from its row by the keyboard, and pressed there drills nowhere; a value of a part with no things has none', async ({ page, people, projects, collection, shell, dashboard }) => {
-    const { recipes, bikes, chip } = await load(people, projects, collection, 'tally');
-    await shell.open(`${projectAddress(recipes)}${dashboardAddress(`t=all&by=conversation&m=cost.sum&${chip}&col=none`)}`);
+    const bySession = `t=all&by=psession&${rest}`;
+    await shell.open(`${projectAddress(recipes)}${dashboardAddress(bySession)}`);
     await dashboard.settled();
-    await dashboard.rows.first().hover();
-    await expect(dashboard.ring(dashboard.rows)).toHaveCount(0);
-    await dashboard.go(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&col=none`));
-    await expect(dashboard.rows).toHaveCount(2);
+    const chat = String((await answered(page, backendUrl, bySession))[1].key);
+    await expect(dashboard.labels).toHaveText([SPICES, CHAT]);
+    /** The focus dropped by a press on `control`: a new entry, the view at `left`. */
+    const dropped = async (control: Locator, left: string) => {
+      const entries = await historyLength(page);
+      await control.click();
+      await expect.poll(() => stateOf(page)).toBe(left);
+      expect(await historyLength(page)).toBe(entries + 1);
+    };
 
-    // The costliest first, the bikes' project.
-    const row = dashboard.rows.first();
-    await row.focus();
-    await page.keyboard.press('Tab');
-    await expect(dashboard.ring(row)).toBeFocused();
-    await expect(dashboard.ring(row)).toBeVisible();
-    await page.keyboard.press('Enter');
+    await dashboard.go(dashboardAddress(`${bySession}&f=psession:${chat}`));
+    await expect(dashboard.labels).toHaveText([CHAT, SPICES]);
+    await expect(dashboard.chips).toHaveCount(1);
+    const ring = dashboard.ring(dashboard.row(CHAT));
+    await expect(ring).toBeVisible();
+    await dropped(ring, bySession);
+    await expect(dashboard.labels).toHaveText([SPICES, CHAT]);
+    await expect(ring).toBeHidden();
+    await expect(dashboard.chips).toHaveCount(1);
 
-    await expect.poll(() => stateOf(page)).toMatch(new RegExp(`&f=project:${bikes}$`));
-    expect(stateOf(page)).toContain(`&dr=project:${bikes}@project&`);
-    await expect(dashboard.chips).toHaveCount(0);
+    const listed = `${bySession}&d=items&ig=psession`;
+    const item = dashboard.drawerItem(CHAT);
+    await dashboard.go(dashboardAddress(`${listed}&f=psession:${chat}`));
+    await expect(dashboard.ring(item)).toBeVisible();
+    await dropped(dashboard.ring(item), listed);
+    await expect(dashboard.drawerNames).toHaveText([SPICES, CHAT]);
+
+    const inOrder = `t=all&by=psession&p=order&${rest}`;
+    await dashboard.go(dashboardAddress(`${inOrder}&f=psession:${chat}`));
+    await expect(dashboard.focusLabels).toHaveText([/^◎ Project chat, [\d.]+×$/]);
+    await dropped(dashboard.focusLabels, inOrder);
+    await expect(dashboard.focusLabels).toHaveCount(0);
+
+    await dashboard.go(dashboardAddress(listed));
+    await expect(dashboard.drawerNames).toHaveText([SPICES, CHAT]);
+    await item.hover();
+    await dashboard.ring(item).click();
+    await expect(dashboard.pathValues.last()).toHaveText(CHAT);
+    expect(stateOf(page)).toMatch(new RegExp(`&f=psession:${chat}$`));
+    await expect(dashboard.drawer).toHaveCount(0);
   });
 
   test('where the entry’s By refuses every column the tab shows, opens on the entry’s own', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
-    const { recipes, chip } = await load(people, projects, collection, 'tally');
+    const { recipes, chip } = await tally(people, projects, collection);
     const errand = String((await answered(page, backendUrl, `t=all&by=errand&m=cost.sum&${chip}&col=none`)).find((row) => row.label!.startsWith('Sort the spices'))!.key);
     // No chip of a project keeps a unit of work by itself.
     const state = (measures: string) => `t=all&by=errand&${measures}&c=errand:${errand}&col=none`;
@@ -197,7 +181,7 @@ test.describe('A row’s ring', () => {
     dashboard,
     dashboardBounds,
   }) => {
-    const { recipes, chip } = await load(people, projects, collection, 'tally');
+    const { recipes, chip } = await tally(people, projects, collection);
     const state = `t=all&by=psession&m=cost.sum&${chip}&col=none`;
     await shell.open(`${projectAddress(recipes)}${dashboardAddress(state)}`);
     await dashboard.settled();
@@ -239,64 +223,5 @@ test.describe('A row’s ring', () => {
     await expect(dashboard.labels.last()).toHaveText(RIDES);
     await expect(dashboard.card).toHaveAttribute('aria-busy', 'false');
     expect(stateOf(page)).toBe(`${state}&o=asc,cost.sum`);
-  });
-});
-
-test.describe('In a series', () => {
-  test('the focus is ringed at each point that holds it, neighbours sharing a label, which the plot’s own press gives way to: a press drops the focus and drills nowhere', async ({
-    page,
-    backendUrl,
-    people,
-    projects,
-    collection,
-    shell,
-    dashboard,
-  }) => {
-    await setDesktopViewport(page, { width: 1280, height: 1100 });
-    const { recipes, bikes, chip } = await load(people, projects, collection, 'weeks');
-    // The bike log's chats, one a week, each on the five days of its week that hold work.
-    const chats = (await answered(page, backendUrl, `t=all&by=psession&m=calls.count&${chip}&c=source:chat&col=none`)).sort((a, b) => a.at!.localeCompare(b.at!));
-    expect(chats).toHaveLength(4);
-    const second = chats[1];
-    const state = `t=all&by=project&p=time,day&m=calls.count&m=calls.max.psession&dr=project:${bikes}@project&${chip}&col=none&dw=dots:none`;
-    await shell.open(`${projectAddress(recipes)}${dashboardAddress(`${state.replace('&dw=', `&f=psession:${String(second.key)}&dw=`)}`)}`);
-    await dashboard.settled();
-    await expect(dashboard.seriesPanels).toHaveCount(2);
-
-    // On the second week's days, the sixth to the tenth of twenty, one label for the days it stands over, none over another.
-    await expect(dashboard.focusLabels).toHaveText(Array(4).fill(/^◎ Project chat, [\d.]+×$/));
-    const [first, next] = [await box(dashboard.focusLabels.nth(0)), await box(dashboard.focusLabels.nth(1))];
-    expect(next.x).toBeGreaterThan(first.x + first.width);
-    const rings = dashboard.seriesPanel(0).focusRings;
-    expect(await rings.evaluate((path) => path.getAttribute('d')!.split('M').length - 1)).toBe(5);
-    const surface = await box(dashboard.seriesSurface);
-    const [from, to] = await rings.evaluate((path) => {
-      const { x, width } = (path as SVGPathElement).getBBox();
-      return [x + 9, x + width - 9];
-    });
-    const left = (await box(dashboard.series)).x;
-    expect(left + from).toBeCloseTo(surface.x + (5.5 * surface.width) / 20, 0);
-    expect(left + to).toBeCloseTo(surface.x + (9.5 * surface.width) / 20, 0);
-
-    await page.mouse.move(surface.x + (6.5 * surface.width) / 20, surface.y + 60, { steps: 3 });
-    await expect(dashboard.tipHeads.first()).toHaveText(/^◎ /);
-    await page.mouse.move(surface.x + (12.5 * surface.width) / 20, surface.y + 60, { steps: 3 });
-    await expect(dashboard.tipHeads.first()).not.toHaveText(/◎/);
-
-    // A gesture draws the label with the rest of the plot.
-    const label = dashboard.focusLabels.first();
-    const was = await box(label);
-    await dashboard.windowTool('in').click();
-    await expect.poll(async () => (await box(label)).x).not.toBeCloseTo(was.x, 0);
-    const entries = await historyLength(page);
-
-    await label.hover();
-    await expect(dashboard.tip).toBeHidden();
-    await label.click();
-
-    await expect(dashboard.focusLabels).toHaveCount(0);
-    await expect(rings).toHaveCount(0);
-    expect(stateOf(page)).toBe(state);
-    expect(await historyLength(page)).toBe(entries + 1);
   });
 });

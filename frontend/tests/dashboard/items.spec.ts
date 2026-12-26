@@ -52,7 +52,7 @@ const RIDES = 'Tidy the ride notes';
 const COSTS = ['$0.85', '$0.01', '$0.25', '$1.18'];
 
 test.describe('The items’ drawer', () => {
-  test('opens from a row’s sign, there under the pointer, on the items behind the row, and from All on them all, the chart narrowed beside it; the toggle, the cross and Esc close it, each in place of the entry, asking the list alone', { tag: '@core' }, async ({
+  test('opens from a row’s sign on the items behind the row, and from All on them all, the chart narrowed beside it; the toggle, the cross and Esc close it, each in place of the entry, asking the list alone', { tag: '@core' }, async ({
     page,
     people,
     projects,
@@ -69,14 +69,8 @@ test.describe('The items’ drawer', () => {
     const [entries, reads, wide] = [await historyLength(page), dashboard.dashboardReads(), await box(dashboard.rowsChart)];
     const row = dashboard.row(names[0]);
     await expect(dashboard.drawer).toHaveCount(0);
-    await expect(dashboard.items).toHaveAttribute('aria-pressed', 'false');
-    await expect(dashboard.rowItems(row)).toBeHidden();
 
     await row.hover();
-    await expect(dashboard.rowItems(row)).toBeVisible();
-    await expect(dashboard.rowItems(row)).toHaveAccessibleName('The items behind this row');
-    await dashboard.rowItems(row).hover();
-    await expect(dashboard.tip).toBeHidden();
     await dashboard.rowItems(row).click();
 
     await expect(dashboard.drawerTitle).toHaveText(`Items of Project ${names[0]}`);
@@ -86,7 +80,6 @@ test.describe('The items’ drawer', () => {
     await expect(dashboard.drawerTimes.first()).toHaveText(/^\d{1,2} [A-Z][a-z]{2}( \d{4})? \d{2}:\d{2}$/);
     expect(await dashboard.drawerColumn('Cost')).toEqual(COSTS.slice(0, 3));
     expect(await dashboard.drawerColumn('Calls')).toEqual(['7', '3', '3']);
-    await expect(dashboard.items).toHaveAttribute('aria-pressed', 'true');
     expect(stateOf(page)).toBe(`${state}&d=items&sel=${recipes}`);
     const [main, drawer, chart] = [await box(dashboard.main), await box(dashboard.drawer), await box(dashboard.rowsChart)];
     expect(drawer.x).toBeCloseTo(main.x + main.width, 0);
