@@ -116,9 +116,54 @@ export function block(over: Partial<Block> = {}): Block {
   };
 }
 
+/** Why Pilot asks a confirmation, by its reason's code: one that waits on the switch alone, unless it asks under auto pilot too. */
+export const because = (code: string, asks_under_autopilot = false): NonNullable<Block['because']> => ({
+  code,
+  name: `The record’s name of ${code}`,
+  description: `The record’s words on ${code}.`,
+  asks_under_autopilot,
+});
+
+/** An open confirmation's block, asked because auto pilot is off. */
+export const confirmation = (over: Partial<Block> = {}): Block =>
+  block({ id: 'C1', confirmation: true, proposal: 'Push the release to production', because: because('auto-pilot-off'), ...over });
+
+type PilotsNote = NonNullable<Block['pilots_note']>;
+
+/** Pilot's note on a block or on an item as a whole, of nothing but what the test gives it. */
+export function pilotsNote(over: Partial<PilotsNote> = {}): PilotsNote {
+  return {
+    id: 1,
+    at: '2026-10-20T09:00:00Z',
+    text: null,
+    suggested_answer: null,
+    suggested_note: null,
+    offer: null,
+    offer_taken: false,
+    differs: false,
+    late: false,
+    ...over,
+  };
+}
+
 /** A decision's or an action's option, a bare label unless the test gives it its line. */
 export function option(label: string, over: Partial<Block['options'][number]> = {}): Block['options'][number] {
   return { label, text: null, recommended: false, ...over };
+}
+
+type Wait = NonNullable<TimelineItem['wait']>;
+
+/** What an open timed wait waits on, due at noon in Amsterdam, which takes a request. */
+export function wait(over: Partial<Wait> = {}): Wait {
+  return {
+    cards: null,
+    states: null,
+    due_at: '2026-10-20T10:00:00Z',
+    firings: [],
+    note: null,
+    request: { label: 'Skip wait', open: true, refusal: null },
+    ...over,
+  };
 }
 
 type Work = NonNullable<TimelineItem['work']>;
