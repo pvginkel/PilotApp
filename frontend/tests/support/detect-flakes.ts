@@ -14,7 +14,7 @@
  * reads them to queue the rerun, so that no worker boots its services for an attempt that would not
  * run. A fixture cannot do it: a rerun it skips makes the test flaky, the skip becoming the test's
  * expected status, and one it fails boots the worker's services first.
- * tests/infrastructure/detect-flakes.spec.ts pins both on a nested run.
+ * detect-flakes.test.ts pins both on nested runs.
  */
 
 import { relative } from 'node:path';
