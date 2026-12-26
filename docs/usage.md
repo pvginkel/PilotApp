@@ -512,7 +512,7 @@ conversation was never collected stands in for its Calls with its own cost and t
 ## Testing it
 
 The backend pins the reading in `backend/tests/services/test_usage_service.py`,
-`backend/tests/models/test_usage.py`, `test_fleet_consumer.py` and
+`backend/tests/models/test_usage.py`, `fleet_consumer/test_fleet_consumer_usage.py` and
 `backend/tests/utils/test_jsonb.py`, and revision `0076`, the answer's, in
 `backend/tests/migrations/test_0076_a_usage_readings_answer.py`; the halts, the watcher and the
 overrules' taking hold and ends in `usage_halts/`, `test_usage_halts_ahead.py` the one made ahead,
