@@ -16,11 +16,13 @@ import '@/components/dashboard/dashboard.css';
 
 type Frame = ComponentProps<typeof ViewFrame>;
 
-/** The screen with `children` in it, one under the other: the new tab's panel, the line of tabs, or what the toolbar or its panes hold. */
+/** The screen in the window it fills, with `children` in it, one under the other: the new tab's panel, the line of tabs, or what the toolbar or its panes hold. */
 export function InDash({ children }: { children: ReactNode }) {
   return (
     <div className="h-window flex flex-col">
-      <section className="dash">{children}</section>
+      <div className="screen-stack">
+        <section className="dash">{children}</section>
+      </div>
     </div>
   );
 }
