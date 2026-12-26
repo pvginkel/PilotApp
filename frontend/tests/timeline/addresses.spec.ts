@@ -132,8 +132,8 @@ test.describe('An item’s address', () => {
     const { session } = await chats.start(id, 'What came in?');
     await expect(chat.messageTexts).toHaveText(['What came in?']);
 
-    // Every read the page sends now takes five seconds; the chat's records come on its stream.
-    const restore = await slowNetwork(page, 5_000);
+    // Every read the page sends now waits for the network's return; the chat's records come on its stream.
+    const restore = await slowNetwork(page, 30_000);
     const late = await projects.place(id, { kind: 'notice', title: 'Late', text: 'It came late.\n' });
     await notices(projects, id);
     await controller.play(chats.store, session, [text('late', `See <quoted_item id="${late}">Late</quoted_item id="${late}">.`)]);
@@ -143,12 +143,13 @@ test.describe('An item’s address', () => {
 
     await chip.click();
     const item = timeline.item(late);
-    await expect(item.root).toBeAttached({ timeout: 20_000 });
+    await expect(item.root).toHaveCount(0);
+    await restore();
+    await expect(item.root).toBeAttached();
     await expect(item.root).toBeInViewport();
     await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
     expect(await timeline.fromEnd()).toBeGreaterThan(100);
     // The bar holds the item's link once the read of what its address names is in.
-    await expect(page).toHaveURL(await projects.linkAt(addressOf(id, late)), { timeout: 20_000 });
-    await restore();
+    await expect(page).toHaveURL(await projects.linkAt(addressOf(id, late)));
   });
 });

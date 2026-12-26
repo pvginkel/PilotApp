@@ -142,12 +142,15 @@ test.describe('Attachments', () => {
     await expect(overlay.attachment.size).toHaveText('site.html · 2 KB');
     await expect(overlay.attachment.prose).toHaveCount(0);
 
-    // The download is the opener's, from the window it opens and closes.
+    // The download is the opener's, from the window it opens, which a headless browser leaves open:
+    // closed here, since the test's end waits five seconds for it.
     const downloaded = page.waitForEvent('download');
+    const opened = page.waitForEvent('popup');
     await overlay.attachment.download.click();
     const download = await downloaded;
     expect(download.suggestedFilename()).toBe('site.html');
     expect(download.url()).toMatch(new RegExp(`/api/attachments/${site}$`));
+    await (await opened).close();
   });
 
   test('that an address names under another item opens at its own link, its id deciding; one a document’s address names and no item has reads “The document did not load”', async ({

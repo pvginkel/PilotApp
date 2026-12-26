@@ -954,7 +954,10 @@ The Playwright suite's fixtures (`frontend/tests/support/fixtures.ts`):
   `DELETE /api/testing/sse/outage` ends after the spec ([`sign-in.md`](sign-in.md));
   `tests/shell/connection.spec.ts` pins the tint's coming and going, its SharedWorker cases under
   the `@preview` tag, which run on the build alone, and
-  `src/components/shell/connection-tint.browser.test.tsx` the tint over an open dialog or menu. A
+  `src/components/shell/connection-tint.browser.test.tsx` the tint over an open dialog or menu. It
+  lives through none of the page's own waits: with `page.clock.install()` before the page is opened,
+  `page.clock.runFor(4_000)` runs the page's timers of the next four seconds in turn, while the
+  network goes on beside it. The SharedWorker keeps a clock of its own. A
   spec that holds a request for more than 8 s tints the page, and a press under the tint lands on
   it; one that holds a read of the dashboard as long leaves it untinted.
 - **A phone in a spec** is its window: headless Chromium's device media features read the screen

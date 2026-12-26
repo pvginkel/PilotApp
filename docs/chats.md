@@ -779,8 +779,9 @@ of the open chat is in flight, through the record's testing route ([`projects.md
 the place *In the chat* goes to, a draft's ask by `project.md/<local id>`. The `chat` page object
 (`tests/support/page-objects/chat-page.ts`) reads the tab, its dot, the transcript and the composer,
 its `box`, `hint`, `foot` and `runsOn`,
-the field's chips (`chips`, `chipLabels`, `chipRemoves`) and its text as Send writes it (`words()`,
-`expectWords()`; `fill()` replaces the chips too, so a spec types after a Discuss with
+the field's chips (`chips`, `chipLabels`, `chipRemoves`) and its text as it stands there, a chip by
+its name (`words()`, `expectWords()`; what Send writes of it is the record's; `fill()` replaces the
+chips too, so a spec types after a Discuss with
 `pressSequentially`), the stand-ins (`standIns`, `standInTexts`) and, with `watchMessages()`, the messages and the
 stand-ins among them at each change of the page, and `acted('send' | 'stop' | 'read')` waits for
 that write's success; the `definitionChat` fixture

@@ -15,6 +15,9 @@
  * The drop and the silence run on both of the stream's paths: the direct EventSource in every run,
  * and the SharedWorker, which production's browsers take, in preview mode only, since the dev
  * server never uses it.
+ *
+ * The page's waits are not lived through: its clock (`page.clock`) is moved on over them, what the
+ * network brings meanwhile still the server's. The SharedWorker's clock is its own and is waited for.
  */
 
 import type { Request } from '@playwright/test';
@@ -27,6 +30,9 @@ import { slowNetwork } from '../support/network';
 const NOTICE = 'The site opens in May.\n';
 
 const PREVIEW_ONLY_REASON = 'Needs PLAYWRIGHT_PREVIEW_MODE=true: the Vite dev server never uses the SharedWorker';
+
+/** The longest the page waits before it opens the stream again (src/lib/sse-retry.ts). */
+const BACKOFF = 5_000;
 
 const PATHS = [
   { name: 'direct EventSource', query: '', sharedWorker: false },
@@ -50,12 +56,16 @@ for (const path of PATHS) {
       const me = await people.signIn();
       const name = makeUnique('Mine');
       await projects.make({ name, members: [me.handle!] });
+      await page.clock.install();
       await shell.open(`/profile${path.query}`);
       await deploymentSse.ensureConnected();
+      const connected = async () => (await deploymentSse.getStatus()).isConnected;
       const moments = await watchConnection(page);
       const start = await pageNow(page);
 
       await outage.drop();
+      await expect.poll(connected).toBe(false);
+      await page.clock.runFor(4_000);
       await expect(shell.connectionBadge).toHaveText('Retrying…');
       const recorded = await moments();
       const dropped = firstMoment(recorded, start, (moment) => !moment.connected);
@@ -79,11 +89,12 @@ for (const path of PATHS) {
 
       const back = await pageNow(page);
       await outage.end();
+      await page.clock.runFor(BACKOFF);
       await expect(shell.connection).toHaveCount(0, { timeout: 10_000 });
       const after = await moments();
-      const connected = firstMoment(after, back, (moment) => moment.connected);
+      const returned = firstMoment(after, back, (moment) => moment.connected);
       const lifted = firstMoment(after, back, (moment) => moment.badge === null);
-      expect(Math.abs(lifted.at - connected.at)).toBeLessThan(200);
+      expect(Math.abs(lifted.at - returned.at)).toBeLessThan(200);
       await expect(projectList.tab(later)).toBeVisible();
     });
 
@@ -95,14 +106,19 @@ for (const path of PATHS) {
       deploymentSse,
     }) => {
       await people.signIn();
+      await page.clock.install();
       await shell.open(`/profile${path.query}`);
       await deploymentSse.ensureConnected();
       const moments = await watchConnection(page);
 
-      // The connection dies without saying so, and the attempts to open another fail.
+      // The connection dies without saying so, and the attempts to open another fail. The page times
+      // the direct stream; the worker times its own.
       await outage.silence();
       const silentAt = await pageNow(page);
-      await expect(shell.connectionBadge).toHaveText('Retrying…', { timeout: 16_000 });
+      if (!path.sharedWorker) await page.clock.runFor(10_000);
+      await expect.poll(async () => (await deploymentSse.getStatus()).isConnected, { timeout: 12_000 }).toBe(false);
+      await page.clock.runFor(3_000);
+      await expect(shell.connectionBadge).toHaveText('Retrying…');
       const recorded = await moments();
       const gone = firstMoment(recorded, silentAt, (moment) => !moment.connected);
       const tinted = firstMoment(recorded, silentAt, (moment) => moment.badge !== null);
@@ -113,6 +129,7 @@ for (const path of PATHS) {
       expect(tinted.at - silentAt).toBeLessThanOrEqual(13_500);
 
       await outage.end();
+      await page.clock.runFor(BACKOFF);
       await expect(shell.connection).toHaveCount(0, { timeout: 10_000 });
     });
   });
@@ -126,16 +143,22 @@ test.describe('A dropped connection', () => {
     shell,
     deploymentSse,
   }) => {
-    test.setTimeout(90_000);
     await people.signIn();
+    await page.clock.install();
     await shell.open('/profile');
     await deploymentSse.ensureConnected();
     const moments = await watchConnection(page);
     await expectConsoleError(page, /ERR_INTERNET_DISCONNECTED/);
-    const attempts: number[] = [];
+    let attempts = 0;
     page.on('request', (request: Request) => {
-      if (stream(new URL(request.url()))) attempts.push(performance.now());
+      if (stream(new URL(request.url()))) attempts += 1;
     });
+    /** Moves the page's clock on to its next attempt: how long the page waited for it. */
+    const nextAttempt = async () => {
+      const [sent, from] = [attempts, await pageNow(page)];
+      while (attempts === sent) await page.clock.runFor(250);
+      return (await pageNow(page)) - from;
+    };
 
     const offAt = await pageNow(page);
     await context.setOffline(true);
@@ -146,9 +169,8 @@ test.describe('A dropped connection', () => {
 
       // Each attempt fails, until the backoff has waited 4 s and waits 5 s for the next.
       await page.evaluate(() => window.__sseForceReconnect!());
-      await expect
-        .poll(() => attempts.length > 1 && attempts.at(-1)! - attempts.at(-2)! > 3_500, { timeout: 30_000, intervals: [50] })
-        .toBe(true);
+      await expect.poll(() => attempts).toBe(1);
+      for (const wait of [1_000, 2_000, 4_000]) expect(await nextAttempt()).toBeGreaterThan(wait - 500);
 
       const onAt = await pageNow(page);
       await context.setOffline(false);
@@ -161,18 +183,20 @@ test.describe('A dropped connection', () => {
 
   test('a quiet stream stands on its heartbeat, every 5 s, an event the page hears', async ({ page, people, shell, deploymentSse }) => {
     await people.signIn();
+    await page.clock.install();
     await shell.open('/profile');
     const standing = await deploymentSse.ensureConnected();
     const moments = await watchConnection(page);
 
-    // Three heartbeats, more than two beats apart: the stream stands. The server beats once the
-    // stream has been idle a beat, so any other frame puts the next beat back, such as the event a
-    // session another spec left starting sends everyone when its start fails: each beat is timed
-    // from the frame the page heard before it, on the page's clock, which stamps the events.
+    // Two heartbeats, then most of two beats by the page's clock: without the second the stream would
+    // be gone by then. The server beats once the stream has been idle a beat, so any other frame puts
+    // the next beat back, such as the event a session another spec left starting sends everyone when
+    // its start fails: each beat is timed from the frame the page heard before it, on the page's
+    // clock, which stamps the events.
     const buffer = getTestEventBuffer(page);
     buffer.clear();
     let before = Date.parse(await page.evaluate(() => new Date().toISOString()));
-    for (let beat = 0; beat < 3; beat++) {
+    for (let beat = 0; beat < 2; beat++) {
       await waitForSseEvent(page, { streamId: 'connection', phase: 'message', event: 'heartbeat', timeoutMs: 20_000 });
     }
     for (const frame of buffer.snapshot(0).events) {
@@ -183,6 +207,7 @@ test.describe('A dropped connection', () => {
       }
       before = at;
     }
+    await page.clock.runFor(9_000);
     expect(await moments()).toHaveLength(1);
     expect(await deploymentSse.getStatus()).toEqual(standing);
   });
@@ -197,6 +222,7 @@ test.describe('A dropped connection', () => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Slow'), members: [me.handle!] });
     const notice = timeline.item(await projects.place(id, { kind: 'notice', title: 'News', text: NOTICE }));
+    await page.clock.install();
     await timeline.open(id);
     const moments = await watchConnection(page);
 
@@ -204,7 +230,12 @@ test.describe('A dropped connection', () => {
     const restore = await slowNetwork(page, 30_000);
     const pressedAt = await pageNow(page);
     await notice.read.click();
-    await expect(shell.connectionBadge).toHaveText('Connecting…', { timeout: 12_000 });
+    // The stream heard now, so that it stands over the eight seconds the page's clock is moved on.
+    const heard = waitForSseEvent(page, { streamId: 'project_changed', phase: 'message', event: 'project_changed' });
+    await projects.place(id, { kind: 'notice', title: 'More news', text: NOTICE });
+    await heard;
+    await page.clock.runFor(8_500);
+    await expect(shell.connectionBadge).toHaveText('Connecting…');
     const tinted = firstMoment(await moments(), pressedAt, (moment) => moment.badge !== null);
     expect(tinted.at - pressedAt).toBeGreaterThanOrEqual(7_800);
     expect(tinted.connected).toBe(true);

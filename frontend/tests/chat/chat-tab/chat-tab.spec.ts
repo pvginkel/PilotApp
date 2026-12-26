@@ -71,6 +71,7 @@ test.describe('The Chat tab', () => {
     timeline,
     chat,
     chats,
+    toastHelper,
   }) => {
     await allowClipboard(context);
     const me = await people.signIn({ name: 'Ada Example' });
@@ -103,6 +104,8 @@ test.describe('The Chat tab', () => {
     await chat.replyCopies.click();
     await expectCopied(page, chat.replyCopies, 'Reply copied');
     expect(await copied(page)).toBe(`Answer [the tent](${link}) first, then ${link}. See https://example.com/tents.`);
+    // It lies over Send, which would wait for it to go by itself.
+    await toastHelper.dismissToast();
 
     // This page's clock an hour ahead of the server's: counted from its record, the Send would read an hour.
     // eslint-disable-next-line no-restricted-properties -- The page's own clock, read to set it.

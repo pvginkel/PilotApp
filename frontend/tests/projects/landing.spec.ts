@@ -21,7 +21,7 @@ import type { Locator, Page } from '@playwright/test';
 import type { RouteTestEvent } from '@/lib/test/test-events';
 import { test, expect } from '../support/fixtures';
 import { makeUnique, waitTestEvent } from '../support/helpers';
-import { BLOCK_MARGIN, ITEM_MARGIN } from '../support/landing';
+import { BLOCK_MARGIN, endFlash, ITEM_MARGIN } from '../support/landing';
 import type { LinkReads } from '../support/link-reads';
 import type { OverlayPage } from '../support/page-objects/overlay-page';
 import { attachmentAddress, addressOf, type TimelinePage } from '../support/page-objects/timeline-page';
@@ -108,7 +108,7 @@ const linkTo = (id: string, path: string) => `${new URL(process.env.FRONTEND_URL
 async function scrolledAway(timeline: TimelinePage, item: Locator): Promise<void> {
   await timeline.root.evaluate((feed) => feed.scrollTo({ top: feed.scrollHeight }));
   await expect(item).not.toBeInViewport();
-  await expect(item).not.toHaveClass(/\bflash\b/);
+  await endFlash(item);
 }
 
 /**
@@ -478,7 +478,8 @@ test.describe('A press on a link of Pilot’s', () => {
       await overlay.body.getByTestId('reference').click();
       await expect(stove).toHaveClass(/\bflash\b/);
       await expect(page).toHaveURL(block);
-      await expect(stove).not.toHaveClass(/\bflash\b/);
+      // The first ends by itself.
+      if (press === 0) await expect(stove).not.toHaveClass(/\bflash\b/);
     }
 
     await page.goto(`/projects/${folder}`);
@@ -488,7 +489,7 @@ test.describe('A press on a link of Pilot’s', () => {
       await panel.body.getByTestId('reference').click();
       await expect(ask).toHaveClass(/\bflash\b/);
       await expect(page).toHaveURL(`/projects/${folder}/project/blocks/D1-where-do-we-sleep`);
-      await expect(ask).not.toHaveClass(/\bflash\b/);
+      if (press === 0) await expect(ask).not.toHaveClass(/\bflash\b/);
     }
   });
 });
@@ -617,7 +618,7 @@ test.describe('A link of Pilot’s on a phone', () => {
       await overlay.body.getByTestId('reference').tap();
       await expect(stove).toHaveClass(/\bflash\b/);
       await expect(page).toHaveURL(await projects.linkAt(addressOf(id, trip, 'A2')));
-      await expect(stove).not.toHaveClass(/\bflash\b/);
+      await endFlash(stove);
     }
   });
 });

@@ -918,7 +918,8 @@ a block (`pilotsNote`: `root`, `mark`, `text`, `answer`, `note`, `line`, `toggle
 (`item(id).alert`: `go`), which `projects.note(itemId, {block?, text?, suggested_answer?, suggested_note?,
 offer?})` and `projects.alert(itemId, {text, awaits})` write as the pass does
 (`tests/timeline/pilots-note.spec.ts`, `send-alert.spec.ts`); `slowNetwork`
-(`tests/support/network.ts`) holds a write on its way, to see what shows while it saves. Whether an
-item counts for "N open above" is its article's `data-actionable`; `allowClipboard(context)` and
+(`tests/support/network.ts`) holds a write on its way, to see what shows while it saves, or a read,
+until the call it returns, which lands it at once: made as soon as the held state is seen, it has the
+spec wait for no delay. Whether an item counts for "N open above" is its article's `data-actionable`; `allowClipboard(context)` and
 `copied(page)` (`tests/support/clipboard.ts`) read what a copy button copied (`copy.spec.ts`). A spec
 asserting a live update waits for the stream first (`deploymentSse.ensureConnected()`).

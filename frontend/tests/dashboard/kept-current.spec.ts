@@ -118,7 +118,8 @@ test.describe('The dashboard kept current', () => {
     page.on('requestfinished', (request) => isRows(request) && log.push('landed'));
     page.on('requestfailed', (request) => isRows(request) && log.push('cancelled'));
     await more();
-    const restore = await slowNetwork(page, 3000);
+    // The read stays under way until the network's return.
+    const restore = await slowNetwork(page, 30_000);
     const underWay = page.waitForRequest(isRows);
     const firstHeard = walkHeard(page);
     await collection.walk();
@@ -130,9 +131,10 @@ test.describe('The dashboard kept current', () => {
     const heard = walkHeard(page);
     expect((await collection.walk()).announced).toBe(true);
     await heard;
+    expect(log).toEqual(['sent']);
 
-    await expect.poll(() => log, { timeout: 15_000 }).toEqual(['sent', 'landed', 'sent', 'landed']);
     await restore();
+    await expect.poll(() => log).toEqual(['sent', 'landed', 'sent', 'landed']);
     await expect(dashboard.rows).toHaveCount(4);
   });
 

@@ -78,14 +78,17 @@ test.describe('The gold bar', () => {
     // grows while the outage holds.
     test.setTimeout(90_000);
     await people.signIn();
+    await page.clock.install();
     await shell.open('/profile');
     await deploymentSse.ensureConnected();
     await waitForUiState(page, 'shell.conditions', 'ready');
     await expect(shell.goldBadge('outage')).toHaveCount(0);
 
     // The stream goes down and stays down, each attempt to open it again failing: the page says so
-    // under its tint (F149).
+    // under its tint three seconds later (F149), over which its clock is moved on.
     await outage.drop();
+    await expect.poll(async () => (await deploymentSse.getStatus()).isConnected).toBe(false);
+    await page.clock.runFor(4_000);
     await expect(shell.connection).toBeVisible();
     expect((await deploymentSse.getStatus()).isConnected).toBe(false);
 
