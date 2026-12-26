@@ -31,6 +31,12 @@ const OFFERED = [
   quickFilter('outliers', 'Outlier rows', '@outliers', { amount: null, marks: true }),
 ];
 
+const SESSIONS = [
+  { key: 's1', label: '#2 Tidy the ride notes', cost: 1.18, count: 3 },
+  { key: 's2', label: '#2 Sort the spices', cost: 1.11, count: 13 },
+  { key: 's3', label: 'Project chat', cost: 0.25, count: 3 },
+];
+
 test('stand on a line under the chips, each with its count and the amount its figure names; one that counts none takes no press', async () => {
   const { line, quickFilters, quickFilter: named, moves } = await scopeOf('t=all&by=project&m=cost.sum&c=project:b1,r1', {
     offered: OFFERED,
@@ -69,6 +75,20 @@ test('“Add as quick filter” in a dimension’s pane asks a name, filled with
   await userEvent.keyboard('{Escape}');
   await expect.element(name.field).not.toBeInTheDocument();
   await expect.element(pane.apply).toBeVisible();
+});
+
+test('“Add as quick filter” fills the name with every value ticked in the pane, cut to the 60 characters a name takes, and Save makes it under that name', async () => {
+  const scope = await scopeOf('t=all&by=call&m=cost.sum', { values: SESSIONS });
+  const { pane, name, made } = scope;
+  await scope.addFilter.click();
+  await scope.dimensions('Parts').getByText('Pilot session', { exact: true }).click();
+  for (const { label } of SESSIONS) await pane.values.filter({ hasText: label }).getByRole('checkbox').click();
+  await pane.quickFilter.click();
+
+  const cut = 'Pilot session: #2 Tidy the ride notes, #2 Sort the spices,…';
+  await expect.element(name.field).toHaveValue(cut);
+  await name.save.click();
+  expect(made.mock.calls.map(([{ label }]) => label)).toEqual([cut]);
 });
 
 test('one’s × asks in a dialog that names it before it is removed, for everyone', async () => {
