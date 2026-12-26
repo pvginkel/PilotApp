@@ -1,6 +1,6 @@
 /**
  * A click on a series (F163.3): over time a week or a day sets the view's time to itself and steps the
- * grain down, a weekday or an hour is kept in a chip on rows; in order a point drills into its value
+ * grain down, an hour is kept in a chip on rows; in order a point drills into its value
  * as its row does, and in any series an item's dot into the item, both landing on rows, By what the
  * answer says it opens, the level named as the point was; a step back up brings the series back. Each
  * is a new entry. The rules themselves are src/lib/dashboard/scope.test.ts's, that a series the next one

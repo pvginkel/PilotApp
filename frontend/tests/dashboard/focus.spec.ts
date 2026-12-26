@@ -1,7 +1,7 @@
 /**
  * The focus (F164.7), its ring its one control, no chip naming it, on the page: a press on a value's ring
  * opens the view on it, a new entry, the server's entry on the thing with the tab's columns, its color,
- * Relative and what its chart draws, but neither the values lit nor the presentation; where its By refuses
+ * Relative and what its chart draws, but not the values lit; where its By refuses
  * those columns, the entry's own. One at rest, on the row that holds the focus, on its item in the drawer
  * or in a series its label, drops it, the drill and the chips staying. An opening that fails stands in the
  * banner with its Retry, and one a later move overtakes is let go. Where the ring shows and what a press on
