@@ -461,22 +461,35 @@ The reads are pinned in `TestItemDocument`, `TestProjectDocument` and `TestPilot
 (`tests/api/items/test_items_answers.py`) and `TestGetProjectDocuments` (`tests/api/projects/test_projects_documents.py`); the store
 and the stream in `tests/engine/test_attachments.py`, `tests/services/test_attachment_service.py`
 and `tests/api/test_attachments.py`; a draft's answers in `tests/services/test_draft_service.py`.
-The browser suites are `frontend/tests/timeline/overlay.spec.ts`, `attachments.spec.ts` and `project-documents.spec.ts`, and `tests/projects/doc-tabs.spec.ts` (the tab line, its addresses and
-what the browser keeps of it), `panel.spec.ts` (its width among the rest), `draft-panel.spec.ts`
-and, for the views on a phone, `phone-views.spec.ts`; a document's tab that waits for its document
-in `tests/shell/screen-switch.spec.ts`. The unit suite has what each of them draws of its read, beside
-its part in `frontend/src/components/overlay/`: a document's head at both widths
-(`document-head.browser.test.tsx`), its body and its foot (`document-overlay.browser.test.tsx`), the
-project's own documents (`read-only-overlay.browser.test.tsx`), an attachment's head and its text, a
-link to attached material, the strip over a document that is Pilot's, its words and its body before
-its read (`pilot-strip.browser.test.tsx`), the box of Pilot's questions
-(`clarification-box.browser.test.tsx`) and a run's Cancel with its line
-(`run-cancel.browser.test.tsx`); and the Documents tab's rows
-(`src/components/panel/documents-list.browser.test.tsx`), the scroll a document's frame keeps while
-another tab or view shows (`src/components/overlay/overlay.browser.test.tsx`), the one tab
-of an attachment reached at another of its addresses (`src/hooks/use-doc-tabs.browser.test.tsx`),
-the panel's bounds at every width (`src/components/panel/panel-divider.browser.test.tsx`), and a done
-line's attachments and their menu (`src/components/timeline/attachments.browser.test.tsx`).
+The browser suites are `frontend/tests/timeline/overlay.spec.ts`, `attachments.spec.ts` and
+`project-documents.spec.ts`, and `tests/projects/doc-tabs.spec.ts` (each kind of document's tab, the
+address as the tabs change, and what a reload and a project's row bring back), `panel.spec.ts` (the
+Documents tab as the server fills it and its rows' tabs, the tab each project's panel is left on, and
+both widths), `draft-panel.spec.ts` and, for the views on a phone, `phone-views.spec.ts`; a document's
+tab that waits for its document in `tests/shell/screen-switch.spec.ts`. The unit suite has what each
+of them draws of its read, beside its part in `frontend/src/components/overlay/`: a document's head at
+both widths (`document-head.browser.test.tsx`), its body and its foot
+(`document-overlay.browser.test.tsx`), the project's own documents
+(`read-only-overlay.browser.test.tsx`), an attachment's head and its text, a link to attached material,
+the strip over a document that is Pilot's, its words and its body before its read
+(`pilot-strip.browser.test.tsx`), the box of Pilot's questions (`clarification-box.browser.test.tsx`), a
+run's Cancel with its line (`run-cancel.browser.test.tsx`), the scroll a document's frame keeps while
+another tab or view shows (`overlay.browser.test.tsx`), and on a phone the view over the head and the
+tabs (`phone-view.browser.test.tsx`) and an attachment's link as Back to its document's view under it
+(`document-link.browser.test.tsx`), whichever address that was opened at
+(`src/hooks/views-kept.browser.test.ts`).
+
+The tab line, its order, what closing a tab shows, its scroll and the focus are in
+`src/components/projects/doc-tabs.browser.test.tsx`, and the one tab of an attachment reached at
+another of its addresses in `src/hooks/use-doc-tabs.browser.test.tsx`; a done line's attachments and
+their menu in `src/components/timeline/attachments.browser.test.tsx`. The side panel's are beside it in
+`src/components/panel/`: its frame beside the page at each width (`panel-frame.browser.test.tsx`), a new
+project's (`new-panel.browser.test.tsx`), the bounds of its width (`panel-divider.browser.test.tsx`), a
+draft's share of the window (`panel-divider-share.browser.test.tsx`), the Draft tab
+(`draft-tab.browser.test.tsx`), and the Documents tab, the project's own documents
+(`documents-list.browser.test.tsx`), the lists and the count (`documents-lists.browser.test.tsx`) and
+the find field (`documents-find.browser.test.tsx`); which tab the panel stands on is in
+`src/hooks/use-panel.browser.test.tsx`.
 
 A spec hangs files on an item with `projects.attach(itemId, files)`, or on nothing in a draft with
 `projects.attachToDraft(projectId, files)`, and saves the handbook, the journal or the project document
@@ -493,12 +506,11 @@ and on a phone the view's arrow back (`back`), its clarification box and section
 `askOf`), pinned in `tests/work/registered.spec.ts` and `claimed.spec.ts`; the `docTabs` fixture
 (`doc-tabs-page.ts`) the tab line (`first`, `document(id)`, `attachment(id)`, `tab(key)`,
 `closeAll`, `keys()`), a spec closing a document's tab by `docTabs.document(id).close`; the `panel`
-fixture (`panel-page.ts`) reads the panel, its Documents tab with its find field and its line
-(`find`, `none`, pinned in `tests/projects/documents-find.spec.ts`) and the handbook's and the
-journal's rows (`handbook`, `journal`), a draft's Draft tab (`draft`, `draftBlock(id)`) and the
-divider (`divider`, `drag(by, along?)`, `width()`), and the `chat` fixture its Chat tab
-([`chats.md`](chats.md)). On the default 1280px viewport the panel stands on the Chat tab, a draft's
-on the Draft tab. Storage is per Playwright context, so a reload or a `page.goto` of a
+fixture (`panel-page.ts`) reads the panel, its Documents tab with its find field (`find`), its count
+and its rows (`projectDocument`, `handbook`, `journal`, `attachment(id)`, `document(id)`), a draft's
+Draft tab (`draft`, `draftBlock(id)`) and the divider (`divider`, `drag(by)`), and the `chat` fixture
+its Chat tab ([`chats.md`](chats.md)). On the default 1280px viewport the panel stands on the Chat
+tab, a draft's on the Draft tab. Storage is per Playwright context, so a reload or a `page.goto` of a
 project finds the tabs its test opened, and the next test none. A draft's page draws no timeline, so `timeline.open()`, which
 waits for the timeline's read, never returns on one: a spec opens a draft with
 `projectList.open(id)` or `projectHead.open(id)`.

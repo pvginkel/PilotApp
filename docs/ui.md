@@ -934,8 +934,11 @@ The Playwright suite's fixtures (`frontend/tests/support/fixtures.ts`):
   input, on which it beats. Every spec's page reduces motion
   (`tests/support/fixtures-infrastructure.ts`), so that the app's own rule makes its transitions and
   fades instant and its smooth scrolls jumps, the drawer opening at once; a flash still runs its 1.6
-  s. A spec that measures the slide or a fade asks for `reducedMotion: 'no-preference'` first, as
-  `tests/projects/phone-views.spec.ts` does, which looks that a view is drawn at once in its place.
+  s. The slide and the fades are the unit suite's, which lets a transition run
+  ([`unit-tests.md`](unit-tests.md#the-window-the-theme-and-the-media)): the drawer's in
+  `src/components/shell/desk-frame.browser.test.tsx`, a toast's in
+  `src/components/primitives/toast.browser.test.tsx`, and that a phone's view is drawn at once in its
+  place in `src/components/overlay/phone-view.browser.test.tsx`.
 - `usage` is the usage ring and its popover: `ring`, `filled()`, how much of it is filled as it is
   drawn, and `notchAt()`, where its notch stands, both in per cent; `limit(index)` and
   `product(index)` a line's parts; and the pre-approvals' section, its heading and its buttons.

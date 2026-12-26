@@ -679,8 +679,10 @@ Pilot's jobs are pinned in
 withdrawal and Retry; `test_job_use_pause.py` what goes on under a pause), `test_start_gate.py`,
 `brief/` and
 `backend/tests/models/work/test_work.py` (`retried_by`), and where each shows in `TestJobsOn`
-(`backend/tests/services/working_on/test_working_on_cancel.py`); the setup's line, its Retry and the
-pause at Create, in `frontend/tests/projects/create-project.spec.ts`; a job as it comes
+(`backend/tests/services/working_on/test_working_on_cancel.py`); the setup as a work item of Pilot's,
+its Retry's question and its line once retried, in `work-setup.browser.test.tsx` and
+`work-retry.browser.test.tsx` (`frontend/src/components/timeline/`), and the setup its Retry places and
+the pause at Create, in `frontend/tests/projects/create-project.spec.ts`; a job as it comes
 onto the line of the item it follows from, and in an opened document's head and a run's log's, on
 a phone too, its Retry there, in `frontend/tests/timeline/jobs.spec.ts`; a job's forms on a done line, in an open item's head, on a phone's
 row and in a wait's menu, and its Retry there, in `item-job.browser.test.tsx`, `job-retry.browser.test.tsx`,

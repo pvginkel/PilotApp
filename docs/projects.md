@@ -950,43 +950,67 @@ document it lets go. The Playwright suite's `projects` fixture (`frontend/tests/
 wraps them (`make`, `makeWithSession`, `makeDraft`, which answers `{id, folder}`, `place`, `save`,
 `saveProjectDocument`, `endTurn`, `doneByPilot`, `attach`, `attachToDraft`, `draft`, `register`,
 `askWriter`, `clarify`, `note`, `alert`, `writeNotable`, `list`, `head`, `transition`,
-`archiveListed`, `bringBack`, `loadScenario`, the item writes of [`timeline.md`](timeline.md), and
-the work item's of [`work.md`](work.md)), and the page objects `projectList` and `projectHead` drive
-the screens, a spec building a project's URLs with `projectAddress(id)`, the folder the testing
-route answered (a draft created since is at its slug, `(await projects.head(id)).address`):
-`projectList.newProject` is New project and `created()` waits for the draft its first message makes,
-the chats fixture's `openingNew()` putting that draft's folder in the store, `projectList.find` and
-`none` are the head's field and its line, `row(view)` a foot row and `view(view)` its view, with its
-`back`, `find` and `none`, `divider` the list's divider, dragged with `drag(by, drop)`,
-`projectList.statusIcon(name)` reads a tab's icon, its status and its glyphs, `projectList.pauseAsk`
-its question, and `projectList.written(id, kind)` waits for its pause or resume to be written;
-`projectHead.autopilot` is the head's switch and `autopilotRow` the phone's menu's,
-`autopilotWarning` the triangle, `unattended` the unattended icon, `autopilotDialog` the switch's
-dialog, `controls()` gives the head's controls' test ids in order, `memberAvatars` and `membersMore`
-the members and their count, and on a phone `donut` the donut alone; the definition chat's page
-object reads Create project (`definitionChat.createReady`, `createButton`, `createLine` and
-`createAsk`, its question), and its `create()` presses it and its question's act and waits for its
-success ([`chats.md`](chats.md)); `phoneTabs` (`phone-tabs-page.ts`) reads a phone's tabs
-(`tab(key)`, a draft's Chat keyed `timeline`), the Chat tab's dot, the Documents tab's count, the
-page over them and the Plan tab's page. The status and the pause are pinned in
-`tests/projects/project-status.spec.ts`, a tile and its marks in `tile.spec.ts`, the badge and its
-ring in `badge.spec.ts`, the list's head and its field in `list-head.spec.ts`, Finished's
-and Archived's views in `list-views.spec.ts`, an adopted project's row and head in
-`adopted-project.spec.ts`, the switch's dialog in
-`autopilot.spec.ts` and its row in a phone's menu in `phone-autopilot.spec.ts`; New project in `new-project.spec.ts`, Create project and its pause in
-`create-project.spec.ts`, the addresses in `project-address.spec.ts`, a switch that keeps the
-screen in `tests/shell/screen-switch.spec.ts`, the tight head, the auto pilot switch's refusals,
-the unattended icon, a phone's head, the plan popover and a step's notes in `project-head/`, the
-menu and its dialogs, Take the project over among them, in `project-menu.spec.ts`, a phone's
-tabs in `phone-tabs.spec.ts`, its views and Back in `phone-views.spec.ts`, and its home in
-`phone-home.spec.ts`, where the bare address is the home (`shell.home`, `shell.homeList`, the arrow
-`shell.homeButton`), `projectList.tab()` reading the home's list where no side column shows, and a
-project's address reached by `page.goto` has the home under it, so that Back from its Timeline is
-`/`. How a project's plan reads in the head and on a tab is in the unit suite's
-`frontend/src/lib/utils/status-labels.test.ts`, the button of steps and its popover in
-`src/components/shared/steps-button.browser.test.tsx`, and what the plan opens, its notes, a phone's
-Plan page and its tabs, and the switch's question while its answer is on its way beside their
-components in `src/components/projects/`.
+`archiveListed`, `bringBack`, the item writes of [`timeline.md`](timeline.md), and the work item's of
+[`work.md`](work.md)), and the page objects `projectList` and `projectHead` drive the screens, a
+spec building a project's URLs with `projectAddress(id)`, the folder the testing route answered (a
+draft created since is at its slug, `(await projects.head(id)).address`): `projectList.newProject`
+is New project and `created()` waits for the draft its first message makes, the chats fixture's
+`openingNew()` putting that draft's folder in the store, `projectList.find` is the head's field,
+`row(view)` a foot row and `view(view)` its view, with its `back`, `divider` the list's divider,
+dragged with `drag(by, drop)`, `projectList.statusIcon(name)` reads a tab's icon, its status and its
+glyphs, `projectList.pauseAsk` its question, and `projectList.written(id, kind)` waits for its pause
+or resume to be written; `projectHead.autopilot` is the head's switch and `autopilotRow` the phone's
+menu's, `autopilotWarning` the triangle, `unattended` the unattended icon, `autopilotDialog` the
+switch's dialog (`root`, `lines`, `yes`), `controls()` gives the head's controls' test ids in order,
+`memberAvatars` and `membersMore` the members and their count, and on a phone `donut` the donut
+alone; the definition chat's page object reads Create project (`definitionChat.createReady`,
+`createButton` and `createAsk`, its question), and its `create()` presses it and its question's act
+and waits for its success ([`chats.md`](chats.md)); `phoneTabs` (`phone-tabs-page.ts`) reads a
+phone's tabs (`tab(key)`, a draft's Chat keyed `timeline`), the Chat tab's dot, the Documents tab's
+count, the page over them and the Plan tab's page.
+
+The browser suites are `frontend/tests/projects/`. They hold what the screens show of the record and
+write to it, what comes live, an address and the way back: the list as the server fills it, its
+chevron kept and the bare address in `project-list.spec.ts`, Finished's and Archived's views in
+`list-views.spec.ts`, the status and the pause in `project-status.spec.ts`, the badge's count, and its
+ring as an item is folded, in `badge.spec.ts`; in `project-head/`, the head read again and the auto
+pilot switch with its refusals (`project-head.spec.ts`), the head on its page beside the side panel and
+a phone's (`tight-head.spec.ts`), and the plan's steps left open (`plan-steps.spec.ts`); what the
+switch's Yes answers in `autopilot.spec.ts`, its row in a phone's menu in `phone-autopilot.spec.ts`,
+and what each act of the menu writes, Take the project over's among them, in `project-menu.spec.ts`;
+New project in `new-project.spec.ts`, Create project, the setup's Retry and the pause at Create in
+`create-project.spec.ts`; the addresses in `project-address.spec.ts`, where a link lands in
+`landing.spec.ts` ([`permalinks.md`](permalinks.md#testing-it)), a switch that keeps the screen in
+`tests/shell/screen-switch.spec.ts`; and a phone's tabs in `phone-tabs.spec.ts`, its views and Back in
+`phone-views.spec.ts`, and its home in `phone-home.spec.ts`, where the bare address is the home
+(`shell.home`, `shell.homeList`, the arrow `shell.homeButton`), `projectList.tab()` reading the home's
+list where no side column shows, and a project's address reached by `page.goto` has the home under it,
+so that Back from its Timeline is `/`.
+
+What the screens draw of what they read, and what a press on them calls, is the unit tests', beside
+the components in `frontend/src/components/projects/`:
+
+- **The list**: its groups, its head and its find field (`project-list.browser.test.tsx`), its views'
+  fields (`list-views.browser.test.tsx`), where its parts stand beside Chat's list's
+  (`list-grid.browser.test.tsx`), a tile and its marks (`project-tile.browser.test.tsx`), the badge and
+  its ring (`tab-badge.browser.test.tsx`), the status icon and its question
+  (`status-icon.browser.test.tsx`, under a finger `status-icon.touch.test.tsx`), an adopted project's
+  row and head (`adopted-project.browser.test.tsx`), and which project the bare address opens
+  (`src/hooks/project-to-open.test.ts`).
+- **The head**: its parts, the unattended icon among them (`project-head.browser.test.tsx`), how a
+  tight one gives way (`tight-head.browser.test.tsx`), the switch, its question, its row in a phone's
+  menu and its triangle by the files whose names begin with `autopilot`, the menu and its dialogs by
+  those that begin with `project-menu`, and the plan's popover, its steps and the notes by those that
+  begin with `plan`; the button of steps and its popover in
+  `src/components/shared/steps-button.browser.test.tsx`, and how a plan reads in the head and on a tab in
+  `src/lib/utils/status-labels.test.ts`.
+- **Create project** with its question (`create-project.browser.test.tsx`); the setup, its Retry's
+  question and the ready box are in `src/components/timeline/`, in `work-setup.browser.test.tsx`,
+  `work-retry.browser.test.tsx` and `project-ready.browser.test.tsx`.
+- **On a phone**: the head's one line (`phone-head-line.touch.test.tsx`,
+  `tight-phone-head.browser.test.tsx`), the home (`phone-home.touch.test.tsx`), the tabs with their dot
+  and their count (`phone-project.browser.test.tsx`, `phone-tabs-marks.browser.test.tsx`), and the tab
+  shown for the one an entry keeps (`src/hooks/tab-kept.browser.test.ts`).
 
 Each Playwright worker's database is a clone of the dev seed ([`record.md`](record.md)), so every
 spec's list holds the seed's projects beside its own, and, since no worker's database is reset,

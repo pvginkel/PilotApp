@@ -747,7 +747,9 @@ declaration and labelled rows in a kitchen's words, `tests/support/repositories.
 `writes()` in `tests/support/database.py` counts the rows a block writes, by table. The cost and the
 caches are pinned in `tests/services/test_price_service.py`, `tests/services/test_call_caches.py`
 and `tests/services/test_quota_week_service.py`, with their revisions' tests in `tests/migrations/`.
-The adopted project's row and head are pinned in `frontend/tests/projects/adopted-project.spec.ts`.
+The adopted project's row and head are pinned in
+`frontend/src/components/projects/adopted-project.browser.test.tsx`, and that it is listed with the
+archived projects in `backend/tests/api/projects/test_projects_list.py`.
 A Playwright backend's `COLLECTOR_TOKEN` is the fake collector's it serves itself
 ([`dashboard.md`](dashboard.md#testing-it)), so the door takes a call that carries it; no collector
 walks there, so its readiness check `collector` reads as it does where no walk has ended lately

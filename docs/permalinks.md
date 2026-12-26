@@ -240,11 +240,13 @@ briefs' line in `tests/services/brief/`; a push's names in
 `tests/services/test_standing_notification_service.py`; a message's quote in
 `tests/services/chat_service/test_chat_service_quote.py`.
 
-The browser suites are `frontend/tests/projects/landing.spec.ts` (every way in, the plan's landings,
-what is gone, a press again), `tests/work/clarification.spec.ts` (the box's address in the bar),
-`tests/timeline/references.spec.ts` (which texts draw a reference, and what the server's read names
-in it), `copy.spec.ts` (a document's copy, and the link icon's beside it) and `tests/chat/discuss.spec.ts` (the chips). The unit suite holds
-which words of a link stand for its thing's name (`frontend/src/lib/permalinks.test.ts`), a
+The browser suites are `frontend/tests/projects/landing.spec.ts` (every way in, the plan's landings, a
+removed task and an address no item has, a press again), `tests/work/clarification.spec.ts` (the box's
+address in the bar), `tests/timeline/references.spec.ts` (which texts draw a reference, and what the
+server's read names in it), `copy.spec.ts` (a document's copy, and the link icon's beside it) and
+`tests/chat/discuss.spec.ts` (the chips). The unit suite holds which words of a link stand for its thing's name (`frontend/src/lib/permalinks.test.ts`), where an
+address of what is gone lands and what its toast says (`src/hooks/use-landing.test.ts`), a step's note
+gone to among steps that stand open (`src/components/projects/plan-note-landing.browser.test.tsx`), a
 reference's look, its wrap, its popover, its Esc and a phone's tap
 (`src/components/shared/reference.browser.test.tsx` and `reference.touch.test.tsx`), where the link
 icon stands beside Discuss (`src/components/timeline/link-pair.browser.test.tsx`), the link

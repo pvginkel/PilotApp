@@ -730,10 +730,11 @@ The browser suites are `frontend/tests/chat/` (`chat-tab/`, `composer.spec.ts`,
 `composer-box.spec.ts` for the box of a draft's and a new project's chat, `discuss.spec.ts`,
 `in-chat.spec.ts`, `steps.spec.ts` for a step line's colours and words),
 `tests/timeline/quotes.spec.ts` for the chips, and
-`tests/projects/new-project.spec.ts` and `create-project.spec.ts` for the definition chat. How the
-chat's pieces are drawn is the unit tests', beside them in `frontend/src/components/chat/`: the
-composer's box with its hint, its foot and its Stop, the column under it, a person's bubble, and a
-reply's steps with their icons, their spinner and their hold. What a turn's records come to is in
+`tests/projects/new-project.spec.ts`, `create-project.spec.ts` and `draft-panel.spec.ts` for the
+definition chat. How the chat's pieces are drawn is the unit tests', beside them in
+`frontend/src/components/chat/`: the composer's box with its hint, its foot and its Stop, the column
+under it, a new project's empty chat, a person's bubble, and a reply's steps with their icons, their
+spinner and their hold. What a turn's records come to is in
 `src/lib/chat/`, and what keeps the chat at its end and marks a reply seen in
 `src/hooks/use-sticky-bottom.browser.test.tsx`, `use-kept-line.browser.test.tsx` and
 `use-seen.browser.test.tsx`.
@@ -762,5 +763,5 @@ the field's chips (`chips`, `chipLabels`, `chipRemoves`) and its text as Send wr
 stand-ins among them at each change of the page, and `acted('send' | 'stop' | 'read')` waits for
 that write's success; the `definitionChat` fixture
 is the same page object on a draft's chat in the timeline's place, which reads Create project's box
-too (`createReady`, `createButton`, `createLine`), and whose `create()` presses it and waits for its
+too (`createReady`, `createButton`, `createAsk`), and whose `create()` presses it and waits for its
 success.

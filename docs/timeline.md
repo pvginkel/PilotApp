@@ -863,9 +863,9 @@ components in `frontend/src/components/timeline/`:
 
 - **The feed**: where it stands and what it follows (`timeline.browser.test.tsx`), where an address
   and a segment land (`timeline-landing.browser.test.tsx`), its urgent banner and "N open above"
-  (`timeline-urgent.browser.test.tsx`, what counts there in `src/hooks/use-timeline.test.ts`), its end
-  once finished, its folded items, and the order of its rows, their dividers and their conversations
-  (`rows.test.ts`).
+  (`timeline-urgent.browser.test.tsx`, what counts there in `src/hooks/use-timeline.test.ts`, muted
+  beside a ringed badge in `open-above-muted.browser.test.tsx`), its end once finished, its folded
+  items, and the order of its rows, their dividers and their conversations (`rows.test.ts`).
 - **An item**: its head with the parts it carries and its wraps on a phone, its title on one line, its
   text, its fold, a done line with its actions, its answer, its job and its menu on a phone, by the
   files whose names begin with `item`, and the link icon beside Discuss wherever the two stand
@@ -878,7 +878,8 @@ components in `frontend/src/components/timeline/`:
 - **A document**, inline, as its card, its settled sections and its *Send answers* with its dialog, by
   the files whose names begin with `document`, the rules they draw by in `document-state.test.ts`.
 - **The rest**, each in a file of its component's name: a confirmation's card, the archive question, a
-  wait, a conversation, the debrief's notice, Pilot's alert, a job's Retry.
+  wait, a conversation, the debrief's notice, Pilot's alert, a job's Retry, the ready box
+  (`project-ready.browser.test.tsx`).
 
 A spec makes its project with `projects.makeWithSession`, places items with `projects.place`, a
 text written in the block DSL, and posts an agent's save with `projects.save`; `projects.answer`,
@@ -917,7 +918,6 @@ a block (`pilotsNote`: `root`, `mark`, `text`, `answer`, `note`, `line`, `toggle
 offer?})` and `projects.alert(itemId, {text, awaits})` write as the pass does
 (`tests/timeline/pilots-note.spec.ts`, `send-alert.spec.ts`); `slowNetwork`
 (`tests/support/network.ts`) holds a write on its way, to see what shows while it saves. Whether an
-item counts for "N open above" is its article's `data-actionable`; `lift` (`tests/support/chips.ts`)
-measures a chip's words against its pill's middle, and `allowClipboard(context)` and `copied(page)`
-(`tests/support/clipboard.ts`) read what a copy button copied (`copy.spec.ts`). A spec
+item counts for "N open above" is its article's `data-actionable`; `allowClipboard(context)` and
+`copied(page)` (`tests/support/clipboard.ts`) read what a copy button copied (`copy.spec.ts`). A spec
 asserting a live update waits for the stream first (`deploymentSse.ensureConnected()`).
