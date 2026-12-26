@@ -59,20 +59,38 @@ export function ReplyBody({
   );
 }
 
+interface CueProps {
+  party: Party;
+  /** The turn in flight. */
+  turn: TurnView;
+  phantom: Phantom | null;
+}
+
+/** The cue of the turn in flight, counted as this page's clock goes, from Send where this page sent the turn's message (use-chats.ts). */
+export function ReplyCue({ sessionId, ...cue }: CueProps & { sessionId: string }) {
+  return <CueAt {...cue} now={useNow()} pressedAt={sentFromHere(sessionId, cue.turn.turn)} />;
+}
+
+interface CueAtProps extends CueProps {
+  /** The wall clock. */
+  now: number;
+  /** When this page's person pressed Send for the turn's message; none where this page did not send it. */
+  pressedAt: number | undefined;
+}
+
 /**
- * The cue of the turn in flight: what it is doing, a thinking block under way with the time since
+ * The cue as it stands at `now`: what the turn is doing, a thinking block under way with the time since
  * the turn's message was sent: by this page's clock where this page sent it, else by the
  * message's record, else, where no person sent one, from the turn's first record; a wait on a
  * background task with the time since the model's turn ended on it.
  */
-export function ReplyCue({ sessionId, party, turn, phantom }: { sessionId: string; party: Party; turn: TurnView; phantom: Phantom | null }) {
-  const now = useNow();
+export function CueAt({ party, turn, phantom, now, pressedAt }: CueAtProps) {
   const activity = activityOf(turn, phantom, party.waiting);
   if (activity.since !== undefined) {
     return <WorkingCue activity={{ ...activity, phase: `${activity.phase} · ${duration(now - Date.parse(activity.since))}` }} />;
   }
   if (activity.kind !== 'thinking') return <WorkingCue activity={activity} />;
-  const since = sentFromHere(sessionId, turn.turn) ?? Date.parse(turn.person?.at ?? turn.startedAt);
+  const since = pressedAt ?? Date.parse(turn.person?.at ?? turn.startedAt);
   return <WorkingCue activity={{ ...activity, phase: `Thinking · ${duration(now - since)}` }} />;
 }
 
