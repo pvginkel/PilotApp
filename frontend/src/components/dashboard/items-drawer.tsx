@@ -17,7 +17,7 @@
  * is `ItemsBody`'s.
  */
 
-import { memo, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, X } from 'lucide-react';
 import { useFailureShown } from '@/hooks/use-dashboard-view';
@@ -83,15 +83,32 @@ interface ItemsDrawerProps {
 }
 
 export function ItemsDrawer({ tab, body, selection, kept, ...list }: ItemsDrawerProps) {
-  const [drawer, setDrawer] = useState<HTMLElement | null>(null);
   const { state, moves } = list;
-  useEscape('drawer', true, moves.close);
   const conversation = readIn(state);
+  return (
+    <DrawerFrame body={body} reads={conversation !== null} onClose={moves.close}>
+      {conversation === null ? <ItemsList {...list} scrollRef={kept.scrollRef} /> : <Reader key={conversation} tab={tab} conversation={conversation} selection={selection} moves={moves} kept={kept} />}
+    </DrawerFrame>
+  );
+}
+
+interface DrawerFrameProps extends Pick<ItemsDrawerProps, 'body'> {
+  /** It reads a conversation, in place of its list. */
+  reads: boolean;
+  /** Esc's press. */
+  onClose: () => void;
+  children: ReactNode;
+}
+
+/** The drawer around the list or the conversation: the divider at its left edge, its panel, and Esc. */
+export function DrawerFrame({ body, reads, onClose, children }: DrawerFrameProps) {
+  const [drawer, setDrawer] = useState<HTMLElement | null>(null);
+  useEscape('drawer', true, onClose);
   return (
     <>
       <DrawerDivider body={body} drawer={drawer} />
-      <aside ref={setDrawer} className="dash-drawer" aria-label={conversation === null ? 'Items' : 'Conversation'} data-testid="dashboard.drawer">
-        {conversation === null ? <ItemsList {...list} scrollRef={kept.scrollRef} /> : <Reader key={conversation} tab={tab} conversation={conversation} selection={selection} moves={moves} kept={kept} />}
+      <aside ref={setDrawer} className="dash-drawer" aria-label={reads ? 'Conversation' : 'Items'} data-testid="dashboard.drawer">
+        {children}
       </aside>
     </>
   );
