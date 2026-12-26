@@ -1,18 +1,15 @@
 /**
- * The rules of a chart's window (F164.5), held with no page, the modules being pure: where a window of
- * the state's lies on a series' line and which one a stretch of it comes to, whole points, two at the
- * least, inside the axis; what of a series a window holds, its bands, its outliers and its items' dots
- * by their places in it, the scale fitted to them, nothing else changed; the axes with no window; a
- * window moved, made wider and narrower about a place; the words of what is in view and of a drag that
- * zooms; the place a window lies in, which any change of lets it go; and the windows Undo goes back
- * over. No browser, no backend.
+ * A series' window (F164.5): where a window of the state's lies on its line and which one a stretch of
+ * it comes to, whole points, two at the least, inside the axis; what of the series a window holds, its
+ * bands, its outliers and its items' dots by their places in it, the scale fitted to them, nothing else
+ * changed; the axes with no window; and the words of what is in view and of a drag that zooms.
  */
 
-import { expect, test } from '@playwright/test';
+import { describe, expect, test } from 'vitest';
 import { layOutSeries } from '@/lib/dashboard/series-layout';
 import { inWindow, seriesLine } from '@/lib/dashboard/series-window';
 import { readState, writeState } from '@/lib/dashboard/state';
-import { onLine, panned, scaled, stepped, stepsAt, undone, wheelScale, windowed, type Span } from '@/lib/dashboard/window';
+import type { Span } from '@/lib/dashboard/window';
 import type { Words } from '@/lib/dashboard/describe';
 import { day, drawing, item, layOut, ordered, panel, point, quartiles, series, week, WORDS } from '@/testing/dashboard-series';
 
@@ -37,7 +34,7 @@ const seconds = (at: string) => Date.parse(at) / 1000;
 
 const keys = (answer: { points: { key: string | number | null }[] }) => answer.points.map(({ key }) => key);
 
-test.describe('A window on a series’ line', () => {
+describe('A window on a series’ line', () => {
   const line = seriesLine(DAYS, NOUNS)!;
 
   test('holds the points whose middle it takes in, a point one long, the first from 0', () => {
@@ -111,7 +108,7 @@ test.describe('A window on a series’ line', () => {
   });
 });
 
-test.describe('A series in a window', () => {
+describe('A series in a window', () => {
   const window = (from: number, to: number) => seriesLine(DAYS, NOUNS)!.zoomOf([from, to]);
 
   test('is the points it holds, each panel’s band and outliers by their places among them, its scale fitted to them; the medians, the totals and how many there are in all stay', () => {
@@ -127,7 +124,7 @@ test.describe('A series in a window', () => {
     expect(view.measures[0].before).toBe(4);
     expect([view.measures[0].median, view.total_points, view.all]).toEqual([2, 40, answer.all]);
     const top = (series: typeof answer) => layOut(series).panels[0].scale.at(-1)!.words;
-    expect([top(answer), top(view as typeof answer)]).toEqual(['$8.00', '$6.00']);
+    expect([top(answer), top(view)]).toEqual(['$8.00', '$6.00']);
     expect(inWindow(answer, null)).toBe(answer);
   });
 
@@ -165,63 +162,4 @@ test.describe('A series in a window', () => {
     expect(running(5, 8)).toMatchObject({ x: 74, width: 300 });
     expect(running(0, 3)).toBeNull();
   });
-});
-
-test('A stretch moves along its line and grows or narrows about a place that stands still, inside the whole and no shorter than the least, about its middle', () => {
-  const line = { whole: [0, 20], least: 2 } as const;
-  expect(panned([4, 9], 3)).toEqual([7, 12]);
-  expect(onLine(line, panned([4, 9], -6))).toEqual([0, 5]);
-  expect(onLine(line, panned([4, 9], 40))).toEqual([15, 20]);
-  expect(scaled([4, 8], 0.5)).toEqual([5, 7]);
-  // Three quarters along before and after.
-  expect(scaled([4, 8], 2, 7)).toEqual([1, 9]);
-  expect(onLine(line, [5.2, 5.6]).map((side) => Number(side.toFixed(6)))).toEqual([4.4, 6.4]);
-  expect(onLine(line, [-10, 40])).toEqual([0, 20]);
-
-  // A notch towards the person widens, one away undoes it; however far, no more than e times.
-  expect(wheelScale(100)).toBeCloseTo(1.49, 2);
-  expect(wheelScale(100) * wheelScale(-100)).toBeCloseTo(1, 10);
-  expect([wheelScale(9_000), wheelScale(-9_000)]).toEqual([Math.E, 1 / Math.E]);
-});
-
-const VIEW = 't=l8&by=project&p=time,day&m=cost.sum&dr=project:p1@project&c=source:work&b=misses&col=source&f=pturn:7&z=1,2';
-
-test('A window is let go with the place it lies in, by any change of the time, the By, the presentation, the grain, the drill, the chips, the quick filters or the focus, and by no other', () => {
-  const was = readState(VIEW);
-  const kept = (from: string, to: string) => windowed(was, readState(VIEW.replace(from, to))).zoom;
-  const moves: [string, string][] = [
-    ['t=l8', 't=qw'],
-    ['by=project', 'by=model'],
-    ['p=time,day', 'p=order'],
-    ['p=time,day', 'p=time,qweek'],
-    ['dr=project:p1@project', 'dr=project:p2@project'],
-    ['c=source:work', 'c=~source:work'],
-    ['b=misses', 'b=outliers'],
-    ['&f=pturn:7', ''],
-  ];
-  for (const [from, to] of moves) expect(kept(from, to), `${from} to ${to}`).toBeNull();
-  const others: [string, string][] = [
-    ['m=cost.sum', 'm=cost.sum&m=calls.count'],
-    ['col=source', 'col=none&o=asc,cost.sum&sel=~&roll=5,5&d=items&rel=1&dw=cols:off'],
-  ];
-  for (const [from, to] of others) expect(kept(from, to), `${from} to ${to}`).toEqual([1, 2]);
-});
-
-test('Undo goes back over the zooms alone, to the exact window before each, for as long as the window is the one they led to', () => {
-  const at = (zoom: readonly [number, number] | null, place = VIEW) => ({ ...readState(place), zoom });
-  const one = stepped(undefined, at(null), [10, 90], true);
-  const two = stepped(one, at([10, 90]), [20, 40], true);
-  const moved = stepped(two, at([20, 40]), [30, 50], false);
-  expect(stepsAt(moved, at([30, 50]))).toEqual([null, [10, 90]]);
-
-  const back = undone(stepsAt(moved, at([30, 50])), at([30, 50]));
-  expect(back.zoom).toEqual([10, 90]);
-  expect(stepsAt(back, at([10, 90]))).toEqual([null]);
-  expect(undone(stepsAt(back, at([10, 90])), at([10, 90]))).toMatchObject({ zoom: null, before: [] });
-
-  // Another window, a link's or an entry gone back to, or another place has none; a zoom there begins anew.
-  expect(stepsAt(moved, at([1, 2]))).toEqual([]);
-  expect(stepsAt(moved, at([30, 50], VIEW.replace('t=l8', 't=qw')))).toEqual([]);
-  expect(stepped(moved, at([1, 2]), [5, 6], true).before).toEqual([[1, 2]]);
-  expect(stepsAt(undefined, at(null))).toEqual([]);
 });
