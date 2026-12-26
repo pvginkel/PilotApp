@@ -17,7 +17,7 @@ import { HomeHead } from '@/components/shell/home-head';
 import { LoadingBar } from '@/components/shell/loading-bar';
 import { NotificationsOffer } from '@/components/shell/notifications-offer';
 import type { Condition } from '@/hooks/use-conditions';
-import { useOverrule } from '@/hooks/use-overrule';
+import { useOverrule, type MakeOverrule } from '@/hooks/use-overrule';
 import { ScreenInView } from '@/hooks/use-screens';
 import { isPerson, PersonProvider, type Self } from '@/hooks/use-self';
 
@@ -43,17 +43,34 @@ export function PhoneFrame({ self, conditions, away, children }: PhoneFrameProps
   return (
     <PersonProvider value={self}>
       <LinksProvider>
-        <NotificationsOffer handle={self.handle} />
-        <LoadingBar />
-        <GoldBar conditions={conditions} onOverrule={overrule} />
-        <div className="app" data-testid="shell.app">
-          <ScreenInView value={!away}>
-            <main className={away ? 'centre away' : 'centre'} inert={away} data-testid="shell.centre">
-              {children}
-            </main>
-          </ScreenInView>
-        </div>
+        <PhoneBody offer={<NotificationsOffer handle={self.handle} />} conditions={conditions} onOverrule={overrule} away={away}>
+          {children}
+        </PhoneBody>
       </LinksProvider>
     </PersonProvider>
+  );
+}
+
+interface PhoneBodyProps extends Omit<PhoneFrameProps, 'self'> {
+  /** The offer of the browser's notifications. */
+  offer?: ReactNode;
+  onOverrule: MakeOverrule;
+}
+
+/** The page once the app is open, its bars over the centre around its `children`. */
+export function PhoneBody({ offer, conditions, onOverrule, away, children }: PhoneBodyProps) {
+  return (
+    <>
+      {offer}
+      <LoadingBar />
+      <GoldBar conditions={conditions} onOverrule={onOverrule} />
+      <div className="app" data-testid="shell.app">
+        <ScreenInView value={!away}>
+          <main className={away ? 'centre away' : 'centre'} inert={away} data-testid="shell.centre">
+            {children}
+          </main>
+        </ScreenInView>
+      </div>
+    </>
   );
 }

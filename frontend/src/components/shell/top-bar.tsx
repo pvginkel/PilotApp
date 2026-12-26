@@ -10,14 +10,14 @@
  * colours (F98.6).
  */
 
-import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { DrawerToggle, type Drawer } from '@/components/shell/drawer';
 import { GoldBadges } from '@/components/shell/gold-bar';
 import { ProfileMenu } from '@/components/shell/profile-menu';
 import { ScreenNav } from '@/components/shell/screen-nav';
 import { UsageRing } from '@/components/shell/usage-ring';
 import type { Condition } from '@/hooks/use-conditions';
-import { useOverrule } from '@/hooks/use-overrule';
+import { useOverrule, type MakeOverrule } from '@/hooks/use-overrule';
 import type { Screens } from '@/hooks/use-screens';
 import { isPerson, type Self } from '@/hooks/use-self';
 import { cssPx } from '@/lib/zoom';
@@ -33,21 +33,48 @@ interface TopBarProps {
 }
 
 export function TopBar({ self, drawer, screens, conditions }: TopBarProps) {
-  const bar = useRef<HTMLElement>(null);
-  useBadgesFirst(bar);
   const overrule = useOverrule();
   return (
+    <TopBarFrame
+      toggle={drawer && <DrawerToggle drawer={drawer} />}
+      tabs={screens && <ScreenNav screens={screens} />}
+      conditions={conditions}
+      onOverrule={overrule}
+      ring={self && isPerson(self) && <UsageRing />}
+      menu={self && <ProfileMenu self={self} />}
+    />
+  );
+}
+
+interface TopBarFrameProps {
+  /** The drawer's toggle, while the bar has one. */
+  toggle?: ReactNode;
+  /** The screens' tabs. */
+  tabs?: ReactNode;
+  conditions: Condition[];
+  onOverrule: MakeOverrule;
+  /** The usage ring. */
+  ring?: ReactNode;
+  /** The avatar and its menu. */
+  menu?: ReactNode;
+}
+
+/** The bar itself, around the parts of it that read for themselves. */
+export function TopBarFrame({ toggle, tabs, conditions, onOverrule, ring, menu }: TopBarFrameProps) {
+  const bar = useRef<HTMLElement>(null);
+  useBadgesFirst(bar);
+  return (
     <header ref={bar} className="topbar" data-testid="app-shell.topbar">
-      {drawer && <DrawerToggle drawer={drawer} />}
+      {toggle}
       <div className="brand">
         <img className="logo" src="/logo.png" alt="" />
         Pilot
       </div>
-      {screens && <ScreenNav screens={screens} />}
-      <GoldBadges conditions={conditions} onOverrule={overrule} />
+      {tabs}
+      <GoldBadges conditions={conditions} onOverrule={onOverrule} />
       <div className="spacer" />
-      {self && isPerson(self) && <UsageRing />}
-      {self && <ProfileMenu self={self} />}
+      {ring}
+      {menu}
     </header>
   );
 }

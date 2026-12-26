@@ -8,6 +8,7 @@
  * tinted (F98.7).
  */
 
+import type { ReactNode } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { ProfileMenu } from '@/components/shell/profile-menu';
 import { UsageRing } from '@/components/shell/usage-ring';
@@ -15,6 +16,11 @@ import { useListTinted } from '@/hooks/use-projects';
 import { isPerson, type Self } from '@/hooks/use-self';
 
 export function HomeHead({ self }: { self: Self }) {
+  return <HomeHeadFrame ring={isPerson(self) && <UsageRing />} menu={<ProfileMenu self={self} />} />;
+}
+
+/** The head itself, around the usage ring and the avatar with its menu, which read for themselves. */
+export function HomeHeadFrame({ ring, menu }: { ring?: ReactNode; menu: ReactNode }) {
   return (
     <div className="home-head" data-testid="shell.home-head">
       <div className="brand">
@@ -22,8 +28,8 @@ export function HomeHead({ self }: { self: Self }) {
         Pilot
       </div>
       <span className="grow" />
-      {isPerson(self) && <UsageRing />}
-      <ProfileMenu self={self} />
+      {ring}
+      {menu}
     </div>
   );
 }

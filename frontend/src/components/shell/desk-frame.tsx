@@ -37,8 +37,6 @@ interface DeskFrameProps {
 
 export function DeskFrame({ self, drawer, screens, conditions, children }: DeskFrameProps) {
   const person = self !== undefined && isPerson(self) ? self : null;
-  const side = useRef<HTMLDivElement>(null);
-  const [columns, setColumns] = useState<HTMLDivElement | null>(null);
   const away = screens.shown !== 'projects';
   usePageListWidth();
   return (
@@ -49,31 +47,49 @@ export function DeskFrame({ self, drawer, screens, conditions, children }: DeskF
       {person !== null && (
         <PersonProvider value={person}>
           <LinksProvider>
-            <ScreenInView value={!away}>
-              <div
-                ref={setColumns}
-                className={away ? 'app away' : 'app'}
-                inert={away}
-                data-drawer={drawer === null ? undefined : drawer.open ? 'open' : 'closed'}
-                data-testid="shell.app"
-              >
-                <LoadingBar />
-                <nav className="tabs" aria-label="Projects" data-testid="shell.side">
-                  <div ref={side} className="tabs-view scroll-view">
-                    <ProjectColumn />
-                  </div>
-                  <ScrollBar view={side} testId="shell.side.scrollbar" />
-                </nav>
-                {drawer === null && <ListDivider columns={columns} testId="shell.side.divider" />}
-                {drawer !== null && <div className="drawer-scrim" onClick={drawer.close} data-testid="shell.scrim" />}
-                <main className="centre" data-testid="shell.centre">
-                  {children}
-                </main>
-              </div>
-            </ScreenInView>
+            <DeskBody away={away} drawer={drawer} list={<ProjectColumn />}>
+              {children}
+            </DeskBody>
           </LinksProvider>
         </PersonProvider>
       )}
     </>
+  );
+}
+
+interface DeskBodyProps extends Pick<DeskFrameProps, 'drawer' | 'children'> {
+  /** Another screen shows, this one out of sight under it. */
+  away: boolean;
+  /** The side column's project list. */
+  list: ReactNode;
+}
+
+/** The Projects screen, under the top bar: the side column, or its drawer, and the centre around its `children`. */
+export function DeskBody({ away, drawer, list, children }: DeskBodyProps) {
+  const side = useRef<HTMLDivElement>(null);
+  const [columns, setColumns] = useState<HTMLDivElement | null>(null);
+  return (
+    <ScreenInView value={!away}>
+      <div
+        ref={setColumns}
+        className={away ? 'app away' : 'app'}
+        inert={away}
+        data-drawer={drawer === null ? undefined : drawer.open ? 'open' : 'closed'}
+        data-testid="shell.app"
+      >
+        <LoadingBar />
+        <nav className="tabs" aria-label="Projects" data-testid="shell.side">
+          <div ref={side} className="tabs-view scroll-view">
+            {list}
+          </div>
+          <ScrollBar view={side} testId="shell.side.scrollbar" />
+        </nav>
+        {drawer === null && <ListDivider columns={columns} testId="shell.side.divider" />}
+        {drawer !== null && <div className="drawer-scrim" onClick={drawer.close} data-testid="shell.scrim" />}
+        <main className="centre" data-testid="shell.centre">
+          {children}
+        </main>
+      </div>
+    </ScreenInView>
   );
 }
