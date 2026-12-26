@@ -40,7 +40,7 @@ interface Section {
   closed_at: string | null;
 }
 
-interface ChatSectionProps {
+export interface ChatSectionProps {
   chat: Section;
   /** Who answers in it. */
   party: Party;

@@ -22,7 +22,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { wallClock } from '@/hooks/use-now';
 import { changedUnshown } from '@/hooks/use-project-events';
 import type { ProjectHead } from '@/hooks/use-projects';
-import { shownAtEnd, useSeen, useShownAtEnd } from '@/hooks/use-seen';
+import { shownAtEnd, useShownAtEnd, type useSeen } from '@/hooks/use-seen';
 import {
   useGetProjectsChatModel,
   useGetProjectsChatsByProjectId,
@@ -41,7 +41,8 @@ type ChatList = components['schemas']['ChatListSchema.f9d9b43'];
 export type Chat = ChatList['chats'][number];
 type TurnState = components['schemas']['ChatTurnSchema.f9d9b43']['state'];
 
-type ChatRead = ChatList | 'pending' | 'failed';
+/** The chats as read, or where their read stands without one to show (F113). */
+export type ChatRead = ChatList | 'pending' | 'failed';
 
 /** The states of a chat's session a message leaves it in while Pilot answers: the Stop's. */
 const ANSWERING: readonly TurnState[] = ['held', 'starting', 'running'];
@@ -147,6 +148,9 @@ export function useStopChat(projectId: string) {
 /** The projects whose chat this page shows at its end now. */
 const PROJECTS_AT_END = shownAtEnd();
 
+/** The mark of a project's chat as seen, as `useSeen` makes it. */
+export type SeenMark = Parameters<typeof useSeen>[3];
+
 /** Whether the unread dot stands on the project's Chat tab. */
 export function useChatDot(projectId: string): boolean {
   const { data } = useGetProjectsChatsByProjectId({ path: { project_id: projectId } }, { refetchOnWindowFocus: 'always' });
@@ -155,13 +159,13 @@ export function useChatDot(projectId: string): boolean {
 }
 
 /**
- * The project's chat, which this page shows at its end while `atEnd`, seen there whenever the list
- * says a reply is unread (use-seen.ts), its place into the list as read.
+ * The mark of the project's chat as seen, its place into the list as read, which the chat makes
+ * where it shows at its end and the list says a reply is unread (use-seen.ts).
  */
-export function useChatSeen(projectId: string, atEnd: boolean, unread: boolean): void {
+export function useSeenMark(projectId: string): SeenMark {
   const queryClient = useQueryClient();
   const { mutateAsync, isPending } = usePutProjectsChatReadByProjectId();
-  useSeen(projectId, atEnd, unread, {
+  return {
     shown: PROJECTS_AT_END,
     form: 'chat.read',
     fields: { project: projectId },
@@ -170,5 +174,5 @@ export function useChatSeen(projectId: string, atEnd: boolean, unread: boolean):
         patchQueryData<ChatList>(queryClient, chatsOf(projectId), (list) => (list === undefined ? undefined : { ...list, ...place })),
       ),
     pending: isPending,
-  });
+  };
 }

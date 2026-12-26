@@ -22,17 +22,19 @@
  * message that gave an answer (F42.3): the chats before loaded until the one holding it, the
  * pinning let go, the message scrolled into the middle of the view and flashed, and kept in its
  * place, as *load more* keeps the line in view, until the reader scrolls. On a phone it is the same
- * column (decision 12).
+ * column (decision 12). `ProjectChat` reads and writes; what stands, and where the view goes, is
+ * `ProjectChatView`'s.
  */
 
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type ComponentType, type ReactNode } from 'react';
 import { ChevronUp } from 'lucide-react';
 import { useFlashes } from '@/components/timeline/flash';
 import { useChatReach } from '@/hooks/use-chat-reach';
-import { useChatSeen, useProjectChats } from '@/hooks/use-chats';
+import { chatsChangedUnshown, useProjectChats, useSeenMark, type ChatRead, type SeenMark } from '@/hooks/use-chats';
 import { composerField } from '@/hooks/use-discuss';
 import { useChatPlace, type ChatPlace } from '@/hooks/use-in-chat';
 import { useKeptLine } from '@/hooks/use-kept-line';
+import { useSeen } from '@/hooks/use-seen';
 import { usePerson } from '@/hooks/use-self';
 import { useStandIns } from '@/hooks/use-stand-ins';
 import { useStickyBottom } from '@/hooks/use-sticky-bottom';
@@ -40,11 +42,11 @@ import type { components } from '@/lib/api/generated/types';
 import { cssPx } from '@/lib/zoom';
 import { ChatColumn } from './chat-column';
 import { ChatEmptyState, type ChatHome } from './chat-empty-state';
-import { ChatSection, messageKey } from './chat-section';
+import { ChatSection, messageKey, type ChatSectionProps } from './chat-section';
 import { PILOT } from './party';
 import { chatPeople } from './people';
 import { StandIns } from './person-message';
-import { ProjectComposer } from './project-composer';
+import { ProjectComposer, type ProjectComposerProps } from './project-composer';
 
 type Member = components['schemas']['ProjectHeadSchema.e86ccd6.MemberSchema'];
 
@@ -58,12 +60,54 @@ interface ProjectChatProps {
   end?: ReactNode;
 }
 
-export function ProjectChat({ projectId, members, home, covered, end }: ProjectChatProps) {
+export function ProjectChat(props: ProjectChatProps) {
+  const { projectId } = props;
   const { read, reading } = useProjectChats(projectId);
+  return (
+    <ProjectChatView
+      {...props}
+      read={read}
+      reading={reading}
+      changedUnshown={chatsChangedUnshown(projectId)}
+      seen={useSeenMark(projectId)}
+      section={ChatSection}
+      composer={ProjectComposer}
+    />
+  );
+}
+
+interface ProjectChatViewProps extends ProjectChatProps {
+  read: ChatRead;
+  /** A read of the chats is under way. */
+  reading: boolean;
+  /** The project changed while no screen showed its chats, and no read of them has landed since: it counts as the chat opens (use-chat-reach.ts). */
+  changedUnshown: boolean;
+  /** The mark of the chat as seen, made where it shows at its end with a reply unread. */
+  seen: SeenMark;
+  /** Draws a chat of those shown, on its session's stream. */
+  section: ComponentType<ChatSectionProps>;
+  /** Draws the composer over its foot. */
+  composer: ComponentType<ProjectComposerProps>;
+}
+
+/** The project's chats as they stand, from their read: which of them show, what stands in for a message on its way, and where the view goes and stays. */
+export function ProjectChatView({
+  projectId,
+  members,
+  home,
+  covered,
+  end,
+  read,
+  reading,
+  changedUnshown,
+  seen,
+  section: Section,
+  composer: FootComposer,
+}: ProjectChatViewProps) {
   const person = usePerson();
   const people = useMemo(() => chatPeople(person, members), [person, members]);
   const chats = typeof read === 'string' ? null : read.chats;
-  const { from, setFrom } = useChatReach(projectId, chats, reading);
+  const { from, setFrom } = useChatReach(projectId, chats, reading, changedUnshown);
   const standIns = useStandIns(composerField(projectId));
   // A message goes to the project's latest chat while it is open, and opens one otherwise.
   const latest = chats?.at(-1);
@@ -73,7 +117,7 @@ export function ProjectChat({ projectId, members, home, covered, end }: ProjectC
   const { stick, unstick, stuck } = useStickyBottom(container, wrapper, 'chat');
   const { place, reached } = useChatPlace(projectId);
   // On its way to a place the chat is not shown at its end, however the view stands.
-  useChatSeen(projectId, !covered && stuck && place === null && chats !== null, typeof read !== 'string' && read.unread);
+  useSeen(projectId, !covered && stuck && place === null && chats !== null, typeof read !== 'string' && read.unread, seen);
   const { fresh: flashing, flashed, flash } = useFlashes();
   // The chats before load until the one holding the place.
   const holding = place === null || chats === null ? -1 : chats.findIndex((chat) => chat.id === place.chat);
@@ -124,7 +168,7 @@ export function ProjectChat({ projectId, members, home, covered, end }: ProjectC
       container={container}
       wrapper={wrapper}
       composer={
-        <ProjectComposer
+        <FootComposer
           projectId={projectId}
           home={home}
           runsOn={typeof read === 'string' ? undefined : read.runs_on}
@@ -149,7 +193,7 @@ export function ProjectChat({ projectId, members, home, covered, end }: ProjectC
         )}
         {chats?.length === 0 && standIns.length === 0 && <ChatEmptyState home={home} />}
         {shown.map((chat) => (
-          <ChatSection
+          <Section
             key={chat.id}
             chat={chat}
             party={PILOT}

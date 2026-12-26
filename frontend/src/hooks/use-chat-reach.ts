@@ -11,7 +11,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { chatsChangedUnshown, type Chat } from '@/hooks/use-chats';
+import type { Chat } from '@/hooks/use-chats';
 
 interface Reach {
   /** The first chat shown. */
@@ -24,12 +24,13 @@ const reaches = new Map<string, Reach>();
 
 /**
  * The first chat shown, by its place in `chats`, null while there is none, and its move; `reading`
- * while a read of the list is under way.
+ * while a read of the list is under way, `changedUnshown` where an event named the project while no
+ * screen showed its chats and their list has not been read since (`chatsChangedUnshown`).
  */
-export function useChatReach(projectId: string, chats: readonly Chat[] | null, reading: boolean) {
+export function useChatReach(projectId: string, chats: readonly Chat[] | null, reading: boolean, changedUnshown: boolean) {
   const [left] = useState(() => reaches.get(projectId));
   // The list in hand as the chat opens is one an event named with no screen showing it.
-  const [changed] = useState(() => chatsChangedUnshown(projectId));
+  const [changed] = useState(changedUnshown);
   const [from, setFrom] = useState<string | null>(null);
   // Whether the list in hand is one this chat can trust to hold every chat opened before it showed:
   // a read landed since, or the cache's with none under way.

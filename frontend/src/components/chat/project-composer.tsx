@@ -12,7 +12,7 @@
  * that send until the draft shows.
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ComponentProps } from 'react';
 import { useSendMessage, useStopChat } from '@/hooks/use-chats';
 import { composerField, focusTaken, useDiscussFocus } from '@/hooks/use-discuss';
 import { useArchived } from '@/hooks/use-projects';
@@ -22,7 +22,7 @@ import { focusAtEnd } from './chat-field';
 import { Composer } from './composer';
 import { PILOT } from './party';
 
-interface ProjectComposerProps {
+export interface ProjectComposerProps {
   projectId: string;
   /** Where the chat it sends to stands. */
   home: ChatHome;
@@ -38,11 +38,37 @@ interface ProjectComposerProps {
   covered: boolean;
 }
 
-export function ProjectComposer({ projectId, home, runsOn, answering, onSent, onDiscussed, covered }: ProjectComposerProps) {
-  const focus = useDiscussFocus(projectId);
+export function ProjectComposer(props: ProjectComposerProps) {
+  const { projectId } = props;
   const sending = useSendMessage(projectId);
   const stopping = useStopChat(projectId);
   const archived = useArchived(projectId);
+  return <ProjectComposerView {...props} send={sending.act} stop={stopping} archived={archived} />;
+}
+
+interface ProjectComposerViewProps extends ProjectComposerProps {
+  /** Writes a message to the project's chat: whether the server took it. */
+  send: ComponentProps<typeof Composer>['send'];
+  /** Writes the Stop of Pilot's answer, and whether one is on its way. */
+  stop: ComponentProps<typeof Composer>['stop'];
+  /** The project is archived: it takes no message. */
+  archived: boolean;
+}
+
+/** The composer as it stands, on the writes and the project's standing it is given. */
+export function ProjectComposerView({
+  projectId,
+  home,
+  runsOn,
+  answering,
+  onSent,
+  onDiscussed,
+  covered,
+  send,
+  stop,
+  archived,
+}: ProjectComposerViewProps) {
+  const focus = useDiscussFocus(projectId);
   const field = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -59,8 +85,8 @@ export function ProjectComposer({ projectId, home, runsOn, answering, onSent, on
       party={PILOT}
       runsOn={runsOn}
       answering={answering}
-      send={sending.act}
-      stop={stopping}
+      send={send}
+      stop={stop}
       onSent={onSent}
       field={field}
       disabled={archived}
