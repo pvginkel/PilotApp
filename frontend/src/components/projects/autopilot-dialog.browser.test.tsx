@@ -1,6 +1,7 @@
 /**
  * The switch's question while auto pilot turns on (F4.2): its answer on its way, its two answers are
- * disabled and Esc sends nothing more; before that, Esc is its No. What each answer does is
+ * disabled and Esc sends nothing more; before that, Esc is its No. What the dialog says and what each
+ * answer turns is autopilot-switch.browser.test.tsx's, what Yes answers on the record
  * tests/projects/autopilot.spec.ts's.
  */
 

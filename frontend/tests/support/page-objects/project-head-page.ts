@@ -32,7 +32,7 @@ export class ProjectHeadPage {
   /** The unattended flag's icon (F151.1). */
   readonly unattended: Locator;
   /** The switch's question as it turns on while confirmations it would take are open (F4.2). */
-  readonly autopilotDialog: { root: Locator; backdrop: Locator; title: Locator; lines: Locator; note: Locator; no: Locator; yes: Locator };
+  readonly autopilotDialog: { root: Locator; lines: Locator; yes: Locator };
   readonly step: Locator;
   readonly ring: Locator;
   /** A phone's donut, alone, showing the Plan tab. */
@@ -68,11 +68,7 @@ export class ProjectHeadPage {
     this.unattended = page.getByTestId('project.unattended');
     this.autopilotDialog = {
       root: page.getByTestId('project.autopilot-dialog'),
-      backdrop: page.getByTestId('project.autopilot-dialog.backdrop'),
-      title: page.getByTestId('project.autopilot-dialog.title'),
       lines: page.getByTestId('project.autopilot-dialog.line'),
-      note: page.getByTestId('project.autopilot-dialog.note'),
-      no: page.getByTestId('project.autopilot-dialog.no'),
       yes: page.getByTestId('project.autopilot-dialog.yes'),
     };
     this.step = page.getByTestId('project.step');
@@ -129,23 +125,12 @@ export class ProjectHeadPage {
     await done;
   }
 
-  /** Chooses `ask` in the project's menu with the keyboard: Enter on the menu's button, then on the item. */
-  async chooseWithKeys(ask: Ask): Promise<void> {
-    await this.menuButton.focus();
-    await this.page.keyboard.press('Enter');
-    await this.menuItem(ask).focus();
-    await this.page.keyboard.press('Enter');
-  }
-
   /** The dialog the menu opens to ask before `ask`. */
-  dialog(ask: Ask): { root: Locator; backdrop: Locator; title: Locator; lines: Locator; note: Locator; cancel: Locator; confirm: Locator } {
+  dialog(ask: Ask): { root: Locator; lines: Locator; cancel: Locator; confirm: Locator } {
     const id = `project.${ask}-dialog`;
     return {
       root: this.page.getByTestId(id),
-      backdrop: this.page.getByTestId(`${id}.backdrop`),
-      title: this.page.getByTestId(`${id}.title`),
       lines: this.page.getByTestId(`${id}.line`),
-      note: this.page.getByTestId(`${id}.note`),
       cancel: this.page.getByTestId(`${id}.cancel`),
       confirm: this.page.getByTestId(`${id}.confirm`),
     };

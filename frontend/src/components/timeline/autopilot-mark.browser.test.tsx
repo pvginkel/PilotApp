@@ -8,6 +8,7 @@
 import { expect, test } from 'vitest';
 import type { Locator } from 'vitest/browser';
 import type { BodyPart } from '@/hooks/use-timeline';
+import { expectAutopilotIcon } from '@/testing/autopilot-icon';
 import { boxOf, textsOf } from '@/testing/boxes';
 import { documentIn, inline } from '@/testing/document';
 import { boxOfItem } from '@/testing/item-box';
@@ -28,18 +29,6 @@ const release = (...reasons: ReturnType<typeof because>[]): BodyPart[] => [
   ...reasons.map((each, index): BodyPart => ({ type: 'block', block: confirmation({ id: `C${index + 1}`, because: each }) })),
   { type: 'block', block: block({ id: 'Q1', kind: 'question' }) },
 ];
-
-/** Auto pilot's icon in `mark`: Pilot's mark, masked by a cut-out its own mask defines, and the filled bolt. */
-function expectAutopilotIcon(mark: Locator) {
-  const icons = mark.css('svg').elements();
-  expect(icons).toHaveLength(1);
-  const masked = icons[0].querySelector('g[mask]')!;
-  const id = /^url\(#(.+)\)$/.exec(masked.getAttribute('mask')!)![1];
-  expect(document.querySelectorAll(`mask[id="${id}"]`)).toHaveLength(1);
-  expect(icons[0].querySelector(`mask[id="${id}"]`)).not.toBeNull();
-  expect(masked.querySelectorAll('path')).toHaveLength(3);
-  expect(icons[0].querySelector(':scope > path')!.getAttribute('fill')).toBe('currentColor');
-}
 
 test('stands in a confirmation block’s head beside its kind, in a document inline and opened', async () => {
   const document = inline({ title: 'The release', body: release(because('auto-pilot-off'), IRREVERSIBLE) });
