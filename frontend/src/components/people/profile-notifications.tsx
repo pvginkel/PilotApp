@@ -3,18 +3,10 @@
  * and, beside it, the alarms switch, the person's on every browser (F142.1).
  */
 
-import { useDeviceNotifications } from '@/hooks/use-device-notifications';
-import { usePerson } from '@/hooks/use-self';
-import { usePutPeopleSelfAlarms } from '@/lib/api/generated/hooks';
-import { UNTIL_READ } from '@/lib/api/until-read';
-import { trackFormError, trackFormSubmit, trackFormSuccess } from '@/lib/test/form-instrumentation';
-
-const ALARMS_FORM = 'people.alarms';
+import type { DeviceNotifications } from '@/hooks/use-device-notifications';
 
 /** "Notify me on this device": on subscribes this browser, off unsubscribes it and leaves its permission granted. */
-export function DeviceSwitch() {
-  const { handle } = usePerson();
-  const { unavailable, on, blocked, busy, turnOn, turnOff } = useDeviceNotifications(handle);
+export function DeviceSwitch({ unavailable, on, blocked, busy, turnOn, turnOff }: DeviceNotifications) {
   const note =
     unavailable === 'no-key'
       ? 'This deployment of Pilot sends no notifications.'
@@ -45,26 +37,11 @@ export function DeviceSwitch() {
   );
 }
 
-/** The alarms switch, on by default. */
-export function AlarmsSwitch({ on }: { on: boolean }) {
-  const turn = usePutPeopleSelfAlarms(UNTIL_READ);
-
-  const toggle = () => {
-    if (turn.isPending) return;
-    const fields = { alarms: !on };
-    trackFormSubmit(ALARMS_FORM, fields);
-    turn.mutate(
-      { body: fields },
-      {
-        onSuccess: () => trackFormSuccess(ALARMS_FORM, fields),
-        onError: () => trackFormError(ALARMS_FORM, fields),
-      },
-    );
-  };
-
+/** The alarms switch, on by default; `onTurn` turns it. */
+export function AlarmsSwitch({ on, onTurn }: { on: boolean; onTurn: (on: boolean) => void }) {
   return (
     <>
-      <button type="button" className="switch" role="switch" aria-checked={on} onClick={toggle} data-testid="profile.alarms">
+      <button type="button" className="switch" role="switch" aria-checked={on} onClick={() => onTurn(!on)} data-testid="profile.alarms">
         <span className="track">
           <span className="knob" />
         </span>

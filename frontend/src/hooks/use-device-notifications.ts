@@ -77,7 +77,7 @@ function body(subscription: PushSubscription): SubscriptionBody {
 /** Why this browser cannot turn its notifications on: the deployment sends none, or the browser has no push. */
 type Unavailable = 'no-key' | 'unsupported';
 
-interface DeviceNotifications {
+export interface DeviceNotifications {
   unavailable: Unavailable | null;
   /** Whether this browser's subscription is the person's; null while the stage's key or the subscription is read. */
   on: boolean | null;

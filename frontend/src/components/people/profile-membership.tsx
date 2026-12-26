@@ -3,32 +3,11 @@
  * member of every project a call to Pilot starts.
  */
 
-import { usePutPeopleSelfJoinCalls } from '@/lib/api/generated/hooks';
-import { UNTIL_READ } from '@/lib/api/until-read';
-import { trackFormError, trackFormSubmit, trackFormSuccess } from '@/lib/test/form-instrumentation';
-
-const JOIN_CALLS_FORM = 'people.join-calls';
-
-/** The switch, on by default. */
-export function JoinCallsSwitch({ on }: { on: boolean }) {
-  const turn = usePutPeopleSelfJoinCalls(UNTIL_READ);
-
-  const toggle = () => {
-    if (turn.isPending) return;
-    const fields = { join_calls: !on };
-    trackFormSubmit(JOIN_CALLS_FORM, fields);
-    turn.mutate(
-      { body: fields },
-      {
-        onSuccess: () => trackFormSuccess(JOIN_CALLS_FORM, fields),
-        onError: () => trackFormError(JOIN_CALLS_FORM, fields),
-      },
-    );
-  };
-
+/** The switch, on by default; `onTurn` turns it. */
+export function JoinCallsSwitch({ on, onTurn }: { on: boolean; onTurn: (on: boolean) => void }) {
   return (
     <>
-      <button type="button" className="switch" role="switch" aria-checked={on} onClick={toggle} data-testid="profile.join-calls">
+      <button type="button" className="switch" role="switch" aria-checked={on} onClick={() => onTurn(!on)} data-testid="profile.join-calls">
         <span className="track">
           <span className="knob" />
         </span>
