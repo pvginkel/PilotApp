@@ -305,22 +305,21 @@ The screen's specs are `frontend/tests/dashboard/`, through the page object
 `tests/support/page-objects/dashboard-page.ts` (the `dashboard` fixture), which also counts the
 page's reads of the engine (`rowsReads()`, `seriesReads()`, `dashboardReads()`). The charts' and the
 drawer's are told on their own pages ([`dashboard-charts.md`](dashboard-charts.md#testing-them),
-[`dashboard-reader.md`](dashboard-reader.md#testing-them)). Of the screen's own rules, which need no
-page, a few are in the `*-rules.spec.ts` there and the rest in the unit suite
-([`unit-tests.md`](unit-tests.md)), beside their modules in `lib/dashboard/`, where `state.test.ts`
-holds `state.ts` to the file of states (`backend/dashboard-states/states.json`,
-[`dashboard.md`](dashboard.md#a-views-state)), each normal form read and written back as it is,
-each refused one thrown as a `StateFormError` or read for the server to refuse. What the rows, the
-table, the headings and the banner draw of an answer is there too, beside the components in
-`components/dashboard/`, and what the card's head, the scope with its panes, a ratio's form, the new
-tab's panel, the tabs, the time and Save view draw and do. Each such part is drawn on props alone: what
-reads or writes for it is a component of its own around it (`ScopeBody` in `Scope`), and the
-catalogue's words are read once, for the view or the new tab's panel, and handed down as `words`
-(`use-view-words.ts`). A spec reads exact figures on the tally loaded on projects of its own
-(`collection.loadScenario('tally', …)`, [`collection.md`](collection.md#testing-it)), over a time
-that holds the 4,040 s before its load, and keeps the dashboard current with `collection.walk()`. A
-dashboard spec loads no `supper`, whose second kind of work stays in the worker's record and changes
-what a later spec's drill opens. `dashboardBounds` sets the engine's timeout, its holds and its
-answers' limits on the worker's backend ([`dashboard.md`](dashboard.md#testing-it)), `savedViews`
-and `customRatios` make what a spec needs through the API under names of its own, since every spec
-of a worker shares its record.
+[`dashboard-reader.md`](dashboard-reader.md#testing-them)). The screen's own rules, which need no
+page, are in the unit suite ([`unit-tests.md`](unit-tests.md)), beside their modules in
+`lib/dashboard/`, where `state.test.ts` holds `state.ts` to the file of states
+(`backend/dashboard-states/states.json`, [`dashboard.md`](dashboard.md#a-views-state)), each normal
+form read and written back as it is, each refused one thrown as a `StateFormError` or read for the
+server to refuse. What the rows, the table, the headings and the banner draw of an answer is there
+too, beside the components in `components/dashboard/`, and what the card's head, the scope with its
+panes, a ratio's form, the new tab's panel, the tabs, the time and Save view draw and do. Each such
+part is drawn on props alone: what reads or writes for it is a component of its own around it
+(`ScopeBody` in `Scope`), and the catalogue's words are read once, for the view or the new tab's
+panel, and handed down as `words` (`use-view-words.ts`). A spec reads exact figures on the tally
+loaded on projects of its own (`collection.loadScenario('tally', …)`,
+[`collection.md`](collection.md#testing-it)), over a time that holds the 4,040 s before its load,
+and keeps the dashboard current with `collection.walk()`. A dashboard spec loads no `supper`, whose
+second kind of work stays in the worker's record and changes what a later spec's drill opens.
+`dashboardBounds` sets the engine's timeout, its holds and its answers' limits on the worker's
+backend ([`dashboard.md`](dashboard.md#testing-it)), `savedViews` and `customRatios` make what a
+spec needs through the API under names of its own, since every spec of a worker shares its record.

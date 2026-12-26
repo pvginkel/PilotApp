@@ -227,11 +227,17 @@ catalogue's (`Dimension.focus`), and which rows, points and items hold the focus
 
 ## Testing them
 
-What a chart draws, says and offers is held with no page by the specs `*-rules.spec.ts` of
-`frontend/tests/dashboard/`, on the invented series of `tests/support/dashboard-series.ts`; the
-specs beside them drive the page, through the page object's `seriesPanel(index)`, `seriesSurface`,
-`tip`, `option(part)`, `windowTool(name)` and their neighbours. A spec that needs weeks, days and
-hours loads the scenario `weeks`, whose figures `backend/tests/dashboard/test_weeks.py` pins, and
-one that needs the running week loads `tally` beside it on the same projects
-([`collection.md`](collection.md#testing-it)). `dashboardBounds` cuts a series to a few points and
-dots, and holds or refuses the events' read alone ([`dashboard.md`](dashboard.md#testing-it)).
+What a chart draws, says and offers is the unit suite's ([`unit-tests.md`](unit-tests.md)), on the
+invented series of `src/testing/dashboard-series.ts`: its rules beside their modules in
+`lib/dashboard/`, its marks, its presses and its gestures beside the components in
+`components/dashboard/` and the hooks in `hooks/`. The specs `series`, `series-drill`, `events`,
+`options`, `pointer`, `window`, `legend` and `focus` of `frontend/tests/dashboard/` hold what takes
+the page and the API: that a chart draws and says what the engine answers, what a click, a choice or
+a gesture writes to the address and what it asks, what a reload, a tab come back to or Back brings
+again, a read refused, and the walk's event. They drive the page through the page object's
+`seriesPanel(index)`, `seriesSurface`, `tip`, `option(part)`, `windowTool(name)` and their
+neighbours. A spec that needs weeks of days, with their events and markers, loads the scenario
+`weeks`, whose figures `backend/tests/dashboard/test_weeks.py` pins, and one that needs the running
+week, or a walk that brings more, loads `tally` ([`collection.md`](collection.md#testing-it)).
+`dashboardBounds` holds or refuses the events' read alone
+([`dashboard.md`](dashboard.md#testing-it)).

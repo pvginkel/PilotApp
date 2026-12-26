@@ -147,11 +147,17 @@ keys select.
 
 `frontend/tests/dashboard/items.spec.ts`, `reader.spec.ts`, `reader-texts.spec.ts`,
 `reader-folds.spec.ts`, `call-selected.spec.ts` and `selection.spec.ts` drive the page, the reader
-through the page object's `reader` (`tests/support/page-objects/dashboard-reader.ts`), and the
-`*-rules.spec.ts` beside them hold the rules with no page. The tally's conversations have the texts
-they read ([`collection.md`](collection.md#testing-it)). The worker's fake collector is driven by
-the `collection` fixture: `gone(transcript)`, `refuse()`, taken back after the spec, and
+through the page object's `reader` (`tests/support/page-objects/dashboard-reader.ts`). They hold
+what opens the drawer and what each move in it asks, a conversation as the record and the collector
+have it, that nothing of a transcript is run or fetched, what a tab come back to and a reload find,
+the walk's event, and the reads that are refused. How the list and a conversation are drawn, how a
+text folds and where the place read stands are the unit suite's ([`unit-tests.md`](unit-tests.md)),
+beside the components, on the parts that draw what they are given, `ItemsBody` in `ItemsDrawer` and
+`ReaderBody` in `Reader`; the rules are there too, beside their modules in `lib/dashboard/`.
+
+The tally's conversations have the texts the specs read
+([`collection.md`](collection.md#testing-it)). The worker's fake collector is driven by the
+`collection` fixture: `gone(transcript)`, `refuse()`, taken back after the spec, and
 `goesOn(transcript, characters)`, which makes a conversation longer than comes in one answer
-([`dashboard.md`](dashboard.md#testing-it)). `dashboardBounds` cuts the list, the calls and a batch
-to a few. A reader measured by hand opens the scenario `long`, 1,136 calls, which no spec of the
-suite loads.
+([`dashboard.md`](dashboard.md#testing-it)). `dashboardBounds` cuts a batch of texts to a few calls.
+A reader measured by hand opens the scenario `long`, 1,136 calls, which no spec of the suite loads.

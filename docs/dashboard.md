@@ -725,7 +725,7 @@ the reads that start from then on:
 - `strip`, a series' events read alone `held`, until the next `PUT` or its deadline, or `refused`,
   its series answered;
 - `points`, `dots`, `items`, `calls` and `batch`, the answers' limits ([above](#the-bounds)), so
-  that a spec meets each on a few rows.
+  that a test meets each on a few rows.
 
 The Playwright fixture `dashboardBounds` (`frontend/tests/support/dashboard-bounds.ts`) sets it and
 gives the backend its own back after the spec; `NONE_LEFT` has the engine refuse every read at its

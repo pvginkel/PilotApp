@@ -50,7 +50,11 @@ Its settings are `frontend/vitest.config.ts`, and what its tests share stands in
 | `debrief.tsx` | `debriefOf()`, a work item's debrief or its full debrief in the overlay, by its parts, and the sections of one |
 | `dash.tsx` | `InDash`, the dashboard's screen around a part of it, `Dash`, a view's own boxes there around a part of the view, `ViewOn`, a view drawn on a state and its answer, a series in its window, under its card's head where the test asks for it, and `HeadedView`, one that holds its state, its headings, its window and its head working |
 | `scope.tsx` | `scopeOf()`, a view's scope whole, by its parts, on the values and the quick filters the test gives; `thresholdIn()`, a threshold's pane by its parts, and `nameFieldOf()`, a pane's field for a quick filter's name |
-| `timeline.ts`, `document.ts`, `alert.ts`, `pilots-work.ts`, `things.ts`, `project.ts`, `draft.ts`, `plan.ts`, `people.ts`, `conditions.ts`, `chat-lines.ts`, `dashboard.ts`, `dashboard-series.ts`, `fleet.ts` | an area's data, invented, by builders: the timeline's items, a document and Pilot's alert on one, each with its parts, an action Pilot claimed and the work item that does it, what a link of Pilot's own names, a project's head and the work that runs in it, a draft's text and the writes of its asks, a plan's steps and notes, with the look of a step's sign, who is signed in, what holds all work, a chat's records by who sent them and in which turn, the dashboard's answers, its series and their events apart, each with the catalogue's words it is read with, the fleet's environments |
+| `drawer.tsx` | `listOf()`, the dashboard's drawer open on its list, and `readerOf()`, on the conversation it reads, each by its parts, on the data the test gives; `useDrawerSlots()`, the drawer beside a view in its boxes, and `dragLine()`, its divider dragged |
+| `chart-pointer.ts` | the mouse over a chart of the dashboard's: `placeOn()`, a place on a series' plot, `pointAt()`, `drag()`, `dragOn()` and `letGo()`; the pointer's panel as text, `tipHeads()` and `tipLines()`; and `changesOfCard()`, what the view's card changes but what is drawn by hand |
+| `plot.ts` | a series' plot as it is painted: `panelOf()`, a panel by its parts, and the marks, the hues and the strengths of its paths, `drawn()`, `fills()`, `strengths()` |
+| `tip-lines.ts` | `said()`, the lines of the pointer's panel as text, for the rules in Node that give them |
+| `timeline.ts`, `document.ts`, `alert.ts`, `pilots-work.ts`, `things.ts`, `project.ts`, `draft.ts`, `plan.ts`, `people.ts`, `conditions.ts`, `chat-lines.ts`, `dashboard.ts`, `dashboard-series.ts`, `items.ts`, `reader.ts`, `fleet.ts` | an area's data, invented, by builders: the timeline's items, a document and Pilot's alert on one, each with its parts, an action Pilot claimed and the work item that does it, what a link of Pilot's own names, a project's head and the work that runs in it, a draft's text and the writes of its asks, a plan's steps and notes, with the look of a step's sign, who is signed in, what holds all work, a chat's records by who sent them and in which turn, the dashboard's answers, its series and their events apart, each with the catalogue's words it is read with, the items of its drawer's list, a conversation's calls, its reading and its texts, and one whole, `SPICES`, the fleet's environments |
 | `listed-tests.ts` | the names a gate lists and runs again ([`suites.md`](suites.md#the-tests-that-went-red-run-again-alone)) |
 
 `capabilities.browser.test.tsx` and `capabilities.touch.test.tsx` there are the suite's own proof:
@@ -114,7 +118,9 @@ person sees it.
 
 `mount()` is awaited and answers with the screen, whose locators read as Playwright's do
 (`getByRole`, `getByTestId`), with `css(selector)` beside them for what has no role, text or test
-id. An assertion on one, `await expect.element(…)`, is tried again until it holds, for 5 s. A longer
+id. One thing differs: a string given to `getByText()`, or as a role's `name`, is the whole text in
+its own case, where Playwright takes a part of it in any; `{ exact: false }` asks for that here. An
+assertion on a locator, `await expect.element(…)`, is tried again until it holds, for 5 s. A longer
 wait is given to it, `expect.element(x, { timeout })`, since the matcher takes none.
 
 **A text is compared whole or searched, by two matchers.** `toHaveTextContent('…')` holds for the

@@ -87,13 +87,14 @@ build run the whole suites.
 **Playwright's selection** (`frontend/tests/support/selected-tests.ts`), on the verb's test-mode
 build, is the changed specs, the specs whose source names a changed file, those that import a value
 from a changed module of `frontend/src/`, the named tests, and the core, the tests tagged `@core`.
-Such an import is a rule's own spec, as the dashboard's `*-rules.spec.ts` are; one of a type alone
-does not count. Any other changed module, a page object, a fixture or a setting selects nothing,
-since most of the suite runs through each: what tests a change of a screen's code at the gate is the
-core and the specs the phase changed or named, beside the unit suite's whole run. The core is one
-test a spec, its main path, truly end to end, and none that is slow or flakes; not every spec has
-one. A new folder of specs needs one: `tests/support/selected-tests.test.ts` is red while a
-folder but `infrastructure` has none, and where a spec has two.
+Such an import is what a spec words a value by as the page does, as the dashboard's do a figure
+(`figure()` of `lib/dashboard/figures.ts`); one of a type alone does not count. Any other changed
+module, a page object, a fixture or a setting selects nothing, since most of the suite runs through
+each: what tests a change of a screen's code at the gate is the core and the specs the phase changed
+or named, beside the unit suite's whole run. The core is one test a spec, its main path, truly end
+to end, and none that is slow or flakes; not every spec has one. A new folder of specs needs one:
+`tests/support/selected-tests.test.ts` is red while a folder but `infrastructure` has none, and
+where a spec has two.
 
 A selection ends with what each part gave, a test that two parts give counted in both, and names
 above it the changed test files and the named tests that the tree does not have, which are no error,
