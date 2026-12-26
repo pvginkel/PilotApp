@@ -32,6 +32,30 @@ function visible(): boolean {
   return document.visibilityState === 'visible';
 }
 
+/** What the page tells the server. */
+interface Sends {
+  /** Its first beat, showing `project`: the id the server mints it, null where it was refused. */
+  open: (project: string | null) => Promise<string | null>;
+  /** A later beat of the page `id`; whether the server has the page still. */
+  beat: (id: string, project: string | null) => Promise<boolean>;
+  /** The away of the page `id`, out before the call returns. */
+  away: (id: string) => void;
+}
+
+const SENDS: Sends = {
+  open: async (project) => {
+    const { data } = await api.POST('/api/people/self/app-pages', { body: { project_id: project } });
+    return data?.id ?? null;
+  },
+  beat: async (id, project) => {
+    const { response } = await api.PUT('/api/people/self/app-pages/{page_id}', { params: { path: { page_id: id } }, body: { project_id: project } });
+    return response.status !== 404;
+  },
+  away: (id) => {
+    navigator.sendBeacon(`/api/people/self/app-pages/${id}/away`);
+  },
+};
+
 /** The page's beat and its away, while it is mounted for a person with a handle. */
 class AppPage {
   /** The page's id, minted by its first beat; none before it and after its away. */
@@ -45,9 +69,11 @@ class AppPage {
   private again = false;
 
   private project: string | null;
+  private readonly sends: Sends;
 
-  constructor(project: string | null) {
+  constructor(project: string | null, sends: Sends) {
     this.project = project;
+    this.sends = sends;
   }
 
   start(): void {
@@ -116,7 +142,7 @@ class AppPage {
         this.again = false;
         if (this.active) await this.beat();
         else if (this.id !== null) {
-          navigator.sendBeacon(`/api/people/self/app-pages/${this.id}/away`);
+          this.sends.away(this.id);
           this.id = null;
         }
       } while (this.again);
@@ -127,14 +153,10 @@ class AppPage {
 
   /** A beat; a page the server has ended, by its away or its ninety seconds, beats afresh. */
   private async beat(): Promise<void> {
-    const body = { project_id: this.project };
+    const { project } = this;
     try {
-      if (this.id !== null) {
-        const { response } = await api.PUT('/api/people/self/app-pages/{page_id}', { params: { path: { page_id: this.id } }, body });
-        if (response.status !== 404) return;
-      }
-      const { data } = await api.POST('/api/people/self/app-pages', { body });
-      this.id = data?.id ?? null;
+      if (this.id !== null && (await this.sends.beat(this.id, project))) return;
+      this.id = await this.sends.open(project);
     } catch (error) {
       // A beat the network lost is a beat missed: the next goes at its time.
       if (!(error instanceof TypeError)) throw error;
@@ -144,7 +166,14 @@ class AppPage {
 
 /** This page's beat in front of `self`, under the shell, the project at its address shown while `projectsShown`. */
 export function useAppPage(self: Self | undefined, projectsShown: boolean): void {
-  const atAddress = useProjectOnScreen() ?? null;
+  useBeat(self, useProjectOnScreen() ?? null, projectsShown, SENDS);
+}
+
+/**
+ * The beat of a page in front of `self`, by `sends`: none before they have a handle. It shows the
+ * project `atAddress` while `projectsShown`.
+ */
+export function useBeat(self: Self | undefined, atAddress: string | null, projectsShown: boolean, sends: Sends): void {
   const projectId = projectsShown ? atAddress : null;
   const person = self !== undefined && isPerson(self);
   const shown = useRef<string | null>(null);
@@ -157,13 +186,13 @@ export function useAppPage(self: Self | undefined, projectsShown: boolean): void
 
   useEffect(() => {
     if (!person) return;
-    const beating = new AppPage(shown.current);
+    const beating = new AppPage(shown.current, sends);
     page.current = beating;
     beating.start();
     return () => {
       beating.stop();
       page.current = null;
     };
-  }, [person]);
+  }, [person, sends]);
   useUiStateInstrumentation('shell.app-page', { isLoading: !person });
 }
