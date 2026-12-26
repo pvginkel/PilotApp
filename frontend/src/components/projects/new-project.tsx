@@ -26,8 +26,8 @@ import { StandIns } from '@/components/chat/person-message';
 import { ChatColumn } from '@/components/chat/chat-column';
 import { NewPanel, NewPhonePanel, type NewPanelTab } from '@/components/panel/panel';
 import { PanelDivider } from '@/components/panel/panel-divider';
-import { DeskFrame } from '@/components/projects/desk-frame';
 import { PhoneTabs } from '@/components/projects/phone-project';
+import { ProjectFrame } from '@/components/projects/project-frame';
 import { HomeButton } from '@/components/shell/home-head';
 import { useNewProjectRunsOn, useStartProject } from '@/hooks/use-chats';
 import { composerField, discussIn } from '@/hooks/use-discuss';
@@ -52,7 +52,7 @@ function DeskNewProject() {
   const [head, setHead] = useState<HTMLElement | null>(null);
   const [page, setPage] = useState<HTMLElement | null>(null);
   return (
-    <DeskFrame
+    <ProjectFrame
       ref={setPage}
       head={<NewHead ref={setHead} />}
       side={
@@ -63,7 +63,7 @@ function DeskNewProject() {
       }
     >
       <NewChat covered={false} />
-    </DeskFrame>
+    </ProjectFrame>
   );
 }
 

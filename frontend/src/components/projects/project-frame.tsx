@@ -7,7 +7,7 @@
 
 import type { ReactNode, Ref } from 'react';
 
-interface DeskFrameProps {
+interface ProjectFrameProps {
   /** The page, which the divider sets the panel's width on. */
   ref: Ref<HTMLDivElement>;
   head: ReactNode;
@@ -19,7 +19,7 @@ interface DeskFrameProps {
   children: ReactNode;
 }
 
-export function DeskFrame({ ref, head, tabs, side, children }: DeskFrameProps) {
+export function ProjectFrame({ ref, head, tabs, side, children }: ProjectFrameProps) {
   return (
     <div ref={ref} className="project">
       <div className="project-main">

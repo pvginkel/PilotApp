@@ -58,9 +58,9 @@ import { SessionLogOverlay } from '@/components/overlay/session-log-overlay';
 import { Panel } from '@/components/panel/panel';
 import { PanelDivider } from '@/components/panel/panel-divider';
 import { CreateProject } from '@/components/projects/create-project';
-import { DeskFrame } from '@/components/projects/desk-frame';
 import { DocTabs } from '@/components/projects/doc-tabs';
 import { PhoneProject } from '@/components/projects/phone-project';
+import { ProjectFrame } from '@/components/projects/project-frame';
 import { ProjectHead } from '@/components/projects/project-head';
 import { isCard } from '@/components/timeline/document-state';
 import { Timeline } from '@/components/timeline/timeline';
@@ -266,7 +266,7 @@ function DeskProject({ projectId, project: data, tab, goneTo, draftBlock, plan, 
       <DiscussContext.Provider value={discuss}>
         <InChatContext.Provider value={inChat}>
           <DraftBlockContext.Provider value={toDraftBlock}>
-            <DeskFrame
+            <ProjectFrame
               ref={setPage}
               head={data && <ProjectHead ref={setHead} project={data} />}
               tabs={data && <DocTabs projectId={projectId} draft={draft} line={line} />}
@@ -292,7 +292,7 @@ function DeskProject({ projectId, project: data, tab, goneTo, draftBlock, plan, 
                 </DocTabContext.Provider>
               )}
               {log}
-            </DeskFrame>
+            </ProjectFrame>
           </DraftBlockContext.Provider>
         </InChatContext.Provider>
       </DiscussContext.Provider>
