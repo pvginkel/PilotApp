@@ -2,12 +2,11 @@
  * The brain's waits for a spec (F27): added by a project's session as `add_item` adds one, placed
  * now or at a time before now (POST /api/testing/projects/<id>/waits); fired by a card's State
  * change, delivered as YouTrack's Webhook Triggers app posts it, past the token the endpoint checks
- * (POST /api/testing/tracker-events/youtrack), or by the waits' timer's tick, run now
- * (POST /api/testing/waits/due); their run placed now (POST /api/testing/waits/<id>/run), which
- * starts in the store's environment of the fake controller, `chats.ts` readying it; and closed with
- * a note as Pilot's `mark` closes one, by the wait's latest run briefed
- * (POST /api/testing/waits/<id>/close). The suite's backends wait a day before the batcher places a
- * run (backend-env-extensions.ts), so a firing stays pending until a spec places its run.
+ * (POST /api/testing/tracker-events/youtrack); their run placed now
+ * (POST /api/testing/waits/<id>/run), which starts in the store's environment of the fake controller,
+ * `chats.ts` readying it; and closed with a note as Pilot's `mark` closes one, by the wait's latest
+ * run briefed (POST /api/testing/waits/<id>/close). The suite's backends wait a day before the batcher
+ * places a run (backend-env-extensions.ts), so a firing stays pending until a spec places its run.
  */
 
 import { expect, type Page } from '@playwright/test';
@@ -51,13 +50,6 @@ export class Waits {
       changedFields: [{ name: 'State', oldValue: { name: from, presentation: from }, value: { name: to, presentation: to } }],
     };
     const response = await this.page.request.post(`${this.backendUrl}/api/testing/tracker-events/youtrack`, { data: delivery });
-    expect(response.status(), await response.text()).toBe(200);
-    return ((await response.json()) as { fired: number }).fired;
-  }
-
-  /** The waits' timer's tick, now: every open timed wait past its due time fires; answers how many. */
-  async due(): Promise<number> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/waits/due`);
     expect(response.status(), await response.text()).toBe(200);
     return ((await response.json()) as { fired: number }).fired;
   }

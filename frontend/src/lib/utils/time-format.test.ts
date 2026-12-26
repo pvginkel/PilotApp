@@ -1,7 +1,7 @@
-/** A time's words (F114): which of its forms a chat's row (F178.2) and a dated clock take, and how long something took (F26.17). */
+/** A time's words (F114): which of its forms a chat's row (F178.2) and a dated clock take, how long something took (F26.17), and how long until a due time (F27.2). */
 
 import { describe, expect, test } from 'vitest';
-import { clockFormat, formatTime, rowFormat, took } from '@/lib/utils/time-format';
+import { clockFormat, dueWords, formatTime, rowFormat, took } from '@/lib/utils/time-format';
 
 /** Tuesday 20 October 2026 at 11:00 in Amsterdam, the zone the suite reads its clocks in. */
 const AT = '2026-10-20T09:00:00Z';
@@ -36,4 +36,18 @@ test.each([
   [6000, '1h 40m'],
 ])('%i seconds took minutes, and hours and minutes from an hour on: %s', (seconds, words) => {
   expect(took(seconds)).toBe(words);
+});
+
+const MINUTE = 60_000;
+const [HOUR, DAY] = [60 * MINUTE, 24 * 60 * MINUTE];
+
+test.each([
+  ['Due in 7 minutes', 7 * MINUTE + 20_000],
+  ['Due in 5 hours', 5 * HOUR + MINUTE],
+  ['Due in 3 days', 3 * DAY + HOUR],
+  ['Due in 2 weeks', 14 * DAY + HOUR],
+  ['Due now', 40_000],
+  ['Due 5 minutes ago', -5 * MINUTE + 10_000],
+])('a due time reads in one coarse unit, and as now under a minute: %s', (words, left) => {
+  expect(dueWords(left)).toBe(words);
 });
