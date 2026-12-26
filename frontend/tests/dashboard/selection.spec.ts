@@ -1,12 +1,13 @@
 /**
  * What a change of the view asks (F160.6): each read is keyed by the parts of the state it is read of,
  * so that a row selected, a conversation opened in the drawer and a call selected in it ask no rows, no
- * series, no counts and no events again, the drawer's list or the conversation alone and nothing for a call; a table draws the rows the view holds; a color or a sort asks the rows
- * and not the quick filters' counts. And what lets the drawer's item go lets the call selected in it go
- * too, which the server takes beside a conversation's item alone (F154.2): a drill, a step back up,
- * another By, another presentation, another grain and a chip removed each draw, and none is refused.
- * The keys' own rules are src/lib/dashboard/state.test.ts's. The figures are the tally's (`TALLY`), on two projects of
- * the spec's own.
+ * series, no counts and no events again, the drawer's list or the conversation alone and nothing for a call;
+ * a table draws the rows the view holds; a color or a sort asks the rows and not the quick filters' counts.
+ * And what lets the drawer's item go lets the call selected in it go too, which the server takes beside a
+ * conversation's item alone (F154.2): a drill, a step back up, another By, another presentation, another
+ * grain and a chip removed each draw, none is refused, and the drawer lists the items of the view at hand.
+ * The keys' own rules are src/lib/dashboard/state.test.ts's. The figures are the tally's (`TALLY`), on two
+ * projects of the spec's own.
  */
 
 import type { Page } from '@playwright/test';
@@ -41,46 +42,49 @@ const readsOf = (conversation: string) => ['calls', 'reading', 'reading/texts'].
 /** The route of a read, as `dashboard.dashboardReads()` records it. */
 const pathOf = (read: string) => read.split(' ')[0];
 
-test.describe('A selection', () => {
-  for (const [drawn, presentation] of [
-    ['rows', ''],
-    ['a table', '&p=table'],
-    ['a series in order', '&p=order'],
-    ['a series over time', '&p=time,day'],
+test('A selection asks the drawer’s own reads alone, over rows, a table, a series in order and one over time: its list for a row selected and its grain picked, the conversation once for one opened, a call selected and another', async ({ page, people, projects, collection, shell, dashboard }) => {
+  const { project, chip, conversation } = await tally(people, projects, collection);
+  const drawer = [
+    '&d=items&sel=~',
+    '&d=items&sel=~&ig=conversation',
+    `&d=items&sel=~&it=conversation,${conversation}`,
+    `&d=items&sel=~&it=conversation,${conversation}&call=1`,
+    `&d=items&sel=~&it=conversation,${conversation}&call=2`,
+  ];
+  const fetches = new PageFetches(page);
+  await shell.open(`${projectAddress(project)}${dashboardAddress(`t=all&by=pturn&m=cost.sum&${chip}&col=model`)}`);
+  const [calls, ...texts] = readsOf(conversation);
+  // A table's list is the rows', and the conversation's calls are held from one opening to the next, its texts asked at each.
+  for (const [presentation, lists, opened] of [
+    ['', true, [calls, ...texts]],
+    ['&p=table', false, texts],
+    ['&p=order', true, texts],
+    ['&p=time,day', true, texts],
   ] as const) {
-    test(`asks the drawer’s own reads alone over ${drawn}: its list for a row selected and its grain picked, the conversation once for one opened, a call selected and another`, async ({ page, people, projects, collection, shell, dashboard }) => {
-      const { project, chip, conversation } = await tally(people, projects, collection);
-      const state = `t=all&by=pturn${presentation}&m=cost.sum&${chip}&col=model`;
-      const fetches = new PageFetches(page);
-      await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
-      await dashboard.settled();
+    const state = `t=all&by=pturn${presentation}&m=cost.sum&${chip}&col=model`;
+    if (presentation !== '') await dashboard.go(dashboardAddress(state));
+    await expect(dashboard.drawer).toHaveCount(0);
+    await expect(dashboard.card).toHaveAttribute('aria-busy', 'false');
+    await dashboard.settled();
+    await fetches.landed();
+    const reads = dashboard.dashboardReads();
+
+    for (const selected of drawer) {
+      await dashboard.go(dashboardAddress(`${state}${selected}`));
+      await expect(dashboard.card).toHaveAttribute('aria-busy', 'false');
+      await expect.poll(() => reads().filter((read) => read.endsWith(selected))).toHaveLength(1);
       await fetches.landed();
-      const reads = dashboard.dashboardReads();
+    }
 
-      const drawer = [
-        '&d=items&sel=~',
-        '&d=items&sel=~&ig=conversation',
-        `&d=items&sel=~&it=conversation,${conversation}`,
-        `&d=items&sel=~&it=conversation,${conversation}&call=1`,
-        `&d=items&sel=~&it=conversation,${conversation}&call=2`,
-      ];
-      for (const selected of drawer) {
-        await dashboard.go(dashboardAddress(`${state}${selected}`));
-        await expect(dashboard.card).toHaveAttribute('aria-busy', 'false');
-        await expect.poll(() => reads().filter((read) => read.endsWith(selected))).toHaveLength(1);
-        await fetches.landed();
-      }
-
-      // A state moved to from outside the page's own controls is read in the server's form; the conversation's reading names it.
-      // The dev server mounts the drawer twice as it opens, its first read cancelled.
-      const read = (path: string) => [...new Set(reads().filter((each) => pathOf(each) === path))];
-      expect(new Set(reads().map(pathOf))).toEqual(new Set([ADDRESS, ITEMS, ...readsOf(conversation)]));
-      expect(read(ADDRESS)).toHaveLength(drawer.length);
-      const list = `${ITEMS} t=all&by=pturn${presentation === '&p=table' ? '' : presentation}&m=cost.sum&${chip}`;
-      expect(read(ITEMS)).toEqual([`${list}&sel=~`, `${list}&sel=~&ig=conversation`]);
-      for (const path of readsOf(conversation)) expect(read(path)).toHaveLength(1);
-      await expect(dashboard.banner).toHaveCount(0);
-    });
+    // A state moved to from outside the page's own controls is read in the server's form; the conversation's reading names it.
+    // The dev server mounts the drawer twice as it opens, its first read cancelled.
+    const read = (path: string) => [...new Set(reads().filter((each) => pathOf(each) === path))];
+    expect(new Set(reads().map(pathOf)), presentation).toEqual(new Set([ADDRESS, ...(lists ? [ITEMS] : []), ...opened]));
+    expect(read(ADDRESS)).toHaveLength(drawer.length);
+    const list = `${ITEMS} t=all&by=pturn${presentation}&m=cost.sum&${chip}`;
+    expect(read(ITEMS)).toEqual(lists ? [`${list}&sel=~`, `${list}&sel=~&ig=conversation`] : []);
+    for (const path of opened) expect(read(path)).toHaveLength(1);
+    await expect(dashboard.banner).toHaveCount(0);
   }
 });
 
@@ -113,7 +117,7 @@ test.describe('A change of the view', () => {
     expect(figures()).toEqual([`${ROWS} ${state.replace('col=none', 'col=model')}`, `${ROWS} ${state.replace('col=none', 'col=model')}&o=desc,calls.count`]);
   });
 
-  test('from a call read in the drawer lets the call go with its item, and is refused nowhere: a drill, a step back up, another By, another presentation, another grain, a chip removed', async ({
+  test('from a call read in the drawer lets the call go with its item, and is refused nowhere: a drill, a step back up, another By, another presentation, another grain, a chip removed; the drawer’s list follows the view', async ({
     page,
     people,
     projects,
@@ -151,12 +155,16 @@ test.describe('A change of the view', () => {
       },
       /&by=model&/,
     );
+    // The list follows the view.
+    await expect(dashboard.drawerTitle).toHaveText('Items of Model All');
+    await expect(dashboard.drawerNames).toHaveCount(4);
     await moved(rows, () => dashboard.tablePresentation.click(), /&p=table&/);
     await expect(dashboard.tableRows).toHaveCount(2);
     await moved(rows, () => dashboard.timePresentation.click(), /&p=time,qweek&/);
     await expect(dashboard.seriesPanels).toHaveCount(1);
     await moved(overTime, () => dashboard.grain('Hour').click(), /&p=time,hod&/);
     await expect(dashboard.seriesPanels).toHaveCount(1);
+    await expect(dashboard.drawerTitle).toHaveText('Items of Hour of day All');
     await moved(rows, () => dashboard.chips.last().getByTestId('dashboard.chip.remove').click(), /^(?!.*source).*$/);
     await expect(dashboard.chips).toHaveCount(1);
     await expect(dashboard.rows).toHaveCount(2);

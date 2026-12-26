@@ -1,14 +1,14 @@
 /**
- * The items' drawer (F165.1): a panel at the right of the main area with the items behind a row, or
- * behind all of the view, a table. It opens from a row's sign, there under the pointer, from the All row,
- * from a table's row and from the Items toggle in the card's head, and closes by the toggle, its cross and
- * Esc, each in place of the entry, asking nothing but its list (F160.6). The list is at the grain picked,
- * else the view's own; a heading sorts it for the page alone; an item opened lists its calls, with a way
- * back to where the list was; the focus's ring stands on an item a view can be opened on (F164.7). It
- * scrolls both ways, its headings in sight and no cell wrapping, its scroll kept with the tab, and is kept
- * current on the walk's event. Its divider sets its width, a share of the window kept in the browser, one
- * for every tab. The list's own rules are `items-rules.spec.ts`'s. The figures are the tally's, on two
- * projects of the spec's own.
+ * The items' drawer (F165.1) on the page: the items behind a row, or behind all of the view, as the server
+ * lists them. It opens from a row's sign, from the All row, from a table's row and from the Items toggle,
+ * and closes by the toggle, its cross and Esc, each in place of the entry, asking nothing but its list
+ * (F160.6). The list is at the grain picked; an item opened lists its calls, an event the call that holds
+ * it, with a way back to where the list was, nothing asked again; a sort is the page's alone; its scroll is
+ * kept with the tab, its width in the browser; the walk's event reads it again in place, and a read refused
+ * stands in the banner. How the drawer is drawn is items-drawer.browser.test.tsx's, its divider
+ * drawer-divider.browser.test.tsx's, a row's sign rows-chart-signs.browser.test.tsx's, a table's rows
+ * rows-table-items.browser.test.tsx's and the list's own rules items.test.ts's; the focus's ring on an item
+ * is focus.spec.ts's. The figures are the tally's, on two projects of the spec's own.
  */
 
 import type { Locator, Page } from '@playwright/test';
@@ -75,20 +75,12 @@ test.describe('The items’ drawer', () => {
 
     await expect(dashboard.drawerTitle).toHaveText(`Items of Project ${names[0]}`);
     await expect(dashboard.drawerNames).toHaveText([SPICES, JARS, CHAT]);
-    await expect(dashboard.drawerCount).toHaveText('3 conversations');
-    await expect(dashboard.drawerGrain).toHaveValue('conversation');
-    await expect(dashboard.drawerTimes.first()).toHaveText(/^\d{1,2} [A-Z][a-z]{2}( \d{4})? \d{2}:\d{2}$/);
     expect(await dashboard.drawerColumn('Cost')).toEqual(COSTS.slice(0, 3));
     expect(await dashboard.drawerColumn('Calls')).toEqual(['7', '3', '3']);
     expect(stateOf(page)).toBe(`${state}&d=items&sel=${recipes}`);
-    const [main, drawer, chart] = [await box(dashboard.main), await box(dashboard.drawer), await box(dashboard.rowsChart)];
-    expect(drawer.x).toBeCloseTo(main.x + main.width, 0);
-    expect(drawer.y).toBeCloseTo(main.y, 0);
-    expect(chart.width).toBeLessThan(wide.width / 2);
-    expect(chart.x + chart.width).toBeLessThanOrEqual(drawer.x);
+    expect((await box(dashboard.rowsChart)).width).toBeLessThan(wide.width / 2);
 
     await dashboard.all.click();
-    await expect(dashboard.drawerTitle).toHaveText('Items of Project All');
     await expect(dashboard.drawerNames).toHaveText([SPICES, JARS, CHAT, RIDES]);
     expect(stateOf(page)).toBe(`${state}&d=items`);
 
@@ -123,36 +115,10 @@ test.describe('The items’ drawer', () => {
     await expect(dashboard.drawerItems).not.toHaveCount(0);
     expect(stateOf(page)).toMatch(/&d=items&sel=~$/);
   });
-
-  test('stands beside a series, on all of it, and stays as the presentation, the time and the By change, letting go of its row and its item', async ({ page, people, projects, collection, shell, dashboard }) => {
-    const { recipes, bikes, names, chip } = await tally(people, projects, collection);
-    const state = `t=all&by=project&m=cost.sum&${chip}&col=none`;
-    await shell.open(`${projectAddress(recipes)}${dashboardAddress(`${state}&d=items&sel=${bikes}&ig=pturn`)}`);
-    // Opened by a link, its row is named by what the server calls it.
-    await expect(dashboard.drawerTitle).toHaveText(`Items of Project ${names[1]}`);
-    await expect(dashboard.drawerNames).toHaveText(['Turn 1 · brief']);
-    await dashboard.drawerItems.click();
-    await expect(dashboard.drawerTitle).toHaveText(`Items of Project ${names[1]} › Pilot turn Turn 1 · brief`);
-
-    await dashboard.timePresentation.click();
-    await dashboard.grain('Day').click();
-    await expect(dashboard.seriesPanels).toHaveCount(1);
-    await expect(dashboard.drawerTitle).toHaveText('Items of Day All');
-    await expect(dashboard.drawerCount).toHaveText('5 Pilot turns');
-    const [plot, drawer] = [await box(dashboard.series), await box(dashboard.drawer)];
-    expect(plot.x + plot.width).toBeLessThanOrEqual(drawer.x);
-
-    await dashboard.rowsPresentation.click();
-    await dashboard.by.click();
-    await dashboard.entry('by', 'Model').pick.click();
-    await expect(dashboard.drawerTitle).toHaveText('Items of Model All');
-    expect(stateOf(page)).toBe(`t=all&by=model&m=cost.sum&${chip}&col=none&d=items`);
-    await expect(dashboard.drawerNames).toHaveCount(4);
-  });
 });
 
 test.describe('The list', () => {
-  test('is at the grain picked; an item opened lists its calls, each with its conversation where they lie in several, and the way back leads to the list where it was, asking nothing again', async ({
+  test('is at the grain picked; an item opened lists its calls, and the way back leads to the list where it was, asking nothing again; an event’s row leads to the call that holds it, and opened by a link the row and the event are named by what the server calls them', async ({
     page,
     people,
     projects,
@@ -160,7 +126,7 @@ test.describe('The list', () => {
     shell,
     dashboard,
   }) => {
-    const { recipes, chip } = await tally(people, projects, collection);
+    const { recipes, names, chip } = await tally(people, projects, collection);
     const state = `t=all&by=project&m=cost.sum&${chip}&col=none&d=items`;
     await setDesktopViewport(page, { width: 1280, height: 420 });
     const fetches = new PageFetches(page);
@@ -182,95 +148,53 @@ test.describe('The list', () => {
     await dashboard.drawerItems.first().click({ position: { x: 20, y: 40 } });
     await expect(dashboard.drawerCount).toHaveText('8 calls in 2 conversations');
     await expect(dashboard.drawerTitle).toHaveText('Items of Project All › Pilot turn Turn 1 · brief');
-    await expect(dashboard.drawerNames.first()).toHaveText('Call 1');
-    await expect(dashboard.drawerTimes.first()).toHaveText(/ \d{2}:\d{2}:\d{2}$/);
-    expect(new Set(await dashboard.drawerColumn('Conversation'))).toEqual(new Set([SPICES, JARS]));
     // A call's tokens stand by their kinds too, and a cache miss is said of the one that had it alone.
     expect((await dashboard.drawerColumn('Input'))[0]).toBe('1.3k');
     expect((await dashboard.drawerColumn('Cache miss')).filter((miss) => miss !== '')).toEqual(['Cache miss']);
-    await expect(dashboard.drawerGrain).toHaveCount(0);
     expect((await dashboard.drawerScroll()).top).toBe(0);
 
     await dashboard.drawerBack.click();
     await expect(dashboard.drawerCount).toHaveText('5 Pilot turns');
     await expect.poll(async () => (await dashboard.drawerScroll()).top).toBe(25);
-    // By the keyboard, the item's name is a button.
-    await dashboard.drawerItem('Turn 2 · continuation').getByRole('button').focus();
-    await page.keyboard.press('Enter');
-    await expect(dashboard.drawerCount).toHaveText('2 calls');
-    await expect(dashboard.drawerSort('Conversation')).toHaveCount(0);
-
     await fetches.landed();
     expect(await historyLength(page)).toBe(entries);
     expect([...new Set(reads().map((read) => read.split(' ')[0]))]).toEqual([ITEMS]);
-    expect(reads()).toHaveLength(3);
-  });
+    expect(reads()).toHaveLength(2);
 
-  test('has an event’s row lead to the call that holds it, named by the event’s kind; the grains it offers are the catalogue’s', async ({ page, people, projects, collection, shell, dashboard }) => {
-    const { recipes, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipes)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&col=none&d=items&ig=event`)}`);
-
+    await dashboard.drawerGrain.selectOption('event');
     await expect(dashboard.drawerCount).toHaveText('4 events');
-    await expect.poll(() => dashboard.drawerGrain.locator('option').allTextContents()).toEqual(expect.arrayContaining(['Projects', 'Pilot sessions', 'Conversations', 'Calls', 'Events']));
     expect(await dashboard.drawerColumn('Event kind')).toEqual(['Compaction', 'Cache miss', 'Cache miss', 'Wait past the cache\'s lifetime']);
-    await expect(dashboard.drawerNames.first()).toHaveText(/ \d{2}:\d{2}:\d{2}$/);
     await dashboard.drawerItems.first().click();
-    await expect(dashboard.drawerTitle).toHaveText('Items of Project All › Event Compaction');
     await expect(dashboard.drawerCount).toHaveText('1 call');
+    await dashboard.go(dashboardAddress(stateOf(page).replace('&d=items', `&d=items&sel=${recipes}`)));
     await page.reload();
-    await expect(dashboard.drawerTitle).toHaveText('Items of Project All › Event Compaction');
+    await expect(dashboard.drawerTitle).toHaveText(`Items of Project ${names[0]} › Event Compaction`);
     await expect(dashboard.drawerNames).toHaveText(['Call 4']);
   });
 
-  test('is sorted by a heading, largest first and then the other way, asking nothing, for the page alone: held over another tab, gone after a reload', async ({ page, people, projects, collection, shell, dashboard }) => {
-    const { recipes, names, chip } = await tally(people, projects, collection);
+  test('is sorted by a heading, asking nothing, for the page alone: held over another tab, gone after a reload', async ({ page, people, projects, collection, shell, dashboard }) => {
+    const { recipes, chip } = await tally(people, projects, collection);
     const state = `t=all&by=project&m=cost.sum&${chip}&col=none&d=items`;
     const fetches = new PageFetches(page);
     await shell.open(`${projectAddress(recipes)}${dashboardAddress(state)}`);
     await dashboard.settled();
     await expect(dashboard.drawerNames).toHaveText([SPICES, JARS, CHAT, RIDES]);
-    await expect(dashboard.drawerSort('First call')).toHaveText('First call▲');
     await fetches.landed();
     const reads = dashboard.dashboardReads();
 
     await dashboard.drawerSort('Cost').click();
     await expect(dashboard.drawerNames).toHaveText([RIDES, SPICES, CHAT, JARS]);
-    await expect(dashboard.drawerSort('Cost')).toHaveText('Cost▼');
-    await expect(dashboard.drawerSort('First call')).toHaveText('First call');
-    await dashboard.drawerSort('Cost').click();
-    await expect(dashboard.drawerNames).toHaveText([JARS, CHAT, SPICES, RIDES]);
-    await dashboard.drawerSort('Conversation').click();
-    await expect(dashboard.drawerNames).toHaveText([RIDES, SPICES, CHAT, JARS]);
     expect(reads()).toEqual([]);
     expect(stateOf(page)).toBe(state);
 
-    // The list of another row stands by it, a list of calls in its own order.
-    await dashboard.drawerSort('Cost').click();
-    await dashboard.row(names[0]).hover();
-    await dashboard.rowItems(dashboard.row(names[0])).click();
-    await expect(dashboard.drawerNames).toHaveText([SPICES, CHAT, JARS]);
-    await dashboard.drawerGrain.selectOption('call');
-    await expect(dashboard.drawerSort('Time')).toHaveText('Time▲');
-    await dashboard.drawerGrain.selectOption('conversation');
-    await expect(dashboard.drawerNames).toHaveText([SPICES, CHAT, JARS]);
     await dashboard.newView.click();
     await dashboard.lineTabs.first().click();
-    await expect(dashboard.drawerNames).toHaveText([SPICES, CHAT, JARS]);
-
+    await expect(dashboard.drawerNames).toHaveText([RIDES, SPICES, CHAT, JARS]);
     await page.reload();
-    await expect(dashboard.drawerNames).toHaveText([SPICES, JARS, CHAT]);
+    await expect(dashboard.drawerNames).toHaveText([SPICES, JARS, CHAT, RIDES]);
   });
 
-  test('says how many items there are where it holds the first of them alone', async ({ people, projects, collection, shell, dashboard, dashboardBounds }) => {
-    const { recipes, chip } = await tally(people, projects, collection);
-    await dashboardBounds.set({ items: 2 });
-    await shell.open(`${projectAddress(recipes)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&col=none&d=items`)}`);
-
-    await expect(dashboard.drawerCount).toHaveText('The first 2 of 4 conversations, in time order');
-    await expect(dashboard.drawerNames).toHaveText([SPICES, JARS]);
-  });
-
-  test('that is refused stands in the banner with its Retry, the view drawn and the drawer saying so; one with no items says that', async ({ page, people, projects, collection, shell, dashboard, dashboardBounds }) => {
+  test('that is refused stands in the banner with its Retry, the view drawn and the drawer saying so', async ({ page, people, projects, collection, shell, dashboard, dashboardBounds }) => {
     const { recipes, names, chip } = await tally(people, projects, collection);
     await shell.open(`${projectAddress(recipes)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&col=none`)}`);
     await dashboard.settled();
@@ -285,53 +209,9 @@ test.describe('The list', () => {
     await dashboard.retry.click();
     await expect(dashboard.drawerNames).toHaveCount(4);
     await expect(dashboard.banner).toHaveCount(0);
-
-    await dashboard.go(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&c=source:standalone&col=none&d=items`));
-    await expect(dashboard.drawerEmpty).toHaveText('Nothing in this scope');
-    await expect(dashboard.drawerCount).toHaveText('0 conversations');
   });
 
-  test('has the focus’s ring on an item a view can be opened on, under the pointer, which opens it with the drawer closed, and at rest on the focus’s, which drops it; an item of a part with no things has none', async ({
-    page,
-    people,
-    projects,
-    collection,
-    shell,
-    dashboard,
-  }) => {
-    const { recipes, chip } = await tally(people, projects, collection);
-    const state = `t=all&by=model&m=cost.sum&${chip}&col=none`;
-    await shell.open(`${projectAddress(recipes)}${dashboardAddress(`${state}&d=items`)}`);
-    await dashboard.settled();
-    await expect(dashboard.drawerNames).toHaveCount(4);
-    await expect(dashboard.ring(dashboard.drawer)).toHaveCount(0);
-    await dashboard.drawerGrain.selectOption('psession');
-    await expect(dashboard.drawerNames).toHaveText(['#2 Sort the spices', CHAT, '#2 Tidy the ride notes']);
-    const chat = dashboard.drawerItem(CHAT);
-    await expect(dashboard.ring(chat)).toBeHidden();
-    await chat.hover();
-    await expect(dashboard.ring(chat)).toBeVisible();
-    await expect(dashboard.ring(chat)).toHaveAccessibleName('Focus on this Pilot session: open the view on it');
-    const key = await chat.getAttribute('data-key');
-
-    await dashboard.ring(chat).click();
-    await expect(dashboard.pathValues.last()).toHaveText(CHAT);
-    expect(stateOf(page)).toMatch(new RegExp(`&f=psession:${key}$`));
-    await expect(dashboard.drawer).toHaveCount(0);
-
-    await dashboard.go(dashboardAddress(`${state}&d=items&ig=psession&f=psession:${key}`));
-    await expect(dashboard.drawerNames).toHaveCount(3);
-    await expect(dashboard.ring(chat)).toBeVisible();
-    await expect(dashboard.ring(chat)).toHaveAccessibleName('The focus. A click drops it; the drill path and the filters stay');
-    await expect(dashboard.ring(dashboard.drawerItem('#2 Sort the spices'))).toBeHidden();
-    const entries = await historyLength(page);
-    await dashboard.ring(chat).click();
-    await expect.poll(() => stateOf(page)).toBe(`${state}&d=items&ig=psession`);
-    expect(await historyLength(page)).toBe(entries + 1);
-    await expect(dashboard.drawerNames).toHaveCount(3);
-  });
-
-  test('scrolls both ways, its headings in sight and no cell wrapping, and comes back where it was after another tab and a reload, another list at its top; the walk’s event reads it again in place', async ({
+  test('comes back where it was scrolled to after another tab and, at the width the drawer was dragged to, after a reload, another list at its top; the walk’s event reads it again in place', async ({
     page,
     people,
     projects,
@@ -346,14 +226,8 @@ test.describe('The list', () => {
     await shell.open(`${projectAddress(recipes)}${dashboardAddress(state, 'items')}`);
     await deploymentSse.ensureConnected();
     await expect(dashboard.drawerItems).toHaveCount(16);
-    const head = dashboard.drawerSort('Cost');
-    const top = (await box(head)).y;
-    const heights = await dashboard.drawerItems.evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
-    expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(2);
-
     await dashboard.drawerList.evaluate((list) => list.scrollTo(300, 180));
     expect(await dashboard.drawerScroll()).toEqual({ top: 180, left: 300 });
-    expect((await box(head)).y).toBeCloseTo(top, 0);
     await expect.poll(() => dashboard.keptScroll('items')).toMatchObject({ drawer: 180 });
 
     await more();
@@ -369,8 +243,11 @@ test.describe('The list', () => {
     await expect(dashboard.drawerItems).toHaveCount(32);
     await expect.poll(async () => (await dashboard.drawerScroll()).top).toBe(180);
     expect(reads().filter((read) => read.startsWith(ITEMS))).toEqual([]);
+    await dragLine(page, dashboard.drawerDivider, 100);
+    await expect(dashboard.drawerDivider).toHaveAttribute('aria-valuenow', '540');
     await page.reload();
     await expect(dashboard.drawerItems).toHaveCount(32);
+    await expect(dashboard.drawerDivider).toHaveAttribute('aria-valuenow', '540');
     await expect.poll(async () => (await dashboard.drawerScroll()).top).toBe(180);
 
     await dashboard.row(names[0]).hover();
@@ -387,91 +264,5 @@ test.describe('The list', () => {
     await dashboard.rowItems(dashboard.row(names[1])).click();
     await expect(dashboard.drawerItems).toHaveCount(3);
     expect((await dashboard.drawerScroll()).top).toBe(0);
-  });
-});
-
-test.describe('The drawer’s width', () => {
-  test.use({ viewport: { width: 1600, height: 800 } });
-
-  const now = (line: Locator, width: number) => expect(line).toHaveAttribute('aria-valuenow', String(width));
-
-  test('is half the window until its divider is dragged or moved by the arrow keys, then kept as a share of the window, one for every tab, after a reload too; the chart draws at the width it leaves', async ({ page, people, projects, collection, shell, dashboard }) => {
-    const { recipes, chip } = await tally(people, projects, collection);
-    const state = `t=all&by=project&m=cost.sum&${chip}&col=none&d=items`;
-    await shell.open(`${projectAddress(recipes)}${dashboardAddress(state)}`);
-    await dashboard.settled();
-    await now(dashboard.drawerDivider, 800);
-    expect((await box(dashboard.drawer)).width).toBeCloseTo(800, 0);
-    const chart = (await box(dashboard.rowsChart)).width;
-
-    await dragLine(page, dashboard.drawerDivider, 200);
-    await now(dashboard.drawerDivider, 600);
-    expect((await box(dashboard.drawer)).width).toBeCloseTo(600, 0);
-    await expect.poll(async () => (await box(dashboard.rowsChart)).width).toBeCloseTo(chart + 200, 0);
-    await dashboard.drawerDivider.focus();
-    await page.keyboard.press('ArrowLeft');
-    await now(dashboard.drawerDivider, 616);
-    await page.keyboard.press('ArrowRight');
-    await now(dashboard.drawerDivider, 600);
-
-    await dashboard.go(dashboardAddress(state.replace('by=project', 'by=model'), 'beside'));
-    await now(dashboard.drawerDivider, 600);
-    await page.reload();
-    await now(dashboard.drawerDivider, 600);
-    // Three eighths of another window.
-    await page.setViewportSize({ width: 1200, height: 800 });
-    await now(dashboard.drawerDivider, 450);
-  });
-
-  test('is no narrower than 360 px and leaves 440 px to the main area, one held in for want of room staying kept; what opens beside it stays in the main area’s sight, and Esc closes that first', async ({ page, people, projects, collection, shell, dashboard }) => {
-    const { recipes } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipes)}${dashboardAddress(`t=all&by=project&m=cost.sum&c=project:${recipes}&col=none&d=items`)}`);
-    await dashboard.settled();
-    await dragLine(page, dashboard.drawerDivider, 700);
-    await now(dashboard.drawerDivider, 360);
-    await expect(dashboard.drawerDivider).toHaveAttribute('aria-valuemin', '360');
-    await dragLine(page, dashboard.drawerDivider, -1000);
-    await now(dashboard.drawerDivider, 1160);
-    const main = await box(dashboard.main);
-    expect(main.width).toBeCloseTo(440, 0);
-
-    // The picker's button stands too near the main area's end for the picker to open under it.
-    await expect(dashboard.chips).toContainText('Recipes');
-    expect(main.x + main.width - (await box(dashboard.addFilter)).x).toBeLessThan(200);
-    await dashboard.addFilter.click();
-    const picker = await box(page.getByTestId('dashboard.filter.picker'));
-    expect(picker.x).toBeGreaterThanOrEqual(main.x);
-    expect(picker.x + picker.width).toBeLessThanOrEqual(main.x + main.width);
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('dashboard.filter.picker')).toHaveCount(0);
-    await expect(dashboard.drawer).toBeVisible();
-
-    await page.setViewportSize({ width: 1000, height: 800 });
-    await now(dashboard.drawerDivider, 560);
-    await page.setViewportSize({ width: 1600, height: 800 });
-    await now(dashboard.drawerDivider, 1160);
-    await page.keyboard.press('Escape');
-    await expect(dashboard.drawer).toHaveCount(0);
-  });
-
-  test('follows the pointer at 110 % too, the chart’s crosshair with it', async ({ page, people, projects, collection, shell, dashboard }) => {
-    await page.addInitScript(() => localStorage.setItem('pilot', JSON.stringify({ ...JSON.parse(localStorage.getItem('pilot') ?? '{}'), size: 4 })));
-    const { recipes, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipes)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&col=none&d=items`)}`);
-    await dashboard.settled();
-    const before = await box(dashboard.drawerDivider);
-    expect(before.x + before.width / 2).toBeCloseTo(800, -1);
-
-    await dragLine(page, dashboard.drawerDivider, 150, false);
-    const held = await box(dashboard.drawerDivider);
-    expect(Math.abs(held.x - before.x - 150)).toBeLessThanOrEqual(1);
-    await page.mouse.up();
-    expect((await box(dashboard.drawerDivider)).x).toBeCloseTo(held.x, 0);
-
-    const bar = await box(dashboard.rows.first().locator('.bseg').first());
-    const at = bar.x + bar.width / 2;
-    await page.mouse.move(at, bar.y + bar.height / 2);
-    const cross = await box(dashboard.cross.first());
-    expect(Math.abs(cross.x + cross.width / 2 - at)).toBeLessThanOrEqual(1);
   });
 });
