@@ -21,6 +21,7 @@ import type { People } from '../support/people';
 import type { ProgressStep, Projects } from '../support/projects';
 
 const TITLE = 'Running slice 049';
+const PHONE = { width: 390, height: 844 };
 const WIDE = { width: 1800, height: 800 };
 const MINUTE = 60_000;
 
@@ -107,6 +108,7 @@ test.describe('The time a running work item still takes', () => {
     projects,
     timeline,
     projectHead,
+    phoneTabs,
     shell,
     deploymentSse,
   }) => {
@@ -153,6 +155,14 @@ test.describe('The time a running work item still takes', () => {
     await expect.poll(height).toBe(2 * row);
     await page.setViewportSize(WIDE);
     await expect.poll(height).toBe(row);
+
+    // On a phone the head's one line has it too, and the Plan tab none of its own.
+    await page.setViewportSize(PHONE);
+    await expect(projectHead.eta).toHaveText('1 h');
+    await projectHead.donut.click();
+    await expect(phoneTabs.plan.root).toBeVisible();
+    await expect(phoneTabs.plan.root.locator('.eta-badge')).toHaveCount(0);
+    await page.setViewportSize(WIDE);
 
     // Stopped, it runs no more: no badge, and nothing in its place.
     await projects.stop(work);
