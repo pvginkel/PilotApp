@@ -166,6 +166,7 @@ test.describe('A document in its tab', () => {
     // One press that writes at a time (F148): each waits for the answer before it.
     await overlay.blockAt('A1').done.click();
     await expect(overlay.segment('A1')).toHaveClass(/\bdone\b/);
+    await expect(overlay.unsent).toHaveText('Unsent');
     await overlay.blockAt('D1').option('Tunnel').click();
     await expect(overlay.segment('D1')).toHaveClass(/\bdone\b/);
     await expect(overlay.blockAt('D1').option('Tunnel')).toHaveAttribute('data-chosen', 'true');
