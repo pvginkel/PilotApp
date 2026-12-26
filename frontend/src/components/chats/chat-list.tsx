@@ -29,10 +29,11 @@
  * reply the person has not seen and this page does not show it at its end (F178.5;
  * use-chat-acts.ts). Where a move of the rows moves the open chat's row, a message to it or to
  * another chat, the list scrolls as little as keeps it in view; a change of the find text is no
- * move.
+ * move. `ChatListFrame` is the list around its rows and `ChatRow` a row, each handed what the list
+ * has read.
  */
 
-import { useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { useRouterState } from '@tanstack/react-router';
 import { ChevronDown, MessageSquarePlus } from 'lucide-react';
 import { ChatMark } from '@/components/chats/chat-mark';
@@ -70,11 +71,41 @@ interface ChatListProps {
   onOpen: (chatId: string) => void;
 }
 
-export function ChatList({ phone, open, newChat, environments, picking, popup, onNewChat, onEnvironments, onOpen }: ChatListProps) {
+export function ChatList({ open, onOpen, ...frame }: ChatListProps) {
   const [find, setFind] = useState('');
   const list = useChatList(find);
   const pane = useRef<HTMLDivElement>(null);
+  return (
+    <ChatListFrame {...frame} find={find} onFind={setFind} pane={pane}>
+      <Rows list={list} phone={frame.phone} open={open} pane={pane} onOpen={onOpen} />
+    </ChatListFrame>
+  );
+}
 
+interface ChatListFrameProps extends Omit<ChatListProps, 'open' | 'onOpen'> {
+  /** The find field's text. */
+  find: string;
+  onFind: (find: string) => void;
+  /** The pane the head and the rows scroll in. */
+  pane: RefObject<HTMLDivElement | null>;
+  /** The rows. */
+  children: ReactNode;
+}
+
+/** The list itself around its rows: its head and its pane, on a phone the page's head over it. */
+export function ChatListFrame({
+  phone,
+  newChat,
+  environments,
+  picking,
+  popup,
+  onNewChat,
+  onEnvironments,
+  find,
+  onFind,
+  pane,
+  children,
+}: ChatListFrameProps) {
   const buttons = (
     <>
       <button
@@ -120,14 +151,14 @@ export function ChatList({ phone, open, newChat, environments, picking, popup, o
           <div className="cl-head">
             <FindField
               value={find}
-              onChange={setFind}
+              onChange={onFind}
               placeholder="Find a chat"
-              onKeyDown={escapeClears(find, () => setFind(''))}
+              onKeyDown={escapeClears(find, () => onFind(''))}
               testId="chats.list.find"
             />
             {!phone && buttons}
           </div>
-          <Rows list={list} phone={phone} open={open} pane={pane} onOpen={onOpen} />
+          {children}
         </div>
         <ScrollBar view={pane} testId="chats.list.scrollbar" />
       </div>
@@ -220,7 +251,7 @@ interface ChatRowProps {
   today: string;
 }
 
-function ChatRow({ chat, href, open, onOpen, phone, fleet, today }: ChatRowProps) {
+export function ChatRow({ chat, href, open, onOpen, phone, fleet, today }: ChatRowProps) {
   const unread = useChatRowDot(chat.id, chat.unread);
   return (
     <a
