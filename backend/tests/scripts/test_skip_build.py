@@ -263,9 +263,24 @@ class TestNothingToJudge:
 def test_every_stage_after_the_checkout_is_skipped() -> None:
     pipeline = (ROOT / "Jenkinsfile").read_text()
     stage = r"^ {8}stage\('([^']+)'\) \{\n"
-    skips = r" {12}when \{\n {16}expression \{ !skipped \}\n {12}\}\n"
+    skips = r" {12}when \{\n {16}expression \{ (?:ofMain && )?!skipped \}\n {12}\}\n"
 
     stages = re.findall(stage, pipeline, re.MULTILINE)
 
     assert stages[0] == "Checkout"
     assert re.findall(stage + skips, pipeline, re.MULTILINE) == stages[1:]
+
+
+def test_only_a_build_of_main_builds_images_and_goes_on_to_deploy_them() -> None:
+    pipeline = (ROOT / "Jenkinsfile").read_text()
+
+    held = re.findall(
+        r"stage\('([^']+)'\) \{\n +when \{\n +expression \{ ofMain\b", pipeline
+    )
+
+    assert held == ["Build images", "Move dev-latest tags", "Write image pins"]
+    images, after = pipeline.split("stage('Build images')")[1].split(
+        "stage('Move dev-latest tags')"
+    )
+    assert images.count("helmCharts.kaniko2(") == pipeline.count("helmCharts.kaniko2(")
+    assert after.count("writeVersionPins(") == pipeline.count("writeVersionPins(") == 1
