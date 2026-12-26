@@ -320,6 +320,6 @@ loaded on projects of its own (`collection.loadScenario('tally', …)`,
 [`collection.md`](collection.md#testing-it)), over a time that holds the 4,040 s before its load,
 and keeps the dashboard current with `collection.walk()`. A dashboard spec loads no `supper`, whose
 second kind of work stays in the worker's record and changes what a later spec's drill opens.
-`dashboardBounds` sets the engine's timeout, its holds and its answers' limits on the worker's
-backend ([`dashboard.md`](dashboard.md#testing-it)), `savedViews` and `customRatios` make what a
+`dashboardBounds` sets the engine's timeout, its holds and the size of a batch of texts on the
+worker's backend ([`dashboard.md`](dashboard.md#testing-it)), `savedViews` and `customRatios` make what a
 spec needs through the API under names of its own, since every spec of a worker shares its record.
