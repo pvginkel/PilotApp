@@ -32,6 +32,8 @@ TREE = {
     "backend/tests/services/test_lamp.py": "",
     "backend/packages/pilot-dsl/tests/test_reader.py": "",
     "frontend/tests/shell/lamp.spec.ts": "",
+    "frontend/tests/support/lamps.test.ts": "",
+    "frontend/src/lib/lamp.test.ts": "",
 }
 """The test files of the app's repository, and a module with the name of a folder."""
 
@@ -82,6 +84,7 @@ class Build:
     """The stages that are not green, beside the one left out."""
     backend: list[dict[str, Any]] = field(default_factory=lambda: [LAMP])
     frontend: list[dict[str, Any]] = field(default_factory=list)
+    unit: list[dict[str, Any]] = field(default_factory=list)
     console: str = LEFT_OUT
     said: str = "1 failed\n"
     """The end of each suite's own output."""
@@ -93,9 +96,18 @@ class Build:
         causes = ["Started by GitHub push by ada"]
         if self.superseded_by:
             causes.append(f"Superseded by #{self.superseded_by}")
-        stages = ["Checkout", "Test backend", "Test frontend", "Test sidecar"]
+        reports = {
+            "Test backend": self.backend,
+            "Test frontend": self.frontend,
+            "Test frontend-unit": self.unit,
+        }
+        stages = ["Checkout", *reports, "Test sidecar"]
         files = ["test-results/junit.xml", "validation-summary.log", "validation.log"]
-        suites = ["pilot-backend-validation", "pilot-frontend-validation"]
+        suites = [
+            "pilot-backend-validation",
+            "pilot-frontend-validation",
+            "pilot-frontend-unit-validation",
+        ]
         return {
             "api/json": {
                 "number": self.number,
@@ -127,10 +139,7 @@ class Build:
                         "enclosingBlockNames": [stage, "Test and build images"],
                         "cases": cases,
                     }
-                    for stage, cases in (
-                        ("Test backend", self.backend),
-                        ("Test frontend", self.frontend),
-                    )
+                    for stage, cases in reports.items()
                 ]
             },
         } | {

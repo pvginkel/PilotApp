@@ -45,8 +45,8 @@ DEV_FAILED_TESTS names, one a line, by the names `kc project test` takes in
 DEV_RERUN_TESTS (docs/suites.md § A test's name). They are the whole of what is
 red or there is no list: none is written where a stage that is no suite is red,
 where a red suite reported no failed test, as one that was killed or never
-started, where Playwright met an error that belongs to no test, or where
-AaC/PilotApp is known to be red too. Then the logs say what failed, which are in
+started, where Playwright or the unit suite met an error that belongs to no test,
+or where AaC/PilotApp is known to be red too. Then the logs say what failed, which are in
 DEV_DELIVERY_DIR, a red suite's own among them.
 
 Exit status:
@@ -145,6 +145,7 @@ SUPERSEDED = re.compile(r"Superseded by #(\d+)")
 SUITES = {
     "Test backend": "pilot-backend-validation",
     "Test frontend": "pilot-frontend-validation",
+    "Test frontend-unit": "pilot-frontend-unit-validation",
 }
 """The stages of the Jenkinsfile whose suites report to Jenkins, each with the
 Job that names its artifacts' folder. The sidecar's, the collector's and the
@@ -155,8 +156,14 @@ SKIPPED_STAGE = re.compile(
 )
 """A stage a red one before it left out, which Jenkins gives as failed too."""
 
-OF_NO_TEST = re.compile(r"errors? (?:was|were) not a part of any test")
-"""How Playwright's own output counts the errors that its report leaves out."""
+OF_NO_TEST = re.compile(
+    r"errors? (?:was|were) not a part of any test"
+    r"|Failed Suites \d|Vitest caught \d+ unhandled error"
+)
+"""How a suite's own output counts the errors that are no test's: Playwright's, which
+its report leaves out, and Vitest's, a file that does not load or a hook that fails,
+whose report gives each as a case under the file's name or the describe's, and an error
+that nothing caught."""
 
 FAILING = ("FAILED", "REGRESSION")
 
@@ -495,7 +502,19 @@ def _frontend_name(files: set[str], case: dict[str, Any]) -> str:
     return f"{spec} › {case['name']}"
 
 
-NAMES = {"Test backend": _backend_name, "Test frontend": _frontend_name}
+def _unit_name(files: set[str], case: dict[str, Any]) -> str:
+    """The test file's path, its describes and its title, as Vitest reports them."""
+    file = case["className"]
+    if f"frontend/{file}" not in files:
+        raise Failed(f"no test file of the unit suite's has the case {case['name']!r}")
+    return f"{file} > {case['name']}"
+
+
+NAMES = {
+    "Test backend": _backend_name,
+    "Test frontend": _frontend_name,
+    "Test frontend-unit": _unit_name,
+}
 
 
 def _red_stages(build: str) -> set[str]:
@@ -533,7 +552,7 @@ def _failed_tests(build: Build, repo: Path, beside: str | None) -> list[str]:
     if not red:
         raise Failed("no stage of it is red")
     if OF_NO_TEST.search(logs):
-        raise Failed("Playwright met an error that belongs to no test")
+        raise Failed("a suite met an error that belongs to no test")
     _have(repo, build.commit)
     folders = ("backend", "frontend")
     listed = _git(repo, "ls-tree", "-r", "--name-only", build.commit, *folders)

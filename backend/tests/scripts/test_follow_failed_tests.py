@@ -33,12 +33,12 @@ def _red(*stages: str) -> dict[str, str]:
 
 
 class TestTheList:
-    def test_has_both_suites_by_the_names_a_rerun_takes_sorted_and_once_each(
+    def test_has_every_suite_by_the_names_a_rerun_takes_sorted_and_once_each(
         self, followed: Followed
     ) -> None:
         unit = "tests.services.test_lamp"
         followed.is_red(
-            red=_red("Test backend", "Test frontend"),
+            red=_red("Test backend", "Test frontend", "Test frontend-unit"),
             backend=[
                 case(f"{unit}.TestLamp.TestWick", "test_burns[a/b.c::d › e-[1]]"),
                 case(unit, "test_is_dim", "REGRESSION"),
@@ -53,17 +53,24 @@ class TestTheList:
                 case("shell/lamp.spec.ts", "A lamp › “On › off” › is read, live"),
                 case("shell/lamp.spec.ts", "A lamp › is dark", "PASSED"),
             ],
+            unit=[
+                case("src/lib/lamp.test.ts", "A lamp > “On > off” > is read, dim"),
+                case("src/lib/lamp.test.ts", "A lamp > is dark", "PASSED"),
+                case("tests/support/lamps.test.ts", "every lamp is counted"),
+            ],
         )
 
         assert followed.follow() == 1
 
         assert followed.list.read_text().splitlines() == [
             "packages/pilot-dsl/tests/test_reader.py::TestRead::test_a_page",
+            "src/lib/lamp.test.ts > A lamp > “On > off” > is read, dim",
             "tests/services/test_lamp.py::TestLamp::TestWick"
             "::test_burns[a/b.c::d › e-[1]]",
             "tests/services/test_lamp.py::test_is_dim",
             "tests/services/test_lamp.py::test_is_lit",
             "tests/shell/lamp.spec.ts › A lamp › “On › off” › is read, live",
+            "tests/support/lamps.test.ts > every lamp is counted",
         ]
 
     def test_goes_by_the_files_of_the_commit_that_was_built(
@@ -126,13 +133,23 @@ class TestTheList:
                 {
                     "said": "  1 failed\n  1 error was not a part of any test, see above\n"
                 },
-                "Playwright met an error that belongs to no test",
+                "a suite met an error that belongs to no test",
                 id="an error of no test",
             ),
             pytest.param(
                 {"said": "  2 errors were not a part of any test, see above\n"},
-                "Playwright met an error that belongs to no test",
+                "a suite met an error that belongs to no test",
                 id="errors of no test",
+            ),
+            pytest.param(
+                {"said": "⎯⎯⎯ Failed Suites 1 ⎯⎯⎯\n"},
+                "a suite met an error that belongs to no test",
+                id="a unit test file that does not load",
+            ),
+            pytest.param(
+                {"said": "Vitest caught 2 unhandled errors during the test run.\n"},
+                "a suite met an error that belongs to no test",
+                id="errors of the unit suite's that nothing caught",
             ),
             pytest.param(
                 {"backend": [LAMP, case("", "tests.services.test_lamp")]},
@@ -146,6 +163,14 @@ class TestTheList:
                 },
                 "no spec has the case",
                 id="a spec that is not there",
+            ),
+            pytest.param(
+                {
+                    "red": _red("Test frontend-unit"),
+                    "unit": [case("src/lib/gone.test.ts", "A lamp > is lit")],
+                },
+                "no test file of the unit suite's has the case",
+                id="a unit test file that is not there",
             ),
             pytest.param({"red": {}}, "no stage of it is red", id="no red stage"),
         ],

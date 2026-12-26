@@ -266,16 +266,16 @@ The follow, run again on the commit whose rollout failed, then says how that end
 
 **The failing tests are listed by name**, in the file `DEV_FAILED_TESTS` names, as
 [`suites.md`](suites.md#a-tests-name) has them: the command reads them from the reports the
-backend's and Playwright's suites give Jenkins. What the driver does with the list, and with a red
-that has none, is the plugin's `docs/run-loop.md`'s to say. A test that Playwright's retries in CI
-passed is not red there, and is in no list.
+backend's suite, Playwright's and the frontend's unit suite give Jenkins. What the driver does with
+the list, and with a red that has none, is the plugin's `docs/run-loop.md`'s to say. A test that
+Playwright's retries in CI passed is not red there, and is in no list.
 
 **The list is all that is red, or there is none**, since the driver takes a part for the whole.
-There is none where a stage beside the two suites is red (the sidecar's tests, the editors' proxy's,
-the collector's, an image, or `Build codeproxy`, after which no suite runs), where a red suite
-reported no failed test, as one that ran out of its time does, where a test of the frontend's unit
-suite is red, which the command knows no name of, where Playwright met an error that belongs to no
-test, and where `AaC/PilotApp` is known to be red too. The output says why, and the test-fixer goes
+There is none where a stage beside those three suites is red (the sidecar's tests, the editors'
+proxy's, the collector's, an image, or `Build codeproxy`, after which no suite runs), where a red
+suite reported no failed test, as one that ran out of its time does, where Playwright or the unit
+suite met an error that belongs to no test, as a file that does not load, and where `AaC/PilotApp`
+is known to be red too. The output says why, and the test-fixer goes
 by it and by the logs in the command's folder: the build's console, and each red suite's own output,
 which the console does not have.
 
