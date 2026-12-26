@@ -29,8 +29,8 @@
  * reply the person has not seen and this page does not show it at its end (F178.5;
  * use-chat-acts.ts). Where a move of the rows moves the open chat's row, a message to it or to
  * another chat, the list scrolls as little as keeps it in view; a change of the find text is no
- * move. `ChatListFrame` is the list around its rows and `ChatRow` a row, each handed what the list
- * has read.
+ * move. `ChatListFrame` is the list around its rows, `ChatRows` what stands in them and `ChatRow` a
+ * row, each handed what the list has read.
  */
 
 import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
@@ -73,11 +73,12 @@ interface ChatListProps {
 
 export function ChatList({ open, onOpen, ...frame }: ChatListProps) {
   const [find, setFind] = useState('');
+  const fleet = useFleet();
   const list = useChatList(find);
   const pane = useRef<HTMLDivElement>(null);
   return (
     <ChatListFrame {...frame} find={find} onFind={setFind} pane={pane}>
-      <Rows list={list} phone={frame.phone} open={open} pane={pane} onOpen={onOpen} />
+      <ChatRows list={list} fleet={fleet} phone={frame.phone} open={open} pane={pane} onOpen={onOpen} />
     </ChatListFrame>
   );
 }
@@ -166,8 +167,9 @@ export function ChatListFrame({
   );
 }
 
-interface RowsProps {
+interface ChatRowsProps {
   list: Chats;
+  fleet: Fleet | undefined;
   phone: boolean;
   open: string | null;
   /** The pane the rows scroll in. */
@@ -175,9 +177,9 @@ interface RowsProps {
   onOpen: (chatId: string) => void;
 }
 
-function Rows({ list, phone, open, pane, onOpen }: RowsProps) {
+/** What the list reads, as it stands under its head: a row per chat and "<n> more", or the line in their place. */
+export function ChatRows({ list, fleet, phone, open, pane, onOpen }: ChatRowsProps) {
   const today = useToday();
-  const fleet = useFleet();
   const href = useRouterState({ select: (state) => state.location.href });
   useOpenRowInView(list, open, pane);
   const go = (event: MouseEvent, chatId: string) => {
