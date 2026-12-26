@@ -13,7 +13,7 @@
  * of the project reads "The conversation did not load".
  */
 
-import { useMemo, useRef, type RefObject } from 'react';
+import { useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import { Square } from 'lucide-react';
 import { ChatSection } from '@/components/chat/chat-section';
 import { PILOT } from '@/components/chat/party';
@@ -37,26 +37,46 @@ interface ConversationOverlayProps {
 }
 
 export function ConversationOverlay({ projectId, conversationId }: ConversationOverlayProps) {
-  const close = useOverlayClose();
   const { data, error } = useGetProjectsTimelineByProjectId({ path: { project_id: projectId } });
   const conversation = data?.conversations.find((each) => each.id === conversationId);
   const failed = error !== null || (data !== undefined && conversation === undefined);
+  const stop = useConversationStop(projectId);
   const body = useRef<HTMLDivElement>(null);
+  return (
+    <ConversationSheet conversationId={conversationId} conversation={conversation} failed={failed} onStop={() => stop(conversationId)} body={body}>
+      {conversation && <Transcript key={conversationId} conversation={conversation} body={body} />}
+    </ConversationSheet>
+  );
+}
+
+interface ConversationSheetProps {
+  conversationId: string;
+  /** The conversation, once read. */
+  conversation: Conversation | undefined;
+  /** The read failed, or its address names no conversation of the project. */
+  failed: boolean;
+  /** Writes the Stop of Pilot's answer in it. */
+  onStop: () => Promise<void>;
+  /** Its body, which scrolls. */
+  body: RefObject<HTMLDivElement | null>;
+  /** The transcript, once the conversation is read. */
+  children: ReactNode;
+}
+
+/** The overlay around the transcript: its head, and its body, or that the conversation did not load. */
+export function ConversationSheet({ conversationId, conversation, failed, onStop, body, children }: ConversationSheetProps) {
+  const close = useOverlayClose();
   return (
     <Overlay
       showing={`conversation ${conversationId}`}
       titles={conversation && <Titles conversation={conversation} />}
-      acts={conversation?.answering && <Stop projectId={projectId} conversationId={conversation.id} />}
+      acts={conversation?.answering && <Stop onStop={onStop} />}
       foot={null}
       onClose={close}
       bodyRef={body}
       ownScroll
     >
-      {failed ? (
-        <DidNotLoad what="The conversation" />
-      ) : (
-        conversation && <Transcript key={conversationId} conversation={conversation} body={body} />
-      )}
+      {failed ? <DidNotLoad what="The conversation" /> : children}
     </Overlay>
   );
 }
@@ -81,9 +101,8 @@ function Titles({ conversation }: { conversation: Conversation }) {
 }
 
 /** Stop of Pilot's answer in the conversation, at once. */
-function Stop({ projectId, conversationId }: { projectId: string; conversationId: string }) {
-  const stop = useConversationStop(projectId);
-  const stopping = useStopConversation(() => stop(conversationId));
+function Stop({ onStop }: { onStop: () => Promise<void> }) {
+  const stopping = useStopConversation(onStop);
   return (
     <button
       type="button"
