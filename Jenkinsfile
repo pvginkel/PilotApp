@@ -145,7 +145,8 @@ pipeline {
             }
             parallel {
                 // Playwright, on the Jenkins nodes, for the cores its four workers keep busy. Its CPU
-                // request holds its share of them against the pod's own tests and image builds.
+                // request holds its share of them against the unit suite's Job and the pod's own tests
+                // and image builds.
                 stage('Test frontend') {
                     steps {
                         script {
@@ -183,26 +184,24 @@ pipeline {
                     }
                 }
 
-                // The frontend's unit tests, in Node and in headless Chromium. They have no backend and
-                // no database, so the Job has no service. It runs where the backend's does and under its
-                // limit, for the few minutes it takes.
+                // The frontend's unit tests, in Node and in headless Chromium, on the config's four
+                // workers, at a peak of 2.8 GiB. They have no backend and no database, so the Job has no
+                // service. It runs beside Playwright and gives way to it, the longer of the two: at a
+                // tenth of Playwright's request it takes the cores Playwright leaves, and the limit
+                // keeps it off the five of the node's eight that Playwright uses at most.
                 stage('Test frontend-unit') {
                     steps {
                         script {
                             modernApp.testSuites(
                                 job: 'pilot-frontend-unit-validation',
-                                nodes: 'other',
-                                cpu: [request: '100m', limit: '2400m'],
+                                nodes: 'jenkins',
+                                cpu: [request: '100m', limit: '3'],
                                 install: 'uv sync --locked --no-dev',
                                 run: 'uv run --no-sync',
                                 suites: ['frontend-unit'],
                                 services: [],
                                 env: [
                                     BUILD_CACHE: 'true',
-                                    // Two for the pod's 2.4 cores, at a peak of 2.0 GiB, where the
-                                    // config's four take 2.8 beside production's pods. Vitest reads
-                                    // the variable itself.
-                                    VITEST_MAX_WORKERS: '2',
                                 ],
                                 secrets: [],
                             )
