@@ -207,7 +207,9 @@ test.describe('The list', () => {
     expect(stateOf(page)).toBe(`${state}&ig=pturn`);
     await dashboard.drawerList.evaluate((list) => (list.scrollTop = 25));
 
-    await dashboard.drawerItems.first().click();
+    // Pressed low on the row, clear of the headings over its top: Playwright would else scroll the list to press it, and the list
+    // keeps where that left it or not by which comes first, the frame that says so or the list's replacement.
+    await dashboard.drawerItems.first().click({ position: { x: 20, y: 40 } });
     await expect(dashboard.drawerCount).toHaveText('8 calls in 2 conversations');
     await expect(dashboard.drawerTitle).toHaveText('Items of Project All › Pilot turn Turn 1 · brief');
     await expect(dashboard.drawerNames.first()).toHaveText('Call 1');
