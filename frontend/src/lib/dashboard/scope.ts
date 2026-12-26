@@ -41,6 +41,12 @@ const dimensionOf = (dimensions: Dimensions, key: string) => dimensions?.dimensi
 /** The first order dimension along the part `by`, the one a view in order reads where it names none. */
 const firstOrder = (dimensions: Dimensions, by: string) => dimensions?.dimensions?.find((dimension) => dimension.group === 'order' && dimension.base === by)?.key;
 
+/** What of a state says where its rows and its points lead. */
+const placed = (state: ViewState) => JSON.stringify([state.time, state.by, state.levels, isSeries(state) && [state.presentation, state.axis]]);
+
+/** Whether the rows and the points of the answer at `address` lead on from the view at `state`: it is of its By, its time, its drill and, where it is a series, its presentation and its axis. */
+export const leadsFrom = (address: string, state: ViewState): boolean => placed(readState(address)) === placed(state);
+
 /** What was asked on screen: over time its grain, in order its order dimension, else the By. */
 export function asked(state: ViewState, dimensions: Dimensions): string {
   if (state.presentation === 'time') return state.axis ?? state.by;

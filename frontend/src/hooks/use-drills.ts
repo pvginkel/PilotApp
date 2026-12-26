@@ -3,17 +3,16 @@
  * series into its value or its span of time, an item's dot into the item (`lib/dashboard/scope.ts`), each a
  * new entry, the label of what it was drilled into known by what was drawn. A Call's row and its dot open the
  * reader on its conversation at it (F165.2; `use-call-reads.ts`), and the row of the Turns standing in for
- * their Calls leads nowhere. A click leads only where the answer drawn is of the view at hand: of its By, its
- * time, its drill and the way it is presented, since an answer drawn while the next one is on its way says
- * what its own rows open.
+ * their Calls leads nowhere. A click leads only where the answer drawn is of the view at hand (`leadsFrom`),
+ * since an answer drawn while the next one is on its way says what its own rows open.
  */
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CallReads } from '@/hooks/use-call-reads';
-import { catalogueQuery, knowLabel, stateOf, type Answer } from '@/lib/dashboard/queries';
-import { asked, drilled, intoItem, rowDimension, timed } from '@/lib/dashboard/scope';
+import { catalogueQuery, knowLabel, type Answer } from '@/lib/dashboard/queries';
+import { asked, drilled, intoItem, leadsFrom, rowDimension, timed } from '@/lib/dashboard/scope';
 import type { Series } from '@/lib/dashboard/series-layout';
-import { isSeries, readState, type ViewState } from '@/lib/dashboard/state';
+import type { ViewState } from '@/lib/dashboard/state';
 
 type Point = Series['points'][number];
 type Item = NonNullable<Series['measures'][number]['dots']>[number];
@@ -35,14 +34,11 @@ export interface Drills {
 
 const NONE: Drills = { rows: undefined, series: undefined };
 
-/** What of a state says where its rows and its points lead. */
-const placed = (state: ViewState) => JSON.stringify([state.time, state.by, state.levels, isSeries(state) && [state.presentation, state.axis]]);
-
 /** The clicks of `answer`, drawn for the view `state`, moved by `place`, its Calls read by `calls`. */
 export function useDrills(state: ViewState | null, answer: Answer | undefined, place: (next: ViewState) => void, calls: CallReads): Drills {
   const queryClient = useQueryClient();
   const dimensions = useQuery(catalogueQuery('dimensions')).data;
-  if (state === null || answer === undefined || placed(readState(stateOf(answer.address))) !== placed(state)) return NONE;
+  if (state === null || answer === undefined || !leadsFrom(answer.address, state)) return NONE;
 
   /** The view moved to `next`, where there is one, into the value `value` of `dimension`. */
   const into = (next: ViewState | null, dimension: string, value: string | null, label: string | null) => {
