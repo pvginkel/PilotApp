@@ -1,13 +1,13 @@
 /**
  * The reader (F165.2 to F165.4), a conversation read in the drawer in place of its list: opened from a
- * conversation's item, from a call's, from a row by Call and from a Call's dot in a series, at the call
- * where there is one, each in place of the entry, the transcript's sign after the name of every such row.
- * Its head leads back to the list and closes the drawer, says its facts, and names the conversation that
- * started a sub-agent's. Its rail has a line a call under the days and the long waits, steps through them
- * by the keys and gives way in a narrow drawer; a call's bar stays in sight while it is read. It says in
- * words that a transcript is gone or refused, the calls standing, and that it stops short of the end. It is
- * kept current on the walk's event, and a tab come back to and a reload find it where it was read. What it
- * says of a call is `reader-rules.spec.ts`'s. The figures are the tally's, on two projects of the spec's own.
+ * conversation's item, from a call's, from a row by Call and from a Call's dot in a series, at the call where
+ * there is one, each in place of the entry, the conversation's three reads alone asked and one more where the
+ * dot does not say which it is. What the engine and the collector say of it stands in its head, on its rail
+ * and on its bars, the conversation that started a sub-agent's among it, and the way back leads to the list
+ * it was opened from. Its texts gone or refused are told over the calls, which stand, and calls refused in
+ * the banner. It is kept current on the walk's event, and a tab come back to and a reload find it where it
+ * was read. How its rail, its bars and its place are drawn is the unit tests', beside `reader-calls.tsx`.
+ * The figures are the tally's, on two projects of the spec's own.
  */
 
 import type { Page } from '@playwright/test';
@@ -15,11 +15,10 @@ import type { components } from '@/lib/api/generated/types';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
 import { NONE_LEFT } from '../support/dashboard-bounds';
-import { dragLine } from '../support/drag-line';
 import { expectConsoleError, makeUnique } from '../support/helpers';
 import { waitForSseEvent } from '../support/helpers/test-events';
 import { PageFetches, slowNetwork } from '../support/network';
-import { dashboardAddress, type DashboardPage } from '../support/page-objects/dashboard-page';
+import { dashboardAddress } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import { projectAddress, type Projects } from '../support/projects';
 import { setDesktopViewport } from '../support/screen';
@@ -61,7 +60,7 @@ const paths = (reads: readonly string[]) => [...new Set(reads.map((read) => read
 const listing = (chip: string) => `t=all&by=project&m=cost.sum&${chip}&col=none&d=items`;
 
 test.describe('A conversation', () => {
-  test('is read whole from its row in the list, its head and its facts, its calls on the rail and each under its bar; the way back finds the list where it was, and nothing but the conversation is asked', { tag: '@core' }, async ({
+  test('is read whole from its row in the list, its head and its facts, its calls on the rail and each under its bar; the way back finds the list where it was, and nothing but the conversation is asked; from a call’s row it is read at that call, its line and its bar marked', { tag: '@core' }, async ({
     page,
     people,
     projects,
@@ -86,27 +85,15 @@ test.describe('A conversation', () => {
 
     await expect(reader.title).toHaveText(SPICES);
     await expect(reader.facts).toHaveText(/^7 calls · \$0\.85 · \w{3} \d{1,2} \w{3} \d{2}:\d{2} → (.* )?\d{2}:\d{2} · 1 h 6 min · opus-4-5 high$/);
-    await expect(reader.startedBy).toHaveCount(0);
-    await expect(reader.unread).toHaveCount(0);
-    await expect(reader.stopped).toHaveCount(0);
     await expect(reader.lines).toHaveCount(7);
     await expect(reader.bars).toHaveCount(7);
-    expect(await reader.selected()).toEqual({ lines: [], bars: [] });
     expect(stateOf(page)).toBe(`${state}&it=conversation,${spices.id}`);
     await expect(dashboard.drawerList).toHaveCount(0);
 
-    // The rail: the time, what the call did, its signs and its cost; the day, and the wait of more than an hour.
+    // What the engine says of a call, under the keys the reader looks it up by: a line's words, a bar's figures, what went wrong and the wait past the cache's lifetime.
     await expect(reader.line('Call 1')).toHaveText(/^\d{2}:\d{2}Read list\.md\$0\.22$/);
-    await expect(reader.days.first()).toHaveText(/^\w{3} \d{1,2} \w{3}$/);
-    await expect(reader.waits).toHaveText(['1 h 3 min']);
-    expect(await reader.signs(reader.line('Call 4'))).toEqual(['Compaction', 'Cache miss']);
-    expect(await reader.signs(reader.line('Call 6'))).toEqual(['Cache miss', 'Wait past the cache\'s lifetime']);
-
-    // The bars: the two times never overlap, and what went wrong with its detail; the wait's line says the wait.
-    await expect(reader.figures(reader.bar('Call 1'))).toHaveText(['Cost $0.22', 'Took 13s', 'Context 22k', 'Output 280']);
     await expect(reader.figures(reader.bar('Call 6'))).toHaveText(['Cost $0.24', 'Took 13s', 'Waited 1h 03m', 'Context 24k', 'Output 300']);
     expect(await reader.wrongs(reader.bar('Call 4'))).toEqual(['Compaction: auto', 'Cache miss: $0.25, compaction']);
-    expect(await reader.wrongs(reader.bar('Call 6'))).toEqual(['Cache miss: $0.24, ttl']);
     // After midnight the wait may run over it, its line then saying the day too.
     await expect(reader.gaps.last()).toHaveText(/1 h 3 min wait, past the cache’s lifetime$/);
 
@@ -117,7 +104,21 @@ test.describe('A conversation', () => {
     await expect.poll(() => paths(reads())).toEqual(readsOf(spices.id));
     expect(await historyLength(page)).toBe(entries);
 
-    await dashboard.drawerItem(SPICES).getByRole('button').focus();
+    // The one call of it the view holds, by a press and by Enter on its name.
+    const calls = state.replace('&ig=conversation', '&ig=call');
+    await dashboard.drawerGrain.selectOption({ value: 'call' });
+    await expect(dashboard.drawerNames).toHaveText(['Call 4']);
+    const call = await dashboard.drawerItem('Call 4').getAttribute('data-key');
+    await dashboard.drawerItem('Call 4').click();
+    await expect(reader.title).toHaveText(SPICES);
+    await expect(reader.bars).toHaveCount(7);
+    expect(await reader.selected()).toEqual({ lines: ['Call 4'], bars: ['Call 4'] });
+    expect(stateOf(page)).toBe(`${calls}&it=conversation,${spices.id}&call=${call}`);
+    await reader.back.click();
+    await expect(dashboard.drawerNames).toHaveText(['Call 4']);
+    expect(stateOf(page)).toBe(calls);
+
+    await dashboard.drawerItem('Call 4').getByRole('button').focus();
     await page.keyboard.press('Enter');
     await expect(reader.title).toHaveText(SPICES);
     await page.keyboard.press('Escape');
@@ -125,45 +126,17 @@ test.describe('A conversation', () => {
     await expect(dashboard.banner).toHaveCount(0);
   });
 
-  test('is read at a call from the call’s row in the list, its line and its bar marked and in sight, and named before its reading has come', async ({ page, people, projects, collection, shell, dashboard }) => {
-    await setDesktopViewport(page, { width: 1600, height: 420 });
-    const { project, chip } = await tally(people, projects, collection);
-    const state = `${listing(chip)}&ig=call`;
-    await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
-    await expect(dashboard.drawerItems).toHaveCount(16);
-    await expect(dashboard.transcriptSign(dashboard.drawerList)).toHaveCount(16);
-    const at = (await dashboard.drawerColumn('Conversation')).lastIndexOf(SPICES);
-    await expect(dashboard.drawerNames.nth(at)).toHaveText('Call 7');
-    const call = await dashboard.drawerItems.nth(at).getAttribute('data-key');
-
-    await dashboard.drawerItems.nth(at).click();
-
-    const { reader } = dashboard;
-    await expect(reader.title).toHaveText(SPICES);
-    await expect(reader.bars).toHaveCount(7);
-    expect(await reader.selected()).toEqual({ lines: ['Call 7'], bars: ['Call 7'] });
-    expect(await reader.inSight(reader.line('Call 7'))).toBe(true);
-    expect(await reader.inSight(reader.bar('Call 7'))).toBe(true);
-    expect(after(page, state)).toMatch(new RegExp(`^&it=conversation,[0-9a-f-]+&call=${call}$`));
-    await reader.back.click();
-    await expect(dashboard.drawerItems).toHaveCount(16);
-    expect(stateOf(page)).toBe(state);
-  });
-
-  test('is read at a call from its row by Call, which carries the transcript’s sign at rest and under the pointer; a row of any other By carries none and drills', async ({ page, people, projects, collection, shell, dashboard }) => {
+  test('is read at a call from its row by Call, asking nothing else, the items of that row behind it; a row of any other By drills', async ({ page, people, projects, collection, shell, dashboard }) => {
     const { project, chip, rides } = await tally(people, projects, collection);
     const state = `t=all&by=call&m=cost.sum&${chip}&col=none`;
     const fetches = new PageFetches(page);
     await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
     await dashboard.settled();
     await expect(dashboard.rows).toHaveCount(16);
-    await expect(dashboard.transcriptSign(dashboard.rowsChart)).toHaveCount(16);
     await fetches.landed();
     const [entries, reads] = [await historyLength(page), dashboard.dashboardReads()];
     // The dearest call, the first of the ride notes'.
     const row = dashboard.rows.first();
-    await row.hover();
-    await expect(dashboard.transcriptSign(row)).toHaveCount(1);
     const call = await row.getAttribute('data-key');
 
     await row.getByTestId('dashboard.row.value').click();
@@ -171,7 +144,6 @@ test.describe('A conversation', () => {
     const { reader } = dashboard;
     await expect(reader.title).toHaveText(RIDES);
     expect(await reader.selected()).toEqual({ lines: ['Call 1'], bars: ['Call 1'] });
-    await expect(dashboard.tip).toBeHidden();
     expect(after(page, state)).toMatch(new RegExp(`^&d=items&sel=${call}&it=conversation,[0-9a-f-]+&call=${call}$`));
     await fetches.landed();
     await expect.poll(() => paths(reads())).toEqual(readsOf(rides.id));
@@ -182,18 +154,13 @@ test.describe('A conversation', () => {
     await fetches.landed();
     await expect.poll(() => paths(reads())).toEqual([...readsOf(rides.id), '/api/dashboard/items']);
 
-    await row.focus();
-    await page.keyboard.press('Enter');
-    await expect(reader.title).toHaveText(RIDES);
-
     await dashboard.go(dashboardAddress(state.replace('by=call', 'by=conversation')));
     await expect(dashboard.rows).toHaveCount(4);
-    await expect(dashboard.transcriptSign(dashboard.rowsChart)).toHaveCount(0);
     await dashboard.row(JARS).click();
     await expect(dashboard.pathValues).toHaveText([JARS]);
   });
 
-  test('of a sub-agent’s names the one that started it, a press on which reads that one at the call that did', async ({ page, people, projects, collection, shell, dashboard }) => {
+  test('of a sub-agent’s names the one that started it, a press on which reads that one at the call that did; that call’s line of the agent leads back, where the agent that started it sent the first message', async ({ page, people, projects, collection, shell, dashboard }) => {
     const { project, chip, spices, jars } = await tally(people, projects, collection);
     // Opened by a link.
     await shell.open(`${projectAddress(project)}${dashboardAddress(`${listing(chip)}&it=conversation,${jars.id}`)}`);
@@ -210,12 +177,21 @@ test.describe('A conversation', () => {
     expect(await reader.selected()).toEqual({ lines: ['Call 2'], bars: ['Call 2'] });
     expect(stateOf(page)).toMatch(new RegExp(`&it=conversation,${spices.id}&call=\\d+$`));
     expect(await historyLength(page)).toBe(entries);
+
+    await reader.tools(reader.texts('Call 2')).getByText('Find where the jars are counted', { exact: true }).click();
+
+    await expect(reader.title).toHaveText(JARS);
+    expect(stateOf(page)).toMatch(new RegExp(`&it=conversation,${jars.id}$`));
+    expect(await historyLength(page)).toBe(entries);
+    const task = reader.messages(reader.texts('Call 1'));
+    await expect(reader.sender(task)).toHaveText('The agent that started it');
+    await expect(reader.words(task)).toHaveText(/^Stir the pot and taste the broth/);
     await reader.back.click();
     await expect(dashboard.drawerNames).toHaveText([SPICES, JARS, CHAT, RIDES]);
   });
 });
 
-test('A Call’s dot in a series reads the call’s conversation at it, asked since the dot does not say it, a refusal in the banner with its Retry and a move made meanwhile letting it go; behind it stand the items of its point', async ({
+test('A Call’s dot in a series reads the call’s conversation at it, asked since the dot does not say it, a refusal in the banner with its Retry and a move made meanwhile letting it go; behind it stand the items of its point, in order too, named with nothing looked up', async ({
   page,
   backendUrl,
   people,
@@ -244,9 +220,14 @@ test('A Call’s dot in a series reads the call’s conversation at it, asked si
   ]);
   await fetches.landed();
   const [entries, reads] = [await historyLength(page), dashboard.dashboardReads()];
-  const surface = (await dashboard.seriesSurface.boundingBox())!;
-  const scale = await dashboard.seriesPanel(0).scale.evaluateAll((texts) => texts.map((text) => Number(text.getAttribute('y')) - 4));
-  const spot = [surface.x + surface.width * (0.12 + 0.76 * 0.75), (await dashboard.series.boundingBox())!.y + scale.at(-1)!] as const;
+  /** Where the second of the two dots stands, at the top of the one point there is. */
+  const dotAt = async () => {
+    const surface = (await dashboard.seriesSurface.boundingBox())!;
+    const scale = await dashboard.seriesPanel(0).scale.evaluateAll((texts) => texts.map((text) => Number(text.getAttribute('y')) - 4));
+    return [surface.x + surface.width * (0.12 + 0.76 * 0.75), (await dashboard.series.boundingBox())!.y + scale.at(-1)!] as const;
+  };
+  const { width } = (await dashboard.seriesSurface.boundingBox())!;
+  const spot = await dotAt();
   await page.mouse.move(...spot);
   await expect(dashboard.tipHeads.last()).toHaveText(/^Call 6 — /);
   expect((await dashboard.tipLines()).at(-1)).toBe('A click reads its conversation, at this call');
@@ -283,126 +264,38 @@ test('A Call’s dot in a series reads the call’s conversation at it, asked si
   await reader.back.click();
   await expect(dashboard.drawerTitle).toHaveText(/^Items of Quota week (\d+|of \d+ \w+)$/);
   await expect(dashboard.drawerCount).toHaveText('16 calls in 4 conversations');
-});
 
-test('Back from a conversation read by a Call’s dot in order, the items are those of its point, named with nothing looked up', async ({ page, people, projects, collection, shell, dashboard }) => {
-  await setDesktopViewport(page, { width: 1280, height: 900 });
-  const { project, chip } = await tally(people, projects, collection);
-  // The two calls that hold two events each are both one session's, the one point there is, their dots at the top of it.
-  await shell.open(`${projectAddress(project)}${dashboardAddress(`t=all&by=psession&p=order&m=events.mean.call&${chip}&col=none`)}`);
+  // In order, the two calls both one session's, the press on the dot has told the page its point's name.
+  await dashboard.go(dashboardAddress(state.replace('by=project&p=time,qweek', 'by=psession&p=order')));
+  await expect(dashboard.drawer).toHaveCount(0);
+  await expect(dashboard.seriesCaption).toHaveText('Pilot session, in the order created →');
   await dashboard.settled();
-  const surface = (await dashboard.seriesSurface.boundingBox())!;
-  const scale = await dashboard.seriesPanel(0).scale.evaluateAll((texts) => texts.map((text) => Number(text.getAttribute('y')) - 4));
-  await page.mouse.move(surface.x + surface.width * (0.12 + 0.76 * 0.75), (await dashboard.series.boundingBox())!.y + scale.at(-1)!);
+  // The room the drawer took is the plot's again.
+  await expect.poll(async () => (await dashboard.seriesSurface.boundingBox())!.width).toBeCloseTo(width, 0);
+  await page.mouse.move(...(await dotAt()));
   await expect(dashboard.tipHeads.last()).toHaveText(/^Call 6 — /);
   await page.mouse.down();
   await page.mouse.up();
-  const { reader } = dashboard;
   await expect(reader.title).toHaveText(SPICES);
-  const reads = dashboard.dashboardReads();
+  const ordered = dashboard.dashboardReads();
 
   await reader.back.click();
 
   await expect(dashboard.drawerTitle).toHaveText('Items of Pilot session, in the order created #2 Sort the spices');
   await expect(dashboard.drawerItems).not.toHaveCount(0);
-  expect(reads().filter((read) => read.startsWith('/api/dashboard/values'))).toEqual([]);
+  expect(ordered().filter((read) => read.startsWith('/api/dashboard/values'))).toEqual([]);
 });
 
 test.describe('The rail', () => {
-  /** The reader open on the tally's first conversation, in a window too low for its calls. */
-  async function opened({ page, people, projects, collection, shell, dashboard }: { page: Page; people: People; projects: Projects; collection: Collection; shell: { open: (address: string) => Promise<void> }; dashboard: DashboardPage }, more = '') {
-    await setDesktopViewport(page, { width: 1600, height: 300 });
-    const loaded = await tally(people, projects, collection);
-    const state = `${listing(loaded.chip)}&it=conversation,${loaded.spices.id}${more}`;
-    await shell.open(`${projectAddress(loaded.project)}${dashboardAddress(state)}`);
-    await expect(dashboard.reader.bars).toHaveCount(7);
-    await expect(dashboard.reader.title).toHaveText(SPICES);
-    return { ...loaded, state };
-  }
-
-  /** The bar of the call `name`, as it stands from the conversation's top, the day and the wait before it over it, in whole pixels. */
-  const fromTop = (dashboard: DashboardPage, name: string) =>
-    dashboard.reader.bar(name).evaluate((bar) => {
-      const section = bar.closest('section')!;
-      const before = section.previousElementSibling!;
-      const start = before.matches('section') ? section : before;
-      return Math.trunc(start.getBoundingClientRect().top - bar.closest('.rd-conversation')!.getBoundingClientRect().top);
-    });
-
-  test('selects a call by a press on its line and steps through them by the up and down keys, Home and End, in place of the entry and asking nothing: the conversation goes to it and its line stays in sight', async ({ page, people, projects, collection, shell, dashboard }) => {
-    const { state } = await opened({ page, people, projects, collection, shell, dashboard });
-    const { reader } = dashboard;
-    const fetches = new PageFetches(page);
-    await fetches.landed();
-    const [entries, reads] = [await historyLength(page), dashboard.dashboardReads()];
-
-    await reader.line('Call 3').click();
-    expect(await reader.selected()).toEqual({ lines: ['Call 3'], bars: ['Call 3'] });
-    expect(await fromTop(dashboard, 'Call 3')).toBeCloseTo(0);
-    await page.keyboard.press('ArrowDown');
-    expect((await reader.selected()).bars).toEqual(['Call 4']);
-    expect(await fromTop(dashboard, 'Call 4')).toBeCloseTo(0);
-    await page.keyboard.press('ArrowUp');
-    await page.keyboard.press('ArrowUp');
-    expect((await reader.selected()).lines).toEqual(['Call 2']);
-    await page.keyboard.press('End');
-    await page.keyboard.press('ArrowDown');
-    expect(await reader.selected()).toEqual({ lines: ['Call 7'], bars: ['Call 7'] });
-    expect(await reader.inSight(reader.line('Call 7'))).toBe(true);
-    expect(await reader.inSight(reader.bar('Call 7'))).toBe(true);
-    await page.keyboard.press('Home');
-    await page.keyboard.press('ArrowUp');
-    expect((await reader.selected()).bars).toEqual(['Call 1']);
-    expect(await reader.scrollTop()).toBe(0);
-    expect(await reader.inSight(reader.line('Call 1'))).toBe(true);
-
-    expect(after(page, state)).toMatch(/^&call=\d+$/);
-    expect(await historyLength(page)).toBe(entries);
-    expect(reads()).toEqual([]);
-  });
-
-  test('starts its steps at the call read where none is selected, and follows the conversation as it is scrolled; a day stays in sight over its calls, and a bar over its own', async ({ page, people, projects, collection, shell, dashboard }) => {
-    await opened({ page, people, projects, collection, shell, dashboard });
-    const { reader } = dashboard;
-    expect(await reader.inSight(reader.line('Call 1'))).toBe(true);
-    await reader.conversation.hover();
-    const [fourth, day] = [await fromTop(dashboard, 'Call 4'), (await reader.days.first().boundingBox())!];
-    await page.mouse.wheel(0, fourth + 10);
-    await expect.poll(() => reader.scrollTop()).toBeCloseTo(fourth + 10, 0);
-
-    // The call read has gone 10 px past the top, its bar with it to the end of its section.
-    await expect.poll(() => reader.inSight(reader.line('Call 4'))).toBe(true);
-    expect((await reader.days.first().boundingBox())!.y).toBeCloseTo(day.y, 0);
-    await expect(reader.bar('Call 4')).toHaveCSS('position', 'sticky');
-    await reader.rail.focus();
-    await page.keyboard.press('ArrowDown');
-    expect((await reader.selected()).lines).toEqual(['Call 4']);
-  });
-
-  test('gives way to the conversation in a drawer near its least width', async ({ page, people, projects, collection, shell, dashboard }) => {
-    await opened({ page, people, projects, collection, shell, dashboard });
-    const { reader } = dashboard;
-    await expect(reader.rail).toBeVisible();
-    await dragLine(page, dashboard.drawerDivider, 330);
-    await expect(dashboard.drawerDivider).toHaveAttribute('aria-valuenow', '470');
-    await expect(reader.rail).toBeVisible();
-    await dragLine(page, dashboard.drawerDivider, 20);
-    await expect(dashboard.drawerDivider).toHaveAttribute('aria-valuenow', '450');
-    await expect(reader.rail).toBeHidden();
-    await expect(reader.bar('Call 1')).toBeVisible();
-  });
-
-  test('goes to a call at 110 % too', async ({ page, people, projects, collection, shell, dashboard }) => {
-    await page.addInitScript(() => localStorage.setItem('pilot', JSON.stringify({ ...JSON.parse(localStorage.getItem('pilot') ?? '{}'), size: 4 })));
-    await opened({ page, people, projects, collection, shell, dashboard });
-    await dashboard.reader.line('Call 4').click();
-    expect(Math.abs(await fromTop(dashboard, 'Call 4'))).toBeLessThanOrEqual(1);
-  });
-
   test('and the conversation come back where they were read after another tab and a reload, a call selected; the walk’s event reads both again in place', async ({ page, people, projects, collection, shell, dashboard, deploymentSse }) => {
-    const { spices, handle } = await opened({ page, people, projects, collection, shell, dashboard });
-    await deploymentSse.ensureConnected();
+    // Too low for its calls.
+    await setDesktopViewport(page, { width: 1600, height: 300 });
+    const { project, chip, spices, handle } = await tally(people, projects, collection);
+    await shell.open(`${projectAddress(project)}${dashboardAddress(`${listing(chip)}&it=conversation,${spices.id}`)}`);
     const { reader } = dashboard;
+    await expect(reader.bars).toHaveCount(7);
+    await expect(reader.title).toHaveText(SPICES);
+    await deploymentSse.ensureConnected();
     await reader.line('Call 6').click();
     await reader.conversation.evaluate((box) => (box.scrollTop = 40));
     await expect.poll(() => dashboard.keptScroll('t1')).toMatchObject({ drawer: 40 });
@@ -470,17 +363,6 @@ test.describe('A conversation that cannot be read whole', () => {
     await dashboard.go(dashboardAddress(`${listing(chip)}&it=conversation,${chat.id}`));
     await expect(reader.title).toHaveText(CHAT);
     await expect(reader.unread).toHaveCount(0);
-  });
-
-  test('says where the reader stops short of its end', async ({ people, projects, collection, shell, dashboard, dashboardBounds }) => {
-    const { project, chip, spices } = await tally(people, projects, collection);
-    await dashboardBounds.set({ calls: 3 });
-    await shell.open(`${projectAddress(project)}${dashboardAddress(`${listing(chip)}&it=conversation,${spices.id}`)}`);
-    const { reader } = dashboard;
-    await expect(reader.stopped).toHaveText('Only the first 3 of its 7 calls are shown');
-    await expect(reader.facts).toHaveText(/^7 calls · \$0\.31 in the first 3 · /);
-    await expect(reader.lines).toHaveCount(3);
-    await expect(reader.bars).toHaveCount(3);
   });
 
   test('stands in the banner with its Retry where its calls are refused, the drawer saying so', async ({ page, people, projects, collection, shell, dashboard, dashboardBounds }) => {
