@@ -13,6 +13,7 @@
  * (D073).
  */
 
+import type { ReactNode } from 'react';
 import { Archive } from 'lucide-react';
 import { BriefedOtherwise } from '@/components/projects/autopilot';
 import { PlanDonut } from '@/components/projects/plan-popover';
@@ -34,11 +35,33 @@ interface PhoneHeadProps {
 }
 
 export function PhoneHead({ project, onHome, onPlan }: PhoneHeadProps) {
-  const draft = project.state === 'draft';
   const autopilot = useAutopilotFlip(project);
   return (
+    <PhoneHeadFrame
+      project={project}
+      home={<HomeButton onHome={onHome} />}
+      warning={<BriefedOtherwise project={project} phone />}
+      menu={<ProjectMenu project={project} autopilot={autopilot} />}
+      onPlan={onPlan}
+    />
+  );
+}
+
+interface PhoneHeadFrameProps extends Pick<PhoneHeadProps, 'project' | 'onPlan'> {
+  /** The arrow to the home. */
+  home: ReactNode;
+  /** Auto pilot's warning triangle, on a project neither a draft nor finished. */
+  warning: ReactNode;
+  /** The project's menu. */
+  menu: ReactNode;
+}
+
+/** The head's one line, around the arrow, the triangle and the menu, which read and write for themselves. */
+export function PhoneHeadFrame({ project, home, warning, menu, onPlan }: PhoneHeadFrameProps) {
+  const draft = project.state === 'draft';
+  return (
     <header className="feed-head phone-head" data-testid="project.head">
-      <HomeButton onHome={onHome} />
+      {home}
       <h1 data-testid="project.name">
         <LinkedText text={project.name ?? 'New project'} />
       </h1>
@@ -55,12 +78,12 @@ export function PhoneHead({ project, onHome, onPlan }: PhoneHeadProps) {
         </span>
       )}
       <div className="grow" />
-      {project.state === 'finished' ? <FinishedChip phone /> : !draft && <BriefedOtherwise project={project} phone />}
+      {project.state === 'finished' ? <FinishedChip phone /> : !draft && warning}
       <Unattended project={project} />
       {!draft && <PlanDonut tasks={project.tasks} onShow={onPlan} />}
       <Members members={project.members} />
       {!draft && <NotesButton projectId={project.id} notes={project.notes} />}
-      <ProjectMenu project={project} autopilot={autopilot} />
+      {menu}
     </header>
   );
 }

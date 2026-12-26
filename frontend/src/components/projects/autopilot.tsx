@@ -12,6 +12,7 @@ import { MenuSwitch } from '@/components/shared/menu';
 import { Popover } from '@/components/shared/popover';
 import { useAutopilotFlip, type AutopilotFlip } from '@/hooks/use-autopilot-flip';
 import type { ProjectHead as Project } from '@/hooks/use-projects';
+import type { TimelineItem } from '@/hooks/use-timeline';
 import { STOPPABLE } from '@/hooks/use-work-acts';
 import { useGetProjectsTimelineByProjectId } from '@/lib/api/generated/hooks';
 
@@ -68,16 +69,27 @@ export function AutopilotRow({ flip }: { flip: AutopilotFlip }) {
 
 const BRIEFED_OTHERWISE = 'The change applies to work started from now on: a running session keeps the grants it was briefed with';
 
-/**
- * The warning triangle while a work item runs, starts or waits at the gate that its start briefed
- * under the switch's other setting (F4.3), as the timeline reads it. Its words are its tooltip, and
- * on a phone, which hovers nothing, a tap on it shows them in a popover under it.
- */
-export function BriefedOtherwise({ project, phone = false }: { project: Project; phone?: boolean }) {
+/** The warning triangle, over the project's items as its timeline reads them. */
+export function BriefedOtherwise({ project, phone }: { project: Project; phone?: boolean }) {
   const { data } = useGetProjectsTimelineByProjectId({ path: { project_id: project.id } });
-  const otherwise = (data?.items ?? []).some(
-    ({ work }) => work !== null && STOPPABLE.includes(work.state) && work.autopilot !== project.autopilot,
-  );
+  return <SwitchWarning items={data?.items ?? []} autopilot={project.autopilot} phone={phone} />;
+}
+
+interface SwitchWarningProps {
+  /** The project's items; none until they are read. */
+  items: readonly TimelineItem[];
+  /** How the switch stands. */
+  autopilot: boolean;
+  phone?: boolean;
+}
+
+/**
+ * The warning triangle while one of the work `items` runs, starts or waits at the gate that its
+ * start briefed under the switch's other setting (F4.3). Its words are its tooltip, and on a phone,
+ * which hovers nothing, a tap on it shows them in a popover under it.
+ */
+export function SwitchWarning({ items, autopilot, phone = false }: SwitchWarningProps) {
+  const otherwise = items.some(({ work }) => work !== null && STOPPABLE.includes(work.state) && work.autopilot !== autopilot);
   if (!otherwise) return null;
   if (!phone) {
     return (
