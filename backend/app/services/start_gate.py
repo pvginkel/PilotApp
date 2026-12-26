@@ -5,8 +5,8 @@ D3; design 7 decision 3; F141.5, F143.4, F59.2, F135, F144.2; DB 229, 243,
 Which of its reasons can hold a start is the start's use's
 (`SessionUse.gate`); the gate reads them in its own order. A start is held
 while a usage halt holds (`UsageHalts`), the week's or the five-hour's; while
-its project is paused, a setup's never, a Retry's included, which runs under
-the pause Create project writes (D083); while a Store Update is unlifted
+its project is paused, but for a job the pause lets through
+(`pause_lets_through`); while a Store Update is unlifted
 (`store_update_service.unlifted`), the hold on the store's work; while the
 controller is unreachable; while no slot is free: the work items running or
 starting across every Project number the cross-project maximum, or those of
@@ -32,10 +32,19 @@ from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from functools import cache
 
-from sqlalchemy import Select, and_, bindparam, exists, func, or_, select
+from sqlalchemy import (
+    ColumnElement,
+    Select,
+    and_,
+    bindparam,
+    exists,
+    func,
+    or_,
+    select,
+)
 from sqlalchemy.orm import Session, aliased
 
-from app.models import Item, Work
+from app.models import Document, Item, Project, Work
 from app.models import Session as AgentSession
 from app.models.reference import SessionState, UsageWindow, WorkTrigger
 from app.schemas.timeline_work import HeldReason
@@ -88,7 +97,7 @@ def held_reason(
     gate: frozenset[HeldReason],
     halted: UsageWindow | None,
     paused: bool,
-    setup: bool,
+    let_through: bool,
     updating: bool,
     unreachable: bool,
     filled: int | None,
@@ -98,15 +107,16 @@ def held_reason(
     """Why the gate holds a start of a use whose reasons are `gate`
     (`SessionUse.gate`), where the halt of the window `halted` holds,
     None while neither does (`UsageHalts.halted`), in a project `paused` or
-    not, a setup's start or not (`SessionUse.setup`), a Store Update unlifted
-    (`updating`) or not, the controller `unreachable` or not, where `filled`
-    running work items leave no slot (`WorkSlots.filled`), None while one is
-    free, another job of its project is before it (`queued`) or not, and
-    another Session carries the conversation it resumes (`conversing`) or
-    not; None while the gate is open."""
+    not, a start its pause lets through or not (`SessionUse.let_through`), a
+    Store Update unlifted (`updating`) or not, the controller `unreachable`
+    or not, where `filled` running work items leave no slot
+    (`WorkSlots.filled`), None while one is free, another job of its project
+    is before it (`queued`) or not, and another Session carries the
+    conversation it resumes (`conversing`) or not; None while the gate is
+    open."""
     if halted is not None and HALTED[halted] in gate:
         return Held(HALTED[halted])
-    if paused and HeldReason.PAUSED in gate and not setup:
+    if paused and HeldReason.PAUSED in gate and not let_through:
         return Held(HeldReason.PAUSED)
     if updating and HeldReason.STORE_UPDATE in gate:
         return Held(HeldReason.STORE_UPDATE)
@@ -121,17 +131,40 @@ def held_reason(
     return None
 
 
-def setups(db: Session, session_ids: Collection[uuid.UUID]) -> set[uuid.UUID]:
-    """The setups among `session_ids` (F49), a Retry's included: the jobs of
-    the Work Trigger `setup`, which the pause holds not."""
+def pause_lets_through(work: type[Work] = Work) -> ColumnElement[bool]:
+    """The jobs their Project's pause lets through, as a condition on a
+    query's Work, a Retry's of each included: the setup, which runs under the
+    pause Create project writes (D083), and the job after a worker's turn
+    whose run registered a document, Pilot's read of it, so that a document
+    finished during a pause comes to the person then. Every other start its
+    use's gate takes the pause for waits for the resume, the job after a run
+    that registered none among them."""
+    registered = aliased(Item)
+    document = aliased(Document)
+    return or_(
+        work.trigger_code == WorkTrigger.SETUP,
+        and_(
+            work.trigger_code == WorkTrigger.WORKER_TURN_ENDED,
+            select(document.id)
+            .join(registered, registered.id == document.id)
+            .where(
+                registered.created_by_session_id == work.trigger_item_id,
+                document.source_path.is_not(None),
+            )
+            .correlate(work)
+            .exists(),
+        ),
+    )
+
+
+def let_through(db: Session, session_ids: Collection[uuid.UUID]) -> set[uuid.UUID]:
+    """The jobs among `session_ids` that their Project's pause lets through
+    (`pause_lets_through`), whether it is paused or not."""
     if not session_ids:
         return set()
     return set(
         db.scalars(
-            select(Work.id).where(
-                Work.id.in_(list(session_ids)),
-                Work.trigger_code == WorkTrigger.SETUP,
-            )
+            select(Work.id).where(Work.id.in_(list(session_ids)), pause_lets_through())
         )
     )
 
@@ -187,14 +220,19 @@ def conversing(db: Session, session_ids: Collection[uuid.UUID]) -> set[uuid.UUID
 def queued(db: Session, session_ids: Collection[uuid.UUID]) -> set[uuid.UUID]:
     """The held jobs among `session_ids` that wait their turn (F59.2): another
     job of their Project is starting or running, or is held at an earlier
-    place on the timeline, its work item's `seq`. A Chat never counts, nor a
-    job stopped, failed or done.
+    place on the timeline, its work item's `seq`, but for one their Project's
+    pause holds (`pause_lets_through`), which is before none until the
+    resume. A Chat never counts, nor a job stopped, failed or done.
 
     A job's `seq` is taken under its Project's row as it is placed, after
     every job of its Project already held, and a job before another holds it
-    held or starting alike. So of a Project's jobs only the earliest held,
-    starting or running ever goes on, whichever transactions read the queue
-    at once, with no lock of the queue's own."""
+    held or starting alike; one a nudge carries on enters the queue again
+    under that row. A start goes on under the row too, shared at least, and a
+    pause and a resume write it, so that starts at once read one pause, and
+    those after a resume the job that went on before it. So of a Project's
+    jobs only the earliest held, starting or running ever goes on, while it
+    is paused the earliest of those the pause lets through, whichever
+    transactions read the queue at once, with no lock of the queue's own."""
     if not session_ids:
         return set()
     return set(db.scalars(_queued(), {"ids": list(session_ids)}))
@@ -206,9 +244,12 @@ def _queued() -> Select[uuid.UUID]:
     item = aliased(Item)
     ahead = aliased(AgentSession)
     ahead_item = aliased(Item)
+    ahead_work = aliased(Work)
     before = (
         select(ahead.id)
         .join(ahead_item, ahead_item.id == ahead.id)
+        .join(ahead_work, ahead_work.id == ahead.id)
+        .join(Project, Project.id == ahead.project_id)
         .where(
             ahead.project_id == AgentSession.project_id,
             ahead.kind_code == JOB_KIND,
@@ -218,6 +259,7 @@ def _queued() -> Select[uuid.UUID]:
                 and_(
                     ahead.state_code == SessionState.HELD,
                     ahead_item.seq < item.seq,
+                    or_(Project.paused.is_(False), pause_lets_through(ahead_work)),
                 ),
             ),
         )

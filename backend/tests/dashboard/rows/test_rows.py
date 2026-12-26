@@ -3,6 +3,7 @@ the All row, with the split by the color, answered from the record at the
 query under the engine's bounds (F154.5)."""
 
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
 import pytest
 from sqlalchemy.orm import Session as DbSession
@@ -13,8 +14,9 @@ from app.dashboard.state import Sort
 from app.dashboard.things import Baseline
 from app.exceptions import StateRefusedException
 from tests.dashboard.rows.support import _by_key, _round, _rows
+from tests.support import transcripts
 from tests.support.dashboard import Record, labelled
-from tests.support.labels import work_unit
+from tests.support.labels import COURSE, work_unit
 from tests.support.transcripts import OPUS, STARTED
 
 
@@ -259,7 +261,7 @@ class TestColor:
 
         assert found.color is not None
         assert found.color.values[:2] == (
-            ColorValue(worked.thread.id, "Main thread", 1.75),
+            ColorValue(worked.thread.id, "Work", 1.75),
             ColorValue(None, "(No transcript)", 0.75),
         )
         folded = found.color.values[2]
@@ -294,6 +296,76 @@ class TestNamesAndTimes:
             "(Estimate: no transcript)",
             None,
         )
+
+    @pytest.mark.parametrize("asked", ["m=cost.median", "m=cost.sum&col=model"])
+    def test_a_calls_row_says_its_conversation(
+        self, service: RowsService, worked: Record, asked: str
+    ) -> None:
+        calls = _rows(service, f"t=all&by=call&{asked}").rows
+
+        # The chat's Turn stands in for its Calls: no conversation to read.
+        assert {row.key: row.conversation for row in calls} == {
+            **{call.id: call.transcript_id for call in worked.calls},
+            None: None,
+        }
+
+    def test_a_calls_row_of_its_events_says_its_conversation(
+        self, service: RowsService, worked: Record
+    ) -> None:
+        calls = _rows(service, "t=all&by=call&m=events.count").rows
+
+        assert {row.key: row.conversation for row in calls} == {
+            call.id: worked.thread.id for call in worked.calls[:3]
+        }
+
+    def test_a_row_of_another_by_says_no_conversation(
+        self, service: RowsService, worked: Record
+    ) -> None:
+        found = _by_key(_rows(service, "t=all&by=conversation"))
+
+        assert worked.thread.id in found
+        assert {row.conversation for row in found.values()} == {None}
+
+    def test_a_conversation_has_one_name_whatever_rows_the_view_keeps(
+        self, service: RowsService, session: DbSession, worked: Record
+    ) -> None:
+        """The first piece of work it carried out, in a view that keeps the
+        rows of its second alone too, and as the color's value."""
+        kitchen = labelled(session, worked)
+        stew = work_unit(
+            session, "kitchen|Dinner|Stew", COURSE, part_of=kitchen.menu, role="cook"
+        )
+        later = transcripts.launch(
+            session,
+            worked.thread,
+            started_at=STARTED + timedelta(hours=3),
+            session_id=worked.work.id,
+            work_unit_id=stew.id,
+        )
+        cooked = transcripts.call(
+            session,
+            worked.thread,
+            4,
+            launch_id=later.id,
+            completed_at=STARTED + timedelta(hours=3, minutes=1),
+            cost=Decimal("0.20"),
+        )
+        among = f"t=all&c=course:{stew.id}"
+
+        whole = _by_key(_rows(service, "t=all&by=conversation"))
+        kept = _by_key(_rows(service, f"{among}&by=conversation"))
+        calls = _rows(service, f"{among}&by=call&col=conversation")
+
+        assert whole[worked.thread.id].label == "Soup · Dinner"
+        assert whole[worked.sub_agent.id].label == "Explore"
+        assert whole[worked.loose.id].label == "Main thread"
+        assert whole[None].label == "(No transcript)"
+        assert {key: row.label for key, row in kept.items()} == {
+            worked.thread.id: "Soup · Dinner"
+        }
+        assert [row.key for row in calls.rows] == [cooked.id]
+        assert calls.color is not None
+        assert [value.label for value in calls.color.values] == ["Soup · Dinner"]
 
     def test_a_by_whose_values_have_no_time_has_none(
         self, service: RowsService, worked: Record
@@ -412,6 +484,37 @@ class TestAnswer:
             0.75, 0.75, 0.75, 1, "1 ended Pilot session"
         )
 
+    def test_a_row_holding_the_focus_stands_first_whatever_the_sort(
+        self, service: RowsService, worked: Record, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(rows_module, "ROWS", 2)
+        focus = f"&f=psession:{worked.chat.id}"
+
+        by_cost = _rows(service, f"t=all&by=psession{focus}")
+        by_label = _rows(service, f"t=all&by=psession&o=desc,label{focus}")
+
+        for found in (by_cost, by_label):
+            assert [(row.key, row.focus) for row in found.rows] == [
+                (worked.chat.id, True),
+                (worked.work.id, False),
+            ]
+        assert by_label.sort == Sort("desc", "label")
+
+    def test_where_every_row_holds_the_focus_none_is_marked_and_the_median_is_theirs(
+        self, service: RowsService, worked: Record
+    ) -> None:
+        drilled = (
+            f"t=all&by=model&m=cost.sum&m=calls.count&dr=psession:{worked.work.id}"
+        )
+
+        focused = _rows(service, f"{drilled}&f=psession:{worked.work.id}")
+        without = _rows(service, drilled)
+
+        assert [row.focus for row in focused.rows] == [False] * len(focused.rows)
+        assert focused.rows == without.rows
+        assert focused.measures == without.measures
+        assert focused.measures[0].baseline is not None
+
 
 @pytest.mark.usefixtures("worked")
 class TestPeers:
@@ -520,3 +623,43 @@ class TestPeers:
 
         assert not any(row.marked for row in found.rows)
         assert all(line.marks is None for line in (found.all, *found.rows))
+
+
+@pytest.mark.usefixtures("worked")
+class TestWhatARowOpens:
+    """The By a click on each row moves to (`opens`), on the rows the view's
+    presentation leaves the By's."""
+
+    @pytest.mark.parametrize("shown", ["p=rows", "p=table", "p=time,qweek"])
+    def test_a_parts_rows_open_the_level_below_whatever_draws_them(
+        self, service: RowsService, worked: Record, shown: str
+    ) -> None:
+        found = _rows(service, f"t=all&by=project&{shown}")
+
+        assert {row.key: row.next for row in found.rows} == {
+            worked.project.id: "psession",
+            None: "sitting",
+        }
+
+    def test_a_projects_the_widest_kind_where_it_holds_one(
+        self, service: RowsService, session: DbSession, worked: Record
+    ) -> None:
+        labelled(session, worked)
+
+        found = _rows(service, "t=all&by=project")
+
+        assert _by_key(found)[worked.project.id].next == "menu"
+
+    def test_an_attributes_rows_open_the_level_under_the_drill(
+        self, service: RowsService, worked: Record
+    ) -> None:
+        top = _rows(service, "t=all&by=model")
+        under = _rows(service, f"t=all&by=model&dr=project:{worked.project.id}@project")
+        named = _rows(service, "t=all&by=work_type")
+
+        assert {row.next for row in top.rows} == {"project"}
+        assert {row.next for row in under.rows} == {"psession"}
+        assert {row.next for row in named.rows} == {"psession"}
+
+    def test_a_calls_row_opens_none(self, service: RowsService) -> None:
+        assert {row.next for row in _rows(service, "t=all&by=call").rows} == {None}

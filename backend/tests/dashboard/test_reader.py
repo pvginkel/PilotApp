@@ -32,6 +32,7 @@ from app.dashboard.readings import ReadingsService
 from app.exceptions import RecordNotFoundException, StateRefusedException
 from app.models import Call, Project, Transcript, User
 from app.models import Session as WorkSession
+from app.schemas.dashboard_items import MessageBlockSchema
 from app.services.container import ServiceContainer
 from app.services.fake_collector import validator
 from tests.support.dashboard import Record, record
@@ -388,12 +389,13 @@ class TestBatch:
 
     def test_in_batches_the_one_holding_the_selected_call_first(
         self,
+        container: ServiceContainer,
         service: ReaderService,
         worked: Record,
         fake_collector: ServedFakeCollector,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        monkeypatch.setattr(reader_module, "BATCH", 2)
+        monkeypatch.setattr(container.dashboard_limits(), "batch", 2)
         fake_collector.serve(_thread_reading())
         first, second, third = _thread_calls(worked)
         selecting = f"t=all&d=items&it=conversation,{worked.thread.id}&call={third}"
@@ -423,12 +425,13 @@ class TestBatch:
 
     def test_past_calls_it_stops_and_says_so(
         self,
+        container: ServiceContainer,
         service: ReaderService,
         worked: Record,
         fake_collector: ServedFakeCollector,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        monkeypatch.setattr(reader_module, "CALLS", 2)
+        monkeypatch.setattr(container.dashboard_limits(), "calls", 2)
         fake_collector.serve(_thread_reading(after=[_said("Thanks")]))
 
         found = service.batch("t=all", worked.thread.id)
@@ -646,7 +649,12 @@ class TestBlock:
 
         assert opened.head.whole is False
         assert opened.block == Placed(
-            third, "after", 1, _reading([], after=[_said(long)]).after[0]
+            third,
+            "after",
+            1,
+            MessageBlockSchema(
+                kind="user", at=AT, writer="person", person=None, text=long
+            ),
         )
         assert sent.block is not None
         assert sent.block.block.text == "Halved."

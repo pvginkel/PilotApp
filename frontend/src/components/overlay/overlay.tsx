@@ -21,7 +21,9 @@
  * icon and Discuss, quoting what it shows (F187.1, F39.1), after Pilot's job on it and its Undo
  * where it has them (F28.10), its
  * buttons level with its title's first line, and its last line, where what it shows has one, an
- * alert across its width; a strip under its head,
+ * alert across its width. A document's head is three lines (F28.2), its title two lines at most and
+ * on a phone level with the arrow back, its plan step and its state under the buttons and across the
+ * head from the title's left edge. A strip under the head,
  * where what it shows has one, says what Pilot does on it (F28.9). On a phone it is a view pushed
  * over the tabs (F98.4): the whole screen over the head and the tabs, with no animation, no
  * backdrop, no maximize and no cross, an arrow back at the left of its head where the head's arrow
@@ -52,8 +54,12 @@ interface OverlayProps {
   showing: string;
   /** A block of what it shows, to go to once its body draws it, and again at a later press (`use-reached.ts`). */
   at?: { item: string; block: string; press: number | undefined } | null;
-  /** Its head's titles: the title and the line under it. */
+  /** Its head's titles: the title and the line under it; in a document's head the title alone. */
   titles: ReactNode;
+  /** Its head is a document's, of three lines (F28.2). */
+  doc?: boolean;
+  /** A document's head's lines under its title. */
+  lines?: ReactNode;
   /** Off a phone, before its titles: the arrow back in its frame, the full debrief's to the debrief. */
   back?: ReactNode;
   /** Off a phone its popover is the taller frame: the full debrief's. */
@@ -78,6 +84,8 @@ export function Overlay({
   showing,
   at = null,
   titles,
+  doc = false,
+  lines = null,
   back = null,
   tall = false,
   acts = null,
@@ -192,7 +200,7 @@ export function Overlay({
               {held}
             </PopSheet>
           ) : (
-            <Sheet view={view} showing={showing} back={back} titles={titles} acts={acts} alert={alert} onClose={onClose}>
+            <Sheet view={view} showing={showing} back={back} titles={titles} doc={doc} lines={lines} acts={acts} alert={alert} onClose={onClose}>
               {held}
             </Sheet>
           )}
@@ -202,13 +210,13 @@ export function Overlay({
   );
 }
 
-interface SheetProps extends Pick<OverlayProps, 'showing' | 'back' | 'titles' | 'acts' | 'alert' | 'onClose' | 'children'> {
+interface SheetProps extends Pick<OverlayProps, 'showing' | 'back' | 'titles' | 'doc' | 'lines' | 'acts' | 'alert' | 'onClose' | 'children'> {
   /** A phone's view, else a tab. */
   view: boolean;
 }
 
 /** A tab, or a phone's view. */
-function Sheet({ view, showing, back, titles, acts, alert, onClose, children }: SheetProps) {
+function Sheet({ view, showing, back, titles, doc, lines, acts, alert, onClose, children }: SheetProps) {
   const sheet = useRef<HTMLElement>(null);
   const titlesId = useId();
   const [opener] = useState(() => document.activeElement);
@@ -235,7 +243,7 @@ function Sheet({ view, showing, back, titles, acts, alert, onClose, children }: 
       tabIndex={-1}
       data-testid="overlay"
     >
-      <div className="sheet-head" data-testid="overlay.head">
+      <div className={cn('sheet-head', doc && 'doc-head')} data-testid="overlay.head">
         {view ? (
           <button
             type="button"
@@ -254,6 +262,7 @@ function Sheet({ view, showing, back, titles, acts, alert, onClose, children }: 
           {titles}
         </div>
         {acts}
+        {lines}
         {alert}
       </div>
       {children}

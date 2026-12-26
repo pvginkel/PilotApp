@@ -3,7 +3,8 @@
  * Documents or handbook button (F2.3); the step button, its reading
  * src/lib/utils/status-labels.test.ts's, its donut and the plan popover
  * src/components/shared/steps-button.browser.test.tsx's and src/components/projects/plan-popover.browser.test.tsx's
- * (F2.2, F3), and the plan's notes (F2.7) plan-notes.browser.test.tsx's beside it; the members (F2.5); the auto pilot switch, the Finished chip in
+ * (F2.2, F3), whose steps' notes are plan-steps.spec.ts's, and the plan's notes (F2.7)
+ * plan-notes.browser.test.tsx's beside it; the members (F2.5); the auto pilot switch, the Finished chip in
  * its place (F2.6, F4.1); a draft's head, its menu its one control (F46.2; its panel in
  * draft-panel.spec.ts), and an archived project's head (D012); the unattended flag's icon just
  * before the step button, a draft's before its members (F151.1); everything it opens closed on

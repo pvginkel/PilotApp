@@ -4,8 +4,9 @@
  * the middle, a step near an end of the list at that end; each task's row and each note with the link
  * icon and Discuss at the end of its title's first line, under the mouse, their room kept (F187.1,
  * F187.2); on a phone the plan a page between the head and the tabs, its rows a thumb's height, a
- * step's notes listed on a tap, and the head's donut, which shows it. The button of steps itself is
- * steps-button.browser.test.tsx's.
+ * step in progress in the popover's look, a step's notes opened in place by a tap on its row and
+ * closed by a second, and the head's donut, which shows it. The button of steps itself is
+ * steps-button.browser.test.tsx's, a step's notes off a phone tests/projects/project-head/plan-steps.spec.ts's.
  */
 
 import { describe, expect, test, vi } from 'vitest';
@@ -16,17 +17,19 @@ import { DiscussContext } from '@/hooks/use-discuss';
 import type { ProjectHead } from '@/hooks/use-projects';
 import { boxOf, scrolled, textsOf, underMiddle } from '@/testing/boxes';
 import { mount } from '@/testing/mount';
-import { planNote, planTask } from '@/testing/plan';
+import { own } from '@/testing/own';
+import { inProgressLook, planNote, planTask, stepLook } from '@/testing/plan';
 import { tap } from '@/testing/touch';
 
 type Task = ProjectHead['tasks'][number];
 
-const PROJECT_ID = '00000000-0000-4000-8000-0000000000a1';
+/** Each test's own: the steps pressed open are kept by the project (use-open-steps.ts). */
+const projectId = () => own('camping');
 
 const Head = ({ tasks }: { tasks: Task[] }) => (
   <header className="feed-head">
     <div className="grow" />
-    <StepButton projectId={PROJECT_ID} tasks={tasks} />
+    <StepButton projectId={projectId()} tasks={tasks} />
   </header>
 );
 
@@ -35,7 +38,7 @@ const Phone = ({ tasks }: { tasks: Task[] }) => (
   <div className="project-main" style={{ height: 'calc(100vh / var(--zoom))' }}>
     <header className="feed-head phone-head" data-testid="head" />
     <div className="phone-page" data-tab="plan">
-      <PlanPage projectId={PROJECT_ID} tasks={tasks} />
+      <PlanPage projectId={projectId()} tasks={tasks} />
     </div>
     <PhoneTabs draft={false} tab="plan" count={0} unread={false} onTab={() => undefined} />
   </div>
@@ -158,7 +161,7 @@ test('a task’s row and its note each have the link icon and Discuss at the end
 });
 
 describe('On a phone', () => {
-  test('the plan is the popover’s content as a page between the head and the tabs, its rows a thumb’s height, a step’s notes listed on a tap', async () => {
+  test('the plan is the popover’s content as a page between the head and the tabs, its rows a thumb’s height, a step in progress in the popover’s look, a step’s notes opened by a tap on its row, closed by a second', async () => {
     await onPhone();
     const tasks = [
       planTask('a', 'done'),
@@ -180,12 +183,13 @@ describe('On a phone', () => {
     expect(own!.top).toBeCloseTo(head!.bottom, 0);
     expect(own!.bottom).toBeCloseTo(tabs!.top, 0);
 
-    const button = rows.nth(1).getByTestId('project.plan.step.notes-button');
+    expect(stepLook(rows.nth(2))).toEqual(inProgressLook());
+    const noted = rows.nth(1);
     const notes = screen.getByTestId('project.plan.step.notes');
-    await tap(middleOf(button));
+    await tap(middleOf(noted));
     await expect.element(notes).toBeVisible();
     expect(textsOf(notes.getByTestId('project.plan.step.notes.note.summary'))).toEqual(['Summary tapped']);
-    await tap(middleOf(button));
+    await tap(middleOf(noted));
     await expect.element(notes).not.toBeInTheDocument();
   });
 

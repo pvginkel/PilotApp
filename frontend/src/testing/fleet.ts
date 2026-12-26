@@ -18,6 +18,7 @@ export function environment(id: string, over: Partial<FleetEnvironment> = {}): F
     ports: [],
     services: [],
     setup: null,
+    editor: { opens: null, state: 'none' },
     ...over,
   };
 }

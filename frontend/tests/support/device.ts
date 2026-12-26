@@ -33,6 +33,7 @@ interface Shown {
   renotify: boolean;
   silent: boolean | null;
   icon: string;
+  badge: string;
   url: string;
   /** The `read_at` of the push that showed it; null where it carried none. */
   read_at: string | null;
@@ -99,6 +100,7 @@ export class Device {
         renotify: (notification as Notification & { renotify: boolean }).renotify,
         silent: notification.silent,
         icon: notification.icon,
+        badge: notification.badge,
         url: (notification.data as { url: string }).url,
         read_at: (notification.data as { read_at?: string }).read_at ?? null,
       }));

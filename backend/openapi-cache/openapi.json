@@ -1066,7 +1066,7 @@
             "type": "array"
           },
           "shows": {
-            "description": "The dimensions shown with each call",
+            "description": "The dimensions shown with each call, but their conversation",
             "items": {
               "$ref": "#/components/schemas/CallsResponseSchema.ac264a0.RowsDimensionSchema"
             },
@@ -1288,7 +1288,7 @@
                 "type": "null"
               }
             ],
-            "description": "Its name; null where the key is its own",
+            "description": "Its name; null where the key is its own, as an event's is",
             "title": "Label"
           },
           "last": {
@@ -1330,7 +1330,7 @@
             "title": "Session"
           },
           "shown": {
-            "description": "Each dimension the grain shows, on an item that is one row",
+            "description": "Each dimension of `shows`, on an item that is one row",
             "items": {
               "$ref": "#/components/schemas/CallsResponseSchema.ac264a0.ShownSchema"
             },
@@ -1350,7 +1350,7 @@
             "title": "Turn Seq"
           },
           "values": {
-            "description": "Each of the grain's figures, taken together over its rows",
+            "description": "Each of the grain's figures, taken together over its rows; a call's events are all it holds, whatever the view's scope keeps",
             "items": {
               "anyOf": [
                 {
@@ -2204,8 +2204,20 @@
                 "type": "null"
               }
             ],
-            "description": "The dimension a click on its row moves the By to",
+            "description": "The dimension a click on its row moves the By to; a time's whose value is a span of it, the finer grain a click on its point over time steps down to",
             "title": "Next"
+          },
+          "next_held": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The dimension a click on its row moves the By to in place of `next`, where the row's value holds one of it in the view's time, as a project holds units of the widest kind of work: each row's own `next` says which; null where every row takes `next`",
+            "title": "Next Held"
           },
           "next_null": {
             "anyOf": [
@@ -2286,6 +2298,7 @@
           "many",
           "next",
           "next_null",
+          "next_held",
           "base",
           "focus",
           "unit"
@@ -2453,7 +2466,7 @@
             "type": "string"
           },
           "shows": {
-            "description": "The dimensions shown with an item that is one row of a fact",
+            "description": "The dimensions shown with an item that is one row of a fact, a part among them where the items listed lie in several of its values",
             "items": {
               "type": "string"
             },
@@ -4120,17 +4133,128 @@
         "type": "object"
       },
       "DashboardBoundsSchema.467cb1a": {
-        "description": "The dashboard engine's timeout (F154.5); left out or null, the one\nthe app booted with. And its hold, for a spec that sees a task between\nits progress and its end.",
+        "description": "The dashboard engine's timeout (F154.5) and its answers' limits, each\nthe one the app booted with where it is left out or null; its hold, for a\nspec that sees a task between its progress and its end; and what becomes\nof a series' events strip while the series itself is answered.",
         "properties": {
+          "batch": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The calls one batch of a conversation's texts holds",
+            "examples": [
+              2,
+              null
+            ],
+            "title": "Batch"
+          },
+          "calls": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The calls of a conversation the reader and its rail hold at most, the first",
+            "examples": [
+              4,
+              null
+            ],
+            "title": "Calls"
+          },
+          "dots": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The dots a panel of a series draws at most, the latest",
+            "examples": [
+              5,
+              null
+            ],
+            "title": "Dots"
+          },
           "hold": {
             "default": false,
-            "description": "Whether the reads that may be held, By's counts after their first statement, wait until the bounds are set again or their deadline passes",
+            "description": "Whether By's counts wait after their first statement until the bounds are set again or their deadline passes",
             "examples": [
               true,
               false
             ],
             "title": "Hold",
             "type": "boolean"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The items behind a row a list answers at most, the earliest",
+            "examples": [
+              2,
+              null
+            ],
+            "title": "Items"
+          },
+          "points": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The points a series answers at most, the latest",
+            "examples": [
+              3,
+              null
+            ],
+            "title": "Points"
+          },
+          "strip": {
+            "anyOf": [
+              {
+                "enum": [
+                  "held",
+                  "refused"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "What becomes of the read of a series' events strip: `held`, it waits until the bounds are set again or its deadline passes; `refused`, it is refused as past the timeout; null, it is answered",
+            "examples": [
+              "held",
+              null
+            ],
+            "title": "Strip"
           },
           "timeout_seconds": {
             "anyOf": [
@@ -6043,6 +6167,43 @@
         "title": "ApplicationPortSchema",
         "type": "object"
       },
+      "FleetSchema.ccd2dc9.EditorSchema": {
+        "description": "VS Code in the environment, as Pilot last read it. Its address in the\ncluster is Pilot's own and stays on the server.",
+        "properties": {
+          "opens": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The absolute path it opens, a folder or a `.code-workspace` file; null unless `running`",
+            "examples": [
+              "/work/RecipeBox"
+            ],
+            "title": "Opens"
+          },
+          "state": {
+            "description": "`none` while the controller holds no status of its worker: stopped, or not heard from yet; `failed` alternates with `starting` while KubeCoder restarts one that keeps exiting",
+            "enum": [
+              "none",
+              "starting",
+              "running",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "opens"
+        ],
+        "title": "EditorSchema",
+        "type": "object"
+      },
       "FleetSchema.ccd2dc9.EnvironmentIssueSchema": {
         "description": "An entry of the environment's one channel of errors and warnings.",
         "properties": {
@@ -6103,6 +6264,9 @@
       "FleetSchema.ccd2dc9.EnvironmentSchema": {
         "description": "An environment of the fleet as Pilot last read it from KubeCoder's\ncontroller: what the environment picker and the Environments popup show\nand decide on, a row's tooltip included.",
         "properties": {
+          "editor": {
+            "$ref": "#/components/schemas/FleetSchema.ccd2dc9.EditorSchema"
+          },
           "env_id": {
             "description": "KubeCoder's id of it",
             "examples": [
@@ -6259,7 +6423,8 @@
           "issues",
           "setup",
           "ports",
-          "services"
+          "services",
+          "editor"
         ],
         "title": "EnvironmentSchema",
         "type": "object"
@@ -7926,10 +8091,12 @@
             "type": "object"
           },
           "scenario": {
-            "description": "The scenario: `supper`, the invented story, or `tally`, all of it Pilot's, whose figures the dashboard's specs know",
+            "description": "The scenario: `supper`, the invented story; `tally`, all of it Pilot's, whose figures the dashboard's specs know; `weeks`, the last four quota weeks that are over, all of it Pilot's too; or `long`, one conversation by hand of 1,136 calls with their texts, on no project, for a measure and for no spec of the suite's",
             "enum": [
               "supper",
-              "tally"
+              "tally",
+              "weeks",
+              "long"
             ],
             "examples": [
               "tally"
@@ -7986,7 +8153,7 @@
         "type": "object"
       },
       "InventedScenarioSchema.6d6b324.InventedTranscriptSchema": {
-        "description": "A transcript of the scenario, by Claude Code's ids of it.",
+        "description": "A transcript of the scenario, by its id and Claude Code's of it.",
         "properties": {
           "adopted_by": {
             "anyOf": [
@@ -8011,6 +8178,12 @@
             "description": "Claude Code's id of the sub-agent, none on a main thread",
             "title": "Agent Id"
           },
+          "id": {
+            "description": "Its id in the record, by which the reader opens it",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
           "session_id": {
             "description": "Claude Code's id of its main thread",
             "title": "Session Id",
@@ -8018,6 +8191,7 @@
           }
         },
         "required": [
+          "id",
           "session_id",
           "agent_id",
           "adopted_by"
@@ -10544,6 +10718,39 @@
         "title": "JobSchema",
         "type": "object"
       },
+      "ItemDocumentSchema.1fdd8ae.LimitWait": {
+        "description": "What the nudge of a run that a usage limit cut off waits for by the\nclock, no usage halt of Pilot's covering the limit (D381). Read at\ndisplay, never stored.",
+        "enum": [
+          "reset",
+          "retry"
+        ],
+        "title": "LimitWait",
+        "type": "string"
+      },
+      "ItemDocumentSchema.1fdd8ae.LimitWaitSchema": {
+        "description": "What an idle work item's nudge waits for by the clock.",
+        "properties": {
+          "at": {
+            "description": "The reset's time, or the next try's",
+            "examples": [
+              "2026-12-24T10:00:00Z"
+            ],
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ItemDocumentSchema.1fdd8ae.LimitWait",
+            "description": "Which time `at` is: `reset`, the usage limit's reset as the run named it; `retry`, the next try of a run that knows no reset to wait for"
+          }
+        },
+        "required": [
+          "kind",
+          "at"
+        ],
+        "title": "LimitWaitSchema",
+        "type": "object"
+      },
       "ItemDocumentSchema.1fdd8ae.LineAgentSchema": {
         "description": "The sub-agent a current line waits on, from its `Task` call.",
         "properties": {
@@ -11605,6 +11812,17 @@
             "description": "The running work items that leave it no slot, which its line counts, \"Waiting for a slot · N running\": those across every project, or its project's own, whichever maximum closed the gate; null unless `held_reason` is `slot` (F143.4)",
             "title": "Held Running"
           },
+          "limit_wait": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItemDocumentSchema.1fdd8ae.LimitWaitSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What its owed nudge waits for by the clock: its turn ended on a `halted:` line that names a usage limit no halt of Pilot's covered; null while a usage halt or its project's pause holds the nudge, which `held_reason` says, once the time has come, and wherever the clock holds no nudge for a limit (D381)"
+          },
           "note": {
             "anyOf": [
               {
@@ -11621,7 +11839,7 @@
             "title": "Note"
           },
           "nudge_owed": {
-            "description": "Whether its nudge is owed, which carries it on once nothing holds it, and it waits on nobody: a usage halt's hard stop stopped it, `stopped`, or its turn ended under a cooperative usage halt or its project's pause, `idle` and not done, its line saying why (`held_reason`) (F135.3, F135.6, F141.3)",
+            "description": "Whether its nudge is owed, which carries it on once nothing holds it, and it waits on nobody: a usage halt's hard stop stopped it, `stopped`, or its turn ended on a `halted:` line, `idle` and not done, its line saying what holds it (`held_reason`) or what it waits for by the clock (`limit_wait`) (F135.3, F135.6, F141.3)",
             "title": "Nudge Owed",
             "type": "boolean"
           },
@@ -11729,6 +11947,7 @@
           "stopped_by",
           "stopped_cause",
           "nudge_owed",
+          "limit_wait",
           "retried",
           "progress",
           "debriefed",
@@ -12182,7 +12401,7 @@
             "description": "The row the items are of; null for every row"
           },
           "shows": {
-            "description": "The dimensions shown with an item that is one row",
+            "description": "The dimensions shown with an item that is one row: its grain's, a call's conversation where the calls listed lie in several",
             "items": {
               "$ref": "#/components/schemas/ItemsResponseSchema.ac264a0.RowsDimensionSchema"
             },
@@ -12385,7 +12604,7 @@
             "type": "string"
           },
           "shows": {
-            "description": "The dimensions shown with an item that is one row of a fact",
+            "description": "The dimensions shown with an item that is one row of a fact, a part among them where the items listed lie in several of its values",
             "items": {
               "type": "string"
             },
@@ -12567,7 +12786,7 @@
                 "type": "null"
               }
             ],
-            "description": "Its name; null where the key is its own",
+            "description": "Its name; null where the key is its own, as an event's is",
             "title": "Label"
           },
           "last": {
@@ -12597,7 +12816,7 @@
             "title": "Session"
           },
           "shown": {
-            "description": "Each dimension the grain shows, on an item that is one row",
+            "description": "Each dimension of `shows`, on an item that is one row",
             "items": {
               "$ref": "#/components/schemas/ItemsResponseSchema.ac264a0.ShownSchema"
             },
@@ -12617,7 +12836,7 @@
             "title": "Turn Seq"
           },
           "values": {
-            "description": "Each of the grain's figures, taken together over its rows",
+            "description": "Each of the grain's figures, taken together over its rows; a call's events are all it holds, whatever the view's scope keeps",
             "items": {
               "anyOf": [
                 {
@@ -14140,7 +14359,7 @@
             "type": "string"
           },
           "values": {
-            "description": "Its values, by the first stacked measure's amount, the largest first, or the token kinds in their order; empty where no measure stacks",
+            "description": "Its values, by the first stacked measure's amount, the largest first, or the token kinds in their order; empty where no measure stacks, but in a series whose points are colored",
             "items": {
               "$ref": "#/components/schemas/LanesResponseSchema.7edbcdf.ColorValueSchema"
             },
@@ -14212,7 +14431,7 @@
                 "type": "null"
               }
             ],
-            "description": "The first stacked measure's amount on the All row",
+            "description": "The first stacked measure's amount on the All row; in a series where none stacks, that of its `colored_by`",
             "title": "Total"
           }
         },
@@ -14445,6 +14664,19 @@
             "description": "The instant its value is at, where the By's values have one: a Pilot session's or a Pilot turn's start, a conversation's first Call, a Call's end; null for another By and on the row of none",
             "title": "At"
           },
+          "conversation": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A Call's row: its conversation, which a click on it reads; null for another By and on the row of the Turns standing in for their Calls",
+            "title": "Conversation"
+          },
           "ends_at": {
             "anyOf": [
               {
@@ -14467,7 +14699,7 @@
             "type": "array"
           },
           "focus": {
-            "description": "Whether it holds the view's focus",
+            "description": "Whether it holds the view's focus; false on every row where every row does",
             "title": "Focus",
             "type": "boolean"
           },
@@ -14544,6 +14776,21 @@
             },
             "title": "N",
             "type": "array"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The By a click on it moves to, in the view's time whatever the view's chips keep; null on a Call's row and on a span of time, a series' point over time, where a click moves the By to none",
+            "examples": [
+              "psession"
+            ],
+            "title": "Next"
           },
           "runs": {
             "description": "In time order",
@@ -14625,6 +14872,8 @@
           "at",
           "focus",
           "marked",
+          "next",
+          "conversation",
           "starts_at",
           "ends_at",
           "runs",
@@ -14814,7 +15063,7 @@
                 "type": "null"
               }
             ],
-            "description": "The peers' median of its rows' values: never a row holding the focus, a thing still running or the row of none, and of the focus's role where it is a row of the By; null where no peer has a value",
+            "description": "The peers' median of its rows' values: never a row marked as holding the focus, a thing still running or the row of none, and of the focus's role where it is a row of the By; null where no peer has a value",
             "title": "Median"
           },
           "over": {
@@ -15390,8 +15639,26 @@
       },
       "MarkRequestSchema.4ff8b5e": {
         "additionalProperties": false,
-        "description": "A mark on an item, for a person or Pilot's own.",
+        "description": "A mark on an item, for a person or Pilot's own, or a person's Done on\none action, by its block in the item's place.",
         "properties": {
+          "block": {
+            "anyOf": [
+              {
+                "description": "The block's id, `<item id>/<local id>` (TD §4.9), or `project.md/<local id>` for a block of the draft, in its definition chat",
+                "examples": [
+                  "0f8a1c2e-5b7d-4e3a-9c61-2d4f8b0e7a15/D1",
+                  "project.md/Q1"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The action's block's id, in place of `item`",
+            "title": "Block"
+          },
           "for": {
             "anyOf": [
               {
@@ -15410,16 +15677,24 @@
             "title": "For"
           },
           "item": {
-            "description": "The item's id",
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The item's id; none with `block`",
             "examples": [
               "0f8a1c2e-5b7d-4e3a-9c61-2d4f8b0e7a15"
             ],
-            "format": "uuid",
-            "title": "Item",
-            "type": "string"
+            "title": "Item"
           },
           "mark": {
-            "description": "Done on a document or a wait, Read on a notice or a debrief's notice, Reviewed on a review",
+            "description": "Done on a document, a wait or one action's block, Read on a notice or a debrief's notice, Reviewed on a review",
             "enum": [
               "done",
               "read",
@@ -15439,7 +15714,7 @@
               }
             ],
             "default": null,
-            "description": "A wait's close, Pilot's own Done: what was read and when, and the action after it started",
+            "description": "A wait's close, Pilot's own Done: what was read and when, and the action after it started; on `block`, the person's words, as they gave them",
             "examples": [
               "SR-4 read Done at 01:14; the card pass goes on"
             ],
@@ -15447,7 +15722,6 @@
           }
         },
         "required": [
-          "item",
           "mark"
         ],
         "title": "MarkRequestSchema",
@@ -22200,6 +22474,14 @@
             "title": "Held",
             "type": "integer"
           },
+          "label": {
+            "description": "Its name",
+            "examples": [
+              "Sort the spices"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
           "look": {
             "description": "Its look-only parts as the address writes them",
             "items": {
@@ -22215,6 +22497,17 @@
             },
             "title": "Notes",
             "type": "array"
+          },
+          "started_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.StartedBySchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The conversation that started it, a sub-agent's; null on a main thread, and where the record does not hold the call it names"
           },
           "status": {
             "description": "The reading served; the transcript gone from the collector's home; or the collector refused the read, could not be reached, or is not configured",
@@ -22266,6 +22559,8 @@
           "look",
           "notes",
           "conversation",
+          "label",
+          "started_by",
           "status",
           "why",
           "total",
@@ -22359,6 +22654,104 @@
         "title": "ImageBlockSchema",
         "type": "object"
       },
+      "ReadingBlockResponseSchema.ac264a0.MemberSchema": {
+        "description": "A member, as an avatar draws them (F106, F132).",
+        "properties": {
+          "avatar_slot": {
+            "description": "The avatar's palette slot, from 1",
+            "examples": [
+              1
+            ],
+            "title": "Avatar Slot",
+            "type": "integer"
+          },
+          "handle": {
+            "description": "The member's handle",
+            "examples": [
+              "ada"
+            ],
+            "title": "Handle",
+            "type": "string"
+          },
+          "initials": {
+            "description": "The avatar's initials",
+            "examples": [
+              "AE"
+            ],
+            "title": "Initials",
+            "type": "string"
+          },
+          "name": {
+            "description": "The full name, the avatar's tooltip",
+            "examples": [
+              "Ada Example"
+            ],
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "handle",
+          "name",
+          "initials",
+          "avatar_slot"
+        ],
+        "title": "MemberSchema",
+        "type": "object"
+      },
+      "ReadingBlockResponseSchema.ac264a0.MessageBlockSchema": {
+        "description": "A message that reached the conversation and is no tool's result, with\nwho sent it.",
+        "properties": {
+          "at": {
+            "description": "The time of the line it stood in",
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "kind": {
+            "const": "user",
+            "title": "Kind",
+            "type": "string"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.MemberSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person who sent it in one of Pilot's chats, as an avatar draws them; null on every other message, one a person typed in Claude Code among them"
+          },
+          "text": {
+            "description": "Its text; the person's own words alone where `person` names them, without what Pilot sent ahead of them",
+            "title": "Text",
+            "type": "string"
+          },
+          "writer": {
+            "description": "Who sent it: a person; Pilot or a script, a caller of Claude Code's SDK; the agent that started or steers a sub-agent; Claude Code itself, a notice; or, where neither the file nor a Turn of Pilot's says, unknown",
+            "enum": [
+              "person",
+              "brief",
+              "parent",
+              "notice",
+              "unknown"
+            ],
+            "title": "Writer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "at",
+          "writer",
+          "person",
+          "text"
+        ],
+        "title": "MessageBlockSchema",
+        "type": "object"
+      },
       "ReadingBlockResponseSchema.ac264a0.PlacedBlockSchema": {
         "description": "A block whole, at its place.",
         "properties": {
@@ -22371,15 +22764,15 @@
                 "system": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.SystemBlockSchema",
                 "text": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.TextBlockSchema",
                 "thinking": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ThinkingBlockSchema",
-                "tool_call": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ToolCallBlockSchema",
+                "tool_call": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ReaderToolCallBlockSchema",
                 "tool_result": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ToolResultBlockSchema",
-                "user": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.UserBlockSchema"
+                "user": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.MessageBlockSchema"
               },
               "propertyName": "kind"
             },
             "oneOf": [
               {
-                "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.UserBlockSchema"
+                "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.MessageBlockSchema"
               },
               {
                 "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ImageBlockSchema"
@@ -22403,7 +22796,7 @@
                 "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ThinkingBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ToolCallBlockSchema"
+                "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ReaderToolCallBlockSchema"
               }
             ],
             "title": "Block"
@@ -22500,6 +22893,127 @@
           "images"
         ],
         "title": "ReadResultSchema",
+        "type": "object"
+      },
+      "ReadingBlockResponseSchema.ac264a0.ReaderToolCallBlockSchema": {
+        "additionalProperties": false,
+        "description": "A tool the Call requested, with the result that answered it and the\nsub-agent's conversation it started.",
+        "properties": {
+          "at": {
+            "description": "The time of the line it stood in",
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "conversation": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sub-agent's conversation the call started; null where it started none, or none the record holds",
+            "title": "Conversation"
+          },
+          "input": {
+            "additionalProperties": true,
+            "description": "What the tool was given, whole",
+            "title": "Input",
+            "type": "object"
+          },
+          "kind": {
+            "const": "tool_call",
+            "title": "Kind",
+            "type": "string"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ReadResultSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its result; none where the file holds none"
+          },
+          "started": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `agent_id` of the sub-agent's Transcript the call started, in this conversation; none where it started none",
+            "title": "Started"
+          },
+          "tool": {
+            "description": "The tool's name",
+            "minLength": 1,
+            "title": "Tool",
+            "type": "string"
+          },
+          "tool_use_id": {
+            "description": "Claude's id of the request, which its Tool Call's fact carries",
+            "minLength": 1,
+            "title": "Tool Use Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "kind",
+          "tool_use_id",
+          "tool",
+          "input",
+          "started",
+          "result",
+          "conversation"
+        ],
+        "title": "ReaderToolCallBlockSchema",
+        "type": "object"
+      },
+      "ReadingBlockResponseSchema.ac264a0.StartedBySchema": {
+        "description": "The conversation that started a sub-agent's.",
+        "properties": {
+          "call": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The call that started it, by its id; null where the record names none, as for a sub-agent of an older Claude Code",
+            "title": "Call"
+          },
+          "conversation": {
+            "format": "uuid",
+            "title": "Conversation",
+            "type": "string"
+          },
+          "label": {
+            "description": "Its name",
+            "examples": [
+              "Sort the spices"
+            ],
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversation",
+          "label",
+          "call"
+        ],
+        "title": "StartedBySchema",
         "type": "object"
       },
       "ReadingBlockResponseSchema.ac264a0.SyntheticBlockSchema": {
@@ -22642,76 +23156,6 @@
         "title": "ThinkingBlockSchema",
         "type": "object"
       },
-      "ReadingBlockResponseSchema.ac264a0.ToolCallBlockSchema": {
-        "additionalProperties": false,
-        "description": "A tool the Call requested, with the result that answered it.",
-        "properties": {
-          "at": {
-            "description": "The time of the line it stood in",
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "input": {
-            "additionalProperties": true,
-            "description": "What the tool was given, whole",
-            "title": "Input",
-            "type": "object"
-          },
-          "kind": {
-            "const": "tool_call",
-            "title": "Kind",
-            "type": "string"
-          },
-          "result": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ReadResultSchema"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Its result; none where the file holds none"
-          },
-          "started": {
-            "anyOf": [
-              {
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The `agent_id` of the sub-agent's Transcript the call started, in this conversation; none where it started none",
-            "title": "Started"
-          },
-          "tool": {
-            "description": "The tool's name",
-            "minLength": 1,
-            "title": "Tool",
-            "type": "string"
-          },
-          "tool_use_id": {
-            "description": "Claude's id of the request, which its Tool Call's fact carries",
-            "minLength": 1,
-            "title": "Tool Use Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "at",
-          "kind",
-          "tool_use_id",
-          "tool",
-          "input",
-          "started",
-          "result"
-        ],
-        "title": "ToolCallBlockSchema",
-        "type": "object"
-      },
       "ReadingBlockResponseSchema.ac264a0.ToolResultBlockSchema": {
         "additionalProperties": false,
         "description": "A tool's result that sits on no tool call: the file holds no request\nof its id, or an earlier result answered it.",
@@ -22761,54 +23205,6 @@
           "tool_use_id"
         ],
         "title": "ToolResultBlockSchema",
-        "type": "object"
-      },
-      "ReadingBlockResponseSchema.ac264a0.UserBlockSchema": {
-        "additionalProperties": false,
-        "description": "A line that arrived as the person's and is no tool's result.",
-        "properties": {
-          "at": {
-            "description": "The time of the line it stood in",
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "kind": {
-            "const": "user",
-            "title": "Kind",
-            "type": "string"
-          },
-          "text": {
-            "description": "Its text, whole",
-            "title": "Text",
-            "type": "string"
-          },
-          "writer": {
-            "anyOf": [
-              {
-                "enum": [
-                  "person",
-                  "brief",
-                  "parent",
-                  "notice"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Who wrote it; none where the file does not say, as a main thread's of a Claude Code that named no source",
-            "title": "Writer"
-          }
-        },
-        "required": [
-          "at",
-          "kind",
-          "writer",
-          "text"
-        ],
-        "title": "UserBlockSchema",
         "type": "object"
       },
       "ReadingQuerySchema.ac264a0": {
@@ -22901,6 +23297,14 @@
             "title": "Held",
             "type": "integer"
           },
+          "label": {
+            "description": "Its name",
+            "examples": [
+              "Sort the spices"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
           "look": {
             "description": "Its look-only parts as the address writes them",
             "items": {
@@ -22916,6 +23320,17 @@
             },
             "title": "Notes",
             "type": "array"
+          },
+          "started_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.StartedBySchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The conversation that started it, a sub-agent's; null on a main thread, and where the record does not hold the call it names"
           },
           "status": {
             "description": "The reading served; the transcript gone from the collector's home; or the collector refused the read, could not be reached, or is not configured",
@@ -22967,6 +23382,8 @@
           "look",
           "notes",
           "conversation",
+          "label",
+          "started_by",
           "status",
           "why",
           "total",
@@ -23061,6 +23478,104 @@
         "title": "ImageBlockSchema",
         "type": "object"
       },
+      "ReadingResponseSchema.ac264a0.MemberSchema": {
+        "description": "A member, as an avatar draws them (F106, F132).",
+        "properties": {
+          "avatar_slot": {
+            "description": "The avatar's palette slot, from 1",
+            "examples": [
+              1
+            ],
+            "title": "Avatar Slot",
+            "type": "integer"
+          },
+          "handle": {
+            "description": "The member's handle",
+            "examples": [
+              "ada"
+            ],
+            "title": "Handle",
+            "type": "string"
+          },
+          "initials": {
+            "description": "The avatar's initials",
+            "examples": [
+              "AE"
+            ],
+            "title": "Initials",
+            "type": "string"
+          },
+          "name": {
+            "description": "The full name, the avatar's tooltip",
+            "examples": [
+              "Ada Example"
+            ],
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "handle",
+          "name",
+          "initials",
+          "avatar_slot"
+        ],
+        "title": "MemberSchema",
+        "type": "object"
+      },
+      "ReadingResponseSchema.ac264a0.MessageBlockSchema": {
+        "description": "A message that reached the conversation and is no tool's result, with\nwho sent it.",
+        "properties": {
+          "at": {
+            "description": "The time of the line it stood in",
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "kind": {
+            "const": "user",
+            "title": "Kind",
+            "type": "string"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.MemberSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person who sent it in one of Pilot's chats, as an avatar draws them; null on every other message, one a person typed in Claude Code among them"
+          },
+          "text": {
+            "description": "Its text; the person's own words alone where `person` names them, without what Pilot sent ahead of them",
+            "title": "Text",
+            "type": "string"
+          },
+          "writer": {
+            "description": "Who sent it: a person; Pilot or a script, a caller of Claude Code's SDK; the agent that started or steers a sub-agent; Claude Code itself, a notice; or, where neither the file nor a Turn of Pilot's says, unknown",
+            "enum": [
+              "person",
+              "brief",
+              "parent",
+              "notice",
+              "unknown"
+            ],
+            "title": "Writer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "at",
+          "writer",
+          "person",
+          "text"
+        ],
+        "title": "MessageBlockSchema",
+        "type": "object"
+      },
       "ReadingResponseSchema.ac264a0.ReadImageSchema": {
         "additionalProperties": false,
         "description": "An image that stood in a result: what it was, never its bytes.",
@@ -23139,15 +23654,15 @@
                 "system": "#/components/schemas/ReadingResponseSchema.ac264a0.SystemBlockSchema",
                 "text": "#/components/schemas/ReadingResponseSchema.ac264a0.TextBlockSchema",
                 "thinking": "#/components/schemas/ReadingResponseSchema.ac264a0.ThinkingBlockSchema",
-                "tool_call": "#/components/schemas/ReadingResponseSchema.ac264a0.ToolCallBlockSchema",
+                "tool_call": "#/components/schemas/ReadingResponseSchema.ac264a0.ReaderToolCallBlockSchema",
                 "tool_result": "#/components/schemas/ReadingResponseSchema.ac264a0.ToolResultBlockSchema",
-                "user": "#/components/schemas/ReadingResponseSchema.ac264a0.UserBlockSchema"
+                "user": "#/components/schemas/ReadingResponseSchema.ac264a0.MessageBlockSchema"
               },
               "propertyName": "kind"
             },
             "oneOf": [
               {
-                "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.UserBlockSchema"
+                "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.MessageBlockSchema"
               },
               {
                 "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.ImageBlockSchema"
@@ -23171,7 +23686,7 @@
                 "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.ThinkingBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.ToolCallBlockSchema"
+                "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.ReaderToolCallBlockSchema"
               }
             ],
             "title": "Block"
@@ -23242,6 +23757,127 @@
           "after"
         ],
         "title": "ReaderCallSchema",
+        "type": "object"
+      },
+      "ReadingResponseSchema.ac264a0.ReaderToolCallBlockSchema": {
+        "additionalProperties": false,
+        "description": "A tool the Call requested, with the result that answered it and the\nsub-agent's conversation it started.",
+        "properties": {
+          "at": {
+            "description": "The time of the line it stood in",
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "conversation": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sub-agent's conversation the call started; null where it started none, or none the record holds",
+            "title": "Conversation"
+          },
+          "input": {
+            "additionalProperties": true,
+            "description": "What the tool was given, whole",
+            "title": "Input",
+            "type": "object"
+          },
+          "kind": {
+            "const": "tool_call",
+            "title": "Kind",
+            "type": "string"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.ReadResultSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its result; none where the file holds none"
+          },
+          "started": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `agent_id` of the sub-agent's Transcript the call started, in this conversation; none where it started none",
+            "title": "Started"
+          },
+          "tool": {
+            "description": "The tool's name",
+            "minLength": 1,
+            "title": "Tool",
+            "type": "string"
+          },
+          "tool_use_id": {
+            "description": "Claude's id of the request, which its Tool Call's fact carries",
+            "minLength": 1,
+            "title": "Tool Use Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "kind",
+          "tool_use_id",
+          "tool",
+          "input",
+          "started",
+          "result",
+          "conversation"
+        ],
+        "title": "ReaderToolCallBlockSchema",
+        "type": "object"
+      },
+      "ReadingResponseSchema.ac264a0.StartedBySchema": {
+        "description": "The conversation that started a sub-agent's.",
+        "properties": {
+          "call": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The call that started it, by its id; null where the record names none, as for a sub-agent of an older Claude Code",
+            "title": "Call"
+          },
+          "conversation": {
+            "format": "uuid",
+            "title": "Conversation",
+            "type": "string"
+          },
+          "label": {
+            "description": "Its name",
+            "examples": [
+              "Sort the spices"
+            ],
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversation",
+          "label",
+          "call"
+        ],
+        "title": "StartedBySchema",
         "type": "object"
       },
       "ReadingResponseSchema.ac264a0.SyntheticBlockSchema": {
@@ -23384,76 +24020,6 @@
         "title": "ThinkingBlockSchema",
         "type": "object"
       },
-      "ReadingResponseSchema.ac264a0.ToolCallBlockSchema": {
-        "additionalProperties": false,
-        "description": "A tool the Call requested, with the result that answered it.",
-        "properties": {
-          "at": {
-            "description": "The time of the line it stood in",
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "input": {
-            "additionalProperties": true,
-            "description": "What the tool was given, whole",
-            "title": "Input",
-            "type": "object"
-          },
-          "kind": {
-            "const": "tool_call",
-            "title": "Kind",
-            "type": "string"
-          },
-          "result": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.ReadResultSchema"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Its result; none where the file holds none"
-          },
-          "started": {
-            "anyOf": [
-              {
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The `agent_id` of the sub-agent's Transcript the call started, in this conversation; none where it started none",
-            "title": "Started"
-          },
-          "tool": {
-            "description": "The tool's name",
-            "minLength": 1,
-            "title": "Tool",
-            "type": "string"
-          },
-          "tool_use_id": {
-            "description": "Claude's id of the request, which its Tool Call's fact carries",
-            "minLength": 1,
-            "title": "Tool Use Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "at",
-          "kind",
-          "tool_use_id",
-          "tool",
-          "input",
-          "started",
-          "result"
-        ],
-        "title": "ToolCallBlockSchema",
-        "type": "object"
-      },
       "ReadingResponseSchema.ac264a0.ToolResultBlockSchema": {
         "additionalProperties": false,
         "description": "A tool's result that sits on no tool call: the file holds no request\nof its id, or an earlier result answered it.",
@@ -23505,54 +24071,6 @@
         "title": "ToolResultBlockSchema",
         "type": "object"
       },
-      "ReadingResponseSchema.ac264a0.UserBlockSchema": {
-        "additionalProperties": false,
-        "description": "A line that arrived as the person's and is no tool's result.",
-        "properties": {
-          "at": {
-            "description": "The time of the line it stood in",
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "kind": {
-            "const": "user",
-            "title": "Kind",
-            "type": "string"
-          },
-          "text": {
-            "description": "Its text, whole",
-            "title": "Text",
-            "type": "string"
-          },
-          "writer": {
-            "anyOf": [
-              {
-                "enum": [
-                  "person",
-                  "brief",
-                  "parent",
-                  "notice"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Who wrote it; none where the file does not say, as a main thread's of a Claude Code that named no source",
-            "title": "Writer"
-          }
-        },
-        "required": [
-          "at",
-          "kind",
-          "writer",
-          "text"
-        ],
-        "title": "UserBlockSchema",
-        "type": "object"
-      },
       "ReadingTextsResponseSchema.ac264a0": {
         "description": "Every block a batch cuts, whole, where the full texts come in one\nanswer.",
         "properties": {
@@ -23591,6 +24109,14 @@
             "title": "Held",
             "type": "integer"
           },
+          "label": {
+            "description": "Its name",
+            "examples": [
+              "Sort the spices"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
           "look": {
             "description": "Its look-only parts as the address writes them",
             "items": {
@@ -23606,6 +24132,17 @@
             },
             "title": "Notes",
             "type": "array"
+          },
+          "started_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.StartedBySchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The conversation that started it, a sub-agent's; null on a main thread, and where the record does not hold the call it names"
           },
           "status": {
             "description": "The reading served; the transcript gone from the collector's home; or the collector refused the read, could not be reached, or is not configured",
@@ -23665,6 +24202,8 @@
           "look",
           "notes",
           "conversation",
+          "label",
+          "started_by",
           "status",
           "why",
           "total",
@@ -23758,6 +24297,104 @@
         "title": "ImageBlockSchema",
         "type": "object"
       },
+      "ReadingTextsResponseSchema.ac264a0.MemberSchema": {
+        "description": "A member, as an avatar draws them (F106, F132).",
+        "properties": {
+          "avatar_slot": {
+            "description": "The avatar's palette slot, from 1",
+            "examples": [
+              1
+            ],
+            "title": "Avatar Slot",
+            "type": "integer"
+          },
+          "handle": {
+            "description": "The member's handle",
+            "examples": [
+              "ada"
+            ],
+            "title": "Handle",
+            "type": "string"
+          },
+          "initials": {
+            "description": "The avatar's initials",
+            "examples": [
+              "AE"
+            ],
+            "title": "Initials",
+            "type": "string"
+          },
+          "name": {
+            "description": "The full name, the avatar's tooltip",
+            "examples": [
+              "Ada Example"
+            ],
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "handle",
+          "name",
+          "initials",
+          "avatar_slot"
+        ],
+        "title": "MemberSchema",
+        "type": "object"
+      },
+      "ReadingTextsResponseSchema.ac264a0.MessageBlockSchema": {
+        "description": "A message that reached the conversation and is no tool's result, with\nwho sent it.",
+        "properties": {
+          "at": {
+            "description": "The time of the line it stood in",
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "kind": {
+            "const": "user",
+            "title": "Kind",
+            "type": "string"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.MemberSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person who sent it in one of Pilot's chats, as an avatar draws them; null on every other message, one a person typed in Claude Code among them"
+          },
+          "text": {
+            "description": "Its text; the person's own words alone where `person` names them, without what Pilot sent ahead of them",
+            "title": "Text",
+            "type": "string"
+          },
+          "writer": {
+            "description": "Who sent it: a person; Pilot or a script, a caller of Claude Code's SDK; the agent that started or steers a sub-agent; Claude Code itself, a notice; or, where neither the file nor a Turn of Pilot's says, unknown",
+            "enum": [
+              "person",
+              "brief",
+              "parent",
+              "notice",
+              "unknown"
+            ],
+            "title": "Writer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "at",
+          "writer",
+          "person",
+          "text"
+        ],
+        "title": "MessageBlockSchema",
+        "type": "object"
+      },
       "ReadingTextsResponseSchema.ac264a0.PlacedBlockSchema": {
         "description": "A block whole, at its place.",
         "properties": {
@@ -23770,15 +24407,15 @@
                 "system": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.SystemBlockSchema",
                 "text": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.TextBlockSchema",
                 "thinking": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ThinkingBlockSchema",
-                "tool_call": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ToolCallBlockSchema",
+                "tool_call": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ReaderToolCallBlockSchema",
                 "tool_result": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ToolResultBlockSchema",
-                "user": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.UserBlockSchema"
+                "user": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.MessageBlockSchema"
               },
               "propertyName": "kind"
             },
             "oneOf": [
               {
-                "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.UserBlockSchema"
+                "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.MessageBlockSchema"
               },
               {
                 "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ImageBlockSchema"
@@ -23802,7 +24439,7 @@
                 "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ThinkingBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ToolCallBlockSchema"
+                "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ReaderToolCallBlockSchema"
               }
             ],
             "title": "Block"
@@ -23899,6 +24536,127 @@
           "images"
         ],
         "title": "ReadResultSchema",
+        "type": "object"
+      },
+      "ReadingTextsResponseSchema.ac264a0.ReaderToolCallBlockSchema": {
+        "additionalProperties": false,
+        "description": "A tool the Call requested, with the result that answered it and the\nsub-agent's conversation it started.",
+        "properties": {
+          "at": {
+            "description": "The time of the line it stood in",
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "conversation": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sub-agent's conversation the call started; null where it started none, or none the record holds",
+            "title": "Conversation"
+          },
+          "input": {
+            "additionalProperties": true,
+            "description": "What the tool was given, whole",
+            "title": "Input",
+            "type": "object"
+          },
+          "kind": {
+            "const": "tool_call",
+            "title": "Kind",
+            "type": "string"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ReadResultSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its result; none where the file holds none"
+          },
+          "started": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `agent_id` of the sub-agent's Transcript the call started, in this conversation; none where it started none",
+            "title": "Started"
+          },
+          "tool": {
+            "description": "The tool's name",
+            "minLength": 1,
+            "title": "Tool",
+            "type": "string"
+          },
+          "tool_use_id": {
+            "description": "Claude's id of the request, which its Tool Call's fact carries",
+            "minLength": 1,
+            "title": "Tool Use Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "kind",
+          "tool_use_id",
+          "tool",
+          "input",
+          "started",
+          "result",
+          "conversation"
+        ],
+        "title": "ReaderToolCallBlockSchema",
+        "type": "object"
+      },
+      "ReadingTextsResponseSchema.ac264a0.StartedBySchema": {
+        "description": "The conversation that started a sub-agent's.",
+        "properties": {
+          "call": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The call that started it, by its id; null where the record names none, as for a sub-agent of an older Claude Code",
+            "title": "Call"
+          },
+          "conversation": {
+            "format": "uuid",
+            "title": "Conversation",
+            "type": "string"
+          },
+          "label": {
+            "description": "Its name",
+            "examples": [
+              "Sort the spices"
+            ],
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversation",
+          "label",
+          "call"
+        ],
+        "title": "StartedBySchema",
         "type": "object"
       },
       "ReadingTextsResponseSchema.ac264a0.SyntheticBlockSchema": {
@@ -24041,76 +24799,6 @@
         "title": "ThinkingBlockSchema",
         "type": "object"
       },
-      "ReadingTextsResponseSchema.ac264a0.ToolCallBlockSchema": {
-        "additionalProperties": false,
-        "description": "A tool the Call requested, with the result that answered it.",
-        "properties": {
-          "at": {
-            "description": "The time of the line it stood in",
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "input": {
-            "additionalProperties": true,
-            "description": "What the tool was given, whole",
-            "title": "Input",
-            "type": "object"
-          },
-          "kind": {
-            "const": "tool_call",
-            "title": "Kind",
-            "type": "string"
-          },
-          "result": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ReadResultSchema"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Its result; none where the file holds none"
-          },
-          "started": {
-            "anyOf": [
-              {
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The `agent_id` of the sub-agent's Transcript the call started, in this conversation; none where it started none",
-            "title": "Started"
-          },
-          "tool": {
-            "description": "The tool's name",
-            "minLength": 1,
-            "title": "Tool",
-            "type": "string"
-          },
-          "tool_use_id": {
-            "description": "Claude's id of the request, which its Tool Call's fact carries",
-            "minLength": 1,
-            "title": "Tool Use Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "at",
-          "kind",
-          "tool_use_id",
-          "tool",
-          "input",
-          "started",
-          "result"
-        ],
-        "title": "ToolCallBlockSchema",
-        "type": "object"
-      },
       "ReadingTextsResponseSchema.ac264a0.ToolResultBlockSchema": {
         "additionalProperties": false,
         "description": "A tool's result that sits on no tool call: the file holds no request\nof its id, or an earlier result answered it.",
@@ -24160,54 +24848,6 @@
           "tool_use_id"
         ],
         "title": "ToolResultBlockSchema",
-        "type": "object"
-      },
-      "ReadingTextsResponseSchema.ac264a0.UserBlockSchema": {
-        "additionalProperties": false,
-        "description": "A line that arrived as the person's and is no tool's result.",
-        "properties": {
-          "at": {
-            "description": "The time of the line it stood in",
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "kind": {
-            "const": "user",
-            "title": "Kind",
-            "type": "string"
-          },
-          "text": {
-            "description": "Its text, whole",
-            "title": "Text",
-            "type": "string"
-          },
-          "writer": {
-            "anyOf": [
-              {
-                "enum": [
-                  "person",
-                  "brief",
-                  "parent",
-                  "notice"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Who wrote it; none where the file does not say, as a main thread's of a Claude Code that named no source",
-            "title": "Writer"
-          }
-        },
-        "required": [
-          "at",
-          "kind",
-          "writer",
-          "text"
-        ],
-        "title": "UserBlockSchema",
         "type": "object"
       },
       "ReadyzResponse.d817ae2": {
@@ -25102,7 +25742,7 @@
             "type": "array"
           },
           "rows": {
-            "description": "The By's rows, in the sort: those a threshold or the outlier rows' chip keeps, where one does",
+            "description": "The By's rows, those a threshold or the outlier rows' chip keeps, where one does: the rows holding the focus first, then in the sort",
             "items": {
               "$ref": "#/components/schemas/RowsResponseSchema.b67cf98.ByRowSchema"
             },
@@ -25174,8 +25814,21 @@
             "description": "The instant its value is at, where the By's values have one: a Pilot session's or a Pilot turn's start, a conversation's first Call, a Call's end; null for another By and on the row of none",
             "title": "At"
           },
+          "conversation": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A Call's row: its conversation, which a click on it reads; null for another By and on the row of the Turns standing in for their Calls",
+            "title": "Conversation"
+          },
           "focus": {
-            "description": "Whether it holds the view's focus",
+            "description": "Whether it holds the view's focus; false on every row where every row does",
             "title": "Focus",
             "type": "boolean"
           },
@@ -25253,6 +25906,21 @@
             "title": "N",
             "type": "array"
           },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The By a click on it moves to, in the view's time whatever the view's chips keep; null on a Call's row and on a span of time, a series' point over time, where a click moves the By to none",
+            "examples": [
+              "psession"
+            ],
+            "title": "Next"
+          },
           "split": {
             "anyOf": [
               {
@@ -25303,7 +25971,9 @@
           "label",
           "at",
           "focus",
-          "marked"
+          "marked",
+          "next",
+          "conversation"
         ],
         "title": "ByRowSchema",
         "type": "object"
@@ -25321,7 +25991,7 @@
             "type": "string"
           },
           "values": {
-            "description": "Its values, by the first stacked measure's amount, the largest first, or the token kinds in their order; empty where no measure stacks",
+            "description": "Its values, by the first stacked measure's amount, the largest first, or the token kinds in their order; empty where no measure stacks, but in a series whose points are colored",
             "items": {
               "$ref": "#/components/schemas/RowsResponseSchema.b67cf98.ColorValueSchema"
             },
@@ -25393,7 +26063,7 @@
                 "type": "null"
               }
             ],
-            "description": "The first stacked measure's amount on the All row",
+            "description": "The first stacked measure's amount on the All row; in a series where none stacks, that of its `colored_by`",
             "title": "Total"
           }
         },
@@ -25586,7 +26256,7 @@
                 "type": "null"
               }
             ],
-            "description": "The peers' median of its rows' values: never a row holding the focus, a thing still running or the row of none, and of the focus's role where it is a row of the By; null where no peer has a value",
+            "description": "The peers' median of its rows' values: never a row marked as holding the focus, a thing still running or the row of none, and of the focus's role where it is a row of the By; null where no peer has a value",
             "title": "Median"
           },
           "over": {
@@ -26235,7 +26905,19 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "The color: the values the measures that stack split by, or where none stacks those of its points, with their amounts of `colored_by`"
+          },
+          "colored_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SeriesResponseSchema.7edbcdf.ColoredBySchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The measure each point's `color` is its largest value by: the cost, or for a color the calls lack the count of the events; null with no color or the token kinds, and where every measure draws dots"
           },
           "look": {
             "description": "Its look-only parts as the address writes them",
@@ -26287,7 +26969,7 @@
             "description": "The row with none, which is no point"
           },
           "points": {
-            "description": "The dimension's values in the order of the axis, the earliest first, those a threshold or the outlier rows' chip keeps",
+            "description": "The dimension's values in the order of the axis, the earliest first, those a threshold or the outlier rows' chip keeps, the latest 2,000 of them",
             "items": {
               "$ref": "#/components/schemas/SeriesResponseSchema.7edbcdf.PointSchema"
             },
@@ -26345,6 +27027,7 @@
           "roll",
           "measures",
           "color",
+          "colored_by",
           "all",
           "points",
           "total_points",
@@ -26394,8 +27077,21 @@
             "description": "The instant its value is at, where the By's values have one: a Pilot session's or a Pilot turn's start, a conversation's first Call, a Call's end; null for another By and on the row of none",
             "title": "At"
           },
+          "conversation": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A Call's row: its conversation, which a click on it reads; null for another By and on the row of the Turns standing in for their Calls",
+            "title": "Conversation"
+          },
           "focus": {
-            "description": "Whether it holds the view's focus",
+            "description": "Whether it holds the view's focus; false on every row where every row does",
             "title": "Focus",
             "type": "boolean"
           },
@@ -26473,6 +27169,21 @@
             "title": "N",
             "type": "array"
           },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The By a click on it moves to, in the view's time whatever the view's chips keep; null on a Call's row and on a span of time, a series' point over time, where a click moves the By to none",
+            "examples": [
+              "psession"
+            ],
+            "title": "Next"
+          },
           "split": {
             "anyOf": [
               {
@@ -26523,7 +27234,9 @@
           "label",
           "at",
           "focus",
-          "marked"
+          "marked",
+          "next",
+          "conversation"
         ],
         "title": "ByRowSchema",
         "type": "object"
@@ -26541,7 +27254,7 @@
             "type": "string"
           },
           "values": {
-            "description": "Its values, by the first stacked measure's amount, the largest first, or the token kinds in their order; empty where no measure stacks",
+            "description": "Its values, by the first stacked measure's amount, the largest first, or the token kinds in their order; empty where no measure stacks, but in a series whose points are colored",
             "items": {
               "$ref": "#/components/schemas/SeriesResponseSchema.7edbcdf.ColorValueSchema"
             },
@@ -26613,7 +27326,7 @@
                 "type": "null"
               }
             ],
-            "description": "The first stacked measure's amount on the All row",
+            "description": "The first stacked measure's amount on the All row; in a series where none stacks, that of its `colored_by`",
             "title": "Total"
           }
         },
@@ -26624,6 +27337,46 @@
           "others"
         ],
         "title": "ColorValueSchema",
+        "type": "object"
+      },
+      "SeriesResponseSchema.7edbcdf.ColoredBySchema": {
+        "description": "The measure a series' points are colored by.",
+        "properties": {
+          "format": {
+            "description": "Its format",
+            "enum": [
+              "usd",
+              "tokens",
+              "count",
+              "seconds",
+              "share"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "key": {
+            "description": "The measure as the view's normal form writes it",
+            "examples": [
+              "cost.sum"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "description": "Its figure's label",
+            "examples": [
+              "Cost"
+            ],
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "format"
+        ],
+        "title": "ColoredBySchema",
         "type": "object"
       },
       "SeriesResponseSchema.7edbcdf.ConfigurationSchema": {
@@ -26669,7 +27422,7 @@
             "type": "string"
           },
           "focus": {
-            "description": "Whether it is the view's focus",
+            "description": "Whether it is the view's focus; false on every dot of a panel whose every dot is",
             "title": "Focus",
             "type": "boolean"
           },
@@ -26712,6 +27465,21 @@
             "description": "Its name; null where the key is its own",
             "title": "Label"
           },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The By a click on it moves to, a row's `next`; null on a Call",
+            "examples": [
+              "pturn"
+            ],
+            "title": "Next"
+          },
           "point": {
             "description": "The point's place among the points, from 0",
             "title": "Point",
@@ -26729,7 +27497,8 @@
           "label",
           "value",
           "at",
-          "focus"
+          "focus",
+          "next"
         ],
         "title": "DotSchema",
         "type": "object"
@@ -26818,7 +27587,7 @@
         "type": "object"
       },
       "SeriesResponseSchema.7edbcdf.PanelSchema": {
-        "description": "A measure as a series draws it, in the view's order; its `median` the\npoints', or the dots', those holding the focus left out.",
+        "description": "A measure as a series draws it, in the view's order; its `median` and\nits `outliers` those of the points, or the dots, answered, its `band` the\nwhole series', those left out among it.",
         "properties": {
           "aggregate": {
             "anyOf": [
@@ -26855,14 +27624,9 @@
             "title": "Band"
           },
           "before": {
-            "description": "The values before the range the band read before the first",
+            "description": "The values the band read ahead of the first point, or dot, answered: those of the ones left out, and where they are too few those before the range",
             "title": "Before",
             "type": "integer"
-          },
-          "cut": {
-            "description": "Whether dots past those answered were left out",
-            "title": "Cut",
-            "type": "boolean"
           },
           "dots": {
             "anyOf": [
@@ -26876,7 +27640,7 @@
                 "type": "null"
               }
             ],
-            "description": "Its items in each point, in the points' order, then by their first moments; null where it draws no dots",
+            "description": "Its items in each point, in the points' order, then by their first moments, the latest 4,000; null where it draws no dots",
             "title": "Dots"
           },
           "format": {
@@ -26935,7 +27699,7 @@
                 "type": "null"
               }
             ],
-            "description": "The peers' median of its rows' values: never a row holding the focus, a thing still running or the row of none, and of the focus's role where it is a row of the By; null where no peer has a value",
+            "description": "The peers' median of its rows' values: never a row marked as holding the focus, a thing still running or the row of none, and of the focus's role where it is a row of the By; null where no peer has a value",
             "title": "Median"
           },
           "outliers": {
@@ -26988,6 +27752,18 @@
               }
             ],
             "description": "The measure answered in its place, where it is refused"
+          },
+          "total_dots": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its dots in every point of the series, those answered and those left out; null where it draws no dots",
+            "title": "Total Dots"
           }
         },
         "required": [
@@ -27006,7 +27782,7 @@
           "band",
           "before",
           "dots",
-          "cut"
+          "total_dots"
         ],
         "title": "PanelSchema",
         "type": "object"
@@ -27040,6 +27816,31 @@
             "description": "In order, the member's place on its axis",
             "title": "Axis"
           },
+          "color": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its largest value of the color by `colored_by`, as its place among the color's values, from 0, that of the values folded for one of them; null where it has none of them, and with no `colored_by`",
+            "title": "Color"
+          },
+          "conversation": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A Call's row: its conversation, which a click on it reads; null for another By and on the row of the Turns standing in for their Calls",
+            "title": "Conversation"
+          },
           "ends_at": {
             "anyOf": [
               {
@@ -27054,7 +27855,7 @@
             "title": "Ends At"
           },
           "focus": {
-            "description": "Whether it holds the view's focus",
+            "description": "Whether it holds the view's focus; false on every row where every row does",
             "title": "Focus",
             "type": "boolean"
           },
@@ -27132,6 +27933,21 @@
             "title": "N",
             "type": "array"
           },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The By a click on it moves to, in the view's time whatever the view's chips keep; null on a Call's row and on a span of time, a series' point over time, where a click moves the By to none",
+            "examples": [
+              "psession"
+            ],
+            "title": "Next"
+          },
           "split": {
             "anyOf": [
               {
@@ -27196,6 +28012,9 @@
           "at",
           "focus",
           "marked",
+          "next",
+          "conversation",
+          "color",
           "axis",
           "starts_at",
           "ends_at"
@@ -31527,6 +32346,39 @@
         "title": "JobSchema",
         "type": "object"
       },
+      "TimelineSchema.1fdd8ae.LimitWait": {
+        "description": "What the nudge of a run that a usage limit cut off waits for by the\nclock, no usage halt of Pilot's covering the limit (D381). Read at\ndisplay, never stored.",
+        "enum": [
+          "reset",
+          "retry"
+        ],
+        "title": "LimitWait",
+        "type": "string"
+      },
+      "TimelineSchema.1fdd8ae.LimitWaitSchema": {
+        "description": "What an idle work item's nudge waits for by the clock.",
+        "properties": {
+          "at": {
+            "description": "The reset's time, or the next try's",
+            "examples": [
+              "2026-12-24T10:00:00Z"
+            ],
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TimelineSchema.1fdd8ae.LimitWait",
+            "description": "Which time `at` is: `reset`, the usage limit's reset as the run named it; `retry`, the next try of a run that knows no reset to wait for"
+          }
+        },
+        "required": [
+          "kind",
+          "at"
+        ],
+        "title": "LimitWaitSchema",
+        "type": "object"
+      },
       "TimelineSchema.1fdd8ae.LineAgentSchema": {
         "description": "The sub-agent a current line waits on, from its `Task` call.",
         "properties": {
@@ -33120,6 +33972,17 @@
             "description": "The running work items that leave it no slot, which its line counts, \"Waiting for a slot · N running\": those across every project, or its project's own, whichever maximum closed the gate; null unless `held_reason` is `slot` (F143.4)",
             "title": "Held Running"
           },
+          "limit_wait": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimelineSchema.1fdd8ae.LimitWaitSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What its owed nudge waits for by the clock: its turn ended on a `halted:` line that names a usage limit no halt of Pilot's covered; null while a usage halt or its project's pause holds the nudge, which `held_reason` says, once the time has come, and wherever the clock holds no nudge for a limit (D381)"
+          },
           "note": {
             "anyOf": [
               {
@@ -33136,7 +33999,7 @@
             "title": "Note"
           },
           "nudge_owed": {
-            "description": "Whether its nudge is owed, which carries it on once nothing holds it, and it waits on nobody: a usage halt's hard stop stopped it, `stopped`, or its turn ended under a cooperative usage halt or its project's pause, `idle` and not done, its line saying why (`held_reason`) (F135.3, F135.6, F141.3)",
+            "description": "Whether its nudge is owed, which carries it on once nothing holds it, and it waits on nobody: a usage halt's hard stop stopped it, `stopped`, or its turn ended on a `halted:` line, `idle` and not done, its line saying what holds it (`held_reason`) or what it waits for by the clock (`limit_wait`) (F135.3, F135.6, F141.3)",
             "title": "Nudge Owed",
             "type": "boolean"
           },
@@ -33244,6 +34107,7 @@
           "stopped_by",
           "stopped_cause",
           "nudge_owed",
+          "limit_wait",
           "retried",
           "progress",
           "debriefed",
@@ -34437,7 +35301,7 @@
                 "type": "null"
               }
             ],
-            "description": "The measure its amounts are of; null where no measure splits by it",
+            "description": "The measure its amounts are of: the first that splits by it, or in a series where none does the one its points are colored by; null where neither is",
             "title": "Measure"
           },
           "more": {
@@ -34487,7 +35351,7 @@
                 "type": "null"
               }
             ],
-            "description": "The amount of the measure the color splits on the All row",
+            "description": "The amount of the color's `measure` on the All row",
             "title": "Total"
           }
         },
@@ -34698,7 +35562,7 @@
                 "type": "null"
               }
             ],
-            "description": "The view a click on the row gives, an address as `address` is, its time range fixed as that one's; a Call's row opens the reader on its conversation; null where the row drills into nothing",
+            "description": "The view a click on the row gives, an address as `address` is, its time range fixed as that one's; a Call's row opens the reader on its conversation; a point over time sets the time to its week or its day and steps the grain down, or keeps its weekday or its hour, in rows; null where the row drills into nothing",
             "title": "Drill"
           },
           "ends_at": {
@@ -34715,7 +35579,7 @@
             "title": "Ends At"
           },
           "focus": {
-            "description": "Whether it holds the view's focus",
+            "description": "Whether it holds the view's focus; false on every row where every row does",
             "title": "Focus",
             "type": "boolean"
           },
@@ -35477,6 +36341,17 @@
             "description": "The running work items that leave it no slot, which its line counts, \"Waiting for a slot · N running\": those across every project, or its project's own, whichever maximum closed the gate; null unless `held_reason` is `slot` (F143.4)",
             "title": "Held Running"
           },
+          "limit_wait": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkSchema.5a403c1.LimitWaitSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What its owed nudge waits for by the clock: its turn ended on a `halted:` line that names a usage limit no halt of Pilot's covered; null while a usage halt or its project's pause holds the nudge, which `held_reason` says, once the time has come, and wherever the clock holds no nudge for a limit (D381)"
+          },
           "note": {
             "anyOf": [
               {
@@ -35493,7 +36368,7 @@
             "title": "Note"
           },
           "nudge_owed": {
-            "description": "Whether its nudge is owed, which carries it on once nothing holds it, and it waits on nobody: a usage halt's hard stop stopped it, `stopped`, or its turn ended under a cooperative usage halt or its project's pause, `idle` and not done, its line saying why (`held_reason`) (F135.3, F135.6, F141.3)",
+            "description": "Whether its nudge is owed, which carries it on once nothing holds it, and it waits on nobody: a usage halt's hard stop stopped it, `stopped`, or its turn ended on a `halted:` line, `idle` and not done, its line saying what holds it (`held_reason`) or what it waits for by the clock (`limit_wait`) (F135.3, F135.6, F141.3)",
             "title": "Nudge Owed",
             "type": "boolean"
           },
@@ -35601,6 +36476,7 @@
           "stopped_by",
           "stopped_cause",
           "nudge_owed",
+          "limit_wait",
           "retried",
           "progress",
           "debriefed",
@@ -35822,6 +36698,39 @@
         ],
         "title": "HeldReason",
         "type": "string"
+      },
+      "WorkSchema.5a403c1.LimitWait": {
+        "description": "What the nudge of a run that a usage limit cut off waits for by the\nclock, no usage halt of Pilot's covering the limit (D381). Read at\ndisplay, never stored.",
+        "enum": [
+          "reset",
+          "retry"
+        ],
+        "title": "LimitWait",
+        "type": "string"
+      },
+      "WorkSchema.5a403c1.LimitWaitSchema": {
+        "description": "What an idle work item's nudge waits for by the clock.",
+        "properties": {
+          "at": {
+            "description": "The reset's time, or the next try's",
+            "examples": [
+              "2026-12-24T10:00:00Z"
+            ],
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/WorkSchema.5a403c1.LimitWait",
+            "description": "Which time `at` is: `reset`, the usage limit's reset as the run named it; `retry`, the next try of a run that knows no reset to wait for"
+          }
+        },
+        "required": [
+          "kind",
+          "at"
+        ],
+        "title": "LimitWaitSchema",
+        "type": "object"
       },
       "WorkSchema.5a403c1.LineAgentSchema": {
         "description": "The sub-agent a current line waits on, from its `Task` call.",
@@ -38264,7 +39173,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Answer a batch of a conversation's calls with their blocks, from its reading as the collector serves it now: 200 calls of those a conversation's calls answer, in their order, the batch holding the call the state selects where none is asked; each of a block's texts cut to its first 1,500 characters, a cut block with its full length. The head says whether the reading was served, the transcript is gone or the read was refused, with why; the batches in the order to take them; whether the reader stopped at 2,000 calls; and whether the full texts come in one answer.",
+        "summary": "Answer a batch of a conversation's calls with their blocks, from its reading as the collector serves it now: 200 calls of those a conversation's calls answer, in their order, the batch holding the call the state selects where none is asked; each of a block's texts cut to its first 1,500 characters, a cut block with its full length. A message says who sent it, one a person sent in one of Pilot's chats that person, in their own words alone, and a tool call the sub-agent's conversation it started. The head says the conversation's name and, of a sub-agent's, what started it; whether the reading was served, the transcript is gone or the read was refused, with why; the batches in the order to take them; whether the reader stopped at 2,000 calls; and whether the full texts come in one answer.",
         "tags": [],
         "x-required-role": "editor"
       }
@@ -40391,7 +41300,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Answer a view's series, in order or over time, from the record at the query: its points along the axis, each measure's value on each, with the split by the color, as a panel draws it — its dots, its outliers and its rolling band, the outliers judged among the items of one role — and the markers where a value of a marker's dimension was first seen or a role's configuration changed; its time as instants, with the zone its days are in.",
+        "summary": "Answer a view's series, in order or over time, from the record at the query: its points along the axis, the latest of them past the answer's limit, each measure's value on each, with the split by the color, as a panel draws it — its dots, its outliers and its rolling band, the outliers judged among the items of one role — each point's largest value of the color, and the markers where a value of a marker's dimension was first seen or a role's configuration changed; its time as instants, with the zone its days are in.",
         "tags": [],
         "x-required-role": "editor"
       }
@@ -48423,7 +49332,7 @@
     },
     "/api/testing/dashboard-bounds": {
       "put": {
-        "description": "Returns:     200: The engine's timeout and hold as the app now holds them     400: A timeout that is not above zero, or a hold not true or false",
+        "description": "Returns:     200: What the app now holds: the timeout, the holds and the limits     400: A timeout that is not above zero, a hold not true or false, a         strip neither held nor refused, or a limit below one",
         "operationId": "put__api_testing_dashboard-bounds",
         "parameters": [],
         "requestBody": {
@@ -48463,7 +49372,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Set the engine's timeout; left out, the one the app booted with. The reads that start from here on take it. And its hold: held, By's counts wait after their first statement until the next PUT; left out, none waits.",
+        "summary": "Set the engine's timeout and its answers' limits; each left out, the one the app booted with. The reads that start from here on take them. And its holds: held, By's counts wait after their first statement, and a series' events strip before its one, until the next PUT; the strip refused, its read is, one that was held among them; left out, none waits and none is refused.",
         "tags": [],
         "x-required-role": "editor"
       }
@@ -51092,7 +52001,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Load an invented scenario: its conversations, each published whole through the service a collector's publication writes through, its last moment now, and what Pilot holds of those it ran, each on the project given for the scenario's: its Session and Turns, and its work item, job or chat (F122.6). The conversation the scenario names a group for is adopted by the group's adopted project, made where the record has none (F152.8). A second load on the same projects replaces the first, the record holding the scenario there once, as it was loaded last; a load on other projects is a scenario of its own beside it.",
+        "summary": "Load an invented scenario: its conversations, each published whole through the service a collector's publication writes through, its last moment now, the weeks' four quota weeks the last that are over, and what Pilot holds of those it ran, each on the project given for the scenario's: its Session and Turns, and its work item, job or chat (F122.6). The conversation the scenario names a group for is adopted by the group's adopted project, made where the record has none (F152.8). A second load on the same projects replaces the first, the record holding the scenario there once, as it was loaded last; a load on other projects is a scenario of its own beside it.",
         "tags": [],
         "x-required-role": "editor"
       }
@@ -53064,7 +53973,7 @@
     },
     "/tools/pilot-store/marks": {
       "post": {
-        "description": "Returns:     200: The call's effect line     400: The body is not an item's id, a mark, an optional handle and an         optional note     401: No bearer, or one no session has     403: The bearer's session is not a chat's or a job's, or has no turn         running     404: The item is not of the session's project, or no person has the         handle     409: Read or Reviewed without a person, a wait's mark with a person or         without a note, a note on any other item, or the record refuses         the mark: the reason",
+        "description": "Returns:     200: The call's effect line     400: The body is not an item's or a block's id, a mark, an optional         handle and an optional note     401: No bearer, or one no session has     403: The bearer's session is not a chat's or a job's, or has no turn         running     404: The item or the block is not of the session's project, or no         person has the handle     409: Both an item and a block, or neither, Read or Reviewed without a         person, a wait's mark with a person or without a note, a note on         any other item, a block's mark that is not Done or names no         person, a block of the draft outside its definition chat, an         action whose item is Pilot's, that Pilot holds or that is done         already, or the record refuses the mark: the reason",
         "operationId": "post__tools_pilot-store_marks",
         "parameters": [],
         "requestBody": {
@@ -53139,7 +54048,7 @@
             "description": "Conflict"
           }
         },
-        "summary": "`mark(item, done | read | reviewed, for?, note?)` (F86.3): Done, Read or Reviewed on an item for the person `for` names, else Pilot's own Done, a wait's with its `note` (F27.4).",
+        "summary": "`mark(item | block, done | read | reviewed, for?, note?)` (F86.3, F42.1): Done, Read or Reviewed on an item for the person `for` names, else Pilot's own Done, a wait's with its `note` (F27.4); or, on the `block` of one action, the Done of the person `for` names, given in the chat, with their words as the `note`: a block of the draft, `project.md/<local id>`, in its definition chat alone (F47.4).",
         "tags": []
       }
     },

@@ -16,7 +16,7 @@ from pilot_scenario.script import (
     ToolUse,
 )
 from pilot_scenario.transcript import INTERRUPTION, SYNTHETIC, stamp
-from pilot_scenario.transcript_tool_calls import text
+from pilot_scenario.transcript_tool_calls import _result, text
 from scenario_transcript_support import (
     COUNTING,
     UNTIL,
@@ -334,6 +334,13 @@ class TestTheLines:
 
         with pytest.raises(ValueError, match="shorter than Claude Code's own words"):
             Builder(scenario, UNTIL).files()
+
+    def test_a_results_own_words_are_as_long_as_the_script_says(self) -> None:
+        use = ToolUse("Read", "notes.md", took=1, characters=4, gave="soup")
+
+        assert _result(use, None) == "soup"
+        with pytest.raises(ValueError, match="words are 4 characters, not 5"):
+            _result(replace(use, characters=5), None)
 
     def test_a_denied_calls_result_is_an_error_in_claude_codes_words_for_it(
         self,

@@ -8,6 +8,7 @@ work status and its timeline's row told to the browsers (design 7 decision
 import json
 import uuid
 
+import pytest
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
@@ -21,6 +22,7 @@ from app.services.handing import Sides
 from app.services.session_use import Pooled, Scope
 from app.services.start_gate import WorkSlots
 from app.services.work_item_use import WorkItemUse
+from app.utils import after_commit as after_commit_module
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.support.chats import open_chat
 from tests.support.statements import row_locks, sent
@@ -242,10 +244,10 @@ def _run(container: ServiceContainer, project: Project) -> models.Session:
 
 
 class TestItsTurnsEnd:
-    """Its turn's end in error fails it, and one under its project's pause
-    leaves it open, its nudge owed (F125; F141.3; DB 232); a restart carries
-    it on with its brief again (F71); a `work` Session with no Work, the
-    testing routes' project session, has no run to end. The ends' own
+    """Its turn's end in error fails it, and one on a `halted:` line leaves
+    it open, its nudge owed and asked for (F125; D379; DB 232); a restart
+    carries it on with its brief again (F71); a `work` Session with no Work,
+    the testing routes' project session, has no run to end. The ends' own
     outcomes: the relay's tests."""
 
     def test_a_turn_ended_in_error_fails_it(
@@ -258,18 +260,24 @@ class TestItsTurnsEnd:
 
         assert run.state_code == SessionState.FAILED
 
-    def test_one_under_its_projects_pause_leaves_it_open_its_nudge_owed(
-        self, container: ServiceContainer, project: Project
+    @pytest.mark.parametrize("paused", [True, False])
+    def test_one_on_a_halted_line_leaves_it_open_its_nudge_owed_and_asked_for(
+        self, container: ServiceContainer, project: Project, paused: bool
     ) -> None:
         db = container.db_session()
-        project.paused = True
+        project.paused = paused
         run = _run(container, project)
-        end = turn_end(db, run)
+        end = turn_end(db, run, result="halted: before the third badge")
+        clear_after_commit_callbacks()
 
         WorkItemUse(container).ended(db, run, end)
 
         assert (run.state_code, run.nudge_owed_at) == (SessionState.IDLE, end.at)
         assert db.get_one(Item, run.id).done_at is None
+        assert after_commit_module._callbacks.get() == (
+            container.session_start_service().send_nudges,
+        )
+        clear_after_commit_callbacks()
 
     def test_a_work_session_with_no_work_is_left_as_the_relay_wrote_it(
         self, container: ServiceContainer, session: DbSession, project: Project

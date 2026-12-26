@@ -125,10 +125,16 @@ def _patch(use: ToolUse) -> list[dict[str, Any]]:
 
 
 def _result(use: ToolUse, saved: str | None) -> str:
-    """The result the model was given, `use.characters` long: Claude Code's
-    own words where the output was saved to disk or a command failed, and
-    invented ones."""
+    """The result the model was given, `use.characters` long: the words the
+    script gives it; else Claude Code's own where the output was saved to disk
+    or a command failed, and invented ones."""
     length = use.characters or 0
+    if use.gave is not None:
+        if len(use.gave) != length:
+            raise ValueError(
+                f"A result's words are {len(use.gave)} characters, not {length}"
+            )
+        return use.gave
     head, foot = "", ""
     if use.denied == "hook":
         head = f"PreToolUse:{use.tool} hook error: [{_GUARD}]: "

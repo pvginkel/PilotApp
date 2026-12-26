@@ -39,7 +39,9 @@ plan or a time (`production.SETTINGS`). A burst reads the Projects view over
 all time from one to `BURST` clients at once. The record's size on disk is
 the database's, with its largest tables. A collector's call, Pilot's
 inventory, is read under the collector's bearer, its token drawn for the
-timing where none is set.
+timing where none is set. The reader is read with no collector to ask, so
+that its time is that of the record's reads, a conversation's reading left
+out.
 
 The each-item quick filter of R24 is added first where the record has none:
 a conversation's cost over five dollars, coarser than the call. The
@@ -122,8 +124,10 @@ class Part:
     range read, `{x}` the threshold that keeps fewer rows than all, and
     `{widest}`, `{in_roles}` and `{measure}` the labeller's words
     (`Timing.words`); or,
-    where `collector`, a collector's call of the route, which takes no
-    state."""
+    where `collector`, a collector's call of the route. A part with no
+    state asks its route with none. In its route `{conversation}` is the
+    longest thread, in its query `{unit}` the unit in a role that the most
+    conversations carried out, as a thing (`Timing.unit`)."""
 
     key: str
     label: str
@@ -304,6 +308,67 @@ PARTS = (
         "/api/collector/inventory",
         ranges=("all",),
         collector=True,
+    ),
+    Part(
+        "rows_conversation",
+        "Rows by conversation, each with its name",
+        "t={t}&by=conversation&m=cost.sum",
+        "/api/dashboard/rows",
+    ),
+    Part(
+        "rows_call",
+        "Rows by call, each with its conversation",
+        "t={t}&by=call&m=cost.sum",
+        "/api/dashboard/rows",
+    ),
+    Part(
+        "conversation_color",
+        "Rows by project, colored by conversation",
+        "t={t}&by=project&m=cost.sum&col=conversation",
+        "/api/dashboard/rows",
+    ),
+    Part(
+        "values_searched",
+        "An attribute's values for a filter's pane: the conversations, searched"
+        " by their names",
+        "t={t}&by=project&m=cost.sum",
+        "/api/dashboard/values",
+        (("dimension", "conversation"), ("search", "an")),
+    ),
+    Part(
+        "items_call",
+        "The items: the calls of the rows a threshold keeps",
+        "t={t}&by=project&m=cost.sum&c=@rows,gt,{x},cost.sum&ig=call",
+        "/api/dashboard/items",
+    ),
+    Part(
+        "project_dots",
+        "Over time by local day, each project's cost as a dot",
+        "t={t}&by=project&p=time,day&m=cost.median.project",
+        "/api/dashboard/series",
+    ),
+    Part(
+        "turn_color",
+        "Over time by local day, the turns' time, which reads no call,"
+        " colored by model",
+        "t={t}&by=project&p=time,day&m=turn_time.median&col=model",
+        "/api/dashboard/series",
+    ),
+    Part(
+        "digest",
+        "The digest of a unit in a role, its parts its conversations: the one"
+        " with the most",
+        "",
+        "/api/dashboard/digest",
+        (("thing", "{unit}"),),
+        ranges=("all",),
+    ),
+    Part(
+        "reader",
+        "A conversation in the reader, its reading left out: the longest thread's",
+        "t={t}&by=conversation&m=cost.sum",
+        "/api/dashboard/conversations/{conversation}/reading",
+        ranges=("all",),
     ),
 )
 
@@ -615,9 +680,26 @@ class Timing:
             t=range_, x=self.thresholds.get(range_, "0"), **self.words
         )
 
+    @cached_property
+    def unit(self) -> str:
+        """The unit of the kind `words` calls `in_roles` whose Calls lie in
+        the most conversations, as a thing."""
+        kind = self.words["in_roles"]
+        found = self._scalar(
+            "SELECT u.id FROM work_units AS u "
+            "JOIN launches AS l ON l.work_unit_id = u.id "
+            "JOIN calls AS c ON c.launch_id = l.id "
+            f"WHERE u.kind_code = '{kind}' "
+            "GROUP BY u.id ORDER BY count(DISTINCT c.transcript_id) DESC, u.id "
+            "LIMIT 1"
+        )
+        return f"{kind}:{found}"
+
     def fixed(self, state: str) -> str:
         """`state` with its time range fixed as it stands at the timing's
-        instant."""
+        instant; a part's with none stays so."""
+        if not state:
+            return state
         with self.app.app_context():
             found = self.container.address_service().address(
                 state, fix_time=True, now=self.at
@@ -626,7 +708,8 @@ class Timing:
         return str(found.address)
 
     def _get(self, route: str, state: str, query: Sequence[tuple[str, str]]) -> Any:
-        answer = self.client.get(route, query_string=[("state", state), *query])
+        asked = [("state", state)] if state else []
+        answer = self.client.get(route, query_string=[*asked, *query])
         if answer.status_code == 409:
             raise Refused(answer.get_json()["error"])
         if answer.status_code != 200:
@@ -663,7 +746,11 @@ class Timing:
             return lambda: self._collector(route)
         if part.route is not None:
             route = part.route.format(conversation=self.conversation_id)
-            return lambda: self._get(route, state, part.query)
+            query = [
+                (name, self.unit if value == "{unit}" else value)
+                for name, value in part.query
+            ]
+            return lambda: self._get(route, state, query)
 
         def counted() -> Any:
             with self.app.app_context():
@@ -691,7 +778,7 @@ class Timing:
 
     def time(self, part: Part, range_: str) -> Timed:
         state = self.state(part, range_)
-        read = self._reader(part, state if part.collector else self.fixed(state))
+        read = self._reader(part, self.fixed(state))
         try:
             began = time.perf_counter()
             answer = read()
@@ -824,6 +911,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     os.environ["DASHBOARD_STATEMENT_TIMEOUT_SECONDS"] = str(TIMEOUT_SECONDS)
     os.environ["OIDC_ENABLED"] = "false"
     os.environ.setdefault("COLLECTOR_TOKEN", secrets.token_hex(16))
+    os.environ["COLLECTOR_URL"] = ""
     from app import create_app
 
     timing = Timing(create_app(skip_background_services=True), args.answers)

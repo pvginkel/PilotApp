@@ -14,8 +14,8 @@
  * the brief, a continuation, a Resume's; a turn sent and not yet answered shows its message alone, one the gate holds unsent too. Its tail is the working cue while the session is held, starts or runs, else how it
  * ended: "Stopped by you · <time>", by whom else, by Pilot at the usage limit, the environment
  * stopped under it, "The turn ended · <time>", or "Failed" under the error (F69.2, F125, F135.6);
- * a run whose turn ended under a halt or a pause adds, under its end, what holds its nudge, as its
- * line does (F135.3, F141.3); a job retried adds, under how it ended, "Retried as a new job ·
+ * a run whose turn ended on a `halted:` line adds, under its end, what holds its nudge or what it
+ * waits for with the time, as its line does (F135.3, F141.3, D381); a job retried adds, under how it ended, "Retried as a new job ·
  * <time>", its words the link to the retry's log, which takes this one's place (F26.4). The cue's dots dance while a turn runs or comes up, and it stands
  * still while the gate holds the start or a nudge is owed (D167); a turn whose model left a task in the
  * background and ended its own turn reads "Waiting on a background command · <its description> · <how long>". The tail follows the item's state as the timeline reads it, live, so that a Resume carries the

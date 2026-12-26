@@ -1,4 +1,4 @@
-"""The selection a phase's gate runs in place of the suite
+"""The selection a gate runs in place of the suite
 (tests/support/select_tests.py): which test files rest on a path, on an invented
 tree; what a run of a selection executes, lists and says, on nested runs of one;
 and, on the suite's own tree, that the fixed set is there and that the paths a

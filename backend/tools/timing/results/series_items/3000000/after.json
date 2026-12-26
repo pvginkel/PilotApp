@@ -1,0 +1,5534 @@
+{
+ "taken_at": "2026-12-23T20:10:55.533825+00:00",
+ "at": "2026-11-27T07:39:21+00:00",
+ "record": {
+  "rows": {
+   "calls": 2982086,
+   "transcripts": 107174,
+   "launches": 78290,
+   "tool_calls": 3043541,
+   "events": 32667,
+   "compactions": 27245,
+   "sessions": 28447,
+   "turns": 37454,
+   "work_units": 26675,
+   "segments": 1790826
+  },
+  "first_call": "2026-01-01T23:05:56+00:00",
+  "last_call": "2026-11-27T07:39:21+00:00",
+  "database_bytes": 3118167743,
+  "largest_tables": {
+   "calls": 1573502976,
+   "tool_calls": 959561728,
+   "segments": 261275648,
+   "context_parts": 58851328,
+   "transcripts": 49553408,
+   "file_edits": 46448640,
+   "prompts": 45481984,
+   "sessions": 18964480,
+   "work_units": 14786560,
+   "launches": 13099008,
+   "launch_components": 12427264,
+   "turns": 12214272
+  }
+ },
+ "settings": {
+  "cpu_index_tuple_cost": "0.005",
+  "cpu_operator_cost": "0.0025",
+  "cpu_tuple_cost": "0.01",
+  "default_statistics_target": "100",
+  "effective_cache_size": "4GB",
+  "effective_io_concurrency": "16",
+  "hash_mem_multiplier": "2",
+  "io_method": "worker",
+  "jit": "off",
+  "max_parallel_workers": "32",
+  "max_parallel_workers_per_gather": "2",
+  "max_worker_processes": "32",
+  "min_parallel_index_scan_size": "512kB",
+  "min_parallel_table_scan_size": "8MB",
+  "parallel_setup_cost": "1000",
+  "parallel_tuple_cost": "0.1",
+  "random_page_cost": "4",
+  "seq_page_cost": "1",
+  "server_version": "18.3 (Debian 18.3-1.pgdg13+1)",
+  "shared_buffers": "256MB",
+  "temp_file_limit": "2GB",
+  "work_mem": "4MB"
+ },
+ "thresholds": {
+  "all": "16441.20",
+  "lqw": "212.67"
+ },
+ "parts": [
+  {
+   "key": "rows",
+   "label": "Rows by project, five measures",
+   "range": "all",
+   "state": "t=all&by=project&m=cost.sum&m=tokens.sum&m=calls.count&m=r:overhead&m=r:per_call",
+   "ms": 1955.1,
+   "runs": [
+    1955.1,
+    2004.6,
+    1703.0
+   ],
+   "temp_bytes": 0,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0, sum(r.v1) AS v1, count(r.v1) AS n1, count(r.v2) AS v2, count(r.v2) AS n2, sum(r.v3) AS ",
+     "ms": 2385.7,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 71,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT projects.id, projects.state_code = %(state_code_1)s AS anon_1, %(param_1)s AS anon_2, %(param_2)s::VARCHAR || coalesce(projects.slug, %(param_3)s::VARCHA",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 81,
+     "widest": "Seq Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT DISTINCT project.id FROM (SELECT held_launch.id AS id, held_launch.transcript_id AS transcript_id, held_launch.started_at AS started_at, held_launch.ende",
+     "ms": 159.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 60,
+     "widest": "Hash Join",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "72907216d0dd6fee",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "rows",
+   "label": "Rows by project, five measures",
+   "range": "lqw",
+   "state": "t=lqw&by=project&m=cost.sum&m=tokens.sum&m=calls.count&m=r:overhead&m=r:per_call",
+   "ms": 201.6,
+   "runs": [
+    201.6,
+    212.8,
+    174.6
+   ],
+   "temp_bytes": 0,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0, sum(r.v1) AS v1, count(r.v1) AS n1, count(r.v2) AS v2, count(r.v2) AS n2, sum(r.v3) AS ",
+     "ms": 150.4,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 71,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT projects.id, projects.state_code = %(state_code_1)s AS anon_1, %(param_1)s AS anon_2, %(param_2)s::VARCHAR || coalesce(projects.slug, %(param_3)s::VARCHA",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 81,
+     "widest": "Seq Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT DISTINCT project.id FROM (SELECT held_launch.id AS id, held_launch.transcript_id AS transcript_id, held_launch.started_at AS started_at, held_launch.ende",
+     "ms": 64.2,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 60,
+     "widest": "Nested Loop",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "00ddb8f7e74b0605",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "projects",
+   "label": "The Projects view: four measures, colored by work type",
+   "range": "all",
+   "state": "t=all&by=project&m=cost.sum&m=tokens.sum&m=misses.sum&m=ctx.max&col=work_type",
+   "ms": 1798.1,
+   "runs": [
+    1798.1,
+    1680.6,
+    1967.1
+   ],
+   "temp_bytes": 0,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, r.c, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0, sum(r.v1) AS v1, count(r.v1) AS n1, sum(r.v2) AS v2, count(r.v2) AS n2, max(r.v3) ",
+     "ms": 2310.9,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 76,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT projects.id, projects.state_code = %(state_code_1)s AS anon_1, %(param_1)s AS anon_2, %(param_2)s::VARCHAR || coalesce(projects.slug, %(param_3)s::VARCHA",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 81,
+     "widest": "Seq Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT DISTINCT project.id FROM (SELECT held_launch.id AS id, held_launch.transcript_id AS transcript_id, held_launch.started_at AS started_at, held_launch.ende",
+     "ms": 216.9,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 60,
+     "widest": "Hash Join",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "16d22851800874ed",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "projects",
+   "label": "The Projects view: four measures, colored by work type",
+   "range": "lqw",
+   "state": "t=lqw&by=project&m=cost.sum&m=tokens.sum&m=misses.sum&m=ctx.max&col=work_type",
+   "ms": 243.6,
+   "runs": [
+    243.6,
+    297.7,
+    240.3
+   ],
+   "temp_bytes": 0,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, r.c, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0, sum(r.v1) AS v1, count(r.v1) AS n1, sum(r.v2) AS v2, count(r.v2) AS n2, max(r.v3) ",
+     "ms": 186.2,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 76,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT projects.id, projects.state_code = %(state_code_1)s AS anon_1, %(param_1)s AS anon_2, %(param_2)s::VARCHAR || coalesce(projects.slug, %(param_3)s::VARCHA",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 81,
+     "widest": "Seq Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT DISTINCT project.id FROM (SELECT held_launch.id AS id, held_launch.transcript_id AS transcript_id, held_launch.started_at AS started_at, held_launch.ende",
+     "ms": 61.4,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 60,
+     "widest": "Nested Loop",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "e76e503e6a86a294",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "medians",
+   "label": "Median, mean and P90 per conversation, by project",
+   "range": "all",
+   "state": "t=all&by=project&m=cost.median.conversation&m=cost.mean.conversation&m=cost.p90.conversation",
+   "ms": 3583.1,
+   "runs": [
+    3455.9,
+    3838.8,
+    3583.1
+   ],
+   "temp_bytes": 106425002,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, max(r.b_name) AS b_name FROM (SELECT project.id AS b, project.name AS b_name FROM ( SELECT calls.*, calls.completed_at AS at, false AS estimate FROM",
+     "ms": 2177.3,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Nested Loop",
+     "union_width": 32,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT i.g AS g, i.b, percentile_cont(%(percentile_cont_1)s) WITHIN GROUP (ORDER BY CAST(i.v0 AS DOUBLE PRECISION)) AS v0, count(i.v0) AS n0, avg(i.v1) AS v1, c",
+     "ms": 2764.4,
+     "temp_blocks": 19667,
+     "spills": [
+      "Sort to disk, 8752 kB",
+      "Sort to disk, 6008 kB",
+      "Sort to disk, 3968 kB",
+      "Sort to disk in a worker, 3888 kB",
+      "Sort to disk in a worker, 3752 kB",
+      "Aggregate (Hashed) to disk, 5 batches, 27680 kB"
+     ],
+     "width": 379,
+     "widest": "Hash Join",
+     "union_width": 39,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT projects.id, projects.state_code = %(state_code_1)s AS anon_1, %(param_1)s AS anon_2, %(param_2)s::VARCHAR || coalesce(projects.slug, %(param_3)s::VARCHA",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 81,
+     "widest": "Seq Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT DISTINCT project.id FROM (SELECT held_launch.id AS id, held_launch.transcript_id AS transcript_id, held_launch.started_at AS started_at, held_launch.ende",
+     "ms": 190.7,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 60,
+     "widest": "Hash Join",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "710d62322e3d98d3",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "medians",
+   "label": "Median, mean and P90 per conversation, by project",
+   "range": "lqw",
+   "state": "t=lqw&by=project&m=cost.median.conversation&m=cost.mean.conversation&m=cost.p90.conversation",
+   "ms": 318.9,
+   "runs": [
+    318.9,
+    309.5,
+    410.9
+   ],
+   "temp_bytes": 0,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, max(r.b_name) AS b_name FROM (SELECT project.id AS b, project.name AS b_name FROM ( SELECT calls.*, calls.completed_at AS at, false AS estimate FROM",
+     "ms": 239.9,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Nested Loop",
+     "union_width": 32,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT i.g AS g, i.b, percentile_cont(%(percentile_cont_1)s) WITHIN GROUP (ORDER BY CAST(i.v0 AS DOUBLE PRECISION)) AS v0, count(i.v0) AS n0, avg(i.v1) AS v1, c",
+     "ms": 178.3,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 379,
+     "widest": "Hash Join",
+     "union_width": 39,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT projects.id, projects.state_code = %(state_code_1)s AS anon_1, %(param_1)s AS anon_2, %(param_2)s::VARCHAR || coalesce(projects.slug, %(param_3)s::VARCHA",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 81,
+     "widest": "Seq Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT DISTINCT project.id FROM (SELECT held_launch.id AS id, held_launch.transcript_id AS transcript_id, held_launch.started_at AS started_at, held_launch.ende",
+     "ms": 62.7,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 60,
+     "widest": "Nested Loop",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "5953ad3b733f538b",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "threshold",
+   "label": "Rows by project under a threshold on the By's rows",
+   "range": "all",
+   "state": "t=all&by=project&m=cost.sum&m=calls.count&c=@rows,gt,16441.20,cost.sum",
+   "ms": 1683.2,
+   "runs": [
+    1683.2,
+    1765.8,
+    1440.5
+   ],
+   "temp_bytes": 0,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0, count(r.v1) AS v1, count(r.v1) AS n1 FROM (SELECT project.id AS b, project.name AS b_na",
+     "ms": 2708.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 39,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT projects.id, projects.state_code = %(state_code_1)s AS anon_1, %(param_1)s AS anon_2, %(param_2)s::VARCHAR || coalesce(projects.slug, %(param_3)s::VARCHA",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 81,
+     "widest": "Seq Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT DISTINCT project.id FROM (SELECT held_launch.id AS id, held_launch.transcript_id AS transcript_id, held_launch.started_at AS started_at, held_launch.ende",
+     "ms": 173.9,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 60,
+     "widest": "Hash Join",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "5c81cfd28dc53b72",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "threshold",
+   "label": "Rows by project under a threshold on the By's rows",
+   "range": "lqw",
+   "state": "t=lqw&by=project&m=cost.sum&m=calls.count&c=@rows,gt,212.67,cost.sum",
+   "ms": 257.4,
+   "runs": [
+    279.3,
+    257.4,
+    241.6
+   ],
+   "temp_bytes": 0,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0, count(r.v1) AS v1, count(r.v1) AS n1 FROM (SELECT project.id AS b, project.name AS b_na",
+     "ms": 313.8,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 39,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT projects.id, projects.state_code = %(state_code_1)s AS anon_1, %(param_1)s AS anon_2, %(param_2)s::VARCHAR || coalesce(projects.slug, %(param_3)s::VARCHA",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 81,
+     "widest": "Seq Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT DISTINCT project.id FROM (SELECT held_launch.id AS id, held_launch.transcript_id AS transcript_id, held_launch.started_at AS started_at, held_launch.ende",
+     "ms": 66.3,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 60,
+     "widest": "Nested Loop",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "f84f3acfc7db88bc",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "each_item",
+   "label": "Rows by project under a condition on each conversation",
+   "range": "all",
+   "state": "t=all&by=project&m=cost.sum&c=@items,gt,1,cost.sum.conversation",
+   "ms": 4652.5,
+   "runs": [
+    5261.1,
+    4652.5,
+    4485.6
+   ],
+   "temp_bytes": 152174592,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT project.id AS b, project.name AS b_name, call.cost AS v0 FROM ( SELECT call",
+     "ms": 6370.5,
+     "temp_blocks": 29752,
+     "spills": [
+      "Sort to disk, 3696 kB",
+      "Sort to disk in a worker, 3496 kB",
+      "Sort to disk in a worker, 3568 kB",
+      "Aggregate (Hashed) to disk, 9 batches, 23880 kB"
+     ],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 39,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [
+      2
+     ],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT projects.id, projects.state_code = %(state_code_1)s AS anon_1, %(param_1)s AS anon_2, %(param_2)s::VARCHAR || coalesce(projects.slug, %(param_3)s::VARCHA",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 81,
+     "widest": "Seq Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT DISTINCT project.id FROM (SELECT held_launch.id AS id, held_launch.transcript_id AS transcript_id, held_launch.started_at AS started_at, held_launch.ende",
+     "ms": 184.6,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 60,
+     "widest": "Hash Join",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "3d0b724739140a1d",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "each_item",
+   "label": "Rows by project under a condition on each conversation",
+   "range": "lqw",
+   "state": "t=lqw&by=project&m=cost.sum&c=@items,gt,1,cost.sum.conversation",
+   "ms": 2000.1,
+   "runs": [
+    1904.3,
+    2000.1,
+    2061.9
+   ],
+   "temp_bytes": 151617536,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT project.id AS b, project.name AS b_name, call.cost AS v0 FROM ( SELECT call",
+     "ms": 2467.4,
+     "temp_blocks": 30029,
+     "spills": [
+      "Sort to disk, 3808 kB",
+      "Sort to disk in a worker, 3648 kB",
+      "Sort to disk in a worker, 3280 kB",
+      "Aggregate (Hashed) to disk, 9 batches, 23768 kB"
+     ],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 39,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [
+      2
+     ],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT projects.id, projects.state_code = %(state_code_1)s AS anon_1, %(param_1)s AS anon_2, %(param_2)s::VARCHAR || coalesce(projects.slug, %(param_3)s::VARCHA",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 81,
+     "widest": "Seq Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT DISTINCT project.id FROM (SELECT held_launch.id AS id, held_launch.transcript_id AS transcript_id, held_launch.started_at AS started_at, held_launch.ende",
+     "ms": 58.8,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 60,
+     "widest": "Nested Loop",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "3f8085f01a48968d",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "values_conversation",
+   "label": "An attribute's values for a filter's pane: the conversations",
+   "range": "all",
+   "state": "t=all&by=project&m=cost.sum",
+   "ms": 902.8,
+   "runs": [
+    902.8,
+    878.0,
+    978.2
+   ],
+   "temp_bytes": 71799555,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT unnamed.k, unnamed.n, unnamed.v, unnamed.total, (SELECT CASE WHEN (named.agent_id IS NOT NULL) THEN coalesce(nullif(concat_ws(%(concat_ws_1)s::VARCHAR, n",
+     "ms": 1246.9,
+     "temp_blocks": 16153,
+     "spills": [
+      "WindowAgg stored on disk, 4396 kB",
+      "Sort to disk, 3984 kB",
+      "Sort to disk in a worker, 3936 kB",
+      "Sort to disk in a worker, 3688 kB",
+      "Aggregate (Hashed) to disk, 5 batches, 23448 kB"
+     ],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 23,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [
+      200,
+      199,
+      175,
+      18,
+      9,
+      9,
+      9,
+      9,
+      3
+     ],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "dbe78bb41b2ecdaa",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "values_conversation",
+   "label": "An attribute's values for a filter's pane: the conversations",
+   "range": "lqw",
+   "state": "t=lqw&by=project&m=cost.sum",
+   "ms": 49.3,
+   "runs": [
+    49.3,
+    44.5,
+    57.0
+   ],
+   "temp_bytes": 0,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT unnamed.k, unnamed.n, unnamed.v, unnamed.total, (SELECT CASE WHEN (named.agent_id IS NOT NULL) THEN coalesce(nullif(concat_ws(%(concat_ws_1)s::VARCHAR, n",
+     "ms": 39.2,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 23,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [
+      200,
+      198,
+      165,
+      33,
+      11,
+      11,
+      22,
+      17,
+      5
+     ],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "03a8859fafb1a804",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "order",
+   "label": "In order: each Pilot session's cost by its start, with its band",
+   "range": "all",
+   "state": "t=all&by=psession&p=order&m=cost.sum",
+   "ms": 3151.5,
+   "runs": [
+    3138.1,
+    3151.5,
+    3161.7
+   ],
+   "temp_bytes": 24732354,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.7,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, min(r.axis) AS axis, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT call.session_id AS b, session.created_at AS axis, call.cost AS v0 FROM ( SELECT",
+     "ms": 1252.5,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 23,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT sessions.id, sessions.ended_at IS NOT NULL OR (EXISTS (SELECT items.id FROM items WHERE items.id = sessions.id AND items.done_at IS NOT NULL)) AS anon_1,",
+     "ms": 61.3,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 81,
+     "widest": "Seq Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [
+      0,
+      1,
+      21318,
+      1400
+     ],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, CASE WHEN (count(r.role) = count(*) AND min(r.role) = max(r.role)) THEN min(r.role) END AS role FROM (SELECT call.session_id AS b, unit.role AS role",
+     "ms": 108.8,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Nested Loop",
+     "union_width": 24,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT c.marker, c.m0, c.m1, c.m2, c.m3, c.role, c.model, c.effort, c.at, c.model_before, c.effort_before FROM (SELECT f.marker AS marker, f.m0 AS m0, f.m1 AS m",
+     "ms": 1698.0,
+     "temp_blocks": 3149,
+     "spills": [
+      "Sort to disk, 5280 kB",
+      "Sort to disk, 3064 kB",
+      "Sort to disk in a worker, 2920 kB",
+      "Hash in 2 batches"
+     ],
+     "width": 362,
+     "widest": "Seq Scan",
+     "union_width": 54,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "ed8e6872c52c6812",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "order",
+   "label": "In order: each Pilot session's cost by its start, with its band",
+   "range": "lqw",
+   "state": "t=lqw&by=psession&p=order&m=cost.sum",
+   "ms": 1533.5,
+   "runs": [
+    1641.5,
+    1510.3,
+    1533.5
+   ],
+   "temp_bytes": 25567938,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, min(r.axis) AS axis, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT call.session_id AS b, session.created_at AS axis, call.cost AS v0 FROM ( SELECT",
+     "ms": 87.7,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 23,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT sessions.id, sessions.ended_at IS NOT NULL OR (EXISTS (SELECT items.id FROM items WHERE items.id = sessions.id AND items.done_at IS NOT NULL)) AS anon_1,",
+     "ms": 8.4,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 81,
+     "widest": "Bitmap Heap Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [
+      0,
+      1,
+      497,
+      38
+     ],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT sessions.id FROM sessions WHERE sessions.created_at < %(created_at_1)s::TIMESTAMP WITH TIME ZONE AND NOT coalesce(sessions.id = ANY (%(param_1)s::UUID[])",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 24,
+     "widest": "Limit",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, min(r.place) AS place FROM (SELECT call.session_id AS b, session.created_at AS place FROM ( SELECT calls.*, calls.completed_at AS at, false AS estim",
+     "ms": 8.6,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Nested Loop",
+     "union_width": 16,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, min(r.axis) AS axis, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT call.session_id AS b, session.created_at AS axis, call.cost AS v0 FROM ( SELECT",
+     "ms": 16.8,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 23,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, CASE WHEN (count(r.role) = count(*) AND min(r.role) = max(r.role)) THEN min(r.role) END AS role FROM (SELECT call.session_id AS b, unit.role AS role",
+     "ms": 74.7,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Nested Loop",
+     "union_width": 24,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT c.marker, c.m0, c.m1, c.m2, c.m3, c.role, c.model, c.effort, c.at, c.model_before, c.effort_before FROM (SELECT f.marker AS marker, f.m0 AS m0, f.m1 AS m",
+     "ms": 1627.3,
+     "temp_blocks": 2791,
+     "spills": [
+      "Sort to disk, 5280 kB",
+      "Sort to disk, 3128 kB",
+      "Hash in 2 batches"
+     ],
+     "width": 362,
+     "widest": "Seq Scan",
+     "union_width": 54,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "4031a0fd7ba5d1a9",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "lanes",
+   "label": "The lanes by project",
+   "range": "all",
+   "state": "t=all&by=project&p=lanes&m=cost.sum",
+   "ms": 104451.3,
+   "runs": [
+    104451.3
+   ],
+   "temp_bytes": 1631358226,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 2.2,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT project.id AS b, project.name AS b_name, call.cost AS v0 FROM ( SELECT call",
+     "ms": 2162.5,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 39,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT projects.id, projects.state_code = %(state_code_1)s AS anon_1, %(param_1)s AS anon_2, %(param_2)s::VARCHAR || coalesce(projects.slug, %(param_3)s::VARCHA",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 81,
+     "widest": "Seq Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT DISTINCT project.id FROM (SELECT held_launch.id AS id, held_launch.transcript_id AS transcript_id, held_launch.started_at AS started_at, held_launch.ende",
+     "ms": 1427.2,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 60,
+     "widest": "Hash Join",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, min(r.at) AS first, max(r.at) AS last FROM (SELECT project.id AS b, call.at AS at FROM ( SELECT calls.*, calls.completed_at AS at, false AS estimate",
+     "ms": 2015.6,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Nested Loop",
+     "union_width": 40,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, r.transcript_id, r.call_id, r.at, r.past_ttl, r.waited_seconds, r.since FROM (SELECT project.id AS b, call.transcript_id AS transcript_id, call.call",
+     "ms": 7602.4,
+     "temp_blocks": 47196,
+     "spills": [
+      "Sort to disk, 61728 kB",
+      "Sort to disk in a worker, 64136 kB",
+      "Sort to disk in a worker, 62704 kB"
+     ],
+     "width": 404,
+     "widest": "Nested Loop",
+     "union_width": 57,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, r.at, r.kind_code, r.is_error, r.source_id, r.call_id, r.transcript_id, r.cost, r.detail, r.tool_code, r.saved_characters, r.denial_kind_code, r.hoo",
+     "ms": 24280.7,
+     "temp_blocks": 3044,
+     "spills": [
+      "Sort to disk, 24288 kB"
+     ],
+     "width": 623,
+     "widest": "Nested Loop",
+     "union_width": 269,
+     "workers_planned": 6,
+     "workers_launched": 6,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "WITH k AS (SELECT s.b AS b, s.run AS run, s.v AS v, s.transcript_id AS transcript_id, s.first AS first, s.ends_at AS ends_at, s.n AS n, s.cost AS cost, s.opens ",
+     "ms": 43770.5,
+     "temp_blocks": 242316,
+     "spills": [
+      "Sort to disk, 28568 kB",
+      "Sort to disk, 61336 kB",
+      "Sort to disk in a worker, 58744 kB",
+      "Sort to disk in a worker, 59472 kB",
+      "Hash in 16 batches",
+      "CTE Scan stored on disk, 200244 kB",
+      "CTE Scan stored on disk, 200244 kB",
+      "CTE Scan stored on disk, 200244 kB",
+      "CTE Scan stored on disk, 200244 kB"
+     ],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 168,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "98a256ebda5d311d",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "lanes",
+   "label": "The lanes by project",
+   "range": "lqw",
+   "state": "t=lqw&by=project&p=lanes&m=cost.sum",
+   "ms": 2252.6,
+   "runs": [
+    2265.2,
+    2098.0,
+    2252.6
+   ],
+   "temp_bytes": 11012226,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.2,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT project.id AS b, project.name AS b_name, call.cost AS v0 FROM ( SELECT call",
+     "ms": 130.4,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 39,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT projects.id, projects.state_code = %(state_code_1)s AS anon_1, %(param_1)s AS anon_2, %(param_2)s::VARCHAR || coalesce(projects.slug, %(param_3)s::VARCHA",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 81,
+     "widest": "Seq Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT DISTINCT project.id FROM (SELECT held_launch.id AS id, held_launch.transcript_id AS transcript_id, held_launch.started_at AS started_at, held_launch.ende",
+     "ms": 63.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 60,
+     "widest": "Nested Loop",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, min(r.at) AS first, max(r.at) AS last FROM (SELECT project.id AS b, call.at AS at FROM ( SELECT calls.*, calls.completed_at AS at, false AS estimate",
+     "ms": 120.3,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Nested Loop",
+     "union_width": 40,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, r.transcript_id, r.call_id, r.at, r.past_ttl, r.waited_seconds, r.since FROM (SELECT project.id AS b, call.transcript_id AS transcript_id, call.call",
+     "ms": 219.3,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Nested Loop",
+     "union_width": 57,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, r.at, r.kind_code, r.is_error, r.source_id, r.call_id, r.transcript_id, r.cost, r.detail, r.tool_code, r.saved_characters, r.denial_kind_code, r.hoo",
+     "ms": 830.4,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 623,
+     "widest": "Nested Loop",
+     "union_width": 269,
+     "workers_planned": 5,
+     "workers_launched": 5,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "WITH k AS (SELECT s.b AS b, s.run AS run, s.v AS v, s.transcript_id AS transcript_id, s.first AS first, s.ends_at AS ends_at, s.n AS n, s.cost AS cost, s.opens ",
+     "ms": 705.1,
+     "temp_blocks": 1347,
+     "spills": [
+      "CTE Scan stored on disk, 4251 kB",
+      "CTE Scan stored on disk, 4251 kB",
+      "CTE Scan stored on disk, 4251 kB",
+      "CTE Scan stored on disk, 4251 kB"
+     ],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 168,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "032965d542279a51",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "lanes_conversation",
+   "label": "The lanes by conversation",
+   "range": "all",
+   "state": "t=all&by=conversation&p=lanes&m=cost.sum",
+   "ms": 6099.4,
+   "runs": [
+    6099.4,
+    5951.3,
+    6211.5
+   ],
+   "temp_bytes": 97405610,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT unnamed.b, unnamed.b_at, unnamed.v0, unnamed.n0, (SELECT CASE WHEN (named.agent_id IS NOT NULL) THEN coalesce(nullif(concat_ws(%(concat_ws_1)s::VARCHAR, ",
+     "ms": 2769.6,
+     "temp_blocks": 18847,
+     "spills": [
+      "Sort to disk, 4688 kB",
+      "Sort to disk in a worker, 4280 kB",
+      "Sort to disk in a worker, 4336 kB",
+      "Aggregate (Hashed) to disk, 5 batches, 29456 kB"
+     ],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 23,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [
+      107175,
+      62532,
+      47376,
+      12434,
+      5507,
+      5507,
+      6927,
+      6089,
+      1359
+     ],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, min(r.at) AS first, max(r.at) AS last FROM (SELECT call.transcript_id AS b, call.at AS at FROM ( SELECT calls.*, calls.completed_at AS at, false AS ",
+     "ms": 800.6,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Nested Loop",
+     "union_width": 24,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, r.transcript_id, r.call_id, r.at, r.past_ttl, r.waited_seconds, r.since FROM (SELECT call.transcript_id AS b, call.transcript_id AS transcript_id, c",
+     "ms": 10.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Bitmap Heap Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, r.at, r.kind_code, r.is_error, r.source_id, r.call_id, r.transcript_id, r.cost, r.detail, r.tool_code, r.saved_characters, r.denial_kind_code, r.hoo",
+     "ms": 67.6,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 623,
+     "widest": "Nested Loop",
+     "union_width": 253,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "WITH k AS (SELECT s.b AS b, s.run AS run, s.v AS v, s.transcript_id AS transcript_id, s.first AS first, s.ends_at AS ends_at, s.n AS n, s.cost AS cost, s.opens ",
+     "ms": 49.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 379,
+     "widest": "Bitmap Heap Scan",
+     "union_width": 168,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "be0487961f1dbfdd",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "lanes_conversation",
+   "label": "The lanes by conversation",
+   "range": "lqw",
+   "state": "t=lqw&by=conversation&p=lanes&m=cost.sum",
+   "ms": 594.2,
+   "runs": [
+    695.4,
+    594.2,
+    561.6
+   ],
+   "temp_bytes": 0,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT unnamed.b, unnamed.b_at, unnamed.v0, unnamed.n0, (SELECT CASE WHEN (named.agent_id IS NOT NULL) THEN coalesce(nullif(concat_ws(%(concat_ws_1)s::VARCHAR, ",
+     "ms": 88.2,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 23,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [
+      2409,
+      1429,
+      1059,
+      266,
+      114,
+      114,
+      152,
+      139,
+      37
+     ],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, min(r.at) AS first, max(r.at) AS last FROM (SELECT call.transcript_id AS b, call.at AS at FROM ( SELECT calls.*, calls.completed_at AS at, false AS ",
+     "ms": 29.9,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Nested Loop",
+     "union_width": 24,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, r.transcript_id, r.call_id, r.at, r.past_ttl, r.waited_seconds, r.since FROM (SELECT call.transcript_id AS b, call.transcript_id AS transcript_id, c",
+     "ms": 11.4,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Bitmap Heap Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, r.at, r.kind_code, r.is_error, r.source_id, r.call_id, r.transcript_id, r.cost, r.detail, r.tool_code, r.saved_characters, r.denial_kind_code, r.hoo",
+     "ms": 239.4,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 623,
+     "widest": "Nested Loop",
+     "union_width": 253,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "WITH k AS (SELECT s.b AS b, s.run AS run, s.v AS v, s.transcript_id AS transcript_id, s.first AS first, s.ends_at AS ends_at, s.n AS n, s.cost AS cost, s.opens ",
+     "ms": 53.7,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 379,
+     "widest": "Bitmap Heap Scan",
+     "union_width": 168,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "6c19387edaeed255",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "items",
+   "label": "The items: the conversations of the rows a threshold keeps",
+   "range": "all",
+   "state": "t=all&by=project&m=cost.sum&c=@rows,gt,16441.20,cost.sum&ig=conversation",
+   "ms": 4658.4,
+   "runs": [
+    4658.4,
+    4398.6,
+    5719.7
+   ],
+   "temp_bytes": 208060935,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT project.id AS b, project.name AS b_name, call.cost AS v0 FROM ( SELECT call",
+     "ms": 1840.2,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 39,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT projects.id, projects.state_code = %(state_code_1)s AS anon_1, %(param_1)s AS anon_2, %(param_2)s::VARCHAR || coalesce(projects.slug, %(param_3)s::VARCHA",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 81,
+     "widest": "Seq Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT unnamed.item, unnamed.first, unnamed.last, unnamed.v0, unnamed.v1, unnamed.v2, unnamed.v3, unnamed.v4, unnamed.v5, unnamed.v6, unnamed.k2_input, unnamed.",
+     "ms": 3375.9,
+     "temp_blocks": 41976,
+     "spills": [
+      "WindowAgg stored on disk, 8188 kB",
+      "Sort to disk, 10048 kB",
+      "Sort to disk in a worker, 11192 kB",
+      "Sort to disk in a worker, 10160 kB",
+      "Aggregate (Hashed) to disk, 5 batches, 52112 kB"
+     ],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 92,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [
+      2000,
+      1148,
+      1016,
+      105,
+      53,
+      53,
+      52,
+      43,
+      11
+     ],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "65b2e8bd872959f8",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "items",
+   "label": "The items: the conversations of the rows a threshold keeps",
+   "range": "lqw",
+   "state": "t=lqw&by=project&m=cost.sum&c=@rows,gt,212.67,cost.sum&ig=conversation",
+   "ms": 364.9,
+   "runs": [
+    391.3,
+    364.9,
+    364.3
+   ],
+   "temp_bytes": 0,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT project.id AS b, project.name AS b_name, call.cost AS v0 FROM ( SELECT call",
+     "ms": 131.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 39,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT projects.id, projects.state_code = %(state_code_1)s AS anon_1, %(param_1)s AS anon_2, %(param_2)s::VARCHAR || coalesce(projects.slug, %(param_3)s::VARCHA",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 81,
+     "widest": "Seq Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT unnamed.item, unnamed.first, unnamed.last, unnamed.v0, unnamed.v1, unnamed.v2, unnamed.v3, unnamed.v4, unnamed.v5, unnamed.v6, unnamed.k2_input, unnamed.",
+     "ms": 178.3,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 92,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [
+      1811,
+      1071,
+      896,
+      128,
+      52,
+      52,
+      76,
+      69,
+      17
+     ],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "983ad6ed5bb47195",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "calls",
+   "label": "A conversation's calls: the longest thread's",
+   "range": "all",
+   "state": "t=all&by=conversation&m=cost.sum",
+   "ms": 249.8,
+   "runs": [
+    215.6,
+    436.1,
+    249.8
+   ],
+   "temp_bytes": 0,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT transcripts.id, transcripts.session_id, transcripts.agent_id, transcripts.main_id, transcripts.spawned_by_id, transcripts.spawned_by_tool_use_id, transcr",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 298,
+     "widest": "Index Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT answered.call_id AS key0, answered.at AS at, answered.transcript_id AS transcript_id, answered.session_id AS session_id, answered.turn_seq AS turn_seq, a",
+     "ms": 4.9,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Bitmap Heap Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.item, min(r.at) AS first, max(r.at) AS last, sum(r.v0) AS v0, count(*) OVER () AS total, max(r.name) AS name FROM (SELECT event.call_id AS item, event.",
+     "ms": 21.6,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 648,
+     "widest": "Nested Loop",
+     "union_width": 20,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT event.at AS at, event.kind_code AS kind_code, event.is_error AS is_error, event.source_id AS source_id, event.call_id AS call_id, event.detail AS detail,",
+     "ms": 6.4,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 648,
+     "widest": "Nested Loop",
+     "union_width": 230,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "bfeefefcb1164a9e",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "calls",
+   "label": "A conversation's calls: the longest thread's",
+   "range": "lqw",
+   "state": "t=lqw&by=conversation&m=cost.sum",
+   "ms": 194.5,
+   "runs": [
+    174.7,
+    368.0,
+    194.5
+   ],
+   "temp_bytes": 0,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT transcripts.id, transcripts.session_id, transcripts.agent_id, transcripts.main_id, transcripts.spawned_by_id, transcripts.spawned_by_tool_use_id, transcr",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 298,
+     "widest": "Index Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT answered.call_id AS key0, answered.at AS at, answered.transcript_id AS transcript_id, answered.session_id AS session_id, answered.turn_seq AS turn_seq, a",
+     "ms": 5.3,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Bitmap Heap Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.item, min(r.at) AS first, max(r.at) AS last, sum(r.v0) AS v0, count(*) OVER () AS total, max(r.name) AS name FROM (SELECT event.call_id AS item, event.",
+     "ms": 20.9,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 648,
+     "widest": "Nested Loop",
+     "union_width": 20,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT event.at AS at, event.kind_code AS kind_code, event.is_error AS is_error, event.source_id AS source_id, event.call_id AS call_id, event.detail AS detail,",
+     "ms": 5.7,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 648,
+     "widest": "Nested Loop",
+     "union_width": 230,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "207d98d7ae2b4b4e",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "kind_color",
+   "label": "Rows by project, colored by the widest kind of work",
+   "range": "all",
+   "state": "t=all&by=project&m=cost.sum&col=errand",
+   "ms": 4000.6,
+   "runs": [
+    3333.8,
+    4000.6,
+    4754.7
+   ],
+   "temp_bytes": 220217344,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, r.c, max(r.c_name) AS c_name, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0, sum(r.s0) AS s0 FROM (SELECT project.id AS b, CASE WHEN (",
+     "ms": 4503.0,
+     "temp_blocks": 53824,
+     "spills": [
+      "Sort to disk, 71144 kB",
+      "Sort to disk in a worker, 75096 kB",
+      "Sort to disk in a worker, 68824 kB"
+     ],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 47,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT projects.id, projects.state_code = %(state_code_1)s AS anon_1, %(param_1)s AS anon_2, %(param_2)s::VARCHAR || coalesce(projects.slug, %(param_3)s::VARCHA",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 81,
+     "widest": "Seq Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT DISTINCT project.id FROM (SELECT held_launch.id AS id, held_launch.transcript_id AS transcript_id, held_launch.started_at AS started_at, held_launch.ende",
+     "ms": 194.6,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 60,
+     "widest": "Hash Join",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "30c6e423312ccb84",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "kind_color",
+   "label": "Rows by project, colored by the widest kind of work",
+   "range": "lqw",
+   "state": "t=lqw&by=project&m=cost.sum&col=errand",
+   "ms": 236.9,
+   "runs": [
+    236.9,
+    240.3,
+    227.6
+   ],
+   "temp_bytes": 1165994,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, r.c, max(r.c_name) AS c_name, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0, sum(r.s0) AS s0 FROM (SELECT project.id AS b, CASE WHEN (",
+     "ms": 299.8,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 47,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT projects.id, projects.state_code = %(state_code_1)s AS anon_1, %(param_1)s AS anon_2, %(param_2)s::VARCHAR || coalesce(projects.slug, %(param_3)s::VARCHA",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 81,
+     "widest": "Seq Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT DISTINCT project.id FROM (SELECT held_launch.id AS id, held_launch.transcript_id AS transcript_id, held_launch.started_at AS started_at, held_launch.ende",
+     "ms": 62.7,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 60,
+     "widest": "Nested Loop",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "af64af55e6fcd9ab",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "kind_order",
+   "label": "In order: each unit of the kind most often in a role, by its start, its outliers judged among its role, with the marker of a role's configuration",
+   "range": "all",
+   "state": "t=all&by=leg&p=order&m=cost.sum",
+   "ms": 2858.4,
+   "runs": [
+    2801.2,
+    2858.4,
+    3275.8
+   ],
+   "temp_bytes": 26873196,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.axis) AS axis, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT CASE WHEN (unit.kind_code = %(kind_code_1)s::VARCHAR) ",
+     "ms": 1370.4,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 23,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT work_units.id, work_units.ended_at IS NOT NULL AS anon_1, work_units.role, %(param_1)s AS anon_2 FROM work_units WHERE work_units.kind_code = %(kind_code",
+     "ms": 9.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 46,
+     "widest": "Index Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, CASE WHEN (count(r.role) = count(*) AND min(r.role) = max(r.role)) THEN min(r.role) END AS role FROM (SELECT CASE WHEN (unit.kind_code = %(kind_code",
+     "ms": 343.8,
+     "temp_blocks": 261,
+     "spills": [
+      "Sort to disk, 2080 kB"
+     ],
+     "width": 404,
+     "widest": "Result",
+     "union_width": 8,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT c.marker, c.m0, c.m1, c.m2, c.m3, c.role, c.model, c.effort, c.at, c.model_before, c.effort_before FROM (SELECT f.marker AS marker, f.m0 AS m0, f.m1 AS m",
+     "ms": 1679.3,
+     "temp_blocks": 2803,
+     "spills": [
+      "Sort to disk, 5280 kB",
+      "Sort to disk, 3224 kB",
+      "Hash in 2 batches"
+     ],
+     "width": 362,
+     "widest": "Seq Scan",
+     "union_width": 54,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "674d75c3b06d54de",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "kind_order",
+   "label": "In order: each unit of the kind most often in a role, by its start, its outliers judged among its role, with the marker of a role's configuration",
+   "range": "lqw",
+   "state": "t=lqw&by=leg&p=order&m=cost.sum",
+   "ms": 1563.9,
+   "runs": [
+    1674.1,
+    1479.8,
+    1563.9
+   ],
+   "temp_bytes": 25808236,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.axis) AS axis, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT CASE WHEN (unit.kind_code = %(kind_code_1)s::VARCHAR) ",
+     "ms": 108.4,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 23,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT work_units.id, work_units.ended_at IS NOT NULL AS anon_1, work_units.role, %(param_1)s AS anon_2 FROM work_units WHERE work_units.kind_code = %(kind_code",
+     "ms": 0.3,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 46,
+     "widest": "Index Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT work_units.id FROM work_units WHERE work_units.started_at < %(started_at_1)s::TIMESTAMP WITH TIME ZONE AND work_units.kind_code = %(kind_code_1)s::VARCHA",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Limit",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, min(r.place) AS place FROM (SELECT CASE WHEN (unit.kind_code = %(kind_code_1)s::VARCHAR) THEN unit.id END AS b, coalesce(CASE WHEN (unit.kind_code =",
+     "ms": 10.3,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Result",
+     "union_width": 16,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT EXISTS (SELECT * FROM work_units WHERE work_units.started_at IS NULL AND work_units.kind_code = %(kind_code_1)s::VARCHAR) AS anon_1",
+     "ms": 3.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 1,
+     "widest": "Result",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.axis) AS axis, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT CASE WHEN (unit.kind_code = %(kind_code_1)s::VARCHAR) ",
+     "ms": 11.5,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Result",
+     "union_width": 23,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, CASE WHEN (count(r.role) = count(*) AND min(r.role) = max(r.role)) THEN min(r.role) END AS role FROM (SELECT CASE WHEN (unit.kind_code = %(kind_code",
+     "ms": 70.9,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Nested Loop",
+     "union_width": 8,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT c.marker, c.m0, c.m1, c.m2, c.m3, c.role, c.model, c.effort, c.at, c.model_before, c.effort_before FROM (SELECT f.marker AS marker, f.m0 AS m0, f.m1 AS m",
+     "ms": 1657.0,
+     "temp_blocks": 3126,
+     "spills": [
+      "Sort to disk, 5280 kB",
+      "Sort to disk, 2920 kB",
+      "Sort to disk in a worker, 2880 kB",
+      "Hash in 2 batches"
+     ],
+     "width": 362,
+     "widest": "Seq Scan",
+     "union_width": 54,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "138f1a1dd31484bb",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "kind_dots",
+   "label": "In order: each unit of the widest kind of work by its start, its conversations as dots, each with its role",
+   "range": "all",
+   "state": "t=all&by=errand&p=order&m=cost.median.conversation",
+   "ms": 13192.8,
+   "runs": [
+    12963.9,
+    13192.8,
+    17518.9
+   ],
+   "temp_bytes": 444968300,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.8,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.axis) AS axis FROM (SELECT CASE WHEN (unit.kind_code = %(kind_code_1)s::VARCHAR) THEN unit.id WHEN (unit_1.kind_code ",
+     "ms": 2747.6,
+     "temp_blocks": 49001,
+     "spills": [
+      "Sort to disk, 67376 kB",
+      "Sort to disk in a worker, 63632 kB",
+      "Sort to disk in a worker, 64784 kB"
+     ],
+     "width": 404,
+     "widest": "Nested Loop",
+     "union_width": 16,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT i.g AS g, i.b, percentile_cont(%(percentile_cont_1)s) WITHIN GROUP (ORDER BY CAST(i.v0 AS DOUBLE PRECISION)) AS v0, count(i.v0) AS n0 FROM (SELECT groupi",
+     "ms": 5688.1,
+     "temp_blocks": 30495,
+     "spills": [
+      "Sort to disk, 4928 kB",
+      "Sort to disk, 3776 kB",
+      "Aggregate (Hashed) to disk, 129 batches, 126992 kB"
+     ],
+     "width": 379,
+     "widest": "Hash Join",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT work_units.id, work_units.ended_at IS NOT NULL AS anon_1, work_units.role, %(param_1)s AS anon_2 FROM work_units WHERE work_units.kind_code = %(kind_code",
+     "ms": 2.9,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 46,
+     "widest": "Index Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, CASE WHEN (count(r.role) = count(*) AND min(r.role) = max(r.role)) THEN min(r.role) END AS role FROM (SELECT CASE WHEN (unit.kind_code = %(kind_code",
+     "ms": 6850.8,
+     "temp_blocks": 1628,
+     "spills": [
+      "Sort to disk, 12968 kB"
+     ],
+     "width": 404,
+     "widest": "Result",
+     "union_width": 8,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT unnamed.b, unnamed.item, unnamed.v, unnamed.at, unnamed.place, unnamed.role, unnamed.total, (SELECT CASE WHEN (named.agent_id IS NOT NULL) THEN coalesce(",
+     "ms": 2204.1,
+     "temp_blocks": 8276,
+     "spills": [
+      "Sort to disk, 20944 kB",
+      "Sort to disk in a worker, 21944 kB",
+      "Sort to disk in a worker, 23160 kB"
+     ],
+     "width": 379,
+     "widest": "Hash Join",
+     "union_width": 39,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [
+      4015,
+      2398,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT c.marker, c.m0, c.m1, c.m2, c.m3, c.role, c.model, c.effort, c.at, c.model_before, c.effort_before FROM (SELECT f.marker AS marker, f.m0 AS m0, f.m1 AS m",
+     "ms": 1765.6,
+     "temp_blocks": 3468,
+     "spills": [
+      "Sort to disk, 5280 kB",
+      "Sort to disk, 2856 kB",
+      "Sort to disk in a worker, 2832 kB",
+      "Sort to disk in a worker, 2840 kB",
+      "Hash in 2 batches"
+     ],
+     "width": 362,
+     "widest": "Seq Scan",
+     "union_width": 54,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "24f7a6e2ada5fa23",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "kind_dots",
+   "label": "In order: each unit of the widest kind of work by its start, its conversations as dots, each with its role",
+   "range": "lqw",
+   "state": "t=lqw&by=errand&p=order&m=cost.median.conversation",
+   "ms": 1915.2,
+   "runs": [
+    2004.0,
+    1915.2,
+    1879.7
+   ],
+   "temp_bytes": 23825772,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.axis) AS axis FROM (SELECT CASE WHEN (unit.kind_code = %(kind_code_1)s::VARCHAR) THEN unit.id WHEN (unit_1.kind_code ",
+     "ms": 124.9,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Nested Loop",
+     "union_width": 16,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT i.g AS g, i.b, percentile_cont(%(percentile_cont_1)s) WITHIN GROUP (ORDER BY CAST(i.v0 AS DOUBLE PRECISION)) AS v0, count(i.v0) AS n0 FROM (SELECT groupi",
+     "ms": 169.6,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 379,
+     "widest": "Hash Join",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT work_units.id, work_units.ended_at IS NOT NULL AS anon_1, work_units.role, %(param_1)s AS anon_2 FROM work_units WHERE work_units.kind_code = %(kind_code",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 46,
+     "widest": "Index Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, CASE WHEN (count(r.role) = count(*) AND min(r.role) = max(r.role)) THEN min(r.role) END AS role FROM (SELECT CASE WHEN (unit.kind_code = %(kind_code",
+     "ms": 197.7,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Nested Loop",
+     "union_width": 8,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT unnamed.b, unnamed.item, unnamed.v, unnamed.at, unnamed.place, unnamed.role, unnamed.total, (SELECT CASE WHEN (named.agent_id IS NOT NULL) THEN coalesce(",
+     "ms": 121.2,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 379,
+     "widest": "Hash Join",
+     "union_width": 39,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [
+      595,
+      370,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT transcripts.id FROM transcripts WHERE transcripts.first_call_at < %(first_call_at_1)s::TIMESTAMP WITH TIME ZONE AND NOT coalesce(transcripts.id = ANY (%(",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 24,
+     "widest": "Limit",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.item, sum(r.v) AS v, min(r.place) AS place FROM (SELECT call.transcript_id AS item, call.cost AS v, coalesce(thread.first_call_at, call.at) AS place FR",
+     "ms": 1.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 379,
+     "widest": "Bitmap Heap Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT c.marker, c.m0, c.m1, c.m2, c.m3, c.role, c.model, c.effort, c.at, c.model_before, c.effort_before FROM (SELECT f.marker AS marker, f.m0 AS m0, f.m1 AS m",
+     "ms": 1758.8,
+     "temp_blocks": 3134,
+     "spills": [
+      "Sort to disk, 5280 kB",
+      "Sort to disk in a worker, 2896 kB",
+      "Sort to disk in a worker, 2968 kB",
+      "Hash in 2 batches"
+     ],
+     "width": 362,
+     "widest": "Seq Scan",
+     "union_width": 54,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "953af2d791e75ade",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "lanes_model",
+   "label": "The lanes by conversation, their runs colored by model",
+   "range": "all",
+   "state": "t=all&by=conversation&p=lanes&m=cost.sum&col=model",
+   "ms": 8377.2,
+   "runs": [
+    7304.1,
+    11245.4,
+    8377.2
+   ],
+   "temp_bytes": 133627904,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT unnamed.b, unnamed.c, unnamed.b_at, unnamed.v0, unnamed.n0, unnamed.s0, (SELECT CASE WHEN (named.agent_id IS NOT NULL) THEN coalesce(nullif(concat_ws(%(c",
+     "ms": 2991.3,
+     "temp_blocks": 26676,
+     "spills": [
+      "Sort to disk, 5232 kB",
+      "Sort to disk in a worker, 5576 kB",
+      "Sort to disk in a worker, 4936 kB",
+      "Aggregate (Hashed) to disk, 5 batches, 37776 kB"
+     ],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 40,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [
+      107175,
+      62532,
+      47376,
+      12434,
+      5507,
+      5507,
+      6927,
+      6089,
+      1359
+     ],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, min(r.at) AS first, max(r.at) AS last FROM (SELECT call.transcript_id AS b, call.at AS at FROM ( SELECT calls.*, calls.completed_at AS at, false AS ",
+     "ms": 1196.5,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Nested Loop",
+     "union_width": 24,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, r.transcript_id, r.call_id, r.at, r.past_ttl, r.waited_seconds, r.since FROM (SELECT call.transcript_id AS b, call.transcript_id AS transcript_id, c",
+     "ms": 10.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Bitmap Heap Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, r.at, r.kind_code, r.is_error, r.source_id, r.call_id, r.transcript_id, r.cost, r.detail, r.tool_code, r.saved_characters, r.denial_kind_code, r.hoo",
+     "ms": 61.2,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 623,
+     "widest": "Nested Loop",
+     "union_width": 253,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "WITH k AS (SELECT s.b AS b, s.run AS run, s.v AS v, s.transcript_id AS transcript_id, s.first AS first, s.ends_at AS ends_at, s.n AS n, s.cost AS cost, s.opens ",
+     "ms": 32.8,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 364,
+     "widest": "Bitmap Heap Scan",
+     "union_width": 168,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "59d00e60a4710339",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "lanes_model",
+   "label": "The lanes by conversation, their runs colored by model",
+   "range": "lqw",
+   "state": "t=lqw&by=conversation&p=lanes&m=cost.sum&col=model",
+   "ms": 762.0,
+   "runs": [
+    980.3,
+    762.0,
+    653.3
+   ],
+   "temp_bytes": 0,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT unnamed.b, unnamed.c, unnamed.b_at, unnamed.v0, unnamed.n0, unnamed.s0, (SELECT CASE WHEN (named.agent_id IS NOT NULL) THEN coalesce(nullif(concat_ws(%(c",
+     "ms": 105.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 40,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [
+      2409,
+      1429,
+      1059,
+      266,
+      114,
+      114,
+      152,
+      139,
+      37
+     ],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, min(r.at) AS first, max(r.at) AS last FROM (SELECT call.transcript_id AS b, call.at AS at FROM ( SELECT calls.*, calls.completed_at AS at, false AS ",
+     "ms": 58.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Nested Loop",
+     "union_width": 24,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, r.transcript_id, r.call_id, r.at, r.past_ttl, r.waited_seconds, r.since FROM (SELECT call.transcript_id AS b, call.transcript_id AS transcript_id, c",
+     "ms": 28.3,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Bitmap Heap Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, r.at, r.kind_code, r.is_error, r.source_id, r.call_id, r.transcript_id, r.cost, r.detail, r.tool_code, r.saved_characters, r.denial_kind_code, r.hoo",
+     "ms": 286.4,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 623,
+     "widest": "Nested Loop",
+     "union_width": 253,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "WITH k AS (SELECT s.b AS b, s.run AS run, s.v AS v, s.transcript_id AS transcript_id, s.first AS first, s.ends_at AS ends_at, s.n AS n, s.cost AS cost, s.opens ",
+     "ms": 32.3,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 364,
+     "widest": "Bitmap Heap Scan",
+     "union_width": 168,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "155f8ac06924b871",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "rows_conversation",
+   "label": "Rows by conversation, each with its name",
+   "range": "all",
+   "state": "t=all&by=conversation&m=cost.sum",
+   "ms": 6438.1,
+   "runs": [
+    5742.6,
+    6438.1,
+    7179.7
+   ],
+   "temp_bytes": 96193194,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT unnamed.b, unnamed.b_at, unnamed.v0, unnamed.n0, (SELECT CASE WHEN (named.agent_id IS NOT NULL) THEN coalesce(nullif(concat_ws(%(concat_ws_1)s::VARCHAR, ",
+     "ms": 3135.7,
+     "temp_blocks": 18824,
+     "spills": [
+      "Sort to disk, 4112 kB",
+      "Sort to disk in a worker, 4912 kB",
+      "Sort to disk in a worker, 4272 kB",
+      "Aggregate (Hashed) to disk, 5 batches, 23520 kB"
+     ],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 23,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [
+      107175,
+      62532,
+      47376,
+      12434,
+      5507,
+      5507,
+      6927,
+      6089,
+      1359
+     ],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "4cc79913340f6833",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "rows_conversation",
+   "label": "Rows by conversation, each with its name",
+   "range": "lqw",
+   "state": "t=lqw&by=conversation&m=cost.sum",
+   "ms": 245.6,
+   "runs": [
+    248.4,
+    221.5,
+    245.6
+   ],
+   "temp_bytes": 0,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT unnamed.b, unnamed.b_at, unnamed.v0, unnamed.n0, (SELECT CASE WHEN (named.agent_id IS NOT NULL) THEN coalesce(nullif(concat_ws(%(concat_ws_1)s::VARCHAR, ",
+     "ms": 101.8,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 23,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [
+      2409,
+      1429,
+      1059,
+      266,
+      114,
+      114,
+      152,
+      139,
+      37
+     ],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "84f2c333ce449898",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "rows_call",
+   "label": "Rows by call, each with its conversation",
+   "range": "all",
+   "state": "t=all&by=call&m=cost.sum",
+   "ms": 73172.0,
+   "runs": [
+    73172.0
+   ],
+   "temp_bytes": 617447424,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.b_at) AS b_at, any_value(r.b_thread) AS b_thread, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT call.call_id AS b, ",
+     "ms": 24511.0,
+     "temp_blocks": 163434,
+     "spills": [
+      "Sort to disk, 124600 kB",
+      "Sort to disk in a worker, 134944 kB",
+      "Sort to disk in a worker, 122240 kB",
+      "Aggregate (Hashed) to disk, 101 batches, 69792 kB"
+     ],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 43,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "ad09dd11f371b4c9",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "rows_call",
+   "label": "Rows by call, each with its conversation",
+   "range": "lqw",
+   "state": "t=lqw&by=call&m=cost.sum",
+   "ms": 2512.3,
+   "runs": [
+    2395.9,
+    2669.3,
+    2512.3
+   ],
+   "temp_bytes": 4759552,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.b_at) AS b_at, any_value(r.b_thread) AS b_thread, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT call.call_id AS b, ",
+     "ms": 184.6,
+     "temp_blocks": 858,
+     "spills": [
+      "Sort to disk, 4088 kB",
+      "Aggregate (Hashed) to disk, 5 batches, 1608 kB"
+     ],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 43,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "b1e4613a9591b49e",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "conversation_color",
+   "label": "Rows by project, colored by conversation",
+   "range": "all",
+   "state": "t=all&by=project&m=cost.sum&col=conversation",
+   "ms": 6261.0,
+   "runs": [
+    8189.1,
+    6010.4,
+    6261.0
+   ],
+   "temp_bytes": 106938368,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT unnamed.b, unnamed.c, unnamed.b_name, unnamed.v0, unnamed.n0, unnamed.s0, (SELECT CASE WHEN (named.agent_id IS NOT NULL) THEN coalesce(nullif(concat_ws(%",
+     "ms": 4092.9,
+     "temp_blocks": 21524,
+     "spills": [
+      "Sort to disk, 4608 kB",
+      "Sort to disk in a worker, 4496 kB",
+      "Sort to disk in a worker, 4568 kB",
+      "Aggregate (Hashed) to disk, 5 batches, 31672 kB"
+     ],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 39,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [
+      107182,
+      62532,
+      47376,
+      12434,
+      5507,
+      5507,
+      6927,
+      6089,
+      1359
+     ],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT projects.id, projects.state_code = %(state_code_1)s AS anon_1, %(param_1)s AS anon_2, %(param_2)s::VARCHAR || coalesce(projects.slug, %(param_3)s::VARCHA",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 81,
+     "widest": "Seq Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT DISTINCT project.id FROM (SELECT held_launch.id AS id, held_launch.transcript_id AS transcript_id, held_launch.started_at AS started_at, held_launch.ende",
+     "ms": 239.9,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 60,
+     "widest": "Hash Join",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "ae9780de91cb2847",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "conversation_color",
+   "label": "Rows by project, colored by conversation",
+   "range": "lqw",
+   "state": "t=lqw&by=project&m=cost.sum&col=conversation",
+   "ms": 356.5,
+   "runs": [
+    338.0,
+    375.3,
+    356.5
+   ],
+   "temp_bytes": 0,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT unnamed.b, unnamed.c, unnamed.b_name, unnamed.v0, unnamed.n0, unnamed.s0, (SELECT CASE WHEN (named.agent_id IS NOT NULL) THEN coalesce(nullif(concat_ws(%",
+     "ms": 219.2,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 39,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [
+      2416,
+      1429,
+      1059,
+      266,
+      114,
+      114,
+      152,
+      139,
+      37
+     ],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT projects.id, projects.state_code = %(state_code_1)s AS anon_1, %(param_1)s AS anon_2, %(param_2)s::VARCHAR || coalesce(projects.slug, %(param_3)s::VARCHA",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 81,
+     "widest": "Seq Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT DISTINCT project.id FROM (SELECT held_launch.id AS id, held_launch.transcript_id AS transcript_id, held_launch.started_at AS started_at, held_launch.ende",
+     "ms": 84.5,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 60,
+     "widest": "Nested Loop",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "aca304fc3e093ac2",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "values_searched",
+   "label": "An attribute's values for a filter's pane: the conversations, searched by their names",
+   "range": "all",
+   "state": "t=all&by=project&m=cost.sum",
+   "ms": 1526.7,
+   "runs": [
+    1602.7,
+    1493.8,
+    1526.7
+   ],
+   "temp_bytes": 86233432,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "WITH named AS MATERIALIZED (SELECT named.id AS key, CASE WHEN (named.agent_id IS NOT NULL) THEN coalesce(nullif(concat_ws(%(concat_ws_5)s::VARCHAR, named.agent_",
+     "ms": 1800.8,
+     "temp_blocks": 16038,
+     "spills": [
+      "CTE Scan stored on disk, 7008 kB",
+      "Sort to disk, 4160 kB",
+      "Sort to disk in a worker, 3408 kB",
+      "Sort to disk in a worker, 4104 kB",
+      "Aggregate (Hashed) to disk, 5 batches, 24376 kB"
+     ],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 23,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [
+      12434,
+      5507,
+      5507,
+      6927,
+      6089,
+      1359,
+      200,
+      200,
+      6,
+      6,
+      6,
+      6,
+      0,
+      0,
+      0
+     ],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "7f21d5eba199ef8a",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "values_searched",
+   "label": "An attribute's values for a filter's pane: the conversations, searched by their names",
+   "range": "lqw",
+   "state": "t=lqw&by=project&m=cost.sum",
+   "ms": 109.9,
+   "runs": [
+    109.9,
+    95.0,
+    144.2
+   ],
+   "temp_bytes": 0,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT unnamed.k, unnamed.n, unnamed.v, unnamed.total, (SELECT CASE WHEN (named.agent_id IS NOT NULL) THEN coalesce(nullif(concat_ws(%(concat_ws_1)s::VARCHAR, n",
+     "ms": 75.9,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 23,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [
+      2409,
+      1429,
+      1059,
+      266,
+      114,
+      114,
+      152,
+      139,
+      37,
+      200,
+      200,
+      2,
+      2,
+      2,
+      2,
+      0,
+      0,
+      0
+     ],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "ac89c9ccbabdba57",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "items_call",
+   "label": "The items: the calls of the rows a threshold keeps",
+   "range": "all",
+   "state": "t=all&by=project&m=cost.sum&c=@rows,gt,16441.20,cost.sum&ig=call",
+   "ms": 5314.7,
+   "runs": [
+    5918.0,
+    5112.4,
+    5314.7
+   ],
+   "temp_bytes": 0,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT project.id AS b, project.name AS b_name, call.cost AS v0 FROM ( SELECT call",
+     "ms": 2292.7,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 39,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT projects.id, projects.state_code = %(state_code_1)s AS anon_1, %(param_1)s AS anon_2, %(param_2)s::VARCHAR || coalesce(projects.slug, %(param_3)s::VARCHA",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 81,
+     "widest": "Seq Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT answered.call_id AS key0, answered.at AS at, answered.transcript_id AS transcript_id, answered.session_id AS session_id, answered.turn_seq AS turn_seq, a",
+     "ms": 5116.2,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Nested Loop",
+     "union_width": 171,
+     "workers_planned": 4,
+     "workers_launched": 4,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT unnamed.key, (SELECT CASE WHEN (named.agent_id IS NOT NULL) THEN coalesce(nullif(concat_ws(%(concat_ws_1)s::VARCHAR, named.agent_type, named.description)",
+     "ms": 25.8,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 108,
+     "widest": "Nested Loop",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [
+      91,
+      57,
+      46,
+      10,
+      4,
+      4,
+      6,
+      5,
+      0
+     ],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.item, min(r.at) AS first, max(r.at) AS last, sum(r.v0) AS v0, count(*) OVER () AS total, max(r.name) AS name FROM (SELECT event.call_id AS item, event.",
+     "ms": 35.6,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 648,
+     "widest": "Nested Loop",
+     "union_width": 20,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "2cabf769b3774258",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "items_call",
+   "label": "The items: the calls of the rows a threshold keeps",
+   "range": "lqw",
+   "state": "t=lqw&by=project&m=cost.sum&c=@rows,gt,212.67,cost.sum&ig=call",
+   "ms": 1033.2,
+   "runs": [
+    779.8,
+    1044.3,
+    1033.2
+   ],
+   "temp_bytes": 5160960,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT project.id AS b, project.name AS b_name, call.cost AS v0 FROM ( SELECT call",
+     "ms": 125.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 39,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT projects.id, projects.state_code = %(state_code_1)s AS anon_1, %(param_1)s AS anon_2, %(param_2)s::VARCHAR || coalesce(projects.slug, %(param_3)s::VARCHA",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 81,
+     "widest": "Seq Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT answered.call_id AS key0, answered.at AS at, answered.transcript_id AS transcript_id, answered.session_id AS session_id, answered.turn_seq AS turn_seq, a",
+     "ms": 245.0,
+     "temp_blocks": 1002,
+     "spills": [
+      "Sort to disk, 4176 kB",
+      "Sort to disk in a worker, 3824 kB"
+     ],
+     "width": 404,
+     "widest": "Nested Loop",
+     "union_width": 171,
+     "workers_planned": 4,
+     "workers_launched": 4,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT unnamed.key, (SELECT CASE WHEN (named.agent_id IS NOT NULL) THEN coalesce(nullif(concat_ws(%(concat_ws_1)s::VARCHAR, named.agent_type, named.description)",
+     "ms": 1.2,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 108,
+     "widest": "Nested Loop",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [
+      91,
+      57,
+      51,
+      6,
+      3,
+      3,
+      3,
+      3,
+      2
+     ],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.item, min(r.at) AS first, max(r.at) AS last, sum(r.v0) AS v0, count(*) OVER () AS total, max(r.name) AS name FROM (SELECT event.call_id AS item, event.",
+     "ms": 27.5,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 648,
+     "widest": "Nested Loop",
+     "union_width": 20,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "f61f129aa7169e86",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "project_dots",
+   "label": "Over time by local day, each project's cost as a dot",
+   "range": "all",
+   "state": "t=all&by=project&p=time,day&m=cost.median.project",
+   "ms": 7378.4,
+   "runs": [
+    7378.4,
+    6995.0,
+    8219.0
+   ],
+   "temp_bytes": 22809964,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b FROM (SELECT CAST(timezone('\u2026', call.at) AS DATE) AS b FROM ( SELECT calls.*, calls.completed_at AS at, false AS estimate FROM (SELECT c.id AS call_i",
+     "ms": 1576.4,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Nested Loop",
+     "union_width": 8,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT i.g AS g, i.b, percentile_cont(%(percentile_cont_1)s) WITHIN GROUP (ORDER BY CAST(i.v0 AS DOUBLE PRECISION)) AS v0, count(i.v0) AS n0 FROM (SELECT groupi",
+     "ms": 2380.8,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 47,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT i.b, i.item, i.v, i.at, i.place, i.name, i.role, count(*) OVER () AS total FROM (SELECT r.b AS b, r.item AS item, sum(r.v) AS v, min(r.at) AS at, min(min",
+     "ms": 3249.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 55,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT DISTINCT project.id FROM (SELECT held_launch.id AS id, held_launch.transcript_id AS transcript_id, held_launch.started_at AS started_at, held_launch.ende",
+     "ms": 228.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 60,
+     "widest": "Hash Join",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT projects.id, projects.state_code = %(state_code_1)s AS anon_1, %(param_1)s AS anon_2, %(param_2)s::VARCHAR || coalesce(projects.slug, %(param_3)s::VARCHA",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 81,
+     "widest": "Seq Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT c.marker, c.m0, c.m1, c.m2, c.m3, c.role, c.model, c.effort, c.at, c.model_before, c.effort_before FROM (SELECT f.marker AS marker, f.m0 AS m0, f.m1 AS m",
+     "ms": 2075.1,
+     "temp_blocks": 2786,
+     "spills": [
+      "Sort to disk, 5280 kB",
+      "Sort to disk in a worker, 3088 kB",
+      "Hash in 2 batches"
+     ],
+     "width": 362,
+     "widest": "Seq Scan",
+     "union_width": 54,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "b623f7420f412fef",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "project_dots",
+   "label": "Over time by local day, each project's cost as a dot",
+   "range": "lqw",
+   "state": "t=lqw&by=project&p=time,day&m=cost.median.project",
+   "ms": 2123.4,
+   "runs": [
+    2114.5,
+    2223.1,
+    2123.4
+   ],
+   "temp_bytes": 24606743,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b FROM (SELECT CAST(timezone('\u2026', call.at) AS DATE) AS b FROM ( SELECT calls.*, calls.completed_at AS at, false AS estimate FROM (SELECT c.id AS call_i",
+     "ms": 48.9,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Nested Loop",
+     "union_width": 8,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT i.g AS g, i.b, percentile_cont(%(percentile_cont_1)s) WITHIN GROUP (ORDER BY CAST(i.v0 AS DOUBLE PRECISION)) AS v0, count(i.v0) AS n0 FROM (SELECT groupi",
+     "ms": 154.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 47,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT i.b, i.item, i.v, i.at, i.place, i.name, i.role, count(*) OVER () AS total FROM (SELECT r.b AS b, r.item AS item, sum(r.v) AS v, min(r.at) AS at, min(min",
+     "ms": 211.7,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 55,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.item, sum(r.v) AS v, min(r.place) AS place FROM (SELECT project.id AS item, call.cost AS v, call.at AS place FROM ( SELECT calls.*, calls.completed_at ",
+     "ms": 21.7,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 47,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT DISTINCT project.id FROM (SELECT held_launch.id AS id, held_launch.transcript_id AS transcript_id, held_launch.started_at AS started_at, held_launch.ende",
+     "ms": 73.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 60,
+     "widest": "Nested Loop",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT projects.id, projects.state_code = %(state_code_1)s AS anon_1, %(param_1)s AS anon_2, %(param_2)s::VARCHAR || coalesce(projects.slug, %(param_3)s::VARCHA",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 81,
+     "widest": "Seq Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT c.marker, c.m0, c.m1, c.m2, c.m3, c.role, c.model, c.effort, c.at, c.model_before, c.effort_before FROM (SELECT f.marker AS marker, f.m0 AS m0, f.m1 AS m",
+     "ms": 2324.3,
+     "temp_blocks": 2839,
+     "spills": [
+      "Sort to disk, 5280 kB",
+      "Sort to disk in a worker, 3512 kB",
+      "Hash in 2 batches"
+     ],
+     "width": 362,
+     "widest": "Seq Scan",
+     "union_width": 54,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "3314e7108bd4c7de",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "turn_color",
+   "label": "Over time by local day, the turns' time, which reads no call, colored by model",
+   "range": "all",
+   "state": "t=all&by=project&p=time,day&m=turn_time.median&col=model",
+   "ms": 3375.7,
+   "runs": [
+    3375.7,
+    3444.1,
+    3209.2
+   ],
+   "temp_bytes": 24879810,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b FROM (SELECT CAST(timezone('\u2026', turn.at) AS DATE) AS b FROM ( SELECT t.id AS turn_id, t.session_id, t.seq AS turn_seq, x.id AS transcript_id, t.start",
+     "ms": 86.4,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 53,
+     "widest": "Hash",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT grouping(r.b) AS g, r.b, percentile_cont(%(percentile_cont_1)s) WITHIN GROUP (ORDER BY CAST(r.v0 AS DOUBLE PRECISION)) AS v0, count(r.v0) AS n0 FROM (SEL",
+     "ms": 130.3,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 53,
+     "widest": "Hash",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, r.c, sum(r.v0) AS v0, count(r.v0) AS n0, sum(r.s0) AS s0 FROM (SELECT CAST(timezone('\u2026', call.at) AS DATE) AS b, call.model_code AS c, call.cost AS ",
+     "ms": 1923.3,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 32,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT c.marker, c.m0, c.m1, c.m2, c.m3, c.role, c.model, c.effort, c.at, c.model_before, c.effort_before FROM (SELECT f.marker AS marker, f.m0 AS m0, f.m1 AS m",
+     "ms": 1971.9,
+     "temp_blocks": 3149,
+     "spills": [
+      "Sort to disk, 5280 kB",
+      "Sort to disk, 3176 kB",
+      "Sort to disk in a worker, 2816 kB",
+      "Hash in 2 batches"
+     ],
+     "width": 362,
+     "widest": "Seq Scan",
+     "union_width": 54,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "eac05dd48376e7f0",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "turn_color",
+   "label": "Over time by local day, the turns' time, which reads no call, colored by model",
+   "range": "lqw",
+   "state": "t=lqw&by=project&p=time,day&m=turn_time.median&col=model",
+   "ms": 1532.5,
+   "runs": [
+    2011.8,
+    1502.9,
+    1532.5
+   ],
+   "temp_bytes": 22916460,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b FROM (SELECT CAST(timezone('\u2026', turn.at) AS DATE) AS b FROM ( SELECT t.id AS turn_id, t.session_id, t.seq AS turn_seq, x.id AS transcript_id, t.start",
+     "ms": 10.2,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 53,
+     "widest": "Seq Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT grouping(r.b) AS g, r.b, percentile_cont(%(percentile_cont_1)s) WITHIN GROUP (ORDER BY CAST(r.v0 AS DOUBLE PRECISION)) AS v0, count(r.v0) AS n0 FROM (SEL",
+     "ms": 8.9,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 53,
+     "widest": "Seq Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, r.c, sum(r.v0) AS v0, count(r.v0) AS n0, sum(r.s0) AS s0 FROM (SELECT CAST(timezone('\u2026', call.at) AS DATE) AS b, call.model_code AS c, call.cost AS ",
+     "ms": 78.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 32,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT c.marker, c.m0, c.m1, c.m2, c.m3, c.role, c.model, c.effort, c.at, c.model_before, c.effort_before FROM (SELECT f.marker AS marker, f.m0 AS m0, f.m1 AS m",
+     "ms": 1846.1,
+     "temp_blocks": 3121,
+     "spills": [
+      "Sort to disk, 5280 kB",
+      "Sort to disk, 2880 kB",
+      "Sort to disk in a worker, 2880 kB",
+      "Hash in 2 batches"
+     ],
+     "width": 362,
+     "widest": "Seq Scan",
+     "union_width": 54,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "9e11161adad203c9",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "digest",
+   "label": "The digest of a unit in a role, its parts its conversations: the one with the most",
+   "range": "all",
+   "state": "",
+   "ms": 29702.3,
+   "runs": [
+    29702.3
+   ],
+   "temp_bytes": 274382848,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT work_units.id FROM work_units WHERE work_units.kind_code = %(kind_code_1)s::VARCHAR AND work_units.id = %(id_1)s::BIGINT",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 8,
+     "widest": "Index Only Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT DISTINCT quota_week.starts_at, project.id, CASE WHEN (unit.kind_code = %(kind_code_1)s::VARCHAR) THEN unit.id WHEN (unit_1.kind_code = %(kind_code_2)s::V",
+     "ms": 2248.9,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Nested Loop",
+     "union_width": 48,
+     "workers_planned": 1,
+     "workers_launched": 1,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT work_units.title, work_units.ended_at IS NOT NULL AS anon_1, %(param_1)s AS anon_2, work_units.ended_at, (SELECT unit_outcomes.name FROM unit_outcomes WH",
+     "ms": 0.2,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 101,
+     "widest": "Index Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [
+      1
+     ],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT found.k, found.p, min(found.at) AS min_1, max(found.at) AS max_1, sum(found.v) AS sum_1 FROM (SELECT CASE WHEN (unit.kind_code = %(kind_code_1)s::VARCHAR",
+     "ms": 16.2,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Result",
+     "union_width": 55,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT max(walks.ended_at) AS max_1 FROM walks",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 8,
+     "widest": "Aggregate",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT DISTINCT CASE WHEN (unit.kind_code = %(kind_code_1)s::VARCHAR) THEN unit.id END AS anon_1, call.session_id FROM ( SELECT calls.*, calls.completed_at AS a",
+     "ms": 19.5,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Result",
+     "union_width": 24,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT unnamed.key, unnamed.first, unnamed.last, unnamed.cost, (SELECT CASE WHEN (named.agent_id IS NOT NULL) THEN coalesce(nullif(concat_ws(%(concat_ws_1)s::VA",
+     "ms": 14.6,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Result",
+     "union_width": 39,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [
+      5,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT coalesce(projects.name, coalesce(projects.slug, %(param_1)s::VARCHAR || CAST(projects.number AS TEXT))) AS coalesce_1 FROM projects WHERE projects.id = %",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 32,
+     "widest": "Seq Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT work_units.id FROM work_units WHERE work_units.kind_code = %(kind_code_1)s::VARCHAR AND work_units.id = %(id_1)s::BIGINT",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 8,
+     "widest": "Index Only Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.axis) AS axis, bool_or(r.focus) AS focus, sum(r.v0) AS v0, count(r.v0) AS n0, count(r.v1) AS v1, count(r.v1) AS n1, s",
+     "ms": 2059.7,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 28,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.axis) AS axis, bool_or(r.focus) AS focus, sum(r.v7) AS v7, count(r.v7) AS n7 FROM (SELECT CASE WHEN (unit.kind_code =",
+     "ms": 55.3,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 89,
+     "widest": "Aggregate",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT i.g AS g, i.b, count(i.v5) AS v5, count(i.v5) AS n5, avg(i.v6) AS v6, count(i.v6) AS n6 FROM (SELECT grouping(f.b) AS g, f.b AS b, f.item AS item, sum(f.",
+     "ms": 4248.1,
+     "temp_blocks": 31268,
+     "spills": [
+      "Sort to disk, 5976 kB",
+      "Sort to disk, 4624 kB",
+      "Aggregate (Hashed) to disk, 129 batches, 130064 kB"
+     ],
+     "width": 379,
+     "widest": "Hash Join",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT work_units.id, work_units.ended_at IS NOT NULL AS anon_1, work_units.role, %(param_1)s AS anon_2 FROM work_units WHERE work_units.kind_code = %(kind_code",
+     "ms": 9.9,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 46,
+     "widest": "Index Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT work_units.id FROM work_units WHERE work_units.kind_code = %(kind_code_1)s::VARCHAR AND work_units.id = %(id_1)s::BIGINT",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 8,
+     "widest": "Index Only Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.axis) AS axis, bool_or(r.focus) AS focus, sum(r.v0) AS v0, count(r.v0) AS n0, count(r.v1) AS v1, count(r.v1) AS n1, s",
+     "ms": 2039.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 60,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.axis) AS axis, bool_or(r.focus) AS focus, sum(r.v7) AS v7, count(r.v7) AS n7 FROM (SELECT CASE WHEN (unit.kind_code =",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 89,
+     "widest": "Aggregate",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT i.g AS g, i.b, count(i.v5) AS v5, count(i.v5) AS n5, avg(i.v6) AS v6, count(i.v6) AS n6 FROM (SELECT grouping(f.b) AS g, f.b AS b, f.item AS item, sum(f.",
+     "ms": 3937.5,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 379,
+     "widest": "Hash Join",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT work_units.id, work_units.ended_at IS NOT NULL AS anon_1, work_units.role, %(param_1)s AS anon_2 FROM work_units WHERE work_units.kind_code = %(kind_code",
+     "ms": 1.7,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 46,
+     "widest": "Index Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT work_units.id, work_units.ended_at IS NOT NULL AS anon_1, work_units.role, %(param_1)s AS anon_2 FROM work_units WHERE work_units.kind_code = %(kind_code",
+     "ms": 9.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 46,
+     "widest": "Index Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT found.k, found.p, min(found.at) AS min_1, max(found.at) AS max_1, sum(found.v) AS sum_1 FROM (SELECT CASE WHEN (unit.kind_code = %(kind_code_1)s::VARCHAR",
+     "ms": 4118.7,
+     "temp_blocks": 2535,
+     "spills": [
+      "Sort to disk, 20216 kB"
+     ],
+     "width": 381,
+     "widest": "Result",
+     "union_width": 55,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT DISTINCT CASE WHEN (unit.kind_code = %(kind_code_1)s::VARCHAR) THEN unit.id END AS anon_1, call.session_id FROM ( SELECT calls.*, calls.completed_at AS a",
+     "ms": 1519.5,
+     "temp_blocks": 1756,
+     "spills": [
+      "Sort to disk, 14000 kB"
+     ],
+     "width": 404,
+     "widest": "Result",
+     "union_width": 24,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT holds.session_id, holds.kind_code, holds.started_at, coalesce(holds.ended_at, %(coalesce_2)s::TIMESTAMP WITH TIME ZONE) AS coalesce_1 FROM holds WHERE ho",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 36,
+     "widest": "Seq Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT items.created_by_session_id, items.title, blocks.handed_at, coalesce(blocks.answered_at, blocks.done_at, %(coalesce_2)s::TIMESTAMP WITH TIME ZONE) AS coa",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 50,
+     "widest": "Nested Loop",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT holds.session_id, holds.kind_code, holds.started_at, coalesce(holds.ended_at, %(coalesce_2)s::TIMESTAMP WITH TIME ZONE) AS coalesce_1 FROM holds WHERE ho",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 36,
+     "widest": "Seq Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT items.created_by_session_id, items.title, blocks.handed_at, coalesce(blocks.answered_at, blocks.done_at, %(coalesce_2)s::TIMESTAMP WITH TIME ZONE) AS coa",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 50,
+     "widest": "Nested Loop",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT ordered.before, ordered.at, ordered.part FROM (SELECT call.at AS at, call.transcript_id AS part, lag(call.at) OVER (ORDER BY call.at) AS before FROM ( SE",
+     "ms": 19.2,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Result",
+     "union_width": 32,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT items.title, items.created_at, coalesce(items.done_at, %(coalesce_2)s::TIMESTAMP WITH TIME ZONE) AS coalesce_1 FROM items JOIN waits ON waits.id = items.",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 50,
+     "widest": "Index Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT ci_builds.job, ci_builds.number, tool_calls.requested_at, coalesce(tool_calls.returned_at, %(coalesce_2)s::TIMESTAMP WITH TIME ZONE) AS coalesce_1 FROM (",
+     "ms": 10.7,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Result",
+     "union_width": 32,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT work_units.id FROM work_units WHERE work_units.kind_code = %(kind_code_1)s::VARCHAR AND work_units.id = %(id_1)s::BIGINT",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 8,
+     "widest": "Index Only Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.axis) AS axis, bool_or(r.focus) AS focus, sum(r.v1) AS v1, count(r.v1) AS n1, sum(r.v2) AS v2, count(r.v2) AS n2, sum",
+     "ms": 1881.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 34,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.axis) AS axis, bool_or(r.focus) AS focus, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT CASE WHEN (unit.kind_code =",
+     "ms": 3688.9,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 648,
+     "widest": "Gather",
+     "union_width": 17,
+     "workers_planned": 6,
+     "workers_launched": 6,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT work_units.id, work_units.ended_at IS NOT NULL AS anon_1, work_units.role, %(param_1)s AS anon_2 FROM work_units WHERE work_units.kind_code = %(kind_code",
+     "ms": 13.2,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 46,
+     "widest": "Index Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT work_units.id, work_units.ended_at IS NOT NULL AS anon_1, work_units.role, %(param_1)s AS anon_2 FROM work_units WHERE work_units.kind_code = %(kind_code",
+     "ms": 11.4,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 46,
+     "widest": "Index Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 1.9,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT work_units.id FROM work_units WHERE work_units.kind_code = %(kind_code_1)s::VARCHAR AND work_units.id = %(id_1)s::BIGINT",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 8,
+     "widest": "Index Only Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, bool_or(r.focus) AS focus, sum(r.v0) AS v0, count(r.v0) AS n0, sum(r.v1) AS v1, count(r.v1) AS n1 FROM (SELECT call.miss_cause_code AS b, CASE WHEN ",
+     "ms": 154.9,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 53,
+     "workers_planned": 1,
+     "workers_launched": 1,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT runs.thing, count(runs.id) AS count_1 FROM (SELECT calls.thing AS thing, test_runs.id AS id FROM (SELECT CASE WHEN (unit.kind_code = %(kind_code_1)s::VAR",
+     "ms": 132.8,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 404,
+     "widest": "Result",
+     "union_width": 32,
+     "workers_planned": 4,
+     "workers_launched": 4,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT unnamed.b, unnamed.b_at, unnamed.v0, unnamed.n0, (SELECT CASE WHEN (named.agent_id IS NOT NULL) THEN coalesce(nullif(concat_ws(%(concat_ws_1)s::VARCHAR, ",
+     "ms": 3579.3,
+     "temp_blocks": 18907,
+     "spills": [
+      "Sort to disk, 4376 kB",
+      "Sort to disk in a worker, 4128 kB",
+      "Sort to disk in a worker, 4768 kB",
+      "Aggregate (Hashed) to disk, 5 batches, 26424 kB"
+     ],
+     "width": 381,
+     "widest": "Nested Loop",
+     "union_width": 23,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [
+      107175,
+      62532,
+      47376,
+      12434,
+      5507,
+      5507,
+      6927,
+      6089,
+      1359
+     ],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "7e0d9d68d6d48f22",
+   "steady": true,
+   "same": false
+  },
+  {
+   "key": "reader",
+   "label": "A conversation in the reader, its reading left out: the longest thread's",
+   "range": "all",
+   "state": "t=all&by=conversation&m=cost.sum",
+   "ms": 52.8,
+   "runs": [
+    52.8,
+    65.0,
+    49.4
+   ],
+   "temp_bytes": 0,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT transcripts.id, transcripts.session_id, transcripts.agent_id, transcripts.main_id, transcripts.spawned_by_id, transcripts.spawned_by_tool_use_id FROM tra",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 106,
+     "widest": "Index Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT unnamed.key, (SELECT CASE WHEN (named.agent_id IS NOT NULL) THEN coalesce(nullif(concat_ws(%(concat_ws_1)s::VARCHAR, named.agent_type, named.description)",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 108,
+     "widest": "Nested Loop",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT calls.id, calls.message_id FROM calls WHERE calls.transcript_id = %(transcript_id_1)s::UUID ORDER BY calls.position, calls.id LIMIT %(param_1)s::INTEGER",
+     "ms": 0.7,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 21,
+     "widest": "Limit",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT count(*) AS count_1 FROM calls WHERE calls.transcript_id = %(transcript_id_1)s::UUID",
+     "ms": 0.2,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 8,
+     "widest": "Aggregate",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT transcripts.id, transcripts.agent_id, transcripts.spawned_by_tool_use_id FROM transcripts WHERE transcripts.session_id = %(session_id_1)s::VARCHAR AND tr",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 45,
+     "widest": "Index Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT turns.session_id, turns.started_at, turns.message, turns.author_user_id, turns.words, users.handle FROM turns JOIN sessions ON sessions.id = turns.sessio",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 89,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "1460b27205f248a5",
+   "steady": true,
+   "same": false
+  }
+ ],
+ "burst": []
+}

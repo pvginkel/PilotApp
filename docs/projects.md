@@ -168,7 +168,7 @@ caller, now, and answers `201` with the head as it then stands. A transition is 
 | `brought_back` | an archived project | nothing started: the next message starts a chat |
 | `autopilot_on` | an open project with auto pilot off | with `answer_confirmations` true, the switch's Yes: each open confirmation it would answer, the head's `autopilot_may_take`, answered `Yes` by the caller, `via: autopilot`, in timeline order, as the caller's own answer is, each doing what that answer does ([`work.md`](work.md), [`round-trip.md`](round-trip.md)) |
 | `autopilot_off` | a project with auto pilot on | |
-| `paused` | an open project that is not paused | every start in it but a Chat's and a Conversation's held at the gate ([`sessions.md`](sessions.md)); a running turn runs out, with the halt file written where a work item of the project runs, and a work item's turn that ends normally under the pause is not done but owed its nudge ([`usage.md`](usage.md)) |
+| `paused` | an open project that is not paused | every start in it held at the gate but a Chat's, a Conversation's and those of the jobs the pause lets through, Pilot's read of a document that a run left among them ([`sessions.md`](sessions.md)); a running turn runs out, with the halt file written where a work item of the project runs, and a work item that stops halfway for it, its turn ended on a `halted:` line, is not done but owed its nudge, one that finishes done as ever ([`usage.md`](usage.md)) |
 | `unattended_off` | an unarchived project with the unattended flag on, in any state | the take-over: the flag off and nothing else ([below](#an-unattended-project)) |
 | `resumed` | a paused project | once it commits, the gate opens for its held starts, the nudges owed go where nothing else holds them, and the halt file is deleted where nothing holds it any more |
 
@@ -411,7 +411,10 @@ focused and taking words.
   outside the question only dismisses it, a press on the tab's name included. The act is a press
   that writes, its spinner in the question, and the write reads the page's queries again, as the
   switch's does; landed, the question drops, the focus back on the icon. The tab being a link, the
-  icon is a `span role="button"` that keeps its press and its keys from the link. On an archived project it is the status alone, since the record
+  icon is a `span role="button"` that keeps its press and its keys from the link. On any touch
+  screen a tap acts only where its own point lies inside the icon's box: Chromium hands a small
+  control a tap from a few pixels beside it, and such a tap opens the project, as one on the tab
+  does. On an archived project it is the status alone, since the record
   refuses its pause and its resume.
 
 A project has its own address, `/projects/<address>`: its slug once Create project has given it
@@ -493,12 +496,13 @@ inside the head, and nothing overlaps, down to 1200px beside a 420px side panel.
   its menu, and no switch, step or notes button: its Create project stands at
   its definition chat's end (below). A finished project shows the "Finished" chip in place of the
   switch. An archived project shows "Archived" after its name and the rest as it was left, the
-  switch disabled.
-- **The auto pilot switch** flips at once with a transition by the person, `autopilot_off` or
-  `autopilot_on`, and stays pending until the page's queries are read again (`useAutopilotFlip`). A refused
-flip reads the head again: where the project already stands as the flip asked, as after a second
-tap's flip or one from a page left stale, the flip is done and nothing is toasted; any other
-refusal toasts the server's words. Turned on while the head's
+  switch disabled, a phone's head having none.
+- **The auto pilot switch**, on a phone the first row of the project's menu (below), the two pressing
+  one flip (`useAutopilotFlip`), flips at once with a transition by the person, `autopilot_off` or
+  `autopilot_on`, and stays pending until the page's queries are read again. A refused
+  flip reads the head again: where the project already stands as the flip asked, as after a second
+  tap's flip or one from a page left stale, the flip is done and nothing is toasted; any other
+  refusal toasts the server's words. Turned on while the head's
   `autopilot_may_take` is above 0, it asks first, in a modal dialog (`autopilot-dialog.tsx`):
   "Answer what auto pilot would take?", the lines "N open confirmations ask only because auto pilot
   is off." ("One open confirmation …" for one), "Yes answers them Yes for you, and Pilot goes
@@ -511,7 +515,8 @@ refusal toasts the server's words. Turned on while the head's
 - **The warning triangle** stands after the switch while a work item runs, starts or is held whose
   start was briefed under the switch's other setting (`work.autopilot`, as the timeline reads it),
   its tooltip "The change applies to work started from now on: a running session keeps the grants
-  it was briefed with".
+  it was briefed with". On a phone it stands in the head where the switch would, a button whose tap
+  shows those words in a popover under it (`BriefedOtherwise`, `autopilot.tsx`).
 - **The unattended icon** (`Unattended`, `project-head.tsx`) stands while the head's `unattended` is
   true, in any state, archived included: Lucide's `Bot` in the primary colour (D307), an image and
   never a control, its tooltip and accessible name "Unattended: Pilot creates, finishes and archives
@@ -521,19 +526,27 @@ refusal toasts the server's words. Turned on while the head's
 - **The step button** (`StepButton`, `plan-popover.tsx`, on the shared `StepsButton`,
   [`ui.md`](ui.md)) shows the plan as a donut of its steps, done and in progress, and the step
   reading; its tooltip is "N of M steps done", then " · in progress: a; b" while any step is. It
-  opens the plan popover: "The plan · N of M done" ("The plan" alone with no steps), the steps in
-  order, a done one ticked and every one in progress highlighted, one not started its ring in the
-  same primary colour with nothing in it. It opens with its first step in progress, or with none
+  opens the plan popover, 400px wide, each step 5px above and below: "The plan · N of M done" ("The
+  plan" alone with no steps), the steps in order, a done one ticked, every one in progress its mark
+  half-filled and its title in the text's colour, neither bold nor tinted, one not started its ring
+  in the same primary colour with nothing in it. It opens with its first step in progress, or with none
   its first not started, at the middle of the box it scrolls in (D201), a step too near an end of the list
   standing at that end, and a list with every step done at its top; placed once, on opening, it
-  stays where it is as the list changes. A step with open notes has a
-  sticky-note icon; its notes list under the step while the mouse is on the icon, or after a tap
-  or a click on it until the next. Each step's row and each note carry the link icon and Discuss,
+  stays where it is as the list changes.
+- **A step's notes.** A step with open notes has a sticky note at its row's end, and its whole row is
+  its button, the sticky note the one the keyboard reaches: a press shows the notes under the step's
+  title, the sticky note then in the primary, and a second hides them. The mouse over the row draws
+  its tint and the pair, no note. A link in the title and the pair act alone, and a drag that
+  selects words leaves the step as it stood. The notes, the step's own and those of Pilot's
+  deferrals to it, are one list, each behind a rule in the dividers' colour, a size down, its
+  summary bold over its content, muted. Several steps stand open at once, and one left open stays so
+  while the popover is closed or another screen shows, until another project opens or the page is
+  loaded again (`use-open-steps.ts`); the phone's Plan tab shows the same ones. Each step's row and each note carry the link icon and Discuss,
   the pair, which copies the step's or the note's link and quotes it into the chat, off a phone at
   opacity 0 until the row's or the note's hover or keyboard focus, their room kept
   ([`permalinks.md`](permalinks.md#the-link-icon-and-every-copy)). A step's link opens the popover
-  at its row, a step's note's under its step with that step's notes shown, each at the middle of
-  its list and flashed.
+  at its row, a step's note's at the note, its step opened among those standing open, each at the
+  middle of its list and flashed.
 - **The plan's notes button** shows while the plan has open notes of its own, and opens "The plan's
   notes", each note its summary and then its content, with the pair; a link to one of them opens
   it at the note.
@@ -545,9 +558,9 @@ The popovers and the menu close on a press outside them, which does nothing else
 
 **A phone's head** (`PhoneHead`, `phone-head.tsx`) is one line, 52px high: the arrow to the home
 ([`ui.md`](ui.md)); the name and its chip, with no ticket (D192) and no repo, the badge of the time
-its work still takes right after the name (below); the auto pilot switch without
-its label, named "Auto pilot" to a screen reader, and its warning triangle, or the Finished chip in
-its place; the unattended icon while the project is unattended; the plan's donut alone (`PlanDonut`), with no button's chrome and no step's name, its
+its work still takes right after the name (below); auto pilot's warning triangle while it shows
+(above), its switch being the menu's first row (below), or the Finished chip in its place; the
+unattended icon while the project is unattended; the plan's donut alone (`PlanDonut`), with no button's chrome and no step's name, its
 tooltip the step button's, a tap on it showing the Plan tab (below); the members, two circles at
 most, the first member's avatar and then the second's, or a "+N", level with it, whose tooltip
 names the rest; the
@@ -555,8 +568,8 @@ plan's notes button while it shows; and the project's menu. As off a phone, it h
 Documents, handbook or Draft button: the tabs stand for them, the Documents tab listing the handbook
 and the journal ([`documents.md`](documents.md)). The Archived and Finished chips show their icon alone, their word
 the tooltip's and a screen reader's (D128). Only the name gives way, cut to nothing: an archived or
-finished head with three members and the notes' button holds its line from about 390px
-wide, and on a narrower phone its menu runs past the head's edge. A draft's has its name, the Draft
+finished head with three members and the notes' button holds its line at 390px wide, and on a phone
+narrower than its other parts its menu runs past the head's edge. A draft's has its name, the Draft
 chip, the unattended icon while it shows, its members and its menu.
 
 ### The time its work still takes
@@ -650,8 +663,9 @@ on a pill. Chat carries the unread dot, its name then
 - **Chat, Documents and Draft** are the side panel's tabs, drawn without the panel's head
   (`PhonePanel`, [`documents.md`](documents.md)).
 - **Plan** is the plan popover's content as a page (`PlanPage`): "The plan · N of M done" ("The
-  plan" alone with no steps), the steps in their rows at the base size, a step's notes listed on its
-  icon as in the popover, or "No steps yet." while the plan has none. The head's donut shows it too.
+  plan" alone with no steps), the steps in their rows at the base size, a tap on a step with notes
+  showing them in place as a press does in the popover, its row tinted while the finger is on it, or
+  "No steps yet." while the plan has none. The head's donut shows it too.
   It opens at its first step in progress, or its first not started, as the popover does (above); a
   step's link or a step's note's opens it at that row instead, and the plan's own note's opens the
   head's notes, the tab left as it is.
@@ -702,6 +716,12 @@ project, a draft included: "Join the project" or "Leave the project"; "Finish th
 open project, "Reopen the project" on a finished one; "Take the project over" while it is unattended
 (D307); and "Archive the project". On an archived project, "Bring back" alone, so an archived
 project is taken over once it is brought back. An adopted project has no menu.
+
+On a phone an open project's menu starts with auto pilot (`AutopilotRow`, `autopilot.tsx`): its
+mark, "Auto pilot" and its switch at the row's end ([`ui.md`](ui.md#the-shared-pieces)). A press
+turns it, as the head's switch does off a phone, and the menu stays open; where turning it on asks
+first (above), the menu closes under the dialog, and the focus goes back to the menu's button as
+the dialog closes. A draft's, a finished and an archived project's menu has no such row.
 
 Join and Leave act at once, each with a toast: "You joined <name>." and "You left <name>. It moves
 to Other projects.", on a finished project "You left <name>." alone, since it stays in Finished.
@@ -940,7 +960,9 @@ folder in the store, `projectList.find` and `none` are the head's field and its 
 `divider` the list's divider, dragged with `drag(by, drop)`, `projectList.statusIcon(name)` reads a tab's icon, its status and
 its glyphs, `projectList.pauseAsk` its question, and `projectList.written(id, kind)` waits for its
 pause or resume to be written;
-`projectHead.autopilotWarning` is the triangle, `unattended` the unattended icon, `autopilotDialog` the switch's dialog,
+`projectHead.autopilot` is the head's switch and `autopilotRow` the phone's menu's, `autopilotWarning`
+the triangle and `autopilotWarningPopover` a phone's popover of its words, `unattended` the
+unattended icon, `autopilotDialog` the switch's dialog,
 `controls()` gives the head's controls' test ids in order, `memberAvatars` and `membersMore` the
 members and their count, and on a phone `donut` the donut alone; the definition chat's page object
 reads Create project (`definitionChat.createReady`, `createButton`, `createLine` and `createAsk`,
@@ -951,11 +973,11 @@ pause are pinned in `tests/projects/project-status.spec.ts`, a tile and its mark
 the badge and its ring in `badge.spec.ts`, the list's head and its field in `list-head.spec.ts`, Finished's
 and Archived's views in `list-views.spec.ts`, an adopted project's row and head in
 `adopted-project.spec.ts`, the switch's dialog in
-`autopilot.spec.ts`; New project in `new-project.spec.ts`, Create project and its pause in
+`autopilot.spec.ts` and its row in a phone's menu in `phone-autopilot.spec.ts`; New project in `new-project.spec.ts`, Create project and its pause in
 `create-project.spec.ts`, the addresses in `project-address.spec.ts`, a switch that keeps the
 screen in `tests/shell/screen-switch.spec.ts`, the tight head, the auto pilot switch's refusals,
-the unattended icon and a phone's head in `project-head/`, the menu and its dialogs, Take the
-project over among them, in `project-menu.spec.ts`, a phone's
+the unattended icon, a phone's head, the plan popover and a step's notes in `project-head/`, the
+menu and its dialogs, Take the project over among them, in `project-menu.spec.ts`, a phone's
 tabs in `phone-tabs.spec.ts`, its views and Back in `phone-views.spec.ts`, and its home in
 `phone-home.spec.ts`, where the bare address is the home (`shell.home`, `shell.homeList`, the arrow
 `shell.homeButton`), `projectList.tab()` reading the home's list where no side column shows, and a

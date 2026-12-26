@@ -14,7 +14,7 @@ const FORMATS = {
   weekday: WEEKDAY,
   /** The hour and the minute, as the timeline shows them under its date dividers. */
   clock: CLOCK,
-  /** The day, the month, the hour and the minute: a time of an earlier day where the clock alone shows today's. */
+  /** The day, the month, the hour and the minute: a time of another day where the clock alone shows today's. */
   dated: new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
   /** The weekday and the clock, as a usage limit's reset within the week shows: "Thu 10:00". */
   weekclock: { format: (date: Date) => `${WEEKDAY.format(date)} ${CLOCK.format(date)}` },
@@ -32,7 +32,7 @@ export function formatTime(at: string, format: TimeFormat): string {
   return FORMATS[format].format(new Date(at));
 }
 
-/** The clock alone for a time on the viewer's `today` (`useToday()`), the date with it for an earlier day's. */
+/** The clock alone for a time on the viewer's `today` (`useToday()`), the date with it for another day's. */
 export function clockFormat(at: string, today: string): 'clock' | 'dated' {
   return new Date(at).toDateString() === today ? 'clock' : 'dated';
 }

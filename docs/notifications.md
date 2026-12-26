@@ -121,9 +121,13 @@ so no subscription, Sign out signs out at once.
 ## The service worker
 
 `frontend/public/sw.js` shows each push under its `tag`, replacing what stands there,
-`showNotification(title, {body, tag, renotify: true, icon: '/icon-192.png', data: {url,
-read_at}})`: every push alerts, a second one under a tag replacing the first and alerting again,
-with Pilot's logo as its icon. Before it shows a push that carries `standing`, it closes every
+`showNotification(title, {body, tag, renotify: true, icon: '/icon-192.png', badge: '/badge.png',
+data: {url, read_at}})`: every push alerts, a second one under a tag replacing the first and alerting
+again, with Pilot's logo as its icon and the tower's silhouette as its badge, what Android shows in
+the status bar, drawing its alpha alone in the bar's colour. The badge is `tower-badge-96.png` in
+`frontend/assets/icon/`, 96px square and white on a transparent ground, rendered from
+`tower-badge.svg` beside it as that folder's `README.txt` says, and `frontend/vite-icons.ts` serves
+it under its root name, as it does the icons. Before it shows a push that carries `standing`, it closes every
 notification on the device that the list does not name and that was pushed before the list was
 read ([below](#what-may-stand-on-a-device)); a push with no list closes nothing. It takes the
 pushes one after another, each waiting for the one before it, failed or not.

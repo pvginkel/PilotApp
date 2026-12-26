@@ -214,9 +214,9 @@ test.describe('A custom ratio', () => {
     const { recipeBox, chip } = await tally(people, projects, collection);
     const spend = await customRatios.make({ name: makeUnique('Spend a call'), numerator: 'cost.sum', denominator: 'calls.count', format: 'usd' });
     const ratio = `r:${spend.key}`;
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&m=${ratio}&${chip}&col=none&o=desc,${encodeURIComponent(ratio)}`)}`);
+    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&m=${ratio}&${chip}&col=none&o=desc,${encodeURIComponent(ratio)}&z=1,2`)}`);
     await expect(dashboard.measureHeadings).toHaveText(['Cost', spend.name]);
-    await dashboard.follow(`#dash/t=all&by=project&m=${ratio}&${chip}&c=@rows,gt,0.1,${ratio}&col=none`);
+    await dashboard.follow(`#dash/t=all&by=project&m=${ratio}&${chip}&c=@rows,gt,0.1,${ratio}&col=none&z=1,2`);
     await expect(dashboard.lineTabs).toHaveCount(2);
     await expect(dashboard.measureHeadings).toHaveText([spend.name]);
     await expect(dashboard.labels).toHaveText([/^Bikes/]);
@@ -236,13 +236,14 @@ test.describe('A custom ratio', () => {
     await expect(dashboard.measureHeadings).toHaveText(['Cost']);
     await expect(dashboard.chips).toHaveCount(1);
     await expect(dashboard.labels).toHaveText([/^Bikes/, /^Recipes/]);
-    expect(stateOf(page)).not.toContain(ratio);
+    // A chip gone leaves another scope: the window goes with it, where a measure gone leaves it.
+    expect(stateOf(page)).toBe(`t=all&by=project&m=cost.sum&${chip}&col=none`);
     expect((await dashboard.keptTabs()).map((tab) => tab.now ?? '').filter((now) => now.includes(ratio))).toEqual([]);
     await expect(dashboard.reset).toBeDisabled();
 
     await dashboard.lineTabs.first().click();
     await expect(dashboard.measureHeadings).toHaveText(['Cost']);
-    expect(stateOf(page)).not.toContain(ratio);
+    expect(stateOf(page)).toBe(`t=all&by=project&m=cost.sum&${chip}&col=none&z=1,2`);
     await expect(dashboard.reset).toBeDisabled();
     await dashboard.addMeasure.click();
     await expect(dashboard.addMeasureRow(spend.name).row).toHaveCount(0);

@@ -182,6 +182,9 @@ test.describe('The Chat tab', () => {
     await expect(chat.phantom).toHaveCount(0);
     await expect(chat.texts).toHaveText(['The dome is lighter.']);
     await controller.finish(chats.store, session, 'success', 'The dome is lighter.');
+    // The end line stands before the records are read: read straight after the finish, the last
+    // record may be the one before the turn's end, a minute earlier when the finish crosses one.
+    await expect(chat.replyEnds).toHaveCount(1);
     const { records } = await projects.records(id);
     await expect(chat.replyEnds).toHaveText([clock(records.at(-1)!.at)]);
     await expect(chat.replyEnds.locator('.avatar')).toHaveAttribute('title', 'Pilot');

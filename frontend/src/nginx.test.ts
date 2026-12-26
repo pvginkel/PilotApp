@@ -142,6 +142,50 @@ describe('The production nginx', () => {
     }
   });
 
+  test('hands every path under /code/ to the editors’ proxy, whatever its extension, with no header of its own', () => {
+    const version = '/code/example-environment/stable-0123456789abcdef';
+    const paths = [
+      '/code/',
+      '/code/example-environment',
+      '/code/example-environment/',
+      version,
+      ...['js', 'css', 'png', 'jpg', 'jpeg', 'gif', 'ico', 'svg', 'json', 'JSON', 'html', 'ttf'].map(
+        extension => `${version}/static/sample.${extension}`
+      ),
+    ];
+
+    for (const path of paths) {
+      const editors = location(path);
+      expect(values(editors, 'proxy_pass'), path).toEqual([['http://127.0.0.1:3504']]);
+      // The browser's host, the upgrade headers and no buffering.
+      expect(values(editors, 'include'), path).toEqual([['/etc/nginx/snippets/proxy.conf']]);
+      for (const timeout of ['proxy_read_timeout', 'proxy_send_timeout', 'send_timeout']) {
+        expect(values(editors, timeout), `${path}: ${timeout}`).toEqual([['1h']]);
+      }
+      // One add_header of its own keeps the server's off, and nginx sends none that is empty.
+      const headers = values(editors, 'add_header');
+      expect(headers, path).not.toHaveLength(0);
+      expect(headers.map(([, value]) => value), path).toEqual(headers.map(() => ''));
+      expect(values(editors, 'gzip'), path).toEqual([]);
+    }
+    // Without a location of its own, nginx answers it with a redirect to /code/ at its own port.
+    expect(location('/code').args).toEqual(['=', '/code']);
+    expect(values(location('/code'), 'proxy_pass')).toEqual([]);
+    // Handed on to /index.html's own location, whose headers keep the page out of the cache.
+    expect(values(location('/code'), 'try_files')).toEqual([['$uri', '/index.html']]);
+  });
+
+  test('proxies with the browser’s host, the upgrade headers and no buffering', () => {
+    const snippet = parse(tokenize(readFileSync(join(FRONTEND, 'snippets/proxy.conf'), 'utf8')));
+    const set = snippet.filter(d => d.name === 'proxy_set_header').map(d => d.args);
+
+    expect(set).toContainEqual(['Host', '$http_host']);
+    expect(set).toContainEqual(['Upgrade', '$http_upgrade']);
+    expect(set).toContainEqual(['Connection', '$connection_upgrade']);
+    expect(only(snippet, 'proxy_http_version').args).toEqual(['1.1']);
+    expect(only(snippet, 'proxy_buffering').args).toEqual(['off']);
+  });
+
   test('has the browser revalidate every file of the root', () => {
     const files = readdirSync(join(FRONTEND, 'public'));
 

@@ -1,6 +1,7 @@
 /**
  * The view's card's head (F163.1 to F163.3, F163.7): By, the presentation; at the right Color,
- * Relative and the table's Copy and CSV; no Options, Items or Discuss, which later slices bring.
+ * Relative, Options (`options.spec.ts`) and the table's Copy and CSV; no Items or Discuss, which later
+ * work brings.
  * By's list holds the parts and the attributes, each its count of values in scope, asked as the list
  * opens, a task's progress updates bringing each statement's (F154.6), once for a scope, a walk asking
  * nothing while it is open; a close and a reopen while they run taking the count under way, kept
@@ -9,13 +10,14 @@
  * a star, the person's favorite rising to Favorites. Color's list is By's with None and Token kind
  * under a rule. A By, a presentation or a color picked is a new entry, Relative the entry in place
  * (F160.4). The table draws the By's rows under the All row, each measure's figure and n, the share
- * and the color's split, scrolling both ways inside the card, its headings in sight, Relative greyed;
+ * and the color's split, scrolling both ways inside the card, its headings in sight, a place of its own
+ * the tab keeps apart from the rows' (F161.1), Relative greyed;
  * Copy and CSV take every row. The figures are the tally's (`TALLY`), on two projects of the spec's
  * own.
  */
 
 import { readFile } from 'node:fs/promises';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { allowClipboard, copied, expectCopied } from '../support/clipboard';
 import { TALLY, type Collection } from '../support/collection';
@@ -63,7 +65,7 @@ const counted = (dashboard: DashboardPage, page: Page) =>
 const headings = (dashboard: DashboardPage, of: 'by' | 'color') => dashboard.listGroups(of).evaluateAll((groups) => groups.map((group) => group.querySelector('.menu-head')?.textContent ?? null));
 
 test.describe('The card’s head', () => {
-  test('holds By and the presentation, at the right + Measure, Color and Relative, and nothing a later slice brings', async ({ people, projects, collection, shell, dashboard }) => {
+  test('holds By and the presentation, at the right + Measure, Color, Relative, and Options and Items, an icon each, and nothing later work brings', async ({ people, projects, collection, shell, dashboard }) => {
     const { recipeBox, chip } = await tally(people, projects, collection);
     await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&col=psession`)}`);
 
@@ -72,7 +74,9 @@ test.describe('The card’s head', () => {
     await expect(dashboard.tablePresentation).toHaveAttribute('aria-pressed', 'false');
     await expect(dashboard.colorWords).toHaveText('Pilot session');
     await expect(dashboard.relative).toHaveAttribute('aria-pressed', 'false');
-    await expect(dashboard.cardHead.getByRole('button')).toHaveText(['ByProject', 'Rows', 'Table', 'Measure', 'ColorPilot session', 'Relative']);
+    await expect(dashboard.cardHead.getByRole('button')).toHaveText(['ByProject', 'Rows', 'Over time', 'Table', 'Measure', 'ColorPilot session', 'Relative', '', '']);
+    await expect(dashboard.cardHead.getByRole('button').nth(-2)).toHaveAccessibleName('Options');
+    await expect(dashboard.cardHead.getByRole('button').last()).toHaveAccessibleName('Items');
     await expect(dashboard.copy).toHaveCount(0);
     await expect(dashboard.csv).toHaveCount(0);
   });
@@ -450,7 +454,7 @@ test.describe('Relative', () => {
     await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=psession&m=cost.sum&${chip}&col=none`)}`);
     await expect(dashboard.values(dashboard.rows.first())).toHaveText(['$1.18 · 52%']);
     const entries = await historyLength(page);
-    const reads = dashboard.rowsReads();
+    const [rows, forms] = [dashboard.rowsReads(), dashboard.addressReads()];
 
     await dashboard.relative.click();
 
@@ -460,7 +464,7 @@ test.describe('Relative', () => {
     await dashboard.relative.click();
     await expect(dashboard.values(dashboard.rows.first())).toHaveText(['$1.18 · 52%']);
     expect(await historyLength(page)).toBe(entries);
-    expect(reads()).toEqual([]);
+    expect([rows(), forms()]).toEqual([[], []]);
   });
 });
 
@@ -534,15 +538,79 @@ test.describe('The table', () => {
     });
     const wrapTop = await dashboard.table.evaluate((wrap) => wrap.getBoundingClientRect().top);
     await expect.poll(() => dashboard.byHeading.evaluate((heading) => Math.round(heading.getBoundingClientRect().top))).toBe(Math.round(wrapTop));
-    const left = await dashboard.table.evaluate((wrap) => wrap.scrollTop);
-    expect(left).toBe(120);
+    expect(await dashboard.tableScroll()).toEqual({ top: 120, left: 60 });
 
-    // Another tab and back: the table where it was left.
+    // Another tab and back, then a reload: the table where it was left, down and sideways.
     await dashboard.newView.click();
     await expect(dashboard.panel).toBeVisible();
     await dashboard.lineTab('Call').click();
     await expect(dashboard.tableRows).toHaveCount(TALLY.calls);
-    await expect.poll(() => dashboard.table.evaluate((wrap) => wrap.scrollTop)).toBe(left);
+    await expect.poll(() => dashboard.tableScroll()).toEqual({ top: 120, left: 60 });
+    await page.reload();
+    await expect(dashboard.tableRows).toHaveCount(TALLY.calls);
+    await expect.poll(() => dashboard.tableScroll()).toEqual({ top: 120, left: 60 });
+  });
+
+  test('and Rows each keep their own scroll: neither takes the other’s as the presentation changes, nor after a reload', async ({ page, people, projects, collection, shell, dashboard }) => {
+    await setDesktopViewport(page, { width: 1000, height: 560 });
+    const { recipeBox, chip } = await tally(people, projects, collection);
+    const measures = 'm=cost.sum&m=tokens.sum&m=misses.sum&m=ctx.max&m=calls.count&m=cost.median.call&m=r:overhead';
+    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=call&${measures}&${chip}&col=psession`)}`);
+    await expect(dashboard.rows).toHaveCount(TALLY.calls);
+    // Less than hides the card's head, which the click would scroll back to.
+    await dashboard.main.evaluate((main) => (main.scrollTop = 40));
+    await expect.poll(() => dashboard.keptScroll('t1')).toEqual({ main: 40, drawer: 0, table: { top: 0, left: 0 } });
+
+    await dashboard.tablePresentation.click();
+    await expect(dashboard.tableRows).toHaveCount(TALLY.calls);
+    expect(await dashboard.tableScroll()).toEqual({ top: 0, left: 0 });
+    await dashboard.table.evaluate((wrap) => wrap.scrollTo(60, 90));
+    await expect.poll(() => dashboard.keptScroll('t1')).toEqual({ main: 40, drawer: 0, table: { top: 90, left: 60 } });
+
+    await dashboard.rowsPresentation.click();
+    await expect(dashboard.rows).toHaveCount(TALLY.calls);
+    await expect.poll(() => dashboard.scrollTop()).toBe(40);
+    await dashboard.tablePresentation.click();
+    await expect.poll(() => dashboard.tableScroll()).toEqual({ top: 90, left: 60 });
+
+    await page.reload();
+    await expect(dashboard.tableRows).toHaveCount(TALLY.calls);
+    await expect.poll(() => dashboard.tableScroll()).toEqual({ top: 90, left: 60 });
+    await dashboard.rowsPresentation.click();
+    await expect.poll(() => dashboard.scrollTop()).toBe(40);
+  });
+
+  test('and Rows start at their top in another place, and stand where they were left as Back leads to the one before; a sort moves neither', async ({ page, people, projects, collection, shell, dashboard }) => {
+    await setDesktopViewport(page, { width: 1000, height: 420 });
+    const { recipeBox, chip } = await tally(people, projects, collection);
+    const view = `t=all&by=call&m=cost.sum&m=tokens.sum&${chip}&col=none`;
+    // The recipe box's calls alone, enough of them that the scroll left would still stand.
+    const narrower = view.replace(chip, `c=project:${recipeBox}`);
+    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(view)}`);
+    await expect(dashboard.rows).toHaveCount(TALLY.calls);
+    await dashboard.settled();
+    const left = 90;
+    const room = (box: Locator) => box.evaluate((element) => element.scrollHeight - element.clientHeight);
+
+    await dashboard.main.evaluate((main, to) => (main.scrollTop = to), left);
+    await dashboard.go(dashboardAddress(`${view}&o=desc,tokens.sum`));
+    await expect(dashboard.measure('Tokens').arrow).toHaveText('▼');
+    expect(await dashboard.scrollTop()).toBe(left);
+    await dashboard.go(dashboardAddress(narrower));
+    await expect(dashboard.rows).not.toHaveCount(TALLY.calls);
+    await expect.poll(() => dashboard.scrollTop()).toBe(0);
+    expect(await room(dashboard.main)).toBeGreaterThan(left);
+    await page.goBack();
+    await expect(dashboard.rows).toHaveCount(TALLY.calls);
+    await expect.poll(() => dashboard.scrollTop()).toBe(left);
+
+    await dashboard.go(dashboardAddress(`${view}&p=table`));
+    await expect(dashboard.tableRows).toHaveCount(TALLY.calls);
+    await dashboard.table.evaluate((wrap, to) => (wrap.scrollTop = to), left);
+    await dashboard.go(dashboardAddress(`${narrower}&p=table`));
+    await expect(dashboard.tableRows).not.toHaveCount(TALLY.calls);
+    await expect.poll(() => dashboard.tableScroll()).toEqual({ top: 0, left: 0 });
+    expect(await room(dashboard.table)).toBeGreaterThan(left);
   });
 
   test('’s Copy puts every row on the clipboard tab-separated, the All row first, and CSV downloads them comma-separated', async ({

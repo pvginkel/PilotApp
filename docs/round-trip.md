@@ -54,13 +54,13 @@ lifted stopped, which the lift retries ([`store-update.md`](store-update.md)). F
 otherwise, it is not, so a pass that fails or is stopped hands its documents to the person, and a
 Retry of it, once placed, makes them Pilot's again.
 
-A read takes all of it from a `Reading` of its own (`working_on_reading.Reading`), made after the read's
-last write and kept by no other read: every hold at once, by one query over the standing namings
-and the Works of their runs, kept whole over 2,000 characters by a bound of its own
-([`slice-test-plan.md`](slice-test-plan.md)), then the items that are Pilot's, a query per state. A
-statement that reads a block held or an item Pilot's takes the ids the reading found. The reading
-joins `work.trigger_item_id` to `items.created_by_session_id`, and neither is indexed: an index goes
-on each once production's plans show the joins (D163).
+A read takes all of it from a `Reading` of its own (`working_on_reading.Reading`), made after the
+read's last write and kept by no other read: every hold at once, by one query over the standing
+namings and the Works of their runs, kept whole over 2,000 characters by a bound of its own
+([`suites.md`](suites.md#what-a-tests-teardown-checks)), then the items that are Pilot's, a query
+per state. A statement that reads a block held or an item Pilot's takes the ids the reading found.
+The reading joins `work.trigger_item_id` to `items.created_by_session_id`, and neither is indexed:
+an index goes on each once production's plans show the joins (D163).
 
 A document that is Pilot's waits on nobody: `waiting()` (`backend/app/services/timeline_status.py`)
 leaves it out, and with it the badge, the project's *waiting on you* and the notifications
@@ -110,11 +110,11 @@ A block that became the person's before the column has no `handed_at`.
 ## The read at the run's end
 
 A run ends when its turn's `result` makes the work item done, cause `turn_ended`, its turn neither
-interrupted nor in error ([`sessions.md`](sessions.md)); a turn that ends so under a cooperative
-usage halt or its project's pause leaves the run open for its nudge, and the run ends at its first
-such turn end with neither holding ([`usage.md`](usage.md)). Once that transaction commits, the loop
-`read:<session id>` reads every document the Session registered that still awaits its read, in the
-order registered, each through the controller outside any transaction, in the environment the
+interrupted nor in error ([`sessions.md`](sessions.md)); a turn that ends so on a `halted:` line, its
+work stopped halfway, leaves the run open for its nudge, and the run ends at its first such turn end
+without the line, whatever halt or pause holds then ([`usage.md`](usage.md)). Once that transaction
+commits, the loop `read:<session id>` reads every document the Session registered that still awaits
+its read, in the order registered, each through the controller outside any transaction, in the environment the
 document was registered from, and takes what the read gave in a transaction of its own, under the
 Project's row (`FOR UPDATE`), the Session's and the Document's. It takes nothing for a document that
 no longer awaits its read, closed by Finish or read by another process meanwhile (`Document <path>
@@ -156,7 +156,12 @@ a failed read settling as a published one does, places Pilot's job after the run
 transaction, under the Project's row it holds (`JobService.worker_turn_ended`,
 [`work.md`](work.md)); a run that registered nothing gets it in the transaction of its turn end. It
 is placed once per run: the reads the startup reconcile resumes after a restart place it when they
-settle, and none places a second; none is placed in a finished or an archived project. It opens
+settle, and none places a second; none is placed in a finished or an archived project. While the
+project is paused, the job after a run that registered a document goes on (D396,
+[`sessions.md`](sessions.md#the-session-start)): what Pilot may settle is settled, the rest comes to
+its person then, and the work their answers continue waits for the resume. A document Pilot has a
+question on for its writer waits for the resume too, since the clarification run is held (below), but
+for a person's Stop and take over. It opens
 on its pre-ruling pass where the run registered a document, gave a debrief or researched a block,
 and on the plan's What is next where it left the pass nothing (D244). The pass, PilotProjects'
 `pre-rule` skill, may answer blocks as Pilot, defer them to a plan
@@ -218,8 +223,8 @@ first Turn groups the questions by document, `Pilot asks about <path>:` and `- <
 nothing, start nothing; then end your turn.``, a heading `## <path> <local id>` where two asked
 documents share a local id. Its turn's final text, at its idle end, is the writer's `reply`, with
 `replied_at`, which moves the timeline; a turn that ends with no text records none. A turn that
-ends so under a cooperative usage halt or its project's pause, the run left open for its nudge,
-records its reply too, and no later turn of the run replaces it. The reply is
+ends on a `halted:` line, the run left open for its nudge, records none either: the reply is the text
+of the turn that makes the run done. The reply is
 split per block under the headings asked for, a heading matched outside a fence at its level and by
 its text, its part running to the next heading of the same or a higher level, and shown whole where
 any heading is missing (`reply_parts`): the document's `clarifications`, the opened document's section

@@ -17,7 +17,7 @@ describe('A By’s sort within a tab', () => {
   const memory = (sorts: Sorts = {}) => ({ sorts, opened: link });
 
   test('is its opened state’s first, put back by a step back up the drill path; a sort picked is remembered for the By the view asks', () => {
-    const down = drilled(link, 'p1', DIMENSIONS)!;
+    const down = drilled(link, 'p1', 'psession', DIMENSIONS)!;
     const there = settle(memory(), link, down, DIMENSIONS);
     expect(there.state.by).toBe('psession');
     expect(there.state.sort).toBeNull();
@@ -31,7 +31,7 @@ describe('A By’s sort within a tab', () => {
     expect(back.state.by).toBe('project');
     expect(back.state.sort).toEqual({ direction: 'asc', column: 'calls.count' });
 
-    const again = settle(memory(back.sorts), back.state, drilled(back.state, 'p1', DIMENSIONS)!, DIMENSIONS);
+    const again = settle(memory(back.sorts), back.state, drilled(back.state, 'p1', 'psession', DIMENSIONS)!, DIMENSIONS);
     expect(again.state.sort).toEqual({ direction: 'asc', column: 'cost.sum' });
   });
 
@@ -48,7 +48,7 @@ describe('A By’s sort within a tab', () => {
     expect(hidden.sorts).toEqual({ project: null, psession: null });
 
     const shown = added(hidden.state, readState('m=calls.count').measures[0]);
-    const down = settle(memory(hidden.sorts), shown, drilled(shown, 'p1', DIMENSIONS)!, DIMENSIONS);
+    const down = settle(memory(hidden.sorts), shown, drilled(shown, 'p1', 'psession', DIMENSIONS)!, DIMENSIONS);
     const up = settle(memory(down.sorts), down.state, upTo(down.state, -1, DIMENSIONS), DIMENSIONS);
     expect(up.state.sort).toBeNull();
   });

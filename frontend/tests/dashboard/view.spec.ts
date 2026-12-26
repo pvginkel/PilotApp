@@ -1,7 +1,7 @@
 /**
  * One view drawn (F163.3, F160.11): a dashboard address names a view, which the dashboard draws in
  * its card as Rows, a row per value of the By under the All row, each measure's figure in its
- * format; a view that names a presentation drawn elsewhere opens on its rows; the view's tab at the
+ * format; a view in lanes, which their own slice draws, opens on its rows; the view's tab at the
  * global toolbar's left, with no Refresh (F160.7). The card keeps its scroll through Projects and
  * back (F160.2). The figures are the tally's (`TALLY`), on two projects of the spec's own; what a
  * row's figure, its time and the peers' median read is src/lib/dashboard/rows-layout.test.ts's, and
@@ -55,14 +55,20 @@ test.describe('A view', () => {
     await expect(dashboard.toolbar.getByRole('button', { name: /refresh/i })).toHaveCount(0);
   });
 
-  test('whose state names a presentation drawn elsewhere opens on its rows, as Pilot’s own Where the week went does', async ({ people, projects, collection, shell, dashboard }) => {
+  test('in lanes, which are drawn elsewhere, opens on its rows, no presentation pressed', async ({ page, people, projects, collection, shell, dashboard }) => {
     const { recipeBox, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&p=time,qweek&m=cost.sum&m=r:overhead&${chip}&col=source`)}`);
+    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&p=lanes&m=cost.sum&m=r:overhead&${chip}&col=source`)}`);
 
     await expect(dashboard.rows).toHaveCount(2);
     await expect(dashboard.measureHeadings).toHaveText(['Cost', 'Overhead ratio']);
     await expect(dashboard.values(dashboard.rows.first()).first()).toHaveText('$1.18');
     await expect(dashboard.legend).toBeVisible();
+    await expect(dashboard.presentation).toHaveText(['Rows', 'Over time', 'Table']);
+    expect(await dashboard.presentation.evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-pressed')))).toEqual(['false', 'false', 'false']);
+    // The rows drawn are the view's own: a press on one's ring opens the view on it.
+    await dashboard.rows.first().hover();
+    await dashboard.ring(dashboard.rows.first()).click();
+    await expect(page).toHaveURL(/&f=project:/);
   });
 
   test('opened at a state whose chip value holds an escaped & and %, reads the value whole, as the address writes it', async ({ people, projects, collection, shell, dashboard }) => {
@@ -82,8 +88,6 @@ test.describe('A view', () => {
     const { recipeBox, chip } = await tally(people, projects, collection);
     await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`)}`);
     await expect(dashboard.rows).toHaveCount(TALLY.calls);
-    // A Call drills into nothing, so its row is no button.
-    await expect(dashboard.rows.first()).not.toHaveAttribute('role', 'button');
     await dashboard.main.evaluate((main) => (main.scrollTop = 150));
     const left = await dashboard.scrollTop();
     expect(left).toBeGreaterThan(100);

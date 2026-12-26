@@ -21,6 +21,8 @@ and timers run as [`jobs.md`](jobs.md) says.
 | `WeekUsageService` (`week_usage_service.py`) | the week's usage as the usage ring shows it, read and told |
 | `usage_answer.py` | the plan's limits and the week by product, off the usage endpoint's answer |
 | `HaltFileService` (`halt_file_service.py`) | the halt file |
+| `halted_line.py` | the `halted:` line a run that stopped halfway ends its turn on |
+| `nudge_clock.py` | the clock a halted run's nudge waits by, where no halt covers the limit |
 | `quota_wall.py` | the quota wall: how it is told, and when there is quota again |
 | `QuotaWeekService` (`quota_week_service.py`) | the quota weeks, brought to each reading's reset |
 | `token_counts.py` | each turn's tokens and cost |
@@ -114,7 +116,7 @@ them, so both stages run these defaults ([`deployment.md`](deployment.md)).
 **The watcher** (`UsageWatcher`) decides the halts again at each reading recorded with figures, once
 its commit is done; at each overrule made, at the halt or ahead of it, and each taken back, once its
 request commits; and on every tick of the timer
-`usage-halts`, which finds a stale window's minute passed, the design's one clock. Each decision
+`usage-halts`, which finds a stale window's minute passed, the halts' one clock. Each decision
 first writes, in a transaction of its own, what the latest reading makes of the overrules open
 (below). It then acts on what it finds:
 
@@ -256,8 +258,8 @@ Each window's halt setting says it, the three on one mechanism:
 
 - **`no_new_work`**: the gate holds the work items' starts, and the running ones go on.
 - **`cooperative_stop`**: as `no_new_work`, and the halt file written where a work item runs, a
-  request to the session's own tooling to end its turn early, which Pilot does not wait on; the run
-  is then not done at its turn's end (below).
+  request to the session's own tooling to end its turn early, which Pilot does not wait on; a run
+  that stops there says so in its last message, and is carried on (below).
 - **`hard_stop`**: as `no_new_work`, and every running work item stopped.
 
 **The halt file**, `/work/.quota-limit-halt-requested`, written empty (`HaltFileService`), is
@@ -300,30 +302,42 @@ carries it on.
 ## A run halted or paused at its turn's end
 
 A work item's turn that ends neither interrupted nor in error makes it done
-([`sessions.md`](sessions.md)), unless the halt file is wanted for it then: a usage halt whose
-setting is the cooperative stop holds, or its project is paused (`WorkItemUse._halted`). Such a run
-is not done (D097): its Session `idle`, its item open, its `nudge_owed_at` its turn's end, and a
-clarification run's reply recorded then, its turn's final text, which no later turn replaces
-([`round-trip.md`](round-trip.md)). Nothing of its end follows yet, neither the read of the
-documents it registered nor the job after its turn. Once nothing holds it, the nudge continues the
-same run, and the run is done, its documents read and the job after its turn placed, at its first
-normal turn end with neither holding. Under `no_new_work` no file is written and a normal end is
-done; a job's turn ends as it always does, done, with no nudge.
+([`sessions.md`](sessions.md)), unless it ended on a `halted:` line, by which a run says that it
+stopped with its work unfinished (`WorkItemUse.ended`). That line alone decides, whatever holds as
+the turn ends: a usage halt, its project's pause or nothing (D379, D380). So a run that finishes
+under a halt or a pause is done at once, its documents read and the job after its turn placed, and
+one that stopped at the halt file goes on, also where the halt lifted before its turn ended.
 
-While its nudge is owed, the item waits on nobody, and its line says what holds the nudge, in a
-held start's words, or "Waiting for its nudge" once nothing does, and so does its session log,
-under "The turn ended · <time>" ([`work.md`](work.md)). It keeps its environment: no other
-start takes it ([`controller.md`](controller.md)). Resume refuses it, as it refuses any Session
-that is `idle`; Stop, offered on it as on a run under way, leaves it `stopped` by the person, its
-nudge owed no more, not done, so that the run is not carried on (D169;
-[`sessions.md`](sessions.md)), and so does the brain's `stop_work`, by Pilot
-([`mcp.md`](mcp.md)).
+**The line.** The text the server puts under every worker's brief asks for it (D395,
+[`mcp.md`](mcp.md)): a turn that ends with its work unfinished, because the halt file is there or
+because a usage limit cut the work off, opens its last message on `halted: <where it stopped>`, on a
+line of its own, and copies the `halted:` line the workflow's loop printed, where one did, word for
+word. Any line of the message that opens on the word counts, its case and the Markdown marks around
+it aside; the word inside a sentence does not (`halted_lines`). A run that stops halfway and leaves
+the line out counts as done, and it is for the job after its turn to see from the last message in
+its brief that the work is not.
+
+A halted run is not done: its Session is `idle`, its item open, its `nudge_owed_at` its turn's end.
+Nothing of its end follows yet, neither the read of the documents it registered nor the job after
+its turn, nor a clarification run's reply ([`round-trip.md`](round-trip.md)). The nudge continues the
+same run, and the run is done at its first normal turn end without the line. This holds for every
+work item, whichever halt setting stands; a job's turn end reads no such line.
+
+While its nudge is owed, the item waits on nobody, and its line says what the nudge waits for: a
+usage halt or the pause, in a held start's words; else, where a usage limit no halt covers cut the
+run off, the limit's reset or the next try, with its time (D397, below); else "Waiting for its
+nudge". Its session log says the same under "The turn ended · <time>" ([`work.md`](work.md)). It
+keeps its environment, which no other start takes ([`controller.md`](controller.md)), and holds no
+slot. Resume refuses it, as it refuses any Session that is `idle`; Stop, offered on it as on a run
+under way, leaves it `stopped` by the person, its nudge owed no more, not done, so that the run is
+not carried on (D169; [`sessions.md`](sessions.md)), and so does the brain's `stop_work`, by Pilot
+([`mcp.md`](mcp.md)). A Stop and then a Resume start it through the gate without that wait.
 
 ## The nudge
 
 A Session's `nudge_owed_at` is set where its run is to be carried on once there is quota again, or
-once its project is resumed: a work item the hard stop stopped (`stopped`), one halted or paused at
-its turn's end (`idle`), and a work item or a job whose turn died at the quota wall (`failed`,
+once its project is resumed: a work item the hard stop stopped (`stopped`), one whose turn ended on a
+`halted:` line (`idle`), and a work item or a job whose turn died at the quota wall (`failed`,
 below). A chat's Session is never owed one (D096): a turn that fails there shows so, and the person
 sends again; nor is a conversation's, whose caller reads the reply and sends again
 ([`conversations.md`](conversations.md)), nor a chat on no project's run, whose turn there ends
@@ -332,24 +346,50 @@ with Claude's reason ([`standalone-chats.md`](standalone-chats.md#chats-use)).
 `SessionStartService.send_nudges()` asks for the loop `start:nudges`. Its run first settles each
 wall a reading decided missed (below); then it takes each Session whose nudge is owed and that
 nothing holds, in the order they were owed: its item open; its project neither finished, archived
-nor paused, a setup's nudge going through the pause as the gate lets the setup's start; a work
-item's with no usage halt holding; a job's while no store's update stands
+nor paused, a job's nudge going through the pause where the gate lets that job's start through
+([`sessions.md`](sessions.md)); a work item's with no usage halt holding; one whose turn ended on a
+`halted:` line once the halt file is gone from its environment, `halt_requested_at` unset, since the
+run would stop at the file again, and once its time has come where it waits by the clock (below); a
+job's while no store's update stands
 ([`store-update.md`](store-update.md)); and one at the wall once a reading confirmed it and there is
 quota again. Each, under its project's row and then its own lock, read again there, is carried on as
 a Resume carries one on (`_carry_on`): a Turn of the server's own with the nudge's words, or the
 ended Turn's message while the Session has no conversation, its `error` cleared and its nudge owed
 no more, through the gate, `held` or `starting`, a job held behind its project's jobs before it. A
 Session whose stopped turn is still ending waits for the next run. While a halt, the pause or the
-store's update keeps a nudge owed from going, its Session has a Hold of that reason, and the wall
-alone holds none ([`sessions.md`](sessions.md#the-holds)).
+store's update keeps a nudge owed from going, its Session has a Hold of that reason; the wall, the
+halt file and the clock alone hold none ([`sessions.md`](sessions.md#the-holds)).
 
 | Owed to | Its words |
 |---|---|
 | a work item the hard stop stopped, in a paused project too | "Pilot stopped this session at the subscription quota's usage limit, and there is quota again. This is a nudge to allow you to complete any outstanding work, if any." |
-| one found ended while its project was paused, as its project's transitions read at `nudge_owed_at` | "The project was paused, and it has been resumed. This is a nudge to allow you to complete any outstanding work, if any." |
-| every other: one halted at its turn's end, one at the quota wall | "The subscription quota ran out. This is a nudge to allow you to complete any outstanding work, if any." |
+| one whose turn ended on a `halted:` line for its project's pause: the line names no usage limit, and the project was paused as the turn ended, or at some moment of the turn while no usage halt held at any | "The project was paused, and it has been resumed. This is a nudge to allow you to complete any outstanding work, if any." |
+| every other: one whose turn ended on a `halted:` line for a usage halt or a limit, one at the quota wall | "The subscription quota ran out. This is a nudge to allow you to complete any outstanding work, if any." |
 
-The nudges are asked for at a halt's turn and at an overrule made, at a resume's commit
+What held during a turn is read as it stood then, from the project's transitions and from the usage
+readings and the overrules (`UsageHalts.held_during`).
+
+**The wait by the clock** (`clock_wait`, D381). The `halted:` line may name a usage limit that no halt
+of Pilot's covers as the turn ends: one Pilot does not follow, such as one model's own, or one its
+readings do not show yet. No reading says when such a limit lifts, so the clock does:
+
+- **The line names the reset**, in the words the workflow's loop prints, `<where> — the account's
+  usage limit, resets <ISO time with its offset>`: the nudge goes a minute after that time, the
+  margin for clock skew, and at once where that minute has passed as the turn ends. Of several
+  resets the last to come counts.
+- **It names the limit and no reset that can be read**: the nudge goes an hour after the turn's end.
+- **A nudge's own turn ends on the line again** with nothing new to wait for, no limit or a reset
+  not after that turn's start, and neither a halt nor a pause held at any moment of it: the next one
+  goes an hour after its end, so that no run is woken in a loop.
+
+A usage halt that holds as the turn ends decides by its lift, whatever the line names. A pause does
+not: the run waits for both. A halt or a pause that begins meanwhile holds the nudge beside the clock.
+Such a run is nudged at the time and no sooner, also where the limit lifts earlier. The wait is read
+at every ask from the Session's last message and its latest Turn, the readings, the overrules and the
+project's transitions, and stored nowhere, so a restart keeps it.
+
+The nudges are asked for at a halt's turn and at an overrule made, at the end of a turn on a
+`halted:` line, at the halt file's delete, at a resume's commit
 ([`projects.md`](projects.md)), at the store's update's lift, at each reading recorded while a turn at the wall owes its nudge, at
 STARTUP, by the start job's reconcile, and by the timer `nudges` on every tick while a nudge owed is
 held by nothing or a wall decided missed still owes one. A person's Resume of a hard-stopped work
@@ -472,7 +512,7 @@ conversation was never collected stands in for its Calls with its own cost and t
 ## Testing it
 
 The backend pins the reading in `backend/tests/services/test_usage_service.py`,
-`backend/tests/models/test_usage.py`, `test_fleet_consumer.py` and
+`backend/tests/models/test_usage.py`, `fleet_consumer/test_fleet_consumer_usage.py` and
 `backend/tests/utils/test_jsonb.py`, and revision `0076`, the answer's, in
 `backend/tests/migrations/test_0076_a_usage_readings_answer.py`; the halts, the watcher and the
 overrules' taking hold and ends in `usage_halts/`, `test_usage_halts_ahead.py` the one made ahead,
@@ -519,3 +559,9 @@ another setting sets it on the running backend through `PUT /api/testing/halt-se
 `UsageHalts` and `HaltFileService`, a setting left out the one the app booted with: before the
 reading that makes the halt, and back again once the usage is under the limits. None does: how a
 halt of no new work reads is in `src/lib/utils/status-labels.test.ts`.
+
+A run that stopped halfway is pinned in `test_halted_line.py`, what counts as the line and the reset
+it names; `test_nudge_clock.py`, the clock by itself; `session_start/test_session_start_resume_halted.py`
+and `test_session_start_resume_clock.py` beside it, when its nudge goes and in which words;
+`usage_halts/test_usage_halts_during.py`, what held during a turn; and, in the browser, in
+`nudge.spec.ts`, its lines with their times and a run that finishes under a halt or a pause.

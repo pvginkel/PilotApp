@@ -2,8 +2,8 @@
 on eight processes. The backend's ``test:`` statement (.kubecoder/project.yaml)
 is this run where ``DEV_CHANGED_FILES`` names a file of changed paths, one a line
 from the repository's root. The run loop's driver sets it at a phase's gate and
-the doc gate, and beside it ``DEV_NAMED_TESTS``, a file of the tests the phase
-named, one a line, as failed_tests.py lists them.
+at every gate after the full test run, and beside it ``DEV_NAMED_TESTS``, a file
+of the tests the phase named, one a line, as failed_tests.py lists them.
 
 A selection is the union of five parts: the changed test files, the tests of each
 changed module, the tests that rest on another changed file, the named tests and

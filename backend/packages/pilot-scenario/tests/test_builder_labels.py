@@ -430,6 +430,7 @@ class TestTheRunsOfPilots:
                         ),
                         cause="brief",
                         author=None,
+                        words=None,
                         sent_at=UNTIL - timedelta(seconds=LENGTH),
                         ended_at=UNTIL - timedelta(seconds=LENGTH - 224),
                     ),

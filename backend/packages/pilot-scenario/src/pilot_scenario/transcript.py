@@ -12,7 +12,9 @@ process writes as it exits.
 - A prompt is a `user` line whose `message.content` is its text, with
   `promptSource`, Claude Code's word for its source. One that waited in the
   queue follows its `enqueue` and `dequeue` lines, and the `enqueue` has its
-  text and the time it arrived.
+  text and the time it arrived. One that opens on a skill is written as a
+  command, its name and what followed it each in a tag, and names no
+  `promptSource`, only the older field.
 - A process's first prompt is followed by an `attachment` line of type
   `instructions`, whose `files` list the instruction files it loaded, each
   its path and its content: the managed one opens `# Environment: <id>`.
@@ -185,6 +187,18 @@ def stamp(moment: datetime) -> str:
     return f"{at:%Y-%m-%dT%H:%M:%S}.{at.microsecond // 1000:03}Z"
 
 
+def written(message: str) -> str:
+    """The text of the line Claude Code writes of a prompt it is sent as
+    `message`: one that opens on a skill, `/<skill>`, as that command, what
+    follows it the command's arguments; any other as it is."""
+    if not message.startswith("/"):
+        return message
+    command, *given = message.split(maxsplit=1)
+    tags = [("message", command.removeprefix("/")), ("name", command)]
+    tags += [("args", arguments.strip()) for arguments in given]
+    return "\n".join(f"<command-{tag}>{held}</command-{tag}>" for tag, held in tags)
+
+
 def _digest(*parts: str) -> str:
     """A digest as a request's line writes one."""
     return hashlib.sha256("/".join(parts).encode()).hexdigest()
@@ -341,25 +355,26 @@ class Lines:
         mode = "default" if self._entrypoint == "cli" else "bypassPermissions"
         self._beside("permission-mode", permissionMode=mode)
 
-    def prompted(self, source: str, characters: int, at: datetime) -> None:
-        """A prompt of that source and length arrives."""
-        prompt = text(characters)
+    def prompted(self, source: str, message: str, at: datetime) -> None:
+        """A prompt of that source arrives, sent as `message`."""
         if source in _QUEUED:
             self.ended = at
             self._beside(
                 "queue-operation",
                 operation="enqueue",
                 timestamp=stamp(at),
-                content=prompt,
+                content=message,
             )
             self._beside("queue-operation", operation="dequeue", timestamp=stamp(at))
+        line = written(message)
         fields: dict[str, Any] = {
             "promptId": self._id("prompt"),
-            "message": {"role": "user", "content": prompt},
-            "promptSource": source,
+            "message": {"role": "user", "content": line},
             "turnOrigin": _ORIGINS[source],
             "turnPosition": {"turnIndex": self._prompts, "promptIndex": 0},
         }
+        if line == message:
+            fields["promptSource"] = source
         if source != "sdk":
             fields["origin"] = {"kind": _ORIGINS[source].replace("_", "-")}
         self._prompts += 1
@@ -700,10 +715,14 @@ class Lines:
                     "to": {"model": call.model},
                 }
             )
-        if call.thinking is not None:
+        if call.thinking is not None or call.thought is not None:
             signature = uuid.uuid5(_IDS, f"{message_id}/thinking").hex * 4
-            blocks.append({"type": "thinking", "thinking": "", "signature": signature})
-        blocks.append({"type": "text", "text": text(96)})
+            thought = call.thought or ""
+            blocks.append(
+                {"type": "thinking", "thinking": thought, "signature": signature}
+            )
+        said = text(96) if call.said is None else call.said
+        blocks.append({"type": "text", "text": said})
         final = len(blocks) if requests else len(blocks) - 1
         blocks += requests
         spent = call.tokens

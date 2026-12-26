@@ -18,6 +18,8 @@ export interface Activity {
   phase: string;
   /** When a wait on a background task began, which the cue counts from. */
   since?: string;
+  /** The time the phase leads up to, which the cue closes on: a usage limit's reset, or a run's next try. */
+  at?: string;
 }
 
 /** What a turn waits on once the model left a task in the background, by `claude`'s `task_type`. */

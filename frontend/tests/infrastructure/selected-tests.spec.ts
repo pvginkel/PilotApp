@@ -280,7 +280,7 @@ test.describe('A selection', () => {
 
   /** The spec of each test of the suite itself that a gate over these changes would run. */
   function specsOfTheSuite(changed: string[]): string[] {
-    const { status, output } = playwright(FRONTEND, ['--list'], variables(changed, []));
+    const { status, output } = playwright(FRONTEND, ['--list'], { ...variables(changed, []), ...tree.reportInTree });
     expect(status, output).toBe(0);
     expect(output).toContain("of Playwright's tests selected: ");
     return [...output.matchAll(/^ {2}\[chromium\] › (\S+?):\d+:\d+ › /gm)].map(([, spec]) => spec);

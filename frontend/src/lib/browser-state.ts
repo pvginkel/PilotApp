@@ -45,6 +45,9 @@ const PANEL_WIDTHS: PanelWidths = { project: 420, draft: 0.5 };
 /** The lists' width off a phone until set (F175.7). */
 const LIST_WIDTH = 300;
 
+/** The dashboard's drawer's width until set, a share of the window (F165.1). */
+const DRAWER_SHARE = 0.5;
+
 /** What a tab of the desktop's tab line shows (F28.8). */
 const DOC_TAB_KINDS = ['document', 'attachment', 'handbook', 'journal', 'project-document'] as const;
 type DocTabKind = (typeof DOC_TAB_KINDS)[number];
@@ -82,9 +85,24 @@ export interface KeptViewTab {
   now: string | null;
   /** The sort it remembers for what each of its states asks, a By or a series' axis; none where the one it opened with is forgotten (`sorts.ts`). */
   sorts: Readonly<Record<string, KeptSort | null>>;
-  /** Where its main area was scrolled to. */
-  scroll: number;
+  scroll: KeptScroll;
 }
+
+/** A place a box is scrolled to, down and sideways, in pixels. */
+export interface Spot {
+  top: number;
+  left: number;
+}
+
+/** Where a view tab was scrolled to, each box that scrolls its own: its main area and its drawer, down, and its table, down and sideways. */
+export interface KeptScroll {
+  main: number;
+  drawer: number;
+  table: Spot;
+}
+
+/** The scroll of a view tab as it opens. */
+export const UNSCROLLED: KeptScroll = { main: 0, drawer: 0, table: { top: 0, left: 0 } };
 
 /** A sort a view tab remembers: a direction and the column it is by. */
 interface KeptSort {
@@ -113,6 +131,8 @@ interface BrowserState {
   panelWidths: PanelWidths;
   /** The one width of the project list and Chat's list off a phone, in pixels, as the person last set it (F175.7). */
   listWidth: number;
+  /** The width of the dashboard's drawer, one for every view tab, as a share of the window, as the person last set it (F165.1). */
+  drawerShare: number;
   /** The chat last open in Chat, by its id, which `#chat/` opens off a phone (F175.2); none where it was a new chat, or none was. */
   lastChat: string | null;
   /** Each project's tab line, by the project's id, while a tab of it is open (F1.6, F28.8). */
@@ -143,6 +163,7 @@ function load(): BrowserState {
     panels: loadPanels(saved.panels),
     panelWidths: loadPanelWidths(saved.panelWidths),
     listWidth: typeof saved.listWidth === 'number' && saved.listWidth > 0 ? saved.listWidth : LIST_WIDTH,
+    drawerShare: typeof saved.drawerShare === 'number' && saved.drawerShare > 0 && saved.drawerShare < 1 ? saved.drawerShare : DRAWER_SHARE,
     lastChat: typeof saved.lastChat === 'string' ? saved.lastChat : null,
     lines: loadLines(saved.lines),
     viewTabs: loadViewTabs(saved.viewTabs),
@@ -220,9 +241,26 @@ function viewTabOf(tab: unknown): KeptViewTab[] {
       opened: text(opened),
       now: text(now),
       sorts: loadSorts(sorts),
-      scroll: typeof scroll === 'number' && scroll > 0 ? scroll : 0,
+      scroll: loadScroll(scroll, text(now)),
     },
   ];
+}
+
+/** A state that draws a table, as an address carries it (`dashboard/state.ts`). */
+const DRAWS_TABLE = /(^|&)p=table(&|$)/;
+
+/**
+ * A view tab's scroll as kept, 0 where it is none. A tab stored before its boxes had each its own has
+ * one number, the table's where its state, `now`, draws a table, else the main area's.
+ */
+function loadScroll(saved: unknown, now: string | null): KeptScroll {
+  const down = (value: unknown) => (typeof value === 'number' && value > 0 ? value : 0);
+  if (typeof saved === 'number') {
+    return now !== null && DRAWS_TABLE.test(now) ? { ...UNSCROLLED, table: { top: down(saved), left: 0 } } : { ...UNSCROLLED, main: down(saved) };
+  }
+  const { main, drawer, table } = (typeof saved === 'object' && saved !== null ? saved : {}) as Partial<Record<keyof KeptScroll, unknown>>;
+  const { top, left } = (typeof table === 'object' && table !== null ? table : {}) as Partial<Record<keyof Spot, unknown>>;
+  return { main: down(main), drawer: down(drawer), table: { top: down(top), left: down(left) } };
 }
 
 /** A view tab's sorts as kept, those that are no sort left out. */

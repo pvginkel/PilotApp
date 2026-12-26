@@ -5,8 +5,9 @@
  * back to the panel; copy-plus opens another, the line of tabs showing from two on, each its
  * presentation's icon and its name, the tab showing closed giving way to the one that showed
  * before it; each tab's answers kept while another shows, and read again as it is brought into
- * view after the walk's event; the tabs, the tab at hand and its scroll back after a reload, a
- * window beside it keeping its own (F161.1, F160.10). On the panel a view's star, a saved view's
+ * view after the walk's event; the tabs, the tab at hand and its scroll back after a reload, one
+ * scroll stored for a tab read as its table's or its main area's, a window beside it keeping its own
+ * (F161.1, F160.10). On the panel a view's star, a saved view's
  * rename and remove (F161.7), each write failing into the banner alone and reading again no figure.
  */
 
@@ -54,10 +55,6 @@ const lineTab = (dashboard: DashboardPage, name: string) => dashboard.lineTab(na
 
 /** Opens the view named `name` from a list of the panel. */
 const open = (dashboard: DashboardPage, list: Locator, name: string) => dashboard.view(list, name).getByTestId('dashboard.panel.view.open').click();
-
-/** Where the browser keeps the tab `id`'s scroll. */
-const keptScroll = (page: Page, id: string) =>
-  page.evaluate((tab) => (JSON.parse(localStorage.getItem('pilot') ?? '{}').viewTabs?.tabs ?? []).find((each: { id: string }) => each.id === tab)?.scroll, id);
 
 test.describe('The new tab’s panel', () => {
   test('is the dashboard’s first opening, with no line and no toolbar: its block centred, the find and Start from scratch over System views at the left and Saved views at the right', async ({
@@ -411,7 +408,7 @@ test.describe('The view tabs', () => {
     expect(answered()[1]).toContain('by=call');
   });
 
-  test('keep a tab’s answers out of sight for as long as the tab, past the five minutes a query no one reads is kept for: brought into view it draws them with every read refused', async ({
+  test('keep a tab’s answers out of sight for as long as the tab, its drawer’s list and the row that is of among them, past the five minutes a query no one reads is kept for: brought into view it draws them with every read refused', async ({
     page,
     people,
     projects,
@@ -422,8 +419,10 @@ test.describe('The view tabs', () => {
   }) => {
     await page.clock.install();
     const { first, chip } = await fourProjects(people, projects, collection);
-    await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`, 'byproj')}`);
+    await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&d=items&sel=${first}`, 'byproj')}`);
     await expect(dashboard.rows).toHaveCount(2);
+    await expect(dashboard.drawerItems).toHaveCount(3);
+    await expect(dashboard.drawerTitle).toHaveText(/^Items of Project Recipes/);
     await dashboard.go(dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`, 'bycall'));
     await expect(dashboard.rows).toHaveCount(TALLY.calls);
 
@@ -434,6 +433,8 @@ test.describe('The view tabs', () => {
     await lineTab(dashboard, 'Project').click();
     await expect(lineTab(dashboard, 'Project')).toHaveAttribute('aria-selected', 'true');
     await expect(dashboard.rows).toHaveCount(2);
+    await expect(dashboard.drawerItems).toHaveCount(3);
+    await expect(dashboard.drawerTitle).toHaveText(/^Items of Project Recipes/);
   });
 
   test('come back after a reload, each one’s state, the tab at hand and its scroll; Dashboard opens on the tab the browser holds; a window beside it keeps its own', async ({
@@ -453,7 +454,7 @@ test.describe('The view tabs', () => {
     await dashboard.main.evaluate((main) => (main.scrollTop = 150));
     const left = await dashboard.scrollTop();
     expect(left).toBeGreaterThan(100);
-    await expect.poll(() => keptScroll(page, 'bycall')).toBe(left);
+    await expect.poll(() => dashboard.keptScroll('bycall')).toEqual({ main: left, drawer: 0, table: { top: 0, left: 0 } });
 
     await page.reload();
     await expect(dashboard.lineNames).toHaveText(['Project', 'Call']);
@@ -481,5 +482,28 @@ test.describe('The view tabs', () => {
     await expect(beside).toHaveCount(0);
     await expect(dashboard.lineNames).toHaveText(['Project', 'Call', 'New view']);
     await other.close();
+  });
+
+  test('stored with one scroll each, from before a tab kept its boxes’ apart, open at it: a table’s its table’s, any other’s its main area’s', async ({ page, people, projects, collection, shell, dashboard }) => {
+    await setDesktopViewport(page, { width: 1280, height: 500 });
+    const { first, chip } = await fourProjects(people, projects, collection);
+    await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=call&p=table&m=cost.sum&${chip}`, 'table')}`);
+    await expect(dashboard.tableRows).toHaveCount(TALLY.calls);
+    await dashboard.go(dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`, 'bycall'));
+    await expect(dashboard.rows).toHaveCount(TALLY.calls);
+    await page.evaluate(() => {
+      const kept = JSON.parse(localStorage.getItem('pilot')!);
+      for (const tab of kept.viewTabs.tabs) tab.scroll = tab.id === 'table' ? 90 : 150;
+      localStorage.setItem('pilot', JSON.stringify(kept));
+    });
+
+    await page.reload();
+
+    await expect(dashboard.rows).toHaveCount(TALLY.calls);
+    await expect.poll(() => dashboard.scrollTop()).toBe(150);
+    await dashboard.lineTabs.first().click();
+    await expect(dashboard.tableRows).toHaveCount(TALLY.calls);
+    await expect.poll(() => dashboard.tableScroll()).toEqual({ top: 90, left: 0 });
+    expect(await dashboard.keptScroll('bycall')).toEqual({ main: 150, drawer: 0, table: { top: 0, left: 0 } });
   });
 });

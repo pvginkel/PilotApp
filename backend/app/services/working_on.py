@@ -275,6 +275,30 @@ def pilots_work(
     return found
 
 
+PILOTS_ITEM = "Pilot is working on the item"
+"""Why a document that is Pilot's takes no answer, Done or paste-back of a
+person's (DB 295, 296)."""
+
+
+def pilots_refusal(
+    reading: Reading, item_id: uuid.UUID, local_id: str | None
+) -> str | None:
+    """Why the Item takes no answer, Done or paste-back of a person's: it is
+    Pilot's, or Pilot holds its Block `local_id`, or, with none named, any
+    Block of it (DB 295); none where it takes one. Read under the project's
+    row, no hold begins before the write."""
+    if item_id in reading.found:
+        return PILOTS_ITEM
+    held = select(Block.local_id).where(Block.document_id == item_id, reading.held())
+    if local_id is not None:
+        held = held.where(Block.local_id == local_id)
+    held_ids = list(reading.db.scalars(held.order_by(Block.position)))
+    if not held_ids:
+        return None
+    named = "block" if len(held_ids) == 1 else "blocks"
+    return f"Pilot is working on {named} {', '.join(held_ids)}"
+
+
 @dataclass(frozen=True)
 class JobsOn:
     """Pilot's jobs on items (F59.1), by the jobs' ids."""

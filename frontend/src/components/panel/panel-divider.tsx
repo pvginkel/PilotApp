@@ -6,14 +6,12 @@
  * panel stands no narrower than `PANEL_LEAST` and leaves `BESIDE_LEAST` to its left, the timeline's
  * column, a draft's chat or the tab showing, wherever the page holds both; where it does not, below
  * 760 px off a phone, the list a drawer there, the panel stands at its least and leaves the rest. A
- * width held in for want of room stays kept as it was. It sets `--panel` on the project's page, which
- * the panel's width reads (panel.css).
+ * width held in for want of room stays kept as it was (`useSideWidth`). It sets `--panel` on the
+ * project's page, which the panel's width reads (panel.css).
  */
 
-import { useLayoutEffect, useState } from 'react';
-import { useDragLine } from '@/hooks/use-drag-line';
+import { useSideWidth } from '@/hooks/use-side-width';
 import { rememberPanelWidth, useBrowserState } from '@/lib/browser-state';
-import { cssPx } from '@/lib/zoom';
 
 const PANEL_LEAST = 320;
 const BESIDE_LEAST = 440;
@@ -26,33 +24,15 @@ interface PanelDividerProps {
 }
 
 export function PanelDivider({ project, draft }: PanelDividerProps) {
-  const kept = useBrowserState().panelWidths;
-  const [room, setRoom] = useState<{ page: number; window: number } | null>(null);
-
-  useLayoutEffect(() => {
-    if (project === null) return undefined;
-    const measure = () => setRoom({ page: cssPx(project.getBoundingClientRect().width), window: cssPx(window.innerWidth) });
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(project);
-    return () => observer.disconnect();
-  }, [project]);
-
-  const { width, line } = useDragLine({
-    kept: room === null ? null : draft ? kept.draft * room.window : kept.project,
+  const widths = useBrowserState().panelWidths;
+  const line = useSideWidth({
+    box: project,
+    on: project,
+    property: '--panel',
     least: PANEL_LEAST,
-    most: room === null ? null : Math.max(PANEL_LEAST, room.page - BESIDE_LEAST),
-    sizes: 'right',
-    keep: (to) => rememberPanelWidth(draft ? 'draft' : 'project', draft ? to / room!.window : to),
+    besideLeast: BESIDE_LEAST,
+    kept: (room) => (draft ? widths.draft * room : widths.project),
+    keep: (to, room) => rememberPanelWidth(draft ? 'draft' : 'project', draft ? to / room : to),
   });
-
-  useLayoutEffect(() => {
-    if (project === null || width === null) return undefined;
-    project.style.setProperty('--panel', `${width}px`);
-    return () => {
-      project.style.removeProperty('--panel');
-    };
-  }, [project, width]);
-
   return <div className="drag-line" aria-label="The side panel’s width" data-testid="panel.divider" {...line} />;
 }

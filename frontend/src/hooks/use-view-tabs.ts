@@ -20,7 +20,7 @@
 import { useLayoutEffect, useSyncExternalStore } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useRouter, useRouterState } from '@tanstack/react-router';
-import { browserState, rememberViewTabs, type KeptViewTab, type KeptViewTabs } from '@/lib/browser-state';
+import { browserState, rememberViewTabs, UNSCROLLED, type KeptScroll, type KeptViewTab, type KeptViewTabs, type Spot } from '@/lib/browser-state';
 import { placeOf } from '@/lib/dashboard/address';
 import { addressQuery, stateOf } from '@/lib/dashboard/queries';
 import { DASH, hashOf, screenOf } from '@/lib/screens';
@@ -77,7 +77,7 @@ function newId(): string {
 
 /** A tab opened last in the line and brought to the front: on the panel, or on `now`; `id` taken where it is free. */
 function add(id: string | null, now: string | null, view: OpenedView | null = null, opened: string | null = now): ViewTab {
-  const tab: ViewTab = { id: id !== null && TAB_ID.test(id) && tabOf(id) === null ? id : newId(), view, opened, now, sorts: {}, scroll: 0 };
+  const tab: ViewTab = { id: id !== null && TAB_ID.test(id) && tabOf(id) === null ? id : newId(), view, opened, now, sorts: {}, scroll: UNSCROLLED };
   write({ tabs: [...kept.tabs, tab], seen: [tab.id, ...kept.seen] });
   return tab;
 }
@@ -171,13 +171,21 @@ export function useViewTabsAt(shown: boolean): void {
   }, [shown, href, router, queryClient]);
 }
 
-/** Where the main area of the tab `id` was scrolled to. */
-export const scrollOf = (id: string) => tabOf(id)?.scroll ?? 0;
+/** A box of a view tab that scrolls, by its name in what the tab keeps. */
+export type ScrollBox = keyof KeptScroll;
 
-/** Keeps where the main area of the tab `id` is scrolled to, telling no one: nothing drawn reads it. */
-export function keepScroll(id: string, top: number): void {
-  if (tabOf(id) === null) return;
-  kept = { ...kept, tabs: kept.tabs.map((tab) => (tab.id === id ? { ...tab, scroll: top } : tab)) };
+/** Where the box `box` of the tab `id` was scrolled to. */
+export function scrollOf(id: string, box: ScrollBox): Spot {
+  const spot = (tabOf(id)?.scroll ?? UNSCROLLED)[box];
+  return typeof spot === 'number' ? { top: spot, left: 0 } : spot;
+}
+
+/** Keeps where the box `box` of the tab `id` is scrolled to, telling no one: nothing drawn reads it. */
+export function keepScroll(id: string, box: ScrollBox, spot: Spot): void {
+  const at = tabOf(id);
+  if (at === null) return;
+  const scroll = { ...at.scroll, [box]: typeof at.scroll[box] === 'number' ? spot.top : spot };
+  kept = { ...kept, tabs: kept.tabs.map((tab) => (tab.id === id ? { ...tab, scroll } : tab)) };
   rememberViewTabs(kept);
 }
 
@@ -220,7 +228,7 @@ export function useViewTabMoves() {
     open: () => go(add(null, null)),
     /** A view opened in the tab `id` from its panel, a saved view or, with none, the start from scratch. */
     openView: (id: string, view: OpenedView | null, state: string) => {
-      change(id, { view, opened: state, now: state, sorts: {}, scroll: 0 });
+      change(id, { view, opened: state, now: state, sorts: {}, scroll: UNSCROLLED });
       go(tabOf(id)!);
     },
     set,

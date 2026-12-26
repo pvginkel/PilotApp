@@ -36,7 +36,7 @@ from app.exceptions import StateRefusedException
 from app.models import Project, Segment, SegmentKind, User
 from app.services.container import ServiceContainer
 from tests.support import transcripts
-from tests.support.dashboard import Record, record
+from tests.support.dashboard import Record, labelled, record
 from tests.support.labels import declared
 from tests.support.transcripts import HAIKU, OPUS, SONNET, STARTED
 
@@ -86,6 +86,7 @@ class TestLanes:
         )
         assert found.all.values == (2.65,)
         assert found.by.key == "project"
+        assert [lane.next for lane in found.lanes] == ["psession", "sitting"]
 
     def test_a_wait_is_a_gap_of_a_minute_or_more_between_a_lanes_rows(
         self, service: LanesService, worked: Record
@@ -191,11 +192,11 @@ class TestLanes:
     ) -> None:
         found = _lanes(service, "t=all&by=conversation&p=lanes")
 
-        assert [lane.key for lane in found.lanes] == [
-            worked.thread.id,
-            worked.sub_agent.id,
-            None,
-            worked.loose.id,
+        assert [(lane.key, lane.label) for lane in found.lanes] == [
+            (worked.thread.id, "Work"),
+            (worked.sub_agent.id, "Explore"),
+            (None, "(No transcript)"),
+            (worked.loose.id, "Main thread"),
         ]
         assert [len(lane.events) for lane in found.lanes] == [10, 0, 0, 0]
         # The thread's calls are a minute apart: each gap a wait.
@@ -445,6 +446,20 @@ class TestRuns:
             (None, "(No project)"),
         ]
 
+    def test_a_conversation_as_a_colors_value_is_named_by_its_work(
+        self, service: LanesService, session: DbSession, worked: Record
+    ) -> None:
+        labelled(session, worked)
+
+        found = _lanes(service, "t=all&p=lanes&col=conversation")
+
+        assert [(value.key, value.label) for value in found.run_color.values] == [
+            (worked.thread.id, "Soup · Dinner"),
+            (None, "(No transcript)"),
+            (worked.sub_agent.id, "Explore"),
+            (worked.loose.id, "Main thread"),
+        ]
+
     @pytest.mark.usefixtures("segmented")
     @pytest.mark.parametrize("color", ["token_kind", "event_kind", "event_error"])
     def test_a_color_the_calls_do_not_carry_colors_by_the_segments_kind(
@@ -463,6 +478,26 @@ class TestRuns:
 
         assert [(run.starts_at, run.ends_at, run.n) for run in found.lanes[0].runs] == [
             (_at(3), _at(3), 1)
+        ]
+
+    def test_a_chip_of_two_projects_keeps_their_runs_each_row_once(
+        self, service: LanesService, session: DbSession, person: User, worked: Record
+    ) -> None:
+        other = Project(created_by_user_id=person.id)
+        session.add(other)
+        session.flush()
+
+        written = "t=all&p=lanes&by=conversation&c=project:"
+
+        both = _lanes(service, f"{written}{worked.project.id},{other.id}")
+
+        assert [
+            (lane.key, sum(run.n for run in lane.runs), lane.runs[0].cost)
+            for lane in both.lanes
+        ] == [
+            (worked.thread.id, 3, 0.5),
+            (worked.sub_agent.id, 1, 0.1),
+            (None, 1, 0.75),
         ]
 
 

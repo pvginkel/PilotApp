@@ -17,7 +17,7 @@ on in [`jobs.md`](jobs.md).
 | Service | Does |
 |---|---|
 | `SessionStartService` (`session_start_service.py`, over its layers in `session_start_held.py`, `session_start_loop.py`, `session_start_stops.py` and `session_start_resume.py`) | a work item placed by repository or by name, a run's continuation or a clarification run, its Session written `held` or `starting` through the gate and brought up by its start loop in an environment of Pilot's own, or in the one it was placed in by name; a brain session's start, a chat's, a conversation's or a job's, brought up in the store, a job briefed as it leaves the gate; Stop and Resume, and a document's Stop and take over ([`round-trip.md`](round-trip.md)); the usage halts' hard stop and the nudges ([`usage.md`](usage.md)) |
-| `start_gate.py` | `held_reason`, the gate every start passes, and `WorkSlots`, its slot; `setups` and `carried`, the setup the pause lets through and the conversation another run holds |
+| `start_gate.py` | `held_reason`, the gate every start passes, and `WorkSlots`, its slot; `pause_lets_through` and `let_through`, the jobs the pause lets through, and `carried`, the conversation another run holds |
 | `holds.py` | `turn_hold`, the one writer of a Session's Holds, `at_rest`, why a Session owed its nudge is kept from it, and `KEEPS_NOTHING_UP`, the kinds of Hold under which a start keeps no environment up |
 | `session_use.py` | `SessionUse`, a Session's use, and `SessionUses`, the lookup that finds it by its Session Kind (below) |
 | `project_chat_use.py`, `conversation_use.py`, `job_use.py`, `work_item_use.py` | the project's four uses, a module each: `ProjectChatUse`, `ConversationUse`, `JobUse` and `WorkItemUse` |
@@ -39,7 +39,7 @@ places the setup, a job of Pilot's own, a worker's turn end and a person's close
 item of Pilot's own place the jobs after them, and the waits' batcher a wait's run ([`work.md`](work.md),
 [`waits.md`](waits.md)). A person's Resume carries a stopped
 or failed worker's run on, a person's Retry places a fresh job for a failed or stopped one, a nudge
-carries on a run the usage limits or the pause halted ([`usage.md`](usage.md)), and Stop, the
+carries on a run the usage limits or the pause stopped halfway ([`usage.md`](usage.md)), and Stop, the
 brain's `stop_work`, a usage halt's hard stop, Finish and Archive stop a worker's run. The store's
 update stops the store's running jobs, chats and conversations, closes the runs of the chats on no
 project there, and retries the jobs it stopped at its lift ([`store-update.md`](store-update.md)).
@@ -64,7 +64,7 @@ Sessions differently, as Chat's does a chat in an environment's run and a chat w
 | A use answers | What | The project's uses |
 |---|---|---|
 | `gate` | the gate's reasons that can hold its start; the gate keeps their order (below) | a chat's and a conversation's the store's update and the outage; a job's the pause, the store's update, the outage and the queue; a work item's the usage halts, the pause, the outage, the slot and the conversation |
-| `paused`, `setup`, `filled` | the facts of its own the gate reads: whether a pause holds its start, whether it is a setup's, which the pause lets through, and the running work items that leave it no slot | a job's and a work item's paused with their project; a job's setup a setup's; a work item's slot counted for its project |
+| `paused`, `let_through`, `filled` | the facts of its own the gate reads: whether its project is paused, whether the pause lets its start through all the same, and the running work items that leave it no slot | a job's and a work item's paused with their project; a job let through where it is one the pause does not hold (below); a work item's slot counted for its project |
 | `in_store`, `pool`, `for_person`, `checks_folder` | where its start goes: the store, or the pool's environment made from a repository; neither for one placed by name, whose environment its start brings up under Pilot's claim, or by Pilot's start for a person with no claim where `for_person` says so ([`controller.md`](controller.md#the-start-for-a-person)); and whether its start lists its cwd before each create (below) | the chat, the conversation and the job the store; a work item its Work's repository, its environment named after its project's slug, or one placed by name under the claim; none checks its cwd |
 | `takes_store` | the condition by which the store's acts find a Session of it that holds no Environment yet and whose start takes the store ([`store-update.md`](store-update.md#the-sequence)) | the chat's, the conversation's and the job's every Session of their kind; a work item's none |
 | `brief`, `lock_release` | the first Turn its release writes for a Session placed with none, and the rows the release locks before its Session's | a job's brief, its project's row shared |
@@ -123,14 +123,14 @@ start by repository takes an environment while a placement by name in it is unco
 work under way, the placed Session's row holding the Environment's, nor does the delete timer
 delete it.
 
-Then the gate decides its state. **The gate** (`held_reason(gate=, halted=, paused=, setup=,
+Then the gate decides its state. **The gate** (`held_reason(gate=, halted=, paused=, let_through=,
 updating=, unreachable=, filled=, queued=, conversing=)`) reads only the reasons its use's `gate`
 names, so by the project's four uses it holds a work item's start while a usage
 halt holds, the week's or the five-hour's (`UsageHalts.halted`, [`usage.md`](usage.md)); a start
 while its project is paused
-([`projects.md`](projects.md)), a Chat's and a Conversation's never for the pause, nor the setup's, a Retry's included
-(`setups`), which runs under the pause a person's Create writes; a job's, a Chat's and a Conversation's, the
-setup's among them, never a work item's, while the store's update is unlifted (`unlifted`,
+([`projects.md`](projects.md)), a Chat's and a Conversation's never for the pause, nor a job's that
+the pause lets through (below); a job's, a Chat's and a Conversation's, one the pause lets through
+among them, never a work item's, while the store's update is unlifted (`unlifted`,
 [`store-update.md`](store-update.md)); while the controller is unreachable
 ([`controller.md`](controller.md)); a work item's alone, while no slot is free; a job's alone, while
 another job of its project is before it (below); and a work item's alone, while another Session runs
@@ -147,6 +147,14 @@ environment's shutdown timer cleared in the same transaction, and gets the `serv
 unless it has its controller session or its rename is still to make (the start loop, below). The
 record reads "Preparing <environment name>…" for an environment of Pilot's own on a new
 conversation, created or reset, never for one a work item was placed in by name.
+
+**What the pause lets through** (`pause_lets_through`). Two jobs of Pilot's own go on while their
+project is paused, a Retry of each included: the setup, which runs under the pause a person's Create
+writes; and Pilot's read of a document, the job after a worker's turn whose run registered one, a
+clarification run's among them, so that a document finished during a pause comes to its person then
+(D396). The work such a job starts is held, and so is every other job, the one after a run that
+registered nothing among them. The gate, a held line, the Holds, the nudge and the queue ask this
+one rule.
 
 **The slot.** `WorkSlots` (`start_gate.py`, the container's `work_slots`) counts the Sessions of
 kind `work` that are `running` or `starting`; a Chat's, a Conversation's, a job's and a chat run's
@@ -165,10 +173,13 @@ elsewhere. Each asks for the release once its transaction commits.
 them (`queued`, `start_gate.py`): a held job stays held, `held_reason` `queue`, while another job of
 its project is `starting` or `running`, or `held` at an earlier place on the timeline, its work
 item's `seq`. A Chat never counts, nor a job stopped, failed or done, so a failed job holds up none
-after it. The queue has no lock of its own: a job takes its `seq` under its project's row as it is
+after it, nor, while the project is paused, a job the pause holds, which is before none until the
+resume. The queue has no lock of its own: a job takes its `seq` under its project's row as it is
 placed, after every job already held there, and an earlier job blocks a later one whether held or
-starting, so only the earliest held, starting or running job of a project ever goes on, whatever
-reads run at once. A job's end, its Session leaving `starting` or `running`, asks for the release
+starting, so only the earliest held, starting or running job of a project ever goes on, while it is
+paused the earliest the pause lets through, whatever reads run at once. A job's nudge puts it back
+in the queue, so it holds the row exclusively too, and a start beside it, as a resume asks for both,
+starts no second job. A job's end, its Session leaving `starting` or `running`, asks for the release
 once its transaction commits (`WorkSlots.left`); its follow-up turn keeps it `running`, and so keeps
 its place ([`chats.md`](chats.md)).
 
@@ -492,10 +503,10 @@ environment's restart ended with no text and no tool call": its work item stays 
 Resume, its documents unread and no job placed, so that a run that lost its hand-back is never
 taken as done (D137); a person's Resume ends as any turn ends; else `idle`, and a work item done, as the engine's `work_done` makes it: cause `turn_ended`, by
 no one, at the turn's end, which a Finish that closed it first leaves as Finish closed it. A
-worker's run whose turn ends so while a usage halt whose setting is the cooperative stop holds, or
-its project is paused, is not done: it stays open, `idle`, its nudge owed, and nothing of a done
-run's end follows until the run's first normal turn end with neither holding (D097,
-[`usage.md`](usage.md)). A Session with no work item
+worker's run whose turn ends so on a `halted:` line, its last message saying that the work stopped
+halfway, is not done: it stays open, `idle`, its nudge owed, and nothing of a done run's end follows
+until the run's first normal turn end without the line, whatever halt or pause holds at either (D379,
+D380, [`usage.md`](usage.md)). A Session with no work item
 whose turn ended in error is `idle`, the error its Turn's. A job's work item is done at its last
 turn's end: a turn that gets the follow-up turn (below) leaves it open, and the follow-up's end
 makes it done. A Session stopped under the turn keeps its stop, and its work item is not done. A
@@ -617,9 +628,9 @@ controller never got. A held or starting Session's Turn ends at the stop, unsent
 `{"type": "stopped-unsent"}` its last, from which the chat and the session log draw " · Stopped",
 and its start sends nothing more, unless its send was already going out: that Turn is put back in
 flight and interrupted (`send_turn`, above). A running turn's stop writes none: its relay records
-the interrupt's `result`. An `idle` work item whose nudge is owed, its run halted or paused at its
-turn's end, is stopped where it rests (`_stop_at_rest`, as Stop and take over stops one), by the
-person, its turn as it ended and its nudge owed no more, not done (D097, D169); it held no slot,
+the interrupt's `result`. An `idle` work item whose nudge is owed, its turn ended on a `halted:`
+line, is stopped where it rests (`_stop_at_rest`, as Stop and take over stops one), by the
+person, its turn as it ended and its nudge owed no more, not done (D169); it held no slot,
 and its environment went to the shutdown timer at its turn's end. It is a `409` for a Session that is no work item's, for a job's,
 Pilot's own work ("it is Pilot's own work"), which a person stops only through a document's Stop and
 take over ([`round-trip.md`](round-trip.md)), for one neither running, starting, held nor idle with its nudge owed ("its
@@ -746,11 +757,12 @@ moved up to its start.
   is that of the process that read the gate.
 - **A Session at rest.** A Session owed its nudge ([`usage.md`](usage.md)) is held while something
   keeps the nudge from going (`at_rest`): the first, in the gate's order and by its rules, of a
-  usage halt, a work item's alone, its project's pause, never a setup's, and a store's update
-  unlifted, a job's alone. The quota wall alone holds nothing: a Session at the wall that waits for
-  quota alone has no Hold, and nor has one whose nudge goes out no more, its item done or its
-  project finished or archived. Its Hold opens where its nudge comes to be owed, at a turn's end
-  halted or paused or at the wall, and at the hard stop. The nudge's and a Resume's carry-on end it
+  usage halt, a work item's alone, its project's pause, but for a job the pause lets through, and a
+  store's update unlifted, a job's alone. The quota wall alone holds nothing: a Session at the wall
+  that waits for quota alone has no Hold, nor has a halted run that waits by the clock or for the halt
+  file's delete alone ([`usage.md`](usage.md#the-nudge)), nor one whose nudge goes out no more, its
+  item done or its project finished or archived. Its Hold opens where its nudge comes to be owed, at a turn's end on a
+  `halted:` line or at the wall, and at the hard stop. The nudge's and a Resume's carry-on end it
   before the gate's Hold opens, so that a Resume under the halt that stopped the run leaves two
   Holds of one kind, the second starting where the first ends. A Stop, a Close, a Stop and take
   over and the quota wall's settle end it in their own transaction, and Finish's and Archive's

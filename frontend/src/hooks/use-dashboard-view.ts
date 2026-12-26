@@ -1,17 +1,17 @@
 /**
  * One view of the dashboard as it is read (F160.6, F160.8): the state an address carries, read
- * through the server's normal form (`addressQuery`), then its rows, keyed by the state without its
- * look-only parts (`rowsQuery`). While a new state's answer is on its way the last answer stays
- * drawn, and where a read fails it stays drawn too, the failure beside it with its Retry. The rows
- * route answers a By's rows whatever the presentation: a table draws them as a table, and every
- * other presentation as rows until the presentations' own slices draw it.
+ * through the server's normal form (`addressQuery`), then its answer, keyed by the parts of the state
+ * it is read of (`answerQuery`): in order or over time its series, else its By's rows, which a table
+ * draws as a table and lanes as rows until their own slice draws them. While a new state's answer is
+ * on its way the last answer stays drawn, as it was drawn, and where a read fails it stays drawn too,
+ * the failure beside it with its Retry.
  */
 
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { addressQuery, rowsQuery, stateOf } from '@/lib/dashboard/queries';
-import type { Rows } from '@/lib/dashboard/rows-layout';
-import { readState, withoutLook, type ViewState } from '@/lib/dashboard/state';
+import { addressQuery, answerQuery, stateOf, type Answer, type Shape } from '@/lib/dashboard/queries';
+import { answerKey, isSeries, placeKey, readState, type ViewState } from '@/lib/dashboard/state';
+import { sameZoom, type Zoom } from '@/lib/dashboard/window';
 import { useUiStateInstrumentation } from '@/lib/test/ui-state';
 
 /** What failed: what it said, when, and a read's Retry; a write has none. */
@@ -47,13 +47,22 @@ interface DashboardView {
   /** The state in its normal form, the last the server wrote back; none before the first. */
   state: ViewState | null;
   /** The answer drawn: the state's, else the last one drawn; none before the first. */
-  rows: Rows | undefined;
+  answer: Answer | undefined;
+  /** Whether rows are drawn as a table. */
+  table: boolean;
   /** Whether Relative reads the figures drawn (`rel=1`), a look-only part. */
   relative: boolean;
+  /** The answer drawn is of the place the state is in: its time, its By, its presentation and its scope. */
+  inPlace: boolean;
+  /** The window the answer is drawn in, the state's; while the next place's is on its way, the one it was drawn in last. */
+  zoom: Zoom;
   /** An answer for another state is on its way. */
   changing: boolean;
   failure: Failure | null;
 }
+
+/** The shape of the answer `state` draws. */
+export const shapeOf = (state: ViewState): Shape => (isSeries(state) ? 'series' : 'rows');
 
 /** The view `written` names, a state as an address carries it; none for no state. */
 export function useDashboardView(written: string | null): DashboardView {
@@ -64,24 +73,36 @@ export function useDashboardView(written: string | null): DashboardView {
   const [normal, setNormal] = useState<string | null>(null);
   const read = address.data === undefined ? null : stateOf(address.data.address);
   if (read !== null && read !== normal) setNormal(read);
-  const state = normal === null ? null : readState(normal);
-  const key = state === null ? null : withoutLook(state);
+  // One object for as long as the state stands: a render moves nothing that is drawn from its parts.
+  const state = useMemo(() => (normal === null ? null : readState(normal)), [normal]);
+  const key = state === null ? null : answerKey(state);
 
-  const rows = useQuery({ ...rowsQuery(key ?? ''), enabled: key !== null, placeholderData: keepPreviousData });
-  useUiStateInstrumentation('dashboard.rows', {
-    isLoading: rows.isFetching,
-    error: rows.error,
+  const shape = state === null ? 'rows' : shapeOf(state);
+  const answer = useQuery({ ...answerQuery(shape, key ?? ''), enabled: key !== null, placeholderData: keepPreviousData });
+  useUiStateInstrumentation(`dashboard.${shape}`, {
+    isLoading: answer.isFetching,
+    error: answer.error,
     getReadyMetadata: () => ({ key }),
     getErrorMetadata: () => ({ key }),
   });
-  const [drawn, setDrawn] = useState<Rows | undefined>(undefined);
-  if (rows.data !== undefined && rows.data !== drawn) setDrawn(rows.data);
+  const [drawn, setDrawn] = useState<Answer | undefined>(undefined);
+  if (answer.data !== undefined && answer.data !== drawn) setDrawn(answer.data);
+  // A table's rows stay a table until the series that follows them has come.
+  const [table, setTable] = useState(false);
+  if (state !== null && shape === 'rows' && table !== (state.presentation === 'table')) setTable(!table);
+  // The answer says of its place what it is read of, a table's rows no presentation.
+  const inPlace = key !== null && drawn !== undefined && placeKey(readState(stateOf(drawn.address))) === placeKey(readState(key));
+  const [zoom, setZoom] = useState<Zoom>(null);
+  if (state !== null && inPlace && !sameZoom(zoom, state.zoom)) setZoom(state.zoom);
 
   return {
     state,
-    rows: drawn,
+    answer: drawn,
+    table,
     relative: state?.relative ?? false,
-    changing: rows.isPlaceholderData || (written !== null && address.isPending),
-    failure: failureOf(address) ?? failureOf(rows),
+    inPlace,
+    zoom,
+    changing: answer.isPlaceholderData || (written !== null && address.isPending),
+    failure: failureOf(address) ?? failureOf(answer),
   };
 }

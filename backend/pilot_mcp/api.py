@@ -338,13 +338,14 @@ class PilotStoreApi(_Routes):
         authorization: str,
         tool_use_id: str | None,
         *,
-        item: uuid.UUID,
+        item: uuid.UUID | None,
+        block: str | None,
         mark: Mark,
         person: str | None,
         note: str | None,
     ) -> Recorded:
-        body = {"item": str(item), "mark": mark}
-        body |= _given(**{"for": person}, note=note)
+        body = _given(item=None if item is None else str(item), block=block)
+        body |= {"mark": mark} | _given(**{"for": person}, note=note)
         answer = await self._post("marks", authorization, tool_use_id, body)
         return Recorded.model_validate(answer)
 

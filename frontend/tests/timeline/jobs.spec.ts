@@ -11,8 +11,8 @@
  * src/components/timeline. An opened document's head carries the job and the item's Undo
  * before Discuss, and a worker's run's session log's head the job after its turn (F28.10): off a
  * phone the job's log lies over the tab showing, or takes the log's place; on a phone a running
- * job takes a row under the view's top line, and its log is a view pushed over the one it opens
- * from.
+ * job takes a row under the view's top line, a document's under its head's lines, and its log is a
+ * view pushed over the one it opens from.
  */
 
 import type { Locator, Page } from '@playwright/test';
@@ -407,7 +407,7 @@ test.describe('Pilot’s job in what opens', () => {
 test.describe('Pilot’s job in what opens on a phone', () => {
   test.use({ viewport: PHONE, hasTouch: true });
 
-  test('running, takes a row of its own under a document view’s top line, its dot level with the title, Undo and Discuss staying on the top line; its log a view pushed over the document’s, Back showing the document again', async ({
+  test('running, takes a row of its own under a document view’s head’s lines, its dot level with the title, Undo and Discuss staying on the top line; its log a view pushed over the document’s, Back showing the document again', async ({
     page,
     people,
     projects,
@@ -422,10 +422,10 @@ test.describe('Pilot’s job in what opens on a phone', () => {
     const job = overlay.job;
 
     await expect(job.root).toHaveAttribute('data-form', 'running');
-    const [back, title, sub, button, dot, undo, discuss] = await Promise.all(
-      [overlay.back, overlay.title, overlay.sub, job.root, job.pulse, overlay.undo, overlay.discuss].map(box),
+    const [back, title, state, button, dot, undo, discuss] = await Promise.all(
+      [overlay.back, overlay.title, overlay.state, job.root, job.pulse, overlay.undo, overlay.discuss].map(box),
     );
-    expect(button.y).toBeGreaterThanOrEqual(Math.max(back.y + back.height, sub.y + sub.height) - 1);
+    expect(button.y).toBeGreaterThanOrEqual(Math.max(back.y + back.height, state.y + state.height) - 1);
     expect(Math.abs(dot.x - title.x)).toBeLessThanOrEqual(1);
     for (const each of [undo, discuss]) expect(each.y + each.height).toBeLessThanOrEqual(button.y);
 

@@ -20,7 +20,7 @@ from app.engine.documents import ARCHIVE, ARCHIVE_QUESTION
 from app.engine.paths import tree_path
 from app.engine.record import RecordService
 from app.exceptions import InvalidOperationException, RecordNotFoundException
-from app.models import Block, Document, Item, Project
+from app.models import Document, Item, Project
 from app.schemas.timeline_parts import Doing
 from app.services.auth_service import AuthContext
 from app.services.handing import hand_over, sides
@@ -28,12 +28,15 @@ from app.services.people_service import PeopleService
 from app.services.project_service import ProjectService
 from app.services.session_start_service import SessionStartService
 from app.services.wait_service import WaitService
-from app.services.working_on import cancels, holding_work, pilots_work, run_documents
+from app.services.working_on import (
+    PILOTS_ITEM,
+    cancels,
+    holding_work,
+    pilots_refusal,
+    pilots_work,
+    run_documents,
+)
 from app.services.working_on_reading import Reading
-
-PILOTS_ITEM = "Pilot is working on the item"
-"""Why a document that is Pilot's takes no answer, Done or paste-back from
-the app's controls (DB 295, 296)."""
 
 NOT_PILOTS = "Pilot is not working on it"
 
@@ -344,24 +347,14 @@ class ItemService:
     def _not_pilots(self, item: Item, operation: str, local_id: str | None) -> None:
         """Refuses the app's write on the item while it is Pilot's, or while
         Pilot holds its block `local_id`, or, with none named, any block of
-        it (DB 295), under the project's row (`_lock_project`). Pilot's own
-        tools are not the app's controls, and the record takes their writes
-        as ever."""
+        it (`pilots_refusal`), under the project's row (`_lock_project`).
+        Pilot's own tools are not the app's controls, and the record takes
+        their writes as ever, but a person's Done on one action, which `mark`
+        refuses by the same rule."""
         self._lock_project(item)
-        reading = Reading(self.db)
-        if item.id in reading.found:
-            raise InvalidOperationException(operation, PILOTS_ITEM)
-        query = select(Block.local_id).where(
-            Block.document_id == item.id, reading.held()
-        )
-        if local_id is not None:
-            query = query.where(Block.local_id == local_id)
-        held_ids = list(self.db.scalars(query.order_by(Block.position)))
-        if held_ids:
-            named = "block" if len(held_ids) == 1 else "blocks"
-            raise InvalidOperationException(
-                operation, f"Pilot is working on {named} {', '.join(held_ids)}"
-            )
+        refusal = pilots_refusal(Reading(self.db), item.id, local_id)
+        if refusal is not None:
+            raise InvalidOperationException(operation, refusal)
 
     def _item(self, item_id: uuid.UUID) -> Item:
         item = self.db.get(Item, item_id)

@@ -41,6 +41,7 @@ from app.schemas.dashboard_items import (
     ReadingTextsResponseSchema,
     SelectedSchema,
     ShownSchema,
+    StartedBySchema,
 )
 from app.services.container import ServiceContainer
 from app.utils.spectree_config import api
@@ -150,9 +151,12 @@ def get_conversation_reading(
     reading as the collector serves it now: 200 calls of those a
     conversation's calls answer, in their order, the batch holding the call
     the state selects where none is asked; each of a block's texts cut to its
-    first 1,500 characters, a cut block with its full length. The head says
-    whether the reading was served, the transcript is gone or the read was
-    refused, with why; the batches in the order to take them; whether the
+    first 1,500 characters, a cut block with its full length. A message says
+    who sent it, one a person sent in one of Pilot's chats that person, in
+    their own words alone, and a tool call the sub-agent's conversation it
+    started. The head says the conversation's name and, of a sub-agent's,
+    what started it; whether the reading was served, the transcript is gone
+    or the read was refused, with why; the batches in the order to take them; whether the
     reader stopped at 2,000 calls; and whether the full texts come in one
     answer.
 
@@ -318,6 +322,14 @@ def _head(head: Head) -> dict[str, Any]:
         "look": list(head.address.look),
         "notes": list(head.address.notes),
         "conversation": head.conversation,
+        "label": head.label,
+        "started_by": None
+        if head.started_by is None
+        else StartedBySchema(
+            conversation=head.started_by.conversation,
+            label=head.started_by.label,
+            call=head.started_by.call,
+        ),
         "status": head.status,
         "why": head.why,
         "total": head.total,

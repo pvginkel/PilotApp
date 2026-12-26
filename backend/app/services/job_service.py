@@ -11,11 +11,13 @@ the brain's model and effort, boxed to the project's folder and handed
 `pilot-store` (`scoped_create`), created at that instant, and its Work, of its
 Work Trigger, in no repository, its Item next on the timeline. It starts
 through the gate (`SessionStartService.start_brain`): held while its project
-is paused, the setup's never (`setups`), and while another job of its project
-is before it, one at a time in the order their triggers came (F59.2), taking
-no slot (DB 243); its create made again for a bounded time while its
-project's folder is not on disk (F50). Its brief is composed as it leaves the
-queue or the pause, from the record as it then stands (F59, F141.4). Its work item is done once its last
+is paused, but for the setup and the job after a worker's turn that has a
+document of the run to read (`pause_lets_through`), and while another job of
+its project is before it, one at a time in the order their triggers came
+(F59.2), taking no slot (DB 243); its create made again for a bounded time
+while its project's folder is not on disk (F50). Its brief is composed as it
+leaves the queue or the pause, or goes on under the pause, from the record as
+it then stands (F59, F141.4). Its work item is done once its last
 turn ends, a follow-up turn included (`RelayService`), and its project's next
 job goes on then; a person's Stop and Resume do not take it (F26.3).
 

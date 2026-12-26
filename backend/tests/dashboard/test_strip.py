@@ -123,6 +123,22 @@ class TestStrip:
             "hook_error",
         }
 
+    def test_a_chip_of_two_projects_keeps_theirs_each_once(
+        self, service: StripService, session: DbSession, person: User, worked: Record
+    ) -> None:
+        other = Project(created_by_user_id=person.id)
+        session.add(other)
+        session.flush()
+
+        both = _strip(
+            service, f"t=all&p=time,day&c=project:{worked.project.id},{other.id}"
+        )
+        none = _strip(service, f"t=all&p=time,day&c=project:{other.id}")
+
+        assert [kind.key for kind in both.kinds] == [*ERRORS, *OTHERS]
+        assert [kind.total for kind in both.kinds] == [1] * 10
+        assert (none.kinds, none.buckets) == ((), ())
+
     def test_a_window_with_none_holds_no_bucket(self, service: StripService) -> None:
         found = _strip(service, "t=c,2026-11-14,2026-11-15&p=time,day")
 

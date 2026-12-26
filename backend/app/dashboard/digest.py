@@ -6,7 +6,8 @@ it, under the rules every data tool's answer holds to.
 - The thing is read as the entry `f=<thing>` is: a part with no things, or a
   key no thing of its part has, is refused as a focus is, every fault named
   with the nearest names, and the entry's view is `now`'s address, the thing
-  drilled into By its parts.
+  drilled into By its parts: its part's `next`, a project's its Pilot
+  sessions, also where a click on its row opens another part (`opens`).
 - **`now`**: running, held or waiting on a person, or ended, and since when:
   the kind of its open Hold, the asks handed to a person and still open,
   each document's; each run of it still going, a Pilot session of Pilot's
@@ -43,7 +44,7 @@ it, under the rules every data tool's answer holds to.
   first. `none` where no trouble is above its peers' median, or above none
   where it has no peers, and no part is far above. Its address is its
   events by kind.
-- Each section ends on its `address`, its time fixed (`address.fixed`).
+- Each section ends on its `address`, its time fixed (`planner.fixed`).
   Times are in the catalogue's zone with their offset, a duration a number
   of seconds, a figure rounded to four significant digits. An answer is
   16 KB at most (`cap`), aimed at some 6 KB: past its budget it cuts the
@@ -62,13 +63,16 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 
+from app.dashboard.address import View
 from app.dashboard.cap import Cut, within
+from app.dashboard.catalogue import Dimension
 from app.dashboard.digest_figures import Figures, _span
 from app.dashboard.digest_now import Now, _or_none
 from app.dashboard.digest_problems import Problems, ProblemsLayer
 from app.dashboard.digest_timeline import Timeline
 from app.dashboard.refusal import Fault, refused_thing
 from app.dashboard.search import thing_calls
+from app.dashboard.state import PREFIX, write
 from app.dashboard.words_state import Named, token
 from app.exceptions import StateRefusedException
 from app.services.walk_service import latest_walk_end
@@ -143,6 +147,7 @@ class DigestService(ProblemsLayer):
         focus = entry.address.state.focus
         assert focus is not None
         part = catalogue.dimension(focus.dimension)
+        entry = _by_its_parts(entry, part)
         held = part.thing
         assert held is not None
         zone = ZoneInfo(catalogue.zone)
@@ -209,6 +214,16 @@ class DigestService(ProblemsLayer):
             if "problems" in asked
             else None,
         )
+
+
+def _by_its_parts(entry: View, part: Dimension) -> View:
+    """`entry`, a thing of `part`'s, By the parts the digest lists, the
+    part's `next`: a project's its Pilot sessions, whatever its row opens."""
+    state = replace(entry.address.state, by=part.next or part.key)
+    return replace(
+        entry,
+        address=replace(entry.address, state=state, address=PREFIX + write(state)),
+    )
 
 
 def capped(digest: Digest, budget: int, size: Callable[[Digest], int]) -> Digest:

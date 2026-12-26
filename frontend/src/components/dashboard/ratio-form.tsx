@@ -44,7 +44,7 @@ const SIDE_WORDS: Record<Side, string> = { numerator: 'Numerator', denominator: 
 interface RatioFormProps {
   /** The person's ratio it changes; none for a new one. */
   ratio: CustomRatio | null;
-  /** The view's state without its look-only parts: what a side's filter's values are read in. */
+  /** The view's scope: what a side's filter's values are read in. */
   scope: string;
   /** Saved, the ratio by its key. */
   onSaved: (key: string) => void;

@@ -36,7 +36,7 @@ the job, never its work.
 | `chat-close` | a timer | closes the project chats, the conversations and the runs of the chats on no project that have stood quiet past their timeout ([`chats.md`](chats.md)) |
 | `relay-watchdog` | a timer | restarts a relay the fleet stream shows stuck or stopped ([`sessions.md`](sessions.md)) |
 | `controller-probe` | a timer | while the controller is unreachable, asks whether it answers ([`controller.md`](controller.md)) |
-| `nudges` | a timer | asks for `start:nudges` while a nudge owed is held by nothing, or a wall decided missed still owes one ([`usage.md`](usage.md)) |
+| `nudges` | a timer | asks for `start:nudges` while a nudge owed is held by nothing, one whose time came by the clock among them, or a wall decided missed still owes one ([`usage.md`](usage.md)) |
 | `store-update` | a timer | tells the conditions when the unlifted store's update turned, and runs the job `store-update` while one stands not waiting for the sync ([`store-update.md`](store-update.md)) |
 | `conditions` | a job with one loop | tells the outage's turn, off the thread of the call that met it: the conditions' listeners, then every person's connections ([`controller.md`](controller.md)) |
 | `notification:<project id>` | a loop of the job `notification` | reconciles each member of the project: pushes their browsers a notification of each item that waits on them that they have not been alerted of ([`notifications.md`](notifications.md)) |

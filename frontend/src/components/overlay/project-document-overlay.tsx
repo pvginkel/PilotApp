@@ -1,8 +1,8 @@
 /**
  * The project's handbook (F129.4), its journal (F169.4) and its project document, `project.md` (F37.4), in the overlay,
  * each at its own address over the project's timeline, opening as an attachment opens: rendered,
- * read only, no foot. Its head is its title over the project and what it is, and the link icon
- * and Discuss, quoting it by its link (F187.1, F39.1); its body its prose and its asks in their order,
+ * read only, no foot. Its head is its title alone, led by its icon, the one on its tab (F28.2), and
+ * the link icon and Discuss, quoting it by its link (F187.1, F39.1); its body its prose and its asks in their order,
  * each ask read only (D1), then Pilot's dots while a turn saves it (F35), or *Empty* while it has
  * no text past its title, as the handbook and the journal are born (F129.2, F169.1). A link in its prose to the project's
  * attached material, by its path in the project's folder, opens the attachment where it hangs, the
@@ -25,44 +25,28 @@ import { useTabReplace } from '@/hooks/use-doc-tabs';
 import { useHandbook, useJournal, useProjectDraft, type ProjectDocument } from '@/hooks/use-document';
 import { useOverlayClose } from '@/hooks/use-overlay-close';
 import { useShownProject } from '@/hooks/use-project-address';
-import type { ProjectHead } from '@/hooks/use-projects';
 import { hungAt, pathOfLink } from '@/hooks/use-timeline';
 import { useGetProjectsTimelineByProjectId } from '@/lib/api/generated/hooks';
 
 interface ProjectDocumentOverlayProps {
   projectId: string;
-  /** The project's head, once read. */
-  project: ProjectHead | undefined;
 }
 
-export function HandbookOverlay({ projectId, project }: ProjectDocumentOverlayProps) {
+export function HandbookOverlay({ projectId }: ProjectDocumentOverlayProps) {
   const read = useHandbook(projectId);
-  return (
-    <ReadOnlyOverlay
-      projectId={projectId}
-      project={project}
-      read={read}
-      showing="handbook"
-      path="handbook.md"
-      role="Handbook"
-      icon={NotebookText}
-    />
-  );
+  return <ReadOnlyOverlay projectId={projectId} read={read} showing="handbook" path="handbook.md" role="Handbook" icon={NotebookText} />;
 }
 
-export function JournalOverlay({ projectId, project }: ProjectDocumentOverlayProps) {
+export function JournalOverlay({ projectId }: ProjectDocumentOverlayProps) {
   const read = useJournal(projectId);
-  return (
-    <ReadOnlyOverlay projectId={projectId} project={project} read={read} showing="journal" path="journal.md" role="Journal" icon={BookText} />
-  );
+  return <ReadOnlyOverlay projectId={projectId} read={read} showing="journal" path="journal.md" role="Journal" icon={BookText} />;
 }
 
-export function ProjectDocumentOverlay({ projectId, project }: ProjectDocumentOverlayProps) {
+export function ProjectDocumentOverlay({ projectId }: ProjectDocumentOverlayProps) {
   const read = useProjectDraft(projectId, 'overlay.draft');
   return (
     <ReadOnlyOverlay
       projectId={projectId}
-      project={project}
       read={read}
       showing="project-document"
       path="project.md"
@@ -82,7 +66,7 @@ interface ReadOnlyOverlayProps extends ProjectDocumentOverlayProps {
   icon: LucideIcon;
 }
 
-function ReadOnlyOverlay({ projectId, project, read: { data, error }, showing, path, role, icon: Icon }: ReadOnlyOverlayProps) {
+function ReadOnlyOverlay({ projectId, read: { data, error }, showing, path, role, icon: Icon }: ReadOnlyOverlayProps) {
   const close = useOverlayClose();
   const failed = error !== null;
   const title = data?.title ?? role;
@@ -92,24 +76,12 @@ function ReadOnlyOverlay({ projectId, project, read: { data, error }, showing, p
       titles={
         !failed &&
         data && (
-          <>
-            <h2 title={title} data-testid="overlay.title">
-              <Icon className="icon" aria-hidden="true" /> <LinkedText text={title} />
-            </h2>
-            <div className="sub" data-testid="overlay.sub">
-              {project && (
-                <>
-                  <span data-testid="overlay.project">
-                    <LinkedText text={project.name ?? 'New project'} />
-                  </span>
-                  <span>·</span>
-                </>
-              )}
-              <span data-testid="overlay.role">{role}</span>
-            </div>
-          </>
+          <h2 title={title} data-testid="overlay.title">
+            <Icon className="icon" aria-hidden="true" /> <LinkedText text={title} />
+          </h2>
         )
       }
+      doc
       acts={!failed && data && <DiscussPair link={data.link} name={title} testId="overlay" />}
       foot={null}
       onClose={close}

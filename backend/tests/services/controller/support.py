@@ -27,7 +27,15 @@ _ENVIRONMENT = {
     "status": "stopped",
     "mode": "normal",
     "setupRunning": False,
-    "capabilities": {"capacityExempt": {"enabled": False}},
+    "capabilities": {
+        "capacityExempt": {"enabled": False},
+        "editor": {
+            "state": "none",
+            "address": None,
+            "basePath": f"/code/{ENV}",
+            "opens": None,
+        },
+    },
     "lastEnvActivity": None,
 }
 

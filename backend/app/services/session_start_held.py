@@ -508,7 +508,8 @@ class HeldLayer:
         about to be, of the reasons its use's gate takes (`SessionUse.gate`);
         None while it is open. Of those reasons, a usage halt's reads the
         halts (`UsageHalts.halted`); the pause's asks its use
-        (`SessionUse.paused`), a setup's let through (`SessionUse.setup`);
+        (`SessionUse.paused`), and whether the pause lets the start through
+        (`SessionUse.let_through`);
         the slot's asks its use for the count (`SessionUse.filled`) under the
         slot's lock (`WorkSlots.lock`), held to the transaction's end, so the
         next start's count sees the Session this one moves to `starting`;
@@ -542,7 +543,7 @@ class HeldLayer:
             gate=gate,
             halted=halted,
             paused=paused,
-            setup=use.setup(db, session),
+            let_through=use.let_through(db, session),
             updating=updating,
             unreachable=self._outage.holds,
             filled=filled,

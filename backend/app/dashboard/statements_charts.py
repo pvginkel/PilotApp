@@ -5,8 +5,9 @@ A series reads more, each a statement of one fact (`Read`):
 
 - **a bucket's items**, for a measure drawn as its items' dots: by the By
   and the item, each item's figure there, its first moment, its name and
-  the role its rows share, where they share one, in the order of the By's
-  values on their axis, then of the items' first moments;
+  the role its rows share, where they share one, the latest first, by the
+  By's values on their axis, then by the items' first moments; at most a
+  number of them, each with the count of all;
 - **the points' roles**: by the By, the role its rows share, where they
   share one;
 - **the members before the range**, in order: the last of the By's values
@@ -74,7 +75,15 @@ from app.dashboard.dimensions import ROLE
 from app.dashboard.facts import DETAIL, launched
 from app.dashboard.planner import Planned
 from app.dashboard.state import Value
-from app.dashboard.statements_rows import LENGTH, RowsLayer, _among, _within, ordered
+from app.dashboard.statements_rows import (
+    LENGTH,
+    Columns,
+    RowsLayer,
+    _among,
+    _within,
+    ordered,
+    with_names,
+)
 
 
 @dataclass(frozen=True)
@@ -89,7 +98,9 @@ class Read:
 
 
 class ChartsLayer(RowsLayer):
-    """Builds a series' reads and the lanes'."""
+    """Builds a series' reads and the lanes'. Each reads its scope before the
+    row's `source()`, which holds the joins read by then alone: a table that
+    the scope alone reads would else be crossed with every row."""
 
     # ------------------------------------------------------------ a series'
 
@@ -130,11 +141,9 @@ class ChartsLayer(RowsLayer):
             columns.append(part.name(self.row).label("name"))
         if self.row.fact.key in self.catalogue.offered(ROLE):
             columns.append(self.catalogue.dimension(ROLE).path(self.row).label("role"))
+        where = [*self.scoped(), b.is_not(None), item.is_not(None)]
         rows = (
-            select(*columns)
-            .select_from(self.row.source())
-            .where(*self.scoped(), b.is_not(None), item.is_not(None))
-            .subquery("r")
+            select(*columns).select_from(self.row.source()).where(*where).subquery("r")
         )
         value = _within(self.catalogue.figure(planned.answered.figure), rows.c.v)
         grouped: list[ColumnElement[Any]] = [
@@ -154,10 +163,18 @@ class ChartsLayer(RowsLayer):
             .having(value.is_not(None))
             .subquery("i")
         )
+
+        def order(of: Columns) -> tuple[ColumnElement[Any], ...]:
+            return of.place.desc(), of.b.desc(), of.at.desc(), of.item.desc()
+
         return self.read(
-            select(*items.c)
-            .order_by(items.c.place, items.c.b, items.c.at, items.c.item)
-            .limit(most)
+            with_names(
+                select(*items.c, func.count().over().label("total"))
+                .order_by(*order(items.c))
+                .limit(most),
+                {"name": (part, "item")},
+                order,
+            )
         )
 
     def members_before(
@@ -388,15 +405,14 @@ class ChartsLayer(RowsLayer):
         )
 
     def counted(self, kind: Dimension, error: Dimension) -> Read:
+        columns = [
+            self.by().path(self.row).label("b"),
+            kind.path(self.row).label("kind"),
+            error.path(self.row).label("error"),
+        ]
+        where = self.scoped()
         rows = (
-            select(
-                self.by().path(self.row).label("b"),
-                kind.path(self.row).label("kind"),
-                error.path(self.row).label("error"),
-            )
-            .select_from(self.row.source())
-            .where(*self.scoped())
-            .subquery("r")
+            select(*columns).select_from(self.row.source()).where(*where).subquery("r")
         )
         return self.read(
             select(
@@ -463,9 +479,10 @@ class ChartsLayer(RowsLayer):
         ]
         if dimension.name is not None:
             columns.append(dimension.name(self.row).label("name"))
+        where = self.scoped()
         rows = (
-            select(*columns).select_from(self.row.source()).where(*self.scoped())
-        ).subquery("r")
+            select(*columns).select_from(self.row.source()).where(*where).subquery("r")
+        )
         r = rows.c
 
         def over(value: FunctionElement[Any]) -> ColumnElement[Any]:
@@ -606,7 +623,10 @@ class ChartsLayer(RowsLayer):
             ).group_by(k.v),
         ).subquery("a")
         a = answered.c
-        return self.read(select(*a).order_by(a.b, a.at))
+        told = list(a)
+        if dimension.naming is not None:
+            told.append(case((a.kind == "value", dimension.naming(a.v))).label("name"))
+        return self.read(select(*told).order_by(a.b, a.at))
 
     def happened(self) -> Read:
         """The events of the lanes, each with its detail and the cost of

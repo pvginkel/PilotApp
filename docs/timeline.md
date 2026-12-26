@@ -144,7 +144,8 @@ note, via, done, claim, held, deferral, writer_asked, pilots_note, section}`. `i
 confirmation's reason, `{code, name, description, asks_under_autopilot}`, the grants table's name
 and the line the agent reads, not the card's words, and whether it asks under auto pilot too;
 `options` are `{label, text, recommended}` in order; `via` is `app` for a person's answer whose text
-names no channel; `in_chat` is where in a chat the answer was recorded, `{chat, seq}`, the chat's id
+names no channel; `in_chat` is where in a chat the answer or an action's Done was recorded,
+`{chat, seq}`, the chat's id
 and the number in its records of the `server` record placing the latest `answered` effect on the
 block, read through the session's records route ([`sessions.md`](sessions.md)), and null unless
 `via` is `chat` and that effect's call ran in a chat; `claim` is an action Pilot claimed and has not
@@ -411,8 +412,8 @@ timeline's place ([`chats.md`](chats.md)).
 - **The auto pilot mark** (`autopilot-mark.tsx`) stands on an open confirmation the switch would
   answer while the project's auto pilot is off: its reason does not ask under auto pilot
   (`because.asks_under_autopilot` false), it is unanswered and its item open (`may-take.ts`). It is
-  Pilot's mark with a filled bolt cut out at its foot, bare, in the time's grey, at a kind icon's
-  size, its hover "Auto pilot will handle this for you": after the time in a confirmation card's
+  Pilot's mark with a filled bolt cut out at its foot (`AutopilotIcon`, [`ui.md`](ui.md)), bare, in
+  the time's grey, at a kind icon's size, its hover "Auto pilot will handle this for you": after the time in a confirmation card's
   head, and beside the kind in a confirmation block's head, inline and opened. A document's
   card carries it as a chip last among its counts, "N auto pilot may take", hovering "Auto pilot
   will handle these for you" (or "this" for one). It goes once the block is answered or auto pilot
@@ -501,7 +502,8 @@ answer "Agree: <proposal>" and a confirmation's "Yes: <proposal>", whose Confirm
 answering each block with its recommendation. An action's Done keeps its name, and a one-ask item,
 its answer being its done, has neither.
 
-***Edited <time>*** (D032), Pilot's mark and the clock in a document's head, says that Pilot changed
+***Edited <time>*** (D032), Pilot's mark and the clock in a document's head, on the timeline and,
+beside its status, opened ([`documents.md`](documents.md#a-document)), says that Pilot changed
 the document in a turn after the first text it was shown with (`edited_at`). No read is recorded:
 the label means changed since first shown, not since you read it.
 

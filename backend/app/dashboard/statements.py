@@ -35,6 +35,7 @@ from typing import Any
 
 from sqlalchemy import (
     ColumnElement,
+    FromClause,
     Select,
     Text,
     and_,
@@ -43,22 +44,25 @@ from sqlalchemy import (
     exists,
     false,
     func,
+    literal,
     not_,
     or_,
     select,
     true,
     tuple_,
 )
+from sqlalchemy.dialects.postgresql import ARRAY
 
 from app.dashboard.assembly import EVENT_KIND
 from app.dashboard.catalogue import COUNT, Catalogue, Dimension, Figure, Marker, Start
-from app.dashboard.facts import CALL
-from app.dashboard.planner import Kept, Plan, Planned, sides, written
+from app.dashboard.facts import CALL, OWN_THREAD
+from app.dashboard.planner import Kept, Plan, Planned, Window, sides, written
 from app.dashboard.state import TOKEN_KIND, Filter, OnItems, Value
 from app.dashboard.statements_charts import Read
 from app.dashboard.statements_items import ItemsLayer
 from app.dashboard.statements_rows import (
     LENGTH,
+    Columns,
     Items,
     Marked,
     Scan,
@@ -66,7 +70,9 @@ from app.dashboard.statements_rows import (
     _in_window,
     _threaded,
     _within,
+    with_names,
 )
+from app.models import Call, Launch
 
 SCANNED = ("sum", COUNT, "max", "mean")
 """The aggregates the grouped scan takes over its fact's own rows, each
@@ -262,7 +268,7 @@ class _Builder(ItemsLayer):
         where = [
             home.row["transcript_id"].is_not(None),
             passing,
-            _in_window(home.row, self.plan.window),
+            _in_window(home.row["at"], self.plan.window),
         ]
         conversations = (
             select(home.row["transcript_id"])
@@ -421,27 +427,49 @@ class _Builder(ItemsLayer):
         if "v" in rows.c:
             grouped.append(func.sum(rows.c.v).label("v"))
         statement = select(*grouped).group_by(rows.c.k)
-        if search is not None:
-            words: ColumnElement[str] = cast(rows.c.k, Text)
-            if "name" in rows.c:
-                words = func.concat(func.max(rows.c.name), " ", words)
-            statement = statement.having(
-                func.strpos(func.lower(words), search.casefold()) > 0
+        names = {"name": (dimension, "k")}
+
+        def order(of: Columns) -> list[ColumnElement[Any]]:
+            placed = of.k.asc().nulls_last()
+            if dimension.group == "time":
+                return [placed]
+            costly = [of.v.desc().nulls_last()] if "v" in of else []
+            return [*costly, of.n.desc(), placed]
+
+        if search is None:
+            values = statement.subquery("v")
+        else:
+            # Searched by their names, every value is named, over all time in
+            # one read of all there are and over a window each by a read of
+            # its own; else only the values answered are.
+            searched = statement.subquery("s")
+            source: FromClause = searched
+            words: ColumnElement[str] = cast(searched.c.k, Text)
+            if "name" in searched.c:
+                words = func.concat(searched.c.name, " ", words)
+            elif dimension.named is not None and self.plan.window is None:
+                # Read once and hashed: the planner takes the values for some
+                # two hundred, and would read a relation of its own again for
+                # each.
+                named = dimension.named.cte("named").prefix_with("MATERIALIZED")
+                source = searched.outerjoin(named, named.c.key == searched.c.k)
+                words = func.concat(named.c.name, " ", words)
+            elif dimension.naming is not None:
+                words = func.concat(dimension.naming(searched.c.k), " ", words)
+            values = (
+                select(*searched.c)
+                .select_from(source)
+                .where(func.strpos(func.lower(words), search.casefold()) > 0)
+                .subquery("v")
             )
-        values = statement.subquery("v")
-        order: list[Any] = (
-            [values.c.k.asc().nulls_last()]
-            if dimension.group == "time"
-            else [
-                *([values.c.v.desc().nulls_last()] if "v" in values.c else []),
-                values.c.n.desc(),
-                values.c.k.asc().nulls_last(),
-            ]
-        )
         return self.read(
-            select(*values.c, func.count().over().label("total"))
-            .order_by(*order)
-            .limit(most)
+            with_names(
+                select(*values.c, func.count().over().label("total"))
+                .order_by(*order(values.c))
+                .limit(most),
+                names,
+                order,
+            )
         )
 
 
@@ -531,8 +559,20 @@ def thread(
         [builder.row["transcript_id"] == conversation],
         most,
         scoped=False,
-        order=[builder.row["position"], builder.row["call_id"]],
+        order=("position", "call_id"),
     )
+
+
+def names(
+    catalogue: Catalogue, dimension: Dimension, keys: Sequence[Value]
+) -> Select[Any]:
+    """Each of `keys`, values of `dimension`, as `key` with its `name` by its
+    key (`Dimension.naming`), read once a value."""
+    row = catalogue.row(catalogue.fact(catalogue.offered(dimension.key)[0]))
+    array = literal(list(keys), ARRAY(dimension.path(row).type))
+    return with_names(
+        select(func.unnest(array).label("key")), {"name": (dimension, "key")}
+    ).execution_options(max_statement_length=LENGTH)
 
 
 def thread_events(found: Plan, catalogue: Catalogue, conversation: uuid.UUID) -> Read:
@@ -551,7 +591,8 @@ def happened(found: Plan, catalogue: Catalogue) -> Read:
 
 def bucketed(found: Plan, catalogue: Catalogue, planned: Planned, most: int) -> Read:
     """The items of the measure's grain in each of the By's values the plan
-    reads, at most `most`."""
+    reads, the latest first, at most `most`, each with the count of all as
+    `total`."""
     return _Builder(found, catalogue, planned.fact).bucketed(planned, most)
 
 
@@ -626,6 +667,46 @@ def startless(start: Start) -> Select[Any]:
     if start.kept is not None:
         where.append(start.kept)
     return select(exists().where(*where))
+
+
+def holding(
+    catalogue: Catalogue, window: Window, part: Dimension, values: Sequence[Value]
+) -> Select[Any]:
+    """Those of `values`, values of `part`, on whose Calls in the window a
+    value of its `next_held` lies. It reads the Launches that carried out a
+    unit and made a Call in the window: a Call's project and its Work Unit
+    are its Launch's. Over all time each is asked for a Call of its by their
+    index; over a window its Calls are read first, by their time, since a
+    Launch that made none in it would be asked for every Call it made."""
+    assert part.next_held is not None
+    launch = Launch.__table__.alias("held_launch")
+    call = Call.__table__.alias("held_call")
+    held = select(launch).where(launch.c.work_unit_id.is_not(None))
+    if window is None:
+        held = held.where(exists().where(call.c.launch_id == launch.c.id))
+    else:
+        called = (
+            select(call.c.launch_id)
+            .where(_in_window(call.c.completed_at, window))
+            .distinct()
+            .subquery("held_called")
+        )
+        held = held.join(called, called.c.launch_id == launch.c.id)
+    row = catalogue.row(
+        replace(catalogue.fact(CALL.key), source=held.subquery("held")), OWN_THREAD
+    )
+    value = part.path(row)
+    where = [
+        _among(value, values),
+        catalogue.dimension(part.next_held).path(row).is_not(None),
+    ]
+    return (
+        select(value)
+        .select_from(row.source())
+        .where(*where)
+        .distinct()
+        .execution_options(max_statement_length=LENGTH)
+    )
 
 
 def roles(found: Plan, catalogue: Catalogue, fact: str) -> Read:

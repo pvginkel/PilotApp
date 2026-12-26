@@ -28,7 +28,7 @@ measure's figure on it, and the statements of a view's rows built over it
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -48,6 +48,7 @@ from sqlalchemy import (
     tuple_,
 )
 from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.sql.base import ReadOnlyColumnCollection
 
 from app.dashboard.catalogue import COUNT, Catalogue, Dimension, Figure, Row
 from app.dashboard.planner import Kept, Plan, Planned, Window
@@ -59,6 +60,10 @@ LENGTH = 24_000
 """The bound of a statement, which carries its fact's source as SQL text,
 some 2,700 characters for the Call fact, and every measure's and filter's
 expressions over it."""
+
+
+type Columns = ReadOnlyColumnCollection[str, Any]
+"""The columns of a sub-select, by their names."""
 
 
 @dataclass(frozen=True)
@@ -121,7 +126,7 @@ class RowsLayer:
         """What keeps a row: the window, the scope, and the By's values the
         plan is narrowed to."""
         scoped = [
-            _in_window(self.row, self.plan.window),
+            _in_window(self.row["at"], self.plan.window),
             *(self.kept(condition) for condition in self.plan.scope),
         ]
         rows = self.plan.rows
@@ -163,7 +168,7 @@ class RowsLayer:
         where = [
             home["transcript_id"].is_not(None),
             matching(dimension.path(home)),
-            _in_window(home, self.plan.window),
+            _in_window(home["at"], self.plan.window),
         ]
         conversations = (
             select(home["transcript_id"])
@@ -186,13 +191,53 @@ class RowsLayer:
     # ------------------------------------------------------------ the scan
 
     def scan(self, answered: Sequence[int], split: Sequence[int]) -> Scan:
-        simples = self.plan.simples
         by = self.by()
         color = self.plan.color
         colored = color is not None and color != TOKEN_KIND and bool(split)
-        columns: list[ColumnElement[Any]] = [by.path(self.row).label("b")]
+        columns = [
+            *self.keyed(by, color if colored else None),
+            *(
+                self.value(self.plan.simples[index]).label(f"v{index}")
+                for index in answered
+            ),
+            *self.split_figures(split),
+        ]
+        where = self.scoped()
+        inner = (
+            select(*columns).select_from(self.row.source()).where(*where).subquery("r")
+        )
+        grouped = [inner.c.b, *([inner.c.c] if colored else [])]
+        outer = [
+            *grouped,
+            *_carried(inner.c),
+            *self.parts(inner.c, answered),
+            *self.split_parts(inner.c, split),
+        ]
+        names = {"b_name": (by, "b")}
         if colored:
-            assert color is not None
+            names["c_name"] = (self.catalogue.dimension(str(color)), "c")
+        statement = with_names(
+            select(*outer).select_from(inner).group_by(*grouped), names
+        ).execution_options(max_statement_length=LENGTH)
+        return Scan(
+            fact=self.row.fact.key,
+            select=statement,
+            joins=self.row.taken,
+            through=tuple(self.through.items()),
+            measures=tuple(answered),
+            splits=tuple(split),
+            kinds=tuple(split) if color == TOKEN_KIND else (),
+            colored=colored,
+        )
+
+    def keyed(self, by: Dimension, color: str | None) -> list[ColumnElement[Any]]:
+        """What places a row the scan reads: its value of the By, and of
+        `color` where one is given, each with its name where the dimension
+        reads it off the row, the By's start, conversation and place on its
+        order where it has them, and whether the row holds the focus where
+        its fact has the focus's dimension."""
+        columns: list[ColumnElement[Any]] = [by.path(self.row).label("b")]
+        if color is not None:
             dimension = self.catalogue.dimension(color)
             columns.append(dimension.path(self.row).label("c"))
             if dimension.name is not None:
@@ -201,6 +246,8 @@ class RowsLayer:
             columns.append(by.name(self.row).label("b_name"))
         if by.at is not None:
             columns.append(by.at(self.row).label("b_at"))
+        if by.thread is not None:
+            columns.append(by.thread(self.row).label("b_thread"))
         order = ordered(self.catalogue, by)
         if order is not None and order.axis is not None:
             columns.append(order.axis(self.row).label("axis"))
@@ -214,18 +261,21 @@ class RowsLayer:
                     == focus.key
                 ).label("focus")
             )
-        for index in answered:
-            columns.append(self.value(simples[index]).label(f"v{index}"))
-        kinds: list[int] = []
+        return columns
+
+    def split_figures(self, split: Sequence[int]) -> list[ColumnElement[Any]]:
+        """The figure on a row of each measure of `split`, those the color
+        splits: one a token kind where the color is the token kinds, none on
+        a row outside the measure's part."""
+        columns: list[ColumnElement[Any]] = []
         for index in split:
-            planned = simples[index]
+            planned = self.plan.simples[index]
             also = (
                 [self.grain_of(planned).is_not(None)]
                 if planned.grain is not None
                 else []
             )
-            if color == TOKEN_KIND:
-                kinds.append(index)
+            if self.plan.color == TOKEN_KIND:
                 figure = self.catalogue.figure(planned.answered.figure)
                 assert figure.kinds is not None
                 for kind, path in figure.kinds.items():
@@ -236,60 +286,47 @@ class RowsLayer:
                     )
             else:
                 columns.append(self.value(planned, *also).label(f"s{index}"))
-        where = self.scoped()
-        inner = (
-            select(*columns).select_from(self.row.source()).where(*where).subquery("r")
-        )
-        grouped = [inner.c.b, *([inner.c.c] if colored else [])]
-        outer: list[ColumnElement[Any]] = list(grouped)
-        if "c_name" in inner.c:
-            outer.append(func.max(inner.c.c_name).label("c_name"))
-        if "b_name" in inner.c:
-            outer.append(func.max(inner.c.b_name).label("b_name"))
-        if "b_at" in inner.c:
-            outer.append(func.min(inner.c.b_at).label("b_at"))
-        if "axis" in inner.c:
-            outer.append(func.min(inner.c.axis).label("axis"))
-        if "focus" in inner.c:
-            outer.append(func.bool_or(inner.c.focus).label("focus"))
+        return columns
+
+    def parts(self, rows: Columns, answered: Sequence[int]) -> list[ColumnElement[Any]]:
+        """Each measure of `answered` over a group of `rows`, as its part and
+        the count of the rows it has a figure on."""
+        parts: list[ColumnElement[Any]] = []
         for index in answered:
-            value = inner.c[f"v{index}"]
-            outer += [
-                _part(simples[index].answered.aggregate, value).label(f"v{index}"),
+            value = rows[f"v{index}"]
+            parts += [
+                _part(self.plan.simples[index].answered.aggregate, value).label(
+                    f"v{index}"
+                ),
                 func.count(value).label(f"n{index}"),
             ]
+        return parts
+
+    def split_parts(
+        self, rows: Columns, split: Sequence[int]
+    ) -> list[ColumnElement[Any]]:
+        """Each measure of `split` over a group of `rows`, by the token kinds
+        where they are the color."""
+        parts: list[ColumnElement[Any]] = []
         for index in split:
-            aggregate = simples[index].answered.aggregate
-            if index in kinds:
-                figure = self.catalogue.figure(simples[index].answered.figure)
+            measure = self.plan.simples[index].answered
+            if self.plan.color == TOKEN_KIND:
+                figure = self.catalogue.figure(measure.figure)
                 assert figure.kinds is not None
-                outer += [
-                    func.sum(inner.c[f"k{index}_{kind}"]).label(f"k{index}_{kind}")
+                parts += [
+                    func.sum(rows[f"k{index}_{kind}"]).label(f"k{index}_{kind}")
                     for kind in figure.kinds
                 ]
             else:
-                value = inner.c[f"s{index}"]
-                outer.append(
+                value = rows[f"s{index}"]
+                parts.append(
                     (
-                        func.count(value) if aggregate == COUNT else func.sum(value)
+                        func.count(value)
+                        if measure.aggregate == COUNT
+                        else func.sum(value)
                     ).label(f"s{index}")
                 )
-        statement = (
-            select(*outer)
-            .select_from(inner)
-            .group_by(*grouped)
-            .execution_options(max_statement_length=LENGTH)
-        )
-        return Scan(
-            fact=self.row.fact.key,
-            select=statement,
-            joins=self.row.taken,
-            through=tuple(self.through.items()),
-            measures=tuple(answered),
-            splits=tuple(split),
-            kinds=tuple(kinds),
-            colored=colored,
-        )
+        return parts
 
     def grain_of(self, planned: Planned) -> ColumnElement[Any]:
         assert planned.grain is not None
@@ -418,6 +455,31 @@ class RowsLayer:
         )
 
 
+def with_names(
+    found: Select[Any],
+    names: Mapping[str, tuple[Dimension, str]],
+    order: Callable[[Columns], Sequence[ColumnElement[Any]]] = lambda _: (),
+) -> Select[Any]:
+    """`found`, whose rows are grouped or cut to those answered, with each of
+    `names`, a dimension and the column of `found` that holds its value, the
+    value's name where the dimension names it by its key (`naming`): read
+    once a row of `found`, over it, so that no row it grouped pays for a name
+    and a sub-select keeps no plan of it from going parallel. `order` is the
+    order of the rows of `found`."""
+    by_key = {
+        name: (dimension.naming, key)
+        for name, (dimension, key) in names.items()
+        if dimension.naming is not None
+    }
+    if not by_key:
+        return found
+    rows = found.subquery("unnamed")
+    return select(
+        *rows.c,
+        *(naming(rows.c[key]).label(name) for name, (naming, key) in by_key.items()),
+    ).order_by(*order(rows.c))
+
+
 def ordered(catalogue: Catalogue, by: Dimension) -> Dimension | None:
     """The order dimension the By lies along: itself where it is one, else
     the first along its part."""
@@ -433,6 +495,26 @@ def ordered(catalogue: Catalogue, by: Dimension) -> Dimension | None:
     )
 
 
+def _carried(rows: Columns) -> list[ColumnElement[Any]]:
+    """What a group of the scan's `rows` says beside its measures, of the
+    columns they have: its names, the By's start, conversation and place on
+    its order, and whether one of its rows holds the focus."""
+    carried: list[ColumnElement[Any]] = []
+    if "c_name" in rows:
+        carried.append(func.max(rows.c_name).label("c_name"))
+    if "b_name" in rows:
+        carried.append(func.max(rows.b_name).label("b_name"))
+    if "b_at" in rows:
+        carried.append(func.min(rows.b_at).label("b_at"))
+    if "b_thread" in rows:
+        carried.append(func.any_value(rows.b_thread).label("b_thread"))
+    if "axis" in rows:
+        carried.append(func.min(rows.axis).label("axis"))
+    if "focus" in rows:
+        carried.append(func.bool_or(rows.focus).label("focus"))
+    return carried
+
+
 def _within(figure: Figure, value: ColumnElement[Any]) -> ColumnElement[Any]:
     """An item's figure, its rows' taken together as the figure says."""
     return func.max(value) if figure.within == "max" else func.sum(value)
@@ -444,10 +526,10 @@ def _threaded(row: Row) -> bool:
     return "transcript_id" in row.fact.source.c
 
 
-def _in_window(row: Row, window: Window) -> ColumnElement[bool]:
+def _in_window(at: ColumnElement[Any], window: Window) -> ColumnElement[bool]:
+    """Whether the instant `at` lies in the window."""
     if window is None:
         return true()
-    at = row["at"]
     spans = []
     for start, end in window:
         bounds = [

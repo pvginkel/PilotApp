@@ -17,7 +17,7 @@ type Row = Rows['rows'][number];
 
 /** A dimension of Calls, whose row drills into nothing. */
 export function dimension(key: string, group: Dimension['group'], over: Partial<Dimension> = {}): Dimension {
-  return { key, label: key, group, line: `${key}'s line`, null: `(No ${key})`, facts: ['call'], values: null, one: null, many: null, next: null, next_null: null, base: null, focus: false, unit: null, ...over };
+  return { key, label: key, group, line: `${key}'s line`, null: `(No ${key})`, facts: ['call'], values: null, one: null, many: null, next: null, next_null: null, next_held: null, base: null, focus: false, unit: null, ...over };
 }
 
 /** Its dimensions: the parts a project drills down through, and Source. */
@@ -74,9 +74,9 @@ export function answered(key: string, label: string, over: Partial<Answered> = {
   return { key, label, format: 'usd', aggregate: 'sum', grain: null, median: null, over: null, refused: null, stand_in: null, stacks: true, ...over };
 }
 
-/** A row of an answer's, a figure for each of its measures, each over one item. */
+/** A row of an answer's, a figure for each of its measures, each over one item, which opens nothing. */
 export function row(key: string, label: string | null, values: Row['values'], over: Partial<Row> = {}): Row {
-  return { key, label, at: null, values, n: values.map(() => 1), split: null, marks: null, marked: false, focus: false, ...over };
+  return { key, label, at: null, values, n: values.map(() => 1), split: null, marks: null, marked: false, focus: false, next: null, conversation: null, ...over };
 }
 
 /** An answer by project, the All row the sum of its rows, sorted by its first measure, the largest first. */
@@ -104,7 +104,8 @@ export function headsOf(rows: Rows, over: Partial<Heads> = {}): Heads {
   const names = rows.measures.map(({ label }) => label);
   return {
     state: readState(rows.address),
-    rows,
+    answer: rows,
+    sorted: rows.sort,
     names,
     titles: names,
     open: null,

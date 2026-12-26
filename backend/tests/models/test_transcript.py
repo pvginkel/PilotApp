@@ -330,9 +330,9 @@ class TestTranscript:
                 "example-other-000000",
                 "transcripts_environment_id_fkey",
             ),
-            ("repository_id", 404, "transcripts_repository_id_fkey"),
-            ("read_under_id", 404, "transcripts_read_under_id_fkey"),
-            ("labelled_under_id", 404, "transcripts_labelled_under_id_fkey"),
+            ("repository_id", -1, "transcripts_repository_id_fkey"),
+            ("read_under_id", -1, "transcripts_read_under_id_fkey"),
+            ("labelled_under_id", -1, "transcripts_labelled_under_id_fkey"),
         ],
     )
     def test_what_it_names_is_held(

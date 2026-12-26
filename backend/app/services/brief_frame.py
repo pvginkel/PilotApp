@@ -181,8 +181,9 @@ class FrameLayer:
     def _trigger_paused(self, project: Project, triggered: datetime) -> str | None:
         """§5.2's pause line of a job whose trigger at `triggered` came while
         the project was paused: that pause, from its start to the resume that
-        let the job go on, and that the record moved on meanwhile (F141.4);
-        None for one that came while it was not."""
+        ended it, and that the record moved on meanwhile (F141.4); None for
+        one that came while it was not, and while that pause still stands,
+        which `_pause` says."""
         paused = self.db.scalars(
             select(ProjectTransition)
             .where(
@@ -205,9 +206,7 @@ class FrameLayer:
             .order_by(ProjectTransition.id)
             .limit(1)
         ).one_or_none()
-        # The gate briefs no job while its project is paused.
-        assert resumed is not None
-        if resumed.at <= triggered:
+        if resumed is None or resumed.at <= triggered:
             return None
         return (
             f"Paused {utc_time(paused.at)} to {utc_time(resumed.at)}: this job's"

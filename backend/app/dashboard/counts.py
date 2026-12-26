@@ -166,7 +166,10 @@ class CountsService:
             # Held after the first statement, a spec sees the task between
             # its first progress update and its end.
             with self.bounds.read(
-                self.db, holdable=done > 1, count=True, gone=gone
+                self.db,
+                holdable="counts" if done > 1 else None,
+                count=True,
+                gone=gone,
             ) as db:
                 found_row = db.execute(
                     attributes(found, catalogue, fact, keys).select

@@ -10,6 +10,9 @@ figures all read it.
   has one, that have ended: never the thing itself, a thing still running or
   the row of no value. A dimension whose values are no things has every
   value a peer but those two.
+- Where everything a view draws holds the thing it is opened on, as in one
+  drilled into it, the thing tells nothing apart (`told_apart`): none is marked
+  as holding it, and each is a peer as in a view with no focus.
 - A baseline is the peers' median and quartiles, how many they are and what
   they are, in words: "3 ended Pilot sessions", "2 ended Errand of the role
   cook".
@@ -50,6 +53,12 @@ class Baseline:
     third: float
     count: int
     over: str
+
+
+def told_apart(held: Collection[bool]) -> bool:
+    """Whether the thing a view is opened on tells apart what it draws, `held`
+    whether each row, point or dot holds it: some do and some do not."""
+    return any(held) and not all(held)
 
 
 def part_of(catalogue: Catalogue, dimension: Dimension) -> Dimension:

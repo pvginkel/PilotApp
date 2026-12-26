@@ -33,6 +33,7 @@ export class SessionLogPage {
   readonly turns: Locator;
   readonly turnEnds: Locator;
   /** What the server sent each turn, as Pilot's message: its text, clamped, and under it Pilot and the time; and its More and Less. */
+  readonly sent: Locator;
   readonly sentTexts: Locator;
   readonly sentEnds: Locator;
   readonly sentMore: Locator;
@@ -80,6 +81,7 @@ export class SessionLogPage {
     this.log = this.overlay.getByTestId('session-log');
     this.turns = this.log.getByTestId('session-log.turn');
     this.turnEnds = this.log.getByTestId('session-log.turn-end');
+    this.sent = this.log.getByTestId('session-log.sent');
     this.sentTexts = this.log.getByTestId('session-log.sent.text');
     this.sentEnds = this.log.getByTestId('session-log.sent.end');
     this.sentMore = this.log.getByTestId('session-log.sent.text.more');

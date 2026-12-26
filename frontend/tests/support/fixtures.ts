@@ -3,7 +3,8 @@
  * App-owned — extends infrastructure fixtures with domain page objects.
  *
  * `people` signs the spec in as a fresh person, `projects` puts projects on the record, `links` sets
- * what links in text, `linkReads` holds the reads of links, `controller` drives the worker's fake controller, `outage` takes the page's stream down, `shell` is the frame every
+ * what links in text, `linkReads` holds the reads of links, `controller` drives the worker's fake controller, `editors` puts
+ * environments with a VS Code in its fleet and reads what arrives there, `outage` takes the page's stream down, `shell` is the frame every
  * screen sits in, `usage` its usage ring and the ring's popover, `handleStep` and `profile` the person's own pages, `projectList` the side column's
  * list, `projectHead` a project's head, `timeline` its timeline, `overlay` a document opened, in its
  * tab or its view, or the session log over the timeline,
@@ -18,7 +19,7 @@
  * shows, the notifications standing there and the page's visibility,
  * `storeUpdate` makes the store's update and asks its lift, lifting one a spec left standing, and
  * `waits` adds the brain's waits, fires them, places their runs and closes them. `dashboard` is the
- * dashboard, the screen beside Projects, `dashboardBounds` sets its engine's timeout and
+ * dashboard, the screen beside Projects, `dashboardBounds` sets its engine's bounds and limits, and
  * `savedViews` saves and removes its views through the API, `customRatios` makes its ratios and
  * loads the workflow's. `chatScreen` is the Chat screen: its head, its list, the open chat's column
  * and the pickers and the Environments popup it opens.
@@ -41,6 +42,7 @@ import { Outage } from './connection';
 import { Conditions, Controller } from './controller';
 import { DashboardBounds } from './dashboard-bounds';
 import { Device } from './device';
+import { Editors } from './editors';
 import { infrastructureFixtures } from './fixtures-infrastructure';
 import { LinkReads } from './link-reads';
 import { Links } from './links';
@@ -75,6 +77,7 @@ interface DomainFixtures {
   links: Links;
   linkReads: LinkReads;
   controller: Controller;
+  editors: Editors;
   outage: Outage;
   shell: ShellPage;
   usage: UsagePage;
@@ -124,7 +127,9 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
     await projects.settle();
   },
   collection: async ({ page, backendUrl }, use) => {
-    await use(new Collection(page, backendUrl));
+    const collection = new Collection(page, backendUrl);
+    await use(collection);
+    await collection.restore();
   },
   links: async ({ page, backendUrl }, use) => {
     const links = new Links(page, backendUrl);
@@ -140,6 +145,9 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
     const controller = new Controller(page, backendUrl, conditions);
     await use(controller);
     await controller.restore();
+  },
+  editors: async ({ page, controller, _serviceManager }, use) => {
+    await use(new Editors(page, controller, _serviceManager.app.fakeEditorUrl));
   },
   outage: async ({ page, backendUrl }, use) => {
     const outage = new Outage(page, backendUrl);

@@ -1,7 +1,8 @@
 /**
  * The view's card's head, its toolbar (F163.1; the mockup's `view.js`, `renderView`, and `by.js`):
- * By and the presentation at the left; at the right + Measure (`measure-heads.tsx`), Color, Relative
- * and, with a table, its Copy and CSV, each an icon named by its tooltip.
+ * By and the presentation at the left; at the right + Measure (`measure-heads.tsx`), Color, Relative,
+ * Options (`options.tsx`), with a table its Copy and CSV, and Items, which opens the drawer and closes
+ * it, these each an icon named by its tooltip.
  *
  * By names the By at hand and opens its list (`head.ts`): the parts and the attributes, each with
  * its count of values in the view's scope, asked as the list opens and each shown as it arrives
@@ -9,15 +10,18 @@
  * search; a star on hover, the person's favorite rising to Favorites at the top. Color names the
  * color at hand and opens By's list with no counts and none hidden, None and Token kind under a rule
  * after it. Each list scrolls in its popover's one scrollbar, its search standing above. The
- * presentation is one segmented control of Rows and Table; a view of another presentation, drawn as
- * rows until its slice draws it, has neither pressed. Relative is greyed while the table is drawn,
- * which shows the figures as they are. A By, a presentation or a color picked is a new entry,
- * Relative, a look, the entry in place (F160.4).
+ * presentation is one segmented control, Rows, In order where the By has an order, Over time and
+ * Table (`presentations`), and over time its grain stands beside it, smaller, the By then dimmed, as
+ * it plays no part in what is drawn; a view in lanes, drawn as rows until its slice draws it, has
+ * none pressed. After them stand the tools of the chart's window, where the one drawn has one
+ * (`window-tools.tsx`). Relative is greyed while the table is drawn, which shows the figures as they
+ * are, and Options where the chart has nothing to choose. A By, a presentation, a grain or a color
+ * picked is a new entry, Relative and Items, a look, the entry in place (F160.4).
  */
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, Download, Star } from 'lucide-react';
+import { ChevronDown, Download, PanelRight, Star } from 'lucide-react';
 import { CopyButton } from '@/components/shared/copy-button';
 import { Popover } from '@/components/shared/popover';
 import { useByCounts } from '@/hooks/use-by-counts';
@@ -26,7 +30,7 @@ import { useViewWords } from '@/hooks/use-view-words';
 import { useFavouriteWrites } from '@/hooks/use-view-writes';
 import { dimensionLabel } from '@/lib/dashboard/describe';
 import { whole } from '@/lib/dashboard/figures';
-import { byList, byPicked, colored, colorList, colorWords, presented, type Group } from '@/lib/dashboard/head';
+import { byList, byPicked, colored, colorList, colorWords, grained, grainsOverTime, presentations, presented, type Group } from '@/lib/dashboard/head';
 import { measureNames } from '@/lib/dashboard/measures';
 import { catalogueQuery, favouritesQuery } from '@/lib/dashboard/queries';
 import type { Rows } from '@/lib/dashboard/rows-layout';
@@ -34,27 +38,35 @@ import type { ViewState } from '@/lib/dashboard/state';
 import { tableText } from '@/lib/dashboard/table';
 import { cn } from '@/lib/utils';
 import { AddMeasure } from './measure-heads';
+import { Options } from './options';
 import { Segmented } from './segmented';
 
 interface CardHeadProps {
   state: ViewState;
-  /** The answer drawn, which Copy and CSV take; none before the first. */
+  /** The rows drawn, which Copy and CSV take; none before the first, and while a series is drawn. */
   rows: Rows | undefined;
+  /** The tools of the window of the chart drawn; none where it has none. */
+  tools: ReactNode;
+  /** The parts of Options that the chart drawn brings; none where it has nothing to choose. */
+  options: ReactNode;
+  /** The drawer opened, or closed. */
+  onItems: () => void;
   /** The view moved to `state`: a new entry, or the entry in place where `replace`. */
   onState: (state: ViewState, replace?: boolean) => void;
 }
 
-export function CardHead({ state, rows, onState }: CardHeadProps) {
+export function CardHead({ state, rows, tools, options, onItems, onState }: CardHeadProps) {
   const dimensions = useQuery(catalogueQuery('dimensions')).data;
-  const by = dimensionLabel(dimensions, state.by);
   const table = state.presentation === 'table';
+  const overTime = state.presentation === 'time';
   return (
     <div className="dash-cardbar" role="toolbar" aria-label="View" data-testid="dashboard.card.head">
       <div className="dash-cardbar-part">
         <Picker
           kind="By"
-          words={by}
-          title={dimensions?.dimensions?.find((dimension) => dimension.key === state.by)?.line}
+          words={dimensionLabel(dimensions, state.by)}
+          title={overTime ? 'Over time draws the whole scope: the By is that of the other presentations' : dimensions?.dimensions?.find((dimension) => dimension.key === state.by)?.line}
+          idle={overTime}
           testId="dashboard.by"
           panel={(close) => (
             <ByPanel
@@ -71,14 +83,23 @@ export function CardHead({ state, rows, onState }: CardHeadProps) {
           label="Presentation"
           value={state.presentation}
           onChange={(presentation) => {
-            if ((presentation === 'rows' || presentation === 'table') && presentation !== state.presentation) onState(presented(state, presentation));
+            if (presentation !== state.presentation) onState(presented(state, presentation, dimensions));
           }}
-          options={[
-            { value: 'rows', label: 'Rows', title: `A row per ${by}`, testId: 'dashboard.presentation.rows' },
-            { value: 'table', label: 'Table', title: `The rows as a table, with every measure’s n`, testId: 'dashboard.presentation.table' },
-          ]}
+          options={presentations(state, dimensions).map((choice) => ({ ...choice, testId: `dashboard.presentation.${choice.value}` }))}
         />
+        {overTime && (
+          <Segmented
+            label="Grain"
+            small
+            value={state.axis}
+            onChange={(grain) => {
+              if (grain !== null && grain !== state.axis) onState(grained(state, grain));
+            }}
+            options={grainsOverTime(dimensions).map((choice) => ({ ...choice, testId: `dashboard.grain.${choice.value}` }))}
+          />
+        )}
       </div>
+      {tools}
       <div className="dash-cardbar-part end">
         <AddMeasure state={state} onState={onState} />
         <Picker
@@ -111,7 +132,19 @@ export function CardHead({ state, rows, onState }: CardHeadProps) {
         >
           Relative
         </button>
+        <Options>{options}</Options>
         {table && rows !== undefined && <TableTools rows={rows} />}
+        <button
+          type="button"
+          className={cn('btn btn-sm btn-icon dash-toggle', state.drawer && 'on')}
+          aria-label="Items"
+          aria-pressed={state.drawer}
+          title="Items"
+          onClick={onItems}
+          data-testid="dashboard.items"
+        >
+          <PanelRight className="icon" aria-hidden="true" />
+        </button>
       </div>
     </div>
   );
@@ -122,6 +155,8 @@ interface PickerProps {
   kind: string;
   words: string;
   title: string | undefined;
+  /** It plays no part in what is drawn: dimmed, it still opens. */
+  idle?: boolean;
   /** It stands in the head's right group, its list dropping to the left. */
   end?: boolean;
   testId: string;
@@ -129,14 +164,14 @@ interface PickerProps {
 }
 
 /** A button that names what it picks and the choice at hand, its list in a popover. */
-function Picker({ kind, words, title, end = false, testId, panel }: PickerProps) {
+function Picker({ kind, words, title, idle = false, end = false, testId, panel }: PickerProps) {
   return (
     <Popover
       label={kind}
       className={cn('dash-list-pop', end && 'end')}
       testId={`${testId}.pop`}
       trigger={({ open, toggle }) => (
-        <button type="button" className="btn btn-sm dash-pick" aria-haspopup="dialog" aria-expanded={open} title={title} onClick={toggle} data-testid={testId}>
+        <button type="button" className={cn('btn btn-sm dash-pick', idle && 'idle')} aria-haspopup="dialog" aria-expanded={open} title={title} onClick={toggle} data-testid={testId}>
           <span className="k">{kind}</span>
           <span data-testid={`${testId}.words`}>{words}</span>
           <ChevronDown className="chev" aria-hidden="true" />

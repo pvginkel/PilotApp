@@ -494,6 +494,22 @@ class TestFigures:
         assert keys[-2:] == ["calls.count.psession", "cost.mean.psession"]
         assert all(one.project is None for one in digest.figures.figures)
 
+    def test_the_only_thing_of_its_kind_has_its_figures_and_no_peers(
+        self, service: DigestService, session: DbSession, worked: Record
+    ) -> None:
+        # The loose thread's Call is on no project: the project's row is then
+        # the view's only one.
+        session.delete(worked.calls[4])
+        session.flush()
+
+        digest = service.read(f"project:{worked.project.id}")
+
+        cost = _figure(digest, "cost.sum")
+        assert (cost.value, cost.project, cost.every) == (2.6, None, None)
+        assert digest.problems is not None
+        misses = next(one for one in digest.problems.troubles if one.key == "misses")
+        assert (misses.count, misses.median) == (1, None)
+
     @pytest.mark.usefixtures("peers")
     def test_an_ended_thing_is_never_among_its_own_peers(
         self, session: DbSession, service: DigestService, kitchen: Labelled

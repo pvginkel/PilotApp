@@ -223,6 +223,7 @@ test('passes', () => {});
     const nested = playwright(FRONTEND, ['--list', '--pass-with-no-tests'], {
       DEV_RERUN_TESTS: list,
       DEV_FAILED_TESTS: tree.failedTests,
+      ...tree.reportInTree,
     });
 
     expect(nested.status, nested.output).toBe(0);

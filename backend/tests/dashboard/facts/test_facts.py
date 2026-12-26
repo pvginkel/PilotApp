@@ -27,7 +27,15 @@ from app.dashboard.facts import (
 )
 from app.dashboard.planner import Plan, Window, plan, series_plan
 from app.dashboard.reading import read as reading
-from app.dashboard.statements import happened, statements, thread_events
+from app.dashboard.statements import (
+    bucketed,
+    grouped,
+    happened,
+    runs,
+    statements,
+    thread_events,
+    valued,
+)
 from app.extensions import db
 from app.models.call import RECORDED_ELSEWHERE
 from app.services.quota_week_service import quota_weeks
@@ -247,12 +255,17 @@ class TestCallPlan(_OnItsOwnDatabase):
         (union,) = [node for node in _nodes(explained) if node["Node Type"] == "Append"]
         assert not [node for node in _nodes(union) if node["Node Type"] == "Aggregate"]
 
-    def test_a_scan_reading_tokens_reads_its_rows_across_the_workers(
-        self, session: DbSession, held: Record
+    @pytest.mark.parametrize(
+        "written",
+        ["t=all&by=project&m=tokens.sum", "t=all&by=conversation&m=cost.sum"],
+    )
+    def test_a_scan_reads_its_rows_across_the_workers(
+        self, session: DbSession, held: Record, written: str
     ) -> None:
-        """The stand-ins' token counts read by their key: a lateral sub-select
-        is parallel-restricted, and keeps the whole statement on one
-        process."""
+        """The stand-ins' token counts read by their key, and a
+        conversation's name over the rows grouped: a sub-select run for the
+        rows, or beside their grouping, is parallel-restricted, and keeps the
+        whole statement on one process."""
         for setting in (
             "parallel_setup_cost = 0",
             "parallel_tuple_cost = 0",
@@ -261,10 +274,46 @@ class TestCallPlan(_OnItsOwnDatabase):
         ):
             session.connection().exec_driver_sql(f"SET LOCAL {setting}")
 
-        explained = _explained(session, "t=all&by=project&m=tokens.sum")
+        explained = _explained(session, written)
 
         (union,) = [node for node in _nodes(explained) if node["Node Type"] == "Append"]
         assert union["Parallel Aware"]
+
+    def test_a_conversations_name_is_read_over_the_rows_grouped(
+        self, session: DbSession, held: Record
+    ) -> None:
+        """Once a conversation, or a dot of one, and never once a Call: in no
+        read of many Calls does the name's own read lie under their
+        grouping."""
+        index = catalogue(session)
+        conversation, cost = index.dimension("conversation"), index.figure("cost")
+        found = _found(index, "t=all&by=conversation&m=cost.sum")
+        dotted = _found(index, "t=all&by=psession&m=cost.median.conversation")
+        (measured,) = dotted.simples
+        (rows,) = statements(found, index)
+        (color,) = statements(
+            _found(index, "t=all&by=project&m=cost.sum&col=conversation"), index
+        )
+
+        for found_read in (
+            rows,
+            color,
+            valued(found, index, conversation, cost, None, 10),
+            valued(found, index, conversation, cost, "soup", 10),
+            grouped(found, index, "call", conversation, [cost], 10),
+            bucketed(dotted, index, measured, 10),
+            runs(found, index, "call", conversation, 60, 300, 1_000),
+        ):
+            nodes = list(_nodes(_plan_of(session, found_read.select)))
+
+            assert [node.get("Alias") for node in nodes].count("named") == 1
+            assert not [
+                under
+                for node in nodes
+                if node["Node Type"] == "Aggregate"
+                for under in _nodes(node)
+                if under.get("Alias") == "named"
+            ]
 
     def test_a_statement_reading_no_tokens_joins_no_token_counts(
         self, session: DbSession, held: Record

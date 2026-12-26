@@ -26,9 +26,9 @@ from app.dashboard.digest_figures import (
     _merged,
 )
 from app.dashboard.digest_now import _address, _array, _of, _or_none
-from app.dashboard.reading_measures import TOP
+from app.dashboard.opens import TOP
 from app.dashboard.state import Value
-from app.dashboard.statements_rows import LENGTH
+from app.dashboard.statements_rows import LENGTH, with_names
 from app.dashboard.words_state import figure, token
 from app.models import CIBuild, CIWait, Item, ToolCall, Wait
 
@@ -94,27 +94,30 @@ class TimelineLayer(FiguresLayer):
         row = catalogue.row(catalogue.fact(cost.fact))
         conditions = _of(part, row, [key])
         value = below.path(row)
-        name = below.name(row) if below.name is not None else literal(None)
+        name = None if below.name is None else below.name(row)
         amount = cost.path(row)
         moment = row["at"]
         with self.bounds.read(self.db) as db:
             found = db.execute(
-                select(
-                    value,
-                    func.min(name),
-                    func.min(moment),
-                    func.max(moment),
-                    func.sum(amount),
-                )
-                .select_from(row.source())
-                .where(*conditions)
-                .group_by(value)
-                .order_by(func.min(moment), value)
-                .execution_options(max_statement_length=LENGTH)
+                with_names(
+                    select(
+                        value.label("key"),
+                        *([] if name is None else [func.min(name).label("name")]),
+                        func.min(moment).label("first"),
+                        func.max(moment).label("last"),
+                        func.sum(amount).label("cost"),
+                    )
+                    .select_from(row.source())
+                    .where(*conditions)
+                    .group_by(value)
+                    .order_by(func.min(moment), value),
+                    {"name": (below, "key")},
+                    lambda parts: (parts.first, parts.key),
+                ).execution_options(max_statement_length=LENGTH)
             ).all()
         said: dict[Value, tuple[int | None, str | None]] = {}
         held = below.thing
-        keys = [one[0] for one in found if one[0] is not None]
+        keys = [one.key for one in found if one.key is not None]
         if held is not None and keys:
             rounds: Sequence[Any] = self.db.execute(
                 select(
@@ -125,13 +128,13 @@ class TimelineLayer(FiguresLayer):
                 said[one] = (round_, outcome if ended else None)
         return [
             _PartCalls(
-                key=one[0],
-                name=one[1] if one[0] is not None else below.null,
-                first=one[2],
-                last=one[3],
-                cost=None if one[4] is None else float(one[4]),
-                round=said.get(one[0], (None, None))[0],
-                outcome=said.get(one[0], (None, None))[1],
+                key=one.key,
+                name=(below.null if one.key is None else one._mapping.get("name")),
+                first=one.first,
+                last=one.last,
+                cost=None if one.cost is None else float(one.cost),
+                round=said.get(one.key, (None, None))[0],
+                outcome=said.get(one.key, (None, None))[1],
             )
             for one in found
         ]

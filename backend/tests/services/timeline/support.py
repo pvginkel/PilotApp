@@ -19,12 +19,19 @@ from app.models import (
     Environment,
     Item,
     Project,
+    SessionRecord,
     Turn,
     User,
     Wait,
     Work,
 )
-from app.models.reference import SessionState, TurnCause, VersionCause, WorkTrigger
+from app.models.reference import (
+    RecordKind,
+    SessionState,
+    TurnCause,
+    VersionCause,
+    WorkTrigger,
+)
 from app.schemas.testing_record import InventedFileSchema, InventedProjectCreateSchema
 from app.services.auth_service import AuthContext
 from app.services.container import ServiceContainer
@@ -380,12 +387,29 @@ def _hard_stopped(
     return stopped
 
 
-def _halted_end(session: DbSession, project: Project, environment: Environment) -> Item:
-    """A work item whose turn ended under a cooperative usage halt or its
-    project's pause: `idle`, open, its nudge owed (DB 232)."""
+def _halted_end(
+    session: DbSession,
+    project: Project,
+    environment: Environment,
+    result: str = "halted: before the camp's gate",
+) -> Item:
+    """A work item whose turn ended on `result`, its `halted:` line, just now:
+    `idle`, open, its nudge owed (DB 232)."""
     halted = _work(session, project, environment, SessionState.IDLE)
     run = session.get_one(models.Session, halted.id)
-    run.nudge_owed_at = datetime(2026, 10, 24, 9, 5, tzinfo=UTC)
+    turn = _turn(session, run, 1)
+    session.add(
+        SessionRecord(
+            session_id=run.id,
+            seq=1,
+            turn_id=turn.id,
+            kind_code=RecordKind.RESULT,
+            payload={"outcome": "success", "isError": False, "result": result},
+            raw_offset=1,
+            controller_session="claude-1",
+        )
+    )
+    run.nudge_owed_at = turn.ended_at
     session.flush()
     return halted
 

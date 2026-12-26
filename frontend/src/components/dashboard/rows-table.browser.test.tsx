@@ -21,7 +21,7 @@ test('by a timed part reads each row’s name and its time under it', async () =
   );
   const screen = await mount(
     <Dash>
-      <RowsTable rows={rows} heads={headsOf(rows)} scrollRef={createRef()} />
+      <RowsTable rows={rows} heads={headsOf(rows)} onItems={undefined} scrollRef={createRef()} />
     </Dash>,
   );
   const [labels, times] = [screen.getByTestId('dashboard.table.row.label'), screen.getByTestId('dashboard.table.row.at')];

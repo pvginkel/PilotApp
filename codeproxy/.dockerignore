@@ -1,0 +1,6 @@
+# The image build context is this directory (kaniko is handed codeproxy/), so the
+# repository-root .dockerignore does not apply to it.
+#
+# What scripts/build.sh leaves here for the browser suite, the fake editor among
+# it, is no part of the image.
+bin

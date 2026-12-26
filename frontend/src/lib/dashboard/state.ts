@@ -3,8 +3,11 @@
  * into its parts and written back in the server's normal form (`backend/app/dashboard/state.py`),
  * each part in its place, each value encoded as the server encodes it and each list in the server's
  * order, so that what the page writes is the address the server answers. Its look-only parts are the
- * server's `LOOK`: no answer of the engine reads them, so the state without them keys what the page
- * asks.
+ * server's `LOOK`, which no answer of the engine reads. Each read of the page's is keyed by the parts
+ * its answer is read of and no other (F160.6), a state of its own that the server is asked with, so
+ * that a change of another part asks it nothing: a view's answer (`answerKey`), a series' events
+ * (`eventsKey`), the quick filters' counts (`countsKey`), the drawer's list (`itemsKey`) and what is
+ * listed of its scope (`scopeKey`).
  *
  * The page reads the forms the server writes, its answers' `address`, a saved view's and its own
  * writes, in any order of their parts, a part left out taking its default. A spelling the server
@@ -36,6 +39,30 @@ const REPEATED: readonly PartKey[] = ['m', 'dr', 'c'];
 
 /** The look-only parts, the server's `LOOK`. */
 const LOOK: readonly PartKey[] = ['d', 'rel', 'mk', 'dw', 'lit', 'ev', 'z'];
+
+/** The parts that place a view: its time, its By, its presentation, its drill, its chips, its quick filters and its focus. */
+const PLACE: readonly PartKey[] = ['t', 'by', 'p', 'dr', 'c', 'b', 'f'];
+
+/** The parts a view's rows are read of; a table and lanes draw the same ones, whatever the presentation says. */
+const ROWS: readonly PartKey[] = ['t', 'by', 'm', 'dr', 'c', 'b', 'col', 'o', 'f'];
+
+/** The parts a series is read of: its presentation and the band's length among them, no sort, which it has none of. */
+const SERIES: readonly PartKey[] = ['t', 'by', 'p', 'm', 'dr', 'c', 'b', 'col', 'f', 'roll'];
+
+/** The parts a series' events are read of: its points and its scope, none of its figures. */
+const EVENTS: readonly PartKey[] = ['t', 'by', 'p', 'dr', 'c', 'b'];
+
+/** The parts the quick filters' counts are read of: the scope, and for one on the By's rows the By and the measures they are judged on. */
+const COUNTS: readonly PartKey[] = ['t', 'by', 'm', 'dr', 'c', 'b'];
+
+/** The parts the drawer's list is read of: the view's scope and its By, the row listed, its grain and the item opened, and the focus, which it marks. */
+const ITEMS: readonly PartKey[] = ['t', 'by', 'm', 'dr', 'c', 'b', 'sel', 'ig', 'it', 'f'];
+
+/** The parts that scope a view: its time, its drill, its chips and its quick filters. */
+const SCOPE: readonly PartKey[] = ['t', 'dr', 'c', 'b'];
+
+/** The parts the page writes as the server does, a setting of its own or a value the server answered it with: the look, the band's length, and the drawer's row, its grain, its item and its call. */
+const OWN: readonly PartKey[] = [...LOOK, 'roll', 'sel', 'ig', 'it', 'call'];
 
 const PRESENTATIONS = ['rows', 'order', 'time', 'lanes', 'table'] as const;
 const DOTS = ['all', 'out', 'none'] as const;
@@ -145,6 +172,12 @@ export interface ViewState {
   /** The window of the lanes or of a series on a line, in epoch seconds. */
   zoom: readonly [number, number] | null;
 }
+
+/** Whether the view is a series, its points in order or over time. */
+export const isSeries = (state: ViewState): boolean => state.presentation === 'order' || state.presentation === 'time';
+
+/** No row of the drawer's, no item opened in it and no call selected: a move that lets an item go lets its call go with it, which the server takes beside a conversation's item alone. */
+export const NO_ITEM = { selected: null, item: null, call: null } as const;
 
 /** Every part at its default, as the server's `State()` has it: what a part left out of a state
  * reads as, and the measures a state with none takes. */
@@ -617,6 +650,9 @@ export function writeState(state: ViewState): string {
   return joined(parts(state));
 }
 
+/** The entry on `focus`: a state that names it alone, which the server fills in from the record. */
+export const entryOn = ({ dimension, key }: NonNullable<ViewState['focus']>): string => `f=${dimension}:${writeValue(key)}`;
+
 /** The state's look-only parts as its normal form writes them. */
 export function lookOf(state: ViewState): string[] {
   return parts(state)
@@ -624,9 +660,30 @@ export function lookOf(state: ViewState): string[] {
     .map(([key, value]) => `${key}=${value}`);
 }
 
-/** The state's normal form without its look-only parts: all the engine reads of it, so that a change
- * of look keys no new query. */
-export function withoutLook(state: ViewState): string {
-  return joined(parts(state).filter(([key]) => !LOOK.includes(key)));
-}
+/** The parts `keys` of the state, as its normal form writes them. */
+const only = (state: ViewState, keys: readonly PartKey[]): string => joined(parts(state).filter(([key]) => keys.includes(key)));
 
+/** What the view's answer is read of: its series', or its rows'. */
+export const answerKey = (state: ViewState): string => only(state, isSeries(state) ? SERIES : ROWS);
+
+/** What a series' events are read of, so that a change of a figure, of the color or of the band asks them no more. */
+export const eventsKey = (state: ViewState): string => only(state, EVENTS);
+
+/** What the quick filters' counts are read of. */
+export const countsKey = (state: ViewState): string => only(state, COUNTS);
+
+/**
+ * What the drawer's list is read of: of the measures the first alone, whose grain is the list's where
+ * none is picked and which the outlier rows are judged on; and in a series the presentation, whose
+ * points its row is one of.
+ */
+export const itemsKey = (state: ViewState): string => only({ ...state, measures: state.measures.slice(0, 1) }, isSeries(state) ? [...ITEMS, 'p'] : ITEMS);
+
+/** The view's scope, which By's counts and a filter's values are read of. */
+export const scopeKey = (state: ViewState): string => only(state, SCOPE);
+
+/** The parts whose normal form is the server's to write: a view moved with these as they were is written in its normal form by the page, which asks the server for none. */
+export const formKey = (state: ViewState): string => joined(parts(state).filter(([key]) => !OWN.includes(key)));
+
+/** The parts that place the view, as its normal form writes them: a chart's window lies in one place (`window.ts`). */
+export const placeKey = (state: ViewState): string => only(state, PLACE);

@@ -17,7 +17,7 @@ test('has the menu’s sign and a × under the pointer, the × removing its meas
     const rows = answerOf(measures, [row('recipes', 'Recipes', measures.map(() => 2))]);
     return (
       <Dash>
-        <RowsChart rows={rows} heads={headsOf(rows, { remove })} relative={false} onDrill={undefined} />
+        <RowsChart rows={rows} heads={headsOf(rows, { remove })} relative={false} onLit={undefined} onDrill={undefined} selection={null} onItems={undefined} focus={undefined} />
       </Dash>
     );
   };

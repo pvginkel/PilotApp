@@ -22,13 +22,14 @@ from typing import Any
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import models
 from app.config import STAGES, Settings, Stage, default_stage
 from app.config import Environment as SettingsEnvironment
 from app.models import (
+    Call,
     Environment,
     Project,
     StandaloneChatRun,
@@ -321,8 +322,14 @@ class TestCreateScenario:
         assert response.status_code == 201
         halving, counting, gears = response.get_json()["transcripts"]
         assert [set(thread) for thread in (halving, counting, gears)] == [
-            {"session_id", "agent_id", "adopted_by"}
+            {"id", "session_id", "agent_id", "adopted_by"}
         ] * 3
+        assert {
+            str(thread.id): thread.session_id
+            for thread in session.scalars(select(Transcript))
+        } == {
+            thread["id"]: thread["session_id"] for thread in (halving, counting, gears)
+        }
         assert (halving["agent_id"], gears["agent_id"]) == (None, None)
         assert counting["session_id"] == halving["session_id"]
         assert counting["agent_id"] is not None
@@ -379,6 +386,39 @@ class TestCreateScenario:
             (run.kind_code, run.project_id == project.id)
             for run in session.scalars(select(models.Session))
         ) == [("chat", True), ("job", False), ("work", True)]
+
+    @pytest.mark.parametrize(
+        ("scenario", "threads", "calls"), [("weeks", 48, 408), ("long", 5, 1_136)]
+    )
+    def test_the_weeks_on_a_project_and_the_long_conversation_on_none(
+        self,
+        client: FlaskClient,
+        session: Session,
+        project: Project,
+        ben: User,
+        scenario: str,
+        threads: int,
+        calls: int,
+    ) -> None:
+        on = {"recipe-box": str(project.id), "bike-log": str(project.id)}
+
+        response = client.post(
+            SCENARIOS,
+            json={"scenario": scenario, "projects": on if scenario == "weeks" else {}},
+        )
+
+        assert response.status_code == 201
+        found = response.get_json()["transcripts"]
+        assert len(found) == threads
+        mains = [thread["id"] for thread in found if thread["agent_id"] is None]
+        assert (
+            session.scalar(
+                select(func.count())
+                .select_from(Call)
+                .where(Call.transcript_id.in_(mains))
+            )
+            == calls
+        )
 
     def test_a_turn_by_a_person_the_record_has_not_is_not_found(
         self, client: FlaskClient, session: Session, project: Project

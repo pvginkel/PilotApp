@@ -1,8 +1,9 @@
 /**
  * An item's document, at its own address: off a phone in its tab, on a phone a view (F28, F97),
  * read on its own: as Done fixed it where Done did, else as it stands (F13.3), and read again as
- * the timeline is. Its head holds its title, the project, the step, the segment bar, *Unsent* or
- * *Done* (D026), and *Edited <time>* with Pilot's mark (F28.2, F28.7); its body the summary as its
+ * the timeline is. Its head is three lines (F28.2): its title; its plan step; the segment bar and its
+ * status, *Unsent* or *Done* (D026) and *Edited <time>* with Pilot's mark (F28.7), a line with
+ * nothing on it left out; its body the summary as its
  * lead, then its prose with every block answered in place, an open archive question's Archive and
  * Keep in its block's place (F5.6), then Pilot's dots while it writes
  * (F28.3), and over the text, where Pilot asked a registered document's writer about its blocks,
@@ -58,15 +59,13 @@ import { useItemDocument, type ItemDocument } from '@/hooks/use-document';
 import { useReviewed, useUndo } from '@/hooks/use-marks';
 import { useOverlayClose } from '@/hooks/use-overlay-close';
 import { useShownProject } from '@/hooks/use-project-address';
-import { useArchived, type ProjectHead } from '@/hooks/use-projects';
+import { useArchived } from '@/hooks/use-projects';
 import { usePerson } from '@/hooks/use-self';
 import { attachmentIn, blocksOf, titleOf } from '@/hooks/use-timeline';
 import { cn } from '@/lib/utils';
 
 interface DocumentOverlayProps {
   projectId: string;
-  /** The project's head, once read. */
-  project: ProjectHead | undefined;
   documentId: string;
   /** The block it opens at. */
   block: string | null;
@@ -78,7 +77,7 @@ interface DocumentOverlayProps {
   box: boolean;
 }
 
-export function DocumentOverlay({ projectId, project, documentId, block, press, attachment, box }: DocumentOverlayProps) {
+export function DocumentOverlay({ projectId, documentId, block, press, attachment, box }: DocumentOverlayProps) {
   const clarification = useClarificationBox(box && attachment === null ? documentId : null);
   const { handle } = usePerson();
   const close = useOverlayClose();
@@ -107,7 +106,15 @@ export function DocumentOverlay({ projectId, project, documentId, block, press, 
     <Overlay
       showing={documentId}
       at={block === null ? null : { item: documentId, block, press }}
-      titles={headed && <Titles item={headed} project={project} />}
+      titles={
+        headed && (
+          <h2 title={titleOf(headed)} data-testid="overlay.title">
+            <LinkedText text={titleOf(headed)} />
+          </h2>
+        )
+      }
+      doc
+      lines={headed && <Lines item={headed} />}
       acts={headed && <Acts item={headed} />}
       // Each document opens with its alert closed.
       alert={item?.send_alert && item.pilots_work === null && <SendAlert key={item.id} alert={item.send_alert} />}
@@ -140,37 +147,39 @@ function Acts({ item }: { item: ItemDocument }) {
   );
 }
 
-function Titles({ item, project }: { item: ItemDocument; project: ProjectHead | undefined }) {
+/**
+ * The head's lines under its title (F28.2): the plan step, then the segment bar with the status,
+ * which stays whole and wraps under a bar that leaves it no room; a line with nothing on it is left out.
+ */
+function Lines({ item }: { item: ItemDocument }) {
+  const bar = blocksOf(item).length > 0;
+  const unsent = item.done === null && isUnsent(item);
+  const editedAt = asDone(item) ? null : item.edited_at;
+  const status = item.done !== null || unsent || editedAt !== null;
   return (
     <>
-      <h2 title={titleOf(item)} data-testid="overlay.title">
-        <LinkedText text={titleOf(item)} />
-      </h2>
-      <div className="sub" data-testid="overlay.sub">
-        {project && (
-          <span data-testid="overlay.project">
-            <LinkedText text={project.name ?? 'New project'} />
-          </span>
-        )}
-        {item.step !== null && (
-          <>
-            <span>·</span>
-            <span className="step" title={item.step.title} data-testid="overlay.step">
-              <LinkedText text={item.step.title} />
+      {item.step !== null && (
+        <div className="head-step" title={item.step.title} data-testid="overlay.step">
+          <LinkedText text={item.step.title} />
+        </div>
+      )}
+      {(bar || status) && (
+        <div className="head-state" data-testid="overlay.state">
+          {bar && <SegmentBar item={item} />}
+          {status && (
+            <span className="head-status" data-testid="overlay.status">
+              {item.done !== null && (
+                <span className="chip" data-testid="overlay.done-chip">
+                  <Check className="icon" aria-hidden="true" />
+                  Done
+                </span>
+              )}
+              {unsent && <UnsentChip />}
+              {editedAt !== null && <Edited at={editedAt} />}
             </span>
-          </>
-        )}
-        {blocksOf(item).length > 0 && <SegmentBar item={item} />}
-        {item.done !== null ? (
-          <span className="chip" data-testid="overlay.done-chip">
-            <Check className="icon" aria-hidden="true" />
-            Done
-          </span>
-        ) : (
-          isUnsent(item) && <UnsentChip />
-        )}
-        {item.edited_at !== null && !asDone(item) && <Edited at={item.edited_at} />}
-      </div>
+          )}
+        </div>
+      )}
     </>
   );
 }

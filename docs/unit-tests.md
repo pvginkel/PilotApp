@@ -32,7 +32,7 @@ Its settings are `frontend/vitest.config.ts`, and what its tests share stands in
 | `chat.tsx` | `Transcript`, a chat's column pinned to its end, and `Box`, its composer |
 | `dash.tsx` | `Dash`, the dashboard's main area and card around a part of its view |
 | `timeline.ts`, `plan.ts`, `chat-lines.ts`, `dashboard.ts`, `fleet.ts` | an area's data, invented, by builders: the timeline's items, a plan's steps and notes, a chat's records, the dashboard's answers, the fleet's environments |
-| `listed-tests.ts` | the names a gate lists and runs again ([`slice-test-plan.md`](slice-test-plan.md#the-tests-that-went-red-run-again-alone)) |
+| `listed-tests.ts` | the names a gate lists and runs again ([`suites.md`](suites.md#the-tests-that-went-red-run-again-alone)) |
 
 `capabilities.browser.test.tsx` there is the suite's own proof: what a browser test can lean on,
 each on a piece of the app, and what fails one.
@@ -257,7 +257,7 @@ typo that is not there.
   the module read as it loaded. Each test sets what it rests on at its own start, under keys and ids
   of its own, which `own('kept/D1')` gives: the same all through a run of the test, and another in
   the next. A gate that runs a red test again repeats it on the same page
-  ([`slice-test-plan.md`](slice-test-plan.md#the-tests-that-went-red-run-again-alone)), and one that
+  ([`suites.md`](suites.md#the-tests-that-went-red-run-again-alone)), and one that
   met its own leavings there would be red at each repeat.
 - **React gives each warning once a page**, and a file is a page. Of a file's tests that draw the
   same fault the first alone fails, so the file is run again once that one is mended.
@@ -291,7 +291,7 @@ that has none needs `pnpm generate:api:build` before it.
 **The suite takes no test suite lock**, though it runs on four workers: it starts no backend and no
 database, so it starts at once, whatever else runs on the node. A gate runs it whole, whatever the
 phase changed, since a selection would save seconds alone
-([`slice-test-plan.md`](slice-test-plan.md#the-tests-a-phases-gate-runs)). In CI it is part of the
+([`suites.md`](suites.md#the-tests-a-gate-selects)). In CI it is part of the
 stage `Test frontend`, before Playwright, its report `frontend-unit.xml`
 ([`ui.md`](ui.md#testing-it)).
 

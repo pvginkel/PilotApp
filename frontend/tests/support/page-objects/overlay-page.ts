@@ -8,8 +8,8 @@ import { projectAddress } from '../projects';
 
 /**
  * A document opened (F28): off a phone in its tab in its project's timeline's place, on a phone a
- * view, opened at the document's own address (F97); its head with the title, the project, the step, the segment bar, *Unsent* or
- * *Done* and *Edited <time>*, and its buttons: Pilot's job on the item, its Undo and Discuss, and its last line Pilot's alert; its body with the summary, Pilot's note on the document, the prose and the blocks, the sections
+ * view, opened at the document's own address (F97); its head three lines (F28.2), the title, the step, and the segment bar with
+ * the status, *Unsent* or *Done* and *Edited <time>*, and its buttons: Pilot's job on the item, its Undo and Discuss, and its last line Pilot's alert; its body with the summary, Pilot's note on the document, the prose and the blocks, the sections
  * Pilot settled as their lines, its attachments, Pilot's dots, or "The document did not load"; its
  * foot; off a phone the session log's popover's cross, and no tab, view or popover draws a maximize or a backdrop; over the text, the box of Pilot's questions to a
  * registered document's writer and the reply (F52.2), which its own address opens it at. A document that is Pilot's has the strip under its head,
@@ -17,8 +17,8 @@ import { projectAddress } from '../projects';
  * one awaiting its read says that its text comes once it is read; one a run of Pilot's put to the
  * person while it holds a block of another document has the Cancel in its foot. Showing an attachment (F28.5), its head is its title
  * over "Attachment of “<item>”", its document a link there; its body the attachment by its type.
- * On a phone it is a view (F98.4): Back is its arrow, with no maximize, cross or backdrop. Showing the handbook, the journal or the project document (F129.4, F169.4, F37.4), its head is the title over
- * the project and what it is; its body the prose, its links to the project's attached material
+ * On a phone it is a view (F98.4): Back is its arrow, with no maximize, cross or backdrop. Showing the handbook, the journal or the project document (F129.4, F169.4, F37.4), its head is the title alone,
+ * led by its icon, which says which of the three it is (PROJECT_DOCUMENT_ICONS); its body the prose, its links to the project's attached material
  * among it, and Pilot's dots, or *Empty*.
  */
 export class OverlayPage {
@@ -26,6 +26,9 @@ export class OverlayPage {
   readonly backdrop: Locator;
   readonly head: Locator;
   readonly title: Locator;
+  /** The title's icon: an attachment's clip, or which of the project's own documents shows (PROJECT_DOCUMENT_ICONS). */
+  readonly icon: Locator;
+  /** The line under an attachment's title. */
   readonly sub: Locator;
   /** On a phone the view's arrow back. */
   readonly back: Locator;
@@ -33,11 +36,13 @@ export class OverlayPage {
   readonly documentLink: Locator;
   /** The project document's or the handbook's links to the project's attached material (F29.3). */
   readonly materialLinks: Locator;
-  readonly project: Locator;
-  /** What a read-only document of the project is: Handbook, Journal, Project document. */
-  readonly role: Locator;
   readonly step: Locator;
+  /** The head's third line: the segment bar, then the status. */
+  readonly state: Locator;
+  readonly segmentBar: Locator;
   readonly segments: Locator;
+  /** *Unsent* or *Done*, and *Edited <time>*. */
+  readonly status: Locator;
   readonly unsent: Locator;
   readonly doneChip: Locator;
   readonly edited: Locator;
@@ -108,14 +113,16 @@ export class OverlayPage {
     this.backdrop = page.getByTestId('overlay.backdrop');
     this.head = this.root.getByTestId('overlay.head');
     this.title = this.root.getByTestId('overlay.title');
+    this.icon = this.title.locator('svg');
     this.sub = this.root.getByTestId('overlay.sub');
     this.back = this.root.getByTestId('overlay.back');
     this.documentLink = this.root.getByTestId('overlay.document-link');
     this.materialLinks = this.root.getByTestId('overlay.material-link');
-    this.project = this.root.getByTestId('overlay.project');
-    this.role = this.root.getByTestId('overlay.role');
     this.step = this.root.getByTestId('overlay.step');
+    this.state = this.root.getByTestId('overlay.state');
+    this.segmentBar = this.head.getByTestId('timeline.segments');
     this.segments = this.head.getByTestId('timeline.segment');
+    this.status = this.root.getByTestId('overlay.status');
     this.unsent = this.head.getByTestId('timeline.item.unsent');
     this.doneChip = this.root.getByTestId('overlay.done-chip');
     this.edited = this.head.getByTestId('timeline.item.edited');
@@ -269,6 +276,13 @@ export class OverlayPage {
     return topUnder(this.body, part);
   }
 }
+
+/** The icon that leads each of the project's own documents' titles, the one on its tab, as the icon's class. */
+export const PROJECT_DOCUMENT_ICONS = {
+  handbook: /\blucide-notebook-text\b/,
+  journal: /\blucide-book-text\b/,
+  project: /\blucide-file-text\b/,
+};
 
 /** An attachment's address under its document's (F28.5). */
 export function documentAttachmentAddress(projectId: string, documentId: string, attachmentId: string): string {

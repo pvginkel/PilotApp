@@ -15,7 +15,7 @@ core's reset, create and restart [`controller.md`](controller.md)'s, and the man
 
 | Piece | Does |
 |---|---|
-| `update-store` (`backend/app/store_update_cli.py`) | the command, run as D135 says ([`slice-test-plan.md`](slice-test-plan.md)): makes an update or asks its lift, and prints each phase |
+| `update-store` (`backend/app/store_update_cli.py`) | the command, run as D135 says ([`slice-test-plan.md`](slice-test-plan.md#the-operator-gate)): makes an update or asks its lift, and prints each phase |
 | `StoreUpdateService` (`store_update_service.py`) | makes an update and asks its lift, writing the row and nothing else; makes the server's restart; `unlifted(db)`, the hold |
 | `StoreUpdater` (`store_updater.py`) | the job and the timer `store-update`, which run the update's sequence from its row |
 | `StoreRefresh` (`environment_store_refresh.py`) | the upkeep sweep's rule `store-refresh`, which makes a restart when the store's images drift |
@@ -96,9 +96,9 @@ The hold is the same whatever the update's act, the server's restart's included:
 - **At the gate**, a job's start, a Chat's and a Conversation's are held, `held_reason` `store_update`,
   and so is the run of a chat on no project in the store, a chat with Pilot's or one bound to an
   environment that is or was the store ([`standalone-chats.md`](standalone-chats.md#chats-use)). The update is
-  read after the pause and before the outage. The setup is held too, though the pause lets it
-  through. A work item's start, Resume and nudge go on: a worker's run is in an environment of its
-  own and never touches the store ([`sessions.md`](sessions.md)). A held job's session log reads "Waiting
+  read after the pause and before the outage. The setup and Pilot's read of a document are held too,
+  though the pause lets them through. A work item's start, Resume and nudge go on: a worker's run is
+  in an environment of its own and never touches the store ([`sessions.md`](sessions.md)). A held job's session log reads "Waiting
   for Pilot's update" in its tail, and so does the setup's line ([`work.md`](work.md)).
 - **A job's owed nudge** is not sent until the lift ([`usage.md`](usage.md)).
 - **A message to a project's chat** is refused `409` "Cannot send a message to Pilot in <project>

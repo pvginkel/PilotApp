@@ -236,7 +236,7 @@ class TestTheLabels:
         published with its labels, the rest with their facts, and labelled
         at the next walk."""
         _stub(walker, monkeypatch, "--unpaused", "1", "--pause", "30")
-        monkeypatch.setattr(walker._labeller, "_seconds", 1.0)
+        monkeypatch.setattr(walker._labeller, "_seconds", 10.0)
 
         with caplog.at_level(logging.WARNING, LOGGER):
             cut = walker.walk()
@@ -247,7 +247,7 @@ class TestTheLabels:
         assert (again.published, again.labelled) == (2, 2)
         assert (
             "The labeller labels nothing further in this walk: its answer was cut"
-            " short: its `label` gave no answer within 1 s"
+            " short: its `label` gave no answer within 10 s"
         ) in caplog.messages
         assert {held for held, _ in _labelled_under(committed_app).values()} == {
             labeller_records.VERSION

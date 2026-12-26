@@ -508,6 +508,19 @@ def _by_thread() -> FromClause:
     )
 
 
+def _own_thread() -> Join:
+    thread = Transcript.__table__.alias("own_thread")
+    own = select(
+        thread.c.id, thread.c.id.label("main_id"), thread.c.adopted_project_id
+    ).subquery(BY_THREAD)
+    return Join(BY_THREAD, own, lambda row: own.c.id == row["transcript_id"])
+
+
+OWN_THREAD = _own_thread()
+"""The join `BY_THREAD` of rows whose thread is a main thread, as a Launch's
+is (DB 536): the thread itself, which needs no other found."""
+
+
 _session = Session.__table__.alias("session")
 _session_kind = SessionKind.__table__.alias("session_kind")
 _turn = Turn.__table__.alias("pturn")

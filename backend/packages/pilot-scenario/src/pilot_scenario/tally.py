@@ -6,9 +6,13 @@ its brief, in which a sub-agent finds where the jars are counted and the
 context is compacted, the Call after it missing the cache; and, more than an
 hour later, its continuation, whose first Call waits past the hour its cache
 lives and misses it. Between the two, Ada and then Ben ask the recipe box's
-chat about the spices, a Turn each; and a job tidies the bike log's ride
-notes, its first Call reading the whole log, the one expensive Call of the
-scenario.
+chat about the spices, a Turn each, whose message its prompt holds; and a job
+tidies the bike log's ride notes, its first Call reading the whole log, the
+one expensive Call of the scenario.
+
+The log the job reads is the scenario's own, `RIDES`, and so are its last
+thinking and its last words, `WEIGHED` and `TIDIED`, and the chat's answer to
+Ada, `SHELVES`; every other text is a few invented words.
 
 Its Calls and Turns give each figure of the dashboard a case: 16 Calls over
 5 Turns of Pilot's, three Sessions of Pilot's, five threads, each seeded
@@ -33,7 +37,8 @@ from pilot_scenario.script import (
     Turn,
     Unit,
 )
-from pilot_scenario.transcript import MANAGED
+from pilot_scenario.transcript import MANAGED, written
+from pilot_scenario.transcript_tool_calls import text
 
 OPUS = "claude-opus-4-5"
 HAIKU = "claude-haiku-4-5-20251001"
@@ -250,6 +255,41 @@ SPICES = Session(
     sub_agents=(JARS,),
 )
 
+ADAS_WORDS = "Which spices run out first?"
+BENS_WORDS = "And which do we buy most?"
+
+ASKED = f"""\
+/chat
+
+Pilot's brief · the project's chat · project "Recipe box" · recipe-box
+The project's link: https://pilot.example/projects/recipe-box/
+
+The project's handbook:
+{text(1_600)}
+
+The message, from ada (a member):
+{ADAS_WORDS}"""
+"""The chat's first message as Pilot sent it: its skill, then a brief that
+stands ahead of Ada's words and puts them past a reader's first 1,500
+characters."""
+
+ASKED_NEXT = f"The message, from ben (a member):\n{BENS_WORDS}"
+"""Its next: another person's words, after the line that names him."""
+
+SHELVES = "\n\n".join(
+    [
+        "Cumin and sumac run out first, by the notes. Shelf by shelf:",
+        *(
+            f"**Shelf {shelf}** has {shelf % 7 + 3} jars, of which"
+            f" {shelf % 3 + 1} would not last the month."
+            for shelf in range(1, 40)
+        ),
+        "The fennel on the last shelf is all that needs no buying.",
+    ]
+)
+"""The chat's answer to Ada: more words than a reader is given of a block at
+first."""
+
 PANTRY_CHAT = Session(
     name="pantry-chat",
     directory=STORE,
@@ -261,18 +301,20 @@ PANTRY_CHAT = Session(
         chat="project",
         turns=(
             Turn(
-                message="Which spices run out first?",
+                message=ASKED,
                 at=600,
                 ended=650,
                 cause="person",
                 author="ada",
+                words=ADAS_WORDS,
             ),
             Turn(
-                message="And which do we buy most?",
+                message=ASKED_NEXT,
                 at=1_900,
                 ended=1_920,
                 cause="person",
                 author="ben",
+                words=BENS_WORDS,
             ),
         ),
     ),
@@ -283,7 +325,8 @@ PANTRY_CHAT = Session(
                 Prompt(
                     at=603,
                     source="sdk",
-                    characters=120,
+                    characters=len(written(ASKED)),
+                    message=ASKED,
                     steps=(
                         Call(
                             at=616,
@@ -310,6 +353,7 @@ PANTRY_CHAT = Session(
                                 cache_read=16_900,
                                 output=410,
                             ),
+                            said=SHELVES,
                         ),
                     ),
                 ),
@@ -321,7 +365,8 @@ PANTRY_CHAT = Session(
                 Prompt(
                     at=1_903,
                     source="sdk",
-                    characters=96,
+                    characters=len(written(ASKED_NEXT)),
+                    message=ASKED_NEXT,
                     steps=(
                         Call(
                             at=1_915,
@@ -340,6 +385,42 @@ PANTRY_CHAT = Session(
         ),
     ),
 )
+
+_LOGGED = 48_000
+"""The characters of the log the job reads."""
+
+
+def _ride(number: int) -> str:
+    """A ride's line in the log."""
+    noted = ", and the new chain went on after it" if number == 700 else ""
+    return f"Ride {number}: {number % 37 + 8} km along the canal{noted}"
+
+
+RIDES = "\n".join(_ride(number) for number in range(1, 2_000))[:_LOGGED]
+"""The log, a line a ride: far more lines than a reader shows of a result at
+first, and past its first 1,500 characters the line that names the chain."""
+
+WEIGHED = """\
+The log has every ride of the year.
+Its distances add up, but for the week of the storm.
+The chain was changed once, after ride 700.
+The notes should say so, and nothing else of it.
+Then the map is all that is left to add."""
+"""What the job thought before its last words, a line a thought."""
+
+TIDIED = """\
+Each ride has its day, its **distance** and its [map](https://maps.example/ride), as \
+the [log](rides.md) has them.
+
+The log wrote <b>new chain</b> beside the last one, with a picture:
+
+![The new chain](https://pictures.example/chain.png)
+
+<script>document.title = "Ridden"</script>
+
+\x1b[32mthree rides kept\x1b[0m, none dropped"""
+"""The job's last words, with what a page that shows a transcript may neither
+run nor fetch: HTML, a script and an image, and a terminal's colour."""
 
 RIDE_NOTES = Session(
     name="ride-notes",
@@ -381,7 +462,8 @@ RIDE_NOTES = Session(
                                     "Read",
                                     "projects/bike-log/rides.md",
                                     took=2,
-                                    characters=48_000,
+                                    characters=_LOGGED,
+                                    gave=RIDES,
                                 ),
                             ),
                         ),
@@ -412,6 +494,8 @@ RIDE_NOTES = Session(
                                 cache_read=97_700,
                                 output=210,
                             ),
+                            thought=WEIGHED,
+                            said=TIDIED,
                         ),
                     ),
                 ),

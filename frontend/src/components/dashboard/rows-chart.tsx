@@ -1,72 +1,132 @@
 /**
- * The Rows presentation (F163.3; the mockup's `rows.js`), drawn from its geometry
- * (`rows-layout.ts`) at the card's width, down to 320 px: the legend of the color's values, each
- * with the first stacked measure's amount and its share of All; the headings' row, the page's own
- * elements over the chart's columns, in sight while the rows scroll; the All row; a row per value
- * of the By, its label cut to its column and whole in its tooltip where it is cut, its time under
- * it where the By's values have one; each measure's bar, split by the color, and figure; the
- * peers' median per column. A measure's heading is its column's (`measure-heads.tsx`), its slot
- * the column's width. Past 40 rows, Show all draws up to 1,000 until what is shown changes.
- * A row is a button where the view drills into its value (`onDrill`, by its place in the answer).
+ * The Rows presentation (F163.3; the mockup's `rows.js`), drawn from its geometry (`rows-layout.ts`) at the
+ * card's width, down to 320 px: the legend of the color's values, each with the first stacked measure's
+ * amount and its share of All, which lights them; the headings' row, the page's own elements over the chart's
+ * columns, in sight while the rows scroll; the All row; a row per value of the By, its label cut to its
+ * column, its time under it where the By's values have one; each measure's bar, split by the color, and
+ * figure; the peers' median per column. A measure's heading is its column's (`measure-heads.tsx`), its slot
+ * the column's width. Past 40 rows, Show all draws up to 1,000 until what is shown changes. A row is a button
+ * where the view drills into its value, or where it is a Call's, whose conversation a press reads, the
+ * transcript's sign after its label (`onDrill`, by its place in the answer). The row of the call selected in
+ * the reader is marked, and brought into sight or held where it was pressed (`use-selected-row.ts`). Under
+ * the pointer a row has the items' sign, which opens the drawer on what is behind it (`row-control.tsx`), as
+ * a press on the All row opens it on all, the rows standing where they were pressed. The rows that hold the
+ * focus stand first, each with its ring, which drops it; a row of a value a view can be opened on has one
+ * under the pointer, which opens it (`focus-ring.tsx`); the label is cut short of both. What follows the
+ * pointer (`rows-pointer.ts`, `use-chart-pointer.ts`), its panel, over a label its whole name, and the
+ * crosshair over the columns, is drawn by hand.
  */
 
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
-import type { Measure } from '@/lib/dashboard/clip';
-import { figure, percent, whole } from '@/lib/dashboard/figures';
-import { layOut, SHOW_ALL, type Layout, type Rows } from '@/lib/dashboard/rows-layout';
-import { cn } from '@/lib/utils';
+import { useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
+import type { CallSelection } from '@/hooks/use-call-selection';
+import { useChartBox } from '@/hooks/use-chart-box';
+import { useChartPointer } from '@/hooks/use-chart-pointer';
+import type { RowsDrill } from '@/hooks/use-drills';
+import type { FocusMoves } from '@/hooks/use-focus';
 import type { Heads } from '@/hooks/use-measure-heads';
+import { useSelectedRow } from '@/hooks/use-selected-row';
+import { useViewWords } from '@/hooks/use-view-words';
+import { timeWords } from '@/lib/dashboard/describe';
+import { whole } from '@/lib/dashboard/figures';
+import { DROPS, opensOn, ringOf, type Ring } from '@/lib/dashboard/focus';
+import { legendOf } from '@/lib/dashboard/legend';
+import { valueShown } from '@/lib/dashboard/palette';
+import { stateOf } from '@/lib/dashboard/queries';
+import { layOut, SHOW_ALL, TRANSCRIPT_SIZE, type Layout, type Rows } from '@/lib/dashboard/rows-layout';
+import { rowsCross, rowsTip, rowsUnder } from '@/lib/dashboard/rows-pointer';
+import { placeKey, readState, type ViewState } from '@/lib/dashboard/state';
+import { cn } from '@/lib/utils';
+import { FocusRing } from './focus-ring';
+import { Legend } from './legend';
+import { paintLit } from './lit-paint';
 import { MeasureHead } from './measure-heads';
-
-const measures = new Map<string, Measure>();
-
-/** Text measured on a canvas in `family`, the font the chart's text is drawn in. */
-function measureIn(family: string): Measure {
-  let found = measures.get(family);
-  if (found === undefined) {
-    const context = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D;
-    found = (text, size, weight) => {
-      context.font = `${weight} ${size}px ${family}`;
-      return context.measureText(text).width;
-    };
-    measures.set(family, found);
-  }
-  return found;
-}
-
-/** The width of what `ref` holds, and the font it draws text in, as they stand. */
-function useBox(ref: RefObject<HTMLDivElement | null>): { width: number; measure: Measure | null } {
-  const [box, setBox] = useState<{ width: number; measure: Measure | null }>({ width: 0, measure: null });
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (element === null) return;
-    const measure = measureIn(getComputedStyle(element).fontFamily);
-    const read = () => setBox((was) => (was.width === element.clientWidth && was.measure === measure ? was : { width: element.clientWidth, measure }));
-    read();
-    const observer = new ResizeObserver(read);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [ref]);
-  return box;
-}
+import { paintCross } from './pointer-paint';
+import { RowControl } from './row-control';
+import { TranscriptSign } from './transcript-sign';
 
 interface RowsChartProps {
   rows: Rows;
   heads: Heads;
   relative: boolean;
-  onDrill: ((index: number) => void) | undefined;
+  /** Takes the color's values a press on the legend lights; none while the rows drawn are not in the view's color. */
+  onLit: ((lit: ViewState['lit']) => void) | undefined;
+  onDrill: RowsDrill | undefined;
+  /** The call selected in the reader, whose row is marked where the rows are Calls. */
+  selection: CallSelection | null;
+  /** Opens the drawer on the items of a row, or of all with none; none while the rows drawn are not the view's. */
+  onItems: ((row: Row | null) => void) | undefined;
+  /** What the rings do; none while the rows drawn are not the view's. */
+  focus: FocusMoves | undefined;
 }
 
-export function RowsChart({ rows, heads, relative, onDrill }: RowsChartProps) {
+type Row = Rows['rows'][number];
+
+const keyOf = ({ key }: Row) => (key === null ? null : String(key));
+
+/** What stands for the items behind a row, and what a press on it and on the All row does. */
+const ITEMS = '≡';
+const ITEMS_OF_ROW = 'The items behind this row';
+const ITEMS_OF_ALL = 'All items';
+
+/** Whether a row is that of the call selected: one whose press reads a conversation is a Call's. */
+const isSelected = ({ transcript, key }: Layout['rows'][number], selection: CallSelection | null) => selection !== null && transcript !== null && key === String(selection.call);
+
+/** The drawer's list of the row `selected`, or of all with none, in the place `state` is in. */
+const listOf = (state: ViewState, selected: ViewState['selected']) => JSON.stringify([placeKey(state), selected]);
+
+export function RowsChart({ rows, heads, relative, onLit, onDrill, selection, onItems, focus }: RowsChartProps) {
   const holder = useRef<HTMLDivElement>(null);
-  const { width, measure } = useBox(holder);
+  const { width, measure } = useChartBox(holder);
   // Show all holds for the answer it was asked on.
   const [allFor, setAllFor] = useState<string | null>(null);
   const all = allFor === rows.address;
-  const layout = width > 0 && measure !== null ? layOut(rows, { width, relative, all, measure, names: heads.names }) : null;
+  const words = useViewWords();
+  const drawn = readState(stateOf(rows.address));
+  const part = words.dimensions?.dimensions?.find((dimension) => dimension.key === rows.by.key);
+  const ring = (row: Row) => ringOf(part, { key: keyOf(row), holds: row.focus }, drawn.focus);
+  const layout = width > 0 && measure !== null ? layOut(rows, { width, relative, all, measure, names: heads.names, ringOf: ring }) : null;
+  const cross = useRef<SVGGElement>(null);
+  const time = timeWords(drawn.time, words);
+  const tip = useRef<HTMLDivElement>(null);
+  const pointer = useChartPointer(tip, (at) => {
+    if (cross.current === null || layout === null || measure === null) return [];
+    paintCross(cross.current, at === null ? [] : rowsCross(layout, at, measure));
+    const hit = at === null ? null : rowsUnder(layout, at);
+    return hit === null ? [] : rowsTip(rows, layout, hit, heads.names, time);
+  });
+  const drill: RowsDrill = (index) => {
+    const act = onDrill?.(index) ?? null;
+    return act === null
+      ? null
+      : () => {
+          pointer.leave();
+          act();
+        };
+  };
+  // What was last asked for among the rows, the items of one or of all.
+  const [listed, setListed] = useState<string | null>(null);
+  const lists = heads.state.drawer && listed === listOf(heads.state, heads.state.selected);
+  useSelectedRow(holder, selection, layout !== null && layout.rows.some((row) => isSelected(row, selection)), lists);
+  const legend = legendOf(rows, heads.names);
+  const press = (index: number, at: Ring) => {
+    pointer.leave();
+    const row = rows.rows[index];
+    if (at === 'rest') focus!.drop();
+    else focus!.open(rows.by.key, keyOf(row)!, row.label);
+  };
+  const rings: Rings = { over: pointer.leave, press: focus === undefined ? undefined : press, opens: part === undefined ? '' : opensOn(part) };
+  const list =
+    onItems === undefined
+      ? undefined
+      : (index: number | null) => {
+          pointer.leave();
+          const row = index === null ? null : rows.rows[index];
+          setListed(listOf(heads.state, row === null ? null : { value: keyOf(row) }));
+          onItems(row);
+        };
   return (
     <>
-      <Legend rows={rows} names={heads.names} />
+      {legend !== null && <Legend legend={legend} lit={heads.state.lit} onLit={onLit} show={(values, lit) => paintLit(holder.current!, values, lit)} />}
       <div ref={holder} className="bars">
         {layout !== null && (
           <>
@@ -76,7 +136,7 @@ export function RowsChart({ rows, heads, relative, onDrill }: RowsChartProps) {
                 Nothing in this scope
               </div>
             ) : (
-              <Plot layout={layout} onDrill={onDrill} />
+              <Plot layout={layout} selection={selection} onDrill={drill} onItems={list} rings={rings} surface={pointer.surface} cross={cross} />
             )}
             {layout.total > layout.shown && (
               <div className="showall" data-testid="dashboard.cut">
@@ -96,40 +156,8 @@ export function RowsChart({ rows, heads, relative, onDrill }: RowsChartProps) {
           </>
         )}
       </div>
+      <div ref={tip} className="dash-tip" hidden data-testid="dashboard.tip" />
     </>
-  );
-}
-
-/** The color's values, with the first stacked measure's amounts and their shares of All. */
-function Legend({ rows, names }: { rows: Rows; names: readonly string[] }) {
-  const color = rows.color;
-  if (color === null) return null;
-  const stacked = rows.measures.findIndex((measure) => measure.stacks);
-  if (stacked < 0) {
-    return (
-      <div className="legend" data-testid="dashboard.legend">
-        <span className="lbl">Color {color.label}: no measure shown stacks.</span>
-      </div>
-    );
-  }
-  const measure = rows.measures[stacked];
-  const total = rows.all.values[stacked] ?? 0;
-  return (
-    <div className="legend" data-testid="dashboard.legend">
-      <span className="lbl">
-        {color.label}, by {names[stacked]}
-      </span>
-      {color.values.map((value, index) => (
-        <span key={value.others > 0 ? '…' : String(value.key)} className="lg" data-testid="dashboard.legend.value">
-          <span className="sw" style={{ background: value.others > 0 ? 'var(--series-other)' : `var(--series-${index % 20})` }} />
-          {value.label ?? String(value.key)}
-          <span className="amt">
-            {figure(measure.format, value.total)}
-            {total && value.total !== null ? ` · ${percent(value.total / total)}` : ''}
-          </span>
-        </span>
-      ))}
-    </div>
   );
 }
 
@@ -158,24 +186,56 @@ function Headings({ layout, heads }: { layout: Layout; heads: Heads }) {
   );
 }
 
-function Plot({ layout, onDrill }: { layout: Layout; onDrill: RowsChartProps['onDrill'] }) {
-  const { all } = layout;
-  const press = (index: number) => ({
-    role: 'button',
-    tabIndex: 0,
-    onClick: () => onDrill!(index),
-    onKeyDown: (event: KeyboardEvent) => {
-      if (event.key !== 'Enter' && event.key !== ' ') return;
-      event.preventDefault();
-      onDrill!(index);
-    },
-  });
+/** The rows' rings: what one under the pointer opens, in words, what a press on a row's does, and what the pointer over one takes away. */
+interface Rings {
+  opens: string;
+  press: ((index: number, at: Ring) => void) | undefined;
+  over: () => void;
+}
+
+/** A bar's part in its hue, muted with the color's value it is of. */
+const segmentStyle = ({ fill, value }: Layout['rows'][number]['cells'][number]['segments'][number]): CSSProperties =>
+  value === null ? { fill } : { fill, ['--shown' as string]: valueShown(value) };
+
+interface PlotProps {
+  layout: Layout;
+  /** The call selected, whose row is marked. */
+  selection: CallSelection | null;
+  onDrill: RowsDrill;
+  /** Takes a row's place, or none for all. */
+  onItems: ((index: number | null) => void) | undefined;
+  rings: Rings;
+  surface: ReturnType<typeof useChartPointer>['surface'];
+  /** The crosshair's node, rendered empty. */
+  cross: RefObject<SVGGElement | null>;
+}
+
+function Plot({ layout, selection, onDrill, onItems, rings, surface, cross }: PlotProps) {
+  const { all, focusEnd } = layout;
+  const acts = layout.rows.map((_, index) => onDrill(index));
+  /** The props of what is a button named `label` that does `act`; none for one that does nothing. */
+  const press = (label: string, act: (() => void) | null) =>
+    act === null
+      ? {}
+      : {
+          role: 'button',
+          tabIndex: 0,
+          'aria-label': label,
+          onClick: act,
+          onKeyDown: (event: KeyboardEvent) => {
+            if (event.key !== 'Enter' && event.key !== ' ') return;
+            event.preventDefault();
+            act();
+          },
+        };
+  /** Where a sign stands in its row, and what the pointer over it takes away. */
+  const signIn = (row: Layout['rows'][number]) => ({ y: row.first, top: row.y, height: layout.rowHeight - 2, onOver: rings.over });
   return (
-    <svg width={layout.width} height={layout.height} className="chart rowschart" data-testid="dashboard.rows">
+    <svg width={layout.width} height={layout.height} className="chart rowschart" {...surface} data-testid="dashboard.rows">
       {layout.rules.map((x) => (
         <line key={x} x1={x} x2={x} y1={0} y2={layout.height - 2} className="grid" />
       ))}
-      <g className="allrow" data-testid="dashboard.all">
+      <g className="allrow" {...press(ITEMS_OF_ALL, onItems === undefined ? null : () => onItems(null))} data-testid="dashboard.all">
         <rect x={0} y={all.y} width={layout.width} height={all.height} rx={4} className="allbg" />
         <text x={6} y={all.baseline} className="alltext">
           {all.words}
@@ -193,19 +253,27 @@ function Plot({ layout, onDrill }: { layout: Layout; onDrill: RowsChartProps['on
       {layout.rows.map((row, index) => (
         <g
           key={index}
-          className={cn('row', row.marked && 'marked', onDrill !== undefined && 'drill')}
-          aria-label={onDrill === undefined ? undefined : row.whole}
-          {...(onDrill === undefined ? {} : press(index))}
+          className={cn('row', row.marked && 'marked', row.focus && 'focus', isSelected(row, selection) && 'sel', acts[index] !== null && 'drill')}
+          aria-current={isSelected(row, selection) || undefined}
+          {...press(row.whole, acts[index])}
           data-key={row.key}
           data-testid="dashboard.row"
         >
           <rect x={0} y={row.y} width={layout.width} height={layout.rowHeight - 2} rx={4} className="bg" />
-          <g>
-            {row.label !== row.whole && <title data-testid="dashboard.row.whole">{row.whole}</title>}
-            <text x={6} y={row.first} className="lab" data-testid="dashboard.row.label">
-              {row.label}
+          <text x={6} y={row.first} className={cn('lab', row.hover !== row.label && 'rest')} data-testid="dashboard.row.label">
+            {row.label}
+          </text>
+          {row.hover !== row.label && (
+            <text x={6} y={row.first} className="lab hover" data-testid="dashboard.row.label.hover">
+              {row.hover}
             </text>
-          </g>
+          )}
+          {row.transcript !== null && (
+            <>
+              <TranscriptSign size={TRANSCRIPT_SIZE} x={row.transcript.rest} y={row.transcript.y} className={cn('lab', row.hover !== row.label && 'rest')} />
+              {row.hover !== row.label && <TranscriptSign size={TRANSCRIPT_SIZE} x={row.transcript.hover} y={row.transcript.y} className="lab hover" />}
+            </>
+          )}
           {row.at !== null && (
             <text x={6} y={row.second} className="muted at" data-testid="dashboard.row.at">
               {row.at}
@@ -217,7 +285,7 @@ function Plot({ layout, onDrill }: { layout: Layout; onDrill: RowsChartProps['on
           {row.cells.map((cell, column) => (
             <g key={column}>
               {cell.segments.map((segment, part) => (
-                <rect key={part} x={segment.x} y={row.barY} width={segment.width} height={layout.barHeight} className="bseg" style={{ fill: segment.fill }} />
+                <rect key={part} x={segment.x} y={row.barY} width={segment.width} height={layout.barHeight} className="bseg" style={segmentStyle(segment)} />
               ))}
               {cell.mark !== null && <rect x={cell.mark.x} y={row.barY + layout.barHeight + 1} width={cell.mark.width} height={2.5} className="markline" />}
               <text x={cell.text.x} y={row.barY + layout.barHeight / 2 + 4} className="muted" data-testid="dashboard.row.value">
@@ -225,8 +293,19 @@ function Plot({ layout, onDrill }: { layout: Layout; onDrill: RowsChartProps['on
               </text>
             </g>
           ))}
+          {row.ring !== null && (
+            <FocusRing
+              ring={row.ring}
+              x={layout.ringX}
+              {...signIn(row)}
+              title={row.ring === 'rest' ? DROPS : rings.opens}
+              onPress={rings.press && (() => rings.press!(index, row.ring!))}
+            />
+          )}
+          <RowControl sign={ITEMS} x={layout.itemsX} {...signIn(row)} title={ITEMS_OF_ROW} onPress={onItems && (() => onItems(index))} testId="dashboard.row.items" />
         </g>
       ))}
+      {focusEnd !== null && <line x1={0} x2={layout.width} y1={focusEnd} y2={focusEnd} className="focusend" />}
       {layout.medians.map((median, index) => (
         <g key={index}>
           <line x1={median.x} x2={median.x} y1={layout.top - 2} y2={layout.bottom} className="medtick" />
@@ -238,6 +317,7 @@ function Plot({ layout, onDrill }: { layout: Layout; onDrill: RowsChartProps['on
           </g>
         </g>
       ))}
+      <g ref={cross} className="cross-layer" data-testid="dashboard.cross" />
     </svg>
   );
 }

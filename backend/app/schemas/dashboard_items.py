@@ -16,9 +16,8 @@ from pilot_collection.reading import (
     ThinkingBlockSchema,
     ToolCallBlockSchema,
     ToolResultBlockSchema,
-    UserBlockSchema,
 )
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 
 from app.schemas.dashboard import (
     EventDetailSchema,
@@ -29,6 +28,7 @@ from app.schemas.dashboard import (
     SpanSchema,
     StateQuerySchema,
 )
+from app.schemas.projects import MemberSchema
 
 
 class ItemColumnSchema(BaseModel):
@@ -59,17 +59,22 @@ class ItemSchema(BaseModel):
             "for its Calls"
         )
     )
-    label: str | None = Field(description="Its name; null where the key is its own")
+    label: str | None = Field(
+        description="Its name; null where the key is its own, as an event's is"
+    )
     first: datetime | None = Field(description="Its first row's moment")
     last: datetime | None = Field(description="Its last row's moment")
     values: list[float | None] = Field(
-        description="Each of the grain's figures, taken together over its rows"
+        description=(
+            "Each of the grain's figures, taken together over its rows; a call's "
+            "events are all it holds, whatever the view's scope keeps"
+        )
     )
     kinds: list[list[float] | None] = Field(
         description="Each figure's split by its token kinds, null for one without"
     )
     shown: list[ShownSchema] = Field(
-        description="Each dimension the grain shows, on an item that is one row"
+        description="Each dimension of `shows`, on an item that is one row"
     )
     focus: bool = Field(description="Whether it is the view's focus")
     conversation: uuid.UUID | None = Field(
@@ -122,7 +127,10 @@ class ItemsResponseSchema(BaseModel):
     )
     figures: list[ItemColumnSchema] = Field(description="What each item carries")
     shows: list[RowsDimensionSchema] = Field(
-        description="The dimensions shown with an item that is one row"
+        description=(
+            "The dimensions shown with an item that is one row: its grain's, a "
+            "call's conversation where the calls listed lie in several"
+        )
     )
     items: list[ItemSchema] = Field(description="The earliest first")
     total: int = Field(description="The items, those answered and the rest")
@@ -164,7 +172,7 @@ class CallsResponseSchema(BaseModel):
     conversation: uuid.UUID
     figures: list[ItemColumnSchema] = Field(description="What each call carries")
     shows: list[RowsDimensionSchema] = Field(
-        description="The dimensions shown with each call"
+        description="The dimensions shown with each call, but their conversation"
     )
     calls: list[CallSchema] = Field(description="In their file's order")
     total: int = Field(description="The calls, those answered and the rest")
@@ -172,8 +180,50 @@ class CallsResponseSchema(BaseModel):
 
 ReaderPart = Literal["received", "sent", "after"]
 
+
+class MessageBlockSchema(BaseModel):
+    """A message that reached the conversation and is no tool's result, with
+    who sent it."""
+
+    kind: Literal["user"]
+    at: AwareDatetime = Field(description="The time of the line it stood in")
+    writer: Literal["person", "brief", "parent", "notice", "unknown"] = Field(
+        description=(
+            "Who sent it: a person; Pilot or a script, a caller of Claude Code's "
+            "SDK; the agent that started or steers a sub-agent; Claude Code "
+            "itself, a notice; or, where neither the file nor a Turn of Pilot's "
+            "says, unknown"
+        )
+    )
+    person: MemberSchema | None = Field(
+        description=(
+            "The person who sent it in one of Pilot's chats, as an avatar draws "
+            "them; null on every other message, one a person typed in Claude Code "
+            "among them"
+        )
+    )
+    text: str = Field(
+        description=(
+            "Its text; the person's own words alone where `person` names them, "
+            "without what Pilot sent ahead of them"
+        )
+    )
+
+
+class ReaderToolCallBlockSchema(ToolCallBlockSchema):
+    """A tool the Call requested, with the result that answered it and the
+    sub-agent's conversation it started."""
+
+    conversation: uuid.UUID | None = Field(
+        description=(
+            "The sub-agent's conversation the call started; null where it "
+            "started none, or none the record holds"
+        )
+    )
+
+
 ReaderBlock = Annotated[
-    UserBlockSchema
+    MessageBlockSchema
     | ImageBlockSchema
     | SyntheticBlockSchema
     | AttachmentBlockSchema
@@ -181,10 +231,10 @@ ReaderBlock = Annotated[
     | ToolResultBlockSchema
     | TextBlockSchema
     | ThinkingBlockSchema
-    | ToolCallBlockSchema,
+    | ReaderToolCallBlockSchema,
     Field(discriminator="kind"),
 ]
-"""A block of a conversation's reading, as its collector serves it."""
+"""A block of a conversation in the reader."""
 
 
 class ReadingQuerySchema(StateQuerySchema):
@@ -252,6 +302,19 @@ class PlacedBlockSchema(BaseModel):
     block: ReaderBlock
 
 
+class StartedBySchema(BaseModel):
+    """The conversation that started a sub-agent's."""
+
+    conversation: uuid.UUID
+    label: str = Field(description="Its name", examples=["Sort the spices"])
+    call: int | None = Field(
+        description=(
+            "The call that started it, by its id; null where the record names "
+            "none, as for a sub-agent of an older Claude Code"
+        )
+    )
+
+
 class _ReaderHeadSchema(BaseModel):
     address: str = Field(
         description="The view's address, its state in its normal form after `#dash/`"
@@ -261,6 +324,13 @@ class _ReaderHeadSchema(BaseModel):
     )
     notes: list[str] = Field(description="A note for each part it dropped")
     conversation: uuid.UUID
+    label: str = Field(description="Its name", examples=["Sort the spices"])
+    started_by: StartedBySchema | None = Field(
+        description=(
+            "The conversation that started it, a sub-agent's; null on a main "
+            "thread, and where the record does not hold the call it names"
+        )
+    )
     status: Literal["served", "gone", "refused"] = Field(
         description=(
             "The reading served; the transcript gone from the collector's home; "

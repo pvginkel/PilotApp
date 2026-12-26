@@ -6,5 +6,10 @@ import type { ProxyOptions } from 'vite'
  * This file is never overwritten by template updates.
  */
 export function loadAppProxies(): Record<string, ProxyOptions> {
-  return {}
+  return {
+    // The environments' editors, their WebSockets with them, from the editors' proxy (codeproxy/):
+    // the dev stack's, or a Playwright worker's own (tests/support/app-services-extensions.ts). It
+    // gets the browser's own Host, as from nginx.
+    '/code/': { target: process.env.CODE_PROXY_URL || 'http://localhost:3504', ws: true },
+  }
 }

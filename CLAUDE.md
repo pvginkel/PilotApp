@@ -41,6 +41,8 @@ phase runs it with `--shipping NNN`, which counts slice NNN as shipped.
   OpenAPI-generated client, and two test suites: a Vitest unit suite beside the source, with no
   backend and none faked, and a Playwright E2E suite that boots the backend per worker.
 - **`sidecar/`** — `pilot-sync`, the store environment's sync sidecar (Go), app-owned.
+- **`codeproxy/`** — the editors' proxy (Go), app-owned, the image `pilot-codeproxy`, and the fake
+  editor the dev stack and the browser suite run it on.
 
 Everything builds through `kc project build|test|lint|setup`, run **from the repo root** — those
 verbs are cwd-bound. The toolchain lives in the `modern-app` sidecar, so ad-hoc `uv`/`pnpm`
@@ -89,6 +91,7 @@ template-owned file to add app behaviour; use the extension points instead:
 | Sidecars CI must wait for | `backend/scripts/wait-for-services.py` (the suite runner calls it) |
 | Vite plugins | `loadAppPlugins()` in `frontend/vite-plugin-extensions.ts` |
 | Settings of the Playwright backends | `loadAppBackendEnv()` in `frontend/tests/support/backend-env-extensions.ts` |
+| Services each Playwright worker runs | `startAppServices()` in `frontend/tests/support/app-services-extensions.ts` |
 | Steps of the Playwright run's setup | `loadAppGlobalSetup()` in `frontend/tests/support/global-setup-extensions.ts` |
 
 Template-owned code is improved in this repo, not in the template repos (D018): where the template
@@ -117,7 +120,8 @@ and commits what they change in it. Nothing needs to run here after a change.
 **Commit straight to `main`, small and often**, in this repo and the spec repo alike.
 
 **This repo is public; the spec repo is private.** No secret or token, and no excerpt of a real
-project, chat or decision document, goes into a commit here. Test fixtures are invented.
+project, chat or decision document, goes into a commit here. Test fixtures are invented. The slice
+review reads the diff under this rule ([`docs/change-discipline.md`](docs/change-discipline.md#public-code-private-specs)).
 
 **The frontend has no formatter, and Prettier is never run there.** It has no Prettier config:
 `pnpm check` (eslint, tsc and knip), run through `kc project lint`, judges its style, and code is
@@ -130,7 +134,7 @@ config's own count. It takes no test suite lock and starts at once. A run expect
 about 5 minutes is no targeted check and goes behind the lock, on its suite's workers: `-n 8`,
 `--workers=4`. A run on more than one worker takes the lock, and where another run holds it, exits
 with 75 having run nothing, unless `TEST_SUITE_LOCK_WAIT=1` stands before its `cexec`, as in a gate
-([`docs/slice-test-plan.md`](docs/slice-test-plan.md) §1). The frontend's unit suite takes no lock,
+([`docs/suites.md`](docs/suites.md#the-test-suite-lock)). The frontend's unit suite takes no lock,
 whole or in part: its targeted check is one file or one test
 ([`docs/unit-tests.md`](docs/unit-tests.md)).
 
@@ -186,8 +190,10 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 
 - [`docs/change-discipline.md`](docs/change-discipline.md): the rules every change obeys, which layer a test belongs in among them.
 - [`docs/unit-tests.md`](docs/unit-tests.md): the frontend's unit suite and how a test is written for it.
-- [`docs/slice-test-plan.md`](docs/slice-test-plan.md): how a slice is verified, what a phase's gate runs and how a test is named.
-- [`docs/slice-test-deployed.md`](docs/slice-test-deployed.md): its push, the rollout on `pilot-dev` and the checks there.
+- [`docs/suites.md`](docs/suites.md): the gate and the suites: what a phase's gate runs, how a test is named, a run by hand, the lock, flaky tests.
+- [`docs/slice-delivery.md`](docs/slice-delivery.md): how a slice is pushed, its build and its rollout on `pilot-dev`.
+- [`docs/slice-test-plan.md`](docs/slice-test-plan.md): how a delivered slice is accepted.
+- [`docs/slice-test-deployed.md`](docs/slice-test-deployed.md): the checks on `pilot-dev`.
 - [`docs/slice-doc-plan.md`](docs/slice-doc-plan.md): which doc surfaces a shipped slice updates.
 - [`docs/deployment.md`](docs/deployment.md): the dev and prd stages and how a change reaches each.
 - [`docs/sign-in.md`](docs/sign-in.md): who can use Pilot and how they sign in.
@@ -203,6 +209,7 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 - [`docs/sync.md`](docs/sync.md): the sync protocol and `pilot-sync`, the store's sidecar.
 - [`docs/collection.md`](docs/collection.md): the transcripts a collector publishes.
 - [`docs/collector.md`](docs/collector.md): the collector.
+- [`docs/codeproxy.md`](docs/codeproxy.md): the editors' proxy, each environment's VS Code under Pilot's origin.
 - [`docs/jobs.md`](docs/jobs.md): the supervisor of the server's long-lived jobs.
 - [`docs/controller.md`](docs/controller.md): the KubeCoder controller's client and its fake.
 - [`docs/environments.md`](docs/environments.md): the environment picker and the Environments popup.
@@ -220,6 +227,8 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 - [`docs/usage.md`](docs/usage.md): the usage limits and each turn's tokens and cost.
 - [`docs/store-update.md`](docs/store-update.md): the store's update.
 - [`docs/dashboard.md`](docs/dashboard.md): the dashboard's query engine.
-- [`docs/dashboard-screen.md`](docs/dashboard-screen.md): the dashboard screen, its tabs, scope and view.
+- [`docs/dashboard-screen.md`](docs/dashboard-screen.md): the dashboard screen, its tabs, its scope and its card's head.
+- [`docs/dashboard-charts.md`](docs/dashboard-charts.md): the dashboard's charts: rows, a table, a series, the pointer, the window.
+- [`docs/dashboard-reader.md`](docs/dashboard-reader.md): the dashboard's drawer: the items behind a row and the reader.
 - [`docs/data-tools.md`](docs/data-tools.md): the data tools' answers: a view in words, the master data, things found, the digest.
 - [`docs/waits.md`](docs/waits.md): the brain's card and timed waits.

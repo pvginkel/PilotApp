@@ -68,6 +68,34 @@ class StopCause(StrEnum):
     STORE_UPDATE = "store_update"
 
 
+class LimitWait(StrEnum):
+    """What the nudge of a run that a usage limit cut off waits for by the
+    clock, no usage halt of Pilot's covering the limit (D381). Read at
+    display, never stored."""
+
+    RESET = "reset"
+    """The reset its `halted:` line named; the nudge goes a minute after it."""
+    RETRY = "retry"
+    """The next try, an hour after its turn's end: its line named no reset
+    that could be read, or one its last nudge had waited for already."""
+
+
+class LimitWaitSchema(BaseModel):
+    """What an idle work item's nudge waits for by the clock."""
+
+    kind: LimitWait = Field(
+        description=(
+            "Which time `at` is: `reset`, the usage limit's reset as the run "
+            "named it; `retry`, the next try of a run that knows no reset to "
+            "wait for"
+        )
+    )
+    at: datetime = Field(
+        description="The reset's time, or the next try's",
+        examples=["2026-12-24T10:00:00Z"],
+    )
+
+
 class LineStepSchema(BaseModel):
     """The latest tool call of a current line."""
 
@@ -424,9 +452,18 @@ class WorkSchema(BaseModel):
         description=(
             "Whether its nudge is owed, which carries it on once nothing holds "
             "it, and it waits on nobody: a usage halt's hard stop stopped it, "
-            "`stopped`, or its turn ended under a cooperative usage halt or "
-            "its project's pause, `idle` and not done, its line saying why "
-            "(`held_reason`) (F135.3, F135.6, F141.3)"
+            "`stopped`, or its turn ended on a `halted:` line, `idle` and not "
+            "done, its line saying what holds it (`held_reason`) or what it "
+            "waits for by the clock (`limit_wait`) (F135.3, F135.6, F141.3)"
+        )
+    )
+    limit_wait: LimitWaitSchema | None = Field(
+        description=(
+            "What its owed nudge waits for by the clock: its turn ended on a "
+            "`halted:` line that names a usage limit no halt of Pilot's "
+            "covered; null while a usage halt or its project's pause holds the "
+            "nudge, which `held_reason` says, once the time has come, and "
+            "wherever the clock holds no nudge for a limit (D381)"
         )
     )
     retried: RetriedSchema | None = Field(

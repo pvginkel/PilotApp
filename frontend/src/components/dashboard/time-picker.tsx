@@ -2,7 +2,7 @@
  * The view's time, in the global toolbar (F162.1, F162.2; the mockup's `time.js`, `renderTime` and
  * `timePopover`). Collapsed, a button of the time in a few words, as a view's time is worded on
  * the panel (`timeWords`): "Quota week 46", "Last 7 days", "7 Nov – 13 Nov"; its title the time the
- * view reads, exactly, from the rows' answer. Its popover: at the left From and To over a month's
+ * view reads, exactly, from its answer. Its popover: at the left From and To over a month's
  * calendar, and Apply; at the right the catalogue's ranges, then its quota weeks, newest first;
  * at the foot the zone the times are in and when the running quota week started there.
  *
@@ -51,7 +51,7 @@ type Time = ViewState['time'];
 
 interface TimePickerProps {
   state: ViewState;
-  /** The time the view reads, as its rows' answer gives it; none where the answer drawn is of another time. */
+  /** The time the view reads, as its answer gives it; none where the answer drawn is of another time. */
   window: Rows['window'] | undefined;
   onTime: (time: Time) => void;
 }

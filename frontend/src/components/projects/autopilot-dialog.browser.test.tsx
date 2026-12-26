@@ -15,7 +15,7 @@ test('The question holds while auto pilot turns on: its answers disabled, and Es
   const drawn = (answering: boolean | null) => (
     <>
       <ShellKeys />
-      <AutopilotDialog count={1} answering={answering} onAnswer={answer} />
+      <AutopilotDialog question={{ count: 1, answering, onAnswer: answer }} />
     </>
   );
   const screen = await mount(drawn(null));

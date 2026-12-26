@@ -1,4 +1,5 @@
-import type { Locator, Page } from '@playwright/test';
+import { expect, type Locator, type Page, type Request } from '@playwright/test';
+import { DashboardReader } from './dashboard-reader';
 
 /** A dashboard address of a view tab and its view's state, after the app's path (F160.3). */
 export const dashboardAddress = (state: string, tab = 't1') => `#dash/${tab}/${state}`;
@@ -14,8 +15,8 @@ export const dashboardAddress = (state: string, tab = 't1') => `#dash/${tab}/${s
  * dimension's pane, its search, its values, Is or Is not, Filter or Mark, Add or Apply, Add as quick
  * filter and its name, and Remove (F162.4); the quick filters' line under them, each its name, its
  * count, its amount and its ×, and the dialog its × asks (F162.6); and the view's card: its head, By
- * and its list, the presentation's Rows and Table, Color and its list, Relative, and the table's Copy
- * and CSV (F163.1 to F163.3, F163.7), each list's search, its groups and its entries, each its pick,
+ * and its list, the presentation's Rows, In order, Over time and Table, the grain over time, Color
+ * and its list, Relative, and the table's Copy and CSV (F163.1 to F163.3, F163.7), each list's search, its groups and its entries, each its pick,
  * its count and its star, By's "n hidden"; + Measure and its groups of measures (F163.4); a
  * measure's heading, its name, its arrow, its menu's sign and its ×, its panel with the aggregate
  * and the grain, Filter… and Edit…, a heading dragged and the line of its drop; a threshold's pane,
@@ -24,11 +25,29 @@ export const dashboardAddress = (state: string, tab = 't1') => `#dash/${tab}/${s
  * the dialog the × asks, and the ratio's form, its name, its sides, each its figure, aggregate,
  * items and filters, its format and Save (F163.6); what the By refuses (F163.5); the
  * legend, the headings' row, the All row and a row per
- * value of the By, each its label, its time where it has one, and a figure per measure; the medians
- * and the cut past 40 rows; the table, its headings, its All row and its rows, each its label, its
- * time and its cells.
+ * value of the By, each its label, its time where it has one, and a figure per measure; the medians;
+ * the table, its headings, its All row and its rows, each its label, its time and its cells; a series
+ * (F163.3, F164.1), its plot, a panel per measure with its scale's
+ * figures, its columns, its line, its dots, its band, its medians and its rings, and what it says
+ * beside its title (F164.2), the points named on its axis and the axis' own name, the running quota
+ * week, what lies off the axis, and the lines under it past the points and the dots answered; and
+ * what follows the pointer over a chart (F164.3), its panel and its lines, the crosshair and the dot
+ * under it, and a series' surface it is read on; and the window of a series on a line (F164.5), its
+ * tools in the card's head, its Undo and the words of what is in view, and the brush of a drag that
+ * zooms; and a series' markers, their lines and their labels, and Options (F164.2), its panel, its
+ * switches, each with its count where it has one, its choice of the dots and what the automatic one
+ * chose, and the two fields of the band's length; and the events under a series (F164.6), their strip,
+ * its cells and the line that says why it holds none, the line under the chart where they failed, and
+ * Options' switch of each kind; and the legend's values, which light and mute the chart's (F164.4), and
+ * the focus's ring on a row and its label in a series (F164.7); and the drawer (F165.1), the head's
+ * Items toggle and a row's sign that open it, its divider, its head, its cross, how many items it lists,
+ * their grain, the way back from an item's calls, and the list, its headings, which sort it, and its items,
+ * each its name, its time, its cells, its ring and, where a press on it reads a conversation, the
+ * transcript's sign, as a row by Call has it; and the reader in its place (F165.2, `dashboard-reader.ts`).
  */
 export class DashboardPage {
+  /** The conversation read in the drawer. */
+  readonly reader: DashboardReader;
   readonly screen: Locator;
   readonly toolbar: Locator;
   readonly reset: Locator;
@@ -96,8 +115,12 @@ export class DashboardPage {
   readonly byMore: Locator;
   readonly color: Locator;
   readonly colorWords: Locator;
+  readonly presentation: Locator;
   readonly rowsPresentation: Locator;
+  readonly orderPresentation: Locator;
+  readonly timePresentation: Locator;
   readonly tablePresentation: Locator;
+  readonly grains: Locator;
   readonly relative: Locator;
   readonly copy: Locator;
   readonly csv: Locator;
@@ -107,6 +130,7 @@ export class DashboardPage {
   readonly tableRows: Locator;
   readonly tableLabels: Locator;
   readonly legend: Locator;
+  readonly legendValues: Locator;
   readonly byHeading: Locator;
   readonly measureHeadings: Locator;
   readonly measurePane: Locator;
@@ -146,8 +170,61 @@ export class DashboardPage {
   readonly times: Locator;
   readonly medians: Locator;
   readonly empty: Locator;
+  readonly series: Locator;
+  readonly seriesPanels: Locator;
+  readonly seriesNames: Locator;
+  readonly seriesCaption: Locator;
+  readonly runningWeek: Locator;
+  readonly runningWords: Locator;
+  readonly offAxis: Locator;
+  readonly seriesCut: Locator;
+  readonly seriesSaid: Locator;
+  readonly seriesDotsCut: Locator;
+  readonly seriesSurface: Locator;
+  readonly rowsChart: Locator;
+  readonly tip: Locator;
+  readonly tipHeads: Locator;
+  readonly cross: Locator;
+  readonly crossWords: Locator;
+  readonly hotDot: Locator;
+  readonly brush: Locator;
+  readonly windowTools: Locator;
+  readonly inViewWords: Locator;
+  readonly undoZoom: Locator;
+  readonly seriesMarkers: Locator;
+  readonly seriesMarkerLabels: Locator;
+  readonly eventStrip: Locator;
+  readonly eventCells: Locator;
+  readonly errorCells: Locator;
+  readonly noEvents: Locator;
+  readonly eventsFailed: Locator;
+  readonly options: Locator;
+  readonly optionsPanel: Locator;
+  readonly optionsClose: Locator;
+  readonly dotsOption: Locator;
+  readonly dotsInfo: Locator;
+  readonly dotsInfoWords: Locator;
+  readonly bandLength: Locator;
+  readonly bandReads: Locator;
+  readonly bandBefore: Locator;
+  readonly focusLabels: Locator;
+  readonly items: Locator;
+  readonly drawer: Locator;
+  readonly drawerDivider: Locator;
+  readonly drawerTitle: Locator;
+  readonly drawerClose: Locator;
+  readonly drawerCount: Locator;
+  readonly drawerGrain: Locator;
+  readonly drawerBack: Locator;
+  readonly drawerList: Locator;
+  readonly drawerSorts: Locator;
+  readonly drawerItems: Locator;
+  readonly drawerNames: Locator;
+  readonly drawerTimes: Locator;
+  readonly drawerEmpty: Locator;
 
   constructor(private readonly page: Page) {
+    this.reader = new DashboardReader(page);
     this.screen = page.getByTestId('dashboard');
     this.toolbar = page.getByTestId('dashboard.toolbar');
     this.reset = page.getByTestId('dashboard.reset');
@@ -215,8 +292,12 @@ export class DashboardPage {
     this.byMore = page.getByTestId('dashboard.by.more');
     this.color = page.getByTestId('dashboard.color');
     this.colorWords = page.getByTestId('dashboard.color.words');
+    this.presentation = this.cardHead.getByRole('group', { name: 'Presentation' }).getByRole('button');
     this.rowsPresentation = page.getByTestId('dashboard.presentation.rows');
+    this.orderPresentation = page.getByTestId('dashboard.presentation.order');
+    this.timePresentation = page.getByTestId('dashboard.presentation.time');
     this.tablePresentation = page.getByTestId('dashboard.presentation.table');
+    this.grains = this.cardHead.getByRole('group', { name: 'Grain' }).getByRole('button');
     this.relative = page.getByTestId('dashboard.relative');
     this.copy = page.getByTestId('dashboard.copy');
     this.csv = page.getByTestId('dashboard.csv');
@@ -226,6 +307,7 @@ export class DashboardPage {
     this.tableRows = page.getByTestId('dashboard.table.row');
     this.tableLabels = page.getByTestId('dashboard.table.row.label');
     this.legend = page.getByTestId('dashboard.legend');
+    this.legendValues = page.getByTestId('dashboard.legend.value');
     this.byHeading = page.getByTestId('dashboard.heads.by');
     this.measureHeadings = page.getByTestId('dashboard.heads.measure');
     this.measurePane = page.getByTestId('dashboard.measure-pane');
@@ -265,11 +347,171 @@ export class DashboardPage {
     this.times = page.getByTestId('dashboard.row.at');
     this.medians = page.getByTestId('dashboard.median');
     this.empty = page.getByTestId('dashboard.empty');
+    this.series = page.getByTestId('dashboard.series');
+    this.seriesPanels = page.getByTestId('dashboard.series.panel');
+    this.seriesNames = page.getByTestId('dashboard.series.name');
+    this.seriesCaption = page.getByTestId('dashboard.series.caption');
+    this.runningWeek = page.getByTestId('dashboard.series.running');
+    this.runningWords = page.getByTestId('dashboard.series.running.words');
+    this.offAxis = page.getByTestId('dashboard.series.off');
+    this.seriesCut = page.getByTestId('dashboard.series.cut');
+    this.seriesSaid = page.getByTestId('dashboard.series.said');
+    this.seriesDotsCut = page.getByTestId('dashboard.series.dots-cut');
+    this.seriesSurface = page.getByTestId('dashboard.series.surface');
+    this.rowsChart = page.getByTestId('dashboard.rows');
+    this.tip = page.getByTestId('dashboard.tip');
+    this.tipHeads = this.tip.locator('.t');
+    this.cross = page.getByTestId('dashboard.cross').locator('line');
+    this.crossWords = page.getByTestId('dashboard.cross.words');
+    this.hotDot = page.getByTestId('dashboard.cross').locator('.hotdot');
+    this.brush = page.getByTestId('dashboard.brush');
+    this.windowTools = page.getByTestId('dashboard.window');
+    this.inViewWords = page.getByTestId('dashboard.window.words');
+    this.undoZoom = page.getByTestId('dashboard.window.undo');
+    this.seriesMarkers = page.getByTestId('dashboard.series.marker');
+    this.seriesMarkerLabels = page.getByTestId('dashboard.series.marker.label');
+    this.eventStrip = page.getByTestId('dashboard.series.events');
+    this.eventCells = this.eventStrip.locator('path.evcell:not(.err)');
+    this.errorCells = this.eventStrip.locator('path.evcell.err');
+    this.noEvents = page.getByTestId('dashboard.series.events.none');
+    this.eventsFailed = page.getByTestId('dashboard.series.events-failed');
+    this.options = page.getByTestId('dashboard.options');
+    this.optionsPanel = page.getByTestId('dashboard.options.panel');
+    this.optionsClose = page.getByTestId('dashboard.options.close');
+    this.dotsOption = page.getByTestId('dashboard.options.dots');
+    this.dotsInfo = page.getByTestId('dashboard.options.dots.info');
+    this.dotsInfoWords = page.getByTestId('dashboard.options.dots.info.words');
+    this.bandLength = page.getByTestId('dashboard.options.length');
+    this.bandReads = page.getByTestId('dashboard.options.length.read');
+    this.bandBefore = page.getByTestId('dashboard.options.length.before');
+    this.focusLabels = page.getByTestId('dashboard.series.focus');
+    this.items = page.getByTestId('dashboard.items');
+    this.drawer = page.getByTestId('dashboard.drawer');
+    this.drawerDivider = page.getByTestId('dashboard.drawer.divider');
+    this.drawerTitle = page.getByTestId('dashboard.drawer.title');
+    this.drawerClose = page.getByTestId('dashboard.drawer.close');
+    this.drawerCount = page.getByTestId('dashboard.drawer.count');
+    this.drawerGrain = page.getByTestId('dashboard.drawer.grain');
+    this.drawerBack = page.getByTestId('dashboard.drawer.back');
+    this.drawerList = page.getByTestId('dashboard.drawer.list');
+    this.drawerSorts = page.getByTestId('dashboard.drawer.sort');
+    this.drawerItems = page.getByTestId('dashboard.drawer.item');
+    this.drawerNames = page.getByTestId('dashboard.drawer.item.name');
+    this.drawerTimes = page.getByTestId('dashboard.drawer.item.at');
+    this.drawerEmpty = page.getByTestId('dashboard.drawer.empty');
+  }
+
+  /** A switch of Options, a part of a series, or a kind of marker or of event, by its key. */
+  option(part: 'cols' | 'med' | 'band' | `marker.${string}` | `event.${string}`): Locator {
+    return this.page.getByTestId(`dashboard.options.${part}`);
+  }
+
+  /** Options' choice of which dots a series draws. */
+  dotsChoice(dots: 'all' | 'out' | 'none'): Locator {
+    return this.page.getByTestId(`dashboard.options.dots.${dots}`);
+  }
+
+  /** Options' switches, or the line in their place, under the heading `heading`. */
+  optionGroup(heading: 'Markers' | 'Events' | 'Error events' | 'Other events'): Locator {
+    return this.optionsPanel.getByRole('group', { name: heading, exact: true });
+  }
+
+  /** The switches of Options' kinds of marker, or of event that are errors or are none, each its name and its count, "Model and effort 2". */
+  kindOptions(heading: 'Markers' | 'Error events' | 'Other events'): Promise<string[]> {
+    return this.optionGroup(heading).evaluate((group) =>
+      Array.from(group.querySelectorAll('.l'), (kind) => Array.from(kind.childNodes).filter((part) => !(part instanceof Element && part.ariaHidden === 'true')).map((part) => part.textContent).join(' ')),
+    );
+  }
+
+  /** The lines of the pointer's panel under its head, each a figure at its name, "Cost: $1.18 · n 3", a marker or a note, one of the figure the pointer is on after a `>`, one of a kind of event the chart does not draw in brackets. */
+  tipLines(): Promise<string[]> {
+    return this.tip.evaluate((tip) =>
+      Array.from(tip.querySelectorAll('.r, .marker, .note'), (line) => {
+        const [name, words] = Array.from(line.children, (part) => part.textContent);
+        const said = line.children.length === 0 ? line.textContent : `${name}: ${words}`;
+        return line.classList.contains('off') ? `(${said})` : `${line.classList.contains('on') ? '> ' : ''}${said}`;
+      }),
+    );
+  }
+
+  /** Resolves once the view stands where it stays: its quick filters' counts have come, and nothing over the card moves it any more; and its figures, with a series' events, which are asked after it. */
+  async settled(): Promise<void> {
+    await expect(this.quickFilter('Cache misses').count).toHaveText(/\d/);
+    await expect(this.measureHeadings).not.toHaveCount(0);
+    await expect(this.series.and(this.page.locator('[aria-busy="true"]'))).toHaveCount(0);
   }
 
   /** The row whose label is `label`. */
   row(label: string): Locator {
     return this.rows.filter({ has: this.page.getByTestId('dashboard.row.label').getByText(label, { exact: true }) });
+  }
+
+  /** The row by Call of the call `id`, the record's. */
+  callRow(id: string): Locator {
+    return this.rows.and(this.page.locator(`[data-key="${id}"]`));
+  }
+
+  /** The keys of the rows marked as the call selected in the reader. */
+  selectedRows(): Promise<string[]> {
+    return this.rows.and(this.page.locator('.sel[aria-current="true"]')).evaluateAll((rows) => rows.map((row) => row.getAttribute('data-key') ?? ''));
+  }
+
+  /** Whether a row stands whole in sight in the main area, under the headings there. */
+  rowInSight(row: Locator): Promise<boolean> {
+    return row.locator('.bg').evaluate((drawn) => {
+      const { top, bottom } = drawn.getBoundingClientRect();
+      const [heads, main] = [document.querySelector('[data-testid="dashboard.heads"]')!, drawn.closest('.dash-main')!].map((each) => each.getBoundingClientRect());
+      return top >= heads.bottom && bottom <= main.bottom;
+    });
+  }
+
+  /** A row's sign that opens the drawer on the items behind it, there while the pointer is on the row. */
+  rowItems(row: Locator): Locator {
+    return row.getByTestId('dashboard.row.items');
+  }
+
+  /** The drawer's heading named `name`, its arrow left out, which sorts the list. */
+  drawerSort(name: string): Locator {
+    return this.drawerSorts.filter({ hasText: new RegExp(`^${name}[▲▼]?$`) });
+  }
+
+  /** The item of the drawer's list named `name`. */
+  drawerItem(name: string): Locator {
+    return this.drawerItems.filter({ has: this.page.getByTestId('dashboard.drawer.item.name').getByText(name, { exact: true }) });
+  }
+
+  /** What the drawer's list says of each of its items under the heading `name`, in its order. */
+  async drawerColumn(name: string): Promise<string[]> {
+    return this.drawerList.evaluate((list, heading) => {
+      const at = Array.from(list.querySelectorAll('th'), (head) => head.textContent.replace(/[▲▼]$/, '')).indexOf(heading);
+      if (at < 0) throw new Error(`The drawer's list has no column ${heading}`);
+      return Array.from(list.querySelectorAll('tbody tr'), (row) => row.children[at].textContent);
+    }, name);
+  }
+
+  /** The drawer's list's scroll, down and sideways. */
+  drawerScroll(): Promise<{ top: number; left: number }> {
+    return this.drawerList.evaluate((list) => ({ top: list.scrollTop, left: list.scrollLeft }));
+  }
+
+  /** The transcript's sign of a row, or of an item of the drawer's list, where a press on it reads a conversation; the one drawn, of the two a chart's row has for its label at rest and under the pointer. */
+  transcriptSign(row: Locator): Locator {
+    return row.getByTestId('dashboard.transcript-sign').filter({ visible: true });
+  }
+
+  /** The focus's ring on a row, or on an item of the drawer's list: at rest where the row holds the focus, else there while the pointer is on the row. */
+  ring(row: Locator): Locator {
+    return row.getByTestId('dashboard.focus-ring');
+  }
+
+  /** The legend's value labelled `label`, which lights it. */
+  legendValue(label: string): Locator {
+    return this.legendValues.filter({ hasText: label });
+  }
+
+  /** How strongly each of `marks` is drawn, a bar's part, or a hue's columns or dots in a series: 0.3 where its value is muted. */
+  strengths(marks: Locator): Promise<number[]> {
+    return marks.evaluateAll((all) => all.map((mark) => Number(getComputedStyle(mark).opacity)));
   }
 
   /** The heading of the measure named `name`: the heading, its name's button, which sorts, its arrow, its menu's sign and its ×. */
@@ -282,6 +524,36 @@ export class DashboardPage {
       menu: head.getByTestId('dashboard.measure.menu'),
       remove: head.getByTestId('dashboard.measure.remove'),
     };
+  }
+
+  /** The grain over time named `name`: Week, Day, Weekday or Hour. */
+  grain(name: string): Locator {
+    return this.grains.filter({ hasText: new RegExp(`^${name}$`) });
+  }
+
+  /**
+   * A series' panel `index`: its scale's figures, from 0 up; its paths, one a hue, its columns and its dots; its line over time;
+   * its band and the rolling median through it; the peers' median, its line and its name; and the outliers' rings and the focus's, a path each.
+   */
+  seriesPanel(index: number): Record<'scale' | 'columns' | 'dots' | 'line' | 'band' | 'rolling' | 'median' | 'medianName' | 'rings' | 'focusRings', Locator> {
+    const panel = this.seriesPanels.nth(index);
+    return {
+      scale: panel.getByTestId('dashboard.series.scale'),
+      columns: panel.locator('path.column'),
+      dots: panel.locator('path.dot'),
+      line: panel.locator('path.pline'),
+      band: panel.locator('path.band'),
+      rolling: panel.locator('path.bandmed'),
+      median: panel.locator('line.medline'),
+      medianName: panel.getByTestId('dashboard.series.median'),
+      rings: panel.locator('path.outring'),
+      focusRings: panel.locator('path.focusring'),
+    };
+  }
+
+  /** A tool of the chart's window in the card's bar: a pan to its left or right, a zoom in or out, or Fit. */
+  windowTool(tool: 'left' | 'right' | 'in' | 'out' | 'fit'): Locator {
+    return this.page.getByTestId(`dashboard.window.${tool}`);
   }
 
   /** A choice of the heading's panel: an aggregate or a grain, by its key. */
@@ -436,17 +708,22 @@ export class DashboardPage {
     return this.reads('/api/dashboard/rows');
   }
 
+  /** The states the page asks the series of from the call on, as it sends them; read by the answer. */
+  seriesReads(): () => string[] {
+    return this.reads('/api/dashboard/series');
+  }
+
   /**
    * The states whose rows the server answered from the call on, a read the page cancelled left
    * out, as the dev server's second mount of a query cancels the first's; read by the answer.
    */
   rowsAnswered(): () => string[] {
-    const states: string[] = [];
-    this.page.on('requestfinished', (request) => {
-      const url = new URL(request.url());
-      if (url.pathname === '/api/dashboard/rows') states.push(url.searchParams.get('state') ?? '');
-    });
-    return () => states;
+    return this.reads('/api/dashboard/rows', 'requestfinished');
+  }
+
+  /** The states whose series the server answered from the call on, a read the page cancelled left out as `rowsAnswered()` leaves it; read by the answer. */
+  seriesAnswered(): () => string[] {
+    return this.reads('/api/dashboard/series', 'requestfinished');
   }
 
   /** The states the page asks the quick filters' counts of from the call on, each a task started; read by the answer. */
@@ -529,17 +806,30 @@ export class DashboardPage {
     });
   }
 
+  /** Where the browser keeps the boxes of the tab `id` scrolled to: its main area, its drawer, and its table down and sideways. */
+  keptScroll(id: string): Promise<unknown> {
+    return this.page.evaluate((tab) => (JSON.parse(localStorage.getItem('pilot') ?? '{}').viewTabs?.tabs ?? []).find((each: { id: string }) => each.id === tab)?.scroll, id);
+  }
+
+  /** The table's scroll, down and sideways. */
+  tableScroll(): Promise<{ top: number; left: number }> {
+    return this.table.evaluate((wrap) => ({ top: wrap.scrollTop, left: wrap.scrollLeft }));
+  }
+
   /** The main area's scroll. */
   scrollTop(): Promise<number> {
     return this.main.evaluate((main) => main.scrollTop);
   }
 
-  private reads(path: string): () => string[] {
+  /** The states of the requests to `path` from the call on, each as it is sent, or as its answer ends. */
+  private reads(path: string, at: 'request' | 'requestfinished' = 'request'): () => string[] {
     const states: string[] = [];
-    this.page.on('request', (request) => {
+    const seen = (request: Request) => {
       const url = new URL(request.url());
       if (url.pathname === path) states.push(url.searchParams.get('state') ?? '');
-    });
+    };
+    if (at === 'request') this.page.on('request', seen);
+    else this.page.on('requestfinished', seen);
     return () => states;
   }
 }

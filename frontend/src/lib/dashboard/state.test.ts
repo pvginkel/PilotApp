@@ -1,16 +1,16 @@
 /**
  * A view's state on the page (F159), held to the forms of the file of states (F154.2,
  * `backend/dashboard-states/states.json`), which the backend's suite reads whole: the page reads
- * each normal form there and writes it back as it is, tells its look-only parts from the rest as
- * the server does, and writes its parts in the server's order and its lists in the server's,
- * whatever order it read them in; every other state the file holds it reads or throws its own
- * `StateFormError`, the server's normal form and its refusals being the server's.
+ * each normal form there and writes it back as it is, tells its look-only parts as the server does,
+ * none of which any read of the page's is keyed by, and writes its parts in the server's order and
+ * its lists in the server's, whatever order it read them in; every other state the file holds it reads
+ * or throws its own `StateFormError`, the server's normal form and its refusals being the server's.
  */
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
-import { lookOf, readState, StateFormError, withoutLook, writeState } from '@/lib/dashboard/state';
+import { answerKey, countsKey, eventsKey, formKey, itemsKey, lookOf, readState, scopeKey, StateFormError, writeState, type ViewState } from '@/lib/dashboard/state';
 
 const FILE = join(import.meta.dirname, '../../../../backend/dashboard-states/states.json');
 
@@ -43,16 +43,16 @@ test('each normal form is read and written back as it is, the address before it 
   }
 });
 
-test('each normal form tells its look-only parts, and the rest, as the server does', () => {
+test('each normal form tells its look-only parts as the server does', () => {
   for (const { about, normal, look } of READING) {
-    const state = readState(normal);
-    expect(lookOf(state), about).toEqual(look);
-    const rest = normal.split('&').filter((part) => !look.includes(part));
-    expect(withoutLook(state), about).toBe(rest.join('&'));
+    expect(lookOf(readState(normal)), about).toEqual(look);
   }
 });
 
-test('a change of each look-only part, on its own, leaves the rest as it was', () => {
+/** What each read of the page's is keyed by, and the form it asks the server for. */
+const keysOf = (state: ViewState) => [answerKey, eventsKey, countsKey, scopeKey, formKey].map((key) => key(state));
+
+test('a change of each look-only part, on its own, asks nothing', () => {
   for (const { about, normal } of READING) {
     const state = readState(normal);
     const changes = [
@@ -66,7 +66,7 @@ test('a change of each look-only part, on its own, leaves the rest as it was', (
     ];
     for (const changed of changes) {
       expect(lookOf(changed), about).not.toEqual(lookOf(state));
-      expect(withoutLook(changed), about).toBe(withoutLook(state));
+      expect([...keysOf(changed), itemsKey(changed)], about).toEqual([...keysOf(state), itemsKey(state)]);
     }
   }
 });

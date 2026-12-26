@@ -55,14 +55,15 @@ class TestGetItems:
         assert body["total"] == 3
         assert body["items"][0] == {
             "key": str(worked.thread.id),
-            "label": "Main thread",
+            "label": "Work",
             "first": "2026-11-12T09:31:00Z",
             "last": "2026-11-12T09:33:00Z",
-            "values": [3.0, 1.75, 166_488.0, 1.0, 1.0, 52_626.0],
+            "values": [3.0, 1.75, 166_488.0, 1.0, 1.0, 52_626.0, None],
             "kinds": [
                 None,
                 None,
                 [3_612.0, 9_930.0, 144_336.0, 8_610.0],
+                None,
                 None,
                 None,
                 None,
@@ -82,18 +83,26 @@ class TestGetItems:
         calls = client.get(ITEMS, query_string={"state": "t=all&ig=call"}).get_json()
         events = client.get(ITEMS, query_string={"state": "t=all&ig=event"}).get_json()
 
-        assert [dimension["key"] for dimension in calls["shows"]][:2] == [
+        assert [dimension["key"] for dimension in calls["shows"]][:3] == [
+            "conversation",
             "model",
             "effort",
         ]
+        assert calls["figures"][-1]["key"] == "events"
         first = calls["items"][0]
+        assert (first["label"], first["values"][-1], first["kinds"][-1]) == (
+            "Call 1",
+            2.0,
+            None,
+        )
         assert (first["key"], first["call"], first["session"], first["turn_seq"]) == (
             worked.calls[0].id,
             worked.calls[0].id,
             str(worked.work.id),
             1,
         )
-        assert first["shown"][:2] == [
+        assert first["shown"][:3] == [
+            {"key": str(worked.thread.id), "label": "Work"},
             {"key": OPUS, "label": OPUS},
             {"key": "high", "label": None},
         ]
@@ -155,8 +164,9 @@ class TestGetConversationCalls:
         assert [call["position"] for call in body["calls"]] == [1, 2, 3]
         assert [call["in_scope"] for call in body["calls"]] == [False, False, True]
         second = body["calls"][1]
-        # waited, took
-        assert second["values"][3:] == [30.0, 30.0]
+        # waited, took, the miss's cost, the events
+        assert second["label"] == "Call 2"
+        assert second["values"][3:] == [30.0, 30.0, None, 5.0]
         assert second["kinds"][1] == [1_204.0, 3_310.0, 48_112.0, 2_870.0]
         assert [event["kind"] for event in second["events"]] == [
             "denied",
@@ -319,6 +329,7 @@ class TestGetConversationReading:
             None,
             str(worked.thread.id),
         )
+        assert (body["label"], body["started_by"]) == ("Work", None)
         assert (body["total"], body["held"], body["stopped"]) == (3, 3, False)
         assert (body["batches"], body["batch"]) == ([0], 0)
         assert body["characters"] == 1_501 + 3 * len("make soup") + len(
@@ -336,6 +347,7 @@ class TestGetConversationReading:
                     "kind": "user",
                     "at": "2026-11-12T09:31:00Z",
                     "writer": "person",
+                    "person": None,
                     "text": "Halve the soup",
                 },
                 "length": None,
@@ -344,6 +356,85 @@ class TestGetConversationReading:
         assert first["sent"][0]["block"]["input"] == {"command": "make soup"}
         (line,) = body["calls"][2]["after"]
         assert (len(line["block"]["text"]), line["length"]) == (1_500, 1_501)
+
+    def test_it_answers_who_sent_a_message_and_the_conversations_it_names(
+        self,
+        client: FlaskClient,
+        session: DbSession,
+        worked: Record,
+        fake_collector: ServedFakeCollector,
+    ) -> None:
+        worked.chat.conversation_id = transcripts.OTHER
+        worked.sub_agent.session_id = transcripts.OTHER
+        worked.sub_agent.main_id = worked.loose.id
+        asked = transcripts.tool_call(session, worked.calls[4])
+        worked.sub_agent.spawned_by_id = asked.id
+        worked.sub_agent.spawned_by_tool_use_id = asked.tool_use_id
+        session.flush()
+        sent_at = worked.chat_turn.started_at + timedelta(seconds=3)
+        fake_collector.serve(
+            ReadingSchema.model_validate(
+                {
+                    "session_id": transcripts.OTHER,
+                    "agent_id": None,
+                    "file_size": 48_112,
+                    "file_modified_at": STARTED + timedelta(days=1),
+                    "calls": [
+                        {
+                            "message_id": "msg_0001",
+                            "received": [
+                                {
+                                    "kind": "user",
+                                    "at": sent_at,
+                                    "writer": "brief",
+                                    "text": worked.chat_turn.message,
+                                }
+                            ],
+                            "sent": [
+                                {
+                                    "kind": "tool_call",
+                                    "at": sent_at,
+                                    "tool_use_id": asked.tool_use_id,
+                                    "tool": "Agent",
+                                    "input": {},
+                                    "started": transcripts.SUB_AGENT,
+                                    "result": None,
+                                }
+                            ],
+                        }
+                    ],
+                    "after": [],
+                }
+            )
+        )
+
+        main = client.get(
+            _reading_path(worked.loose.id), query_string={"state": "t=all"}
+        ).get_json()
+        started = client.get(
+            _reading_path(worked.sub_agent.id), query_string={"state": "t=all"}
+        ).get_json()
+
+        (call,) = main["calls"]
+        assert call["received"][0]["block"] == {
+            "kind": "user",
+            "at": "2026-11-12T11:30:03Z",
+            "writer": "person",
+            "person": {
+                "handle": "ada",
+                "name": "Ada Example",
+                "initials": "AE",
+                "avatar_slot": 1,
+            },
+            "text": "How is the scaling going?",
+        }
+        assert call["sent"][0]["block"]["conversation"] == str(worked.sub_agent.id)
+        assert (started["status"], started["label"]) == ("gone", "Explore")
+        assert started["started_by"] == {
+            "conversation": str(worked.loose.id),
+            "label": main["label"],
+            "call": worked.calls[4].id,
+        }
 
     def test_it_answers_the_batch_asked(
         self,

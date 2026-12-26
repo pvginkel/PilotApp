@@ -77,6 +77,7 @@ def _environment(env_id: str, **fields: Any) -> dict[str, Any]:
         "setup": None,
         "ports": [],
         "services": [],
+        "editor": {"state": "none", "opens": None},
     } | fields
 
 
@@ -284,14 +285,16 @@ class TestFleetView:
         view: View,
         ada: SSEConnection,
     ) -> None:
-        """KubeCoder's last use and the count's exemption are not shown; the
-        rename after them is."""
+        """KubeCoder's last use, the count's exemption and the editor's
+        address are not shown; the rename after them is."""
         fake_controller.add_environment("env-a", status="running")
+        fake_controller.set_editor("env-a", address="10.42.3.17:44558")
         view()
         _next(ada)
 
         fake_controller.last_use("env-a", in_use=True)
         fake_controller.set_exempt("env-a", True)
+        fake_controller.set_editor("env-a", address="10.42.3.18:44558")
         committed_controller_client.rename_environment("env-a", "RecipeBox-2")
 
         renamed = _environment(
@@ -299,9 +302,39 @@ class TestFleetView:
             name="RecipeBox-2",
             status="running",
             setup={"overall": "succeeded", "steps": []},
+            editor={"state": "running", "opens": "/work/Example"},
         )
         assert _next(ada) == _changed([renamed])
         assert _frames(ada) == []
+
+    def test_a_change_of_its_editor_is_told_without_its_address(
+        self, fake_controller: ServedFakeController, view: View, ada: SSEConnection
+    ) -> None:
+        fake_controller.add_environment("env-a", status="running")
+        fleet_view, _ = view()
+        _next(ada)
+
+        fake_controller.set_editor("env-a", "starting")
+        fake_controller.set_editor(
+            "env-a",
+            address="10.42.3.17:44558",
+            opens="/work/Example/Example.code-workspace",
+        )
+
+        running = _environment(
+            "env-a", status="running", setup={"overall": "succeeded", "steps": []}
+        )
+        assert _next(ada) == _changed(
+            [running | {"editor": {"state": "starting", "opens": None}}]
+        )
+        up = running | {
+            "editor": {
+                "state": "running",
+                "opens": "/work/Example/Example.code-workspace",
+            }
+        }
+        assert _next(ada) == _changed([up])
+        assert fleet_view.fleet().model_dump(mode="json")["environments"] == [up]
 
     def test_one_created_comes_and_one_deleted_leaves(
         self, fake_controller: ServedFakeController, view: View, ada: SSEConnection
@@ -349,6 +382,32 @@ class TestFleetView:
             r"browser's fleet leaves it out: .*\nmode\n.*'salvage'.*"
         )
         assert [e.env_id for e in fleet_view.fleet().environments] == ["env-b"]
+
+    def test_one_whose_editors_state_pilot_does_not_know_is_left_out_until_it_does(
+        self,
+        fake_controller: ServedFakeController,
+        view: View,
+        ada: SSEConnection,
+        view_log: LogWaiter,
+    ) -> None:
+        fake_controller.add_environment("env-a", status="running")
+        fake_controller.add_environment("env-b")
+        fleet_view, _ = view()
+        _next(ada)
+
+        fake_controller.set_editor("env-a", "updating")
+
+        assert _next(ada) == _changed([], ["env-a"])
+        view_log.wait_for(
+            r"(?s)Environment env-a carries what Pilot does not know.*"
+            r"\neditor\.state\n.*'updating'.*"
+        )
+        assert [e.env_id for e in fleet_view.fleet().environments] == ["env-b"]
+
+        fake_controller.set_editor("env-a")
+
+        (came,) = _next(ada)["payload"]["environments"]
+        assert (came["env_id"], came["editor"]["state"]) == ("env-a", "running")
 
     def test_while_the_stream_is_down_it_keeps_the_fleet_as_last_read(
         self,

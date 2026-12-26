@@ -5,9 +5,10 @@ versions, a part per Work Unit Kind the labeller declares, and a
 vocabulary's rows as a dimension's values.
 
 A Work Unit Kind's part is a row's unit of that kind: its own Work Unit, or
-the nearest one it sits in. The nesting is the drill's order: from a kind's
-row to the first kind by its place that sits in it, from one that none sits
-in to the conversation, and from a row with none to the Work Unit itself.
+the nearest one it sits in. The nesting is the drill's order: from a project
+that holds a unit of the widest kind to that kind, from a kind's row to the
+first kind by its place that sits in it, from one that none sits in to the
+conversation, and from a row with none to the Work Unit itself.
 
 Where the prototype coded the workflow, one rule serves every kind and names
 none (F154.4): each kind lies along an order, its units by their start, so
@@ -25,10 +26,13 @@ A Pilot session, a Pilot turn, a conversation and a Call are named from
 what Pilot records, each with its time: a Session its work item's or job's
 number and title, "#12 Rework the tabs", else its kind's name, a chat's by
 the chat's kind, "Project chat", from its start; a Turn its number and why
-it was sent, "Turn 3 · brief", from its start; a thread a sub-agent's type
-and the task it was given, "code-writer · Review phase 3", or "Main
-thread", at its first Call; a Call its place in its thread, "Call 12", at
-its end.
+it was sent, "Turn 3 · brief", from its start; a sub-agent's thread its type
+and the task it was given, "code-writer · Review phase 3", a main thread the
+first piece of work it carried out, with the unit that one sits in and the
+widest, "code-writer 1 · P9 · Chat in the top bar", else the name of the
+Session that ran it, else "Main thread", at its first Call; a Call its place
+in its thread, "Call 12", at its end. A thread's name is read by its key,
+once a thread and never once a Call (`dimensions_record.conversation_name`).
 """
 
 import re
@@ -69,7 +73,7 @@ from app.dashboard.dimensions_record import (
     _UNITS,
     SOURCES,
     WORK_TYPES,
-    _conversation_name,
+    _of_calls,
     _of_sessions,
     _of_threads,
     _of_turns,
@@ -77,15 +81,41 @@ from app.dashboard.dimensions_record import (
     _session_name,
     _turn_name,
     _words,
+    conversation_name,
+    conversation_names,
 )
 from app.dashboard.facts import BY_SESSION, subtree, unit_join, version_join
 from app.models import Component, UnitOutcome, WorkUnitKind
 from app.models.reference import TurnCause
 
-_CALL_FIGURES = ("cost", "tokens", "ctx", "waited", "took")
+_CALL_FIGURES = ("cost", "tokens", "ctx", "waited", "took", "miss_cost", "events")
 """What an item that is one Call carries."""
 
-_ITEM_FIGURES = ("calls", "cost", "tokens", "misses", "miss_cost", "ctx")
+_CALL_SHOWS = (
+    "conversation",
+    "model",
+    "effort",
+    "call_class",
+    "avoidable_kind",
+    "miss",
+    "miss_cause",
+    "rewind",
+    "compaction",
+    "compact_trigger",
+    "person",
+    "estimate",
+)
+"""What is shown with an item that is one Call."""
+
+_ITEM_FIGURES = (
+    "calls",
+    "cost",
+    "tokens",
+    "misses",
+    "miss_cost",
+    "ctx",
+    "rework_cost",
+)
 """What an item of a part that holds Calls carries."""
 
 _TURN_FIGURES = (*_ITEM_FIGURES, "turn_time", "reported_cost", "failed_turns")
@@ -115,9 +145,10 @@ def _two(yes: str, no: str) -> tuple[Value, Value]:
     return (Value("1", yes), Value("0", no))
 
 
-def own_dimensions(zone: str) -> tuple[Dimension, ...]:
+def own_dimensions(zone: str, hops: int) -> tuple[Dimension, ...]:
     """Pilot's own dimensions and the collector's, the local time's derived
-    in `zone`."""
+    in `zone`; `hops` the most steps up from a Work Unit the nestings give,
+    which a conversation's name reads its work's units by."""
 
     def local(row: Row) -> ColumnElement[Any]:
         return func.timezone(literal(zone, literal_execute=True), row["at"])
@@ -196,7 +227,8 @@ def own_dimensions(zone: str) -> tuple[Dimension, ...]:
             group="part",
             line="One transcript: a main thread, or one sub-agent's",
             path=lambda row: row["transcript_id"],
-            name=_conversation_name,
+            naming=conversation_name(hops),
+            named=conversation_names(hops),
             at=lambda row: row.to("thread").c.first_call_at,
             start=_THREAD_START,
             narrows=_of_threads,
@@ -214,19 +246,13 @@ def own_dimensions(zone: str) -> tuple[Dimension, ...]:
             path=lambda row: row["call_id"],
             name=lambda row: _words("Call ", row["position"]),
             at=lambda row: row["completed_at"],
+            thread=lambda row: row["transcript_id"],
+            narrows=_of_calls,
             null="(Estimate: no transcript)",
             one="call",
             many="calls",
             figures=_CALL_FIGURES,
-            shows=(
-                "model",
-                "effort",
-                "miss",
-                "miss_cause",
-                "rewind",
-                "compaction",
-                "estimate",
-            ),
+            shows=_CALL_SHOWS,
         ),
         Dimension(
             key="work_unit",
@@ -554,6 +580,7 @@ def own_dimensions(zone: str) -> tuple[Dimension, ...]:
             group="time",
             line=f"The day in {zone}",
             path=lambda row: cast(local(row), Date),
+            next="hod",
             unit="day",
         ),
         Dimension(
@@ -581,6 +608,7 @@ def own_dimensions(zone: str) -> tuple[Dimension, ...]:
             group="order",
             line="The Sessions of Pilot's by when each was created",
             path=lambda row: row["session_id"],
+            name=_session_name,
             null="(No Pilot session)",
             base="psession",
             axis=lambda row: row.to("session").c.created_at,
@@ -594,6 +622,7 @@ def own_dimensions(zone: str) -> tuple[Dimension, ...]:
             group="order",
             line="The Turns of Pilot's by when each was sent",
             path=lambda row: row.to("turn").c.id,
+            name=_turn_name,
             null="(No Pilot turn)",
             base="pturn",
             axis=lambda row: row.to("turn").c.started_at,

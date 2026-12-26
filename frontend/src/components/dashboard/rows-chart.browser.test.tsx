@@ -2,13 +2,15 @@
  * The Rows presentation as it is drawn from its geometry (F163.3), which rows-layout.test.ts has the
  * words of: a row's time under its name, the peers' median under each column, its hover's words with
  * it, and a row that is a button where the view drills into it and none where it does not (F162.3);
- * the color's split and its legend, a label cut to its room as a canvas measures it, whole in its
- * tooltip, the headings in sight while the rows scroll, an empty scope, and past 40 rows Show all.
+ * the color's split and its legend, a label cut to its room as a canvas measures it, whole in the
+ * pointer's panel over it, the headings in sight while the rows scroll, an empty scope, and past 40
+ * rows Show all.
  */
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { RowsChart } from '@/components/dashboard/rows-chart';
+import type { RowsDrill } from '@/hooks/use-drills';
 import type { Rows } from '@/lib/dashboard/rows-layout';
 import { boxOf, textsOf } from '@/testing/boxes';
 import { stopClock } from '@/testing/clock';
@@ -23,10 +25,10 @@ const CALLS = answered('calls.count', 'Calls', { format: 'count', aggregate: 'co
 const callsOf = (count: number) => Array.from({ length: count }, (_, index) => row(`c${index}`, `Call ${index + 1}`, [(count - index) / 100, 1]));
 
 /** The chart in the view's card. */
-const draw = (rows: Rows, onDrill?: (index: number) => void) =>
+const draw = (rows: Rows, onDrill?: RowsDrill) =>
   mount(
     <Dash>
-      <RowsChart rows={rows} heads={headsOf(rows)} relative={false} onDrill={onDrill} />
+      <RowsChart rows={rows} heads={headsOf(rows)} relative={false} onLit={undefined} onDrill={onDrill} selection={null} onItems={undefined} focus={undefined} />
     </Dash>,
   );
 
@@ -59,7 +61,7 @@ describe('A row', () => {
 
   test('is a button where the view drills into its value, the row by its place', async () => {
     const drill = vi.fn();
-    const screen = await draw(calls, drill);
+    const screen = await draw(calls, (index) => () => drill(index));
 
     await screen.getByRole('button', { name: 'Call 2' }).click();
 
@@ -99,22 +101,25 @@ describe('The rows', () => {
     expect(fills('recipes')).toEqual(['var(--series-1)', 'var(--series-2)']);
   });
 
-  test('have a label cut to its room, its whole name in its tooltip, and one with the room whole, with none', async () => {
+  test('have a label cut to its room, its whole name in the pointer’s panel over it, and one with the room whole', async () => {
     await page.viewport(1000, 800);
-    const rows = [row('main', 'Main thread', [0.9, 3, 0.3]), row('explore', 'Explore · Find where the jars are counted', [0.2, 2, 0.1])];
-    const screen = await draw(answerOf([COST, CALLS, answered('cost.median.call', 'Cost per call, median', { aggregate: 'median' })], rows));
+    const rows = [
+      row('spices', 'Sort the spices', [0.9, 3, 0.3], { at: '2026-11-07T08:52:00Z' }),
+      row('explore', 'Explore · Find where the jars are counted', [0.2, 2, 0.1], { at: '2026-11-07T08:53:00Z' }),
+    ];
+    const screen = await draw(answerOf([COST, CALLS, answered('cost.median.call', 'Cost per call, median', { aggregate: 'median' })], rows, { by: { key: 'conversation', label: 'Conversation', group: 'part' } }));
 
     const label = screen.getByTestId('dashboard.row.label').last();
     await expect.element(label).toMatchTextContent(/^Explore · Find.*…$/);
-    const last = screen.getByTestId('dashboard.row').last();
-    await expect.element(last.getByTestId('dashboard.row.whole')).toHaveTextContent('Explore · Find where the jars are counted');
     // Within the label's column: short of the row's n, which stands at the column's end.
     const extent = (text: Element) => (text as SVGTextElement).getBBox();
     const drawn = extent(label.element());
-    const n = extent(last.css('text[text-anchor="end"]').element());
+    const n = extent(screen.getByTestId('dashboard.row').last().css('text[text-anchor="end"]').element());
     expect(drawn.x + drawn.width).toBeLessThanOrEqual(n.x - 8);
-    await expect.element(screen.getByTestId('dashboard.row.label').first()).toHaveTextContent('Main thread');
-    await expect.element(screen.getByTestId('dashboard.row').first().getByTestId('dashboard.row.whole')).not.toBeInTheDocument();
+    await expect.element(screen.getByTestId('dashboard.row.label').first()).toHaveTextContent('Sort the spices');
+    // By its row, since the label at rest gives way to the one under the pointer as the pointer comes.
+    await screen.getByTestId('dashboard.row').last().hover({ position: { x: 40, y: 12 } });
+    await expect.element(screen.getByTestId('dashboard.tip').css('.t')).toMatchTextContent(/^Conversation · Explore · Find where the jars are counted — /);
   });
 
   test('of an empty scope keep their headings and say there is nothing', async () => {

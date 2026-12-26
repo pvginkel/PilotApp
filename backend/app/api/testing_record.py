@@ -704,11 +704,12 @@ def create_scenario(
 ) -> Any:
     """Load an invented scenario: its conversations, each published whole
     through the service a collector's publication writes through, its last
-    moment now, and what Pilot holds of those it ran, each on the project
-    given for the scenario's: its Session and Turns, and its work item, job
-    or chat (F122.6). The conversation the scenario names a group for is
-    adopted by the group's adopted project, made where the record has none
-    (F152.8). A second load on the same projects replaces the first, the
+    moment now, the weeks' four quota weeks the last that are over, and what
+    Pilot holds of those it ran, each on the project given for the
+    scenario's: its Session and Turns, and its work item, job or chat
+    (F122.6). The conversation the scenario names a group for is adopted by
+    the group's adopted project, made where the record has none (F152.8). A
+    second load on the same projects replaces the first, the
     record holding the scenario there once, as it was loaded last; a load on
     other projects is a scenario of its own beside it.
 
@@ -721,11 +722,12 @@ def create_scenario(
         409: The stage has no service user to make the group's adopted project
     """
     data = InventedScenarioCreateSchema.model_validate(request.get_json())
-    transcripts = scenario_service.load(SCENARIOS[data.scenario], data.projects)
+    transcripts = scenario_service.load(SCENARIOS[data.scenario](), data.projects)
     adopting = scenario_service.adopting(transcripts)
     return InventedScenarioSchema(
         transcripts=[
             InventedTranscriptSchema(
+                id=transcript.id,
                 session_id=transcript.session_id,
                 agent_id=transcript.agent_id,
                 adopted_by=(

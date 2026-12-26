@@ -362,6 +362,7 @@ class TestProjectEventService:
                     "stopped_by": None,
                     "stopped_cause": None,
                     "nudge_owed": False,
+                    "limit_wait": None,
                     "retried": None,
                     "progress": [],
                     "debriefed": False,

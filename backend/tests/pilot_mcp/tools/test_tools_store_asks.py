@@ -230,6 +230,65 @@ class TestMark:
         session.refresh(item)
         assert item.done_by_user_id == person.id
 
+    async def test_done_on_one_action_is_recorded_for_the_person_by_its_block(
+        self,
+        mcp_app: Starlette,
+        routes: ApiRoutes,
+        session: DbSession,
+        container: ServiceContainer,
+        person: models.User,
+        brain: models.Session,
+    ) -> None:
+        project = session.get_one(models.Project, brain.project_id)
+        item = container.document_service().bear_item(
+            project,
+            "document",
+            "Camp chores",
+            brain,
+            "```action id=A1\n```\n\n```action id=A2\n```\n",
+        )
+        session.commit()
+        sent = {
+            "block": f"{item.id}/A1",
+            "mark": "done",
+            "for": person.handle,
+            "note": "Pitched it this morning.",
+        }
+
+        result = await call(mcp_app, "mark", sent, path=STORE_PATH)
+
+        assert result.structuredContent == {"effect": "Marked done · A1 · Camp chores"}
+        [(request, _)] = routes.calls
+        assert json.loads(request.content) == sent
+        session.expire_all()
+        done, other = session.scalars(
+            select(Block).where(Block.document_id == item.id).order_by(Block.position)
+        )
+        assert (done.answered_by_user_id, done.via_code, done.note) == (
+            person.id,
+            AnswerChannel.CHAT,
+            "Pitched it this morning.",
+        )
+        assert (done.done_at is None, other.done_at) == (False, None)
+
+    async def test_with_neither_an_item_nor_a_block_it_says_what_it_takes(
+        self,
+        mcp_app: Starlette,
+        routes: ApiRoutes,
+        person: models.User,
+        brain: models.Session,
+    ) -> None:
+        result = await call(
+            mcp_app, "mark", {"mark": "done", "for": person.handle}, path=STORE_PATH
+        )
+
+        [(request, _)] = routes.calls
+        assert json.loads(request.content) == {"mark": "done", "for": "ada"}
+        assert error_text(result) == (
+            "Error executing tool mark: Cannot mark done because a mark is on an"
+            " `item` or on one action's `block`, and the call names neither"
+        )
+
     async def test_a_waits_close_sends_its_note(
         self,
         mcp_app: Starlette,

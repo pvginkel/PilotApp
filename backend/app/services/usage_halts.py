@@ -39,7 +39,7 @@ running, as Stop stops one, by Pilot, its nudge owed (DB 269).
 The watcher decides them again at each recorded reading, which the usage
 service hands it once its commit is done, at each overrule made or taken back,
 and at each tick of the scheduler, whose timer finds a stale window's minute
-passed: the one clock in the design. Each decision first writes, in one
+passed: the one clock the halts go by. Each decision first writes, in one
 transaction, what the latest reading makes of the overrule that holds, then of
 the one that waits (`UsageHalts.decide`). At a halt's turn the gate is asked
 again, the halt files are swept, the nudges owed are sent where nothing holds
@@ -284,6 +284,31 @@ def _week_has_reset(usage: Usage, now: datetime) -> bool:
     return figure is not None and _has_reset(usage, figure, now)
 
 
+def _lifts(db: Session, end: datetime) -> list[tuple[datetime, datetime | None]]:
+    """The overrules that had taken hold by `end`, each from when it did until
+    its end, None while it holds, in that order."""
+    rows = db.execute(
+        select(QuotaOverrule.took_hold_at, QuotaOverrule.ended_at)
+        .where(QuotaOverrule.took_hold_at <= end)
+        .order_by(QuotaOverrule.took_hold_at)
+    )
+    return [(row.took_hold_at, row.ended_at) for row in rows]
+
+
+def _unlifted(
+    at: datetime, lifts: list[tuple[datetime, datetime | None]]
+) -> datetime | None:
+    """The first moment from `at` on that none of `lifts` lifted the week's
+    halt; None where one lifts it still."""
+    for took_hold_at, ended_at in lifts:
+        if took_hold_at > at:
+            break
+        if ended_at is None:
+            return None
+        at = max(at, ended_at)
+    return at
+
+
 @dataclass(frozen=True)
 class _SinceEnd:
     """What the readings from the last overrule's end were read to say."""
@@ -372,6 +397,61 @@ class UsageHalts:
         return any(
             self._settings[window] is HaltSetting.HARD_STOP for window in windows
         )
+
+    def held_during(self, db: Session, start: datetime, end: datetime) -> bool:
+        """Whether a halt held at any moment from `start` through `end`, by the
+        readings and the overrules as they stood then: a window at or over its
+        limit in the reading that was the latest, until that one, if stale,
+        counted the window as reset, and for the week while no overrule that
+        had taken hold lifted it."""
+        at_start = (
+            select(UsageReading.id)
+            .where(UsageReading.received_at <= start, carries_figures())
+            .order_by(UsageReading.id.desc())
+            .limit(1)
+            .scalar_subquery()
+        )
+        read = (
+            select(
+                UsageReading.id,
+                UsageReading.stale,
+                func.greatest(UsageReading.received_at, start).label("since"),
+                # When the next reading took its place as the latest.
+                func.lead(UsageReading.received_at)
+                .over(order_by=UsageReading.id)
+                .label("until"),
+            )
+            .where(
+                UsageReading.id >= func.coalesce(at_start, 0),
+                UsageReading.received_at <= end,
+                carries_figures(),
+            )
+            .subquery()
+        )
+        reached = or_(
+            *(
+                and_(WindowShare.window_code == window, WindowShare.share >= limit)
+                for window, limit in self._limits.items()
+                if limit != 0
+            )
+        )
+        lifts = _lifts(db, end)
+        for row in db.execute(
+            select(WindowShare.window_code, WindowShare.resets_at, read)
+            .join(read, read.c.id == WindowShare.reading_id)
+            .where(reached)
+        ):
+            since: datetime | None = row.since
+            if row.window_code is UsageWindow.SEVEN_DAY:
+                since = _unlifted(row.since, lifts)
+            if (
+                since is not None
+                and since <= end
+                and (row.until is None or since < row.until)
+                and not (row.stale and since >= row.resets_at + LIFT_AFTER)
+            ):
+                return True
+        return False
 
     def halts(self, db: Session) -> list[Halt]:
         """Each halt that holds now, the week's first, with the share it holds

@@ -47,9 +47,18 @@ from typing import Any
 
 from pilot_scenario import labeller_labels, labeller_records
 from pilot_scenario.builder_thread import _TASK, Step, _given, _Ids, _Spawning, _Thread
-from pilot_scenario.script import Call, Launch, Scenario, Session, SubAgent, Unit
+from pilot_scenario.script import (
+    Call,
+    Launch,
+    Prompt,
+    Scenario,
+    Session,
+    SubAgent,
+    Turn,
+    Unit,
+)
 from pilot_scenario.transcript import MANAGED, HomeFile, Lines
-from pilot_scenario.transcript_tool_calls import Spawned
+from pilot_scenario.transcript_tool_calls import Spawned, text
 
 COLLECTOR = "1.5.0"
 """The version of the collector the publications say read the files."""
@@ -73,12 +82,13 @@ _EPOCH = datetime.fromtimestamp(0, UTC)
 @dataclass(frozen=True)
 class SentTurn:
     """A Turn of Pilot's a session of the scenario ran under: the message
-    sent, why, by whom where a person sent it, from `sent_at` to
-    `ended_at`."""
+    sent, why, by whom and in which words of their own where a person sent
+    it, from `sent_at` to `ended_at`."""
 
     message: str
     cause: str
     author: str | None
+    words: str | None
     sent_at: datetime
     ended_at: datetime
 
@@ -139,6 +149,13 @@ def _moments(steps: Sequence[Step]) -> Iterator[int]:
                 yield from (retry.sent, retry.failed)
 
 
+def _own_words(turn: Turn) -> str | None:
+    """A person's own words of a Turn they sent, none of the server's own."""
+    if turn.author is None:
+        return None
+    return turn.message if turn.words is None else turn.words
+
+
 def _instruction_files(steps: Iterator[Step]) -> list[tuple[str, int]]:
     """The instruction files the first Call of the steps carries, each its
     path and its characters."""
@@ -153,6 +170,30 @@ def _instruction_files(steps: Iterator[Step]) -> list[tuple[str, int]]:
             raise ValueError("An instruction file is named by its path")
         files.append((part.name, part.characters))
     return files
+
+
+def _components(versions: Mapping[str, str], lines: Lines) -> list[dict[str, str]]:
+    """The components of a Launch as its lines name them, `versions` what its
+    script says it ran: Claude Code, and each plugin a skill of which it
+    loaded."""
+    unread = [
+        code
+        for code in versions
+        if code != CLAUDE_CODE and code.removeprefix(_PLUGIN) not in lines.loaded
+    ]
+    if unread:
+        raise ValueError(
+            "A Launch's components are read off its lines: Claude Code's"
+            " version, and each plugin's a skill of it loaded names; no line"
+            f" names `{unread[0]}`"
+        )
+    return [
+        {"component": CLAUDE_CODE, "version": versions[CLAUDE_CODE]},
+        *(
+            {"component": f"{_PLUGIN}{plugin}", "version": lines.plugins[plugin]}
+            for plugin in lines.loaded
+        ),
+    ]
 
 
 def _launch_moments(launch: Launch) -> Iterator[int]:
@@ -196,7 +237,8 @@ class Builder:
     @classmethod
     def starting(cls, scenario: Scenario, start: datetime) -> "Builder":
         """A build of the scenario whose moment 0 falls at `start`, cut to
-        the millisecond."""
+        the millisecond, each other moment counted on the clock of `start`'s
+        time zone."""
         return cls(scenario, start + timedelta(seconds=_last(scenario)))
 
     def when(self, moment: int) -> datetime:
@@ -234,6 +276,7 @@ class Builder:
                         message=turn.message,
                         cause=turn.cause,
                         author=turn.author,
+                        words=_own_words(turn),
                         sent_at=self.when(turn.at),
                         ended_at=self.when(turn.ended),
                     )
@@ -482,108 +525,15 @@ class Builder:
         place = 0
         killed: str | None = None
         for launch in session.launches:
-            steps = [step for prompt in launch.prompts for step in prompt.steps]
-            taken = 0
-            versions = dict(launch.versions)
-            if versions[CLAUDE_CODE] == killed:
+            version = dict(launch.versions)[CLAUDE_CODE]
+            if version == killed:
                 raise ValueError(
                     "A process picked up under the version of Claude Code a killed"
                     " one ran joins its Launch: it runs another version"
                 )
-            lines.launched(
-                versions[CLAUDE_CODE],
-                {
-                    code.removeprefix(_PLUGIN): version
-                    for code, version in launch.versions
-                    if code.startswith(_PLUGIN)
-                },
-            )
-            thread.opening = []
-            loaded = _instruction_files(
-                step for prompt in launch.prompts for step in prompt.steps
-            )
-            if session.environment is not None and MANAGED not in dict(loaded):
-                raise ValueError(
-                    "A process an environment hosts loads the managed instruction"
-                    " file: its Launch's first Call carries it"
-                )
-            prompts: list[dict[str, Any]] = []
-            for received, prompt in enumerate(launch.prompts):
-                place += 1
-                prompts.append(
-                    _given(
-                        received_at=self.time(prompt.at),
-                        source=prompt.source,
-                        characters=prompt.characters,
-                        hook_runs=[
-                            {
-                                "command": hook.command,
-                                "duration_ms": hook.took_ms,
-                                "failed": hook.failed,
-                                "prevented_end": hook.held,
-                            }
-                            for hook in prompt.hooks
-                        ],
-                    )
-                )
-                if prompt.steps:
-                    thread.back(prompt.steps[0])
-                lines.prompted(prompt.source, prompt.characters, self.when(prompt.at))
-                if thread.opening is not None:
-                    thread.opening.append(prompt.characters)
-                if received == 0:
-                    lines.instructed(loaded, session.environment, self.when(prompt.at))
-                for followed, step in enumerate(prompt.steps):
-                    if followed:
-                        thread.back(step)
-                    taken += 1
-                    thread.read(step, place, steps[taken:])
-                if prompt.hooks:
-                    last = max((prompt.at, *_moments(prompt.steps)))
-                    lines.hooked(prompt.hooks, self.when(last))
-            unread = [
-                code
-                for code in versions
-                if code != CLAUDE_CODE
-                and code.removeprefix(_PLUGIN) not in lines.loaded
-            ]
-            if unread:
-                raise ValueError(
-                    "A Launch's components are read off its lines: Claude Code's"
-                    " version, and each plugin's a skill of it loaded names; no line"
-                    f" names `{unread[0]}`"
-                )
-            started, ended = launch.prompts[0].at, lines.ended
-            assert ended is not None
-            killed = versions[CLAUDE_CODE] if launch.killed else None
-            if not launch.killed:
-                lines.exited(
-                    self.when(started),
-                    self.when(max(_launch_moments(launch))),
-                    [
-                        step
-                        for prompt in launch.prompts
-                        for step in prompt.steps
-                        if isinstance(step, Call)
-                    ],
-                )
-            launches.append(
-                _given(
-                    started_at=self.time(started),
-                    ended_at=ended.isoformat(),
-                    components=[
-                        {"component": CLAUDE_CODE, "version": versions[CLAUDE_CODE]},
-                        *(
-                            {
-                                "component": f"{_PLUGIN}{plugin}",
-                                "version": lines.plugins[plugin],
-                            }
-                            for plugin in lines.loaded
-                        ),
-                    ],
-                    prompts=prompts,
-                )
-            )
+            launches.append(self._launch(session, launch, thread, place))
+            place += len(launch.prompts)
+            killed = version if launch.killed else None
             ends.append(len(thread.calls))
         publication, files = self._thread(session, lines, _main_moments(session))
         publication |= _given(
@@ -607,6 +557,98 @@ class Builder:
             for position, call in enumerate(thread.calls, start=1)
         }
         return _Built(publication, files, handed, launch_of), thread
+
+    def _launch(
+        self, session: Session, launch: Launch, thread: _Thread, before: int
+    ) -> dict[str, Any]:
+        """The main thread's next Launch as it is published, its lines
+        written, `before` the count of the thread's Prompts before it."""
+        lines = thread.lines
+        versions = dict(launch.versions)
+        lines.launched(
+            versions[CLAUDE_CODE],
+            {
+                code.removeprefix(_PLUGIN): version
+                for code, version in launch.versions
+                if code.startswith(_PLUGIN)
+            },
+        )
+        prompts = self._prompts(session, launch, thread, before)
+        components = _components(versions, lines)
+        started, ended = launch.prompts[0].at, lines.ended
+        assert ended is not None
+        if not launch.killed:
+            lines.exited(
+                self.when(started),
+                self.when(max(_launch_moments(launch))),
+                [
+                    step
+                    for prompt in launch.prompts
+                    for step in prompt.steps
+                    if isinstance(step, Call)
+                ],
+            )
+        return _given(
+            started_at=self.time(started),
+            ended_at=ended.isoformat(),
+            components=components,
+            prompts=prompts,
+        )
+
+    def _prompts(
+        self, session: Session, launch: Launch, thread: _Thread, before: int
+    ) -> list[dict[str, Any]]:
+        """The Launch's Prompts as they are published, each one's lines
+        written and the steps after it read, `before` the count of the
+        thread's Prompts before the Launch."""
+        lines = thread.lines
+        steps = [step for prompt in launch.prompts for step in prompt.steps]
+        taken = 0
+        thread.opening = []
+        loaded = _instruction_files(iter(steps))
+        if session.environment is not None and MANAGED not in dict(loaded):
+            raise ValueError(
+                "A process an environment hosts loads the managed instruction"
+                " file: its Launch's first Call carries it"
+            )
+        for received, prompt in enumerate(launch.prompts):
+            if prompt.steps:
+                thread.back(prompt.steps[0])
+            lines.prompted(
+                prompt.source,
+                text(prompt.characters) if prompt.message is None else prompt.message,
+                self.when(prompt.at),
+            )
+            if thread.opening is not None:
+                thread.opening.append(prompt.characters)
+            if received == 0:
+                lines.instructed(loaded, session.environment, self.when(prompt.at))
+            for followed, step in enumerate(prompt.steps):
+                if followed:
+                    thread.back(step)
+                taken += 1
+                thread.read(step, before + received + 1, steps[taken:])
+            if prompt.hooks:
+                last = max((prompt.at, *_moments(prompt.steps)))
+                lines.hooked(prompt.hooks, self.when(last))
+        return [self._prompt(prompt) for prompt in launch.prompts]
+
+    def _prompt(self, prompt: Prompt) -> dict[str, Any]:
+        """A Prompt as it is published."""
+        return _given(
+            received_at=self.time(prompt.at),
+            source=prompt.source,
+            characters=prompt.characters,
+            hook_runs=[
+                {
+                    "command": hook.command,
+                    "duration_ms": hook.took_ms,
+                    "failed": hook.failed,
+                    "prevented_end": hook.held,
+                }
+                for hook in prompt.hooks
+            ],
+        )
 
     def _sub_agent(
         self, session: Session, agent: SubAgent, spawning: _Spawning, ids: _Ids

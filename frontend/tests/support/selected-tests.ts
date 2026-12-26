@@ -1,8 +1,10 @@
 /**
  * The selection of tests a gate runs: this suite's side of the two variables the run loop's driver
- * sets on a phase's gate (the backend's: tests/support/select_tests.py). `DEV_CHANGED_FILES` names a
- * file of the paths the phase changed, one a line from the repository's root, and
- * `DEV_NAMED_TESTS`, always set beside it, one of the tests the phase named.
+ * sets on a phase's gate and on every gate after the full test run (the backend's:
+ * tests/support/select_tests.py). `DEV_CHANGED_FILES` names a file of the paths that changed, one a
+ * line from the repository's root: the phase's, or those since the suite's last full green.
+ * `DEV_NAMED_TESTS`, always set beside it, names one of the tests the phase named, empty after the
+ * full test run.
  *
  * A selection is the union of four parts: the changed specs, the specs that read a changed file or
  * import a value from a changed module of src/, the named tests and the core, the tests that carry

@@ -14,13 +14,23 @@ from app.dashboard.digest_figures import Against
 from app.dashboard.digest_problems import Outlier, Split, Trouble
 from app.dashboard.digest_timeline import Gap, Part
 from app.dashboard.things import Baseline
-from app.models import Block, Call, CIWait, Document, Hold, Test, TestFailure, TestRun
+from app.models import (
+    Block,
+    Call,
+    CIWait,
+    Document,
+    Hold,
+    Launch,
+    Test,
+    TestFailure,
+    TestRun,
+)
 from app.models.reference import HoldKind
 from app.services.container import ServiceContainer
 from tests.dashboard.digest.support import QUESTION, ZONE, _at, _course, _in_zone
 from tests.support import transcripts
 from tests.support.dashboard import Labelled, Record
-from tests.support.labels import ci_build, suite
+from tests.support.labels import DISH, ci_build, suite, work_unit
 
 pytestmark = pytest.mark.usefixtures("store")
 
@@ -75,6 +85,26 @@ class TestTimeline:
                 cost=1.85,
             ),
         )
+
+    def test_a_part_that_is_a_conversation_is_named_by_its_work(
+        self, session: DbSession, service: DigestService, kitchen: Labelled
+    ) -> None:
+        broth = work_unit(
+            session, "kitchen|Dinner|Soup|Broth", DISH, part_of=kitchen.course
+        )
+        for launch in session.scalars(
+            select(Launch).where(Launch.work_unit_id == kitchen.course.id)
+        ):
+            launch.work_unit_id = broth.id
+        session.flush()
+
+        timeline = service.read(f"dish:{broth.id}").timeline
+
+        assert timeline is not None
+        assert [part.name for part in timeline.parts] == [
+            "Broth · Soup · Dinner",
+            "Explore",
+        ]
 
     @pytest.mark.usefixtures("peers")
     def test_each_gap_with_the_cause_that_covers_the_most_of_it(
@@ -223,11 +253,24 @@ class TestTimeline:
             ("wait", "The oven")
         ]
 
+    def test_a_projects_parts_are_its_pilot_sessions_whatever_its_row_opens(
+        self, service: DigestService, worked: Record, kitchen: Labelled
+    ) -> None:
+        digest = service.read(f"project:{worked.project.id}")
+
+        assert digest.timeline is not None and digest.now is not None
+        assert [part.token for part in digest.timeline.parts] == [
+            f"psession:{worked.work.id}",
+            f"psession:{worked.chat.id}",
+        ]
+        for address in (digest.now.address, digest.timeline.address):
+            assert "&by=psession&" in address
+
 
 class TestProblems:
     @pytest.mark.usefixtures("peers")
     def test_each_trouble_against_its_peers_median(
-        self, service: DigestService, kitchen: Labelled
+        self, service: DigestService, worked: Record, kitchen: Labelled
     ) -> None:
         problems = service.read(f"course:{kitchen.course.id}").problems
 
@@ -260,7 +303,8 @@ class TestProblems:
         assert (rework.count, rework.amount, rework.amount_median) == (0, 1.85, 0)
         assert problems.address == (
             "#dash/t=wk,2026-11-05T10%3A00%3A00Z&by=event_kind&m=events.count"
-            f"&m=error_events.sum&dr=menu:{kitchen.menu.id}@menu"
+            f"&m=error_events.sum&dr=project:{worked.project.id}@project"
+            f"&dr=menu:{kitchen.menu.id}@menu"
             f"&dr=course:{kitchen.course.id}@course&col=none"
             f"&f=course:{kitchen.course.id}"
         )

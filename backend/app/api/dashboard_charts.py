@@ -30,6 +30,7 @@ from app.schemas.dashboard import (
 from app.schemas.dashboard_charts import (
     BandSchema,
     BucketSchema,
+    ColoredBySchema,
     ConfigurationSchema,
     DotSchema,
     LaneEventSchema,
@@ -71,12 +72,13 @@ def get_series(
     series_service: SeriesService = Provide[ServiceContainer.series_service],
 ) -> Any:
     """Answer a view's series, in order or over time, from the record at the
-    query: its points along the axis, each measure's value on each, with the
-    split by the color, as a panel draws it — its dots, its outliers and its
-    rolling band, the outliers judged among the items of one role — and the
-    markers where a value of a marker's dimension was first seen or a role's
-    configuration changed; its time as instants, with the zone its days are
-    in.
+    query: its points along the axis, the latest of them past the answer's
+    limit, each measure's value on each, with the split by the color, as a
+    panel draws it — its dots, its outliers and its rolling band, the outliers
+    judged among the items of one role — each point's largest value of the
+    color, and the markers where a value of a marker's dimension was first
+    seen or a role's configuration changed; its time as instants, with the
+    zone its days are in.
 
     Returns:
         200: The view's series, with its address, its look-only parts and a
@@ -206,18 +208,27 @@ def _series(found: Series) -> SeriesResponseSchema:
                         value=dot.value,
                         at=dot.at,
                         focus=dot.focus,
+                        next=dot.next,
                     )
                     for dot in panel.dots
                 ],
-                cut=panel.cut,
+                total_dots=panel.total_dots,
             )
             for panel in found.panels
         ],
         color=_color(found.color),
+        colored_by=None
+        if found.colored_by is None
+        else ColoredBySchema(
+            key=found.colored_by.key,
+            label=found.colored_by.label,
+            format=found.colored_by.format,
+        ),
         all=LineSchema(**_line(found.all)),
         points=[
             PointSchema(
                 **_by_row(point),
+                color=point.color,
                 axis=point.axis,
                 starts_at=point.starts_at,
                 ends_at=point.ends_at,

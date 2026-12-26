@@ -26,8 +26,8 @@ from app.services.start_gate import (
     carried,
     conversing,
     held_reason,
+    let_through,
     queued,
-    setups,
 )
 from app.utils import after_commit as after_commit_module
 from app.utils.after_commit import clear_after_commit_callbacks
@@ -103,7 +103,7 @@ class TestHeldReason:
                 gate=_gate(container, kind_code),
                 halted=None,
                 paused=paused,
-                setup=False,
+                let_through=False,
                 updating=False,
                 unreachable=unreachable,
                 filled=filled,
@@ -147,7 +147,7 @@ class TestHeldReason:
                 gate=_gate(container, kind_code),
                 halted=halted,
                 paused=paused,
-                setup=False,
+                let_through=False,
                 updating=False,
                 unreachable=unreachable,
                 filled=filled,
@@ -166,7 +166,7 @@ class TestHeldReason:
             (True, False, True, Held(HeldReason.QUEUE)),
         ],
     )
-    def test_the_setup_is_never_held_for_the_pause_its_other_holds_standing(
+    def test_a_job_the_pause_lets_through_is_not_held_for_it_its_other_holds_standing(
         self,
         container: ServiceContainer,
         paused: bool,
@@ -174,14 +174,14 @@ class TestHeldReason:
         queued: bool,
         held: Held | None,
     ) -> None:
-        """Create project's pause holds every start but the setup's, a
-        Retry's included (D083)."""
+        """The setup's start and that of Pilot's read of a document
+        (`pause_lets_through`)."""
         assert (
             held_reason(
                 gate=_gate(container, "job"),
                 halted=None,
                 paused=paused,
-                setup=True,
+                let_through=True,
                 updating=False,
                 unreachable=unreachable,
                 filled=None,
@@ -196,7 +196,7 @@ class TestHeldReason:
             "kind_code",
             "halted",
             "paused",
-            "setup",
+            "let_through",
             "unreachable",
             "filled",
             "queued",
@@ -229,7 +229,7 @@ class TestHeldReason:
             ),
             ("conversation", WEEK, True, False, True, 3, True, Held(STORE_UPDATE)),
             ("job", WEEK, False, False, False, None, False, Held(STORE_UPDATE)),
-            # The setup goes through the pause, not through the update.
+            # What the pause lets through, the update holds.
             ("job", None, True, True, False, None, False, Held(STORE_UPDATE)),
         ],
     )
@@ -239,7 +239,7 @@ class TestHeldReason:
         kind_code: str,
         halted: UsageWindow | None,
         paused: bool,
-        setup: bool,
+        let_through: bool,
         unreachable: bool,
         filled: int | None,
         queued: bool,
@@ -252,7 +252,7 @@ class TestHeldReason:
                 gate=_gate(container, kind_code),
                 halted=halted,
                 paused=paused,
-                setup=setup,
+                let_through=let_through,
                 updating=True,
                 unreachable=unreachable,
                 filled=filled,
@@ -509,11 +509,46 @@ def _jobs(
     return runs
 
 
-class TestSetups:
-    """The jobs the pause holds not: the setup's, a Retry's among them
-    (D083)."""
+RUN_ENV = "example-example-1"
 
-    def test_the_setups_and_their_retries_and_no_other_job_or_work_item(
+
+def _after_a_run(
+    container: ServiceContainer,
+    db: DbSession,
+    project: Project,
+    state: SessionState,
+    *,
+    registered: bool,
+) -> AgentSession:
+    """The job after a worker's turn in `state`, whose run registered a
+    document, or none."""
+    (run,) = _sessions(db, project, SessionState.IDLE)
+    if db.get(Environment, RUN_ENV) is None:
+        db.add(Environment(id=RUN_ENV, name="Example-1", exempt=False))
+    run.environment_id = RUN_ENV
+    db.flush()
+    records = container.record_service()
+    records.place_work(project, run, "Renaming the badge")
+    if registered:
+        container.document_service().register(project, run, "/work/Example/badge.md")
+    (job,) = _sessions(db, project, SessionState.HELD, kind_code="job")
+    records.place_work(
+        project,
+        job,
+        "Deciding what is next",
+        trigger=WorkTrigger.WORKER_TURN_ENDED,
+        trigger_item_id=run.id,
+    )
+    job.state_code = state
+    db.flush()
+    return job
+
+
+class TestLetThrough:
+    """The jobs the pause lets through: the setup's (D083) and Pilot's read of
+    a document that a worker's run registered, a Retry's among them."""
+
+    def test_the_setups_and_the_reads_of_a_document_and_no_other_job_or_work_item(
         self, container: ServiceContainer, session: DbSession, person: User
     ) -> None:
         camp = _project(session, person)
@@ -521,24 +556,27 @@ class TestSetups:
             container, session, camp, SessionState.FAILED, SessionState.HELD
         )
         session.get_one(Work, failed.id).retried_by_id = retry.id
-        (other,) = _jobs(
-            container,
-            session,
-            camp,
-            SessionState.HELD,
-            trigger=WorkTrigger.ITEM_DONE,
+        read = _after_a_run(
+            container, session, camp, SessionState.HELD, registered=True
         )
+        nothing = _after_a_run(
+            container, session, camp, SessionState.HELD, registered=False
+        )
+        others = [
+            _jobs(container, session, camp, SessionState.HELD, trigger=trigger)[0]
+            for trigger in (WorkTrigger.ITEM_DONE, WorkTrigger.WAIT_FIRED)
+        ]
         (run,) = _sessions(session, camp, SessionState.HELD)
         container.record_service().place_work(camp, run, "Renaming the badge")
         session.flush()
 
-        assert setups(session, [failed.id, retry.id, other.id, run.id]) == {
-            failed.id,
-            retry.id,
-        }
+        assert let_through(
+            session,
+            [job.id for job in (failed, retry, read, nothing, *others, run)],
+        ) == {failed.id, retry.id, read.id}
 
     def test_of_none_none(self, session: DbSession) -> None:
-        assert setups(session, []) == set()
+        assert let_through(session, []) == set()
 
 
 class TestQueued:
@@ -601,6 +639,53 @@ class TestQueued:
         (held,) = _jobs(container, session, camp, SessionState.HELD)
 
         assert queued(session, [held.id]) == set()
+
+    def test_a_job_the_pause_holds_is_before_none_it_lets_through_until_the_resume(
+        self, container: ServiceContainer, session: DbSession, person: User
+    ) -> None:
+        camp = _project(session, person)
+        (closed,) = _jobs(
+            container,
+            session,
+            camp,
+            SessionState.HELD,
+            trigger=WorkTrigger.ITEM_DONE,
+        )
+        nothing = _after_a_run(
+            container, session, camp, SessionState.HELD, registered=False
+        )
+        first, second = (
+            _after_a_run(container, session, camp, SessionState.HELD, registered=True)
+            for _ in range(2)
+        )
+        jobs = [closed.id, nothing.id, first.id, second.id]
+
+        camp.paused = True
+        session.flush()
+        assert queued(session, [first.id, second.id]) == {second.id}
+
+        camp.paused = False
+        session.flush()
+        assert queued(session, jobs) == {nothing.id, first.id, second.id}
+
+    @pytest.mark.parametrize("state", [SessionState.STARTING, SessionState.RUNNING])
+    def test_under_the_pause_a_job_that_starts_or_runs_holds_up_what_it_lets_through(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        person: User,
+        state: SessionState,
+    ) -> None:
+        """A job the gate let through before the pause runs to its end."""
+        camp = _project(session, person)
+        read = _after_a_run(
+            container, session, camp, SessionState.HELD, registered=True
+        )
+        _jobs(container, session, camp, state, trigger=WorkTrigger.ITEM_DONE)
+        camp.paused = True
+        session.flush()
+
+        assert queued(session, [read.id]) == {read.id}
 
     def test_a_work_item_waits_on_no_job(
         self, container: ServiceContainer, session: DbSession, person: User

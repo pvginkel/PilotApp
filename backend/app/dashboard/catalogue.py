@@ -31,7 +31,7 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any, Literal
 
-from sqlalchemy import ColumnElement, FromClause
+from sqlalchemy import ColumnElement, FromClause, Select
 
 Group = Literal["part", "attribute", "time", "order"]
 RatioOrigin = Literal["workflow", "person"]
@@ -113,6 +113,11 @@ class Row:
 
 Path = Callable[[Row], ColumnElement[Any]]
 
+Naming = Callable[[ColumnElement[Any]], ColumnElement[Any]]
+"""A value's name from its key alone, a sub-select on the values' own
+tables: a statement reads it once a value, over the rows it has grouped, never
+once a row of its fact (`statements_rows.with_names`)."""
+
 Narrows = Callable[[Row, ColumnElement[Any]], ColumnElement[bool]]
 """A condition on a fact's own columns that every row of the values given,
 one array, passes."""
@@ -191,13 +196,18 @@ class Value:
 @dataclass(frozen=True)
 class Dimension:
     """What a view is By, filtered on and colored by. `path` is its key over
-    one row and `name` its label there, where the key is an id; `null` the
-    label of a row with none. `values` is its closed list, none where its
-    values are open.
+    one row and `name` its label there, where the key is an id, or `naming`
+    its label from the key, where no join of the row's holds it, and `named`
+    then every value as `key` with its label as `name`, for a read that names
+    them all; `null` the label of a row with none. `values` is its closed
+    list, none where its values are open.
 
     A part has the nouns of one and of many, as a grain is named; `next` is
     the By a click on its row moves to and `next_null` the one from the row
-    with none. An order dimension is a part along an axis: `base` the part,
+    with none; `next_held` the one in place of `next` for a value that holds
+    one of it in the view's time (`opens`). A time whose value is a span of it
+    has as its `next` the finer grain a click on its point over time steps
+    down to. An order dimension is a part along an axis: `base` the part,
     `axis` each member's place.
     """
 
@@ -207,12 +217,15 @@ class Dimension:
     line: str
     path: Path
     name: Path | None = None
+    naming: Naming | None = None
+    named: Select[Any] | None = None
     null: str = "(None)"
     values: tuple[Value, ...] | None = None
     one: str | None = None
     many: str | None = None
     next: str | None = None
     next_null: str | None = None
+    next_held: str | None = None
     base: str | None = None
     axis: Path | None = None
     figures: tuple[str, ...] = ()
@@ -229,6 +242,9 @@ class Dimension:
     at: Path | None = None
     """A part's alone: the instant one of its values is at, the same on
     every row of it, which its row of the By carries beside its name."""
+    thread: Path | None = None
+    """A part's alone: the conversation one of its values lies in, the same
+    on every row of it, which its row of the By carries as it does `at`."""
     start: Start | None = None
     """A part's or an order's: where each of its values starts by itself, by
     which a series finds its values before its range, latest first; none
@@ -282,8 +298,9 @@ class Aggregate:
 @dataclass(frozen=True)
 class Grain:
     """What a measure's items are: a part, or a fact's own row. `figures`
-    are those an item of it carries and `shows` the dimensions shown with an
-    item that is one row of a fact."""
+    are those an item of it carries, whichever facts they are of, and `shows`
+    the dimensions shown with an item that is one row of a fact, a part among
+    them where the items listed lie in several of its values."""
 
     key: str
     one: str
@@ -409,16 +426,23 @@ class Catalogue:
     def _reads(self, fact: Fact, dimension: Dimension) -> bool:
         row = self.row(fact)
         try:
-            for path in (dimension.path, dimension.name, dimension.axis, dimension.at):
+            for path in (
+                dimension.path,
+                dimension.name,
+                dimension.axis,
+                dimension.at,
+                dimension.thread,
+            ):
                 if path is not None:
                     path(row)
         except Unreachable:
             return False
         return True
 
-    def row(self, fact: Fact) -> Row:
-        """A row of `fact` for paths to read."""
-        return Row(fact, self._joins)
+    def row(self, fact: Fact, *joins: Join) -> Row:
+        """A row of `fact` for paths to read, each of `joins` in place of the
+        catalogue's of its key."""
+        return Row(fact, {**self._joins, **{join.key: join for join in joins}})
 
     def fact(self, key: str) -> Fact:
         return _one(self.facts, key)

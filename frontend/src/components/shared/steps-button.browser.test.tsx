@@ -2,14 +2,15 @@
  * A list of steps behind a button (F2.2, F3, F145.2, F145.3), as a project's head has its plan's
  * and a work item its run's: the donut of the steps done, in progress and the rest, the first step in
  * progress by name, both at the button's middle, and every one in progress in its tooltip; a step's
- * title links, inside the button too, where its ticket id is plain text. Its popover lists the steps
- * in order, done ones ticked, every step in progress highlighted, how many are done in its heading,
- * and beside a step with open notes the sticky-note icon, listing them on hover, never a count; a
- * step's why on a line of its own close under its label, a size down and muted, and nowhere else. It
- * opens at its first step in progress, scrolls inside the window or the pane that scrolls it, above
- * its button where there is no room below it, and on a phone stays within the window, a long why
- * wrapping. What the plan makes of its tasks is plan-popover.browser.test.tsx's, and the live event
- * that moves a run's steps tests/work/progress.spec.ts's.
+ * title links, inside the button too, where its ticket id is plain text. Its popover, a run's 320 px
+ * wide with its steps 4 px apart, lists the steps in order, done ones ticked, every step in progress
+ * its mark half-filled and its title in the text's colour (F3.8), how many are done in its heading;
+ * a step's why on a line of its own close under its label, a size down and muted, and nowhere else.
+ * It opens at its first step in progress, scrolls inside the window or the pane that scrolls it,
+ * above its button where there is no room below it, and on a phone stays within the window, a long
+ * why wrapping. What the plan makes of its tasks is plan-popover.browser.test.tsx's, a step's open
+ * notes and the plan's popover's own size tests/projects/project-head/plan-steps.spec.ts's, and the
+ * live event that moves a run's steps tests/work/progress.spec.ts's.
  */
 
 import type { ReactNode } from 'react';
@@ -19,8 +20,9 @@ import { StepsButton, type Step } from '@/components/shared/steps-button';
 import { linker } from '@/lib/links';
 import type { StepMark } from '@/lib/utils/status-labels';
 import { boxOf, scrolled, textsOf, underMiddle } from '@/testing/boxes';
+import { cssColour } from '@/testing/colours';
 import { mount } from '@/testing/mount';
-import { planNote } from '@/testing/plan';
+import { inProgressLook, stepLook } from '@/testing/plan';
 import { ShellKeys } from '@/testing/shell-keys';
 
 const PHONE = { width: 390, height: 844 };
@@ -183,9 +185,9 @@ describe('A button of steps', () => {
 });
 
 describe('Its popover', () => {
-  test('lists the steps in order, done ones ticked, every step in progress highlighted, how many are done in its heading, no notes; moves while open; closes on Esc and on a press outside it', async () => {
+  test('lists the steps in order, done ones ticked, how many are done in its heading, no notes; moves while open; closes on Esc and on a press outside it', async () => {
     const screen = await mount(<Progress steps={[step('a', 'done'), step('b', 'now'), step('c'), step('d', 'now')]} />);
-    const { button, pop, heading, rows, row, mark } = partsOf(screen);
+    const { button, pop, heading, rows, mark } = partsOf(screen);
     await expect.element(pop).not.toBeInTheDocument();
     await expect.element(button).toHaveAttribute('aria-expanded', 'false');
 
@@ -203,15 +205,6 @@ describe('Its popover', () => {
     await expect.element(mark(2)).toHaveAccessibleName('Not started');
     await expect.element(screen.getByTestId('list.step.notes-button')).not.toBeInTheDocument();
 
-    const background = (index: number) => styleOf(row(index)).backgroundColor;
-    expect(background(1)).not.toBe(background(2));
-    expect(background(3)).toBe(background(1));
-    expect(background(0)).toBe(background(2));
-    // Every step's mark is ringed in the primary colour, the done one's fill, one not started unfilled.
-    const primary = styleOf(mark(0)).backgroundColor;
-    for (const index of [0, 1, 2]) expect(styleOf(mark(index)).borderTopColor, `mark ${index}`).toBe(primary);
-    expect(styleOf(mark(2)).backgroundColor).toBe('rgba(0, 0, 0, 0)');
-
     // A step added where the work grew, a round a step of its own.
     await screen.rerender(<Progress steps={[step('a', 'done'), step('b', 'done'), step('d', 'now'), step('b-2')]} />);
     await expect.element(heading).toHaveTextContent('Progress · 2 of 4 done');
@@ -227,22 +220,19 @@ describe('Its popover', () => {
     await expect.element(pop).not.toBeInTheDocument();
   });
 
-  test('beside a step with open notes, the sticky-note icon lists them on hover, never a count', async () => {
-    const screen = await mount(<Plan steps={[step('a', 'now', { notes: [planNote('first'), planNote('second')] }), step('b')]} />);
-    const { button, heading, row } = partsOf(screen);
+  test('draws every step in progress with its mark half-filled and its title in the text’s colour, not bold, on no tint, the others muted; a run’s is 320 px wide, its steps 4 px apart', async () => {
+    const { button, pop, row } = partsOf(await mount(<Progress steps={[step('a', 'done'), step('b', 'now'), step('c'), step('d', 'now')]} />));
     await button.click();
-    const icon = row(0).getByTestId('list.step.notes-button');
-    const notes = screen.getByTestId('list.step.notes');
-    expect(icon.element().textContent).toBe('');
-    await expect.element(row(1).getByTestId('list.step.notes-button')).not.toBeInTheDocument();
-    await expect.element(notes).not.toBeInTheDocument();
-
-    await icon.hover();
-    await expect.element(notes).toBeVisible();
-    expect(textsOf(notes.getByTestId('list.step.notes.note.summary'))).toEqual(['Summary first', 'Summary second']);
-    expect(textsOf(notes.getByTestId('list.step.notes.note.content'))).toEqual(['Content first', 'Content second']);
-    await heading.hover();
-    await expect.element(notes).not.toBeInTheDocument();
+    await expect.element(pop).toBeVisible();
+    for (const index of [1, 3]) expect(stepLook(row(index)), `step ${index}`).toEqual(inProgressLook());
+    // The others are muted on no tint, a step not started marked in their colour, unfilled.
+    const primary = cssColour('hsl(var(--primary))');
+    const muted = { colour: cssColour('hsl(var(--muted-foreground))'), weight: '400', background: 'rgba(0, 0, 0, 0)', border: primary, half: null };
+    expect(stepLook(row(0))).toEqual({ ...muted, fill: primary });
+    expect(stepLook(row(2))).toEqual({ ...muted, fill: 'rgba(0, 0, 0, 0)' });
+    // Its own size, not the plan popover's (F3.8).
+    expect(boxOf(pop).width).toBe(320);
+    for (const side of ['paddingTop', 'paddingBottom'] as const) expect(styleOf(row(1))[side]).toBe('4px');
   });
 
   test('carries a step’s why on a line of its own close under its label, a size down and muted, and moves it; the button, its title and the rest of the item never show it', async () => {
@@ -265,7 +255,7 @@ describe('Its popover', () => {
     // A size down: the heading's, under the label's.
     expect(look.size).toBeLessThan(look.labelSize);
     expect(look.size).toBe(parseFloat(styleOf(heading).fontSize));
-    // Muted, as a step not started is, in the text's weight under the step in progress's bold label.
+    // Muted, as a step not started is, under the step in progress's label in the text's colour.
     expect(look.colour).toBe(styleOf(row(3)).color);
     expect(look.colour).not.toBe(styleOf(row(2)).color);
     expect(look.weight).toBe('400');

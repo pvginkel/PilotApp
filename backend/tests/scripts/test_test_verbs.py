@@ -32,6 +32,10 @@ def run_verb(tmp_path: Path) -> Callable[..., str]:
 
     def run(component: str, *, waits: str = "1", **variables: str) -> str:
         verb = yaml.safe_load(_PROJECT.read_text())["projects"][component]["test"]
+        if isinstance(verb, list):
+            # The statements before the last build what the tests run; they
+            # run no test and read none of the variables.
+            verb = verb[-1]
         ended = subprocess.run(
             ["sh", "-c", verb],
             env={"PATH": f"{tmp_path}:/usr/bin:/bin", **variables},

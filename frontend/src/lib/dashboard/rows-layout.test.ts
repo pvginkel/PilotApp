@@ -14,7 +14,7 @@ import { answered, answerOf, row } from '@/testing/dashboard';
 /** Every character 6 pixels wide. */
 const measure: Measure = (text) => text.length * 6;
 
-const laidOut = (answer: Rows, relative = false) => layOut(answer, { width: 1200, relative, all: false, measure, names: answer.measures.map(({ label }) => label) });
+const laidOut = (answer: Rows, relative = false) => layOut(answer, { width: 1200, relative, all: false, measure, names: answer.measures.map(({ label }) => label), ringOf: () => null });
 
 const figures = (layout: Layout) => layout.rows.map(({ cells }) => cells.map(({ text }) => text.words));
 
@@ -82,16 +82,16 @@ describe('A row’s name', () => {
   const TIMED = answerOf(
     [COST],
     [
-      row('c1', 'Main thread', [1.178595], { at: '2026-11-07T08:52:00Z' }),
+      row('c1', 'Tidy the ride notes', [1.178595], { at: '2026-11-07T08:52:00Z' }),
       row('c2', 'Explore · Find where the jars are counted', [0.01271], { at: '2026-07-14T11:00:00Z' }),
-      row('c3', 'Main thread', [0.247675], { at: '2025-12-31T22:30:00Z' }),
+      row('c3', 'Project chat', [0.247675], { at: '2025-12-31T22:30:00Z' }),
     ],
   );
 
   test('has its time on a second line, the rows higher for it, where the By’s values have one', () => {
     const timed = laidOut(TIMED);
 
-    expect(timed.rows.map(({ label }) => label)).toEqual(['Main thread', 'Explore · Find where the jars are counted', 'Main thread']);
+    expect(timed.rows.map(({ label }) => label)).toEqual(['Tidy the ride notes', 'Explore · Find where the jars are counted', 'Project chat']);
     expect(timed.rows.map(({ at }) => at)).toEqual(['7 Nov 09:52', '14 Jul 13:00', '31 Dec 2025 23:30']);
     for (const { first, second, y } of timed.rows) {
       expect(second).toBeGreaterThan(first);

@@ -119,6 +119,7 @@ export function work(over: Partial<Work> = {}): Work {
     estimate: null,
     held_reason: null,
     held_running: null,
+    limit_wait: null,
     note: null,
     nudge_owed: false,
     pilots_own: false,

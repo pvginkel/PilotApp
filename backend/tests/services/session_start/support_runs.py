@@ -104,18 +104,23 @@ def _named(fake: _Recording, run: models.Session, conversation: str = "conv-1") 
     run.conversation_id = conversation
 
 
+HALTED = "Two of the four badges are renamed.\n\nhalted: before the third badge"
+
+
+"""A last message on whose `halted:` line a turn ended."""
+
+
 def _turn_ends(
     starts: SessionStartService,
     fake: _Recording,
     run: models.Session,
     outcome: FinishOutcome,
+    result: str = "The tests failed.",
 ) -> None:
-    """The controller's turn ends as `outcome` says, and the relay records it
-    to its `result`, as its loop does."""
+    """The controller's turn ends as `outcome` says, its last message
+    `result`, and the relay records it to its `result`, as its loop does."""
     assert run.environment_id is not None and run.controller_session is not None
-    fake.finish(
-        run.environment_id, run.controller_session, outcome, "The tests failed."
-    )
+    fake.finish(run.environment_id, run.controller_session, outcome, result)
     starts._relays.relay(run.id, LoopHandle(f"relay:{run.id}"))
 
 
@@ -224,13 +229,13 @@ def _halted_end(
     *,
     week: float = 0.95,
 ) -> models.Session:
-    """A work item whose turn ended well while the week's halt, the
-    cooperative stop, held at `week`: open, `idle`, its nudge owed, on its
-    conversation (DB 232)."""
+    """A work item whose turn ended on a `halted:` line while the week's halt
+    held at `week`: open, `idle`, its nudge owed, on its conversation (DB
+    232)."""
     run = _running(starts, db, project)
     _named(fake, run)
     _usage(db, week=week, five_hour=0.1)
-    _turn_ends(starts, fake, run, "success")
+    _turn_ends(starts, fake, run, "success", HALTED)
     run = _read(db, run.id)
     assert run.state_code == SessionState.IDLE
     assert run.nudge_owed_at is not None
@@ -761,12 +766,12 @@ def _paused_end(
     project: Project,
     person: User,
 ) -> models.Session:
-    """A work item whose turn ended well while its project was paused: open,
-    `idle`, its nudge owed, on its conversation (DB 232)."""
+    """A work item whose turn ended on a `halted:` line while its project was
+    paused: open, `idle`, its nudge owed, on its conversation (DB 232)."""
     run = _running(starts, db, project)
     _named(fake, run)
     _transition(db, project, person, TransitionKind.PAUSED)
-    _turn_ends(starts, fake, run, "success")
+    _turn_ends(starts, fake, run, "success", HALTED)
     clear_after_commit_callbacks()
     run = _read(db, run.id)
     assert run.state_code == SessionState.IDLE

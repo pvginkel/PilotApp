@@ -10,8 +10,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSseContext } from '@/contexts/sse-context';
 import { ReadFailures } from '@/hooks/use-dashboard-view';
 import { useSSETask } from '@/hooks/use-sse-task';
-import { ByCountTasks, byCountsQuery, scopeOf, type Count } from '@/lib/dashboard/by-counts';
-import { withoutLook, type ViewState } from '@/lib/dashboard/state';
+import { ByCountTasks, byCountsQuery, type Count } from '@/lib/dashboard/by-counts';
+import { scopeKey, type ViewState } from '@/lib/dashboard/state';
 
 /** The dashboard's By's counts under way, for By's panel. */
 export const ByCounts = createContext<ByCountTasks | null>(null);
@@ -50,21 +50,18 @@ export function useByCounts(state: ViewState): ReadonlyMap<string, number> {
   const tasks = useContext(ByCounts)!;
   const stand = useContext(ReadFailures)!;
   const reader = useId();
-  const scope = scopeOf(state);
-  // The view's state and the stream the page holds, read as a count is asked: a change of By, the
-  // measures or the sort, or a new stream, asks nothing.
+  const scope = scopeKey(state);
+  // The stream the page holds, read as a count is asked: a new stream asks nothing.
   const { isConnected, requestId } = useSseContext();
-  const written = useRef('');
   const stream = useRef<string | null>(null);
   useLayoutEffect(() => {
-    written.current = withoutLook(state);
     stream.current = isConnected ? requestId : null;
   });
   const held = useQuery(byCountsQuery(scope)).data;
-  useEffect(() => tasks.open(scope, written.current, stream.current), [tasks, scope]);
+  useEffect(() => tasks.open(scope, stream.current), [tasks, scope]);
   const failure = held?.failure ?? null;
   useEffect(
-    () => stand(reader, failure === null ? null : { ...failure, retry: () => tasks.ask(scope, written.current, stream.current) }),
+    () => stand(reader, failure === null ? null : { ...failure, retry: () => tasks.ask(scope, stream.current) }),
     [stand, reader, failure, tasks, scope],
   );
   useEffect(() => () => stand(reader, null), [stand, reader]);

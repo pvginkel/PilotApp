@@ -121,7 +121,11 @@ class RowWordsSchema(BaseModel):
         description="The instant its value is at, with its offset, where the By's values have one"
     )
     rank: int = Field(description="Its place in the view's order, from 1")
-    focus: bool = Field(description="Whether it holds the view's focus")
+    focus: bool = Field(
+        description=(
+            "Whether it holds the view's focus; false on every row where every row does"
+        )
+    )
     marked: bool = Field(description="Whether every mark of the view holds on it")
     values: list[float | None] = Field(
         description="Each measure's value; null where it has no item here"
@@ -136,7 +140,9 @@ class RowWordsSchema(BaseModel):
         description=(
             "The view a click on the row gives, an address as `address` is, its "
             "time range fixed as that one's; a Call's row opens the reader on "
-            "its conversation; null where the row drills into nothing"
+            "its conversation; a point over time sets the time to its week or "
+            "its day and steps the grain down, or keeps its weekday or its hour, "
+            "in rows; null where the row drills into nothing"
         )
     )
     open: str | None = Field(
@@ -181,7 +187,7 @@ class ColorWordsValueSchema(BaseModel):
     token: str = Field(examples=["model:claude-opus-5-5"])
     label: str
     total: float | None = Field(
-        description="The amount of the measure the color splits on the All row"
+        description="The amount of the color's `measure` on the All row"
     )
 
 
@@ -191,7 +197,11 @@ class ColorWordsSchema(BaseModel):
     key: str = Field(description="A dimension's key, or `token_kind`")
     label: str
     measure: str | None = Field(
-        description="The measure its amounts are of; null where no measure splits by it"
+        description=(
+            "The measure its amounts are of: the first that splits by it, or in a "
+            "series where none does the one its points are colored by; null where "
+            "neither is"
+        )
     )
     values: list[ColorWordsValueSchema] = Field(
         description="Its five largest values, the largest first"

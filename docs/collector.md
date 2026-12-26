@@ -718,7 +718,7 @@ builder labels them.
 The walk against Pilot's routes is the backend suite's, `backend/tests/collector/walk/`. The
 backend's dev group takes the collector by path, so that a walk publishes into a database no other
 test uses meanwhile. Pilot is served by werkzeug's `make_server` on `committed_app`
-([`slice-test-plan.md`](slice-test-plan.md#1-the-suites)), and the walk runs over the invented
+([`suites.md`](suites.md#the-backends-databases)), and the walk runs over the invented
 scenario's files written to a home of the test's ([`collection.md`](collection.md#testing-it)), with
 the stub labeller as its labeller and a folder of the home's as its mirror, so that a walk's
 publications carry the builder's labels and group; the stub notes each of its calls (`--calls`), so

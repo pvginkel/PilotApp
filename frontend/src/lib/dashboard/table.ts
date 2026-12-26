@@ -7,7 +7,9 @@
  * after the label: tab-separated for the clipboard, comma-separated for a file. Pure, with no DOM.
  */
 
+import { valueName } from './describe';
 import { figure, percent, whole } from './figures';
+import { valueFill } from './palette';
 import type { Rows } from './rows-layout';
 
 /** A row of the answer, the All row among them. */
@@ -27,9 +29,6 @@ export interface Column {
   words: (value: number | null) => string;
 }
 
-/** The categorical palette's size (`--series-0` to `--series-19`, dashboard.css). */
-const SERIES = 20;
-
 const SUMS = new Set(['sum', 'count']);
 
 /** The columns after the By's label, each measure headed by its name in `names`. */
@@ -48,13 +47,13 @@ export function columnsOf(rows: Rows, names: readonly string[]): Column[] {
   if (stacked >= 0 && rows.color !== null) {
     const { format } = rows.measures[stacked];
     for (const [k, value] of rows.color.values.entries()) {
-      const name = value.label ?? String(value.key);
+      const name = valueName(rows.color.key, value, rows.zone);
       columns.push({
         kind: 'split',
         slot: null,
         label: name,
         title: `${rows.color.label}: ${name} (${names[stacked]})`,
-        swatch: value.others > 0 ? 'var(--series-other)' : `var(--series-${k % SERIES})`,
+        swatch: valueFill(value.others, k),
         value: (line) => line.split?.[stacked]?.[k] ?? null,
         words: (amount) => (amount === null ? '' : figure(format, amount)),
       });

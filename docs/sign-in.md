@@ -3,9 +3,10 @@
 Pilot signs its users in through Keycloak with the template's OIDC login, and admits only an account
 that holds one role: `editor`, a client role of its stage's Keycloak client in the realm `homelab`
 at `https://auth.ginbov.nl`: production's client is `pilot-app`, and the dev stage has one of its
-own ([`deployment.md`](deployment.md)). The operator makes each client and grants its `editor` in
-Keycloak, each stage's apart from the other's. The role is the whole of access control: every holder
-sees and works every project, and an account without it cannot use Pilot.
+own ([`deployment.md`](deployment.md#sign-in)). PilotDeploy's Terraform declares each stage's client
+and grants its `editor` to the users the stage's configuration names. The role is the whole of
+access control: every holder sees and works every project and opens every environment's editor
+([below](#what-the-editors-proxy-checks)), and an account without it cannot use Pilot.
 
 Keycloak keeps no handle, the short name that stands for a person in Pilot's files, so a person
 chooses theirs at their first sign-in, before the app opens, and is on Pilot's record from then
@@ -60,6 +61,15 @@ doubling to at most 5 s, for as long as it takes, and at once when the browser c
 never by the browser's own reconnect, which a `502` or `503` ends for good. While it is down, the
 page lies under the dropped connection's tint ([`ui.md`](ui.md)), so a connection that died silently
 tints at most 13 s after its last frame.
+
+## What the editors' proxy checks
+
+Everything under `/code/`, each environment's VS Code, is outside the backend and its gate. The
+editors' proxy lets in who the backend would, by the same access cookie, the same rules and the same
+role, at every request and every WebSocket's opening
+([`codeproxy.md`](codeproxy.md#who-gets-in)). It reads that cookie alone and no bearer, which is how
+the service user calls, and it renews nothing: only a call of the API renews an expired sign-in. It
+answers `401` to whoever it refuses, a signed-in account without `editor` included.
 
 ## The person on the record
 
@@ -149,8 +159,10 @@ to the row by its subject alone.
 
 With `OIDC_ENABLED` false, the default and the dev stack's setting, a request with no test session
 is not gated, `/api/auth/self` answers a fixed local user, and the event stream is opened for that
-user. That user, `Local Admin` with the subject `local-user`, meets the handle step as anyone does;
-the dev seed does not hold it, so recreating the database takes its handle with it.
+user. The editors' proxy checks nobody where it is told the same, as the dev stack and the browser
+suite tell it; its own default is on ([`codeproxy.md`](codeproxy.md#settings)). The local user,
+`Local Admin` with the subject `local-user`, meets the handle step as anyone does; the dev seed does
+not hold it, so recreating the database takes its handle with it.
 
 In testing mode a test session (`POST /api/testing/auth/session`) is checked like a token, by the
 API and the event stream alike: it passes only if its roles include `editor`. The Playwright suite's

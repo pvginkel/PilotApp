@@ -81,13 +81,22 @@ def write_answer(
 
 
 def write_done(
-    text: str, local_id: str, *, by: str, at: datetime, note: str | None = None
+    text: str,
+    local_id: str,
+    *,
+    by: str,
+    at: datetime,
+    via: AnswerChannel = AnswerChannel.APP,
+    note: str | None = None,
 ) -> str:
     """Done on an action: its answer lines replaced by `done` and `by`, and
-    `note` where given, what the operator pasted back (FM §4)."""
+    `note` where given, what the operator pasted back (FM §4), and `via`, in
+    that order. `app` writes no `via` line."""
     entries = [("done", _time(at)), ("by", by)]
     if note is not None:
         entries.append(("note", note))
+    if via != AnswerChannel.APP:
+        entries.append(("via", str(via)))
     return _rewrite(text, local_id, f"mark block {local_id} done", entries)
 
 

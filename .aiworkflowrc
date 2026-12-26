@@ -5,8 +5,9 @@ spec_repo = "../PilotAppSpecs"
 design_philosophy = "docs/change-discipline.md"
 
 [test_phase]
-# The suites, the dev stack running in this environment, then the push, the
-# rollout of pilot-dev and the checks against it, signed in as the test account.
+# Acceptance, once the slice is delivered: the checks on the dev stack that a
+# slice calls for, those against pilot-dev, signed in as the test account, and a
+# verdict on each criterion.
 strategy = "docs/slice-test-plan.md"
 
 [phase_gate]
@@ -14,36 +15,94 @@ strategy = "docs/slice-test-plan.md"
 # lock, the backend's and Playwright's
 # (backend/tests/support/select_tests.py, frontend/tests/support/selected-tests.ts),
 # each on its whole suite's workers and so behind the lock too, and the full
-# suites run once a slice, at the sweep on the merged tree. So a red that a
-# selection missed shows first at the sweep. The run keeps the sweep's reds in
-# its state.json, as `selection_reds`, and such a red is an entry with a gate in
-# `gates` and a `rerun` that is not green. The operator reopens the choice where
-# more than one slice in three has one.
+# suites run once a slice, at the full test run on the merged tree, before the
+# slice review. So a red that a selection missed shows first there. The run
+# keeps the reds of that run in its state.json, as `selection_reds`, and such a
+# red is an entry with a gate in `gates` and a `rerun` that is not green. The
+# operator reopens the choice where more than one slice in three has one.
 selection = true
 
 [doc_gate]
-# The doc gate selects by the same statements, from what changed since each
-# suite's last full green. No sweep follows it, so what it misses shows first in
-# CI, where a red build deploys nothing.
+# The gates after the full test run select by the same statements, from what
+# changed since each suite's last full green: the wrap-up's, the one before the
+# push and the fixes pass's. A full run follows them here only where a run takes
+# in an origin that moved, and never in the fixes pass, so what they miss shows
+# first in the push's build, and a red build deploys nothing.
 selection = true
 
 [doc_phase]
+# The docs are written before the push, which takes them out with the code.
 plan = "docs/slice-doc-plan.md"
 
 [push]
-# A slice's test phase pushes what the slice committed, which deploys it to
-# pilot-dev at pilot-dev.home; production moves only when the operator promotes
-# it. The driver checks that every repo reached origin.
+# The driver pushes what the slice committed, which deploys it to pilot-dev at
+# pilot-dev.home; production moves only when the operator promotes it.
 enabled = true
 
-# The occupancy lease over pilot-dev, held by the driver for the test phase and
-# again for the doc phase's push. Relative to the spec repo, the mount every
-# environment of the project shares; its git ignores the lease and the
-# dev-holder note the driver writes beside it.
+# How the driver delivers a slice (docs/slice-delivery.md): the checks before
+# each push, the push, and the command that follows what it started to its end.
+# Each script's own text says what it does and what its exits mean.
+#
+# The scan for credentials is run from origin's copy of the script and never from
+# the tree's, which has the slice's own commits: a slice clears no hit of its own.
+#
+# The push and the follow have no `timeout`: each ends by itself within three
+# hours, where the driver ends a command and stops the run. A follow that ends so
+# could not tell, and the driver runs it once more with the lease held, as it
+# would one that `timeout` ended.
+[delivery]
+before = [
+    'S=$(git -C "$DEV_PROJECT_ROOT" show origin/main:scripts/scan-credentials.py) && timeout 900 python3 -I -c "$S"',
+    "timeout 900 scripts/production-record.py",
+]
+push = "scripts/push-delivery.py"
+follow = "scripts/follow-delivery.py"
+# Every other repository a slice reaches, public or not: the scan. An entry needs
+# the repository's clone, and no environment of the project declares the estate's
+# (Architecture, which is public, and ArgoCDDeploy).
+others = [
+    'S=$(git -C "$DEV_PROJECT_ROOT" show origin/main:scripts/scan-credentials.py) && timeout 900 python3 -I -c "$S"',
+]
+
+[[delivery.repos]]
+path = "../PilotDeploy"
+before = [
+    'S=$(git -C "$DEV_PROJECT_ROOT" show origin/main:scripts/scan-credentials.py) && timeout 900 python3 -I -c "$S"',
+    'timeout 900 "$DEV_PROJECT_ROOT/scripts/production-record.py"',
+]
+push = '"$DEV_PROJECT_ROOT/scripts/push-delivery.py"'
+follow = '"$DEV_PROJECT_ROOT/scripts/follow-delivery.py"'
+
+# A push of any of these starts nothing, which `true` says for the follow.
+[[delivery.repos]]
+path = "../PilotProjects"
+before = [
+    'S=$(git -C "$DEV_PROJECT_ROOT" show origin/main:scripts/scan-credentials.py) && timeout 900 python3 -I -c "$S"',
+]
+follow = "true"
+
+[[delivery.repos]]
+path = "../AIWorkflow"
+before = [
+    'S=$(git -C "$DEV_PROJECT_ROOT" show origin/main:scripts/scan-credentials.py) && timeout 900 python3 -I -c "$S"',
+]
+follow = "true"
+
+[[delivery.repos]]
+path = "../KubeCoderConfig"
+before = [
+    'S=$(git -C "$DEV_PROJECT_ROOT" show origin/main:scripts/scan-credentials.py) && timeout 900 python3 -I -c "$S"',
+]
+follow = "true"
+
+# The occupancy lease over pilot-dev, held by the driver from before the slice's
+# push until Acceptance is over, and again for the fixes pass's push. Relative to
+# the spec repo, the mount every environment of the project shares; its git
+# ignores the lease and the dev-holder note the driver writes beside it.
 [devlock]
 lease = "slices/.devlock.lock"
 # The driver takes a moved origin into the code repos, and runs the suites on the
-# result, before the test phase takes the lease and again while it waits for it.
+# result, before it takes the lease, while it waits for it and before each push.
 take_origin = true
 
 # The check is red on two heads, and on a revision id that two files carry, of

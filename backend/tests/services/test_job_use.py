@@ -1,5 +1,5 @@
-"""The use of Pilot's own background jobs: whether a start of it is a setup's,
-which its project's pause lets through, where it starts, its brief, the
+"""The use of Pilot's own background jobs: whether its project's pause lets a
+start of it through, where it starts, its brief, the
 Blocks a move of it hands, what its failed start asks for, and its create's
 scope, a job of a trigger but a wait's on the 5-minute prompt cache; its
 project's row locked before its Session's, a pass's turn end exclusively;
@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session as DbSession
 from app import models
 from app.database import scoped_session
 from app.engine.bus import EngineEvent, ProjectChanged, TreeHashMoved, WorkMoved
-from app.models import Item, Project, Turn, User
+from app.models import Environment, Item, Project, Turn, User
 from app.models.reference import (
     ProjectState,
     RecordKind,
@@ -44,12 +44,14 @@ title: Put the key into OpenBao
 """
 
 
-def _session(db: DbSession, project: Project) -> models.Session:
+def _session(
+    db: DbSession, project: Project, *, token: str = "1" * 64
+) -> models.Session:
     run = models.Session(
         project_id=project.id,
         kind_code="job",
         cwd="/work/PilotProjects",
-        token_hash="1" * 64,
+        token_hash=token,
         state_code=SessionState.STARTING,
     )
     db.add(run)
@@ -66,21 +68,49 @@ def _job(
     return run
 
 
-class TestSetup:
-    def test_a_setups_start_is_a_setups(
+class TestLetThrough:
+    def test_the_pause_lets_a_setups_start_through(
         self, container: ServiceContainer, project: Project
     ) -> None:
         run = _job(container, project, WorkTrigger.SETUP)
 
-        assert JobUse(container).setup(container.db_session(), run) is True
+        assert JobUse(container).let_through(container.db_session(), run) is True
+
+    @pytest.mark.parametrize("registered", [True, False])
+    def test_it_lets_the_job_after_a_worker_turn_through_where_its_run_left_a_document(
+        self,
+        container: ServiceContainer,
+        project: Project,
+        environment: Environment,
+        registered: bool,
+    ) -> None:
+        db = container.db_session()
+        worker = _session(db, project)
+        worker.kind_code, worker.environment_id = "work", environment.id
+        db.flush()
+        container.record_service().place_work(project, worker, "Fixing the stock")
+        if registered:
+            container.document_service().register(
+                project, worker, "/work/Soup/notes.md"
+            )
+        run = _session(db, project, token="2" * 64)
+        container.record_service().place_work(
+            project,
+            run,
+            "A job",
+            trigger=WorkTrigger.WORKER_TURN_ENDED,
+            trigger_item_id=worker.id,
+        )
+
+        assert JobUse(container).let_through(db, run) is registered
 
     @pytest.mark.parametrize("trigger", [WorkTrigger.WAIT_FIRED, WorkTrigger.ITEM_DONE])
-    def test_another_jobs_start_is_none(
+    def test_it_lets_no_other_jobs_start_through(
         self, container: ServiceContainer, project: Project, trigger: WorkTrigger
     ) -> None:
         run = _job(container, project, trigger)
 
-        assert JobUse(container).setup(container.db_session(), run) is False
+        assert JobUse(container).let_through(container.db_session(), run) is False
 
 
 class TestScope:

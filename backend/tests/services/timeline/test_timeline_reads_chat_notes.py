@@ -24,6 +24,7 @@ from app.models.reference import (
     ChatKind,
     DocumentRole,
     EffectKind,
+    RecordKind,
     SessionState,
     TurnCause,
 )
@@ -35,6 +36,8 @@ from app.schemas.timeline_parts import (
 )
 from app.services.container import ServiceContainer
 from app.services.effect_service import Change, EffectLine
+from app.services.pilot_store_brain import Brain
+from app.services.session_record_service import read_records
 from tests.services.timeline.support import (
     _SURVEY,
     DECISION,
@@ -316,6 +319,49 @@ class TestInTheChat:
         (block,) = _blocks(_read(container, item)).values()
 
         assert block["in_chat"] == {"chat": str(chat.id), "seq": record.seq}
+
+    def test_an_action_done_in_the_chat_has_its_place_as_an_answer_has(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        environment: Environment,
+        person: User,
+    ) -> None:
+        project = _make(container)
+        item = _bear(
+            container,
+            project,
+            _run(session, project, environment),
+            "document",
+            "Camp chores",
+            "```action id=A1\n```\n\n```action id=A2\n```\n",
+        )
+        document = _document(session, item)
+        chat = open_chat(session, project)
+        ChatWriter(session, container.session_record_service(), chat).message(
+            person, "The tent is up."
+        )
+        container.pilot_store_service().mark(
+            Brain(chat.id, project.id, "chat"),
+            None,
+            "done",
+            "ada",
+            "toolu_01",
+            block_id=f"{item.id}/A1",
+            note="The tent is up.",
+        )
+        container.record_service().done_action(document, "A2", person)
+
+        blocks = _blocks(_read(container, item))
+
+        [record] = [
+            stored.record
+            for stored in read_records(session, chat.id, limit=10)
+            if stored.record.kind_code is RecordKind.SERVER
+        ]
+        assert blocks["A1"]["done"] is not None
+        assert blocks["A1"]["in_chat"] == {"chat": str(chat.id), "seq": record.seq}
+        assert (blocks["A2"]["via"], blocks["A2"]["in_chat"]) == ("app", None)
 
     def test_a_drafts_block_answered_in_its_definition_chat_has_its_place(
         self, container: ServiceContainer, session: DbSession, person: User

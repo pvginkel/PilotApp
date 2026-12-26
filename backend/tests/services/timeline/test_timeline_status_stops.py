@@ -8,11 +8,17 @@ from sqlalchemy.orm import Session as DbSession
 
 from app import models
 from app.exceptions import RecordNotFoundException
-from app.models import Environment, Item, UsageReading, User, WindowShare
-from app.models.reference import RecordKind, SessionState, UsageWindow
-from app.schemas.timeline_work import HeldReason, StopCause
+from app.models import Environment, Item, Turn, UsageReading, User, WindowShare
+from app.models.reference import RecordKind, SessionState, TurnCause, UsageWindow
+from app.schemas.timeline_work import (
+    HeldReason,
+    LimitWait,
+    LimitWaitSchema,
+    StopCause,
+)
 from app.services.container import ServiceContainer
 from app.services.controller_outage import ControllerOutage
+from app.services.nudge_clock import ClockWait, clock_wait
 from app.services.relay_service import ENVIRONMENT_STOPPED
 from app.services.session_record_service import SessionRecordService
 from app.services.timeline_status import work_status
@@ -83,6 +89,13 @@ def _usage(session: DbSession, *, week: float, five_hour: float) -> None:
         )
     )
     session.flush()
+
+
+def _at_a_limit(reset: datetime | None) -> str:
+    """The line the workflow's loop prints at a usage limit that resets at
+    `reset`, or whose reset it could not read."""
+    resets = "no reset time read" if reset is None else f"resets {reset.isoformat()}"
+    return f"halted: P3 — the account's usage limit, {resets}: You've hit your limit"
 
 
 @pytest.mark.usefixtures("person")
@@ -474,6 +487,109 @@ class TestWorkStatus:
         assert work.held_reason == reason
         assert work.held_running is None
         assert (work.stopped_at, work.stopped_cause) == (None, None)
+
+    def _limit_wait(
+        self, container: ServiceContainer, session: DbSession, halted: Item
+    ) -> tuple[HeldReason | None, LimitWaitSchema | None]:
+        """What holds its nudge, and what it waits for by the clock."""
+        work = work_status(
+            session,
+            [halted.id],
+            unreachable=False,
+            halts=HALTS,
+            slots=SLOTS,
+            estimates=ESTIMATES,
+            uses=container.session_uses(),
+        )[halted.id]
+        assert (work.state, work.nudge_owed) == (SessionState.IDLE, True)
+        return work.held_reason, work.limit_wait
+
+    def test_one_a_usage_limit_cut_off_says_the_reset_it_waits_for(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        environment: Environment,
+    ) -> None:
+        project = _make(container)
+        reset = datetime.now(UTC).replace(second=0, microsecond=0) + timedelta(hours=5)
+        halted = _halted_end(session, project, environment, _at_a_limit(reset))
+
+        assert self._limit_wait(container, session, halted) == (
+            None,
+            LimitWaitSchema(kind=LimitWait.RESET, at=reset),
+        )
+
+    def test_one_whose_limit_gave_no_reset_says_when_it_is_tried_again(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        environment: Environment,
+    ) -> None:
+        project = _make(container)
+        halted = _halted_end(session, project, environment, _at_a_limit(None))
+        ended_at = session.get_one(models.Session, halted.id).nudge_owed_at
+        assert ended_at is not None
+
+        assert self._limit_wait(container, session, halted) == (
+            None,
+            LimitWaitSchema(kind=LimitWait.RETRY, at=ended_at + timedelta(hours=1)),
+        )
+
+    @pytest.mark.parametrize(
+        ("paused", "week", "reason"),
+        [
+            (True, 0.5, HeldReason.PAUSED),
+            (False, 0.95, HeldReason.WEEK_HALT),
+        ],
+        ids=["the pause", "a halt"],
+    )
+    def test_a_halt_or_a_pause_since_is_what_it_says_instead(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        environment: Environment,
+        paused: bool,
+        week: float,
+        reason: HeldReason,
+    ) -> None:
+        project = _make(container)
+        halted = _halted_end(session, project, environment, _at_a_limit(None))
+        project.paused = paused
+        _usage(session, week=week, five_hour=0.1)
+
+        assert self._limit_wait(container, session, halted) == (reason, None)
+
+    def test_a_reset_that_has_passed_is_waited_for_no_more(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        environment: Environment,
+    ) -> None:
+        """Its nudge is due."""
+        project = _make(container)
+        passed = datetime.now(UTC) - timedelta(minutes=5)
+        halted = _halted_end(session, project, environment, _at_a_limit(passed))
+
+        assert self._limit_wait(container, session, halted) == (None, None)
+
+    def test_one_that_names_no_limit_and_waits_its_hour_says_none(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        environment: Environment,
+    ) -> None:
+        """Its nudge's own turn ended on the line again (D381): it reads as
+        one whose nudge is due."""
+        project = _make(container)
+        halted = _halted_end(session, project, environment)
+        turn = session.scalars(select(Turn).where(Turn.session_id == halted.id)).one()
+        turn.cause_code = TurnCause.NUDGE
+        session.flush()
+
+        assert clock_wait(
+            session, session.get_one(models.Session, halted.id), HALTS
+        ) == ClockWait(turn.ended_at + timedelta(hours=1), None)
+        assert self._limit_wait(container, session, halted) == (None, None)
 
     def test_only_a_nudge_owed_marks_a_work_item(
         self,

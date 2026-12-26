@@ -34,7 +34,7 @@ from app.models import LaunchComponent, Project, User
 from app.models.reference import SessionState, TurnCause
 from app.services.container import ServiceContainer
 from tests.support import transcripts
-from tests.support.dashboard import Record, record
+from tests.support.dashboard import Record, labelled, record
 from tests.support.transcripts import STARTED
 
 NOW = datetime(2026, 11, 20, tzinfo=UTC)
@@ -230,7 +230,30 @@ class TestOverTime:
         assert panel.measure.baseline is not None
         assert panel.measure.baseline.median == 0.1
         assert panel.measure.baseline.over == "3 conversations"
-        assert not panel.cut
+        assert panel.total_dots == 3
+
+    def test_a_chip_of_two_projects_keeps_their_dots_each_rows_figure_once(
+        self,
+        service: SeriesService,
+        session: DbSession,
+        person: User,
+        worked: Record,
+    ) -> None:
+        other = Project(created_by_user_id=person.id)
+        session.add(other)
+        session.flush()
+        written = "t=all&p=time,day&m=cost.max.conversation&c=project:"
+
+        both = _series(service, f"{written}{worked.project.id},{other.id}")
+        none = _series(service, f"{written}{other.id}")
+
+        dots = both.panels[0].dots
+        assert dots is not None
+        assert [(dot.key, round(dot.value, 6)) for dot in dots] == [
+            (worked.thread.id, 1.75),
+            (worked.sub_agent.id, 0.1),
+        ]
+        assert none.panels[0].dots == ()
 
     def test_a_parts_dot_has_its_name(
         self, service: SeriesService, worked: Record
@@ -243,6 +266,34 @@ class TestOverTime:
             (worked.project.id, "Recipe box"),
             (worked.project.id, "Recipe box"),
         ]
+
+    def test_a_dot_says_what_its_item_opens_a_projects_the_widest_kind(
+        self, service: SeriesService, session: DbSession, worked: Record
+    ) -> None:
+        labelled(session, worked)
+
+        found = _series(
+            service, "t=all&p=time,day&m=cost.max.project&m=cost.max.conversation"
+        )
+        later = _series(service, "t=c,2026-11-13,&p=time,day&m=cost.max.project")
+
+        projects, conversations = (panel.dots for panel in found.panels)
+        assert projects is not None and conversations is not None
+        assert [(dot.key, dot.next) for dot in projects] == [
+            (worked.project.id, "menu"),
+        ]
+        assert {dot.next for dot in conversations} == {"call"}
+        assert later.panels[0].dots == ()
+        assert {point.next for point in found.points} == {None}
+
+    def test_a_point_in_order_says_what_it_opens(
+        self, service: SeriesService, worked: Record
+    ) -> None:
+        found = _series(service, "t=all&by=psession&p=order")
+
+        assert [point.next for point in found.points] == ["pturn", "pturn"]
+        assert found.off_axis is not None
+        assert found.off_axis.next == "conversation"
 
     def test_a_threshold_keeps_its_points_and_their_dots(
         self, service: SeriesService, worked: Record
@@ -312,6 +363,29 @@ class TestInOrder:
             Band(4.25, 4.5, 4.75),
         )
         assert panel.before == 0
+
+    @pytest.mark.parametrize(
+        ("part", "names"),
+        [
+            ("psession", ["Project chat", "Work"]),
+            ("pturn", ["Turn 1 · brief", "Turn 1 · person"]),
+        ],
+    )
+    def test_a_point_has_its_parts_name(
+        self,
+        service: SeriesService,
+        container: ServiceContainer,
+        worked: Record,
+        part: str,
+        names: list[str],
+    ) -> None:
+        found = _series(service, f"t=all&by={part}&p=order")
+        rows = container.rows_service().rows(f"t=all&by={part}", now=NOW).rows
+
+        assert sorted(point.label or "" for point in found.points) == names
+        assert {(point.key, point.label) for point in found.points} == {
+            (row.key, row.label) for row in rows if row.key is not None
+        }
 
     def test_the_band_reads_the_members_before_the_range_first(
         self, service: SeriesService, session: DbSession, project: Project
@@ -433,6 +507,54 @@ class TestInOrder:
             "2 ended Pilot sessions",
         )
 
+    def test_a_point_holding_the_focus_keeps_its_place(
+        self, service: SeriesService, session: DbSession, project: Project
+    ) -> None:
+        runs = members(session, project, ["1", "2", "9"])
+
+        found = _series(service, f"t=all&by=psession&p=order&f=psession:{runs[1].id}")
+
+        assert [(point.key, point.focus) for point in found.points] == [
+            (runs[0].id, False),
+            (runs[1].id, True),
+            (runs[2].id, False),
+        ]
+
+    def test_where_every_point_and_dot_is_the_focus_none_is_marked(
+        self, service: SeriesService, session: DbSession, project: Project
+    ) -> None:
+        run = members(session, project, ["4"])[0]
+        _a_later_turn(session, run, run.created_at + timedelta(days=2), "2")
+
+        found = _series(
+            service,
+            "t=all&p=time,day&m=cost.sum&m=cost.max.psession"
+            f"&dr=psession:{run.id}&f=psession:{run.id}",
+        )
+
+        columns, items = found.panels
+        assert [point.focus for point in found.points] == [False, False]
+        assert columns.measure.baseline is not None
+        assert columns.measure.baseline.median == 3
+        assert items.dots is not None
+        assert [(dot.key, dot.focus) for dot in items.dots] == [
+            (run.id, False),
+            (run.id, False),
+        ]
+        assert items.measure.baseline is not None
+        assert items.measure.baseline.median == 3
+
+    def test_every_point_drawn_holding_it_the_row_beside_them_does_not_count(
+        self, service: SeriesService, worked: Record
+    ) -> None:
+        # The loose thread's Call is the row of none's, off the axis.
+        found = _series(
+            service, f"t=all&by=psession&p=order&f=project:{worked.project.id}"
+        )
+
+        assert found.off_axis is not None and not found.off_axis.focus
+        assert [point.focus for point in found.points] == [False, False]
+
 
 class TestItemsBeforeTheRange:
     def test_the_dots_band_reads_the_items_that_started_before_the_range_first(
@@ -504,27 +626,6 @@ class TestItemsBeforeTheRange:
 
 @pytest.mark.usefixtures("worked")
 class TestCaps:
-    def test_at_most_its_points_with_the_count_of_all(
-        self, service: SeriesService, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setattr(series_module, "ROWS", 1)
-
-        found = _series(service, "t=all&p=time,day")
-
-        assert [point.key for point in found.points] == [date(2026, 11, 12)]
-        assert found.total_points == 2
-
-    def test_at_most_its_dots_saying_more_were_left_out(
-        self, service: SeriesService, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setattr(series_module, "DOTS", 2)
-
-        found = _series(service, "t=all&p=time,day&m=cost.max.conversation")
-
-        assert found.panels[0].dots is not None
-        assert len(found.panels[0].dots) == 2
-        assert found.panels[0].cut
-
     def test_at_most_its_markers_of_a_kind_the_latest(
         self,
         service: SeriesService,

@@ -603,9 +603,7 @@ class TestReplied:
         project: Project,
         environment: Environment,
     ) -> None:
-        """DB 255: written once, at the turn end that carries its final
-        text; a nudge's turn, after a turn ended under a halt, replaces it
-        not."""
+        """DB 255: written once, at the turn end that makes its run done."""
         clarifying, clarification = self._clarification(
             session, container, project, environment
         )

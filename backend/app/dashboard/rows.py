@@ -10,8 +10,11 @@ it.
   denominator is none or zero; a numerator with no item is 0 where it is a
   sum or a count and the denominator has items.
 - The rows are in the sort the state names, else by the first measure, the
-  largest first; a row with none in the column last. At most `ROWS` are
-  answered, with the count of all.
+  largest first; a row with none in the column last. The rows that hold the
+  focus stand before the others. At most `ROWS` are answered, with the count
+  of all.
+- Where every row holds the focus, as in a view drilled into the thing it is
+  opened on, none is marked as holding it (`things.told_apart`).
 - The color's values are those any measure that stacks holds on the All
   row, by the first one's amount there, the largest first, then by the
   next's, past `COLORS` folded into one; the token kinds in their order.
@@ -34,14 +37,19 @@ it.
   those chips each measure that adds up has its marked part, on a row that
   is marked, and 0 on one that is not; the All row's is the sum of its
   rows'.
+- A row says the By a click on it moves to, its `next` (`opens`), read for
+  the rows the answer draws (`drill.rows_opening`).
 - Times are instants with the engine's zone beside them, never text, which
   the page writes: the window's spans, a key of the By or of the color that
   is a time, and a row's time where its By's values have one.
+- A Call's row says its conversation (`Dimension.thread`), so that a click on
+  it opens the reader there.
 """
 
 from __future__ import annotations
 
 import re
+import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -54,6 +62,8 @@ from app.dashboard.address import Address, AddressService, View
 from app.dashboard.assembly import ratio_format
 from app.dashboard.bounds import Bounds
 from app.dashboard.catalogue import COUNT, Catalogue, Dimension, Format
+from app.dashboard.drill import rows_opening
+from app.dashboard.opens import Opens
 from app.dashboard.outliers import outliers
 from app.dashboard.planner import Plan, Planned, PlannedRatio, Window, plan
 from app.dashboard.state import (
@@ -75,6 +85,7 @@ from app.dashboard.things import (
     part_of,
     peers,
     standings,
+    told_apart,
 )
 
 ROWS = 2_000
@@ -149,7 +160,9 @@ class ByRow(Line):
     """A row of the By: `at` the instant its value is at, where the By's
     values have one (`Dimension.at`), none on the row of none; `open` the
     path of its thing's page in the app, where its value is a thing that has
-    one."""
+    one; `next` the By a click on it moves to, none where it moves to none;
+    `conversation` the one its value lies in, where the By's values lie in
+    one (`Dimension.thread`), none on the row of none."""
 
     key: Value = None
     label: str | None = None
@@ -157,6 +170,8 @@ class ByRow(Line):
     focus: bool = False
     marked: bool = False
     open: str | None = None
+    next: str | None = None
+    conversation: uuid.UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -186,6 +201,7 @@ class _Taken:
     kinds: dict[int, dict[str, Any]] = field(default_factory=dict)
     name: str | None = None
     at: datetime | None = None
+    thread: uuid.UUID | None = None
     axis: Any = None
     focus: bool = False
     marked: dict[int, Any] = field(default_factory=dict)
@@ -226,7 +242,10 @@ class RowsService:
         found = plan(view.address.state, view.catalogue, view.weeks, now)
         with self.bounds.read(self.db, view.deadline) as db:
             shaper, _ = answered(db, found, view.catalogue, view.address)
-        return shaper.shaped(every=every)
+            opens = rows_opening(
+                db, view.catalogue, found, view.address.state.levels, shaper.rows
+            )
+        return shaper.shaped(opens, every=every)
 
 
 def answered(
@@ -363,8 +382,11 @@ class Shaper:
                     totals[kind] = _added(totals.get(kind), amount)
         return whole
 
-    def shaped(self, sort: Sort | None = None, every: bool = False) -> Rows:
-        """The rows answered: in `sort`, else the state's, else by the first
+    def shaped(
+        self, opens: Opens, sort: Sort | None = None, every: bool = False
+    ) -> Rows:
+        """The rows answered, `opens` what each opens: in `sort`, else those
+        that hold the focus first, in the state's sort, else by the first
         measure, the largest first; the first `ROWS` of them, or with `every`
         all."""
         whole = self.summed()
@@ -376,12 +398,20 @@ class Shaper:
             else False
             for planned in self.plan.measures
         ]
-        color = self.color(stacked, whole)
+        color = self.color(
+            [
+                self.simples.index(planned)
+                for planned, stacks_ in zip(self.plan.measures, stacked, strict=True)
+                if stacks_ and isinstance(planned, Planned)
+            ],
+            whole,
+        )
         marking = (
             bool(self.plan.marks)
             or self.plan.outliers == "mark"
             or any(threshold.marked for threshold in self.plan.thresholds)
         )
+        apart = told_apart([taken.focus for taken in self.rows.values()])
         rows = []
         for key, taken in self.rows.items():
             marked = marking and self.marked(taken)
@@ -395,18 +425,20 @@ class Shaper:
                     key=key,
                     label=value_label(by, key, taken.name),
                     at=None if key is None else taken.at,
-                    focus=taken.focus,
+                    focus=apart and taken.focus,
                     marked=marked,
                     open=self.page(key),
+                    next=opens.row(self.plan.by, key, state.levels),
+                    conversation=taken.thread,
                 )
             )
-        sort = sort or state.sort or Sort("desc", measure_key(state.measures[0]))
-        rows = _sorted(
-            rows,
-            sort,
-            state.measures,
-            {key: one.axis for key, one in self.rows.items()},
-        )
+        axes = {key: one.axis for key, one in self.rows.items()}
+        if sort is None:
+            sort = state.sort or Sort("desc", measure_key(state.measures[0]))
+            rows = _sorted(rows, sort, state.measures, axes)
+            rows.sort(key=lambda row: not row.focus)
+        else:
+            rows = _sorted(rows, sort, state.measures, axes)
         among = peers(part_of(self.catalogue, by), self.plan.focus, self.standings)
         measures = tuple(
             self.measure(
@@ -469,6 +501,8 @@ class Shaper:
             taken.name = _most(taken.name, mapping["b_name"])
         if "b_at" in mapping:
             taken.at = _least(taken.at, mapping["b_at"])
+        if "b_thread" in mapping:
+            taken.thread = mapping["b_thread"]
         if "axis" in mapping:
             taken.axis = _least(taken.axis, mapping["axis"])
         if "focus" in mapping:
@@ -507,15 +541,12 @@ class Shaper:
 
     # ------------------------------------------------------------ the color
 
-    def color(self, stacked: Sequence[bool], whole: _Taken) -> Color | None:
+    def color(self, stacking: Sequence[int], whole: _Taken) -> Color | None:
+        """The color with the values the measures `stacking` hold on the All
+        row `whole`, each measure its index among the plan's."""
         key = self.plan.color
         if key is None:
             return None
-        stacking = [
-            self.simples.index(planned)
-            for planned, stacks_ in zip(self.plan.measures, stacked, strict=True)
-            if stacks_ and isinstance(planned, Planned)
-        ]
         if key == TOKEN_KIND:
             kinds = self._kinds()
             totals = whole.kinds.get(stacking[0], {}) if stacking else {}

@@ -11,7 +11,7 @@ import { createServer as createHttpServer } from 'node:http';
 import { createServer, type Server } from 'node:net';
 import { expect, test } from '@playwright/test';
 import { cloneSeed, databaseUrl, dropDatabase, RUN_PREFIX_VARIABLE } from '../support/helpers/pg-admin';
-import { createBackendLogCollector, createFrontendLogCollector } from '../support/process/backend-logs';
+import { createBackendLogCollector, createFrontendLogCollector, createServiceLogCollector } from '../support/process/backend-logs';
 import { startBackend, startFrontend, startServices } from '../support/process/servers';
 
 function listen(server: Server): Promise<number> {
@@ -106,12 +106,18 @@ test.describe('A backend refused its port', () => {
     }
   });
 
-  test('starts again on another, its frontend with it, proxying to it', async () => {
+  test('starts again on another, its frontend and the app’s services with it, proxying to it', async () => {
     const taken = holder();
     const port = await listen(taken);
     const database = await cloneOwn();
     const backendLogs = createBackendLogCollector({ workerIndex: test.info().workerIndex, streamToConsole: false });
     const frontendLogs = createFrontendLogCollector({ workerIndex: test.info().workerIndex, streamToConsole: false });
+    const appLogs = createServiceLogCollector({
+      workerIndex: test.info().workerIndex,
+      streamToConsole: false,
+      attachmentName: 'app-services.log',
+      serviceLabel: 'app-services',
+    });
     let services: Awaited<ReturnType<typeof startServices>> | undefined;
 
     try {
@@ -119,6 +125,7 @@ test.describe('A backend refused its port', () => {
         workerIndex: test.info().workerIndex,
         backendLogs,
         frontendLogs,
+        appLogs,
         databaseUrl: databaseUrl(database),
         streamBackendLogs: false,
         streamFrontendLogs: false,
@@ -134,9 +141,11 @@ test.describe('A backend refused its port', () => {
       expect(await proxied.text()).toBe(await direct.text());
     } finally {
       await services?.frontend.dispose();
+      await services?.app.dispose();
       await services?.backend.dispose();
       backendLogs.dispose();
       frontendLogs.dispose();
+      appLogs.dispose();
       taken.close();
       await dropDatabase(database);
     }

@@ -1,5 +1,5 @@
 """The week's halt that an overrule made ahead stands in for, at the session start, the hard stop,
-the halt file and a turn's end: no start held, no work stopped, no halt file, no nudge owed, for
+the halt file and a turn's end: no start held, no work stopped, no halt file, no nudge held, for
 whoever asks between the reading's commit and the watcher's decision on it as after it (F135.11; DB
 712)."""
 
@@ -27,10 +27,12 @@ from tests.services.session_start.support import (
     _usage,
 )
 from tests.services.session_start.support_runs import (
+    HALTED,
     _done,
     _hard_stop,
     _holds,
     _named,
+    _nudge,
     _running,
     _turn_ends,
 )
@@ -134,4 +136,26 @@ class TestAHaltAnOverruleStandsInFor:
 
         assert _read(session, run.id).nudge_owed_at is None
         assert _done(session, run.id)[0] is True
+        assert _holds(session, run.id) == []
+
+    def test_a_run_that_halted_goes_on_at_once(
+        self,
+        starts: SessionStartService,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+        the_week_at_92: Callable[[], None],
+    ) -> None:
+        run = _running(starts, session, project)
+        _named(fake, run)
+        the_week_at_92()
+        _turn_ends(starts, fake, run, "success", HALTED)
+
+        _nudge(starts)
+
+        nudged = _read(session, run.id)
+        assert (nudged.state_code, nudged.nudge_owed_at) == (
+            SessionState.STARTING,
+            None,
+        )
         assert _holds(session, run.id) == []

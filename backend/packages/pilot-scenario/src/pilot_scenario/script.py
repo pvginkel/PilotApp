@@ -65,7 +65,8 @@ class Committed:
 class ToolUse:
     """A call of one tool, requested as its Call completed. `took` is the
     seconds to its result, none where none arrived, and `characters` that
-    result's length; `saved` the output's full length where it was saved to
+    result's length, `gave` its words, invented ones where the script gives
+    none; `saved` the output's full length where it was saved to
     disk, the result then saying so in Claude Code's words; `interrupted`
     whether the person interrupted a command, which came back with no error;
     `denied` the Denial Kind's code where it was denied before it ran, by a
@@ -81,6 +82,7 @@ class ToolUse:
     argument: str | None = None
     took: int | None = None
     characters: int | None = None
+    gave: str | None = None
     server: str | None = None
     failed: bool = False
     exit_code: int | None = None
@@ -102,6 +104,9 @@ class Call:
     fallback had `model` answer it instead, and `stop` how the response
     ended where it was no ordinary end, a Stop Reason's code. `back_to`
     makes it a rewind: the earlier Call, by name, its chain continues from.
+    `said` are the words of its response, a few invented ones where the script
+    gives none, and `thought` those of its thinking, which most of Claude
+    Code's files hold none of.
     `miss` is the cause of a cache miss. `retried` are the attempts at its
     request that failed before the one it answered. `carried` are its
     Context Parts: on a Launch's first Call its system prompt, its tools and
@@ -122,6 +127,8 @@ class Call:
     plugin: str | None = None
     miss: str | None = None
     back_to: str | None = None
+    said: str | None = None
+    thought: str | None = None
     tools: tuple[ToolUse, ...] = ()
     retried: tuple[Retry, ...] = ()
     occurred: tuple[Occurrence, ...] = ()
@@ -156,13 +163,17 @@ class HookRun:
 class Prompt:
     """An input a Launch received, its `source` in Claude Code's word for it
     (`sdk`, `typed`, `queued`, `system` or `suggestion_accepted`), with what
-    followed it, in order, and the hooks run at its run's end."""
+    followed it, in order, and the hooks run at its run's end. `characters`
+    is the length of its line's text: invented words, or the `message` it
+    was sent as, where the script gives one, as Claude Code writes it
+    (`transcript.written`)."""
 
     at: int
     source: str
     characters: int
     steps: tuple[Call | Compaction, ...] = ()
     hooks: tuple[HookRun, ...] = ()
+    message: str | None = None
 
 
 @dataclass(frozen=True)
@@ -193,13 +204,16 @@ class SubAgent:
 class Turn:
     """A Turn of Pilot's that a session ran under: the message Pilot sent
     it, from `at` to `ended`, and why it was sent, a Turn Cause's code. One a
-    person sent, `person`, has its `author`, one of the scenario's people."""
+    person sent, `person`, has its `author`, one of the scenario's people,
+    and their own `words`, which the message ends with: all of it where none
+    are given."""
 
     message: str
     at: int
     ended: int
     cause: str = "brief"
     author: str | None = None
+    words: str | None = None
 
 
 @dataclass(frozen=True)
@@ -272,7 +286,10 @@ class Scenario:
     """A short script in invented words, under the name its conversations'
     ids are drawn from. `kinds` are its kinds of work, the widest first: each
     but the first is a part of the one before it, unless `nesting` pairs
-    them, each an inner kind and the outer one it is a part of."""
+    them, each an inner kind and the outer one it is a part of. `weeks` are
+    the quota weeks one spans whose moments are times of the calendar, its
+    moment 0 the midnight that opens the day the first of them begins on;
+    none where only the time between its moments counts."""
 
     name: str
     people: tuple[str, ...]
@@ -281,3 +298,4 @@ class Scenario:
     units: tuple[Unit, ...]
     sessions: tuple[Session, ...]
     nesting: tuple[tuple[str, str], ...] = ()
+    weeks: int | None = None

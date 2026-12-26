@@ -19,8 +19,7 @@
  */
 
 import { measureWords, type Words } from './describe';
-import { stateOf, type Catalogue } from './queries';
-import type { Rows } from './rows-layout';
+import { stateOf, type Answer, type Catalogue } from './queries';
 import { measureKey, readState, type ViewState } from './state';
 
 type Measure = ViewState['measures'][number];
@@ -116,11 +115,11 @@ export function changed(state: ViewState, index: number, measure: Measure): View
   return { ...state, measures: state.measures.map((each, at) => (at === index ? measure : each)) };
 }
 
-/** The name of each measure the rows answer, in their order: the page's own once the catalogue's measures have come, the answer's label before. */
-export function measureNames(rows: Rows, words: Words): string[] {
-  if (words.measures === undefined) return rows.measures.map((measure) => measure.label);
-  const { measures } = readState(stateOf(rows.address));
-  return rows.measures.map((answered, index) => (measures[index] === undefined ? answered.label : measureWords(measures[index], words)));
+/** The name of each measure of an answer, in their order: the page's own once the catalogue's measures have come, the answer's label before. */
+export function measureNames(answer: Answer, words: Words): string[] {
+  if (words.measures === undefined) return answer.measures.map((measure) => measure.label);
+  const { measures } = readState(stateOf(answer.address));
+  return answer.measures.map((answered, index) => (measures[index] === undefined ? answered.label : measureWords(measures[index], words)));
 }
 
 /** The formats a person picks a ratio's from, in the order offered (`CustomRatioWriteSchema`'s `format`). */

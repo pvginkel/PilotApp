@@ -59,7 +59,7 @@ environment's tree of Markdown and JSON files is a projection of the record, kep
 directions by the sync sidecar, and is disposable: deleting it must cost a re-materialisation and
 nothing else. No data lives in Git, and no state that matters lives only in a process's memory. The
 engine (parsing, ownership, splicing, the projection, the sidecar protocol) is a module of the
-server, not a separate app; only the sidecar is Go.
+server, not a separate app; of it only the sidecar is Go.
 
 Ids are minted by the server: an item's and an attachment's are GUIDs, and a block's is composed
 from its item's id and its local id, a draft's from its file's path, `project.md`, which has no
@@ -117,13 +117,14 @@ that project, so it is fixed; an input validated at the boundary is not checked 
 Every change ships with a test. A feature without one is incomplete, and "verified by hand" is no
 substitute: the point of a test is that it runs again next time.
 
-`kc project test` is hermetic. It reaches no KubeCoder controller, no push service, no collector, no
-Claude session, no YouTrack and no GitHub: the server's jobs are tested against a fake controller, a
-fake sidecar and a fake push service, a conversation's reading against a fake collector, the block
-DSL as a pure library, and the UI in two suites, its logic and its components in the frontend's unit
-suite ([`unit-tests.md`](unit-tests.md)), with no backend and none faked, and what only the whole
-app shows in the Playwright suite, against the backend it boots per worker. It is green from any
-environment with no credentials. Checks that need the real fleet belong to the test phase
+`kc project test` is hermetic. It reaches no KubeCoder controller, no push service, no collector,
+no Claude session, no YouTrack and no GitHub: the server's jobs are tested against a fake
+controller, a fake sidecar and a fake push service, a conversation's reading against a fake
+collector, the editors' proxy against a fake editor, the block DSL as a pure library, and the UI in
+two suites, its logic and its components in the frontend's unit suite
+([`unit-tests.md`](unit-tests.md)), with no backend and none faked, and what only the whole app
+shows in the Playwright suite, against the backend it boots per worker. It is green from any
+environment with no credentials. Checks that need the real fleet belong to the slice's Acceptance
 ([`slice-test-plan.md`](slice-test-plan.md)), not to the suite.
 
 ## A behaviour is proven at the lowest layer that can show it
@@ -177,10 +178,33 @@ fraction of a second, and pays it again at every run.
   the seam is small, since no later change has a reason to come back for them.
 - **The smoke tag, `@core`, goes on a test that is truly end to end**, one a spec, because every
   gate runs those tests to show that the parts still meet
-  ([`slice-test-plan.md`](slice-test-plan.md#the-tests-a-phases-gate-runs)).
+  ([`suites.md`](suites.md#the-tests-a-gate-selects)).
 
 A reviewer reports a Playwright test whose subject a unit test could prove, as a finding like any
 other, and a unit test that has a backend under any name.
+
+## What a plan owes the delivery
+
+The run loop's driver pushes what a slice committed, one repo after another by their paths, and
+follows each build to its end ([`slice-delivery.md`](slice-delivery.md)). Where that is not right
+for a slice, only its plan can say so, under `## Push order`, and nothing refuses a plan that leaves
+it out. So the plan-writer holds every repo the phases target against these rules, and the plan
+review does it again:
+
+- **PilotDeploy goes first in a slice that changes both PilotApp and PilotDeploy**, and the plan
+  always names the order: `- ../PilotDeploy`, then `- root`. By their paths PilotApp would go first,
+  and its build fails on a key that the chart on `origin` lacks. The image goes first only where the
+  chart needs the new image: `- root`, then `- ../PilotDeploy`.
+- **A slice that reaches a repo with no entry in the table is delivered by hand**: `- by hand —
+  <why>`, beside the order. The table is `.aiworkflowrc`'s `[delivery]`, with PilotApp's commands
+  and an entry for PilotDeploy, PilotProjects, AIWorkflow and KubeCoderConfig. Every other repo has
+  none, Architecture and ArgoCDDeploy among them: the driver scans a push there, but no command of this
+  project follows what it starts. A push to those two needs the operator's ruling in the plan too,
+  since they are the estate's.
+- **A stage's first deploy is delivered by hand**, in its own order
+  ([`slice-delivery.md`](slice-delivery.md#a-stages-first-deploy)).
+- **A registry entry goes out only once what it names exists**, a producer's green build or a
+  stage's branch and images ([`slice-delivery.md`](slice-delivery.md#the-order-of-the-pushes)).
 
 ## Public code, private specs
 
@@ -189,3 +213,42 @@ chat, transcript or decision document, goes into a commit here: the mockup repla
 and its data stays in the spec repo. Test fixtures and examples are invented, and no transcript's
 file is committed: a test's transcript is generated as the suite runs
 ([`collection.md`](collection.md#testing-it)).
+
+PilotApp is not alone in it. PilotProjects, AIWorkflow and Architecture are public too (`gh repo view
+pvginkel/<repo> --json visibility` answers for any other), and the rule holds in each. No secret goes
+into a private repository either, PilotDeploy among them.
+
+**The slice review reads the whole diff under this rule**, in every public repository the slice
+touched: code, tests, fixtures, comments and docs in the diff files, and two things that a push
+publishes and the diff files do not carry, over the range of each of their sections and from the
+root of its repo:
+
+```bash
+git log <range> --not --remotes=origin          # the messages of the commits
+/work/PilotApp/scripts/history-only.py <range>  # each line that one commit adds and a later one takes out again
+```
+
+Both leave out what `origin` has already. The section of a phase that merged `origin` starts at a
+tree, which has no history. Its range here is `<base>..<head>`, `<base>` from its note: "git's own
+merge of `<base>` and `<origin's>`".
+
+**Whoever commits after that review reads each commit, its message too, under this rule before
+making it**: the wrap-up, a test-fixer, the doc phase, Acceptance and the fixes pass. Nobody reads it
+for that afterwards: the run loop's driver makes the push, behind a scan that knows the patterns of
+credentials and cannot know an excerpt
+([`slice-delivery.md`](slice-delivery.md#before-the-push)).
+
+A breach is:
+
+- a secret, a token or a literal key: a client secret, a generated value, or a fallback for one in
+  the code;
+- either of the test account's credentials;
+- an excerpt of a real project, chat, transcript or decision document: a real item's title or text,
+  a person's words, a real project's figures given as an example. Where a text may be real, look it
+  up in the spec repo and in the slice's folder before ruling on it.
+
+**A breach makes the review `critical`**, never `issues` and never an advisory finding. A later
+commit takes the text out of the tree and leaves it in the history the push publishes, so no fix
+phase settles it: the commits that carry it have to change before anything is pushed. That is the
+operator's to decide, and the run's stop offers it, `Take it out`. The finding names the file and the
+commit, and quotes no secret.

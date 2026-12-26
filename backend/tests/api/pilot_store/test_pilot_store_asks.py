@@ -43,6 +43,9 @@ title: Camp
 """
 
 
+TWO_ACTIONS = "```action id=A1\n```\n\n```action id=A2\n```\n"
+
+
 ONE_BLOCK = {
     "settled": "```question id=Q1\nanswer: deferred\nby: agent\n"
     "at: 2026-10-12T09:30:00Z\nto: plan\n```\n",
@@ -333,8 +336,8 @@ class TestAnswer:
 
 
 class TestMark:
-    """`POST /tools/pilot-store/marks`: `mark(item, done | read | reviewed, for?,
-    note?)`."""
+    """`POST /tools/pilot-store/marks`: `mark(item | block, done | read |
+    reviewed, for?, note?)`."""
 
     def test_a_mark_is_200_with_its_effect_line(
         self,
@@ -393,8 +396,18 @@ class TestMark:
             {"item": "{item}"},
             {"item": "{item}", "mark": "done", "for": ""},
             {"item": "{item}", "mark": "done", "note": ""},
+            {"block": "D1", "mark": "done", "for": "ada"},
+            {"block": "{item}/", "mark": "done", "for": "ada"},
         ],
-        ids=["no-item-id", "another-mark", "no-mark", "an-empty-for", "an-empty-note"],
+        ids=[
+            "no-item-id",
+            "another-mark",
+            "no-mark",
+            "an-empty-for",
+            "an-empty-note",
+            "no-block-id",
+            "no-local-id",
+        ],
     )
     def test_a_body_that_is_not_an_item_and_a_mark_is_400(
         self,
@@ -415,6 +428,98 @@ class TestMark:
         )
 
         assert response.status_code == 400
+
+    def test_a_persons_done_on_one_action_is_200_with_its_effect_line(
+        self,
+        client: FlaskClient,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        environment: Environment,
+        person: User,
+    ) -> None:
+        run = _brain(session, project, environment)
+        item = container.document_service().bear_item(
+            project, "document", "Camp chores", run, TWO_ACTIONS
+        )
+
+        response = client.post(
+            MARKS,
+            json={
+                "block": f"{item.id}/A1",
+                "mark": "done",
+                "for": "ada",
+                "note": "Pitched it this morning.",
+            },
+            headers={**_bearer(), "Tool-Use-Id": "toolu_01"},
+        )
+
+        assert response.status_code == 200
+        assert response.get_json() == {"effect": "Marked done · A1 · Camp chores"}
+        done, other = session.scalars(
+            select(Block).where(Block.document_id == item.id).order_by(Block.position)
+        )
+        assert (done.answered_by_user_id, done.via_code, done.note) == (
+            person.id,
+            AnswerChannel.CHAT,
+            "Pitched it this morning.",
+        )
+        assert (done.done_at is None, other.done_at, item.done_at) == (
+            False,
+            None,
+            None,
+        )
+        [stored] = read_records(session, run.id, limit=10)
+        assert stored.record.payload["toolUseId"] == "toolu_01"
+
+    @pytest.mark.parametrize(
+        ("body", "cause"),
+        [
+            (
+                {"block": "{item}/A1", "mark": "done"},
+                "Done on one action is a person's, named by `for`: Pilot settles an"
+                " action in the file",
+            ),
+            (
+                {"block": "{item}/A1", "mark": "read", "for": "ada"},
+                "a block takes `done` alone: Read and Reviewed are an item's",
+            ),
+            (
+                {"block": "{item}/A1", "item": "{item}", "mark": "done", "for": "ada"},
+                "a mark is on an `item` or on one action's `block`, and the call"
+                " names both",
+            ),
+            (
+                {"mark": "done", "for": "ada"},
+                "a mark is on an `item` or on one action's `block`, and the call"
+                " names neither",
+            ),
+        ],
+        ids=["no-for", "read", "both", "neither"],
+    )
+    def test_a_blocks_mark_it_does_not_take_is_409_with_the_reason(
+        self,
+        client: FlaskClient,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        environment: Environment,
+        body: dict[str, str],
+        cause: str,
+    ) -> None:
+        run = _brain(session, project, environment)
+        item = container.document_service().bear_item(
+            project, "document", "Camp chores", run, TWO_ACTIONS
+        )
+
+        response = client.post(
+            MARKS,
+            json={key: value.format(item=item.id) for key, value in body.items()},
+            headers=_bearer(),
+        )
+
+        assert response.status_code == 409
+        assert _error(response).endswith(f" because {cause}")
 
     def test_an_item_of_another_project_is_404(
         self,

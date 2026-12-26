@@ -3,6 +3,9 @@
 # The backend restarts on a code change (backend/scripts/dev-watch.sh, under
 # watchmedo). The frontend dev server proxies API calls, the SSE
 # stream included, to the backend on :3501 (override with BACKEND_URL).
+# It proxies /code/, the environments' VS Codes, to the editors' proxy on :3504.
+# That proxy and the fake editor on :3505 are Go, built into codeproxy/bin/ by
+# codeproxy/scripts/build.sh, which scripts/dev.py runs first.
 # scripts/dev.py runs honcho itself inside the modern-app tool container (the
 # dev container has neither uv nor pnpm, and every service needs that
 # container anyway), so these lines run there natively — no cexec.
@@ -11,3 +14,14 @@
 # mismatch. Clear it.
 backend:  cd backend && env -u VIRTUAL_ENV PORT=3501 scripts/dev-watch.sh
 frontend: cd frontend && pnpm dev
+# The editors' proxy on the backend's own fake controller, which the backend serves in
+# testing mode alone; until then every editor "does not answer". To open one, set
+# FLASK_ENV=testing and CONTROLLER_TOKEN=dev-fake-controller in backend/.env, and give
+# the fake an environment whose editor is the fake one:
+#   FAKE=http://localhost:3501/api/testing/controller/fake
+#   curl --json '{"env_id": "example-1", "repo": "example/Example", "status": "running"}' $FAKE/add-environment
+#   curl --json '{"env_id": "example-1", "address": "127.0.0.1:3505", "token": "dev-fake-editor"}' $FAKE/set-editor
+# It opens at http://localhost:3500/code/example-1. The sign-in is unchecked, as the
+# backend's is here, and the tokens and the key's secret are invented.
+codeproxy: PORT=3504 OIDC_ENABLED=false CONTROLLER_URL=http://localhost:3501/api/testing/controller CONTROLLER_TOKEN=dev-fake-controller EXTENSIONS_KEY_SECRET=dev-extensions-key codeproxy/bin/pilot-codeproxy
+fake-editor: PORT=3505 FAKE_EDITOR_TOKEN=dev-fake-editor codeproxy/bin/fake-editor

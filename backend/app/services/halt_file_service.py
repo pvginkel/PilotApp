@@ -9,7 +9,9 @@ halt and a pause.
 An Environment's `halt_requested_at` says the file may be there: it is set,
 and committed, before the write goes out, and cleared once the delete is
 answered, so that a write the controller made but whose answer never came is
-deleted once nothing holds the file. What is owed is read from the rows: an
+deleted once nothing holds the file. A run whose turn ended on a `halted:`
+line is nudged only once it is cleared (`halt_file_in`; D379), and each delete
+that lands asks for the nudges. What is owed is read from the rows: an
 environment whose column is unset where the file is wanted, or set where it
 is not. Each such environment's file is brought in line by a loop of its own,
 `halt-file:<env id>`, under the Environment's row; a file the controller no
@@ -185,7 +187,9 @@ class HaltFileService:
         of its own, read again after it until the column says what is wanted
         and the file is written where it is, so that a change committed
         during the call, which the sweep read before this commit, is taken
-        too. Returns then, and when the loop is told to stop.
+        too. Returns then, and when the loop is told to stop. Once the file
+        is gone, the nudges are asked for: a run halted at its turn's end
+        waits for that (`halt_file_in`).
 
         Raises:
             ExternalServiceException: The controller did not answer, or
@@ -197,6 +201,8 @@ class HaltFileService:
                 step = self._bring_in_line(db, env_id, written=written)
             if step is None:
                 return
+            if step is _Step.DELETED:
+                self._container.session_start_service().send_nudges()
             written = step is _Step.WRITTEN
 
     def _bring_in_line(
@@ -251,6 +257,17 @@ class HaltFileService:
     def _client(self) -> ControllerClient:
         client: ControllerClient = self._container.controller_client()
         return client
+
+
+def halt_file_in(env_id: InstrumentedAttribute[str | None] | str | None) -> Exists:
+    """Whether the halt file may be in the environment `env_id`: its
+    `halt_requested_at` is set. A run nudged there would stop at the file
+    again."""
+    return (
+        select(Environment.id)
+        .where(Environment.id == env_id, Environment.halt_requested_at.is_not(None))
+        .exists()
+    )
 
 
 def _wanted(env_id: InstrumentedAttribute[str] | str, *, halting: bool) -> Exists:

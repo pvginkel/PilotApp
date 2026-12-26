@@ -3,8 +3,8 @@ by the By, or by the By and the color, a statement per fact and grain for the
 measures over a part's items, their second level over the first's rows, a
 marks statement
 per fact where a chip marks, which measures add up and stack, a stand-in's
-fact, the By's values a plan is narrowed to, and each statement as the file
-of states holds it."""
+fact, the By's values a plan is narrowed to, a fact's rows as items, and each
+statement as the file of states holds it."""
 
 import uuid
 from dataclasses import replace
@@ -17,7 +17,7 @@ from app.dashboard.catalogue import Catalogue
 from app.dashboard.planner import Plan, Planned, plan
 from app.dashboard.reading import read
 from app.dashboard.state import Simple
-from app.dashboard.statements import adds, described, stacks, statements
+from app.dashboard.statements import adds, described, own, stacks, statements
 from app.dashboard.statements_rows import Items, Marked, Scan, ordered
 from tests.support.dashboard import catalogue
 
@@ -237,6 +237,26 @@ class TestStatements:
         assert "GROUP BY r.b, r.item) AS f" in compiled
         assert "GROUPING SETS((f.b, f.item), (f.item))" in compiled
         assert "DISTINCT" not in compiled
+
+
+class TestOwn:
+    def test_what_an_item_shows_is_joined_to_the_rows_answered_alone(
+        self, held: Catalogue
+    ) -> None:
+        found = _plan(held, f"t=all&c=person:{uuid.uuid4()}")
+        shown = [held.dimension(key) for key in ("person", "compact_trigger")]
+
+        read_ = own(found, held, "call", [held.figure("cost")], shown, 7)
+        rows, _, joined = str(read_.select.compile()).partition(") AS answered")
+
+        assert "LIMIT" in rows
+        # The chip's own join is the scope's, over every row.
+        assert "LEFT OUTER JOIN users AS author" in rows
+        assert "compactions" not in rows.partition("AS call")[2]
+        assert "LEFT OUTER JOIN users AS author" in joined
+        assert "LEFT OUTER JOIN compactions AS compaction" in joined
+        assert "LIMIT" not in joined
+        assert read_.joins == ("turn", "author", "compaction")
 
 
 class TestOrdered:

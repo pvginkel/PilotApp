@@ -1,7 +1,7 @@
 /**
- * The dashboard's reads (F160.6). A view's figures are queries keyed by its state without its
- * look-only parts (`withoutLook` in `state.ts`), so that a change of look asks nothing, each under
- * `FIGURES`, the first part of the key of every query the walk's event makes stale
+ * The dashboard's reads (F160.6). A view's figures are queries each keyed by the parts of its state it
+ * is read of (`state.ts`), so that a change of another part, a look or a row selected, asks nothing,
+ * under `FIGURES`, the first part of the key of every query the walk's event makes stale
  * (`use-walk-reads.ts`); each read takes the query's signal, so that one superseded is cancelled.
  * They are kept until the walk's event, never stale by age.
  *
@@ -30,11 +30,18 @@ import { toApiError } from '@/lib/api/api-error';
 import { api } from '@/lib/api/client';
 import { WRITES_PASS_OVER } from '@/lib/api/generated/hooks';
 import type { components } from '@/lib/api/generated/types';
+import type { Items } from './items';
+import { reading, type Calls, type Reading } from './reader';
+import type { Place } from './reader-texts';
 import type { Rows } from './rows-layout';
-import { lookOf, readState } from './state';
+import type { Strip } from './series-events';
+import type { Series } from './series-layout';
+import { entryOn, lookOf, readState, writeState, type ViewState } from './state';
 import { taskAnswer, type Listen } from './task';
 
 type Address = components['schemas']['AddressResponseSchema.b67cf98'];
+type WholeTexts = components['schemas']['ReadingTextsResponseSchema.ac264a0'];
+type WholeBlock = components['schemas']['ReadingBlockResponseSchema.ac264a0'];
 type Values = components['schemas']['ValuesResponseSchema.b67cf98'];
 export type Catalogue = components['schemas']['CatalogueResponseSchema.b67cf98'];
 export type Favourites = components['schemas']['FavouritesSchema.ddf95d6'];
@@ -62,6 +69,8 @@ interface QuickFilterCounts {
 }
 
 const ADDRESS = 'dashboard.address';
+
+const ENTRY = 'dashboard.entry';
 
 const COUNTS = 'quick-filters';
 
@@ -91,6 +100,25 @@ export function addressQuery(queryClient: QueryClient, written: string) {
   });
 }
 
+/**
+ * The view opened on `focus`, the server's entry on it, none asking nothing: read at each opening, the
+ * `press` its number, and kept for none after it, since the weeks it takes and the By it opens are the
+ * record's at that time.
+ */
+export function entryQuery(focus: ViewState['focus'], press: number) {
+  const written = focus === null ? '' : entryOn(focus);
+  return queryOptions({
+    queryKey: [ENTRY, written, press],
+    queryFn: async ({ signal }): Promise<Address> => {
+      const { data, error, response } = await api.GET('/api/dashboard/address', { params: { query: { state: written } }, signal });
+      if (error !== undefined) throw toApiError(error, response.status);
+      return data;
+    },
+    staleTime: Infinity,
+    gcTime: 0,
+  });
+}
+
 /** `address`, a normal form the server wrote, known as its own, so that the page asks nothing of it. */
 export function knowNormal(queryClient: QueryClient, address: string): void {
   const normal = stateOf(address);
@@ -102,12 +130,41 @@ export function normalFormsChanged(queryClient: QueryClient): Promise<void> {
   return queryClient.invalidateQueries({ queryKey: [ADDRESS] });
 }
 
-/** A view's rows, `key` its state in its normal form without its look-only parts. */
-export function rowsQuery(key: string) {
+/** What a view draws: a row per value of its By, or a series in order or over time. */
+export type Answer = Rows | Series;
+
+/** An answer's shape: the route that gives it. */
+export type Shape = 'rows' | 'series';
+
+async function rowsOf(state: string, signal: AbortSignal): Promise<Rows> {
+  const { data, error, response } = await api.GET('/api/dashboard/rows', { params: { query: { state } }, signal });
+  if (error !== undefined) throw toApiError(error, response.status);
+  return data;
+}
+
+async function seriesOf(state: string, signal: AbortSignal): Promise<Series> {
+  const { data, error, response } = await api.GET('/api/dashboard/series', { params: { query: { state } }, signal });
+  if (error !== undefined) throw toApiError(error, response.status);
+  return data;
+}
+
+/** A view's answer of the shape it draws, `key` the parts of its state it is read of (`answerKey`): its series, or its rows, never both. */
+export function answerQuery(shape: Shape, key: string) {
   return queryOptions({
-    queryKey: [FIGURES, 'rows', key],
-    queryFn: async ({ signal }): Promise<Rows> => {
-      const { data, error, response } = await api.GET('/api/dashboard/rows', { params: { query: { state: key } }, signal });
+    queryKey: [FIGURES, shape, key],
+    queryFn: ({ signal }): Promise<Answer> => (shape === 'series' ? seriesOf(key, signal) : rowsOf(key, signal)),
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    meta: KEPT_FROM_WRITES,
+  });
+}
+
+/** The events of a series' points, `key` the parts of its state they are read of (`eventsKey`): a query of their own, which never holds the series up. */
+export function eventsQuery(key: string) {
+  return queryOptions({
+    queryKey: [FIGURES, 'events', key],
+    queryFn: async ({ signal }): Promise<Strip> => {
+      const { data, error, response } = await api.GET('/api/dashboard/series/events', { params: { query: { state: key } }, signal });
       if (error !== undefined) throw toApiError(error, response.status);
       return data;
     },
@@ -117,7 +174,102 @@ export function rowsQuery(key: string) {
   });
 }
 
-/** The values of `dimension` in `scope`, a state without its look-only parts, less its own chips: those whose label or key holds `search`. */
+/** The items behind a row of a view, or behind all of it, or an opened item's calls, `key` the parts of its state they are read of (`itemsKey`). */
+export function itemsQuery(key: string) {
+  return queryOptions({
+    queryKey: [FIGURES, 'items', key],
+    queryFn: async ({ signal }): Promise<Items> => {
+      const { data, error, response } = await api.GET('/api/dashboard/items', { params: { query: { state: key } }, signal });
+      if (error !== undefined) throw toApiError(error, response.status);
+      return data;
+    },
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    meta: KEPT_FROM_WRITES,
+  });
+}
+
+/** The view a conversation is read in: all of it, over all time and with no chips, whatever view opened it. */
+const WHOLE = readState('t=all&by=conversation&m=cost.sum&col=none');
+
+/** Every call of `conversation`, with its events. */
+export function callsQuery(conversation: string) {
+  return queryOptions({
+    queryKey: [FIGURES, 'calls', conversation],
+    queryFn: async ({ signal }): Promise<Calls> => {
+      const params = { path: { transcript_id: conversation }, query: { state: writeState(WHOLE) } };
+      const { data, error, response } = await api.GET('/api/dashboard/conversations/{transcript_id}/calls', { params, signal });
+      if (error !== undefined) throw toApiError(error, response.status);
+      return data;
+    },
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    meta: KEPT_FROM_WRITES,
+  });
+}
+
+/** A read of a conversation's texts, asked again at every opening of a reader (F154.7), what the page holds of it drawn meanwhile. */
+const ASKED_AT_OPENING = { staleTime: Infinity, refetchOnMount: 'always', refetchOnWindowFocus: false, meta: KEPT_FROM_WRITES } as const;
+
+/** What the reader asks of `conversation`'s texts: its head and the batch `batch`, or with none the one that holds `call`. */
+async function readingOf(conversation: string, call: number | null, batch: number | null, signal: AbortSignal): Promise<Reading> {
+  const query = { state: writeState(reading(WHOLE, conversation, call)), ...(batch === null ? {} : { batch }) };
+  const { data, error, response } = await api.GET('/api/dashboard/conversations/{transcript_id}/reading', { params: { path: { transcript_id: conversation }, query }, signal });
+  if (error !== undefined) throw toApiError(error, response.status);
+  return data;
+}
+
+/**
+ * The reading of `conversation`, its head and its first batch of texts, the one that holds `call`, the
+ * call selected as it is first asked; asked again it is of the batch the page holds of it, so that no
+ * text leaves the page.
+ */
+export function readingQuery(conversation: string, call: number | null) {
+  return queryOptions({
+    queryKey: [FIGURES, 'reading', conversation],
+    queryFn: ({ signal, client, queryKey }): Promise<Reading> => readingOf(conversation, call, client.getQueryData<Reading>(queryKey)?.batch ?? null, signal),
+    ...ASKED_AT_OPENING,
+  });
+}
+
+/** Another batch of the texts of `conversation`, `batch` its place, read as its first is. */
+export function batchQuery(conversation: string, batch: number) {
+  return queryOptions({
+    queryKey: [FIGURES, 'reading', conversation, batch],
+    queryFn: ({ signal }): Promise<Reading> => readingOf(conversation, null, batch, signal),
+    ...ASKED_AT_OPENING,
+  });
+}
+
+/** Every block of `conversation` that its batches cut, whole, in the one answer they come in where they add up to little enough (F154.7); read as the batches are. */
+export function textsQuery(conversation: string) {
+  return queryOptions({
+    queryKey: [FIGURES, 'reading', conversation, 'texts'],
+    queryFn: async ({ signal }): Promise<WholeTexts> => {
+      const params = { path: { transcript_id: conversation }, query: { state: writeState(reading(WHOLE, conversation, null)) } };
+      const { data, error, response } = await api.GET('/api/dashboard/conversations/{transcript_id}/reading/texts', { params, signal });
+      if (error !== undefined) throw toApiError(error, response.status);
+      return data;
+    },
+    ...ASKED_AT_OPENING,
+  });
+}
+
+/** The block at `place` of `conversation`, whole, one of more text than comes in one answer; read as the batches are. */
+export function blockQuery(conversation: string, { call, part, index }: Place) {
+  return queryOptions({
+    queryKey: [FIGURES, 'reading', conversation, call, part, index],
+    queryFn: async ({ signal }): Promise<WholeBlock> => {
+      const params = { path: { transcript_id: conversation }, query: { state: writeState(reading(WHOLE, conversation, null)), call, part, index } };
+      const { data, error, response } = await api.GET('/api/dashboard/conversations/{transcript_id}/reading/block', { params, signal });
+      if (error !== undefined) throw toApiError(error, response.status);
+      return data;
+    },
+    ...ASKED_AT_OPENING,
+  });
+}
+
+/** The values of `dimension` in `scope`, a view's (`scopeKey`), less its own chips: those whose label or key holds `search`. */
 export function valuesQuery(scope: string, dimension: string, search: string) {
   return queryOptions({
     queryKey: [FIGURES, 'values', scope, dimension, search],
@@ -134,8 +286,8 @@ export function valuesQuery(scope: string, dimension: string, search: string) {
 }
 
 /**
- * The quick filters' counts and amounts in a view's scope, `key` its state in its normal form without
- * its look-only parts, under the quick filters that are on: each one's count of what it keeps and its
+ * The quick filters' counts and amounts in a view's scope, `key` the parts of its state they are read
+ * of (`countsKey`), under the quick filters that are on: each one's count of what it keeps and its
  * figure's sum over it. Asked on the stream `stream`, where the page holds one, which the server
  * cancels the task with when it ends. A read cancelled cancels its task once the start has answered,
  * so the start is never cancelled itself: its task's id is always known.

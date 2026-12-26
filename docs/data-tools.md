@@ -36,7 +36,7 @@ past the engine's bounds is its `409` ([`dashboard.md`](dashboard.md#the-bounds)
   duration is a number of seconds. `as_of` is the end of the collector's last walk
   (`walk_service.latest_walk_end`), none before a first one.
 - **An address** is `#dash/` and the state in its normal form, its time range fixed as it stands at
-  the call (`address.fixed`, as the address route's `fix_time` writes it), so that a link shows a
+  the call (`planner.fixed`, as the address route's `fix_time` writes it), so that a link shows a
   week later what the answer read. A row's `drill` is the address of the view a click on it gives,
   its time fixed the same way, and its `open` the thing's page in the app, where it has one
   ([below](#where-a-row-leads)).
@@ -49,17 +49,20 @@ past the engine's bounds is its `409` ([`dashboard.md`](dashboard.md#the-bounds)
 
 ### Where a row leads
 
-`drilled` (`drill.py`) is the page's rule for a click on a row (`frontend/src/lib/dashboard/scope.ts`,
-`drilled`), on the server. A part's row pushes a level onto the drill and moves the By one level
-down, to the part's next, or to its next from the row of none, a level of a part the drill holds
-already replacing it and those under it; an attribute's row adds a chip that keeps its value, in
-place of a plain chip on it, and moves the By to the attribute's next, else to the parts' level
-under the drill. A drill from a series lands on rows. It lets go of the sort, the drawer's row, its
-grain, its item and the call selected, so that the engine reads it back as written. No time
-dimension is a By, so no row drills into a time range, and a row of a part with nothing below it
-drills into nothing. A Call's row (`read_in`) opens the dashboard's reader on its conversation, the
-call selected and the view's sort kept, or the drawer on its calls where it has no conversation;
-it names its conversation, `conversation`, by its token and its name, and carries no text of it.
+`drilled` (`drill.py`) is the page's rule for a click on a row
+(`frontend/src/lib/dashboard/scope.ts`, `drilled`), on the server, the By moving to what the row
+opens, its `next` ([`dashboard.md`](dashboard.md#the-catalogue)): a project's to its units of the
+widest Work Unit Kind where it holds one in the view's time, else to its Pilot sessions. A part's
+row pushes a level onto the drill, a level of a part the drill holds already replacing it and those
+under it; an attribute's row adds a chip that keeps its value, in place of a plain chip on it. A
+drill from a series in order lands on rows. A point over time is a span of time (`timed`): a quota
+week or a day sets the view's time to itself and steps the grain down, and a weekday or an hour is a
+chip that keeps it, on rows. A drill lets go of the sort, the drawer's row, its grain, its item, the
+call selected and the chart's window, so that the engine reads it back as written. A row of a part
+with nothing below it drills into nothing. A Call's row (`read_in`) opens the dashboard's reader on
+its conversation, the call selected and the view's sort kept, or the drawer on its calls where it
+has no conversation; it names its conversation, `conversation`, by its token and its name, and
+carries no text of it.
 
 `open` is the path of a thing's page in the app, which its part declares (`Thing.page`): a
 project's `/projects/<folder>`; a Pilot session that runs an item, a work item or a job of Pilot's,
@@ -101,24 +104,28 @@ view read and the answer choosing what it tells. A state with faults is the engi
 - `rows`: the leading `rows`, ten by default and none at 0, and every row the `things` name,
   whatever its rank; each with its `token`, `label`, `at`, `rank` in the view's order, `focus`,
   `marked`, `values` and `times`, one a measure, `drill`, `open`, `conversation` and `named`, and a
-  point's or a lane's `starts_at` and `ends_at`. A series' rows are its points along the axis, each
-  measure's baseline the median its panel draws, over its points or its dots; the lanes' rows are
-  its lanes in the order they began. `total_rows` counts every row.
-- `color`: its dimension, the measure its amounts are of, its five largest values, each a token, a
-  label and an amount, and `more`, how many it holds besides; the lanes' the one their runs are
+  point's or a lane's `starts_at` and `ends_at`. The rows that hold the view's focus come first, and
+  `order` says so, "The focus first, then by …"; where every row holds it, none is marked. A series'
+  rows are its points along the axis, each measure's baseline the median its panel draws, over its
+  points or its dots; one cut to its latest points tells the leading of those, each by its rank
+  among all. The lanes' rows are its lanes in the order they began. `total_rows` counts every row.
+- `color`: its dimension, the measure its amounts are of, the first that splits by it or, in a
+  series where none does, the one its points are colored by, its five largest values, each a token,
+  a label and an amount, and `more`, how many it holds besides; the lanes' the one their runs are
   drawn in, its amounts the runs' cost.
 - `markers`: a series' markers in range, of the kinds the state's `mk` names and of every kind where
   it has none, the earliest first, each `kind`, its label, `at`, and `label`, "2.1.317 → 2.1.318"
   or "<role>: <model effort> → <model effort>"; none where the view draws none, as with `mk=none`,
   whose rows then have the bytes the markers took.
-- `notes`, each opening on its part as written: the parts dropped, as every answer's; a thing asked
-  for that no row holds or that is of another part than the By's; a chip's or a measure filter's
-  value that keeps no row in the view's time and scope, with the nearest that would
+- `notes`, each opening on its part as written: the parts dropped, as every answer's; how many of
+  its points, or of a measure's dots, a series cut to the latest draws, its medians being over
+  those; a thing asked for that no row holds or that is of another part than the By's; a chip's or a
+  measure filter's value that keeps no row in the view's time and scope, with the nearest that would
   (`keeping_none`, through the filter pane's read, `CountsService.values_of`); a median over fewer
-  than five peers, or over none where the view has rows (`few`); and a range the calls do not
-  reach, or of which fewer quota weeks are known than it names (`reached`). Where the range reaches
-  no call, the filters' notes are left out; fewer quota weeks known keeps them, since the view
-  still reads rows:
+  than five peers, or over none where the view has rows (`few`); and a range the calls do not reach,
+  or of which fewer quota weeks are known than it names (`reached`). Where the range reaches no
+  call, the filters' notes are left out; fewer quota weeks known keeps them, since the view still
+  reads rows:
 
   ```text
   c=model:a,b: no row in the view's time and scope has Model "b". The nearest that would: model:a.
@@ -259,19 +266,20 @@ its `address`, its time fixed.
   merged and clipped to that span; `waited_on_person`, each of its asks from its handing to its
   answer or its close, merged and clipped alike; `active`, `elapsed` less the two. `partial` holds
   for a thing still running. Its address is the thing among every project's peers.
-- **`timeline`**: its `parts` one level down (`Dimension.next`), the earliest first, each its
-  `token`, none for its Calls in no part, named by the part's row of none, its `name`, its `start`
-  and `end`, its first and last Call, its `active` time, its span less the thing's holds and asks
-  in it, its `cost`, and its `round` and `outcome` where its part says; `gap_min`, 30 by default;
-  and its `gaps`, each stretch of `gap_min` minutes or more between two of its Calls, `start`,
-  `end`, `seconds`, `cause`, `detail` and `before`, the part whose Call ended it. A gap's cause is
-  the one whose spells, added up within it and those that overlap counted once, cover the most of
-  it (`_cause`): `hold`, a Hold of its Sessions, detailed by its kind; `ask`, an ask of it handed to
-  a person, by its document; `wait`, a Wait its Sessions put, a project's of its items, from its
-  making to its close, by its title; `ci_build`, a CI build one of its Calls' tool calls waited on,
-  from the request to the return, "job #number"; `unknown` where none covers it; and of two that
-  cover as much, the first in that order. Its `detail` is that of its spell covering the most of
-  the gap. Its address is the entry's view in lanes.
+- **`timeline`**: its `parts` one level down (`Dimension.next`, a project's its Pilot sessions
+  whatever its row opens), the earliest first, each its `token`, none for its Calls in no part,
+  named by the part's row of none, its `name`, its `start` and `end`, its first and last Call, its
+  `active` time, its span less the thing's holds and asks in it, its `cost`, and its `round` and
+  `outcome` where its part says; `gap_min`, 30 by default; and its `gaps`, each stretch of `gap_min`
+  minutes or more between two of its Calls, `start`, `end`, `seconds`, `cause`, `detail` and
+  `before`, the part whose Call ended it. A gap's cause is the one whose spells, added up within it
+  and those that overlap counted once, cover the most of it (`_cause`): `hold`, a Hold of its
+  Sessions, detailed by its kind; `ask`, an ask of it handed to a person, by its document; `wait`, a
+  Wait its Sessions put, a project's of its items, from its making to its close, by its title;
+  `ci_build`, a CI build one of its Calls' tool calls waited on, from the request to the return,
+  "job #number"; `unknown` where none covers it; and of two that cover as much, the first in that
+  order. Its `detail` is that of its spell covering the most of the gap. Its address is the entry's
+  view in lanes.
 - **`problems`**: each kind of trouble its part has a measure of, over all time, against the median
   of its peers among every project's, a peer with none counted as 0: the error events, split by
   their kind; the failed turns; the cache misses, with their cost, split by their cause; the waits
@@ -291,10 +299,11 @@ the figures, each from its last.
 
 ## Testing it
 
-The engine's side is `backend/tests/dashboard/`: `test_things.py` the peers' rule, `test_words.py`
-a view in words, `test_master_data.py`, `test_search.py` and `digest/` the other three
-answers, `test_drill.py` each drill read back by the engine as written, and `test_cap.py`; the
-routes are `TestGetViewInWords`, `TestGetMasterData`, `TestFindThings` and `TestDigest` in
-`tests/api/dashboard/`, where `test_dashboard_data_digest.py`'s `test_a_data_tools_answer_is_sent_as_the_bytes_its_cap_counted`
-holds each route's body to the bytes its cap counted, on a project named in several scripts. The
-tools on an invented scenario are [`mcp.md`](mcp.md#testing-it)'s.
+The engine's side is `backend/tests/dashboard/`: `test_things.py` the peers' rule, `test_words.py` a
+view in words, `test_master_data.py`, `test_search.py` and `digest/` the other three answers,
+`test_drill.py` each drill read back by the engine as written, `test_opens.py` what a row opens, and
+`test_cap.py`; the routes are `TestGetViewInWords`, `TestGetMasterData`, `TestFindThings` and
+`TestDigest` in `tests/api/dashboard/`, where `test_dashboard_data_digest.py`'s
+`test_a_data_tools_answer_is_sent_as_the_bytes_its_cap_counted` holds each route's body to the bytes
+its cap counted, on a project named in several scripts. The tools on an invented scenario are
+[`mcp.md`](mcp.md#testing-it)'s.

@@ -104,6 +104,15 @@ export class InventedTree {
     }
   }
 
+  /**
+   * The variable that keeps the HTML report of a run of the suite's own config in this tree. Without
+   * it every such run empties and writes `playwright-report/`, and one fails on a file that another,
+   * on a worker beside it, has just removed.
+   */
+  get reportInTree(): Record<string, string> {
+    return { PLAYWRIGHT_HTML_OUTPUT_DIR: join(this.dir, 'playwright-report') };
+  }
+
   remove(): void {
     rmSync(this.dir, { recursive: true, force: true });
   }

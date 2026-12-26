@@ -57,6 +57,7 @@ class TestFakeController:
             "set-reason",
             "add-issue",
             "set-ports",
+            "set-editor",
             "set-folders",
             "repositories",
             "recent-repositories",

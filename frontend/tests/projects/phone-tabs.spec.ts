@@ -134,7 +134,7 @@ test.describe('The tabs at the bottom on a phone', () => {
     const otherName = makeUnique('Other');
     const other = await projects.makeWithSession({ name: otherName, members: [me.handle!] });
     await timeline.open(id);
-    expect(await projectHead.controls()).toEqual(['shell.home-button', 'project.autopilot', 'project.donut', 'project.menu.button']);
+    expect(await projectHead.controls()).toEqual(['shell.home-button', 'project.donut', 'project.menu.button']);
 
     // The head's donut shows the Plan tab, the plan as a page over the timeline.
     await projectHead.donut.tap();

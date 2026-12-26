@@ -736,10 +736,13 @@ class InventedFiredSchema(BaseModel):
 class InventedScenarioCreateSchema(BaseModel):
     """An invented scenario to load (F122.6)."""
 
-    scenario: Literal["supper", "tally"] = Field(
+    scenario: Literal["supper", "tally", "weeks", "long"] = Field(
         description=(
-            "The scenario: `supper`, the invented story, or `tally`, all of it "
-            "Pilot's, whose figures the dashboard's specs know"
+            "The scenario: `supper`, the invented story; `tally`, all of it "
+            "Pilot's, whose figures the dashboard's specs know; `weeks`, the last "
+            "four quota weeks that are over, all of it Pilot's too; or `long`, one "
+            "conversation by hand of 1,136 calls with their texts, on no project, "
+            "for a measure and for no spec of the suite's"
         ),
         examples=["tally"],
     )
@@ -760,8 +763,11 @@ class InventedAdoptedProjectSchema(BaseModel):
 
 
 class InventedTranscriptSchema(BaseModel):
-    """A transcript of the scenario, by Claude Code's ids of it."""
+    """A transcript of the scenario, by its id and Claude Code's of it."""
 
+    id: uuid.UUID = Field(
+        description="Its id in the record, by which the reader opens it"
+    )
     session_id: str = Field(description="Claude Code's id of its main thread")
     agent_id: str | None = Field(
         description="Claude Code's id of the sub-agent, none on a main thread"

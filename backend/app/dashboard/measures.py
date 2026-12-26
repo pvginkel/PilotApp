@@ -122,6 +122,19 @@ FIGURES = (
         stacks=False,
     ),
     Figure(
+        key="rework_cost",
+        label="Rework cost",
+        fact="call",
+        line=(
+            "The cost of work done again: that of the Calls whose Work Unit has "
+            "a rework kind, any"
+        ),
+        format="usd",
+        path=lambda row: case(
+            (row.to("unit").c.rework_kind_code.is_not(None), row["cost"])
+        ),
+    ),
+    Figure(
         key="waited",
         label="Waited",
         fact="call",

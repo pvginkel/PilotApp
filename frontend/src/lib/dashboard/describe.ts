@@ -4,10 +4,13 @@
  * series in order its order dimension's label, which says the order; and a dimension's label,
  * which names a tab by its By (F161.2). A view's time reads in the same words collapsed in the
  * time picker (F162.2): "Quota week 46" for this, the last and one picked quota week, a range's
- * label for the others, a range between two times its days, "7 Nov – 13 Nov". Each word is the
- * catalogue's, a part of it that has not come yet reading its key. Pure, with no DOM.
+ * label for the others, a range between two times its days, "7 Nov – 13 Nov". A sitting, which is
+ * known by the moment it began alone, reads that moment, "7 Nov 09:52", and a kind of token its
+ * code in words, "Cache write". Each other word is the catalogue's, a part of it that has not come
+ * yet reading its key. Pure, with no DOM.
  */
 
+import { dayTime } from './dates';
 import type { Catalogue } from './queries';
 import type { ViewState } from './state';
 
@@ -23,6 +26,31 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 /** A dimension's label, of the catalogue's `dimensions` part; its key until that has come. */
 export const dimensionLabel = (dimensions: Catalogue | undefined, key: string) =>
   dimensions?.dimensions?.find((dimension) => dimension.key === key)?.label ?? key;
+
+/** The part whose values have no name but the instant each began, their key: the runs of conversations on no project. */
+const SITTING = 'sitting';
+
+/** A sitting's name, by its key, in the engine's zone. */
+export const sittingWords = (key: string, zone: string): string => dayTime(key, zone);
+
+/** The color that splits Tokens alone, by the kind of token, whose values an answer gives by their codes. */
+export const TOKEN_KIND = 'token_kind';
+
+/** A kind of token's name, by its code: "Cache write". */
+export const tokenKindWords = (kind: string): string => `${kind.charAt(0).toUpperCase()}${kind.slice(1).replaceAll('_', ' ')}`;
+
+/** The name of a value of `dimension` as an answer gives it, read in the answer's zone: its label, a sitting's its start in words, a kind of token's its code in words, else its key. */
+export function valueName(dimension: string, { key, label }: { key: string | number | null; label: string | null }, zone: string): string {
+  if (label !== null || key === null) return label ?? String(key);
+  switch (dimension) {
+    case SITTING:
+      return sittingWords(String(key), zone);
+    case TOKEN_KIND:
+      return tokenKindWords(String(key));
+    default:
+      return String(key);
+  }
+}
 
 function presentationWords(state: ViewState, words: Words): string {
   const by = dimensionLabel(words.dimensions, state.by);
@@ -47,14 +75,14 @@ function presentationWords(state: ViewState, words: Words): string {
 }
 
 /** A bound as a state writes it, a date or a time of day in the dashboard's zone: "7 Nov", "7 Nov 09:52". */
-function boundWords(bound: string, year: number): string {
+export function boundWords(bound: string, year: number): string {
   const [day, time] = bound.split(/[T ]/);
   const [y, m, d] = day.split('-').map(Number);
   return `${d} ${MONTHS[m - 1]}${y === year ? '' : ` ${y}`}${time === undefined ? '' : ` ${time.slice(0, 5)}`}`;
 }
 
 /** A quota week, by the instant it starts: its number, or for one cut short with no Thursday in it, its first day: "46", "of 1 Nov". */
-export function weekWords(start: string, words: Words): string {
+export function weekWords(start: string, words: Pick<Words, 'time'>): string {
   const week = words.time?.quota_weeks?.find((each) => Date.parse(each.starts_at) === Date.parse(start));
   if (week?.week != null) return String(week.week);
   const day = week?.starts_on ?? start.slice(0, 10);

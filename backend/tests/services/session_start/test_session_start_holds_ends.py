@@ -36,6 +36,7 @@ from tests.services.session_start.support import (
     _usage,
 )
 from tests.services.session_start.support_runs import (
+    HALTED,
     _brain,
     _halted_end,
     _hard_stop,
@@ -325,7 +326,7 @@ class TestRestHoldOpens:
     """A Session at rest that is owed its nudge is held while a usage halt, its
     project's pause or a Store Update withholds the nudge (DB Usage, Hold)."""
 
-    def test_a_turn_ended_under_the_pause_is_held_by_it_from_its_end(
+    def test_a_turn_halted_under_the_pause_is_held_by_it_from_its_end(
         self,
         starts: SessionStartService,
         fake: _Recording,
@@ -339,7 +340,7 @@ class TestRestHoldOpens:
         assert (held.kind_code, held.ended_at) == (HoldKind.PAUSE, None)
         assert held.started_at == run.nudge_owed_at == run.turn_ended_at
 
-    def test_a_turn_ended_under_a_cooperative_halt_is_held_by_that_halt(
+    def test_a_turn_halted_under_a_usage_halt_is_held_by_that_halt(
         self,
         starts: SessionStartService,
         fake: _Recording,
@@ -370,7 +371,7 @@ class TestRestHoldOpens:
         assert (held.kind_code, held.ended_at) == (HoldKind.WEEK_HALT, None)
         assert held.started_at == run.stopped_at == run.nudge_owed_at
 
-    def test_a_turn_ended_under_a_halt_and_the_pause_is_held_by_the_halt(
+    def test_a_turn_halted_under_a_halt_and_the_pause_is_held_by_the_halt(
         self,
         starts: SessionStartService,
         fake: _Recording,
@@ -384,12 +385,12 @@ class TestRestHoldOpens:
         _transition(session, project, person, TransitionKind.PAUSED)
         _usage(session, week=0.95, five_hour=0.8)
 
-        _turn_ends(starts, fake, run, "success")
+        _turn_ends(starts, fake, run, "success", HALTED)
         clear_after_commit_callbacks()
 
         assert _kinds(session, run.id) == [(HoldKind.WEEK_HALT, True)]
 
-    def test_a_turn_ended_well_with_nothing_holding_has_none(
+    def test_a_turn_ended_on_the_line_with_nothing_holding_has_none(
         self,
         starts: SessionStartService,
         fake: _Recording,
@@ -398,6 +399,30 @@ class TestRestHoldOpens:
     ) -> None:
         run = _running(starts, session, project)
         _named(fake, run)
+
+        _turn_ends(starts, fake, run, "success", HALTED)
+        clear_after_commit_callbacks()
+
+        assert _read(session, run.id).nudge_owed_at is not None
+        assert _holds(session, run.id) == []
+
+    @pytest.mark.parametrize("held", [True, False])
+    def test_a_turn_ended_well_has_none(
+        self,
+        starts: SessionStartService,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+        person: User,
+        held: bool,
+    ) -> None:
+        """Owed no nudge, under a halt and the pause as with nothing holding
+        (D379, D380)."""
+        run = _running(starts, session, project)
+        _named(fake, run)
+        if held:
+            _transition(session, project, person, TransitionKind.PAUSED)
+            _usage(session, week=0.95, five_hour=0.8)
 
         _turn_ends(starts, fake, run, "success")
         clear_after_commit_callbacks()

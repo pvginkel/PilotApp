@@ -4,7 +4,7 @@ reads of its items' state, and the project's list, its events and its
 notifications read too (`TimelineService`)."""
 
 import uuid
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import cache
@@ -36,10 +36,12 @@ from app.schemas.timeline_parts import UserSchema
 from app.schemas.timeline_work import (
     CurrentLineSchema,
     EstimateSchema,
+    LimitWaitSchema,
     RetriedSchema,
     StopCause,
     WorkSchema,
 )
+from app.services.nudge_clock import clock_wait
 from app.services.people_service import initials
 from app.services.project_uses import project_id_of
 from app.services.relay_service import ENVIRONMENT_STOPPED
@@ -52,6 +54,7 @@ from app.services.start_gate import (
     WorkSlots,
     conversing,
     held_reason,
+    let_through,
     queued,
 )
 from app.services.step_estimate import StepEstimates
@@ -227,116 +230,53 @@ def work_status(
     head show it, the controller `unreachable` or not; an item of another kind
     is left out. A failed one's error is its latest Turn's, else its
     Session's: a turn's failure is its Turn's, a start's the Session's (DB
-    Session `error?`). A held one's reason is the gate's as it reads now, of
-    the reasons its use's gate takes (`uses`), a
-    work item's usage halt read for it (`halts`), the slot's with the count
-    that closed it (`slots`), a job's queue read for it (`queued`), a work
-    item's conversation for it (`conversing`), a job's the store's update
-    (`unlifted`). A stopped one's stop is when and by whom, a Resume keeping
-    both on the Session (DB Session `stopped_at?`, `stopped_by?`); one no one
-    stopped has the cause its environment's stop under it left as its last
-    record, one a usage halt's hard stop stopped, its nudge owed, the halt
-    that holds a work item now (`halts`; decision 66), and a job the store's
-    update stopped that update, derived from its stop (DB 280). One whose
-    turn ended under a halt or a pause, its nudge owed, has for its held
-    reason what holds that nudge now, read as the gate reads a start's halt,
-    pause and the store's update; one Finish closed owes none, its nudge
-    never sent to a done item. One whose start has no environment yet has
-    none (DB 107). A job's is Pilot's own (F59.1), the setup's and its
-    Retries' the setup (F49); a retried one's names the job its Retry
-    placed, created at the press. Its progress is its list of
-    steps, in order, each with its why (F145.1). One Pilot closed for good has
-    its reason as its note (DB 346). One done at its turn's end that waits on
-    its documents says so, which its done line's Close takes (DB 345, 651;
-    `waiting_on_documents`). One done whose session gave its debrief
-    says so, and one still open never does (DB 329). One that runs has the
-    time it still takes as it reads now (`estimates`), read for those that
-    run alone (F156.8)."""
+    Session `error?`). A held one's reason is the gate's as it reads now
+    (`_held_starts`). A stopped one's stop is when and by whom, a Resume
+    keeping both on the Session (DB Session `stopped_at?`, `stopped_by?`), and
+    its cause where no person's Stop explains it (`_stop_causes`). One whose
+    turn ended on a `halted:` line, its nudge owed, has for its held reason
+    what holds that nudge now, or the time it waits for by the clock
+    (`_nudge_waits`). One whose start has no environment yet has none (DB
+    107). A job's is Pilot's own (F59.1), the setup's and its Retries' the
+    setup (F49); a retried one's names the job its Retry placed, created at
+    the press. Its progress is its list of steps, in order, each with its why
+    (F145.1). One Pilot closed for good has its reason as its note (DB 346).
+    One done at its turn's end that waits on its documents says so, which its
+    done line's Close takes (DB 345, 651; `waiting_on_documents`). One done
+    whose session gave its debrief says so, and one still open never does (DB
+    329). One that runs has the time it still takes as it reads now
+    (`estimates`), read for those that run alone (F156.8)."""
     if not item_ids:
         return {}
     rows = db.execute(_work_rows(), {"ids": list(item_ids)}).all()
-    progress: dict[uuid.UUID, list[ProgressStepSchema]] = {}
-    for step in db.scalars(
-        select(ProgressStep)
-        .where(ProgressStep.work_id.in_(list(item_ids)))
-        .order_by(ProgressStep.work_id, ProgressStep.position)
-    ):
-        progress.setdefault(step.work_id, []).append(
-            ProgressStepSchema(
-                code=step.code, label=step.label, state=step.state_code, why=step.why
-            )
-        )
-    failed = [
-        session.id for session, *_ in rows if session.state_code is SessionState.FAILED
-    ]
-    turn_errors: dict[uuid.UUID, str | None] = (
-        dict(
-            db.execute(
-                select(Turn.session_id, Turn.error)
-                .where(Turn.session_id.in_(failed))
-                .ext(distinct_on(Turn.session_id))
-                .order_by(Turn.session_id, Turn.seq.desc())
-            ).all()
-        )
-        if failed
-        else {}
+    sessions = [session for session, *_ in rows]
+    paused = {session.id for session, _, _, _, is_paused, *_ in rows if is_paused}
+    progress = _progress(db, item_ids)
+    turn_errors = _turn_errors(db, sessions)
+    halted_ends = _halted_ends(db, sessions)
+    halted = _halt_shown(db, sessions, halted_ends, halts)
+    updating = _update_shown(db, sessions, halted_ends)
+    causes = _stop_causes(db, sessions, halted)
+    held = _held_starts(
+        db,
+        [session for session in sessions if session.state_code is SessionState.HELD],
+        paused=paused,
+        halted=halted,
+        updating=updating,
+        unreachable=unreachable,
+        slots=slots,
+        uses=uses,
     )
-    stopped = [
-        session for session, *_ in rows if session.state_code is SessionState.STOPPED
-    ]
-    hard_stopped = [
-        session.id for session in stopped if session.nudge_owed_at is not None
-    ]
-    waiting = {
-        project_id_of(session)
-        for session, *_ in rows
-        if session.state_code is SessionState.HELD and session.kind_code == WORK_KIND
-    }
-    owed_ends = [
-        session.id
-        for session, *_ in rows
-        if session.state_code is SessionState.IDLE and session.nudge_owed_at is not None
-    ]
-    halted_ends = set(owed_ends) - set(
-        db.scalars(
-            select(Item.id).where(Item.id.in_(owed_ends), Item.done_at.is_not(None))
-        )
-        if owed_ends
-        else ()
+    nudges, limits = _nudge_waits(
+        db,
+        [session for session in sessions if session.id in halted_ends],
+        paused=paused,
+        halted=halted,
+        updating=updating,
+        halts=halts,
+        uses=uses,
     )
-    halted = halts.halted(db) if waiting or hard_stopped or halted_ends else None
-    updating = (
-        any(
-            session.kind_code == JOB_KIND
-            and (session.state_code is SessionState.HELD or session.id in halted_ends)
-            for session, *_ in rows
-        )
-        and unlifted(db) is not None
-    )
-    by_pilot = [
-        session.id
-        for session in stopped
-        if session.kind_code == JOB_KIND and session.stopped_by_user_id is not None
-    ]
-    causes = (
-        dict.fromkeys(hard_stopped, _HALT_STOPS[halted])
-        | {
-            session.id: _stop_cause(db, session.id)
-            for session in stopped
-            if session.stopped_by_user_id is None
-        }
-        | dict.fromkeys(
-            db.scalars(
-                select(AgentSession.id).where(
-                    AgentSession.id.in_(by_pilot), stopped_for_update()
-                )
-            )
-            if by_pilot
-            else (),
-            StopCause.STORE_UPDATE,
-        )
-    )
-    filled = slots.filled(db, waiting) if waiting else {}
+    held |= nudges
     on_documents = waiting_on_documents(
         db, [session.id for session, *_, turn_ended in rows if turn_ended]
     )
@@ -344,58 +284,11 @@ def work_status(
         db,
         [
             session.id
-            for session, *_ in rows
+            for session in sessions
             if session.state_code is SessionState.RUNNING
         ],
         datetime.now(UTC),
     )
-    behind = queued(
-        db,
-        [
-            session.id
-            for session, *_ in rows
-            if session.state_code is SessionState.HELD and session.kind_code == JOB_KIND
-        ],
-    )
-    resuming = conversing(
-        db,
-        [
-            session.id
-            for session, *_ in rows
-            if session.state_code is SessionState.HELD
-            and session.kind_code == WORK_KIND
-        ],
-    )
-    held: dict[uuid.UUID, Held] = {}
-    for session, _, _, work, paused, *_ in rows:
-        if session.id in halted_ends:
-            reason = held_reason(
-                gate=uses.of(session).gate(db, session),
-                halted=halted,
-                paused=paused,
-                setup=False,
-                updating=updating,
-                unreachable=False,
-                filled=None,
-                queued=False,
-                conversing=False,
-            )
-        elif session.state_code is SessionState.HELD:
-            reason = held_reason(
-                gate=uses.of(session).gate(db, session),
-                halted=halted,
-                paused=paused,
-                setup=work.trigger_code is WorkTrigger.SETUP,
-                updating=updating,
-                unreachable=unreachable,
-                filled=filled.get(project_id_of(session)),
-                queued=session.id in behind,
-                conversing=session.id in resuming,
-            )
-        else:
-            continue
-        if reason is not None:
-            held[session.id] = reason
     return {
         session.id: WorkSchema(
             state=session.state_code,
@@ -432,6 +325,7 @@ def work_status(
                 if session.state_code is SessionState.IDLE
                 else session.nudge_owed_at is not None
             ),
+            limit_wait=limits.get(session.id),
             retried=(
                 None
                 if work.retried_by_id is None
@@ -457,6 +351,217 @@ def work_status(
             _,
         ) in rows
     }
+
+
+def _progress(
+    db: Session, item_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, list[ProgressStepSchema]]:
+    """The list of steps of each work item among `item_ids`, in order; one
+    that has none is left out."""
+    progress: dict[uuid.UUID, list[ProgressStepSchema]] = {}
+    for step in db.scalars(
+        select(ProgressStep)
+        .where(ProgressStep.work_id.in_(list(item_ids)))
+        .order_by(ProgressStep.work_id, ProgressStep.position)
+    ):
+        progress.setdefault(step.work_id, []).append(
+            ProgressStepSchema(
+                code=step.code, label=step.label, state=step.state_code, why=step.why
+            )
+        )
+    return progress
+
+
+def _turn_errors(
+    db: Session, sessions: Sequence[AgentSession]
+) -> dict[uuid.UUID, str | None]:
+    """The error of the latest Turn of each failed Session among `sessions`;
+    one that has no Turn is left out."""
+    failed = [
+        session.id for session in sessions if session.state_code is SessionState.FAILED
+    ]
+    if not failed:
+        return {}
+    return dict(
+        db.execute(
+            select(Turn.session_id, Turn.error)
+            .where(Turn.session_id.in_(failed))
+            .ext(distinct_on(Turn.session_id))
+            .order_by(Turn.session_id, Turn.seq.desc())
+        ).all()
+    )
+
+
+def _halted_ends(db: Session, sessions: Sequence[AgentSession]) -> set[uuid.UUID]:
+    """The Sessions among `sessions` whose turn ended on a `halted:` line,
+    their nudge owed; one Finish closed owes none, its nudge never sent to a
+    done item."""
+    owed = [
+        session.id
+        for session in sessions
+        if session.state_code is SessionState.IDLE and session.nudge_owed_at is not None
+    ]
+    if not owed:
+        return set()
+    return set(owed) - set(
+        db.scalars(select(Item.id).where(Item.id.in_(owed), Item.done_at.is_not(None)))
+    )
+
+
+def _halt_shown(
+    db: Session,
+    sessions: Sequence[AgentSession],
+    halted_ends: set[uuid.UUID],
+    halts: UsageHalts,
+) -> UsageWindow | None:
+    """The window whose halt holds a work item now (`UsageHalts.halted`), read
+    only where one of `sessions` shows it: a held work item, one a hard stop
+    stopped, its nudge owed, or one of `halted_ends`."""
+    shown = bool(halted_ends) or any(
+        (session.state_code is SessionState.HELD and session.kind_code == WORK_KIND)
+        or (
+            session.state_code is SessionState.STOPPED
+            and session.nudge_owed_at is not None
+        )
+        for session in sessions
+    )
+    return halts.halted(db) if shown else None
+
+
+def _update_shown(
+    db: Session, sessions: Sequence[AgentSession], halted_ends: set[uuid.UUID]
+) -> bool:
+    """Whether the store's update holds the store's work now (`unlifted`),
+    read only where one of `sessions` is a job that shows it: a held one, or
+    one of `halted_ends`."""
+    shown = any(
+        session.kind_code == JOB_KIND
+        and (session.state_code is SessionState.HELD or session.id in halted_ends)
+        for session in sessions
+    )
+    return shown and unlifted(db) is not None
+
+
+def _held_starts(
+    db: Session,
+    sessions: Sequence[AgentSession],
+    *,
+    paused: set[uuid.UUID],
+    halted: UsageWindow | None,
+    updating: bool,
+    unreachable: bool,
+    slots: WorkSlots,
+    uses: SessionUses,
+) -> dict[uuid.UUID, Held]:
+    """Why the gate holds the start of each of `sessions`, all `held`, as it
+    reads now; one it holds no longer is left out. Its use's gate says which
+    reasons it takes (`uses`): a work item's usage halt (`halted`), slot, with
+    the count that closed it (`slots`), and conversation (`conversing`); a
+    job's store update (`updating`) and queue (`queued`); and, for either, the
+    controller `unreachable` and the pause of its project (`paused`, the
+    Sessions of a paused one), a job's read for whether it lets the job
+    through (`let_through`)."""
+    jobs = [session.id for session in sessions if session.kind_code == JOB_KIND]
+    work_items = [session for session in sessions if session.kind_code == WORK_KIND]
+    projects = {project_id_of(session) for session in work_items}
+    filled = slots.filled(db, projects) if projects else {}
+    behind = queued(db, jobs)
+    through = let_through(db, [job for job in jobs if job in paused])
+    resuming = conversing(db, [session.id for session in work_items])
+    held: dict[uuid.UUID, Held] = {}
+    for session in sessions:
+        reason = held_reason(
+            gate=uses.of(session).gate(db, session),
+            halted=halted,
+            paused=session.id in paused,
+            let_through=session.id in through,
+            updating=updating,
+            unreachable=unreachable,
+            filled=filled.get(project_id_of(session)),
+            queued=session.id in behind,
+            conversing=session.id in resuming,
+        )
+        if reason is not None:
+            held[session.id] = reason
+    return held
+
+
+def _nudge_waits(
+    db: Session,
+    sessions: Sequence[AgentSession],
+    *,
+    paused: set[uuid.UUID],
+    halted: UsageWindow | None,
+    updating: bool,
+    halts: UsageHalts,
+    uses: SessionUses,
+) -> tuple[dict[uuid.UUID, Held], dict[uuid.UUID, LimitWaitSchema]]:
+    """What the nudge owed to each of `sessions` waits for now, their turns
+    ended on a `halted:` line: what holds it, read as the gate reads a start's
+    halt, pause and the store's update, and with none of them holding it, the
+    reset or the next try it waits for by the clock where a usage limit cut
+    the run off (`clock_wait`; D381)."""
+    held: dict[uuid.UUID, Held] = {}
+    limits: dict[uuid.UUID, LimitWaitSchema] = {}
+    for session in sessions:
+        reason = held_reason(
+            gate=uses.of(session).gate(db, session),
+            halted=halted,
+            paused=session.id in paused,
+            let_through=False,
+            updating=updating,
+            unreachable=False,
+            filled=None,
+            queued=False,
+            conversing=False,
+        )
+        if reason is not None:
+            held[session.id] = reason
+            continue
+        wait = clock_wait(db, session, halts)
+        if wait is not None and wait.limit is not None:
+            limits[session.id] = LimitWaitSchema(kind=wait.limit, at=wait.at)
+    return held, limits
+
+
+def _stop_causes(
+    db: Session, sessions: Sequence[AgentSession], halted: UsageWindow | None
+) -> dict[uuid.UUID, StopCause | None]:
+    """The causes of the stops of the stopped Sessions among `sessions`: one
+    no one stopped has the cause its environment's stop under it left as its
+    last record (`_stop_cause`), one a usage halt's hard stop stopped, its
+    nudge owed, the halt of the window `halted`, which holds a work item now
+    (decision 66), and a job the store's update stopped that update, derived
+    from its stop (DB 280). Any other is left out."""
+    stopped = [
+        session for session in sessions if session.state_code is SessionState.STOPPED
+    ]
+    hard_stopped = [
+        session.id for session in stopped if session.nudge_owed_at is not None
+    ]
+    by_pilot = [
+        session.id
+        for session in stopped
+        if session.kind_code == JOB_KIND and session.stopped_by_user_id is not None
+    ]
+    return (
+        dict.fromkeys(hard_stopped, _HALT_STOPS[halted])
+        | {
+            session.id: _stop_cause(db, session.id)
+            for session in stopped
+            if session.stopped_by_user_id is None
+        }
+        | dict.fromkeys(
+            db.scalars(
+                select(AgentSession.id).where(
+                    AgentSession.id.in_(by_pilot), stopped_for_update()
+                )
+            )
+            if by_pilot
+            else (),
+            StopCause.STORE_UPDATE,
+        )
+    )
 
 
 def _stop_cause(db: Session, session_id: uuid.UUID) -> StopCause | None:

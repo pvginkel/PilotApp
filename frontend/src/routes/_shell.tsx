@@ -14,7 +14,7 @@
  * (`use-notification-closing.ts`), and beats while its person is active in it (`use-app-page.ts`),
  * the Projects screen behind the dashboard showing nothing.
  * On a phone a dashboard address shows the app, its hash taken off (`use-screens.ts`).
- * Every text under the side column and the centre links through the link settings read here.
+ * Every text of a screen links through the link settings read here.
  * Once it shows, a route keeps the screen showing while it reads its own (`screen-reads.ts`).
  * While the connection to the server is down or slow, the page lies under its tint (F149).
  */
@@ -77,13 +77,20 @@ function Shell() {
   useProjectEvents();
   useUsageTold();
   const conditions = useConditions();
-  // Chat is drawn for a person alone, under what the frame gives its screens.
-  const chat = screens.drawn.chat && person !== null && (
+  // Chat and the dashboard are drawn for a person alone, under what the frame gives its screens.
+  const besides = (screens.drawn.chat || screens.drawn.dashboard) && person !== null && (
     <PersonProvider value={person}>
       <LinksProvider>
-        <Suspense fallback={null}>
-          <ChatScreen shown={screens.shown === 'chat'} />
-        </Suspense>
+        {screens.drawn.chat && (
+          <Suspense fallback={null}>
+            <ChatScreen shown={screens.shown === 'chat'} />
+          </Suspense>
+        )}
+        {screens.drawn.dashboard && (
+          <Suspense fallback={null}>
+            <DashboardScreen shown={screens.shown === 'dashboard'} />
+          </Suspense>
+        )}
       </LinksProvider>
     </PersonProvider>
   );
@@ -100,12 +107,7 @@ function Shell() {
             <Outlet />
           </DeskFrame>
         )}
-        {chat}
-        {screens.drawn.dashboard && (
-          <Suspense fallback={null}>
-            <DashboardScreen shown={screens.shown === 'dashboard'} />
-          </Suspense>
-        )}
+        {besides}
       </div>
       {keysList && <KeysList onClose={() => setKeysList(false)} />}
       <ConnectionTint />

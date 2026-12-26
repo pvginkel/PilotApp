@@ -144,9 +144,9 @@ controller creates, never sees Pilot's tools.
 
 `backend/app/api/pilot_work.py`, the blueprint `pilot_work` at `/tools/pilot-work/`, is registered
 on the app (`register_root_blueprints`), not on the API's blueprint, so the OIDC gate never sees it;
-and it is outside `/api/`, the one prefix the UI's nginx forwards, so neither stage's site reaches it
-and only the pod's loopback does, where the MCP server calls it (D048). Every call passes its gate
-first, `PilotWorkService.admit` (`backend/app/services/pilot_work_service.py`): the bearer's sha256
+and it is outside `/api/` and `/code/`, the two prefixes the UI's nginx forwards, so neither stage's
+site reaches it and only the pod's loopback does, where the MCP server calls it (D048). Every call
+passes its gate first, `PilotWorkService.admit` (`backend/app/services/pilot_work_service.py`): the bearer's sha256
 matched against `sessions.token_hash`, `401` with no bearer or one no Session has, and `403` for a
 Session whose kind's surface is not `pilot-work` or that is no work item's, and for one whose turn
 is not running, "Cannot call pilot-work because session <id> has no turn running", as `pilot-store`'s
@@ -464,7 +464,7 @@ record unchanged, and a controller that does not answer or refuses for a reason 
   a draft's `project.md` is `project.md/<local id>`, which only that draft's definition chat
   answers, its title the draft's, else `project.md`; anywhere else it is a `409`. Its answer takes
   no Undo, the draft having no item.
-- **`mark(item, mark, for?, note?)`**, `POST …/marks`, answers `200` `{effect}`: `done` on a
+- **`mark(item | block, mark, for?, note?)`**, `POST …/marks`, answers `200` `{effect}`: `done` on a
   document, with its recommendations, `read` on a notice or a debrief's notice, `reviewed` on a
   review, for the person `for` names, given through the chat as `answer` is, so that no job follows
   it, and a `done` or a `reviewed` on an item of Pilot's own is consumed by the chat's Session, with no Undo after it
@@ -479,6 +479,16 @@ record unchanged, and a controller that does not answer or refuses for a reason 
   `note`: …"), with `for`, or as `read` or `reviewed`, and a `note` on any other item, are
   refused.
   "Marked done · <title>", "Marked read · …", "Marked reviewed · …".
+  With `block` in place of `item`, named as `answer` names one, a draft's `project.md/<local id>` in
+  its definition chat among them, it is the person's Done on that one action, once they say in the chat that they did it (D382): `done` alone, with `for`, and with their
+  words as the `note`, recorded `via` `chat` ([`engine.md`](engine.md)'s `done_action`), the
+  document's other blocks as they stand. It closes what the app's Done on the action closes, an item's
+  one block the item, with no job after it, and an item of Pilot's own it closes is consumed as after
+  `answer`. Refused with the reason, nothing marked: `item` and `block` both or neither; another mark;
+  no `for`, since Pilot settles an action in the file; an action with options, which `answer`
+  answers; a block that is no action, or done already; and, as the app's Done is, one of an item
+  that is Pilot's and one Pilot's work holds ([`round-trip.md`](round-trip.md)). Its effect names the
+  block as an answer's does, "Marked done · <local id> · <title>".
 - **`cancel_ask(item, for)`**, `POST …/cancellations`, answers `200` `{effect}`: an open ask a
   session of Pilot's own added through `add_item`, a decision, a confirmation, a question, an action
   or a document, called off on the word of the person `for` names, by handle, both required (D209): done
@@ -494,7 +504,7 @@ record unchanged, and a controller that does not answer or refuses for a reason 
   that names no person or names Pilot. "Cancelled · <title>".
 - **`stop_work(item, reason?)`**, `POST …/stops`, answers `200` `{effect}`: the work item's Session
   stopped by Pilot as a Stop stops one ([`sessions.md`](sessions.md)), one idle with its nudge owed
-  among them, its turn ended under a usage halt or the project's pause, as its served description
+  among them, its turn ended on a `halted:` line, its work unfinished, as its served description
   says; refused for an item that is no work item, for Pilot's own work, a job ("it is Pilot's own
   work"), and for a Session neither running, starting, held nor idle with its nudge owed, "it is
   stopped already" among them. "Stopped · <title>". With `reason`, a string that is not empty, a
@@ -616,8 +626,10 @@ one whose Session has no Turn in flight writes none either, its changes standing
 so. A view puts the line on the call whose tool-use id it names, whether the effect's record was
 written before or after the call's `assistant` line, and one whose call no record shows in its
 record's place: a work item's session log ([`work.md`](work.md)), the Chat tab and `chat.md`
-([`chats.md`](chats.md)), and a conversation's transcript ([`conversations.md`](conversations.md#its-transcript)). A block's latest `answered` effect whose call ran in a chat is where
-*In the chat* goes, the block's `in_chat` ([`timeline.md`](timeline.md)).
+([`chats.md`](chats.md)), and a conversation's transcript
+([`conversations.md`](conversations.md#its-transcript)). A block's latest `answered` effect, an
+`answer`'s or that of a `mark` on the block, whose call ran in a chat is where *In the chat* goes, the
+block's `in_chat` ([`timeline.md`](timeline.md)).
 
 ## The projects surface
 

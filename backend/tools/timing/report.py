@@ -286,14 +286,15 @@ def walk(results: Sequence[dict[str, Any]]) -> list[str]:
     """One walk for one page, in each timing: each view's rows and the quick
     filters' counts over the same range, each to the millisecond, their sum,
     and the sum's share of the walk's 30 s; a refused part reads refused, as
-    `parts` has it, and so does its sum."""
+    `parts` has it, and so does its sum. A view's rows timed without the
+    counts have no row."""
     found = [_timed(r) for r in results]
     lines = [
         f"| The view | Range | {_heads(results, ': rows + counts, ms, of 30 s')} |",
         "|---|---|---|---|---|---|",
     ]
     for key, range_ in found[3]:
-        if key not in VIEWS:
+        if key not in VIEWS or (COUNTS, range_) not in found[3]:
             continue
         lines.append(
             f"| {found[3][(key, range_)]['label']} | {range_} | "

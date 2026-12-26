@@ -192,7 +192,7 @@ out and the new ones written, and every other line stays as it was, its line end
 
 - **An answer**: `answer`, `by`, `at`, then `note`, `via` and `to` where given, in that order. It
   replaces the block's answer, Pilot's included.
-- **Done on an action**: `done` and `by`, then `note` where given.
+- **Done on an action**: `done` and `by`, then `note` and `via` where given, in that order.
 - **Undo**: the answer lines removed, and none restored, an answer of Pilot's that the person's
   replaced included.
 - **Done with the recommendations**: every unanswered block that has a recommendation answered

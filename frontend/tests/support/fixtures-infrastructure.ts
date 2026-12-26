@@ -25,12 +25,15 @@ import { FileUploadHelper, createFileUploadHelper } from './helpers/file-upload'
 import { AuthFactory } from './helpers/auth-factory';
 import { cloneSeed, databaseUrl, dropDatabase, RUN_PREFIX_VARIABLE } from './helpers/pg-admin';
 import { AppShellPage } from './page-objects/app-shell-page';
+import type { AppServices } from './app-services-extensions';
 import { startServices } from './process/servers';
 import {
   createBackendLogCollector,
   createFrontendLogCollector,
+  createServiceLogCollector,
   type BackendLogCollector,
   type FrontendLogCollector,
+  type ServiceLogCollector,
 } from './process/backend-logs';
 
 type ServiceManager = {
@@ -38,6 +41,9 @@ type ServiceManager = {
   frontendUrl: string;
   backendLogs: BackendLogCollector;
   frontendLogs: FrontendLogCollector;
+  /** The app's own services (app-services-extensions.ts), and what they write. */
+  app: AppServices;
+  appLogs: ServiceLogCollector;
   disposeServices(): Promise<void>;
 };
 
@@ -46,6 +52,7 @@ export type InfrastructureFixtures = {
   backendUrl: string;
   backendLogs: BackendLogCollector;
   frontendLogs: FrontendLogCollector;
+  appLogs: ServiceLogCollector;
   sseTimeout: number;
   testEvents: TestEventCapture;
   toastHelper: ToastHelper;
@@ -85,6 +92,18 @@ export const infrastructureFixtures = base.extend<InfrastructureFixtures, Intern
         const attachment = await _serviceManager.frontendLogs.attachToTest(testInfo);
         try {
           await use(_serviceManager.frontendLogs);
+        } finally {
+          await attachment.stop();
+        }
+      },
+      { auto: true },
+    ],
+
+    appLogs: [
+      async ({ _serviceManager }, use, testInfo) => {
+        const attachment = await _serviceManager.appLogs.attachToTest(testInfo);
+        try {
+          await use(_serviceManager.appLogs);
         } finally {
           await attachment.stop();
         }
@@ -283,6 +302,12 @@ export const infrastructureFixtures = base.extend<InfrastructureFixtures, Intern
           workerIndex: workerInfo.workerIndex,
           streamToConsole: frontendStreamLogs,
         });
+        const appLogs = createServiceLogCollector({
+          workerIndex: workerInfo.workerIndex,
+          streamToConsole: false,
+          attachmentName: 'app-services.log',
+          serviceLabel: 'app-services',
+        });
 
         const previousBackend = process.env.BACKEND_URL;
         const previousFrontend = process.env.FRONTEND_URL;
@@ -314,24 +339,28 @@ export const infrastructureFixtures = base.extend<InfrastructureFixtures, Intern
             backendLogs.log(`Using database ${workerDatabase}, cloned from the seed`);
           } catch (error) {
             backendLogs.dispose();
-              frontendLogs.dispose();
+            frontendLogs.dispose();
+            appLogs.dispose();
             await cleanupWorkerDb();
             throw error;
           }
         }
 
-        // The frontend, then the backend, told the frontend's origin; a
-        // backend refused its port starts again on another (servers.ts).
-        const { backend, frontend } = await startServices({
+        // The app's own services, the frontend, then the backend, told the
+        // frontend's origin; a backend refused its port starts again on
+        // another (servers.ts).
+        const { backend, frontend, app } = await startServices({
           workerIndex: workerInfo.workerIndex,
           backendLogs,
           frontendLogs,
+          appLogs,
           ...(workerDatabase ? { databaseUrl: databaseUrl(workerDatabase) } : {}),
           streamBackendLogs: backendStreamLogs,
           streamFrontendLogs: frontendStreamLogs,
         }).catch(async (error: unknown) => {
           backendLogs.dispose();
           frontendLogs.dispose();
+          appLogs.dispose();
           await cleanupWorkerDb();
           throw error;
         });
@@ -351,7 +380,7 @@ export const infrastructureFixtures = base.extend<InfrastructureFixtures, Intern
           }
           disposed = true;
 
-          // Dispose in reverse order: frontend -> backend
+          // The frontend first, then what it sends requests on to
           if (frontend) {
             try {
               await frontend.dispose();
@@ -362,6 +391,7 @@ export const infrastructureFixtures = base.extend<InfrastructureFixtures, Intern
               );
             }
           }
+          await app.dispose();
           await backend.dispose();
           await cleanupWorkerDb();
         };
@@ -371,6 +401,8 @@ export const infrastructureFixtures = base.extend<InfrastructureFixtures, Intern
           frontendUrl: frontend.url,
           backendLogs,
           frontendLogs,
+          app,
+          appLogs,
           disposeServices,
         };
 
@@ -382,6 +414,7 @@ export const infrastructureFixtures = base.extend<InfrastructureFixtures, Intern
           process.env.FRONTEND_URL = previousFrontend;
           backendLogs.dispose();
           frontendLogs.dispose();
+          appLogs.dispose();
         }
       },
       { scope: 'worker', timeout: 300_000 },
