@@ -27,10 +27,9 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { Diamond, Filter, Plus, X } from 'lucide-react';
 import { Popover } from '@/components/shared/popover';
 import { useFailureShown } from '@/hooks/use-dashboard-view';
-import { useViewWords } from '@/hooks/use-view-words';
-import { dimensionLabel } from '@/lib/dashboard/describe';
+import { dimensionLabel, type Words } from '@/lib/dashboard/describe';
 import { figure, whole } from '@/lib/dashboard/figures';
-import { catalogueQuery, knowLabel, valuesQuery, valueText } from '@/lib/dashboard/queries';
+import { knowLabel, valuesQuery, valueText } from '@/lib/dashboard/queries';
 import { chipDoes, chipText, chipWords, pathWords, quickFilterName, unchipped, upTo, type LabelOf } from '@/lib/dashboard/scope';
 import { scopeKey, type Chip, type ViewState } from '@/lib/dashboard/state';
 import { cn } from '@/lib/utils';
@@ -62,12 +61,12 @@ function keepInside(body: HTMLElement): void {
 interface ScopeProps {
   state: ViewState;
   label: LabelOf;
+  words: Words;
   /** The view moved to `state`, a new entry. */
   onState: (state: ViewState) => void;
 }
 
-export function Scope({ state, label, onState }: ScopeProps) {
-  const dimensions = useQuery(catalogueQuery('dimensions')).data;
+export function Scope({ state, label, words, onState }: ScopeProps) {
   // What a pane's values are read in.
   const scope = scopeKey(state);
   const { chips } = state;
@@ -75,31 +74,31 @@ export function Scope({ state, label, onState }: ScopeProps) {
   return (
     <section className="dash-scope" aria-label="Scope" data-testid="dashboard.scope">
       <div className="dash-line">
-        <DrillPath state={state} label={label} onUp={(index) => onState(upTo(state, index, dimensions))} />
+        <DrillPath state={state} label={label} words={words} onUp={(index) => onState(upTo(state, index, words.dimensions))} />
         {chips.map((chip, index) => (
           <ChipView
             key={index}
             chip={chip}
             scope={scope}
             label={label}
+            words={words}
             onFlip={() => onState({ ...state, chips: replaced(index, { ...chip, marked: !chip.marked }) })}
             onApply={(next) => onState({ ...state, chips: replaced(index, next), selected: null })}
             onRemove={() => onState(unchipped(state, index))}
           />
         ))}
-        <AddFilter scope={scope} label={label} onAdd={(chip) => onState({ ...state, chips: [...chips, chip], selected: null })} />
+        <AddFilter scope={scope} label={label} words={words} onAdd={(chip) => onState({ ...state, chips: [...chips, chip], selected: null })} />
       </div>
-      <QuickFilters state={state} label={label} onState={onState} />
+      <QuickFilters state={state} label={label} words={words} onState={onState} />
     </section>
   );
 }
 
-function DrillPath({ state, label, onUp }: { state: ViewState; label: LabelOf; onUp: (index: number) => void }) {
-  const dimensions = useQuery(catalogueQuery('dimensions')).data;
+function DrillPath({ state, label, words, onUp }: { state: ViewState; label: LabelOf; words: Words; onUp: (index: number) => void }) {
   const { levels } = state;
   const labels = levels.map((level) => label(level.dimension, level.value));
-  const words = pathWords(labels);
-  const kinds = levels.map((level) => dimensionLabel(dimensions, level.dimension));
+  const said = pathWords(labels);
+  const kinds = levels.map((level) => dimensionLabel(words.dimensions, level.dimension));
   const segment = (index: number, content: ReactNode) => {
     const here = index === levels.length - 1;
     const className = cn('crumb', index < 0 && 'all', here ? 'here' : 'up');
@@ -128,7 +127,7 @@ function DrillPath({ state, label, onUp }: { state: ViewState; label: LabelOf; o
                 {kinds[index]}
               </span>
               <span className="v" data-testid="dashboard.path.value">
-                {words[index]}
+                {said[index]}
               </span>
             </>,
           )}
@@ -142,25 +141,26 @@ interface ChipProps {
   chip: Chip;
   scope: string;
   label: LabelOf;
+  words: Words;
   onFlip: () => void;
   onApply: (chip: Chip) => void;
   onRemove: () => void;
 }
 
-function ChipView({ chip, scope, label, onFlip, onApply, onRemove }: ChipProps) {
-  const words = chipWords(chip, label, useViewWords());
+function ChipView({ chip, scope, label, words, onFlip, onApply, onRemove }: ChipProps) {
+  const said = chipWords(chip, label, words);
   const flip = chip.marked ? 'Marks. Press to filter instead' : 'Filters. Press to mark instead: what it names is highlighted, nothing is filtered out';
-  const title = `${words.all === null ? '' : `${words.all}\n`}${chipDoes(chip)}`;
+  const title = `${said.all === null ? '' : `${said.all}\n`}${chipDoes(chip)}`;
   const text = (
     <>
-      <span className="on">{words.on}</span>
-      {words.not !== '' && (
+      <span className="on">{said.on}</span>
+      {said.not !== '' && (
         <span className="not" data-testid="dashboard.chip.not">
-          {` ${words.not}`}
+          {` ${said.not}`}
         </span>
       )}
-      <span className="what">{words.what}</span>
-      {words.more !== '' && <span className="more">, {words.more}</span>}
+      <span className="what">{said.what}</span>
+      {said.more !== '' && <span className="more">, {said.more}</span>}
     </>
   );
   const body = (pane: { open: boolean; toggle: () => void } | null) => (
@@ -177,14 +177,14 @@ function ChipView({ chip, scope, label, onFlip, onApply, onRemove }: ChipProps) 
           {text}
         </button>
       )}
-      <button type="button" className="x" title="Remove" aria-label={`Remove the filter ${chipText(words)}`} onClick={onRemove} data-testid="dashboard.chip.remove">
+      <button type="button" className="x" title="Remove" aria-label={`Remove the filter ${chipText(said)}`} onClick={onRemove} data-testid="dashboard.chip.remove">
         <X className="icon" aria-hidden="true" />
       </button>
     </span>
   );
   if (chip.kind === 'outliers') return body(null);
   return (
-    <Popover label={chipText(words)} anchorClassName="dash-chip-anchor" className="dash-pane-pop" testId="dashboard.chip.pane" trigger={body} onOpened={keepInside}>
+    <Popover label={chipText(said)} anchorClassName="dash-chip-anchor" className="dash-pane-pop" testId="dashboard.chip.pane" trigger={body} onOpened={keepInside}>
       {(close) => {
         const done = (next: Chip) => {
           close();
@@ -195,16 +195,16 @@ function ChipView({ chip, scope, label, onFlip, onApply, onRemove }: ChipProps) 
           onRemove();
         };
         return chip.kind === 'pin' ? (
-          <ValuePane dimension={chip.dimension} chip={chip} scope={scope} label={label} onDone={done} onClose={close} onRemove={removed} />
+          <ValuePane dimension={chip.dimension} chip={chip} scope={scope} label={label} words={words} onDone={done} onClose={close} onRemove={removed} />
         ) : (
-          <ThresholdPane measure={chip.measure} chip={chip} onDone={done} onClose={close} onRemove={removed} />
+          <ThresholdPane measure={chip.measure} chip={chip} words={words} onDone={done} onClose={close} onRemove={removed} />
         );
       }}
     </Popover>
   );
 }
 
-function AddFilter({ scope, label, onAdd }: { scope: string; label: LabelOf; onAdd: (chip: Pin) => void }) {
+function AddFilter({ scope, label, words, onAdd }: { scope: string; label: LabelOf; words: Words; onAdd: (chip: Pin) => void }) {
   return (
     <Popover
       label="Filter"
@@ -223,6 +223,7 @@ function AddFilter({ scope, label, onAdd }: { scope: string; label: LabelOf; onA
         <FilterPicker
           scope={scope}
           label={label}
+          words={words}
           onAdd={(chip) => {
             close();
             onAdd(chip);
@@ -237,6 +238,7 @@ function AddFilter({ scope, label, onAdd }: { scope: string; label: LabelOf; onA
 interface PickerProps {
   scope: string;
   label: LabelOf;
+  words: Words;
   onAdd: (chip: Pin) => void;
   onClose: () => void;
   /** A measure's own filter, on a figure of this fact: the dimensions that reach it, Is or Is not alone. */
@@ -244,10 +246,10 @@ interface PickerProps {
 }
 
 /** The parts and the attributes, a press on one opening its pane in the picker's place. */
-export function FilterPicker({ scope, label, onAdd, onClose, forMeasure }: PickerProps) {
-  const dimensions = useQuery(catalogueQuery('dimensions')).data?.dimensions;
+export function FilterPicker({ scope, label, words, onAdd, onClose, forMeasure }: PickerProps) {
+  const dimensions = words.dimensions?.dimensions;
   const [picked, setPicked] = useState<string | null>(null);
-  if (picked !== null) return <ValuePane dimension={picked} chip={null} scope={scope} label={label} onDone={onAdd} onClose={onClose} forMeasure={forMeasure !== undefined} />;
+  if (picked !== null) return <ValuePane dimension={picked} chip={null} scope={scope} label={label} words={words} onDone={onAdd} onClose={onClose} forMeasure={forMeasure !== undefined} />;
   if (dimensions == null) return <p className="empty dash-pane-wait">Loading the dimensions…</p>;
   return (
     <div className="dash-picker" data-testid="dashboard.filter.picker">
@@ -273,6 +275,7 @@ interface PaneProps {
   chip: Pin | null;
   scope: string;
   label: LabelOf;
+  words: Words;
   onDone: (chip: Pin) => void;
   /** The pane closed, its chip kept as a quick filter. */
   onClose: () => void;
@@ -283,10 +286,9 @@ interface PaneProps {
 }
 
 /** A dimension's values in the view's scope, those picked checked; Is or Is not; a filter or a mark. */
-function ValuePane({ dimension, chip, scope, label, onDone, onClose, onRemove, forMeasure = false }: PaneProps) {
+function ValuePane({ dimension, chip, scope, label, words, onDone, onClose, onRemove, forMeasure = false }: PaneProps) {
   const queryClient = useQueryClient();
-  const words = useViewWords();
-  const about = useQuery(catalogueQuery('dimensions')).data?.dimensions?.find((each) => each.key === dimension);
+  const about = words.dimensions?.dimensions?.find((each) => each.key === dimension);
   const name = about?.label ?? dimension;
   const [typed, setTyped] = useState('');
   const search = useDebouncedValue(typed.trim(), 250);

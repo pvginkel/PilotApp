@@ -12,14 +12,12 @@
  */
 
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Plus, X } from 'lucide-react';
 import { useValueLabels } from '@/hooks/use-value-labels';
-import { useViewWords } from '@/hooks/use-view-words';
 import { isNameTaken, useRatioWrites } from '@/hooks/use-view-writes';
-import { dimensionLabel } from '@/lib/dashboard/describe';
+import { dimensionLabel, type Words } from '@/lib/dashboard/describe';
 import { aggregatesOf, FORMATS, grainOf, grainsOf, overGrain, ratioFormat, sideOf, type Simple } from '@/lib/dashboard/measures';
-import { catalogueQuery, type CustomRatio } from '@/lib/dashboard/queries';
+import type { CustomRatio } from '@/lib/dashboard/queries';
 import { measureKey } from '@/lib/dashboard/state';
 import { FilterPicker } from './scope';
 
@@ -46,14 +44,14 @@ interface RatioFormProps {
   ratio: CustomRatio | null;
   /** The view's scope: what a side's filter's values are read in. */
   scope: string;
+  words: Words;
   /** Saved, the ratio by its key. */
   onSaved: (key: string) => void;
   /** Back to what it was opened from. */
   onBack: () => void;
 }
 
-export function RatioForm({ ratio, scope, onSaved, onBack }: RatioFormProps) {
-  const words = useViewWords();
+export function RatioForm({ ratio, scope, words, onSaved, onBack }: RatioFormProps) {
   const { save } = useRatioWrites();
   const figures = words.measures?.figures ?? [];
   const [name, setName] = useState(ratio?.name ?? '');
@@ -85,6 +83,7 @@ export function RatioForm({ ratio, scope, onSaved, onBack }: RatioFormProps) {
         <FilterPicker
           scope={scope}
           label={label}
+          words={words}
           forMeasure={fact}
           onAdd={(chip) => {
             set(filtering, { ...side, filters: [...side.filters.filter((filter) => filter.dimension !== chip.dimension), { dimension: chip.dimension, values: chip.values, negated: chip.negated }] });
@@ -141,7 +140,7 @@ export function RatioForm({ ratio, scope, onSaved, onBack }: RatioFormProps) {
         </p>
       )}
       {(['numerator', 'denominator'] as const).map((side) => (
-        <SideField key={side} side={side} measure={sides[side]} label={label} onChange={(measure) => set(side, measure)} onFilter={() => setFiltering(side)} />
+        <SideField key={side} side={side} measure={sides[side]} label={label} words={words} onChange={(measure) => set(side, measure)} onFilter={() => setFiltering(side)} />
       ))}
       <label className="dash-ratioside">
         <span className="k">Reads as</span>
@@ -164,7 +163,7 @@ export function RatioForm({ ratio, scope, onSaved, onBack }: RatioFormProps) {
 }
 
 /** A side of a new ratio: the figure `key` under its own aggregate, over its fact's own rows; the catalogue's first figure where it has no such one. */
-function fresh(words: ReturnType<typeof useViewWords>, key: string): Simple {
+function fresh(words: Words, key: string): Simple {
   const figures = words.measures?.figures ?? [];
   const figure = figures.find((each) => each.key === key) ?? figures[0];
   return { kind: 'simple', figure: figure.key, aggregate: figure.aggregate, grain: null, filters: [] };
@@ -174,14 +173,14 @@ interface SideFieldProps {
   side: Side;
   measure: Simple;
   label: (dimension: string, value: string | null) => string;
+  words: Words;
   onChange: (measure: Simple) => void;
   onFilter: () => void;
 }
 
 /** A side of the ratio: its figure, by its fact, its aggregate, its grain, and its own filters, each with its ×. */
-function SideField({ side, measure, label, onChange, onFilter }: SideFieldProps) {
-  const words = useViewWords();
-  const dimensions = useQuery(catalogueQuery('dimensions')).data;
+function SideField({ side, measure, label, words, onChange, onFilter }: SideFieldProps) {
+  const { dimensions } = words;
   const facts = words.measures?.facts ?? [];
   const figures = words.measures?.figures ?? [];
   const testId = `dashboard.ratio-form.${side}`;

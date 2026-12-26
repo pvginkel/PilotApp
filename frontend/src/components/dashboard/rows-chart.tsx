@@ -129,7 +129,7 @@ export function RowsChart({ rows, heads, words, relative, onLit, onDrill, select
       <div ref={holder} className="bars">
         {layout !== null && (
           <>
-            <Headings layout={layout} heads={heads} />
+            <Headings layout={layout} heads={heads} words={words} />
             {layout.rows.length === 0 ? (
               <div className="empty" data-testid="dashboard.empty">
                 Nothing in this scope
@@ -161,7 +161,7 @@ export function RowsChart({ rows, heads, words, relative, onLit, onDrill, select
 }
 
 /** The headings' row: the By and n, each measure's heading at its column's start, the columns' rules through it. */
-function Headings({ layout, heads }: { layout: Layout; heads: Heads }) {
+function Headings({ layout, heads, words }: { layout: Layout; heads: Heads; words: Words }) {
   const { head } = layout;
   return (
     <div className="dash-heads rowheads" style={{ width: layout.width, height: head.height }} data-testid="dashboard.heads">
@@ -178,7 +178,7 @@ function Headings({ layout, heads }: { layout: Layout; heads: Heads }) {
       </span>
       {head.columns.map((column, index) => (
         <div key={index} className="mslot" style={{ left: column.x, width: column.width }} data-slot={index}>
-          <MeasureHead heads={heads} j={index} cut={column} />
+          <MeasureHead heads={heads} words={words} j={index} cut={column} />
         </div>
       ))}
     </div>

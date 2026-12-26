@@ -25,7 +25,6 @@ import { spotOf, spotOn, useChartPointer } from '@/hooks/use-chart-pointer';
 import type { ChartWindow } from '@/hooks/use-chart-window';
 import type { SeriesDrill } from '@/hooks/use-drills';
 import type { Heads } from '@/hooks/use-measure-heads';
-import { useViewWords } from '@/hooks/use-view-words';
 import type { Words } from '@/lib/dashboard/describe';
 import { figure, whole } from '@/lib/dashboard/figures';
 import { legendOf } from '@/lib/dashboard/legend';
@@ -47,6 +46,7 @@ import { paintFocus, paintSeries } from './series-paint';
 interface SeriesChartProps {
   series: Series;
   heads: Heads;
+  words: Words;
   draw: ViewState['draw'];
   /** The kinds of marker drawn. */
   markers: ViewState['markers'];
@@ -171,7 +171,7 @@ function usePainted({ holder, plot, brush, focusLabels, tip }: PlotNodes, drawn:
 }
 
 export function SeriesChart(props: SeriesChartProps) {
-  const { series, heads, events, eventKinds, onLit, onDropFocus, zoom, chartWindow, drill } = props;
+  const { series, heads, words, events, eventKinds, onLit, onDropFocus, zoom, chartWindow, drill } = props;
   const holder = useRef<HTMLDivElement>(null);
   const plot = useRef<SVGGElement>(null);
   const brush = useRef<SVGGElement>(null);
@@ -179,7 +179,6 @@ export function SeriesChart(props: SeriesChartProps) {
   const focusLabels = useRef<SVGGElement>(null);
   const tip = useRef<HTMLDivElement>(null);
   const box = useChartBox(holder);
-  const words = useViewWords();
   const drawIn = useDrawnIn(props, box, words);
   const now = useMemo(() => drawIn(zoom), [drawIn, zoom]);
   const { view, draws, layout } = now;
@@ -238,7 +237,7 @@ export function SeriesChart(props: SeriesChartProps) {
             ) : (
               <div style={{ height: layout.height }} />
             )}
-            <PanelHeads heads={heads} layout={layout} said={points.length === 0 ? null : view.measures.map((_, j) => panelWords(view, j, draws, words))} />
+            <PanelHeads heads={heads} words={words} layout={layout} said={points.length === 0 ? null : view.measures.map((_, j) => panelWords(view, j, draws, words))} />
           </>
         )}
       </div>
@@ -259,12 +258,12 @@ function OffAxis({ series: { off_axis: off, measures } }: { series: Series }) {
 }
 
 /** Each panel's heading over it, its slot, and beside it what the panel says of itself, `said`, none where there is no point. */
-function PanelHeads({ heads, layout: { left, right, panels }, said }: { heads: Heads; layout: SeriesLayout; said: readonly string[] | null }) {
+function PanelHeads({ heads, words, layout: { left, right, panels }, said }: { heads: Heads; words: Words; layout: SeriesLayout; said: readonly string[] | null }) {
   return panels.map((panel, j) => (
     <Fragment key={j}>
       <div className="dash-slot" style={{ left, top: panel.slot.top, width: right - left, height: panel.slot.height }} data-slot={j} />
       <div className="dash-phead" style={{ left, top: panel.headTop, width: right - left }}>
-        <MeasureHead heads={heads} j={j} />
+        <MeasureHead heads={heads} words={words} j={j} />
         {said !== null && (
           <span className="said" title={said[j]} data-testid="dashboard.series.said">
             {said[j]}

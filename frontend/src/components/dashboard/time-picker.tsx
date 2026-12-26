@@ -19,7 +19,6 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarClock, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Popover } from '@/components/shared/popover';
-import { useViewWords } from '@/hooks/use-view-words';
 import { timeWords, weekWords, type Words } from '@/lib/dashboard/describe';
 import { catalogueQuery, type Catalogue } from '@/lib/dashboard/queries';
 import type { Rows } from '@/lib/dashboard/rows-layout';
@@ -53,11 +52,11 @@ interface TimePickerProps {
   state: ViewState;
   /** The time the view reads, as its answer gives it; none where the answer drawn is of another time. */
   window: Rows['window'] | undefined;
+  words: Words;
   onTime: (time: Time) => void;
 }
 
-export function TimePicker({ state, window, onTime }: TimePickerProps) {
-  const words = useViewWords();
+export function TimePicker({ state, window, words, onTime }: TimePickerProps) {
   const zone = words.time?.zone;
   const title = window === undefined || zone == null ? null : exactWords(window, zone, state.time.kind === 'between', new Date());
   return (
@@ -99,11 +98,7 @@ export function TimePicker({ state, window, onTime }: TimePickerProps) {
   );
 }
 
-interface PaneProps extends TimePickerProps {
-  words: Words;
-}
-
-function TimePane(props: PaneProps) {
+function TimePane(props: TimePickerProps) {
   const time = useQuery({ ...catalogueQuery('time'), staleTime: 0 }).data;
   if (time === undefined) return <p className="empty dash-time-wait">Loading the time…</p>;
   return <TimeForm {...props} time={time} />;
@@ -125,7 +120,7 @@ interface DayPick {
   over: number;
 }
 
-function TimeForm({ state, window, words, onTime, time }: PaneProps & { time: Catalogue }) {
+function TimeForm({ state, window, words, onTime, time }: TimePickerProps & { time: Catalogue }) {
   const zone = time.zone!;
   const [today] = useState(() => boundAt(new Date(), zone));
   const todayNo = dayNumber(today);

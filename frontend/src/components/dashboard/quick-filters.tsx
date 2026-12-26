@@ -19,8 +19,8 @@ import { Diamond, Trash2, X } from 'lucide-react';
 import { ConfirmDialog } from '@/components/shared/dialog';
 import { useSseContext } from '@/contexts/sse-context';
 import { useFailureShown } from '@/hooks/use-dashboard-view';
-import { useViewWords } from '@/hooks/use-view-words';
 import { useQuickFilterWrites } from '@/hooks/use-view-writes';
+import type { Words } from '@/lib/dashboard/describe';
 import { figure, whole } from '@/lib/dashboard/figures';
 import { catalogueQuery, quickFilterCountsQuery, type QuickFilter } from '@/lib/dashboard/queries';
 import { chipDoes, chipText, chipWords, QUICK_FILTER_NAME_LENGTH, type LabelOf } from '@/lib/dashboard/scope';
@@ -30,16 +30,16 @@ import { cn } from '@/lib/utils';
 interface QuickFiltersProps {
   state: ViewState;
   label: LabelOf;
+  words: Words;
   /** The view moved to `state`, a new entry. */
   onState: (state: ViewState) => void;
 }
 
-export function QuickFilters({ state, label, onState }: QuickFiltersProps) {
+export function QuickFilters({ state, label, words, onState }: QuickFiltersProps) {
   const held = useQuery({ ...catalogueQuery('stored'), staleTime: 0 }).data?.quick_filters;
   const { addEventListener, isConnected, requestId } = useSseContext();
   const counts = useQuery({ ...quickFilterCountsQuery(countsKey(state), addEventListener, isConnected ? requestId : null), placeholderData: keepPreviousData });
   useFailureShown(counts);
-  const words = useViewWords();
   const writes = useQuickFilterWrites();
   const [removing, setRemoving] = useState<QuickFilter | null>(null);
   const offered = held?.filter((each) => each.offered) ?? [];

@@ -11,8 +11,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Diamond, Filter } from 'lucide-react';
-import { useViewWords } from '@/hooks/use-view-words';
-import { measureWords } from '@/lib/dashboard/describe';
+import { measureWords, type Words } from '@/lib/dashboard/describe';
 import { chipText, chipWords, eachOf, quickFilterName } from '@/lib/dashboard/scope';
 import type { Chip, ViewState } from '@/lib/dashboard/state';
 import { QuickFilterName } from './quick-filters';
@@ -40,6 +39,7 @@ interface ThresholdPaneProps {
   measure: Measure;
   /** The chip it changes; none for a new one. */
   chip: Threshold | null;
+  words: Words;
   onDone: (chip: Threshold) => void;
   /** Its quick filter made, the pane closed. */
   onClose: () => void;
@@ -49,8 +49,7 @@ interface ThresholdPaneProps {
   onRemove?: () => void;
 }
 
-export function ThresholdPane({ measure, chip, onDone, onClose, onBack, onRemove }: ThresholdPaneProps) {
-  const words = useViewWords();
+export function ThresholdPane({ measure, chip, words, onDone, onClose, onBack, onRemove }: ThresholdPaneProps) {
   const simple = measure.kind === 'simple' ? measure : null;
   const [items, setItems] = useState(chip?.kind === 'items');
   const [operator, setOperator] = useState<Operator>(chip?.operator ?? 'gt');

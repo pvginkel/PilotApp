@@ -27,7 +27,9 @@
  * tabs follow the address (`use-view-tabs.ts`), read off the hash as the browser holds it; `#dash` names
  * none and shows the tab at hand as it was left, the panel at the first opening. The toolbar's left holds
  * the view's time after the one view's tab (`time-picker.tsx`), its right Reset and Save view, and no
- * Refresh (F160.7): the screen reads again by itself.
+ * Refresh (F160.7): the screen reads again by itself. The parts of the catalogue that the tab at hand is
+ * worded from are read here, once for its view or for its panel, and handed down as `words`
+ * (`use-view-words.ts`).
  *
  * Each tab's answers are kept for as long as the tab (F160.6), By's counts among them: a tab out of
  * sight holds its view's queries without reading them, so that the walk's event leaves them stale
@@ -128,7 +130,7 @@ export function DashboardScreen({ shown }: { shown: boolean }) {
                 <>
                   {tabs.length > 1 && <ViewTabLine tabs={tabs} at={at} moves={moves} />}
                   {at.now === null ? (
-                    <ViewsPanel key={at.id} tab={at} moves={moves} wrote={wrote} />
+                    <NewTab key={at.id} tab={at} moves={moves} wrote={wrote} />
                   ) : (
                     <View
                       key={at.id}
@@ -173,6 +175,17 @@ interface ViewProps {
   /** The sorts of the drawer's lists, and their keeping. */
   itemSorts: ItemSorts;
   onItemSorts: (sorts: ItemSorts) => void;
+}
+
+/** The new tab's panel, on the catalogue's words as it reads them. */
+function NewTab({ tab, moves, wrote }: Pick<ViewProps, 'tab' | 'moves' | 'wrote'>) {
+  return <ViewsPanel tab={tab} moves={moves} words={useViewWords()} wrote={wrote} />;
+}
+
+/** Reads again each part of the catalogue whose read was refused, as what it words comes to be drawn; nothing for one that has come. */
+function WordsAgain() {
+  useViewWords();
+  return null;
 }
 
 type DashboardView = ReturnType<typeof useDashboardView>;
@@ -283,7 +296,7 @@ function View(props: ViewProps) {
   useQuery({ ...itemsQuery(listLeft(state)), enabled: false });
   const counting = useCountsPending(state);
   const { settling, place } = usePlaced(props, state, words);
-  const heads = useMeasureHeads(state, answer, place);
+  const heads = useMeasureHeads(state, answer, place, words);
   const [selection, selected] = useCallSelection(state);
   /** The view moved to `next` in place of the entry, the call it selects, where it does, pressed in `from`. */
   const placeInstead = (next: ViewState, from?: SelectedFrom) => {
@@ -302,18 +315,19 @@ function View(props: ViewProps) {
   const windowing = useWindowing(props, view, line, place);
   return (
     <>
-      <ViewBar tab={tab} now={now} one={one} moves={moves} state={state} window={windowIn(view, drawn.state)} onState={place} />
+      <ViewBar tab={tab} now={now} one={one} moves={moves} state={state} words={words} window={windowIn(view, drawn.state)} onState={place} />
       <Banner failures={[view.failure, ...reads, wrote.failure]} onClose={(failure) => failure === wrote.failure && wrote.close()} />
       <div ref={setBody} className="dash-body">
         <div ref={table ? undefined : mainScroll.scrollRef} className={cn('dash-main', table && 'fit')} aria-busy={counting} data-testid="dashboard.main">
-          {state !== null && <Scope state={state} label={label} onState={place} />}
+          {state !== null && <Scope state={state} label={label} words={words} onState={place} />}
           <section className={changing ? 'dash-card changing' : 'dash-card'} aria-label="View" aria-busy={changing} data-testid="dashboard.card">
             {state !== null && (
               <CardHead
                 state={state}
                 rows={rows}
+                words={words}
                 tools={line !== null && <WindowTools window={windowing.chartWindow} whole={line.wholeWords} steps={windowing.zooms} onUndo={windowing.undo} />}
-                options={isSeries(state) && series !== undefined ? <SeriesOptions state={state} series={series} zoom={view.zoom} events={events} onState={(next) => place(next, true)} /> : null}
+                options={isSeries(state) && series !== undefined ? <SeriesOptions state={state} series={series} zoom={view.zoom} events={events} words={words} onState={(next) => place(next, true)} /> : null}
                 onItems={drawer!.toggle}
                 onState={place}
               />
@@ -342,27 +356,30 @@ function View(props: ViewProps) {
           </section>
         </div>
         {state !== null && state.drawer && (
-          <ItemsDrawer tab={tab.id} body={body} state={state} selection={selection} moves={drawer!} focus={focus} label={label} sorts={itemSorts} onSorts={onItemSorts} kept={drawerScroll} />
+          <ItemsDrawer tab={tab.id} body={body} state={state} selection={selection} moves={drawer!} focus={focus} label={label} words={words} sorts={itemSorts} onSorts={onItemSorts} kept={drawerScroll} />
         )}
       </div>
       {heads !== null && <DragLayer layer={heads.layer} />}
+      {state !== null && <WordsAgain />}
+      {heads !== null && <WordsAgain />}
     </>
   );
 }
 
 interface ViewBarProps extends Pick<ViewProps, 'tab' | 'now' | 'one' | 'moves'> {
   state: ViewState | null;
+  words: Words;
   /** The window of time of the answer drawn; none while that is of another time. */
   window: Rows['window'] | undefined;
   onState: (next: ViewState) => void;
 }
 
 /** The global toolbar over the view: its time, Reset and Save view, with one view after its tab and before copy-plus. */
-function ViewBar({ tab, now, one, moves, state, window, onState }: ViewBarProps) {
+function ViewBar({ tab, now, one, moves, state, words, window, onState }: ViewBarProps) {
   return (
     <div className="dash-bar" role="toolbar" aria-label="Dashboard" data-testid="dashboard.toolbar">
       {one && <OneTab tab={tab} moves={moves} />}
-      {state !== null && <TimePicker state={state} window={window} onTime={(time) => onState({ ...state, time, selected: null })} />}
+      {state !== null && <TimePicker state={state} window={window} words={words} onTime={(time) => onState({ ...state, time, selected: null })} />}
       <span className="grow" />
       <ResetButton tab={tab} now={now} moves={moves} />
       <SaveViewButton tab={tab} now={now} />
@@ -400,11 +417,12 @@ function ViewChart({ view, drawn, heads, words, label, events, chartWindow, onLo
   const listItems = inPlace ? onItems : undefined;
   return (
     <>
-      <Refused heads={heads} />
+      <Refused heads={heads} words={words} />
       {series !== undefined && (
         <SeriesChart
           series={series}
           heads={heads}
+          words={words}
           draw={heads.state.draw}
           markers={heads.state.markers}
           events={events}
@@ -418,7 +436,7 @@ function ViewChart({ view, drawn, heads, words, label, events, chartWindow, onLo
           drill={drills.series}
         />
       )}
-      {rows !== undefined && (table ? <RowsTable rows={rows} heads={heads} onItems={listItems} scrollRef={tableRef} /> : <RowsChart rows={rows} heads={heads} words={words} relative={relative} onLit={light} onDrill={drills.rows} selection={selection} onItems={listItems} focus={ringed} />)}
+      {rows !== undefined && (table ? <RowsTable rows={rows} heads={heads} words={words} onItems={listItems} scrollRef={tableRef} /> : <RowsChart rows={rows} heads={heads} words={words} relative={relative} onLit={light} onDrill={drills.rows} selection={selection} onItems={listItems} focus={ringed} />)}
     </>
   );
 }

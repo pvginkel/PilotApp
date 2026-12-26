@@ -9,7 +9,7 @@
  */
 
 import { useLayoutEffect, useMemo, useRef } from 'react';
-import { useViewWords } from '@/hooks/use-view-words';
+import type { Words } from '@/lib/dashboard/describe';
 import { eventTurned } from '@/lib/dashboard/events';
 import { drawsOf } from '@/lib/dashboard/series-draws';
 import { EVENTS_FAILED, eventsOf, type SeriesEvents } from '@/lib/dashboard/series-events';
@@ -42,12 +42,12 @@ interface SeriesOptionsProps {
   zoom: Zoom;
   /** Its events; none where its axis is no line, which has no switch for them. */
   events: SeriesEvents | null;
+  words: Words;
   /** The view moved to `state` in place of its entry. */
   onState: (state: ViewState) => void;
 }
 
-export function SeriesOptions({ state, series, zoom, events, onState }: SeriesOptionsProps) {
-  const words = useViewWords();
+export function SeriesOptions({ state, series, zoom, events, words, onState }: SeriesOptionsProps) {
   const view = useMemo(() => inWindow(series, zoom), [series, zoom]);
   const { draw, markers } = state;
   const why = undrawable(view, draw);

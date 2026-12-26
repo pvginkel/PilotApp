@@ -24,7 +24,6 @@ import type { CallSelection } from '@/hooks/use-call-selection';
 import type { DrawerMoves } from '@/hooks/use-drawer';
 import type { FocusMoves } from '@/hooks/use-focus';
 import type { KeptBox } from '@/hooks/use-kept-scroll';
-import { useViewWords } from '@/hooks/use-view-words';
 import { dimensionLabel, type Words } from '@/lib/dashboard/describe';
 import { DROPS, opensOn, ringOf } from '@/lib/dashboard/focus';
 import {
@@ -73,6 +72,7 @@ interface ItemsDrawerProps {
   focus: FocusMoves;
   /** The words of the values its head names (`drawerNamed`). */
   label: LabelOf;
+  words: Words;
   /** The sorts the page holds, and their keeping. */
   sorts: ItemSorts;
   onSorts: (sorts: ItemSorts) => void;
@@ -95,8 +95,7 @@ export function ItemsDrawer({ tab, body, selection, kept, ...list }: ItemsDrawer
   );
 }
 
-function ItemsList({ state, moves, focus, label, sorts, onSorts, scrollRef }: Omit<ItemsDrawerProps, 'tab' | 'body' | 'selection' | 'kept'> & { scrollRef: Ref<HTMLDivElement> }) {
-  const words = useViewWords();
+function ItemsList({ state, moves, focus, label, words, sorts, onSorts, scrollRef }: Omit<ItemsDrawerProps, 'tab' | 'body' | 'selection' | 'kept'> & { scrollRef: Ref<HTMLDivElement> }) {
   const key = itemsKey(state);
   const query = useQuery(itemsQuery(key));
   useFailureShown(query);

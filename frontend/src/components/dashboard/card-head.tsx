@@ -26,13 +26,12 @@ import { CopyButton } from '@/components/shared/copy-button';
 import { Popover } from '@/components/shared/popover';
 import { useByCounts } from '@/hooks/use-by-counts';
 import { useFailureShown } from '@/hooks/use-dashboard-view';
-import { useViewWords } from '@/hooks/use-view-words';
 import { useFavouriteWrites } from '@/hooks/use-view-writes';
-import { dimensionLabel } from '@/lib/dashboard/describe';
+import { dimensionLabel, type Words } from '@/lib/dashboard/describe';
 import { whole } from '@/lib/dashboard/figures';
 import { byList, byPicked, colored, colorList, colorWords, grained, grainsOverTime, presentations, presented, type Group } from '@/lib/dashboard/head';
 import { measureNames } from '@/lib/dashboard/measures';
-import { catalogueQuery, favouritesQuery } from '@/lib/dashboard/queries';
+import { favouritesQuery } from '@/lib/dashboard/queries';
 import type { Rows } from '@/lib/dashboard/rows-layout';
 import type { ViewState } from '@/lib/dashboard/state';
 import { tableText } from '@/lib/dashboard/table';
@@ -45,6 +44,7 @@ interface CardHeadProps {
   state: ViewState;
   /** The rows drawn, which Copy and CSV take; none before the first, and while a series is drawn. */
   rows: Rows | undefined;
+  words: Words;
   /** The tools of the window of the chart drawn; none where it has none. */
   tools: ReactNode;
   /** The parts of Options that the chart drawn brings; none where it has nothing to choose. */
@@ -55,8 +55,8 @@ interface CardHeadProps {
   onState: (state: ViewState, replace?: boolean) => void;
 }
 
-export function CardHead({ state, rows, tools, options, onItems, onState }: CardHeadProps) {
-  const dimensions = useQuery(catalogueQuery('dimensions')).data;
+export function CardHead({ state, rows, words, tools, options, onItems, onState }: CardHeadProps) {
+  const { dimensions } = words;
   const table = state.presentation === 'table';
   const overTime = state.presentation === 'time';
   return (
@@ -71,6 +71,7 @@ export function CardHead({ state, rows, tools, options, onItems, onState }: Card
           panel={(close) => (
             <ByPanel
               state={state}
+              words={words}
               onPick={(key) => {
                 close();
                 if (key !== null && key !== state.by) onState(byPicked(state, key, dimensions));
@@ -101,7 +102,7 @@ export function CardHead({ state, rows, tools, options, onItems, onState }: Card
       </div>
       {tools}
       <div className="dash-cardbar-part end">
-        <AddMeasure state={state} onState={onState} />
+        <AddMeasure state={state} words={words} onState={onState} />
         <Picker
           kind="Color"
           words={colorWords(dimensions, state.color)}
@@ -111,6 +112,7 @@ export function CardHead({ state, rows, tools, options, onItems, onState }: Card
           panel={(close) => (
             <ColorPanel
               state={state}
+              words={words}
               onPick={(key) => {
                 close();
                 if (key !== state.color) onState(colored(state, key));
@@ -133,7 +135,7 @@ export function CardHead({ state, rows, tools, options, onItems, onState }: Card
           Relative
         </button>
         <Options>{options}</Options>
-        {table && rows !== undefined && <TableTools rows={rows} />}
+        {table && rows !== undefined && <TableTools rows={rows} words={words} />}
         <button
           type="button"
           className={cn('btn btn-sm btn-icon dash-toggle', state.drawer && 'on')}
@@ -185,12 +187,12 @@ function Picker({ kind, words, title, idle = false, end = false, testId, panel }
 
 interface PanelProps {
   state: ViewState;
+  words: Words;
   onPick: (key: string | null) => void;
   onClose: () => void;
 }
 
-function ByPanel({ state, onPick, onClose }: PanelProps) {
-  const dimensions = useQuery(catalogueQuery('dimensions')).data;
+function ByPanel({ state, words: { dimensions }, onPick, onClose }: PanelProps) {
   const favourites = useQuery(favouritesQuery());
   useFailureShown(favourites);
   const counts = useByCounts(state);
@@ -219,8 +221,7 @@ function ByPanel({ state, onPick, onClose }: PanelProps) {
   );
 }
 
-function ColorPanel({ state, onPick, onClose }: PanelProps) {
-  const dimensions = useQuery(catalogueQuery('dimensions')).data;
+function ColorPanel({ state, words: { dimensions }, onPick, onClose }: PanelProps) {
   const favourites = useQuery(favouritesQuery());
   useFailureShown(favourites);
   const [search, setSearch] = useState('');
@@ -321,8 +322,8 @@ function DimensionList({ menu, testId, searchLabel, search, onSearch, groups, on
 }
 
 /** The table's Copy and CSV: every row of the answer, tab-separated to the clipboard, comma-separated to a file. */
-function TableTools({ rows }: { rows: Rows }) {
-  const names = measureNames(rows, useViewWords());
+function TableTools({ rows, words }: { rows: Rows; words: Words }) {
+  const names = measureNames(rows, words);
   const copied = tableText(rows, names, '\t');
   const download = () => {
     const url = URL.createObjectURL(new Blob([tableText(rows, names, ',')], { type: 'text/csv' }));

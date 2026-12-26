@@ -30,7 +30,6 @@ import { ConfirmDialog } from '@/components/shared/dialog';
 import { Popover } from '@/components/shared/popover';
 import { useDismiss } from '@/hooks/use-dismiss';
 import type { Heads } from '@/hooks/use-measure-heads';
-import { useViewWords } from '@/hooks/use-view-words';
 import { useRatioWrites } from '@/hooks/use-view-writes';
 import { measureWords, type Words } from '@/lib/dashboard/describe';
 import { added, aggregatesOf, grainOf, grainsOf, measureMenu, overGrain, RATIOS } from '@/lib/dashboard/measures';
@@ -47,6 +46,7 @@ type Place = (state: ViewState, replace?: boolean) => void;
 
 interface MeasureHeadProps {
   heads: Heads;
+  words: Words;
   /** The measure's place among the answer's. */
   j: number;
   /** Its name cut to its column at rest, and short of its controls under the pointer; none where its column grows to the name whole. */
@@ -54,7 +54,7 @@ interface MeasureHeadProps {
 }
 
 /** A measure's heading: its name, which sorts, the arrow of the sort, the menu's sign and its ×; its panel under it while open. */
-export function MeasureHead({ heads, j, cut }: MeasureHeadProps) {
+export function MeasureHead({ heads, words, j, cut }: MeasureHeadProps) {
   const answered = heads.answer.measures[j];
   const name = heads.names[j];
   const open = heads.open === j;
@@ -62,11 +62,11 @@ export function MeasureHead({ heads, j, cut }: MeasureHeadProps) {
   const [pointed, setPointed] = useState(false);
   const [focused, setFocused] = useState(false);
   const sorted = heads.sorted?.column === answered.key ? heads.sorted.direction : null;
-  const words = cut === undefined ? name : pointed || focused || open ? cut.hover : cut.rest;
+  const shown = cut === undefined ? name : pointed || focused || open ? cut.hover : cut.rest;
   const press = sorted === 'desc' ? 'A press sorts the smallest first' : 'A press sorts by it, the largest first';
   const text = (
     <span className="t" data-testid="dashboard.heads.measure">
-      {words}
+      {shown}
     </span>
   );
   return (
@@ -111,7 +111,7 @@ export function MeasureHead({ heads, j, cut }: MeasureHeadProps) {
           <X className="icon" aria-hidden="true" />
         </button>
       )}
-      {open && heads.state.measures[j] !== undefined && <HeadPanel heads={heads} j={j} anchor={anchor} />}
+      {open && heads.state.measures[j] !== undefined && <HeadPanel heads={heads} words={words} j={j} anchor={anchor} />}
     </div>
   );
 }
@@ -154,8 +154,7 @@ function usePlacedUnder(anchor: RefObject<HTMLDivElement | null>): RefObject<HTM
  * measure's aggregate and grain, or a ratio's sides; Filter…, and a person's ratio's Edit…, each
  * opening in the panel's place.
  */
-function HeadPanel({ heads, j, anchor }: { heads: Heads; j: number; anchor: RefObject<HTMLDivElement | null> }) {
-  const words = useViewWords();
+function HeadPanel({ heads, words, j, anchor }: { heads: Heads; words: Words; j: number; anchor: RefObject<HTMLDivElement | null> }) {
   const measure = heads.state.measures[j];
   const [shows, setShows] = useState<'measure' | 'filter' | 'ratio'>('measure');
   const box = usePlacedUnder(anchor);
@@ -167,9 +166,9 @@ function HeadPanel({ heads, j, anchor }: { heads: Heads; j: number; anchor: RefO
   return (
     <div ref={box} className="popover dash-headpane" role="dialog" aria-label={`The measure ${name}`} data-testid="dashboard.measure-pane">
       {shows === 'filter' ? (
-        <ThresholdPane measure={measure} chip={null} onDone={heads.filter} onClose={heads.close} onBack={back} />
+        <ThresholdPane measure={measure} chip={null} words={words} onDone={heads.filter} onClose={heads.close} onBack={back} />
       ) : shows === 'ratio' && persons !== undefined ? (
-        <RatioForm ratio={persons} scope={scopeKey(heads.state)} onSaved={back} onBack={back} />
+        <RatioForm ratio={persons} scope={scopeKey(heads.state)} words={words} onSaved={back} onBack={back} />
       ) : (
         <div className="dash-valuepane">
           <div className="panehead">
@@ -254,7 +253,7 @@ export function DragLayer({ layer }: { layer: Heads['layer'] }) {
 }
 
 /** + Measure, which leads the card head's right group: the catalogue's measures in their groups, one picked joining the columns at their end. */
-export function AddMeasure({ state, onState }: { state: ViewState; onState: Place }) {
+export function AddMeasure({ state, words, onState }: { state: ViewState; words: Words; onState: Place }) {
   const { remove } = useRatioWrites();
   const [removing, setRemoving] = useState<CustomRatio | null>(null);
   return (
@@ -273,6 +272,7 @@ export function AddMeasure({ state, onState }: { state: ViewState; onState: Plac
         {(close) => (
           <MeasureMenu
             state={state}
+            words={words}
             onPick={(measure) => {
               close();
               onState(added(state, measure), true);
@@ -302,13 +302,13 @@ export function AddMeasure({ state, onState }: { state: ViewState; onState: Plac
 
 interface MeasureMenuProps {
   state: ViewState;
+  words: Words;
   onPick: (measure: ViewState['measures'][number]) => void;
   onRemove: (ratio: CustomRatio) => void;
 }
 
 /** + Measure's list, or a ratio's form in its place: a new ratio's, or a person's ratio's to change. */
-function MeasureMenu({ state, onPick, onRemove }: MeasureMenuProps) {
-  const words = useViewWords();
+function MeasureMenu({ state, words, onPick, onRemove }: MeasureMenuProps) {
   const stored = useQuery(catalogueQuery('stored')).data;
   const [form, setForm] = useState<{ ratio: CustomRatio | null } | null>(null);
   if (words.measures === undefined) return <p className="empty dash-pane-wait">Loading the measures…</p>;
@@ -317,6 +317,7 @@ function MeasureMenu({ state, onPick, onRemove }: MeasureMenuProps) {
       <RatioForm
         ratio={form.ratio}
         scope={scopeKey(state)}
+        words={words}
         onSaved={(key) => (form.ratio === null ? onPick({ kind: 'ratio', key }) : setForm(null))}
         onBack={() => setForm(null)}
       />
@@ -379,8 +380,7 @@ function MeasureMenu({ state, onPick, onRemove }: MeasureMenuProps) {
 }
 
 /** What the By refuses of the measures drawn, each with the one that stands in for it where one does. */
-export function Refused({ heads }: { heads: Heads }) {
-  const words = useViewWords();
+export function Refused({ heads, words }: { heads: Heads; words: Words }) {
   const { answer, names } = heads;
   const refused = answer.measures.flatMap((measure, j) => (measure.refused === null ? [] : [{ measure, name: names[j] }]));
   if (refused.length === 0) return null;

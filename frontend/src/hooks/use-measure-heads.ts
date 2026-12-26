@@ -20,7 +20,6 @@
  */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
-import { useViewWords } from '@/hooks/use-view-words';
 import type { Words } from '@/lib/dashboard/describe';
 import { changed, measureNames, moved, removed } from '@/lib/dashboard/measures';
 import { stateOf, type Answer } from '@/lib/dashboard/queries';
@@ -247,9 +246,8 @@ class HeadDrag {
   }
 }
 
-/** The headings of `answer`, the view's drawn for `state`; none before both stand. */
-export function useMeasureHeads(state: ViewState | null, answer: Answer | undefined, place: Place): Heads | null {
-  const words = useViewWords();
+/** The headings of `answer`, the view's drawn for `state`, named by the catalogue's `words`; none before both stand. */
+export function useMeasureHeads(state: ViewState | null, answer: Answer | undefined, place: Place, words: Words): Heads | null {
   const [open, setOpen] = useState<number | null>(null);
   const [dragged, setDragged] = useState<number | null>(null);
   const layer = useRef<HTMLDivElement>(null);

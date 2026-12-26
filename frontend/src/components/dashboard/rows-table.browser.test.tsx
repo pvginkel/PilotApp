@@ -6,7 +6,7 @@ import { RowsTable } from '@/components/dashboard/rows-table';
 import { boxOf, textsOf } from '@/testing/boxes';
 import { stopClock } from '@/testing/clock';
 import { Dash } from '@/testing/dash';
-import { answered, answerOf, headsOf, row } from '@/testing/dashboard';
+import { answered, answerOf, DIMENSIONS, headsOf, MEASURES, row } from '@/testing/dashboard';
 import { mount } from '@/testing/mount';
 
 test('by a timed part reads each row’s name and its time under it', async () => {
@@ -21,7 +21,7 @@ test('by a timed part reads each row’s name and its time under it', async () =
   );
   const screen = await mount(
     <Dash>
-      <RowsTable rows={rows} heads={headsOf(rows)} onItems={undefined} scrollRef={createRef()} />
+      <RowsTable rows={rows} heads={headsOf(rows)} words={{ dimensions: DIMENSIONS, measures: MEASURES, time: undefined }} onItems={undefined} scrollRef={createRef()} />
     </Dash>,
   );
   const [labels, times] = [screen.getByTestId('dashboard.table.row.label'), screen.getByTestId('dashboard.table.row.at')];

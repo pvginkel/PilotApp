@@ -19,7 +19,6 @@ import { Pencil, Plus, Star, Trash2 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/shared/dialog';
 import { failureOf } from '@/hooks/use-dashboard-view';
 import { SCRATCH, type useViewTabMoves, type ViewTab } from '@/hooks/use-view-tabs';
-import { useViewWords } from '@/hooks/use-view-words';
 import { isNameTaken, useViewWrites } from '@/hooks/use-view-writes';
 import { describe, type Words } from '@/lib/dashboard/describe';
 import { catalogueQuery, favouritesQuery, stateOf, type SavedView } from '@/lib/dashboard/queries';
@@ -35,14 +34,14 @@ type Writes = ReturnType<typeof useViewWrites>;
 interface ViewsPanelProps {
   tab: ViewTab;
   moves: Moves;
+  words: Words;
   /** A write's failure, which the banner shows beside the lists' own. */
   wrote: Wrote;
 }
 
-export function ViewsPanel({ tab, moves, wrote }: ViewsPanelProps) {
+export function ViewsPanel({ tab, moves, words, wrote }: ViewsPanelProps) {
   const stored = useQuery({ ...catalogueQuery('stored'), staleTime: 0 });
   const favourites = useQuery({ ...favouritesQuery(), staleTime: 0 });
-  const words = useViewWords();
   const writes = useViewWrites();
   const [find, setFind] = useState('');
   const [removing, setRemoving] = useState<SavedView | null>(null);

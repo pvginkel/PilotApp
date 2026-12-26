@@ -11,7 +11,7 @@
 
 import type { Ref } from 'react';
 import { dayTime } from '@/lib/dashboard/dates';
-import { valueName } from '@/lib/dashboard/describe';
+import { valueName, type Words } from '@/lib/dashboard/describe';
 import { whole } from '@/lib/dashboard/figures';
 import { valueText } from '@/lib/dashboard/queries';
 import { SHOW_ALL, type Rows } from '@/lib/dashboard/rows-layout';
@@ -26,13 +26,14 @@ const BAR = 40;
 interface RowsTableProps {
   rows: Rows;
   heads: Heads;
+  words: Words;
   /** Opens the drawer on the items of a row, or of all with none; none while the rows drawn are not the view's. */
   onItems: ((row: Rows['rows'][number] | null) => void) | undefined;
   /** The box that scrolls, whose scroll the tab keeps. */
   scrollRef: Ref<HTMLDivElement>;
 }
 
-export function RowsTable({ rows, heads, onItems, scrollRef }: RowsTableProps) {
+export function RowsTable({ rows, heads, words, onItems, scrollRef }: RowsTableProps) {
   const columns = columnsOf(rows, heads.names);
   const listed = heads.state.drawer ? heads.state.selected : null;
   const shown = rows.rows.slice(0, SHOW_ALL);
@@ -60,7 +61,7 @@ export function RowsTable({ rows, heads, onItems, scrollRef }: RowsTableProps) {
               {columns.map((column, index) =>
                 column.kind === 'measure' ? (
                   <th key={index} className="num" data-slot={column.slot}>
-                    <MeasureHead heads={heads} j={column.slot!} />
+                    <MeasureHead heads={heads} words={words} j={column.slot!} />
                   </th>
                 ) : (
                   <th
