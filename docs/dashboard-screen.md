@@ -80,7 +80,7 @@ never kept in step. A new tab's id is four lowercase letters and digits.
 
 **The tab line** (`view-tabs.tsx`) is the document tabs' form ([`documents.md`](documents.md)): a
 tab is its presentation's icon and its name, its saved view's, else its drill's last level's, else
-its By's, "New view" on the panel; its square-x or the middle button closes it; Close all (copy-x)
+its By's, "New view" on the panel (`lib/dashboard/tab-face.ts`); its square-x or the middle button closes it; Close all (copy-x)
 and copy-plus, a new tab on the panel, stand at the right. Closing the tab showing shows the one
 seen before it, a new tab on the panel where none is left. With one tab there is no line: the tab
 stands at the global toolbar's left, its close going back to the panel, and copy-plus ends the
@@ -312,11 +312,15 @@ holds `state.ts` to the file of states (`backend/dashboard-states/states.json`,
 [`dashboard.md`](dashboard.md#a-views-state)), each normal form read and written back as it is,
 each refused one thrown as a `StateFormError` or read for the server to refuse. What the rows, the
 table, the headings and the banner draw of an answer is there too, beside the components in
-`components/dashboard/`. A spec reads exact figures on the tally loaded on projects of its own
+`components/dashboard/`, and what the card's head, the scope with its panes, a ratio's form, the new
+tab's panel, the tabs, the time and Save view draw and do. Each such part is drawn on props alone: what
+reads or writes for it is a component of its own around it (`ScopeBody` in `Scope`), and the
+catalogue's words are read once, for the view or the new tab's panel, and handed down as `words`
+(`use-view-words.ts`). A spec reads exact figures on the tally loaded on projects of its own
 (`collection.loadScenario('tally', …)`, [`collection.md`](collection.md#testing-it)), over a time
 that holds the 4,040 s before its load, and keeps the dashboard current with `collection.walk()`. A
 dashboard spec loads no `supper`, whose second kind of work stays in the worker's record and changes
 what a later spec's drill opens. `dashboardBounds` sets the engine's timeout, its holds and its
 answers' limits on the worker's backend ([`dashboard.md`](dashboard.md#testing-it)), `savedViews`
-and `customRatios` make what a spec needs through the API under names of its own, the workflow's
-ratios loaded by a service user of the spec's, since every spec of a worker shares its record.
+and `customRatios` make what a spec needs through the API under names of its own, since every spec
+of a worker shares its record.

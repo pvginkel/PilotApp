@@ -5,7 +5,7 @@
  * and not the quick filters' counts. And what lets the drawer's item go lets the call selected in it go
  * too, which the server takes beside a conversation's item alone (F154.2): a drill, a step back up,
  * another By, another presentation, another grain and a chip removed each draw, and none is refused.
- * The keys' own rules are `state.spec.ts`'s. The figures are the tally's (`TALLY`), on two projects of
+ * The keys' own rules are src/lib/dashboard/state.test.ts's. The figures are the tally's (`TALLY`), on two projects of
  * the spec's own.
  */
 

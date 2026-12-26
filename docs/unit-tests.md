@@ -48,7 +48,8 @@ Its settings are `frontend/vitest.config.ts`, and what its tests share stands in
 | `documents-tab.tsx` | `documentsTab()`, the side panel's Documents tab by its parts, on the reads the test gives, `DocumentsOn`, its body alone, and `CAMP`, a timeline with files attached, each by `attached()` |
 | `session-log.tsx` | `SessionLog`, a session's log in its overlay, `logOf()`, that log by its parts, and `sentTurns()`, what its turns were sent |
 | `debrief.tsx` | `debriefOf()`, a work item's debrief or its full debrief in the overlay, by its parts, and the sections of one |
-| `dash.tsx` | `Dash`, the dashboard's main area and card around a part of its view |
+| `dash.tsx` | `InDash`, the dashboard's screen around a part of it, `Dash`, a view's own boxes there around a part of the view, `ViewOn`, a view drawn on a state and its answer, and `HeadedView`, one that holds its state, its headings working |
+| `scope.tsx` | `scopeOf()`, a view's scope whole, by its parts, on the values and the quick filters the test gives; `thresholdIn()`, a threshold's pane by its parts, and `nameFieldOf()`, a pane's field for a quick filter's name |
 | `timeline.ts`, `document.ts`, `alert.ts`, `pilots-work.ts`, `things.ts`, `project.ts`, `draft.ts`, `plan.ts`, `people.ts`, `conditions.ts`, `chat-lines.ts`, `dashboard.ts`, `fleet.ts` | an area's data, invented, by builders: the timeline's items, a document and Pilot's alert on one, each with its parts, an action Pilot claimed and the work item that does it, what a link of Pilot's own names, a project's head and the work that runs in it, a draft's text and the writes of its asks, a plan's steps and notes, with the look of a step's sign, who is signed in, what holds all work, a chat's records by who sent them and in which turn, the dashboard's answers, the fleet's environments |
 | `listed-tests.ts` | the names a gate lists and runs again ([`suites.md`](suites.md#the-tests-that-went-red-run-again-alone)) |
 

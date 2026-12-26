@@ -4,7 +4,7 @@
  * as its row does, and in any series an item's dot into the item, both landing on rows, By what the
  * answer says it opens, the level named as the point was; a step back up brings the series back. Each
  * is a new entry. A series that is not the view's any more, the next one on its way, leads nowhere.
- * The rules' own spec is `scope-rules.spec.ts`. The figures are the tally's (`TALLY`), on two projects
+ * The rules themselves are src/lib/dashboard/scope.test.ts's. The figures are the tally's (`TALLY`), on two projects
  * of the spec's own.
  */
 
