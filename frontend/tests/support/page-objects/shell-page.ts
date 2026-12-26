@@ -16,7 +16,6 @@ export class ShellPage {
   readonly offer: Locator;
   readonly offerOn: Locator;
   readonly topBar: Locator;
-  readonly brand: Locator;
   /** The three screens' tabs after the name (F160.1, F175.1), and each; Chat's dot (F175.4). */
   readonly screens: Locator;
   readonly projectsTab: Locator;
@@ -69,7 +68,6 @@ export class ShellPage {
     this.offer = page.getByTestId('shell.notifications-offer');
     this.offerOn = page.getByTestId('shell.notifications-offer.on');
     this.topBar = page.getByTestId('app-shell.topbar');
-    this.brand = this.topBar.locator('.brand');
     this.screens = page.getByTestId('shell.screens');
     this.projectsTab = page.getByTestId('shell.screens.projects');
     this.chatTab = page.getByTestId('shell.screens.chat');

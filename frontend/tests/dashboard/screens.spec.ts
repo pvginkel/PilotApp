@@ -1,7 +1,6 @@
 /**
- * The screens (F160.1 to F160.4, F175.1, D347): Projects, Chat and Dashboard, tabs in the top bar
- * after Pilot's name, each an icon alone, its name its tooltip and accessible name, the one showing
- * marked by a white line under its icon and a hovered one by the faint line; Projects and the
+ * The screens (F160.1 to F160.4, F175.1, D347): Projects, Chat and Dashboard, tabs in the top bar,
+ * whose look is `src/components/shell/screen-nav-look.browser.test.tsx`'s; Projects and the
  * Dashboard here, Chat's own in `tests/chats/tab.spec.ts`. The screen out of sight hidden in the same box, out of the flow and inert, never rebuilt;
  * the dashboard drawn when an address first names it, its module read then; its address the app's
  * with `#dash` after it, the project behind kept matched and read, through the bare address and
@@ -44,78 +43,9 @@ function timelineRead(page: Page): Promise<UiStateTestEvent> {
 
 const historyLength = (page: Page) => page.evaluate(() => history.length);
 
-/** The line under a tab's icon, as the browser computes it. */
-const marker = (tab: Locator) =>
-  tab.evaluate((link) => {
-    const style = getComputedStyle(link, '::after');
-    return { width: style.width, height: style.height, bottom: style.bottom, borderRadius: style.borderRadius, background: style.backgroundColor };
-  });
 const box = (locator: Locator) => locator.evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect);
 
 test.describe('The screens’ tabs', () => {
-  test('stand in the top bar after the name, Projects, Chat and Dashboard, each an icon alone, its name its tooltip and accessible name; a white line under the one showing, the faint line under a hovered one', async ({
-    page,
-    people,
-    projects,
-    shell,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const project = await projects.make({ name: makeUnique('Screens'), members: [me.handle!] });
-    await timeline.open(project);
-
-    const tabs = [
-      { tab: shell.projectsTab, name: 'Projects', icon: 'svg:not(.lucide)' },
-      { tab: shell.chatTab, name: 'Chat', icon: 'svg.lucide-message-square-text' },
-      { tab: shell.dashboardTab, name: 'Dashboard', icon: 'svg.lucide-chart-column' },
-    ];
-    expect(await shell.screens.locator('a').evaluateAll((links) => links.map((link) => link.getAttribute('data-testid')))).toEqual([
-      'shell.screens.projects',
-      'shell.screens.chat',
-      'shell.screens.dashboard',
-    ]);
-    await expect(shell.brand.locator('xpath=following-sibling::*[1]')).toHaveAttribute('data-testid', 'shell.screens');
-    const bar = (await shell.topBar.boundingBox())!;
-    for (const { tab, name, icon } of tabs) {
-      await expect(tab).toHaveText('');
-      await expect(tab).toHaveAccessibleName(name);
-      await expect(tab).toHaveAttribute('title', name);
-      await expect(tab.locator('svg')).toHaveCount(1);
-      await expect(tab.locator(icon)).toHaveCount(1);
-      await expect(tab.locator('svg')).toHaveCSS('width', '22px');
-      await expect(tab).toHaveCSS('color', 'rgb(255, 255, 255)');
-      const place = (await tab.boundingBox())!;
-      expect([place.width, place.y, place.height]).toEqual([40, bar.y, bar.height]);
-      // The line: 28 by 3 px with square ends, 10 px off the bar's bottom, centred under the icon.
-      expect(await marker(tab)).toMatchObject({ width: '28px', height: '3px', bottom: '10px', borderRadius: '0px' });
-    }
-    // The operator's project glyph, not the app's project icon.
-    await expect(shell.projectsTab.locator('svg path').first()).toHaveAttribute('d', 'M3 7V5a2 2 0 0 1 2-2h2');
-    // Side by side, the open one's name its tooltip too.
-    const [projectsBox, chatBox] = [(await shell.projectsTab.boundingBox())!, (await shell.chatTab.boundingBox())!];
-    expect(chatBox.x).toBe(projectsBox.x + 40);
-    await expect(shell.projectsTab).toHaveAttribute('aria-current', 'page');
-    await expect(shell.chatTab).not.toHaveAttribute('aria-current');
-    await expect(shell.dashboardTab).not.toHaveAttribute('aria-current');
-    await expect(shell.projectsTab).toHaveAttribute('href', projectAddress(project));
-    await expect(shell.chatTab).toHaveAttribute('href', `${projectAddress(project)}#chat/`);
-    await expect(shell.dashboardTab).toHaveAttribute('href', `${projectAddress(project)}#dash`);
-    expect((await marker(shell.projectsTab)).background).toBe('rgb(255, 255, 255)');
-    expect((await marker(shell.dashboardTab)).background).toBe('rgba(0, 0, 0, 0)');
-
-    await shell.dashboardTab.hover();
-    await expect.poll(async () => (await marker(shell.dashboardTab)).background).toBe('rgba(255, 255, 255, 0.4)');
-    await page.mouse.move(0, bar.y + bar.height + 200);
-
-    await shell.dashboardTab.click();
-    await expect(shell.dashboardTab).toHaveAttribute('aria-current', 'page');
-    await expect(shell.projectsTab).not.toHaveAttribute('aria-current');
-    await expect(shell.dashboardTab).toHaveAccessibleName('Dashboard');
-    await page.mouse.move(0, bar.y + bar.height + 200);
-    await expect.poll(async () => (await marker(shell.dashboardTab)).background).toBe('rgb(255, 255, 255)');
-    expect((await marker(shell.projectsTab)).background).toBe('rgba(0, 0, 0, 0)');
-  });
-
   test('are not there at the handle step, where a dashboard address shows the handle step', async ({ page, people, shell, handleStep, dashboard }) => {
     await people.firstSignIn();
     await shell.open('/#dash');
@@ -135,6 +65,7 @@ test.describe('The dashboard beside the Projects screen', () => {
     shell,
     timeline,
     dashboard,
+    chatScreen,
   }) => {
     const me = await people.signIn();
     const project = await longProject(projects, me.handle!);
@@ -179,6 +110,18 @@ test.describe('The dashboard beside the Projects screen', () => {
     expect(await timeline.scrollTop()).toBe(left);
     expect(moduleReads()).toBe(1);
     expect(reads()).toEqual([]);
+
+    // At the narrow width the top bar has the drawer's toggle on Projects alone.
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await expect(shell.drawerToggle).toBeVisible();
+    await shell.dashboardTab.click();
+    await expect(dashboard.screen).toBeVisible();
+    await expect(shell.drawerToggle).toHaveCount(0);
+    await shell.chatTab.click();
+    await expect(chatScreen.root).toBeVisible();
+    await expect(shell.drawerToggle).toHaveCount(0);
+    await shell.projectsTab.click();
+    await expect(shell.drawerToggle).toBeVisible();
   });
 
   test('Back from it shows the project as it was left, and Forward it again', async ({ page, people, projects, shell, timeline, dashboard }) => {
@@ -242,31 +185,6 @@ test.describe('The dashboard beside the Projects screen', () => {
     await expect(dashboard.screen).toBeVisible();
     await shell.projectsTab.click();
     await expect(timeline.items).not.toHaveCount(0);
-  });
-
-  test('at the narrow width has no drawer’s toggle in the top bar, nor has Chat, and the Projects screen has it again', async ({
-    page,
-    people,
-    projects,
-    shell,
-    timeline,
-    dashboard,
-    chatScreen,
-  }) => {
-    await page.setViewportSize({ width: 1000, height: 800 });
-    const me = await people.signIn();
-    const project = await projects.make({ name: makeUnique('Screens'), members: [me.handle!] });
-    await timeline.open(project);
-    await expect(shell.drawerToggle).toBeVisible();
-
-    await shell.dashboardTab.click();
-    await expect(dashboard.screen).toBeVisible();
-    await expect(shell.drawerToggle).toHaveCount(0);
-    await shell.chatTab.click();
-    await expect(chatScreen.root).toBeVisible();
-    await expect(shell.drawerToggle).toHaveCount(0);
-    await shell.projectsTab.click();
-    await expect(shell.drawerToggle).toBeVisible();
   });
 });
 
