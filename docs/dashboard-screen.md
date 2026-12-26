@@ -2,9 +2,12 @@
 
 The analysis dashboard is a screen of the app beside Projects and Chat, off a phone: view tabs, each
 holding one view whole, a view's scope above its chart, and the chart in a card whose head is the
-view's toolbar. Every figure on it is the engine's answer ([`dashboard.md`](dashboard.md)): the
-page reads a view's state, writes it, and draws what the server answers, computing no figure. Its
-code is `frontend/src/components/dashboard/`, the hooks it reads through in `frontend/src/hooks/`
+view's toolbar. What the card draws, and what a pointer, a click, a drag and the legend do on it, is
+[`dashboard-charts.md`](dashboard-charts.md); the drawer at the card's right, the items behind a row
+and a conversation read whole, is [`dashboard-reader.md`](dashboard-reader.md). Every figure on it
+is the engine's answer ([`dashboard.md`](dashboard.md)): the page reads a view's state, writes it,
+and draws what the server answers, computing no figure. Its code is
+`frontend/src/components/dashboard/`, the hooks it reads through in `frontend/src/hooks/`
 (`use-view-tabs.ts`, `use-dashboard-view.ts`, `use-walk-reads.ts` and their neighbours), and
 `frontend/src/lib/dashboard/`, the parts with no DOM: the state's grammar, its moves, its words and
 the charts' geometry.
@@ -48,25 +51,32 @@ Which move adds an entry:
 
 - **a new entry**: a press on a screen's tab, showing another tab, a new tab, a view opened from
   the panel, a time set, a drill or a step back up the path, a chip's change, a quick filter turned
-  on or off, a threshold added, a By, a presentation or a color picked, and Reset;
-- **the entry in place**: Relative, a sort, a measure added, removed, changed or moved, a ratio
-  made joining the view's columns, a save, and a removed ratio taken out of the tab at hand;
+  on or off, a threshold added, a By, a presentation, a grain or a color picked, a view opened on a
+  thing by its ring, the focus dropped, and Reset;
+- **the entry in place**: a look, as Relative, a value lit, the chart's window or what Options
+  draws; every move of the drawer and of the call selected; a sort, a measure added, removed,
+  changed or moved, a ratio made joining the view's columns, a save, and a removed ratio taken out
+  of the tab at hand;
 - **none**: a tab's close and Close all, which replace the entry.
 
 After a new build's reload, which keeps the URL and the history's state, the dashboard comes back
-from them and the browser's store: its tabs, each one's state, its sorts and its scroll. What the
-page alone held is gone, its answers among it.
+from them and the browser's store: its tabs, each one's state, with the chart's window, the drawer
+and the reader at its call in it, its sorts and its scroll. What the page alone held is gone: its
+answers, the steps Undo goes back over, the sort of the drawer's lists and what was opened in a
+conversation.
 
 ## The view tabs
 
 The tabs (`use-view-tabs.ts`) are kept in the browser, `viewTabs` in `browser-state.ts`
-([`ui.md`](ui.md#what-the-browser-remembers)): `tabs`, each `{id, view, opened, now, sorts,
-scroll}` in the order opened, and `seen`, their ids in the order they showed, the latest first, the
-first the tab at hand. `view` is the saved view the tab is of, by its id and name, `opened` the
-state it opened with, `now` its state as the address writes it, never normalised, `sorts` the sort
-it remembers for each By ([below](#the-measures)) and `scroll` where it was scrolled to. They are
-read once as the dashboard first opens in the page and written whole on every change, so two
-windows are never kept in step. A new tab's id is four lowercase letters and digits.
+([`ui.md`](ui.md#what-the-browser-remembers)): `tabs`, each `{id, view, opened, now, sorts, scroll}`
+in the order opened, and `seen`, their ids in the order they showed, the latest first, the first the
+tab at hand. `view` is the saved view the tab is of, by its id and name, `opened` the state it
+opened with, `now` its state as the address writes it, never normalised, `sorts` the sort it
+remembers for each By ([below](#the-measures)) and `scroll` where it was scrolled to, each box that
+scrolls its own: `main` and `drawer`, down, and `table`, `{top, left}` (D405). A tab stored with one
+number has it read as its table's where its state draws a table, else its main area's. They are read
+once as the dashboard first opens in the page and written whole on every change, so two windows are
+never kept in step. A new tab's id is four lowercase letters and digits.
 
 **The tab line** (`view-tabs.tsx`) is the document tabs' form ([`documents.md`](documents.md)): a
 tab is its presentation's icon and its name, its saved view's, else its drill's last level's, else
@@ -78,8 +88,11 @@ toolbar.
 
 **A tab out of sight keeps its answers** for as long as it is open: it holds its view's queries
 without reading them, so the walk's event leaves them stale and they are read again as the tab is
-brought back. Its scroll, the main area's or the table's, is kept 200 ms after a scroll and as it
-leaves, and set back as its view is drawn, the view growing to it.
+brought back. Its scroll is kept 200 ms after a scroll and as it leaves, and set back as what the
+box shows is drawn, the box growing to it (`use-kept-scroll.ts`). Rows and Table take nothing of
+each other's. A view drawn in another place, by a new time, By, drill, filter, presentation or
+focus, starts at its top, and Back finds the scroll that was left there; and so do another list and
+another conversation in the drawer.
 
 **The new tab's panel** (`views-panel.tsx`) has no chart, its block centred in the panel's height:
 a head row that stays, with a find field, which filters both lists on the name, Esc clearing it,
@@ -119,12 +132,12 @@ quick filters'. The global toolbar holds the view's time after the one view's ta
   when the running quota week started there. The catalogue's time is read again as the popover
   opens, since the weeks follow the usage readings.
 - **The drill path** is one segmented bar: All, then a segment per level, its kind small and muted
-  before what no level before it said. A row drills (`drilled`, `lib/dashboard/scope.ts`): a part's
-  row is a level pushed onto the path, By moving to the part's next level, a level of a dimension
-  the path holds replacing it and those under it; an attribute's row is a chip keeping its value,
-  By moving to the attribute's next where the catalogue gives one, else to the parts' level under
-  the path; a Call's row drills into nothing. A parent's segment goes back to it with the By and the
-  presentation it had, All clears the drill, and the last segment is no button.
+  before what no level before it said. A click on the chart drills
+  ([`dashboard-charts.md`](dashboard-charts.md#what-a-click-leads-to)): a part's row is a level
+  pushed onto the path, a level of a dimension the path holds replacing it and those under it; an
+  attribute's row is a chip keeping its value; and the By moves to what the answer says the row
+  opens. A parent's segment goes back to it with the By and the presentation it had, a series among
+  them, All clears the drill, and the last segment is no button.
 - **A chip**: its sign, a funnel where it filters and a diamond where it marks, which a press flips;
   its words, which open its pane; its values cut before "n more", every value in its tooltip, of a
   negated chip only "is not" marked out; its ×; at most 300 px wide. "+ Filter" lists the parts and
@@ -132,11 +145,12 @@ quick filters'. The global toolbar holds the view's time after the one view's ta
   the view's scope without its own chips, each with its cost and rows, searched by the server; the
   values picked are kept with Is or Is not, as a filter or a mark. A threshold's words open its
   pane ([below](#the-measures)); the outlier rows' open nothing.
-- **A value's words** (`useValueLabels`): a closed list's name from the catalogue, else the label
-  the page was told by the row it drilled from or the pane it was picked in, else one looked up
-  among the values of a scope that holds it (`labelQuery`): a level's in the view's time and the
-  levels down to it, a chip's in the time alone. A label found is kept; the value's key shows until
-  it comes.
+- **A value's words** (`useValueLabels`): a closed list's name from the catalogue, a time's in the
+  page's own words, a sitting's the moment it began, "30 Oct 10:46", else the label the page was
+  told by what was pressed or the pane it was picked in, else one looked up among the values of a
+  scope that holds it (`labelQuery`): a level's in the view's time and the levels down to it, a
+  chip's, the focus's and the drawer's row's in the time alone. A label found is kept; the value's
+  key shows until it comes.
 - **The quick filters** (`quick-filters.tsx`): everyone's, in the order made, each a toggle in a
   chip's form, a diamond first where it marks, with its name, its count and its amount in its
   figure's format, read again each time the line shows, the counts asked again once where their
@@ -152,10 +166,14 @@ quick filters'. The global toolbar holds the view's time after the one view's ta
 
 ## The card
 
-**The head** (`card-head.tsx`): at the left By and the presentation, one segmented control of Rows
-and Table; at the right + Measure, Color, Relative and, with a table, Copy and CSV. A view of
-another presentation, In order, Over time or Lanes, is drawn as its rows, neither pressed.
+**The head** (`card-head.tsx`): at the left By and the presentation, then the tools of the chart's
+window where the one drawn has one ([`dashboard-charts.md`](dashboard-charts.md#the-window)); at the
+right + Measure, Color, Relative, Options, with a table Copy and CSV, and Items.
 
+- **The presentation** is one segmented control: Rows; In order, where the By has an order; Over
+  time; and Table. Over time its grain stands beside it, smaller, Week, Day, Weekday or Hour, the
+  catalogue's time dimensions, and By is dimmed, playing no part in what is drawn. A view in lanes
+  is drawn as its rows, no presentation pressed.
 - **By** opens the parts and the attributes the catalogue gives, each with its count of values in
   the view's scope, each statement's counts shown as they arrive (`use-by-counts.ts`), those with
   one value or none behind "n hidden", which unfolds them muted, the By at hand and a favorite never
@@ -171,20 +189,13 @@ another presentation, In order, Over time or Lanes, is drawn as its rows, neithe
 - **Color** is By's list with no counts and none hidden, None and Token kind under a rule after it.
 - **Relative** draws each figure as a multiple of its column's median among its peers, a look that
   asks nothing; greyed with a table.
-- **Rows** (`rows-chart.tsx` over `rows-layout.ts`): the legend of the color's values, the
-  headings' row, in sight while the rows scroll, the All row, then a row per value of the By, the
-  first 40 and up to 1,000 with Show all, each label cut to its column and whole in its tooltip,
-  each measure's bar split by the color, its figure and the peers' median as a tick, titled with
-  what the peers are, "the peers' median, over 2 ended projects"
-  ([`dashboard.md`](dashboard.md#things-and-their-peers)). A By of Pilot
-  sessions, Pilot turns, conversations or Calls gives each row a second line, its time. A row is a
-  button where the view drills into its value.
-- **Table** (`rows-table.tsx`, `table.ts`): the All row and the By's rows, a column per measure and
-  its n, a row's share of All where the first measure sums or counts, and with a color the first
-  stacking measure split over its values; it scrolls both ways inside the card, its headings in
-  sight, and draws the first 1,000 rows. Copy and CSV take every row as its figures, unformatted,
-  the instant after the label where the By's values have one: tab-separated to the clipboard,
-  comma-separated to a file built on the page.
+- **Options**, an icon, chooses what a series draws
+  ([`dashboard-charts.md`](dashboard-charts.md#what-it-draws)); greyed over rows and a table.
+- **Items**, an icon at the end, opens the drawer and closes it
+  ([`dashboard-reader.md`](dashboard-reader.md#the-drawer)).
+
+Under the head stands the chart, its rows, a table or a series
+([`dashboard-charts.md`](dashboard-charts.md)).
 
 ### The measures
 
@@ -197,9 +208,10 @@ The measures are the view's columns, with no chip (`measure-heads.tsx`, `use-mea
   inside it, the last measure having no ×, the name cut short of them. The menu's sign opens its
   panel: the aggregate and the grain of a figure's measure, a ratio's sides, Filter… and, on a
   person's ratio, Edit…; a change leaves it open, and its ×, Esc or a press outside closes it. A
-  heading is dragged to move its column, a line marking the drop and Esc putting it back; its name
-  and the line are drawn by hand into a node React renders empty (`DragLayer`, F164.1), so that a
-  move renders nothing: the card renders as a heading lifts and as its drag ends.
+  heading is dragged to move its column, across the chart, or in a series its panel, down it, a line
+  marking the drop and Esc putting it back; its name and the line are drawn by hand into a node
+  React renders empty (`DragLayer`), so that a move renders nothing: the card renders as a heading
+  lifts and as its drag ends. A series has no sort, so a panel's heading sorts nothing.
 - **+ Measure** leads the head's right group: each fact's figures under the fact's label, then
   Ratios, the built-in ones, then the stored, a person's with a pencil and a × on hover, one loaded
   from the workflow's file with neither, and New ratio… last. A measure picked is the last column.
@@ -228,11 +240,19 @@ The measures are the view's columns, with no chip (`measure-heads.tsx`, `use-mea
 
 ## Kept current
 
-A view's figures are queries keyed by its state in its normal form without its look-only parts
-(`lib/dashboard/queries.ts`), under `FIGURES`, so a change of look asks nothing; each read takes
-the query's signal, so one superseded is cancelled; none goes stale by age. A state from outside
-the page is read through `GET /api/dashboard/address` first, and a normal form, once read, is its
-own. The previous answer stays drawn while the next is on its way.
+Each read of a view's is a query of its own (`lib/dashboard/queries.ts`), under `FIGURES`, keyed by
+the parts of the state its answer is read of and no other (`lib/dashboard/state.ts`), which it sends
+the server: the rows or the series, `answerKey`; a series' events, `eventsKey`; the quick filters'
+counts, `countsKey`; the drawer's list, `itemsKey`; By's counts and a pane's values, `scopeKey`; and
+a conversation's calls and texts, the conversation alone. So a change of another part asks nothing:
+a look, a row selected, an item opened or a call stepped to asks no rows, no series, no events and
+no counts again; Rows and Table draw one answer; the band's length asks the series alone, and a
+color, a sort or a focus no count. Each read takes the query's signal, so one superseded is
+cancelled; none goes stale by age. A state from outside the page is read through `GET
+/api/dashboard/address` first; a normal form, once read, is its own, and one the page wrote by
+changing the look, the band's length or the drawer alone is known as one, so that none is asked. The
+previous answer stays drawn while the next is on its way, but for the drawer's list, whose head
+names the new row at once.
 
 The collector's walk ends with `collection_changed` where it published something
 ([`collection.md`](collection.md#a-walks-end)), and `useWalkReads` then marks every `FIGURES` query
@@ -244,7 +264,8 @@ up the figures are read again as on the event, and a task's read under way is as
 since its answer sent while no stream stood never lands. As the page goes away (`pagehide`) it
 cancels every count it still waits on, By's and the quick filters', since the stream they were
 asked on may stand on for another of the person's tabs. One walk so reads, once each, the tab in
-view's rows and its quick filters' counts, and an open filter's pane's values with them; nothing of
+view's rows, or its series with the events, and its quick filters' counts, with an open filter's
+pane's values and what the drawer shows, its list or its conversation; nothing of
 a tab out of sight, no By's counts, which the next opening of the list asks again, no label and no
 normal form (D288; `frontend/tests/dashboard/walk-reads.spec.ts`, priced in the engine's timing,
 [`dashboard.md`](dashboard.md#the-timing)). The screen shows no age of its data and has no Refresh.
@@ -262,9 +283,10 @@ What went well is a toast: a view saved or replaced, renamed or removed, a quick
 removed, a ratio made, changed or removed. What failed is the banner under the global toolbar
 (`banner.tsx`), the previous answer staying drawn: the latest failure not closed, its reason, the
 engine's refusal's text among them, and a read's Retry, which asks again every read that failed; a
-write's has none, and each write's own failure replaces the query client's toast. A read of the
-scope's, a value's label, a pane's values or By's counts, stands in the banner while it stands
-refused and its reader is drawn in the tab at hand (`ReadFailures`).
+write's has none, and each write's own failure replaces the query client's toast. A read beside the
+view's answer, a value's label, a pane's values, By's counts, a series' events, the drawer's list or
+a conversation's calls and texts, stands in the banner while it stands refused and its reader is
+drawn in the tab at hand (`ReadFailures`).
 
 ## Its words
 
@@ -281,13 +303,17 @@ at rest, short of its controls under the pointer.
 
 The screen's specs are `frontend/tests/dashboard/`, through the page object
 `tests/support/page-objects/dashboard-page.ts` (the `dashboard` fixture), which also counts the
-page's reads of the engine (`rowsReads()`, `dashboardReads()`). `state.spec.ts` runs with no page:
-it holds `lib/dashboard/state.ts` to the file of states (`backend/dashboard-states/states.json`,
-[`dashboard.md`](dashboard.md#a-views-state)), each normal form read and written back as it is,
-each refused one thrown as a `StateFormError` or read for the server to refuse. A spec reads exact
+page's reads of the engine (`rowsReads()`, `seriesReads()`, `dashboardReads()`). The charts' and the
+drawer's are told on their own pages ([`dashboard-charts.md`](dashboard-charts.md#testing-them),
+[`dashboard-reader.md`](dashboard-reader.md#testing-them)). `state.spec.ts` runs with no page: it
+holds `lib/dashboard/state.ts` to the file of states (`backend/dashboard-states/states.json`,
+[`dashboard.md`](dashboard.md#a-views-state)), each normal form read and written back as it is, each
+refused one thrown as a `StateFormError` or read for the server to refuse. A spec reads exact
 figures on the tally loaded on projects of its own (`collection.loadScenario('tally', …)`,
 [`collection.md`](collection.md#testing-it)), over a time that holds the 4,040 s before its load,
-and keeps the dashboard current with `collection.walk()`. `dashboardBounds` sets the engine's
-timeout and hold on the worker's backend ([`dashboard.md`](dashboard.md#testing-it)), `savedViews`
-and `customRatios` make what a spec needs through the API under names of its own, the workflow's
-ratios loaded by a service user of the spec's, since every spec of a worker shares its record.
+and keeps the dashboard current with `collection.walk()`. A dashboard spec loads no `supper`, whose
+second kind of work stays in the worker's record and changes what a later spec's drill opens.
+`dashboardBounds` sets the engine's timeout, its holds and its answers' limits on the worker's
+backend ([`dashboard.md`](dashboard.md#testing-it)), `savedViews` and `customRatios` make what a
+spec needs through the API under names of its own, the workflow's ratios loaded by a service user of
+the spec's, since every spec of a worker shares its record.

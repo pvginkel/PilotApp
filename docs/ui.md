@@ -350,19 +350,19 @@ its value's text. A tap on it and the arrow keys zoom the page at once; a drag m
 and zooms the page once let go, on the range's `change`, so that the page does not scale under the
 pointer.
 
-**Two units.** Under the zoom a viewport unit is zoomed as any length is, so a length of one
-divides by `var(--zoom)`, `calc(100vw / var(--zoom) - 16px)`, and the app's frame is `h-window`
+**Two units.** Under the zoom a viewport unit is zoomed as any length is, so a length of one divides
+by `var(--zoom)`, `calc(100vw / var(--zoom) - 16px)`, and the app's frame is `h-window`
 (`app-theme.css`, `calc(100dvh / var(--zoom))`). And the page measures in two units:
 `getBoundingClientRect`, a pointer's `clientX` and `clientY`, `innerWidth` and `innerHeight`, and
 the root's `clientWidth` and `clientHeight` are the window's pixels, zoomed; a CSS length,
 `scrollTop`, `scrollHeight`, any other element's `client*` and `offset*`, and a ResizeObserver's
 sizes are the page's own. A measure of the window's written back as a length or a scroll position
 goes through `cssPx()`, to a thousandth of a pixel, or is compared at `pageZoom()`; among them the
-drag lines, the side panel's room, the one question's, the row menu's and the popovers' places, the
-ETA figures' edges, the dashboard's panels and drop lines, the head's and the top bar's fits, the
-scrolls aimed at a box, and the wheel a drawn bar forwards. The lists' widest, half the window, is
-read in the page's pixels at the step the page stands at (`useListMost()`,
-`src/hooks/use-list-width.ts`).
+drag lines, the side panel's room and the dashboard's drawer's, the one question's, the row menu's
+and the popovers' places, the ETA figures' edges, the dashboard's panels, drop lines, pointer, brush
+and selected row, the head's and the top bar's fits, the scrolls aimed at a box, and the wheel a
+drawn bar forwards. The lists' widest, half the window, is read in the page's pixels at the step the
+page stands at (`useListMost()`, `src/hooks/use-list-width.ts`).
 
 ## Motion
 
@@ -531,37 +531,39 @@ In `src/components/shared/`:
   take `testId` with `.popover` and `.icon`. A work item's head on the timeline draws none at 600px
   and below ([`work.md`](work.md)).
 - `LinkedText`: below.
-- `Markdown({text, className?, deltas?, documentLink?, chat?, typed?})`: GFM (react-markdown with remark-gfm)
-  inside `.prose`, only a double `~` striking text out, a single one drawn as written
-  (`singleTilde: false`, here, in `HeadingWords` and in `quotes.ts`'s parser alike), its text linked as the record's words are except in code and inside a link, every
-  link opening in a new tab but a dashboard's, `#dash/<state>` as a reply writes one: off a phone a
-  link on the page it is read on, which opens the dashboard over the page in a view tab of its own
-  or the one showing that state, a press with a key held the browser's own; on a phone its words
-  alone. Given `documentLink`, as the Draft tab gives it
-  ([`documents.md`](documents.md)), it draws every link through that component and links nothing
-  else; given `materialLink`, as the project document, the handbook and the journal give it, it draws a link to a
-  path in the project's `attachments/` through that component, and every other link as without it.
-  A link of Pilot's own is a `Reference`, its words the thing's name, at 80 characters with its icon
-  where `chat` says the text is a chat message's, at 40 elsewhere; `[D2](#D2)` is the block of the
-  document the text is in (`ProseOfContext`, `prose-of.ts`). With `typed`, a person's chat message,
-  a single line break stays a break and HTML shows as typed, a block of it a paragraph
-  (`remarkTyped`). A quote tag ([`chats.md`](chats.md) has its forms) is a chip (`QuoteChip`) that goes to what
-  it quotes, from any screen under a project's address (`useOpenQuote`): an item to its address, a
-  block to its own, which opens its document where it is a card, a draft's ask,
-  `project.md/<local id>`, to the ask in the Draft tab, past Create to the project document, the
-  handbook, the journal and the project document to their addresses, and an attachment to its address, under its item's where it hangs on one, found in the timeline's read by its batch and its
-  filename, a folder's keeping its slashes; a path naming no attachment there goes nowhere. Inside a
-  code span or fence, or raw HTML, as the text's own Markdown parse reads it, or behind a backslash
-  escape, the tag shows as written (`quotesToLinks`, `lib/chat/quotes.ts`).
-  With `deltas`, a streamed text's, its new text fades in (`.delta-fresh`); the chat's view code
-  draws its text through it ([`work.md`](work.md)). A code block (`CodeBlock`, a `pre` inside
-  `div.code-block`) has a copy button at its top right, "Copy the code", which copies its source
-  without the newline that ends it: off a phone with a mouse it shows under the mouse or with the
-  keyboard's focus, on a phone always, the code keeping 36px clear of it. It is every prose
+- `Markdown({text, className?, deltas?, documentLink?, chat?, typed?})`: GFM (react-markdown with
+  remark-gfm) inside `.prose`, only a double `~` striking text out, a single one drawn as written
+  (`singleTilde: false`, here, in `HeadingWords`, in the dashboard's reader and in `quotes.ts`'s
+  parser alike: `markdown-syntax.ts` holds the syntax they share), its text linked as the record's
+  words are except in code and inside a link, every link opening in a new tab but a dashboard's,
+  `#dash/<state>` as a reply writes one: off a phone a link on the page it is read on, which opens
+  the dashboard over the page in a view tab of its own or the one showing that state, a press with a
+  key held the browser's own; on a phone its words alone. Given `documentLink`, as the Draft tab
+  gives it ([`documents.md`](documents.md)), it draws every link through that component and links
+  nothing else; given `materialLink`, as the project document, the handbook and the journal give it,
+  it draws a link to a path in the project's `attachments/` through that component, and every other
+  link as without it. A link of Pilot's own is a `Reference`, its words the thing's name, at 80
+  characters with its icon where `chat` says the text is a chat message's, at 40 elsewhere;
+  `[D2](#D2)` is the block of the document the text is in (`ProseOfContext`, `prose-of.ts`). With
+  `typed`, a person's chat message, a single line break stays a break and HTML shows as typed, a
+  block of it a paragraph (`remarkTyped`). A quote tag ([`chats.md`](chats.md) has its forms) is a
+  chip (`QuoteChip`) that goes to what it quotes, from any screen under a project's address
+  (`useOpenQuote`): an item to its address, a block to its own, which opens its document where it is
+  a card, a draft's ask, `project.md/<local id>`, to the ask in the Draft tab, past Create to the
+  project document, the handbook, the journal and the project document to their addresses, and an
+  attachment to its address, under its item's where it hangs on one, found in the timeline's read by
+  its batch and its filename, a folder's keeping its slashes; a path naming no attachment there goes
+  nowhere. Where no project is shown, as in Chat's chats and on the dashboard, the tag is its icon
+  and its label, and goes nowhere. Inside a code span or fence, or raw HTML, as the text's own
+  Markdown parse reads it, or behind a backslash escape, the tag shows as written (`quotesToLinks`,
+  `lib/chat/quotes.ts`). With `deltas`, a streamed text's, its new text fades in (`.delta-fresh`);
+  the chat's view code draws its text through it ([`work.md`](work.md)). A code block (`CodeBlock`,
+  a `pre` inside `div.code-block`) has a copy button at its top right, "Copy the code", which copies
+  its source without the newline that ends it: off a phone with a mouse it shows under the mouse or
+  with the keyboard's focus, on a phone always, the code keeping 36px clear of it. It is every prose
   surface's, a document's, an action's, a chat's reply, the project document, the handbook and the
-  journal,
-  and not a tool call's detail or a text attachment's. A prose heading is bold and sized by the
-  type scale (above), h1 2xl, h2 xl, h3 lg and h4 to h6 the body's size, with its space above,
+  journal, and not a tool call's detail or a text attachment's. A prose heading is bold and sized by
+  the type scale (above), h1 2xl, h2 xl, h3 lg and h4 to h6 the body's size, with its space above,
   1.4em for h1 and h2 and 1.2em for the rest, wherever it falls: a heading that opens a later prose
   part keeps it, after a part, a block, an item's ask or a reply's steps, and only a text's first
   part starts flush. A writer's reply to a clarification takes the same headings.
@@ -589,14 +591,17 @@ In `src/components/shared/`:
   While a phone's keyboard is up the line is not drawn, the page taking its room
   ([above](#the-shell)).
 - **A drag line** (`.drag-line` in `shared.css`, `useDragLine`, `src/hooks/use-drag-line.ts`): the
-  divider over the edge of what it sizes, a `separator`, which, dragged or moved 16px a press by
-  the arrow keys while it has the focus, sets that width between its bounds; its use gives the
-  width kept, the bounds, which side of the line stands what it sizes and how a width is kept, and
-  draws the line with its own name and test id. A width outside the bounds is held in to them as it
-  is drawn and stays kept as it was, and a press that moved nothing keeps nothing. The side panel's
-  divider ([`documents.md`](documents.md)) and the lists' are its uses: `ListDivider`
-  (`list-divider.tsx`), one piece drawn at the project list's right edge and at Chat's list's
-  ([`projects.md`](projects.md#the-project-list), [`chat-screen.md`](chat-screen.md#the-list)).
+  divider over the edge of what it sizes, a `separator`, which, dragged or moved 16px a press by the
+  arrow keys while it has the focus, sets that width between its bounds; its use gives the width
+  kept, the bounds, which side of the line stands what it sizes and how a width is kept, and draws
+  the line with its own name and test id. A width outside the bounds is held in to them as it is
+  drawn and stays kept as it was, and a press that moved nothing keeps nothing. The side panel's
+  divider ([`documents.md`](documents.md)), the dashboard's drawer's
+  ([`dashboard-reader.md`](dashboard-reader.md#the-drawer)), both on `useSideWidth`
+  (`src/hooks/use-side-width.ts`), a pane at a box's right with its least and what it leaves beside
+  it, and the lists' are its uses: `ListDivider` (`list-divider.tsx`), one piece drawn at the
+  project list's right edge and at Chat's list's ([`projects.md`](projects.md#the-project-list),
+  [`chat-screen.md`](chat-screen.md#the-list)).
 - `FindField({value, onChange, placeholder, label?, onKeyDown?, testId, ref?})` (`find-field.tsx`):
   the find field, one line, the search icon inside its left edge, its look `.find` in `shared.css`,
   named by its placeholder unless `label` names it. Every list that filters as it is typed draws it:
@@ -729,40 +734,42 @@ pins the question on the desktop and the phone.
 ## The keys
 
 `src/lib/keys.ts`. Esc closes the top-most open thing, one per press. The layers' ranks, bottom to
-top, are `console`; `usage`, the usage ring's popover, over Other's consoles alone; `overlay`, the
-session log's popover off a phone and a view on one, the
-environment picker's modal and the Environments popup, never a document's tab, which Esc does not close ([`documents.md`](documents.md)); `plan`;
-`reference`, a reference's popover, which an Esc hides while its link keeps the focus
-([`permalinks.md`](permalinks.md#a-reference)); `menu`; `dialog`; and `keys`; the one question
-shares the menu's rank. Within a rank, the thing opened
-last is on top. An open thing registers with
-`useEscape(layer, open, close)`, stamped when `open` turns true; one in the screen out of sight
-stays registered and is passed over until its screen shows, but for a dialog and the keys list,
-which stand over whichever screen shows. `?` opens
-the keys list, which names Ctrl+Enter, Esc and `?`. Neither key acts in a text field or with a
-modifier held; Esc in a console's own field closes the console, and Ctrl+Enter sends a text field
-that has one Send (`TextField`). A find field whose Esc clears it hears the key first
-(`escapeClears(text, clear)`): while it has text, Esc clears it and goes no further; an empty
-field's Esc is a text field's, so that the view it stands in stays open.
+top, are `console`; `drawer`, the dashboard's drawer; `usage`, the usage ring's popover, over the
+two before it alone; `overlay`, the session log's popover off a phone and a view on one, the
+environment picker's modal and the Environments popup, never a document's tab, which Esc does not
+close ([`documents.md`](documents.md)); `plan`; `reference`, a reference's popover, which an Esc
+hides while its link keeps the focus ([`permalinks.md`](permalinks.md#a-reference)); `menu`;
+`dialog`; and `keys`; the one question shares the menu's rank. Within a rank, the thing opened last
+is on top. An open thing registers with `useEscape(layer, open, close)`, stamped when `open` turns
+true; one in the screen out of sight stays registered and is passed over until its screen shows, but
+for a dialog and the keys list, which stand over whichever screen shows. `?` opens the keys list,
+which names Ctrl+Enter, Esc and `?`. Neither key acts in a text field or with a modifier held; Esc
+in a console's own field closes the console, and Ctrl+Enter sends a text field that has one Send
+(`TextField`). A find field whose Esc clears it hears the key first (`escapeClears(text, clear)`):
+while it has text, Esc clears it and goes no further; an empty field's Esc is a text field's, so
+that the view it stands in stays open.
 
 ## What the browser remembers
 
 `src/lib/browser-state.ts`, one localStorage entry, `pilot`: the theme, the UI's size, `size`, the
-step picked from 0 or none ([above](#the-uis-size)), the current project (which
-the bare address opens off a phone), the chevron of *Other projects*, the chat last
-open in Chat, `lastChat`, which `#chat/` opens off a phone, and the lists' one width, `listWidth`,
-in pixels ([`chat-screen.md`](chat-screen.md#what-the-browser-keeps)), and, off a phone
-([`documents.md`](documents.md)): each project's side panel's tab, `panels`, `{tab}` by the project's
-id, `chat`, `draft` or `documents`, once the person set it, a kept tab the panel no longer has read as `chat`; the panel's two widths, `panelWidths`, `{project, draft}`, every
-project's in pixels and every draft's as a share of the window; and each project's tab line,
-`lines`, `{tabs, seen}` by the project's id, its tabs in the order they opened, each by its path
-within the project, and their keys in the order they showed, while it has a tab open. A phone neither reads nor writes the panel's or the
-line's: its tab and its views are the history entry's ([`projects.md`](projects.md)). Nothing of it
-is on the server. A component reads it with `useBrowserState()` and changes it with
-`rememberInBrowser(change)`, a panel's tab with `rememberPanel(projectId, panel)`, a width with
-`rememberPanelWidth(kind, width)` and a line with `rememberLine(projectId, line)`, each keeping what
-another tab of the browser keeps for the rest. The dashboard's view tabs are `viewTabs`, `{tabs,
-seen}`, written by `rememberViewTabs` ([`dashboard-screen.md`](dashboard-screen.md#the-view-tabs)).
+step picked from 0 or none ([above](#the-uis-size)), the current project (which the bare address
+opens off a phone), the chevron of *Other projects*, the chat last open in Chat, `lastChat`, which
+`#chat/` opens off a phone, and the lists' one width, `listWidth`, in pixels
+([`chat-screen.md`](chat-screen.md#what-the-browser-keeps)), and, off a phone
+([`documents.md`](documents.md)): each project's side panel's tab, `panels`, `{tab}` by the
+project's id, `chat`, `draft` or `documents`, once the person set it, a kept tab the panel no longer
+has read as `chat`; the panel's two widths, `panelWidths`, `{project, draft}`, every project's in
+pixels and every draft's as a share of the window; and each project's tab line, `lines`, `{tabs,
+seen}` by the project's id, its tabs in the order they opened, each by its path within the project,
+and their keys in the order they showed, while it has a tab open. A phone neither reads nor writes
+the panel's or the line's: its tab and its views are the history entry's
+([`projects.md`](projects.md)). Nothing of it is on the server. A component reads it with
+`useBrowserState()` and changes it with `rememberInBrowser(change)`, a panel's tab with
+`rememberPanel(projectId, panel)`, a width with `rememberPanelWidth(kind, width)` and a line with
+`rememberLine(projectId, line)`, each keeping what another tab of the browser keeps for the rest.
+The dashboard's view tabs are `viewTabs`, `{tabs, seen}`, written by `rememberViewTabs`
+([`dashboard-screen.md`](dashboard-screen.md#the-view-tabs)), and its drawer's one width is
+`drawerShare`, a share of the window ([`dashboard-reader.md`](dashboard-reader.md#the-drawer)).
 
 The unsent text of every answer's field and of the chat's composer is a second entry,
 `pilot.unsent`, by field: `<item>/<block>/answer`, `/paste`, `/other`, `/no` and `/note`, a one-ask

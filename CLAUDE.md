@@ -223,6 +223,8 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 - [`docs/usage.md`](docs/usage.md): the usage limits and each turn's tokens and cost.
 - [`docs/store-update.md`](docs/store-update.md): the store's update.
 - [`docs/dashboard.md`](docs/dashboard.md): the dashboard's query engine.
-- [`docs/dashboard-screen.md`](docs/dashboard-screen.md): the dashboard screen, its tabs, scope and view.
+- [`docs/dashboard-screen.md`](docs/dashboard-screen.md): the dashboard screen, its tabs, its scope and its card's head.
+- [`docs/dashboard-charts.md`](docs/dashboard-charts.md): the dashboard's charts: rows, a table, a series, the pointer, the window.
+- [`docs/dashboard-reader.md`](docs/dashboard-reader.md): the dashboard's drawer: the items behind a row and the reader.
 - [`docs/data-tools.md`](docs/data-tools.md): the data tools' answers: a view in words, the master data, things found, the digest.
 - [`docs/waits.md`](docs/waits.md): the brain's card and timed waits.

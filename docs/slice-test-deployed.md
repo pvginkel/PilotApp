@@ -295,6 +295,35 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    is on the environment's disk about a second after it is typed, VS Code saving by itself, so a
    check of unsaved work across a roll turns that off first.
 
+   **A real session in the dashboard and its reader.** A work item is placed on a testing project
+   with `POST /api/testing/projects/<id>/work` ([`projects.md`](projects.md#testing-it)), by the
+   repository `pvginkel/KubeCoderTestRepo`, whose session runs on `kubecoder-dev`; it is *not
+   verified* while that is down. The item's id, which the route answers, is its Session's. Once its
+   turn has ended, its line at rest on the project's timeline, the next walk that begins, one every
+   30 s or so, publishes its transcript. Its Pilot session is then a row that holds Calls of its
+   own, the stand-ins left out by `c=estimate:0`, its conversation an item, and the conversation's
+   reading `served`:
+
+   ```bash
+   D=https://pilot-dev.home/api/dashboard; SID=<the work item's id>; SECONDS=0
+   until curl -s -m 60 -G -b $S -c $S $D/rows --data-urlencode "state=t=all&by=psession&c=psession:$SID&c=estimate:0&m=calls.count" |
+     python3 -c 'import json, sys; sys.exit(json.load(sys.stdin)["total_rows"] == 0)' || [ $SECONDS -ge 300 ]; do sleep 10; done
+   curl -s -m 60 -G -b $S -c $S $D/items --data-urlencode "state=t=all&by=psession&c=psession:$SID&c=estimate:0&m=calls.count&d=items&ig=conversation" |
+     python3 -c 'import json, sys; print(*(item["key"] for item in json.load(sys.stdin)["items"]))' | tee tmp/dev-session/conversations
+   C=$(cut -d' ' -f1 tmp/dev-session/conversations)
+   curl -s -m 60 -G -b $S -c $S "$D/conversations/$C/reading" --data-urlencode "state=t=all&by=conversation&m=cost.sum&col=none&d=items&it=conversation,$C" |
+     python3 -c 'import json, sys; a = json.load(sys.stdin); print(a["status"], a["held"], a["total"])'   # served <n> <n>
+   ```
+
+   On the page the reader opens at
+   `#dash/t=all&by=psession&c=psession:<id>&m=cost.sum&col=none&d=items&it=conversation,<C>`: its
+   title names the work item, its rail has a line a call (`dashboard.reader.rail.call`), and its
+   texts stand under each call's bar (`dashboard.reader.call.texts`). A real chat is read the same
+   way, its Session the `chat` that a message to it answers: each message a person sent stands in
+   the reading as a block of `kind` `user` with their handle as `person` and `text` the words sent
+   alone, and in the reader with nothing over it. The check rests on no label of the workflow's, and
+   prints ids, counts and statuses, never a text of the conversation's but the words the check sent.
+
    When the checks are over, `rm -rf tmp/dev-session tmp/dev-ui`: the cookies are a live session.
 
    **The dev stage's store**, `pilot-store`, `pvginkel-pilotprojects-160b95` on `kubecoder-dev`

@@ -605,19 +605,39 @@ puts it on hold it whole, and gives each figure of the dashboard a case: a work 
 an hour later waiting past the cache's lifetime; between them a Turn each of Ada's and Ben's in the
 project's chat; and a job on `bike-log` whose first Call is the one costing more than a dollar. Its
 16 Calls and 5 Turns of Pilot's span the 4,040 s before its load, and their figures are pinned
-(`TALLY` in `frontend/tests/support/collection.ts`, `backend/tests/dashboard/test_tally.py`).
+(`TALLY` in `frontend/tests/support/collection.ts`, `backend/tests/dashboard/test_tally.py`). It has
+the texts the reader is tested on: the chat's messages as Pilot sent them, Ada's the skill's command
+with a brief ahead of her words and past a reader's first 1,500 characters; an answer longer than
+that; and in the job a log of some 1,500 lines, a thought of five, and last words with HTML, a
+script, an image and a terminal's colour, which a page may neither run nor fetch.
+
+`WEEKS`, named `weeks`, is all of it Pilot's work too, on the same two projects, for a view over
+time: four quota weeks that are over, each with the same five days of work, a role's errand at nine
+and another's at two, a job on the Wednesday and a chat of Ada's and Ben's from eleven. It holds
+more dots than a series draws by itself, outliers, events of the labeller's own kind among them, and
+in its third week eight markers. Its figures are drawn from each Call's place, never at random, and
+pinned in `backend/tests/dashboard/test_weeks.py`. Its script says how many quota weeks it spans
+(`Scenario.weeks`), its moments times of the calendar, and a load lays it over the last ones that
+are over, by the fixed rule's weeks.
+
+`long`, `pilot_scenario.long`'s, is one conversation by hand of 1,136 Calls on no project of
+Pilot's, drawn by a history as it is asked for, its answers prose in Markdown and its texts below
+the 2,000,000 characters that come in one answer: for a measure of a page that draws one whole,
+which no spec of the suite loads.
 
 **The history** (`pilot_scenario.history`) draws days of the fleet's work, each a scenario of the
 same script, from a seed and the day's date, so that a day is the same in every history of that
-seed that holds it: the dev seed's ([`record.md`](record.md#the-seed)) and the engine's timing
-([`dashboard.md`](dashboard.md#the-timing)) are two.
+seed that holds it: the dev seed's ([`record.md`](record.md#the-seed)), the engine's timing's
+([`dashboard.md`](dashboard.md#the-timing)) and the `long` scenario's are three.
 
 Each session Pilot ran says what Pilot holds of it (`script.Ran`): its project, its Session Kind,
-its Turns, each with its start, its cause and its author, and its work item's or job's title or its
-chat's kind. `Builder(scenario, until)` lays the scenario's times back from `until`: its
-`publications()` are each thread's whole call as a JSON object, a main thread before its
-sub-agents, and its `runs()` the sessions of Pilot's. A conversation's ids are drawn from the
-scenario's name and the session's, the same in every build.
+its Turns, each with its start, its cause, its author and a person's own words, and its work item's
+or job's title or its chat's kind. A Prompt holds the message it was sent as, and a Call what it
+said and thought, where the script gives them, else invented words of the length it gives.
+`Builder(scenario, until)` lays the scenario's times back from `until`: its `publications()` are
+each thread's whole call as a JSON object, a main thread before its sub-agents, and its `runs()` the
+sessions of Pilot's. A conversation's ids are drawn from the scenario's name and the session's, the
+same in every build.
 
 **As files.** `files()` gives the scenario as files of a home, each a `HomeFile` with its path from
 the home's folder, its bytes and its time. They are each thread's transcript in Claude Code's line
@@ -662,14 +682,15 @@ rules ahead of its starting list. `Builder.vocabularies()` is the declaration a 
 ([above](#the-labellers-vocabularies)).
 
 **Its load.** `POST /api/testing/scenarios` `{scenario, projects}`, one of the record's testing
-routes ([`projects.md`](projects.md#testing-it)), loads `supper` or `tally` on the projects given
-for those the scenario's sessions of Pilot's are on, by the scenario's name of each
-(`{"recipe-box": <a project's id>}`), its last moment the transaction's `now()`
-(`ScenarioService.load`, `backend/app/services/scenario_service.py`): for each session Pilot ran,
-its Session on the project given, over, with its Turns, a run's Work and Item done at its end or a
-chat's Chat closed then, then the stub's vocabularies declared and each thread published whole
-through `PublicationService.publish`, with the stub's labels. It answers `201` `{transcripts}`, in
-the builder's order, each `{session_id, agent_id, adopted_by}`, `adopted_by` the adopted project's
+routes ([`projects.md`](projects.md#testing-it)), loads `supper`, `tally`, `weeks` or `long` on the
+projects given for those the scenario's sessions of Pilot's are on, by the scenario's name of each
+(`{"recipe-box": <a project's id>}`, none for `long`), its last moment the transaction's `now()`,
+but `weeks`' at its own time (`ScenarioService.load`, `backend/app/services/scenario_service.py`):
+for each session Pilot ran, its Session on the project given, over, with its Turns, a run's Work and
+Item done at its end or a chat's Chat closed then, then the stub's vocabularies declared and each
+thread published whole through `PublicationService.publish`, with the stub's labels. It answers
+`201` `{transcripts}`, in the builder's order, each `{id, session_id, agent_id, adopted_by}`, `id`
+the Transcript's, by which the dashboard's reader opens it, and `adopted_by` the adopted project's
 `{id, name}` or null. A load's conversations' ids are drawn from the scenario's name and the
 projects it is loaded on, so a second load on the same projects publishes the same transcripts whole
 and replaces the first, the record holding it once, as it was loaded last, and a load on other
@@ -701,9 +722,9 @@ JSON Lines file the tree holds.
 
 The door and its routes are pinned in `backend/tests/api/collector/` and
 `tests/api/test_collector_repositories.py`, a publication's line in
-`tests/services/test_publication_clock.py` and `collector/test_collector_publications.py`, the write in
-`tests/services/publication/`, its statements in `tests/services/test_bulk_write.py`,
-the labels, alone among them, in `tests/services/label_write/`, the vocabularies in
+`tests/services/test_publication_clock.py` and `collector/test_collector_publications.py`, the write
+in `tests/services/publication/`, its statements in `tests/services/test_bulk_write.py`, the labels,
+alone among them, in `tests/services/label_write/`, the vocabularies in
 `tests/services/test_vocabulary_service.py`, what the labeller is handed in
 `tests/services/test_labeller_context.py`, the commits and edits in
 `tests/services/test_commit_write.py`, the tie in `tests/services/test_commit_tie.py`, a read and
@@ -713,11 +734,12 @@ end, its event and the readiness check in `tests/services/test_walk_service.py`,
 in `tests/migrations/test_0050_walks.py`, the placement in
 `tests/services/test_launch_placement.py`, the adoption in
 `tests/services/test_adoption_service.py`, the load in `tests/services/test_scenario_service.py` and
-the walks' testing route in `tests/api/testing_record/test_testing_record_scenarios.py`. The package `pilot-collection`'s
-`tests/test_package.py` pins that it stands without the app, and the builder is pinned in
-`pilot-scenario`'s `tests/test_builder*.py`, its files in `tests/test_transcript*.py`, the tally and
-the history in `tests/test_tally.py` and `tests/test_history.py`, and the stub labeller in
-`tests/test_labeller*.py`. A collector's walk against these routes is `tests/collector/walk/`
+the walks' testing route in `tests/api/testing_record/test_testing_record_scenarios.py`. The package
+`pilot-collection`'s `tests/test_package.py` pins that it stands without the app, and the builder is
+pinned in `pilot-scenario`'s `tests/test_builder*.py`, its files in `tests/test_transcript*.py`, the
+tally, the weeks, the long conversation and the history in `tests/test_tally.py`, `test_weeks.py`,
+`test_long.py` and `test_history.py`, and the stub labeller in `tests/test_labeller*.py`. A
+collector's walk against these routes is `tests/collector/walk/`
 ([`collector.md`](collector.md#testing-it)). `tests/support/publications.py` makes a call
 (`whole()`, `sub_agent()`, `appended()`, `labels_alone()`, `collector_headers()`),
 `tests/support/transcripts.py` the rows, `tests/support/vocabularies.py` and `labels.py` a

@@ -2,20 +2,21 @@
 
 One engine in the backend answers every view of the analysis dashboard from Pilot's record at the
 query, and the projects surface's data tools in words ([`data-tools.md`](data-tools.md)): the
-package `backend/app/dashboard/`, beside the record's engine ([`engine.md`](engine.md))
-and not inside it, writing nothing. A view's whole state travels as the URL writes it, and the
-server alone gives it its meaning, down one path: read, checked against the catalogue in every
-part, written back in its normal form as the answer's `address`, planned, run under the engine's
-bounds, shaped. No copy of the calls is kept and nothing is fed, so a change in the record shows at
-the next read. No copy is built in advance for what it may be good for. One is built only for a
-cause a timing shows, and only on the operator's explicit ruling (D299). The facts it reads are the transcripts' a collector publishes
-([`collection.md`](collection.md)) with the caches each publication derives, the workflow's labels
-the publications carry and the vocabularies its labeller declares
+package `backend/app/dashboard/`, beside the record's engine ([`engine.md`](engine.md)) and not
+inside it, writing nothing. A view's whole state travels as the URL writes it, and the server alone
+gives it its meaning, down one path: read, checked against the catalogue in every part, written back
+in its normal form as the answer's `address`, planned, run under the engine's bounds, shaped. No
+copy of the calls is kept and nothing is fed, so a change in the record shows at the next read. No
+copy is built in advance for what it may be good for. One is built only for a cause a timing shows,
+and only on the operator's explicit ruling (D299). The facts it reads are the transcripts' a
+collector publishes ([`collection.md`](collection.md)) with the caches each publication derives, the
+workflow's labels the publications carry and the vocabularies its labeller declares
 ([`collection.md`](collection.md#the-labels)), Pilot's own Sessions and Turns, the Prices and the
-Quota Weeks ([`record.md`](record.md#the-tables)). What
-the dashboard stores, the saved views, quick filters, custom ratios and favourites, is
-[below](#what-the-dashboard-stores); the screen that reads it is
-[`dashboard-screen.md`](dashboard-screen.md).
+Quota Weeks ([`record.md`](record.md#the-tables)). What the dashboard stores, the saved views, quick
+filters, custom ratios and favourites, is [below](#what-the-dashboard-stores); the screen that reads
+it is [`dashboard-screen.md`](dashboard-screen.md), with its charts
+([`dashboard-charts.md`](dashboard-charts.md)) and its drawer and reader
+([`dashboard-reader.md`](dashboard-reader.md)).
 
 Every route is under `/api/dashboard` (`dashboard.py`, `dashboard_charts.py`, `dashboard_items.py`,
 `dashboard_data.py` and `dashboard_store.py` in `backend/app/api/`), for a signed-in editor ([`sign-in.md`](sign-in.md)):
@@ -64,52 +65,68 @@ the workflow's kinds of work it holds one rule for every kind and names none.
   Measure through `measure_<code>`.
 - **The dimensions** (`dimensions.py`) are what a view is By, filtered on and colored by: the parts
   `project`, `psession` (a Session of Pilot's), `pturn`, `sitting`, `conversation`, `call` and
-  `work_unit` (a Call's the lowest Work Unit its Launch carried out), and a part per Work Unit
-  Kind; the attributes `source` (`work`, "Work items"; `pilot`, "Pilot's jobs and runs"; `chat`,
-  "Pilot's chats", a project's chat, a definition chat or a conversation; `standalone`, "Chat", a
-  chat on no project of either kind, apart from Pilot's chats, so that its cost never reads
-  "(Outside Pilot)", D332), `work_type` (`chat:<kind>`, `conversation`, `standalone:environment`
-  "Chat in an environment" and `standalone:pilot` "Chat with Pilot", by the run's chat's kind,
-  `job:<trigger>`, `clarification`, `research`, `claimed` or `work`),
-  `session_kind`, `turn_cause`, `person`, `failed`, `environment`, `repository`, `agent_type`,
-  `sub`, `model`, `effort`, `stop_reason`, `miss`, `miss_cause`, `past_ttl`, `rewind`,
-  `compaction`, `compact_trigger`, `estimate`, `event_kind`, `event_error` and the version
-  dimensions; the labels' attributes, a Call's `call_class`, `avoidable_kind`, `wait_cause` and
-  `segment_kind` (its Segment's kind), and its Work Unit's `role`, `round`, `variant`, `outcome`,
-  `rework_kind` and `rework` (any rework kind); the times `qweek`, `day`, `weekday` and `hod`, the
-  last three derived in `DASHBOARD_ZONE`; and the orders `session_start`, `turn_seq` and each Work
-  Unit Kind's. A two-valued dimension's values are `1` and `0`. A sitting is the threads on no
-  project that follow one another within `DASHBOARD_SITTING_GAP_SECONDS`, keyed by the first one's
-  first Call: every thread but one a Session that works a project launched, so that a run of a
-  chat on no project falls in the sitting it ran in. Four parts read their names from what Pilot records (D287) and carry the instant a
+  `work_unit` (a Call's the lowest Work Unit its Launch carried out), and a part per Work Unit Kind;
+  the attributes `source` (`work`, "Work items"; `pilot`, "Pilot's jobs and runs"; `chat`, "Pilot's
+  chats", a project's chat, a definition chat or a conversation; `standalone`, "Chat", a chat on no
+  project of either kind, apart from Pilot's chats, so that its cost never reads "(Outside Pilot)",
+  D332), `work_type` (`chat:<kind>`, `conversation`, `standalone:environment` "Chat in an
+  environment" and `standalone:pilot` "Chat with Pilot", by the run's chat's kind, `job:<trigger>`,
+  `clarification`, `research`, `claimed` or `work`), `session_kind`, `turn_cause`, `person`,
+  `failed`, `environment`, `repository`, `agent_type`, `sub`, `model`, `effort`, `stop_reason`,
+  `miss`, `miss_cause`, `past_ttl`, `rewind`, `compaction`, `compact_trigger`, `estimate`,
+  `event_kind`, `event_error` and the version dimensions; the labels' attributes, a Call's
+  `call_class`, `avoidable_kind`, `wait_cause` and `segment_kind` (its Segment's kind), and its Work
+  Unit's `role`, `round`, `variant`, `outcome`, `rework_kind` and `rework` (any rework kind); the
+  times `qweek`, `day`, `weekday` and `hod`, the last three derived in `DASHBOARD_ZONE`; and the
+  orders `session_start`, `turn_seq` and each Work Unit Kind's. A two-valued dimension's values are
+  `1` and `0`. A sitting is the threads on no project that follow one another within
+  `DASHBOARD_SITTING_GAP_SECONDS`, keyed by the first one's first Call: every thread but one a
+  Session that works a project launched, so that a run of a chat on no project falls in the sitting
+  it ran in. Four parts read their names from what Pilot records (D287) and carry the instant a
   value is at (`Dimension.at`): a Pilot session its work item's number and title, "#2 Sort the
   spices", else its chat's kind, "Project chat", else its Session Kind's name, at its start; a Pilot
   turn its number and its cause, underscores as spaces, "Turn 1 · brief", at its start; a
-  conversation its sub-agent's type and task, "Explore · Find where the jars are counted",
-  "Sub-agent" with neither, or "Main thread", at its first Call; a Call its place in its
-  conversation, "Call 12", at its end. Every reader of a dimension's name reads them: the rows, the
-  items, a series, a color's values and a filter's pane. A value of a list the labeller declares
-  carries its line and its place, the values standing in their list's order and one it no longer
-  declares last, with no place; an Event Kind it declares carries its own too.
+  conversation as below, at its first Call; a Call its place in its conversation, "Call 12", at its
+  end. Every reader of a dimension's name reads them: the rows, the items, a series, its points in
+  order and its dots, a color's values, a filter's pane and its search, the reader and the data
+  tools. A value of a list the labeller declares carries its line and its place, the values standing
+  in their list's order and one it no longer declares last, with no place; an Event Kind it declares
+  carries its own too.
+- **A conversation's name** is the same in every view, whatever rows the view keeps
+  (`dimensions_record.conversation_name`; D401). A sub-agent's is its type and its task, "Explore ·
+  Find where the jars are counted", "Sub-agent" with neither. A main conversation's is the work it
+  ran: the title of the first Work Unit a Launch of its carried out, then of the unit that one sits
+  in and of the widest, each once, "Halve the stew · Scale the recipes"; where it carried out none,
+  the name of the first Pilot session that ran it; and "Main thread" where Pilot recorded neither.
+  The part has no `Dimension.name` but a `Dimension.naming`, a sub-select on the key alone, which a
+  statement reads once a row over its grouped or limited rows (`statements_rows.with_names`).
+- **What a row opens** (`opens.py`, `Opens`) is one rule, the click's on the screen and the data
+  tools' `drill`: the By a click on a row moves to. A part's row opens the part one level down,
+  `Dimension.next`, or `next_null` from the row of none. A project's opens its units of the widest
+  Work Unit Kind the labeller declares, `next_held`, the kind the most kinds sit in, where it holds
+  one in the view's time, whatever the view's chips keep, its Calls in no unit then under the kind's
+  row of none; else its Pilot sessions (D297, D400). An attribute's row opens its `next`, else the
+  parts' level under the drill. A row of a time opens no By, nor does a Call's. Every row, lane and
+  point answers it as its `next`, and so does a dot of a series, of its own part. Whether a project
+  holds a unit is one read more, `statements.holding`, of a view whose rows or dots are projects.
 - **A Work Unit Kind's part** is a row's unit of that kind, its own Work Unit or the nearest one it
   sits in (`dimensions._level`, a `CASE` up the unit joins), named by the unit's title and by the
   kind's name for one and many alike, `(No <kind>)` for a row with none. It can be an entry's
-  focus. Its row drills to the first kind by its place that sits in it, else to `conversation`, and
-  its row of none to `work_unit`, whose row drills to `conversation` and its row of none to
-  `psession`. It lies along its order, `<key>_start` ("<kind>, in the order started",
+  focus. Its row opens the first kind by its place that sits in it, else `conversation`, and its
+  row of none `work_unit`, whose row opens `conversation` and its row of none `psession`. It lies along its order, `<key>_start` ("<kind>, in the order started",
   `dimensions.kind_order`), each unit by its `started_at`, else its first row's moment, so that the
   units of one parent stand in the order of their start. A key the labeller's code takes is its
   code where Pilot's code has not taken it, else the code with `_2`, `_3`… after it
   (`dimensions.declared_keys`), so a declared code never displaces an entry of Pilot's; a kind's
   order and a Unit Measure's figure are keyed the same way.
 - **The figures** (`measures.py`) are numbers of one fact's row: `cost`, `tokens`, `calls`,
-  `misses`, `miss_cost`, `past_ttl`, `compactions`, `rewinds`, `ctx` (the context's tokens),
-  `waited`, `took`, `turns`, `turn_time`, `failed_turns`, `reported_cost`, `events`,
-  `error_events` and `units`, the Work Units; and a figure of the Work Unit fact per Unit Measure
-  the labeller declares (`measures.measure_figure`), a unit's amount of it. A measure is a figure
-  under an **aggregate**, `sum`, `median`, `mean`, `max`, `p90` or `count`, at a **grain**: any
-  part, or a fact's own rows. A figure says how an item takes its rows together, a sum but for
-  `ctx`, the largest.
+  `misses`, `miss_cost`, `rework_cost`, the cost of the Calls whose Work Unit has a rework kind,
+  `past_ttl`, `compactions`, `rewinds`, `ctx` (the context's tokens), `waited`, `took`, `turns`,
+  `turn_time`, `failed_turns`, `reported_cost`, `events`, `error_events` and `units`, the Work
+  Units; and a figure of the Work Unit fact per Unit Measure the labeller declares
+  (`measures.measure_figure`), a unit's amount of it. A measure is a figure under an **aggregate**,
+  `sum`, `median`, `mean`, `max`, `p90` or `count`, at a **grain**: any part, or a fact's own rows.
+  A figure says how an item takes its rows together, a sum but for `ctx`, the largest.
 - **The built-in ratios**: `overhead`, the cost of Pilot's chats, jobs and runs over that of its
   work items, what ran outside Pilot and Chat's chats in neither; `miss_share`, the misses' cost over all;
   `rework_share`, the cost of work done again, `cost.sum(rework=1)`, over all; and `per_call`, cost
@@ -182,10 +199,14 @@ and no answer, but for the view told in words, whose markers are of the kinds `m
 **Its normal form** (`write`) makes two spellings of one view one address: `wk`, `b`, `mk`, `lit`
 and `ev` sorted with no repeat, the chips, levels and measures in their order, and `t`, `by`, `m`
 and `col` always written. **An entry**, a state that names its focus alone, `f=<dimension>:<key>`,
-the app's way into the dashboard on one thing, is filled in from the record (`AddressService.entry`):
-its focus's path as the drill, By the focus's next part in rows, cost and the cache misses, and the
-quota weeks its Calls fall in, all time where it has none, with a note, "f=<part>: it has no calls
-yet, so the view takes all time.".
+the app's way into the dashboard on one thing, is filled in from the record
+(`AddressService.entry`): its focus's path as the drill, By what a click on the focus opens
+([above](#the-catalogue)) in rows, cost and the cache misses, and the quota weeks its Calls fall in,
+all time where it has none, with a note, "f=<part>: it has no calls yet, so the view takes all
+time.". A part above the focus is a level of the path only where every Call of the focus lies in one
+of it, a project above a Pilot session and above a unit alike (`address.parents`). A state that
+names a time as its By, `by=day`, is read over time at that grain, its By then what its last drill
+level opens.
 
 **A refusal** (`refusal.py`) names every fault at once, each on a line with its part as written,
 what is wrong, the nearest names by spelling and what is allowed there, the short list itself or
@@ -201,12 +222,12 @@ written, its case aside, by the edits between them, a swap of two neighbouring l
 one: within a third of its length, at least one edit and at most three, the nearest three at most.
 A dimension, a measure, an aggregate, a value and a thing's key are matched alike.
 
-**`GET /api/dashboard/address?state=&fix_time=`** answers `{address, look, notes}`: the view's address,
-`#dash/` and the state in its normal form, the state taken with `#dash/` before it or without, its
-look-only parts as that form writes them, and
-the notes. `fix_time` writes the time range as it stands now (`fixed`): a range of days as its two
-dates, a range of quota weeks as their keys, "this quota week" the latest week the record holds, so
-that a link shows the time an answer was about.
+**`GET /api/dashboard/address?state=&fix_time=`** answers `{address, look, notes}`: the view's
+address, `#dash/` and the state in its normal form, the state taken with `#dash/` before it or
+without, its look-only parts as that form writes them, and the notes. `fix_time` writes the time
+range as it stands now (`planner.fixed`): a range of days as its two dates, a range of quota weeks
+as their keys, "this quota week" the latest week the record holds, so that a link shows the time an
+answer was about.
 
 **The file of states**, `backend/dashboard-states/states.json`, holds states as written, each with
 its normal form, its look-only parts, its notes and the query it means, the planner's, or the
@@ -229,11 +250,14 @@ id is done; a unit once it has its end.
 **The peers** (`things.py`) are the one rule every median of a thing reads, the screen's and the
 data tools' alike: the things of the part, and of the role of the thing the view is opened on where
 it has one, that have ended; never the focus's row, a thing still running or the row of none. A
-dimension whose values are no things has every value a peer but those two. A measure's
-**baseline** is the peers' median, their first and third quartiles, how many they are and what they
-are in words, its `over`: "2 ended projects", "3 ended Pilot sessions", "1 ended Errand of the role
-cook". The rows read each row's standing, and the focus's, in one more statement of the read, by
-key over the rows kept (`standings`).
+dimension whose values are no things has every value a peer but those two. Where everything a view
+draws holds the focus, every row, every point or every dot of a panel, as in a view drilled into the
+thing it is opened on, the focus tells nothing apart (`told_apart`): none is marked as holding it,
+and each is a peer as in a view with no focus. A measure's **baseline** is the peers' median, their
+first and third quartiles, how many they are and what they are in words, its `over`: "2 ended
+projects", "3 ended Pilot sessions", "1 ended Errand of the role cook". The rows read each row's
+standing, and the focus's, in one more statement of the read, by key over the rows kept
+(`standings`).
 
 ## The answers
 
@@ -246,8 +270,8 @@ text: the page writes them.
 
 | Route | Answers |
 |---|---|
-| `GET /api/dashboard/rows` | each measure on every row of the By and on the All row, split by the color, in the view's sort, a row of one of the four parts that carry an instant with its `at` (`rows.py`) |
-| `GET /api/dashboard/series` | a view in order or over time: its points along the axis, each measure as a panel with its dots, outliers, rolling band and median, and the markers (`series.py`) |
+| `GET /api/dashboard/rows` | each measure on every row of the By and on the All row, split by the color, in the view's sort; each row with its `next`, the By a click on it moves to, one of the four parts that carry an instant with its `at`, and a Call's with its `conversation` (`rows.py`) |
+| `GET /api/dashboard/series` | a view in order or over time: its latest points along the axis, with how many there are, each measure as a panel with its dots, outliers, rolling band and median, the points' colors and the markers (`series.py`) |
 | `GET /api/dashboard/series/events` | a series' events strip: each point's events by kind and how many are errors, apart from the series so that it never holds the chart up (`strip.py`) |
 | `GET /api/dashboard/lanes` | a lane per row of the By that holds Calls, with each measure, its runs, its waits and its events, and `run_color`, what the runs are colored by (`lanes.py`) |
 | `GET /api/dashboard/items` | the items of the row selected, else of every row, at the view's grain, or an opened item's calls (`items.py`) |
@@ -258,13 +282,14 @@ text: the page writes them.
 | `GET /api/dashboard/words`, `…/master-data`, `…/things`, `…/digest` | the data tools' answers: a view in words, the master data, things found and a thing's digest, which no control of the screen calls ([`data-tools.md`](data-tools.md)) |
 
 - **The rows.** A row is a value of the By any statement reads, `n` its items with a value. A ratio
-  is its two sides divided in the process, none over none or zero. The rows are in the state's sort,
-  else by the first measure, the largest first, at most 2,000 with the count of all; the color's
-  values are those the stacking measures hold on the All row, past 12 folded into one. A measure's
-  `median` is its baseline's, its peers' among the rows ([above](#things-and-their-peers)), and
-  `over` says what they are, none where no row is a peer. A measure whose fact has no By is
-  refused with why, and answered by its stand-in where a figure of a fact that has the By stands
-  for it (`Figure.stands_for`).
+  is its two sides divided in the process, none over none or zero. The rows that hold the focus come
+  first, where it tells them apart ([above](#things-and-their-peers)), each group in the state's
+  sort, else by the first measure, the largest first, at most 2,000 with the count of all; the
+  color's values are those the stacking measures hold on the All row, past 12 folded into one. A
+  measure's `median` is its baseline's, its peers' among the rows
+  ([above](#things-and-their-peers)), and `over` says what they are, none where no row is a peer. A
+  measure whose fact has no By is refused with why, and answered by its stand-in where a figure of a
+  fact that has the By stands for it (`Figure.stands_for`).
 - **Thresholds and the outlier rows.** A chip on the By's rows, `@rows`, keeps or marks the rows
   whose measure passes its number, and `@outliers` the rows whose first measure is an outlier among
   them, above Q3 + 1.5·IQR and at least twice the median, none among fewer than five values or on a
@@ -276,25 +301,35 @@ text: the page writes them.
   plain one. A ratio's threshold is on the By's rows alone, an item having no ratio of its own
   (D290). A row is marked where every mark on the view holds.
 - **The series** takes the By's order dimension in order, the grain over time, the By then playing
-  no part. A sum or a count is a column per point, stacked by the color; a measure over the items of
-  a part other than the points' is the items' dots, at most 4,000; any other one dot a point. A
-  panel's median, its dashed line, is its points' or its dots' baseline, their peers' as the rows'
-  is. The band is the rolling median and its quartiles over `roll`'s items, warmed on the members or items
-  before the window under the scope alone, the latest first (`series.before`). A value whose part
-  has a start of its own, a Pilot session's creation, a Pilot turn's start, a Work Unit's start or
-  a conversation's first Call, is placed at that start and found by it (D311): a few at a time, the
-  latest first, through the index on the start, twice as many each round until enough have rows,
-  their figures read for those found alone. A value with none, a unit with no start or a
-  conversation with no Call, and every value of a part that has no start, the project, the sitting
-  and the Call, is found among the rows of the values with none. So a conversation stands at its
-  first Call whatever a filter keeps of it. A panel's outliers, its points' in order and its dots',
-  are judged by the outlier rows' rule above among the items every row of which carries one
-  `role`, the rest together, and over time the points all together (`series._outlying`). The
-  markers are the latest 24 of a kind within the axis: a version first seen, with the one it
-  followed, or a `Shift` of the marker `model`, where a Work Unit's model and effort, those of its
-  first Call on a main thread, differ from those of the unit of the same role before it, under the
-  scope over all time, at the unit's start, else its first Call's moment, with its `role`, the
-  configuration it ran on and the one before. Every marker is read in one statement on the Calls
+  no part. It answers the latest 2,000 points, `total_points` counting all (D402). A sum or a count
+  is a column per point, stacked by the color; a measure over the items of a part other than the
+  points' is the items' dots, of the series' latest 4,000 those in a point answered, its
+  `total_dots` counting all; any other one dot a point. A panel's median, its dashed line, is its
+  points' or its dots' baseline, their peers' as the rows' is; the medians, the outliers and the
+  markers are those of what is answered. The band is the rolling median and its quartiles over
+  `roll`'s items, and is the whole series': ahead of the first point or dot answered it reads those
+  the cut left out and, where they are too few, the members or items before the window under the
+  scope alone, the latest first (`series.before`), a panel's `before` saying how many it read ahead.
+  A value whose part has a start of its own, a Pilot session's creation, a Pilot turn's start, a
+  Work Unit's start or a conversation's first Call, is placed at that start and found by it (D311):
+  a few at a time, the latest first, through the index on the start, twice as many each round until
+  enough have rows, their figures read for those found alone. A value with none, a unit with no
+  start or a conversation with no Call, and every value of a part that has no start, the project,
+  the sitting and the Call, is found among the rows of the values with none. So a conversation
+  stands at its first Call whatever a filter keeps of it. A panel's outliers, its points' in order
+  and its dots', are judged by the outlier rows' rule above among the items every row of which
+  carries one `role`, the rest together, and over time the points all together (`series._outlying`).
+  A point's `color` is the place, among the color's values, of its largest value by one measure, the
+  cost, or for a color the Calls lack its fact's count (`point_colors.py`), which `colored_by`
+  names; none with the token kinds, and none where every panel draws its items' dots, which take no
+  color. Where no measure stacks, the color's values are the points' own, with that measure's
+  amounts. The measure is read by its fact's scan where the view has one, else by a scan of its own:
+  a series that reads no Call has its points colored too, over all time at the price of that scan
+  (D406). The markers are the latest 24 of a kind within the axis: a version first seen, with the
+  one it followed, or a `Shift` of the marker `model`, where a Work Unit's model and effort, those
+  of its first Call on a main thread, differ from those of the unit of the same role before it,
+  under the scope over all time, at the unit's start, else its first Call's moment, with its `role`,
+  the configuration it ran on and the one before. Every marker is read in one statement on the Calls
   (`statements.markers`), the Calls grouped first by Launch, thread, model and effort, then those
   few rows by a grouping set a marker.
 - **The lanes**, at most 200, the earliest first: a wait is a gap of 60 s or more between a lane's
@@ -319,13 +354,20 @@ text: the page writes them.
   run before it and counts as the runs it holds, so that it draws what it would from every run.
 - **The items** are those of the state's `ig`, else the first measure's grain, else the
   conversations; with an item opened (`it`) its calls; at most 2,000, the earliest first, with the
-  count of all. Each carries the figures the catalogue gives its grain, and an item that is one row
-  of a fact, a call or an event, the dimensions shown with it; an event's key is its kind and the id
-  of the row that records it, `cache_miss:42`.
-- **A conversation's calls**, at most 2,000, are what the reader's calls are. *Took* runs from a
-  Call's sending to its completion, none where Claude Code recorded no sending time (D275);
-  *Waited* is the Call's `waited_seconds`, from its predecessor's completion to its own sending, or
-  to its completion where it has no sending time, so the two never overlap.
+  count of all. Each is named as its row of the By is, a call "Call 12", and carries the figures the
+  catalogue gives its grain, which the answer's `figures` name, a part's rework cost and a call's
+  cache miss's cost and its number of events among them. An item that is one row of a fact, a call
+  or an event, has the dimensions shown with it, the answer's `shows`: a call's model, effort,
+  class, avoidable kind, miss cause, compaction trigger and person among them, and its conversation,
+  by its name, only where the calls listed lie in several. A call's events are all it holds,
+  whatever the view's time and scope keep of them. An event's key is its kind and the id of the row
+  that records it, `cache_miss:42`.
+- **A conversation's calls**, at most 2,000, are what the reader's calls are: each with a call's
+  columns but its conversation, its name, its events, each with its detail, and whether the view's
+  window and scope hold it. *Took* runs from a Call's sending to its completion, none where Claude
+  Code recorded no sending time (D275); *Waited* is the Call's `waited_seconds`, from its
+  predecessor's completion to its own sending, or to its completion where it has no sending time, so
+  the two never overlap.
 
 ### How a statement is built
 
@@ -350,6 +392,12 @@ the rows it hands over:
   and for the All row, in one grouping of two sets. Where a threshold or the outlier rows' chip
   keeps fewer rows, these statements alone run again, narrowed to the rows kept, for the All row no
   sum of the kept rows gives.
+- **A list's count and its lookups are apart from it.** The calls of a list are counted by a read of
+  their own, what a call shows from another table, its trigger and its person, is joined to the
+  calls answered alone, and their figures of another fact, their events, are read by the calls' ids
+  over all time (`statements_items.py`, `items.told`). A pane's search by a conversation's name
+  reads every name in one read where the view is over all time
+  (`dimensions_record.conversation_names`), and each by a read of its own over a window.
 - **A read of a few values** of a Pilot session, a Pilot turn, a conversation, a Work Unit or a
   Work Unit Kind's part, such as a series' members before its range, their roles or their dots,
   also bounds the fact's own column by those values, the rows' Session, the Turns' Sessions, the
@@ -407,6 +455,10 @@ Every read of the engine runs inside `Bounds.read` (`bounds.py`, the container's
 
 The engine's statements run longer than the suite's statement cap and declare their own bound
 ([`suites.md`](suites.md#what-a-tests-teardown-checks)).
+
+How much one answer carries is `Limits` (`limits.py`, the container's `dashboard_limits`), one
+object of the process: a series' 2,000 points and a panel's 4,000 dots, a list's 2,000 items, and
+the reader's 2,000 calls in batches of 200. No setting changes them.
 
 | Setting | Default | |
 |---|---|---|
@@ -475,12 +527,28 @@ the chart's, each joined to its reading's blocks by its `message_id`:
   that holds the call the state selects. Its head says `status`, `served`, `gone` or `refused`, and
   `why`; `total`, `held`, and `stopped` where the reader stopped at 2,000 calls; `batches`, in the
   order to take them, the selected call's first; `characters`, the full texts' sum, and `whole`,
-  whether that is 2,000,000 or less. A gone or refused reading answers `200` with no batch.
+  whether that is 2,000,000 or less. A gone or refused reading answers `200` with no batch. Whatever
+  the status, the head names the conversation, `label`, and on a sub-agent's the one that started
+  it, `started_by`, its id, its name and the `call` that did (D404): the call of the Tool Call the
+  record joins the thread to, else, for a sub-agent of an older Claude Code whose record names none,
+  its main thread with no call; none on a main thread, and where the record does not hold the Tool
+  Call named.
 - **`…/reading/texts?state=`** answers every block a batch cut, whole, in one answer where `whole`
   holds, and none where it does not.
 - **`…/reading/block?state=&call=&part=&index=`** answers one block whole as it opens, by its call,
   its part, `received`, `sent` or `after`, and its place in it; `404` for a block the reading lacks
   on a call the reader holds.
+
+**Who sent a message** (`reader_senders.py`, `Senders`; D403). A message's block has a `writer`,
+`person`, `brief`, `parent`, `notice` or `unknown`, and a `person`. The reading names every message
+Pilot sends alike, a `brief`, so a message a person sent in one of Pilot's chats is told by Pilot's
+Turns: the first message, on from a Turn's `started_at` and before the next Turn's, over every
+Session that names the conversation, whose words are the Turn's `message`, as it was sent or as the
+command Claude Code writes of one that opens on a skill, white space aside. Such a block's `writer`
+is `person`, its `person` the author's handle and its `text` the Turn's own `words`, without what
+Pilot sent ahead of them. A message sent again after a lost session is taken with the first. An
+author who is a service user is no person, and a person who typed in Claude Code has a null
+`person`. A tool call's block has `conversation`, the id of the sub-agent's conversation it started.
 
 What follows the reading's last Call stands on that Call where the reader holds it; a Call the
 reading lacks is `held` false, with no block. The reader's reads of the record run under the bounds
@@ -606,32 +674,38 @@ holds both records, the history's database `pilot` and the copy's `production`.
   blanked, and the settings the database was read at, so that a timing of production's copy can be
   committed: `results/production/` and `results/3000000/`, each a `before.json` and an
   `after.json`. A burst reads the Projects view over all time from one to four clients at once.
+- **Some parts alone** (`--only`): a change that reaches a few statements has their parts timed by
+  themselves, before it and after it, on a fresh copy and on the history,
+  `results/series_items/production/` and `results/series_items/3000000/`. The instance's node is
+  shared and its speed wanders, so the two engines are read in turns, part by part in one sitting,
+  and a row's two times are compared with each other alone.
 
 `report.py` prints the report's tables from the four timings, each record's before and after,
-`--copy` giving production's own size on disk; `report.md` holds them. The report gives each
-part's time on both records before and after, whether its answer after is the one before, the size
-at which it passes two seconds, the plans, the record's size on disk and the burst, and the
-engine's two defaults above are read off it. Its *One walk* prices what the walk's event makes one
-page with the dashboard open read again, the view in view's rows and its quick filters' counts
-([`dashboard-screen.md`](dashboard-screen.md#kept-current)), summed from the parts on both records
-against the walk's 30 s, with an open filter's pane's values beside them (D288); no bar is set for
-it. `tests/tools/` pins the tools.
+`--copy` giving production's own size on disk; `report.md` holds them. The report gives each part's
+time on both records before and after, whether its answer after is the one before, the size at which
+it passes two seconds, the plans, the record's size on disk and the burst, and the engine's two
+defaults above are read off it. The parts timed alone since have a section of their own, whose times
+stand for those parts, and *Past two seconds* names each part by its last timing. Its *One walk*
+prices what the walk's event makes one page with the dashboard open read again, the view in view's
+rows and its quick filters' counts ([`dashboard-screen.md`](dashboard-screen.md#kept-current)),
+summed from the parts on both records against the walk's 30 s, with an open filter's pane's values
+beside them (D288); no bar is set for it. `tests/tools/` pins the tools.
 
 ## Testing it
 
-The engine's suite is `backend/tests/dashboard/`, a module a file of the package, and the one
-rule for every kind of work, a kind's order, the configuration's marker, the outliers among one
-role and work done again, in `test_rules.py`, on invented units and on the scenario's units as the
-stub labeller gives them; the peers' rule in `tests/dashboard/test_things.py`; with the routes'
-in `tests/api/dashboard/` and `tests/api/test_dashboard_store.py`, the store in
-`tests/services/dashboard_store_service/` and `tests/models/test_dashboard.py`, and the
-load's tool in `tests/pilot_mcp/`. `tests/support/dashboard.py` assembles a test's own catalogue
-and reads its answers; the suite drops the process's catalogue before every test. Every test
-database holds Pilot's three system views and the five quick filters, the price file's Prices and
-the fixed rule's quota weeks, which the revisions and `post_migration_hook` write into the suite's
-template. The load is pinned
-on an invented file of the workflow's, `tests/fixtures/workflow_views.json`. A test of a statement's
-plan reads it on `cloned_app`, a clone of the template that no other test has written to
+The engine's suite is `backend/tests/dashboard/`, a module a file of the package, and the one rule
+for every kind of work, a kind's order, the configuration's marker, the outliers among one role and
+work done again, in `test_rules.py`, on invented units and on the scenario's units as the stub
+labeller gives them; the peers' rule in `tests/dashboard/test_things.py`; what a series cut to its
+latest answers in `test_series_latest.py`, and who sent a message in `test_reader_senders.py`; with
+the routes' in `tests/api/dashboard/` and `tests/api/test_dashboard_store.py`, the store in
+`tests/services/dashboard_store_service/` and `tests/models/test_dashboard.py`, and the load's tool
+in `tests/pilot_mcp/`. `tests/support/dashboard.py` assembles a test's own catalogue and reads its
+answers; the suite drops the process's catalogue before every test. Every test database holds
+Pilot's three system views and the five quick filters, the price file's Prices and the fixed rule's
+quota weeks, which the revisions and `post_migration_hook` write into the suite's template. The load
+is pinned on an invented file of the workflow's, `tests/fixtures/workflow_views.json`. A test of a
+statement's plan reads it on `cloned_app`, a clone of the template that no other test has written to
 ([`suites.md`](suites.md#the-backends-databases)), as what earlier tests wrote weighs in the
 planner's estimates, though it was rolled back or emptied. The refusals' texts are pinned in
 `tests/dashboard/test_refusal.py` and the file of states, and the tally's figures
@@ -640,12 +714,19 @@ proved on the suite's PostgreSQL, a statement held running behind a table's lock
 (`tests/support/dashboard.py`, `locked`), a view's read under Waitress serving the app, its client
 gone.
 
-**The bounds on a running backend.** `PUT /api/testing/dashboard-bounds` `{timeout_seconds?, hold?}`,
-in testing mode alone (`backend/app/api/testing_dashboard_bounds.py`), sets the engine's timeout
-for the reads that start from then on, the one the app booted with where it is left out, and,
-with `hold`, has By's counts wait after their first statement until the next `PUT` or their
-deadline, so that a spec sees the task between its first progress update and its end. The
-Playwright fixture `dashboardBounds` (`frontend/tests/support/dashboard-bounds.ts`) sets it and
+**The bounds on a running backend.** `PUT /api/testing/dashboard-bounds`, in testing mode alone
+(`backend/app/api/testing_dashboard_bounds.py`), takes, each left out what the app booted with, for
+the reads that start from then on:
+
+- `timeout_seconds`, the engine's timeout;
+- `hold`, By's counts waiting after their first statement until the next `PUT` or their deadline, so
+  that a spec sees the task between its first progress update and its end;
+- `strip`, a series' events read alone `held`, until the next `PUT` or its deadline, or `refused`,
+  its series answered;
+- `points`, `dots`, `items`, `calls` and `batch`, the answers' limits ([above](#the-bounds)), so
+  that a spec meets each on a few rows.
+
+The Playwright fixture `dashboardBounds` (`frontend/tests/support/dashboard-bounds.ts`) sets it and
 gives the backend its own back after the spec; `NONE_LEFT` has the engine refuse every read at its
 start, `QUERY_TIMEOUT`.
 
@@ -654,11 +735,13 @@ collector's readings route as the collector does, its bearer, its version's `426
 `TRANSCRIPT_GONE`, `304` and the gzipped reading with its `ETag`, so that no suite asks a collector.
 Under pytest the fixture `fake_collector` serves it on a free port and `readings_service` reads it
 into the test's `tmp_path` (`tests/conftest.py`, `tests/support/fake_collector.py`). For Playwright
-it is mounted at `/api/testing/collector`, in testing mode on a stage other than prd, and each backend's
-`COLLECTOR_URL` and `COLLECTOR_TOKEN` point at its own mount
+it is mounted at `/api/testing/collector`, in testing mode on a stage other than prd, and each
+backend's `COLLECTOR_URL` and `COLLECTOR_TOKEN` point at its own mount
 (`frontend/tests/support/backend-env-extensions.ts`). It serves the readings of the scenario a load
 handed it, each the collector's own reading of the scenario's files, so a reading's calls are the
 facts' ([`collection.md`](collection.md#testing-it)), and those a test hands it. A test drives it
 through its verbs, in process or as `POST <base>/fake/<verb>`: `gone` makes a conversation's file
-gone, `too_large` grows its reading past the reader's bounds, `refuse` refuses every ask (`426` or
-`500`), and `asks` lists each ask taken with the validator it named.
+gone, `too-large` has it go on with a line of so many characters, by default past the reader's
+bounds, `refuse` refuses every ask (`426` or `500`) or, with none, no more, and `asks` lists each
+ask taken with the validator it named. A Playwright spec has them of the `collection` fixture,
+`gone`, `goesOn` and `refuse`, which takes a refusal back after the spec.
