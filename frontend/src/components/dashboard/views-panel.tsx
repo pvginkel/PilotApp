@@ -10,7 +10,8 @@
  * tooltip, and opens the view in this tab. At its right, on hover and on focus, a saved view's
  * rename, typed in place, its remove, behind a dialog, and its star; a system view's star alone,
  * since nobody renames, removes or replaces one (F161.7). The lists are everyone's: read again
- * each time the panel shows.
+ * each time the panel shows, by `ViewsPanel`, which writes for the rows too; `NewViewPanel` draws
+ * them.
  */
 
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
@@ -29,7 +30,6 @@ import { Banner, type Wrote } from './banner';
 import { ViewIcon } from './view-tabs';
 
 type Moves = ReturnType<typeof useViewTabMoves>;
-type Writes = ReturnType<typeof useViewWrites>;
 
 interface ViewsPanelProps {
   tab: ViewTab;
@@ -42,7 +42,55 @@ interface ViewsPanelProps {
 export function ViewsPanel({ tab, moves, words, wrote }: ViewsPanelProps) {
   const stored = useQuery({ ...catalogueQuery('stored'), staleTime: 0 });
   const favourites = useQuery({ ...favouritesQuery(), staleTime: 0 });
-  const writes = useViewWrites();
+  const { star, rename, remove } = useViewWrites();
+  return (
+    <>
+      <Banner failures={[failureOf(stored), failureOf(favourites), wrote.failure]} onClose={(failure) => failure === wrote.failure && wrote.close()} />
+      <NewViewPanel
+        views={stored.data?.saved_views ?? undefined}
+        starred={favourites.data?.views}
+        words={words}
+        onOpen={(view) => moves.openView(tab.id, view === null ? null : { id: view.id, name: view.name }, view === null ? SCRATCH : stateOf(view.address))}
+        onStar={(view, on) => star.mutate({ view, on })}
+        renamePending={rename.isPending}
+        onRename={(view, name, { over, taken }) => rename.mutate({ view, name }, { onSuccess: over, onError: (error) => (isNameTaken(error) ? taken() : over()) })}
+        removePending={remove.isPending}
+        onRemove={(view, over) => remove.mutate(view, { onSettled: over })}
+      />
+    </>
+  );
+}
+
+/** How a rename's write ends, told to the field it was typed in. */
+interface RenameEnd {
+  /** The view is renamed, or the write was refused for another reason than its name, which the banner says. */
+  over: () => void;
+  /** Another saved view has the name. */
+  taken: () => void;
+}
+
+/** What a view's row does and writes; a write's flag stands while it is under way. */
+interface ViewActs {
+  onStar: (view: SavedView, on: boolean) => void;
+  renamePending: boolean;
+  onRename: (view: SavedView, name: string, end: RenameEnd) => void;
+}
+
+interface NewViewPanelProps extends ViewActs {
+  /** Every view, system and saved, in the server's order; none until read. */
+  views: readonly SavedView[] | undefined;
+  /** The views starred, by their ids, in the order starred; none until read. */
+  starred: readonly string[] | undefined;
+  words: Words;
+  /** Opens a view in this tab; with none, the start from scratch. */
+  onOpen: (view: SavedView | null) => void;
+  removePending: boolean;
+  /** Removes a view, `over` called once the write has ended, well or not. */
+  onRemove: (view: SavedView, over: () => void) => void;
+}
+
+/** The panel under its banner, on the views and the stars as they are read. */
+export function NewViewPanel({ views, starred, words, onOpen, onStar, renamePending, onRename, removePending, onRemove }: NewViewPanelProps) {
   const [find, setFind] = useState('');
   const [removing, setRemoving] = useState<SavedView | null>(null);
   const cols = useRef<HTMLDivElement>(null);
@@ -62,18 +110,15 @@ export function ViewsPanel({ tab, moves, words, wrote }: ViewsPanelProps) {
     typed('');
   };
 
-  const views = stored.data?.saved_views;
-  const starred = favourites.data?.views;
   const needle = find.trim().toLowerCase();
   const hit = (view: SavedView) => view.name.toLowerCase().includes(needle);
   /** The views of one list as the panel orders them, the starred first; none until both are read. */
   const listed = (system: boolean) => {
-    if (views == null || starred === undefined) return undefined;
+    if (views === undefined || starred === undefined) return undefined;
     const own = views.filter((view) => view.system === system);
     const first = starred.flatMap((id) => own.filter((view) => view.id === id));
     return { all: own.length, shown: [...first, ...own.filter((view) => !starred.includes(view.id))].filter(hit) };
   };
-  const open = (view: SavedView | null) => moves.openView(tab.id, view === null ? null : { id: view.id, name: view.name }, view === null ? SCRATCH : stateOf(view.address));
   const list = (system: boolean, index: number) => (
     <ViewList
       label={system ? 'System views' : 'Saved views'}
@@ -88,15 +133,16 @@ export function ViewsPanel({ tab, moves, words, wrote }: ViewsPanelProps) {
       }
       starred={starred ?? []}
       words={words}
-      writes={writes}
-      onOpen={open}
+      onOpen={onOpen}
+      onStar={onStar}
+      renamePending={renamePending}
+      onRename={onRename}
       onRemove={setRemoving}
       listRef={(element) => void (lists.current[index] = element)}
     />
   );
   return (
     <>
-      <Banner failures={[failureOf(stored), failureOf(favourites), wrote.failure]} onClose={(failure) => failure === wrote.failure && wrote.close()} />
       <div className="dash-panel" aria-label="New view" data-testid="dashboard.panel">
         <div className="dash-views">
           <div className="dash-views-top" data-testid="dashboard.panel.head">
@@ -110,7 +156,7 @@ export function ViewsPanel({ tab, moves, words, wrote }: ViewsPanelProps) {
               onKeyDown={onFindKey}
               data-testid="dashboard.panel.find"
             />
-            <button type="button" className="btn" title="This quota week, by project, cost alone" onClick={() => open(null)} data-testid="dashboard.panel.scratch">
+            <button type="button" className="btn" title="This quota week, by project, cost alone" onClick={() => onOpen(null)} data-testid="dashboard.panel.scratch">
               <Plus className="icon" aria-hidden="true" />
               Start from scratch
             </button>
@@ -127,8 +173,8 @@ export function ViewsPanel({ tab, moves, words, wrote }: ViewsPanelProps) {
           lines={['It is removed for everyone.']}
           note="Tabs that have it open keep what they show."
           act={{ label: 'Remove view', icon: Trash2 }}
-          pending={writes.remove.isPending}
-          onConfirm={() => writes.remove.mutate(removing, { onSettled: () => setRemoving(null) })}
+          pending={removePending}
+          onConfirm={() => onRemove(removing, () => setRemoving(null))}
           onCancel={() => setRemoving(null)}
           testId="dashboard.panel.remove-dialog"
         />
@@ -137,7 +183,7 @@ export function ViewsPanel({ tab, moves, words, wrote }: ViewsPanelProps) {
   );
 }
 
-interface ViewListProps {
+interface ViewListProps extends ViewActs {
   label: string;
   testId: string;
   /** Its views in the panel's order, those the find leaves, and how many it holds; none until read. */
@@ -146,14 +192,13 @@ interface ViewListProps {
   none: string;
   starred: readonly string[];
   words: Words;
-  writes: Writes;
   onOpen: (view: SavedView) => void;
   onRemove: (view: SavedView) => void;
   listRef: (element: HTMLDivElement | null) => void;
 }
 
 /** One list under its heading, which has a line under it while the list is scrolled from its top. */
-function ViewList({ label, testId, views, none, starred, words, writes, onOpen, onRemove, listRef }: ViewListProps) {
+function ViewList({ label, testId, views, none, starred, words, onOpen, onStar, renamePending, onRename, onRemove, listRef }: ViewListProps) {
   const [scrolled, setScrolled] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   return (
@@ -162,7 +207,7 @@ function ViewList({ label, testId, views, none, starred, words, writes, onOpen, 
       <div ref={listRef} className="dash-views-list" onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 0)}>
         {views?.shown.map((view) =>
           renaming === view.id ? (
-            <Renaming key={view.id} view={view} writes={writes} onDone={() => setRenaming(null)} />
+            <Renaming key={view.id} view={view} pending={renamePending} onRename={onRename} onDone={() => setRenaming(null)} />
           ) : (
             <ViewRow
               key={view.id}
@@ -170,7 +215,7 @@ function ViewList({ label, testId, views, none, starred, words, writes, onOpen, 
               starred={starred.includes(view.id)}
               words={words}
               onOpen={() => onOpen(view)}
-              onStar={(on) => writes.star.mutate({ view, on })}
+              onStar={(on) => onStar(view, on)}
               onRename={() => setRenaming(view.id)}
               onRemove={() => onRemove(view)}
             />
@@ -239,28 +284,18 @@ function ViewRow({ view, starred, words, onOpen, onStar, onRename, onRemove }: V
 }
 
 /** A rename, typed in place: Enter saves, Esc or a click away cancels; a name another saved view has is said under the field, which stays open. */
-function Renaming({ view, writes, onDone }: { view: SavedView; writes: Writes; onDone: () => void }) {
+function Renaming({ view, pending, onRename, onDone }: { view: SavedView; pending: boolean; onRename: ViewActs['onRename']; onDone: () => void }) {
   const [name, setName] = useState(view.name);
   const [taken, setTaken] = useState<string | null>(null);
   const { presentation } = readState(stateOf(view.address));
-  const busy = writes.rename.isPending;
   const save = () => {
     const to = name.trim();
-    if (busy) return;
+    if (pending) return;
     if (to === '' || to === view.name) {
       onDone();
       return;
     }
-    writes.rename.mutate(
-      { view, name: to },
-      {
-        onSuccess: onDone,
-        onError: (error) => {
-          if (isNameTaken(error)) setTaken(to);
-          else onDone();
-        },
-      },
-    );
+    onRename(view, to, { over: onDone, taken: () => setTaken(to) });
   };
   return (
     <div className="dash-viewrow renaming" data-testid="dashboard.panel.view" data-view={view.id}>
@@ -284,7 +319,7 @@ function Renaming({ view, writes, onDone }: { view: SavedView; writes: Writes; o
               else if (event.key === 'Escape') onDone();
             }}
             onBlur={() => {
-              if (!busy) onDone();
+              if (!pending) onDone();
             }}
             data-testid="dashboard.panel.view.name-field"
           />
