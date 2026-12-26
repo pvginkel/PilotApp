@@ -216,6 +216,13 @@ class TestWhatAProjectsRowOpens:
 
         assert self._opens(client, state) == {"Bikes": "errand", "Recipes": "psession"}
 
+    def test_a_filter_to_its_chat_leaves_the_recipe_box_opening_its_errands(
+        self, client: FlaskClient, projects: tuple[Project, Project]
+    ) -> None:
+        state = f"t=all&by=project&m=cost.sum&{_chip(projects)}&c=source:chat"
+
+        assert self._opens(client, state) == {"Recipes": "errand"}
+
     def test_its_errands_stand_beside_its_sessions_outside_any(
         self, client: FlaskClient, projects: tuple[Project, Project]
     ) -> None:

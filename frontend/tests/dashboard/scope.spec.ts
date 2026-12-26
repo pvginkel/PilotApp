@@ -4,8 +4,9 @@
  * view's time; the drill path one segmented bar, All first, then a segment per level, its kind small
  * and muted before its value's words; a parent's press goes back to it with its By, All's clears the
  * drill, each a new entry (F160.4); a tab is named by its drill's last level (F161.2). What a row of
- * each By drills into is src/lib/dashboard/scope.test.ts's, and a Call's row, whose conversation is read
- * in the drawer, `reader.spec.ts`'s. A level and a chip opened cold are named by a lookup, and a sitting
+ * each By drills into is src/lib/dashboard/scope.test.ts's, what a project's opens in which time
+ * backend/tests/dashboard/test_tally.py's, and a Call's row, whose conversation is read in the drawer,
+ * `reader.spec.ts`'s. A level and a chip opened cold are named by a lookup, and a sitting
  * by the moment it began. A chip: its sign, a funnel where it filters and a diamond where it marks, which
  * a press flips; its words, its values cut before "n more" and every value in its tooltip, which open its
  * pane; its ×; at most 300 px wide; of a negated chip only "is not" marked out. The filter picker
@@ -115,41 +116,6 @@ test.describe('The drill path', () => {
     await page.goBack();
     await expect(dashboard.pathValues).toHaveText([recipes]);
     await expect(dashboard.labels).toHaveText(['Sort the spices', '(No Errand)']);
-  });
-
-  test('a project with none of its widest kind of work in the view’s time drills into its Pilot sessions, one with it into that, whatever a filter keeps', async ({
-    page,
-    backendUrl,
-    people,
-    projects,
-    collection,
-    shell,
-    dashboard,
-  }) => {
-    const { recipeBox, recipes, bikes, chip } = await tally(people, projects, collection);
-    const between = await betweenTheTurns(page, backendUrl, chip);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`${between}&by=project&m=cost.sum&${chip}`)}`);
-    await expect(dashboard.labels).toHaveText([bikes, recipes]);
-
-    await dashboard.row(recipes).click();
-
-    await expect(dashboard.labels).toHaveText(['Project chat']);
-    expect(stateOf(page)).toContain(`by=psession&m=cost.sum&dr=project:${recipeBox}@project&`);
-    await dashboard.row('Project chat').click();
-    await expect(dashboard.labels).toHaveText(['Turn 1 · person', 'Turn 2 · person']);
-    await expect(dashboard.pathKinds).toHaveText(['Project', 'Pilot session']);
-
-    await dashboard.pathSegments.first().click();
-    await dashboard.row(bikes).click();
-
-    await expect(dashboard.labels).toHaveText(['Tidy the ride notes']);
-    expect(stateOf(page)).toContain('by=errand&');
-
-    // Filtered to its chat, the recipe box still holds its errand over all time.
-    await dashboard.go(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&c=source:chat`));
-    await expect(dashboard.labels).toHaveText([recipes]);
-    await dashboard.row(recipes).click();
-    await expect(dashboard.labels).toHaveText(['(No Errand)']);
   });
 
   test('a row of the last answer drills into nothing while the answer for the time shown has not come', async ({
