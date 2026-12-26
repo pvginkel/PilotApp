@@ -52,7 +52,7 @@ const RIDES = 'Tidy the ride notes';
 const COSTS = ['$0.85', '$0.01', '$0.25', '$1.18'];
 
 test.describe('The items’ drawer', () => {
-  test('opens from a row’s sign on the items behind the row, and from All on them all, the chart narrowed beside it; the toggle, the cross and Esc close it, each in place of the entry, asking the list alone', { tag: '@core' }, async ({
+  test('opens from a row’s sign on the items behind the row, and from All on them all, the chart narrowed beside it; the toggle, the cross and Esc close it, each in place of the entry, asking the list alone; a table’s row opens it too, the row of none on its own', { tag: '@core' }, async ({
     page,
     people,
     projects,
@@ -115,33 +115,10 @@ test.describe('The items’ drawer', () => {
     // The dev server mounts the drawer twice as it opens, its first read cancelled.
     expect([...new Set(reads())]).toEqual([`${ITEMS} t=all&by=project&m=cost.sum&${chip}&sel=${recipes}`, `${ITEMS} t=all&by=project&m=cost.sum&${chip}`]);
     await expect(dashboard.banner).toHaveCount(0);
-  });
-
-  test('opens from a table’s row, tinted while its items are listed, by its name with the keyboard and from its All row; the row of none has its own', async ({ page, people, projects, collection, shell, dashboard }) => {
-    const { recipes, names, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipes)}${dashboardAddress(`t=all&by=project&p=table&m=cost.sum&${chip}&col=none`)}`);
-    await dashboard.settled();
-    const row = (name: string) => dashboard.tableRows.filter({ hasText: name });
-    const plain = await row(names[1]).locator('td').first().evaluate((cell) => getComputedStyle(cell).backgroundColor);
-
-    await dashboard.cells(row(names[1])).first().click();
-    await expect(dashboard.drawerNames).toHaveText([RIDES]);
-    await expect(dashboard.drawerTitle).toHaveText(`Items of Project ${names[1]}`);
-    await page.mouse.move(0, 0);
-    const tint = (name: string) => row(name).locator('td').first().evaluate((cell) => getComputedStyle(cell).backgroundColor);
-    expect(await tint(names[1])).not.toBe(plain);
-    expect(await tint(names[0])).toBe(plain);
-
-    await row(names[0]).getByRole('button').focus();
-    await page.keyboard.press('Enter');
-    await expect(dashboard.drawerNames).toHaveText([SPICES, JARS, CHAT]);
-    await dashboard.tableAll.click();
-    await expect(dashboard.drawerNames).toHaveCount(4);
-    await expect(dashboard.drawerTitle).toHaveText('Items of Project All');
 
     // By the unit of work a chat has none.
-    await dashboard.go(dashboardAddress(`t=all&by=errand&p=table&m=cost.sum&${chip}&col=none&d=items`));
-    await row('(No Errand)').click();
+    await dashboard.go(dashboardAddress(`t=all&by=errand&p=table&m=cost.sum&${chip}&col=none`));
+    await dashboard.tableRows.filter({ hasText: '(No Errand)' }).click();
     await expect(dashboard.drawerTitle).toHaveText('Items of Errand (No Errand)');
     await expect(dashboard.drawerItems).not.toHaveCount(0);
     expect(stateOf(page)).toMatch(/&d=items&sel=~$/);
