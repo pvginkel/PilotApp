@@ -23,7 +23,6 @@ import { projectAddress } from '../projects';
  */
 export class OverlayPage {
   readonly root: Locator;
-  readonly backdrop: Locator;
   readonly head: Locator;
   readonly title: Locator;
   /** The title's icon: an attachment's clip, or which of the project's own documents shows (PROJECT_DOCUMENT_ICONS). */
@@ -45,7 +44,6 @@ export class OverlayPage {
   readonly unsent: Locator;
   readonly doneChip: Locator;
   readonly edited: Locator;
-  readonly maximize: Locator;
   readonly close: Locator;
   /** The head's link icon and Discuss, the pair, shown always (F187.1, F39.1). */
   readonly link: Locator;
@@ -100,7 +98,6 @@ export class OverlayPage {
 
   constructor(private readonly page: Page) {
     this.root = page.getByTestId('overlay');
-    this.backdrop = page.getByTestId('overlay.backdrop');
     this.head = this.root.getByTestId('overlay.head');
     this.title = this.root.getByTestId('overlay.title');
     this.icon = this.title.locator('svg');
@@ -115,7 +112,6 @@ export class OverlayPage {
     this.unsent = this.head.getByTestId('timeline.item.unsent');
     this.doneChip = this.root.getByTestId('overlay.done-chip');
     this.edited = this.head.getByTestId('timeline.item.edited');
-    this.maximize = this.root.getByTestId('overlay.maximize');
     this.close = this.root.getByTestId('overlay.close');
     this.link = this.head.getByTestId('overlay.link');
     this.discuss = this.head.getByTestId('overlay.discuss');
