@@ -223,10 +223,11 @@ so a plain run of a targeted spec, takes none and starts at once (D321). A backe
 workers, `-n 1` among them, takes the same lock before its workers start and holds it until it ends
 (`backend/tests/support/suite_lock.py`, D152); a run on one process, a targeted `uv run pytest`,
 takes none. The frontend's unit suite takes none either, though it runs on four workers: it starts
-no backend and no database, and its load on the node is small. So a `kc project test` takes the lock
-twice, once for the backend's suite and once for Playwright's, whether it runs the whole suites or a
-gate's selection of them, and so do the direct runs of [a full run by hand](#a-full-run-by-hand).
-One that runs a list of tests alone takes none, since it is on one process.
+no backend and no database, and is over in about a minute and a half. So a `kc project test` takes
+the lock twice, once for the backend's suite and once for Playwright's, whether it runs the whole
+suites or a gate's selection of them, and so do the direct runs of
+[a full run by hand](#a-full-run-by-hand). One that runs a list of tests alone takes none, since it
+is on one process.
 
 **A run that finds the lock held stops at once** (D365), having run nothing, and exits with 75: that
 is no failure of the slice. Its one line, in the same words in the two suites that take it, says
