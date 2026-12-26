@@ -1,15 +1,11 @@
 /**
- * A reply's step lines in the Chat tab (decisions 3 and 4), as the session log draws them too: a
- * tool call's line in one colour, a failed one red throughout, with its code — a command without a
- * description, a path, a glob — in the mono face, a search's pattern in its quotes, a command's
- * description standing alone, without the verb, and an agent's description before its type (C4).
- * The words of every other call, running and done (W2), and an MCP server's calls counted under its
- * name are src/lib/chat/tools.test.ts's. A run of calls is one line whose failures are a count, the
- * one red in it (C3). The icons' places, a run's box, the moment
- * a run's line holds its words and a call's spinner are src/components/chat/reply-steps.browser.test.tsx's.
+ * A reply's step lines in the Chat tab (decisions 3 and 4): Claude's own lines, as its session streams
+ * them, are a run of calls in one line, its failures a count (C3), and an agent's card. How the lines are
+ * drawn, their colours, their code, their icons and their moments, is
+ * src/components/chat/reply-steps.browser.test.tsx's and reply-steps-run.browser.test.tsx's, and the
+ * words of each call src/lib/chat/tools.test.ts's.
  */
 
-import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 
@@ -27,17 +23,8 @@ const toolResult = (id: string, content: string, isError = false) =>
     parent_tool_use_id: null,
   });
 
-const colour = (part: Locator) => part.evaluate((element) => getComputedStyle(element).color);
-
-/** The run's own line, the button over its calls. */
-const headOf = (run: Locator) => run.getByRole('button').first();
-
-/** The mouse away from the lines, so that no line takes its hover's colour. */
-const away = (page: Page) => page.mouse.move(0, 0);
-
 test.describe('A reply’s step lines', () => {
-  test('are one colour, a failed call red throughout and a run’s failures a red count alone; code in the mono face, a description without the verb, an agent’s before its type', { tag: '@core' }, async ({
-    page,
+  test('stand for the calls Claude makes as its session streams: a run of them one line with its count of failures, which opens to each, and an agent’s its card', { tag: '@core' }, async ({
     people,
     projects,
     controller,
@@ -66,35 +53,9 @@ test.describe('A reply’s step lines', () => {
     ]);
 
     const run = chat.root.getByTestId('chat.run');
-    const head = headOf(run);
-    await expect(head).toHaveText('Read a file, ran 2 commands, searched 2 times · 5 steps · 1 failed');
-    const failed = run.getByTestId('chat.run.failed');
-    await expect(failed).toHaveText('1 failed');
+    await expect(run).toHaveText('Read a file, ran 2 commands, searched 2 times · 5 steps · 1 failed');
     await expect(chat.root.getByTestId('chat.agent')).toHaveText('Find the cue · Explore agent');
-
-    await head.click();
-    const tools = run.getByTestId('chat.tool');
-    await expect(tools).toHaveText([
-      'Read …/Example/README.md',
-      'Run the backend tests',
-      'Ran git status --short',
-      'Searched for “cue” in …/src/chat — failed',
-      'Listed src/**/*.css',
-    ]);
-    const mono = tools.locator('.mono');
-    await expect(mono).toHaveText(['…/Example/README.md', 'git status --short', '…/src/chat', 'src/**/*.css']);
-    await expect(mono.first()).toHaveCSS('font-family', /monospace/);
-    await expect(tools.nth(1).locator('.mono')).toHaveCount(0);
-
-    await away(page);
-    const muted = await colour(tools.first().getByRole('button'));
-    const red = await colour(tools.nth(3).getByRole('button'));
-    expect(red).not.toBe(muted);
-    // The code takes its line's colour, on the red line too.
-    expect(await colour(mono.first())).toBe(muted);
-    expect(await colour(tools.nth(3).locator('.mono'))).toBe(red);
-    // The run's line keeps the usual colour; its count of failures alone is red.
-    expect(await colour(head)).toBe(muted);
-    expect(await colour(failed)).toBe(red);
+    await run.getByRole('button').click();
+    await expect(run.getByTestId('chat.tool')).toHaveCount(5);
   });
 });
