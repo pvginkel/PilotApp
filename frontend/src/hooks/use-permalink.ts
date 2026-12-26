@@ -10,7 +10,7 @@ import { useQueries, useQuery } from '@tanstack/react-query';
 import { toApiError } from '@/lib/api/api-error';
 import { api } from '@/lib/api/generated/client';
 import type { components } from '@/lib/api/generated/types';
-import { ownLinksIn, readable } from '@/lib/permalinks';
+import { ownLinksIn, readable, withFullLinks } from '@/lib/permalinks';
 
 /** A link as read: the project its folder names, and the thing its path names there, null where it names none. */
 export type Permalink = components['schemas']['PermalinksSchema.7c55d22.PermalinkSchema'];
@@ -77,16 +77,14 @@ export function usePermalink(link: string | null): Permalink | undefined {
 }
 
 /**
- * `text` with each link of Pilot's own in it as the full one, the thing's current link, the form a
- * copy hands out (F185.4); one not read yet, or naming nothing, as written.
+ * `text` with each link of Pilot's own in it as the full one (`withFullLinks`), the form a copy hands
+ * out (F185.4), each read as the link drawn is.
  */
 export function useFullLinks(text: string): string {
-  const pieces = ownLinksIn(text);
   const reads = useQueries({
-    queries: pieces
+    queries: ownLinksIn(text)
       .filter((piece) => piece.own)
       .map(({ text: link }) => ({ queryKey: [PERMALINK, link], queryFn: () => ask(link), enabled: readable(link) })),
   });
-  let read = 0;
-  return pieces.map((piece) => (piece.own ? (reads[read++]!.data?.thing?.link ?? piece.text) : piece.text)).join('');
+  return withFullLinks(text, reads.map(({ data }) => data));
 }

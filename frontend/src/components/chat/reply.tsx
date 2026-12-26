@@ -6,24 +6,23 @@
  * party's mark, Pilot's avatar or Claude's mark (F181.7, F178.4), and its time, "· Stopped" by a
  * stopped turn's and "· Failed" in red by a failed one's (F44), then the copy of what the party
  * said in it, its texts as written, a blank line apart, each link of Pilot's own in them the full
- * one (F185.4).
+ * one (F185.4; reply-copy.tsx).
  */
 
 import { CircleAlert } from 'lucide-react';
 import { sentFromHere } from '@/hooks/use-chats';
-import { useFullLinks } from '@/hooks/use-permalink';
 import { activityOf } from '@/lib/chat/activity';
 import { duration } from '@/lib/chat/format';
 import type { Phantom } from '@/lib/chat/stream-state';
 import type { TurnView } from '@/lib/chat/view';
 import { Avatar } from '@/components/shared/avatar';
 import { ClaudeMark } from '@/components/shared/claude-mark';
-import { CopyButton } from '@/components/shared/copy-button';
 import { Time } from '@/components/shared/time';
 import { useNow } from '@/hooks/use-now';
 import { cn } from '@/lib/utils';
 import type { Party } from './party';
 import { PhantomReply } from './phantom-reply';
+import { ReplyCopy } from './reply-copy';
 import { ReplySteps } from './reply-steps';
 import { StepLine } from './step-line';
 import { WorkingCue } from './working-cue';
@@ -95,8 +94,7 @@ export function Reply({
   liveFrom: number | null;
   streamed?: ReadonlySet<number>;
 }) {
-  // Read for the copy once the turn has ended, which alone shows it: a link still streaming is no link yet.
-  const said = useFullLinks(turn.state === 'running' ? '' : turn.steps.flatMap((step) => (step.kind === 'text' ? [step.text.trim()] : [])).join('\n\n'));
+  const said = turn.steps.flatMap((step) => (step.kind === 'text' ? [step.text.trim()] : [])).join('\n\n');
   return (
     <div className="flex min-w-0 flex-col" data-testid="chat.answer">
       <ReplyBody turn={turn} phantom={phantom} liveFrom={liveFrom} streamed={streamed} />
@@ -111,7 +109,8 @@ export function Reply({
             <Time at={turn.endedAt} format="clock" />
             {turn.state === 'interrupted' && <span>· Stopped</span>}
             {turn.state === 'failed' && <span className="text-destructive-text">· Failed</span>}
-            {said !== '' && <CopyButton content={said} title="Copy the reply" noun="reply" className="-my-1 [--h:24px]" testId="chat.answer.copy" />}
+            {/* Its links are read once the turn has ended, which alone shows it: a link still streaming is no link yet. */}
+            {said !== '' && <ReplyCopy said={said} />}
           </div>
         )
       )}

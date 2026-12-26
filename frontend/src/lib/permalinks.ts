@@ -6,7 +6,7 @@
  * is no link — a card, a commit, a slice number, a run's own id — is read as one (F186.7).
  */
 
-import type { Thing } from '@/hooks/use-permalink';
+import type { Permalink, Thing } from '@/hooks/use-permalink';
 import { screenOf } from '@/lib/screens';
 
 /** A link written in text: up to a space, a bracket or a quote. */
@@ -96,6 +96,17 @@ export function ownLinksIn(text: string): TextPiece[] {
   }
   if (at < text.length) pieces.push({ text: text.slice(at) });
   return pieces;
+}
+
+/**
+ * `text` with each link of Pilot's own in it as the full one, its thing's current link, by what its
+ * links read as, in the order it holds them; one not read yet, or naming nothing, as written.
+ */
+export function withFullLinks(text: string, reads: readonly (Permalink | undefined)[]): string {
+  let read = 0;
+  return ownLinksIn(text)
+    .map((piece) => (piece.own ? (reads[read++]?.thing?.link ?? piece.text) : piece.text))
+    .join('');
 }
 
 /** The link a streamed text ends on, still being written: one that the next delta may go on. */
