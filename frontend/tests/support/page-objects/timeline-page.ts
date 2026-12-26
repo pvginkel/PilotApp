@@ -136,10 +136,9 @@ export class TimelinePage {
       lineTime: root.getByTestId('timeline.line.time'),
       said: root.getByTestId('timeline.line.said'),
       note: root.getByTestId('timeline.line.note'),
-      /** A line's Undo, Open, link icon and Discuss; they show off a phone only while the mouse is on its `line` or the focus in it (F13.8). */
+      /** A line's Undo, Open and Discuss; they show off a phone only while the mouse is on its `line` or the focus in it (F13.8). */
       undo: root.getByTestId('timeline.line.undo'),
       open: root.getByTestId('timeline.line.open'),
-      lineLink: root.getByTestId('timeline.line.link'),
       lineDiscuss: root.getByTestId('timeline.line.discuss'),
       /** A done work item's Close among the line's actions while its run waits on its documents; its question is `work.closeAsk`. */
       lineClose: root.getByTestId('timeline.line.close'),
@@ -411,7 +410,7 @@ function documentNoteParts(within: Locator) {
  * Pilot's alert on a document (F168.6) within `within`: its text, its button to the ask to answer
  * first, and on a phone its chevron; `data-open` on its root says whether a phone shows it whole.
  */
-export function alertParts(within: Locator) {
+function alertParts(within: Locator) {
   const root = within.getByTestId('timeline.item.send-alert');
   return {
     root,
@@ -475,16 +474,13 @@ export function blockParts(page: Page, root: Locator) {
     /** "Pilot's work left it undone", in the head of a claimed action Pilot's work handed back (F21.6). */
     undone: root.getByTestId('timeline.block.undone'),
     /**
-     * A held block's line: the heading, what Pilot does going to the work item, its pulse, the
-     * chevron, and the section opened under it.
+     * A held block's line: the heading, and what Pilot does going to the work item, with its pulse.
      */
     held: {
       line: root.getByTestId('timeline.block.held'),
       heading: root.getByTestId('timeline.block.held.heading'),
       pilots: root.getByTestId('timeline.block.held.pilots'),
       pulse: root.getByTestId('timeline.block.held.pilots.pulse'),
-      toggle: root.getByTestId('timeline.block.held.toggle'),
-      body: root.getByTestId('timeline.block.held.body'),
     },
     /**
      * Pilot's note inside the block (F168.1): its triangle, its text, the answer it suggests and the

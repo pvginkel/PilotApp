@@ -3,7 +3,7 @@ import type { UiStateTestEvent } from '@/lib/test/test-events';
 import { askOf } from '../ask';
 import { waitTestEvent } from '../helpers';
 import { topUnder } from '../landing';
-import { alertParts, blockParts, settledHeadParts, settledParts } from './timeline-page';
+import { blockParts, settledHeadParts, settledParts } from './timeline-page';
 import { projectAddress } from '../projects';
 
 /**
@@ -61,8 +61,6 @@ export class OverlayPage {
   readonly undo: Locator;
   readonly body: Locator;
   readonly summary: Locator;
-  /** Pilot's alert for what the document's Send starts, the head's last line (F168.6). */
-  readonly alert: ReturnType<typeof alertParts>;
   readonly document: Locator;
   readonly blocks: Locator;
   readonly settled: Locator;
@@ -70,13 +68,10 @@ export class OverlayPage {
   readonly writing: Locator;
   readonly empty: Locator;
   readonly failed: Locator;
-  /** A registered document's body while it awaits its read. */
-  readonly unread: Locator;
   /** The strip under the head while the document is Pilot's (F28.9), and its Stop's question: its act Stop and take over and Cancel. */
-  readonly strip: { root: Locator; text: Locator; link: Locator; stop: Locator; stopAsk: ReturnType<typeof askOf> };
-  /** The foot's Cancel of a document a run of Pilot's put to the person (F28.9): its line, the line's links, its button. */
+  readonly strip: { root: Locator; link: Locator; stop: Locator; stopAsk: ReturnType<typeof askOf> };
+  /** The foot's Cancel of a document a run of Pilot's put to the person (F28.9): its line's links, its button. */
   readonly cancel: {
-    line: Locator;
     links: Locator;
     button: Locator;
     /** The Cancel's question, the app's one question under its button: its act End that work and Cancel. */
@@ -134,7 +129,6 @@ export class OverlayPage {
     this.undo = this.head.getByTestId('overlay.undo');
     this.body = this.root.getByTestId('overlay.body');
     this.summary = this.root.getByTestId('overlay.summary');
-    this.alert = alertParts(this.head);
     this.document = this.root.getByTestId('overlay.document');
     this.blocks = this.root.getByTestId('timeline.block');
     this.settled = this.root.getByTestId('timeline.settled');
@@ -142,18 +136,15 @@ export class OverlayPage {
     this.writing = this.root.getByTestId('timeline.writing');
     this.empty = this.root.getByTestId('overlay.empty');
     this.failed = this.root.getByTestId('overlay.failed');
-    this.unread = this.root.getByTestId('overlay.unread');
     const strip = this.root.getByTestId('overlay.pilot-strip');
     this.strip = {
       root: strip,
-      text: strip.getByTestId('overlay.pilot-strip.text'),
       link: strip.getByTestId('overlay.pilot-strip.link'),
       stop: strip.getByTestId('overlay.pilot-strip.stop'),
       stopAsk: askOf(page, 'overlay.pilot-strip.stop-ask'),
     };
     this.foot = this.root.getByTestId('overlay.foot');
     this.cancel = {
-      line: this.foot.getByTestId('overlay.cancel.line'),
       links: this.foot.getByTestId('overlay.cancel.link'),
       button: this.foot.getByTestId('overlay.cancel'),
       ask: askOf(page, 'overlay.cancel-ask'),
@@ -214,17 +205,14 @@ export class OverlayPage {
   }
 
   /**
-   * The section of the pass that asked the writer `nth` (F52.2): its head, the reply's stamp,
-   * its questions, each by its block's id with its words, its part of the reply and that the reply is
-   * awaited, and the reply whole.
+   * The section of the pass that asked the writer `nth` (F52.2): the reply's stamp and a
+   * question by its block's id, with its words, its part of the reply and that the reply is awaited.
    */
   clarification(nth = 0) {
     const root = this.clarifications.nth(nth);
     return {
       root,
-      head: root.getByTestId('overlay.clarification.head'),
       replied: root.getByTestId('overlay.clarification.replied'),
-      questions: root.getByTestId('overlay.clarification.question'),
       question: (blockId: string) => {
         const question = root.locator(`[data-testid="overlay.clarification.question"][data-block="${blockId}"]`);
         return {
@@ -233,10 +221,6 @@ export class OverlayPage {
           awaited: question.getByTestId('overlay.clarification.awaited'),
         };
       },
-      /** The reply whole, under the questions, where it did not keep the headings asked for. */
-      reply: root.locator(':scope > [data-testid="overlay.clarification.reply"]'),
-      /** Every reply in the section, a question's part or the whole. */
-      replies: root.getByTestId('overlay.clarification.reply'),
     };
   }
 
