@@ -212,15 +212,6 @@ export class Projects {
     expect(response.status(), await response.text()).toBe(204);
   }
 
-  /** A person's answer to a block of the open project's handbook, or of its project document (`draft`). */
-  async answerProjectDocument(projectId: string, role: 'handbook' | 'draft', block: string, answer: string, handle: string): Promise<void> {
-    const path = `${slugOf(projectId)}/${role === 'handbook' ? 'handbook.md' : 'project.md'}`;
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/sync/answer`, {
-      data: { path, block, answer, user: handle },
-    });
-    expect(response.status(), await response.text()).toBe(200);
-  }
-
   /** The signed-in person's answer to a block, with a note. */
   async answer(itemId: string, blockId: string, answer: string, note?: string): Promise<void> {
     const response = await this.page.request.post(`${this.backendUrl}/api/items/${itemId}/blocks/${blockId}/answer`, {

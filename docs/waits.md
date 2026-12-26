@@ -272,6 +272,9 @@ gate included, `tests/api/items/test_items_live.py`'s `TestRequest` and
 The Playwright suite's backends wait a day before the batcher places a run
 (`WAIT_QUIET_WINDOW_SECONDS` in `frontend/tests/support/backend-env-extensions.ts`), so a firing
 stays pending there until a spec places its run. The `waits` fixture (`frontend/tests/support/waits.ts`)
-wraps the routes: `add`, `transition`, `due`, `run` and `close`. A run starts in the fake
+wraps the routes: `add`, `transition`, `run` and `close`. A run starts in the fake
 controller's store environment, which the `chats` fixture readies, and the fake's `finish` of its
-turn leaves its firings `left_open`. The specs are `frontend/tests/timeline/waits.spec.ts`.
+turn leaves its firings `left_open`. The specs are `frontend/tests/timeline/waits.spec.ts`: a
+firing that comes in live, a request, and Pilot's close. What a wait draws, its cards, its states, its
+due time and its button, is `frontend/src/components/timeline/wait.browser.test.tsx`'s, and the due
+time's words `src/lib/utils/time-format.test.ts`'s.

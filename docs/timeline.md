@@ -855,7 +855,7 @@ the documents (`card.spec.ts`, `settled.spec.ts`), Pilot's note and its alert (`
 (`conversations.spec.ts`, [`conversations.md`](conversations.md#testing-it)) and the debrief's notice
 as it is placed (`debrief-notice.spec.ts`). `tests/work/claimed.spec.ts` and
 `tests/chat/cancel-ask.spec.ts` have the cancelled mark, `frontend/tests/work/timeline.spec.ts` the
-work items ([`work.md`](work.md)), and the `waits` fixture a wait's cards and its time
+work items ([`work.md`](work.md)), and the `waits` fixture a wait, its firings and its run
 ([`waits.md`](waits.md)).
 
 What the timeline draws of what it read, and what a press on it calls, is the unit tests', beside the
@@ -893,8 +893,7 @@ address (`openAt`), and reads its items, blocks, segments, cards, settled lines,
 the urgent banner (`banners`, one or none, and `bannerMore`) and done lines, their
 title (`lineTitle`, a link), Open, Undo and Discuss, shown in a desktop spec only after
 `item.line.hover()` or the focus in the line, and *In the chat*, Pilot's job on an item
-(`item(id).job`: `root`, `pulse`, `retry`, `retryAsk`; on a phone a line's menu, `lineMenu` and
-`lineMenuDiscuss`), an opened settled section's head (`settledHead(blockId)`), an item's head that says Pilot asked its writer
+(`item(id).job`: `root`, `pulse`, `retry`), an opened settled section's head (`settledHead(blockId)`), an item's head that says Pilot asked its writer
 (`item(id).writerAsked`, pinned in `frontend/tests/work/registered.spec.ts`), a block's head that
 says so, a claimed action's line and its work item's link, and the mark of Pilot's work that left
 it undone (`writerAsked`, `claim`, `claimWork`, `undone`, pinned in
@@ -906,15 +905,15 @@ buttons and Send (`archiveQuestion`), the ready box (`ready`, `{root,
 resume, line}`, its Resume's form event `timeline.ready.resume`, pinned in `create-project.spec.ts`),
 a block's Send (`block.answerSend`, `confirm.answerSend` on a confirmation's card), an open item's
 kind and its fold (`timeline.item.kind`, `item.fold`, the box's `data-folded`), a conversation's
-box and line (`conversation(id)`: `head`, `kind`, `environment`, `session`, `live`, `running`,
-`stop`, `title`; `line`, `lineKind`, `lineTitle`, `open`, `lineTime`) and a wait's
-button, what it waits on, its firings, its note and its phone menu (`item(id).wait`), the work
+box and line (`conversation(id)`: `environment`, `session`, `live`, `running`,
+`stop`, `title`; `lineTitle`, `open`, `lineTime`) and a wait's
+button, what it waits on, its firings and its note (`item(id).wait`), the work
 items a debrief's notice carries with their stages' times, Pilot's lines and its Details
 (`item(id).stages`, `item(id).stage(workId)`, `item(id).notable`, `item(id).debriefDetails`) and the
-parts under it (`item(id).debriefs`, `item(id).carried(workId)`), Pilot's note in
-a block (`pilotsNote`: `root`, `mark`, `text`, `answer`, `note`, `line`, `toggle`, `take`, `offer`,
+parts under it (`item(id).carried(workId)`), Pilot's note in
+a block (`pilotsNote`: `root`, `mark`, `text`, `answer`, `note`, `line`, `toggle`, `take`,
 `start`), on an inline document or a one-ask item (`item(id).pilotsNote`) and its alert
-(`item(id).alert`: `go`, `toggle`), which `projects.note(itemId, {block?, text?, suggested_answer?, suggested_note?,
+(`item(id).alert`: `go`), which `projects.note(itemId, {block?, text?, suggested_answer?, suggested_note?,
 offer?})` and `projects.alert(itemId, {text, awaits})` write as the pass does
 (`tests/timeline/pilots-note.spec.ts`, `send-alert.spec.ts`); `slowNetwork`
 (`tests/support/network.ts`) holds a write on its way, to see what shows while it saves. Whether an

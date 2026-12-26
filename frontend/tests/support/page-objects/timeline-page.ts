@@ -258,7 +258,6 @@ export class TimelinePage {
       stage: (workId: string) => stageParts(root, workId),
       notable: root.getByTestId('timeline.debrief.notable'),
       debriefDetails: root.getByTestId('timeline.debrief.details'),
-      debriefs: root.getByTestId('timeline.debrief'),
       carried: (workId: string) => carriedParts(root, workId),
       card: {
         root: root.getByTestId('timeline.item.card'),
@@ -296,17 +295,14 @@ export class TimelinePage {
     };
   }
 
-  /** An open confirmation's card: its proposal, Yes and No in its block, the block's Send (F32.3), No's console, Details. */
+  /** An open confirmation's card: its proposal, Yes and No in its block, the block's Send (F32.3), the field of No's console, Details. */
   private confirm(item: Locator) {
     return {
       proposal: item.getByTestId('timeline.confirm.proposal'),
       yes: item.getByTestId('timeline.confirm.yes'),
       no: item.getByTestId('timeline.confirm.no'),
       answerSend: item.getByTestId('timeline.block.send'),
-      console: item.getByTestId('timeline.confirm.console'),
       field: item.getByTestId('timeline.confirm.console.field'),
-      send: item.getByTestId('timeline.confirm.console.send'),
-      cancel: item.getByTestId('timeline.confirm.console.cancel'),
       details: item.getByTestId('timeline.confirm.details'),
       prose: item.getByTestId('timeline.confirm.prose'),
     };
@@ -406,7 +402,7 @@ export function etaPopParts(within: Locator | Page, testId: string) {
 }
 
 /** Pilot's note on a document as a whole (F168.5) within `within`: its triangle and its text. */
-export function documentNoteParts(within: Locator) {
+function documentNoteParts(within: Locator) {
   const root = within.getByTestId('timeline.item.pilots-note');
   return { root, mark: root.getByTestId('timeline.item.pilots-note.mark'), text: root.getByTestId('timeline.item.pilots-note.text') };
 }
@@ -421,7 +417,6 @@ export function alertParts(within: Locator) {
     root,
     text: root.locator('.da-text'),
     go: root.getByTestId('timeline.item.send-alert.go'),
-    toggle: root.getByTestId('timeline.item.send-alert.toggle'),
   };
 }
 
@@ -505,17 +500,14 @@ export function blockParts(page: Page, root: Locator) {
       line: root.getByTestId('timeline.block.pilots-note.line'),
       toggle: root.getByTestId('timeline.block.pilots-note.toggle'),
       take: root.getByTestId('timeline.block.pilots-note.take'),
-      /** The work it offers on an action, and the button that starts it (F168.7). */
-      offer: root.getByTestId('timeline.block.pilots-note.offer'),
+      /** The button that starts the work it offers on an action (F168.7). */
       start: root.getByTestId('timeline.block.pilots-note.start'),
     },
     toggle: root.getByTestId('timeline.block.toggle'),
     answered: root.getByTestId('timeline.block.answered'),
     /** *In the chat*, on an answer given in the chat. */
     inChat: root.getByTestId('timeline.block.in-chat'),
-    who: root.getByTestId('timeline.block.who'),
     time: root.getByTestId('timeline.block.time'),
-    deferred: root.getByTestId('timeline.block.deferred'),
     note: root.getByTestId('timeline.block.note'),
     said: root.getByTestId('timeline.block.said'),
     answerField: root.getByTestId('timeline.block.field'),
@@ -536,6 +528,5 @@ export function blockParts(page: Page, root: Locator) {
     proposal: root.getByTestId('timeline.confirm.proposal'),
     yes: root.getByTestId('timeline.confirm.yes'),
     no: root.getByTestId('timeline.confirm.no'),
-    noField: root.getByTestId('timeline.confirm.console.field'),
   };
 }

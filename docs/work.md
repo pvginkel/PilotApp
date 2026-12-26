@@ -673,10 +673,10 @@ withdrawal and Retry; `test_job_use_pause.py` what goes on under a pause), `test
 `brief/` and
 `backend/tests/models/work/test_work.py` (`retried_by`), and where each shows in `TestJobsOn`
 (`backend/tests/services/working_on/test_working_on_cancel.py`); the setup's line, its Retry and the
-pause at Create, in `frontend/tests/projects/create-project.spec.ts`; a job on the line of the item
-it follows from, its forms, its Retry, and the job in an opened document's head and a run's log's, on
-a phone too, in `frontend/tests/timeline/jobs.spec.ts`; a job on a done line, in an open item's head, on a phone's
-row and in a wait's menu, and its Retry, in `item-job.browser.test.tsx`, `job-retry.browser.test.tsx`,
+pause at Create, in `frontend/tests/projects/create-project.spec.ts`; a job as it comes
+onto the line of the item it follows from, and in an opened document's head and a run's log's, on
+a phone too, its Retry there, in `frontend/tests/timeline/jobs.spec.ts`; a job's forms on a done line, in an open item's head, on a phone's
+row and in a wait's menu, and its Retry there, in `item-job.browser.test.tsx`, `job-retry.browser.test.tsx`,
 `item-head.browser.test.tsx` and `item.browser.test.tsx`
 (`frontend/src/components/timeline/`), one held behind another in `job.browser.test.tsx` there, and a
 wait's run coming into its open card's head in `frontend/tests/timeline/waits.spec.ts`; and a job
@@ -685,8 +685,7 @@ the pause holds, on its line until the Undo that withdraws it and nowhere after,
 what the log shows a turn was sent there too. The debrief's read and its sections are pinned in
 `TestDebrief` (`timeline/test_timeline_service_debrief.py`) and `TestGetItemDebrief`
 (`backend/tests/api/items/test_items_answers.py`), its brief in `brief/`; the Debrief on the line in
-`timeline.spec.ts`, `frontend/tests/timeline/line-actions.spec.ts` (on a screen with no hover) and
-`phone-items.spec.ts`, and that it never moves as the actions show in
+`timeline.spec.ts` and `frontend/tests/timeline/phone-items.spec.ts`, and that it never moves as the actions show in
 `frontend/src/components/timeline/item.browser.test.tsx`; the debrief in the log's popover in
 `session-log/scroll-and-popover.spec.ts`. The debrief's notice, its placing and what it carries, its
 Read and Undo, is pinned in

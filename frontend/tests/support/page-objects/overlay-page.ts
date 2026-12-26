@@ -3,7 +3,7 @@ import type { UiStateTestEvent } from '@/lib/test/test-events';
 import { askOf } from '../ask';
 import { waitTestEvent } from '../helpers';
 import { topUnder } from '../landing';
-import { alertParts, blockParts, documentNoteParts, settledHeadParts, settledParts } from './timeline-page';
+import { alertParts, blockParts, settledHeadParts, settledParts } from './timeline-page';
 import { projectAddress } from '../projects';
 
 /**
@@ -39,7 +39,6 @@ export class OverlayPage {
   readonly step: Locator;
   /** The head's third line: the segment bar, then the status. */
   readonly state: Locator;
-  readonly segmentBar: Locator;
   readonly segments: Locator;
   /** *Unsent* or *Done*, and *Edited <time>*. */
   readonly status: Locator;
@@ -62,8 +61,6 @@ export class OverlayPage {
   readonly undo: Locator;
   readonly body: Locator;
   readonly summary: Locator;
-  /** Pilot's note on the document as a whole, under the summary (F168.5). */
-  readonly pilotsNote: ReturnType<typeof documentNoteParts>;
   /** Pilot's alert for what the document's Send starts, the head's last line (F168.6). */
   readonly alert: ReturnType<typeof alertParts>;
   readonly document: Locator;
@@ -95,8 +92,6 @@ export class OverlayPage {
   readonly clarificationBox: Locator;
   /** Its sections, one per pass that asked. */
   readonly clarifications: Locator;
-  /** An open archive question's Archive and Keep, in its block's place, and its Send (F5.6). */
-  readonly archiveQuestion: { archive: Locator; keep: Locator; send: Locator };
   /** An attachment shown: its view, by its type in `data-view`, and its parts. */
   readonly attachment: {
     root: Locator;
@@ -120,7 +115,6 @@ export class OverlayPage {
     this.materialLinks = this.root.getByTestId('overlay.material-link');
     this.step = this.root.getByTestId('overlay.step');
     this.state = this.root.getByTestId('overlay.state');
-    this.segmentBar = this.head.getByTestId('timeline.segments');
     this.segments = this.head.getByTestId('timeline.segment');
     this.status = this.root.getByTestId('overlay.status');
     this.unsent = this.head.getByTestId('timeline.item.unsent');
@@ -140,7 +134,6 @@ export class OverlayPage {
     this.undo = this.head.getByTestId('overlay.undo');
     this.body = this.root.getByTestId('overlay.body');
     this.summary = this.root.getByTestId('overlay.summary');
-    this.pilotsNote = documentNoteParts(this.body);
     this.alert = alertParts(this.head);
     this.document = this.root.getByTestId('overlay.document');
     this.blocks = this.root.getByTestId('timeline.block');
@@ -171,11 +164,6 @@ export class OverlayPage {
     this.attachments = this.body.getByTestId('timeline.attachment');
     this.clarificationBox = this.body.getByTestId('overlay.clarification-box');
     this.clarifications = this.body.getByTestId('overlay.clarification');
-    this.archiveQuestion = {
-      archive: this.body.getByTestId('timeline.archive-question.archive'),
-      keep: this.body.getByTestId('timeline.archive-question.keep'),
-      send: this.body.getByTestId('timeline.archive-question.send'),
-    };
     const attachment = this.root.getByTestId('overlay.attachment');
     this.attachment = {
       root: attachment,

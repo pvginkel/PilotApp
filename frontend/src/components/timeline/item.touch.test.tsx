@@ -1,4 +1,4 @@
-/** A done line's actions on a screen with no hover wider than a phone (F13.8): shown always. Under a mouse they are item.browser.test.tsx's and line-actions.spec.ts's. */
+/** A done line's actions on a screen with no hover wider than a phone (F13.8): shown always. Under a mouse they are item.browser.test.tsx's and item-line-acts.browser.test.tsx's. */
 
 import { describe, expect, test } from 'vitest';
 import { boxOf } from '@/testing/boxes';
