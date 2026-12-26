@@ -5,6 +5,7 @@
 
 import { createRootRoute, Outlet } from '@tanstack/react-router';
 import { DeploymentNotificationBar } from '@/components/primitives/deployment-notification-bar';
+import { WindowFrame } from '@/components/shell/window-frame';
 import { Providers } from '@/providers';
 
 export const Route = createRootRoute({
@@ -14,13 +15,10 @@ export const Route = createRootRoute({
 function RootLayout() {
   return (
     <Providers>
-      <div
-        className="flex h-window flex-col overflow-hidden"
-        data-testid="app-shell.root"
-      >
+      <WindowFrame>
         <DeploymentNotificationBar />
         <Outlet />
-      </div>
+      </WindowFrame>
     </Providers>
   );
 }
