@@ -34,7 +34,7 @@ const text = (id: string, words: string) =>
 const UNSENT_KEY = 'pilot.unsent';
 
 test.describe('The Chat tab’s composer', () => {
-  test('sends with Ctrl+Enter and with Send: the first message starts the chat in the tab, on the page once from its Send until its record takes its place, its words out of the field and as typed in the record; Stop stands in Send’s place while Pilot answers', { tag: '@core' }, async ({
+  test('sends with Ctrl+Enter and with Send: the first message starts the chat in the tab, on the page once from its Send until its record takes its place, its words out of the field and as typed in the record, the next ones written meanwhile left there; Stop stands in Send’s place while Pilot answers', { tag: '@core' }, async ({
     page,
     people,
     projects,
@@ -63,6 +63,8 @@ test.describe('The Chat tab’s composer', () => {
     await expect(chat.empty).toHaveCount(0);
     await expect(chat.days).toHaveCount(1);
     await chat.expectWords('');
+    // The field takes the next words while the message is on its way.
+    await chat.field.pressSequentially('And the stove?');
     await sent;
     await restore();
     const session = await opened();
@@ -76,7 +78,7 @@ test.describe('The Chat tab’s composer', () => {
     ]);
     await expect(chat.days).toHaveCount(1);
     await expect(chat.empty).toHaveCount(0);
-    await chat.expectWords('');
+    await chat.expectWords('And the stove?');
     await expect(chat.field).toBeFocused();
     const [started] = (await chats.list(project)).chats;
     const send = (await projects.records(started!.id)).records.find((record) => record.kind === 'send')!;
@@ -88,7 +90,6 @@ test.describe('The Chat tab’s composer', () => {
     await controller.finish(chats.store, session, 'success', 'The dome.');
     await expect(chat.stop).toHaveCount(0);
 
-    await chat.field.fill('And the stove?');
     const again = chat.acted('send');
     await chat.send.click();
     await again;
@@ -99,7 +100,7 @@ test.describe('The Chat tab’s composer', () => {
     await expect(chat.send).toBeVisible();
   });
 
-  test('puts Stop in Send’s place in every member’s composer while Pilot answers, whoever sent the message, and Stop ends the turn where it is, the words written meanwhile still in the field', async ({
+  test('puts Stop in Send’s place in every member’s composer while Pilot answers, whoever sent the message, and Stop ends the turn where it is, the words written meanwhile still in the field and the next message of the chat', async ({
     people,
     projects,
     controller,
@@ -130,6 +131,13 @@ test.describe('The Chat tab’s composer', () => {
     await expect(chat.stop).toHaveCount(0);
     await expect(chat.send).toBeEnabled();
     await chat.expectWords('Only the lakeside ones.');
+    await chat.send.click();
+    await expect(chat.messageTexts).toHaveText(['Survey the campsites.', 'Only the lakeside ones.']);
+    await chat.expectWords('');
+    await chats.working(session);
+    await controller.play(chats.store, session, [text('second', 'The lakeside ones, then.')]);
+    await controller.finish(chats.store, session, 'success', 'The lakeside ones, then.');
+    await expect(chat.replyEnds).toHaveCount(2);
   });
 
   test('keeps the words not sent in the browser, keyed by the project, after a reload too, one while their send is on its way among them, until the server takes them; a new version does not reload the page while the field has the focus', async ({
