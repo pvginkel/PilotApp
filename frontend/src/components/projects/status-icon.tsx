@@ -10,6 +10,7 @@
  * tap acts only where its own point lies inside the icon: Chromium hands the icon a tap from a few
  * pixels beside it too, and that one opens the project, as a tap on the tile does. An archived
  * project's icon shows its status alone, since the record refuses its pause and its resume (D012).
+ * `StatusIcon` writes the act, and `StatusMark` is the icon itself.
  */
 
 import { useRef, type KeyboardEvent, type MouseEvent, type PointerEvent, type SyntheticEvent } from 'react';
@@ -26,6 +27,9 @@ import { projectStatusIcon } from '@/lib/utils/status-labels';
 
 const PAUSE_FORM = 'projects.tab.pause';
 
+/** What a press asks for: the pause, or the resume. */
+type Turn = 'paused' | 'resumed';
+
 interface StatusIconProps {
   project: Project;
   archived: boolean;
@@ -34,6 +38,31 @@ interface StatusIconProps {
 export function StatusIcon({ project, archived }: StatusIconProps) {
   // The write stays pending until every query is read again, the list included.
   const transition = usePostProjectsTransitionsByProjectId(UNTIL_READ);
+  const turn = (kind: Turn) => {
+    const fields = { project: project.id, kind };
+    trackFormSubmit(PAUSE_FORM, fields);
+    return transition.mutateAsync({ path: { project_id: project.id }, body: { kind } }).then(
+      () => trackFormSuccess(PAUSE_FORM, fields),
+      (error: unknown) => {
+        trackFormError(PAUSE_FORM, fields);
+        throw error;
+      },
+    );
+  };
+  // The hook writes nothing but what `turn` gives it.
+  const asked = transition.isPending ? (transition.variables.body.kind as Turn) : null;
+  return <StatusMark project={project} archived={archived} asked={asked} onTurn={turn} />;
+}
+
+interface StatusMarkProps extends StatusIconProps {
+  /** The act on its way, until the list is read again; null while none is. */
+  asked: Turn | null;
+  /** Pauses the project or resumes it; its promise is refused where the record refuses it, which the query client has toasted by then. */
+  onTurn: (kind: Turn) => Promise<void>;
+}
+
+/** The icon and its question; none on a project with no status, a draft or a finished one. */
+export function StatusMark({ project, archived, asked, onTurn }: StatusMarkProps) {
   const press = usePress();
   const ask = useAsk<HTMLSpanElement>();
   const { anchor, drop } = ask;
@@ -51,9 +80,8 @@ export function StatusIcon({ project, archived }: StatusIconProps) {
     );
   }
 
-  const asked = transition.isPending ? transition.variables.body.kind : null;
   // What a press asks: the act on its way, else the one the status offers.
-  const kind = asked ?? (status === 'paused' || status === 'pausing' ? 'resumed' : 'paused');
+  const kind: Turn = asked ?? (status === 'paused' || status === 'pausing' ? 'resumed' : 'paused');
   const verb = kind === 'paused' ? 'Pause' : 'Resume';
   const glyph = kind === 'paused' ? Pause : Play;
   const what = `${label} · ${verb} the project`;
@@ -77,17 +105,7 @@ export function StatusIcon({ project, archived }: StatusIconProps) {
     if (event.key === 'Enter' || event.key === ' ') open(event);
   };
   const act = () => {
-    press.run(() => {
-      const fields = { project: project.id, kind };
-      trackFormSubmit(PAUSE_FORM, fields);
-      return transition.mutateAsync({ path: { project_id: project.id }, body: { kind } }).then(
-        () => {
-          trackFormSuccess(PAUSE_FORM, fields);
-          drop();
-        },
-        () => trackFormError(PAUSE_FORM, fields),
-      );
-    });
+    press.run(() => onTurn(kind).then(drop, () => undefined));
   };
   return (
     <>
@@ -116,7 +134,7 @@ export function StatusIcon({ project, archived }: StatusIconProps) {
         icon={glyph}
         tone="primary"
         title={`${verb} the project`}
-        pending={press.held !== null || transition.isPending}
+        pending={press.held !== null || asked !== null}
         onAct={act}
         testId="projects.tab.pause-ask"
       />
