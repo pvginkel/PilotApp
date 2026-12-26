@@ -75,13 +75,10 @@ export class EnvPopupPage {
   readonly menu: Locator;
   /** The head's +, "Create Environment". */
   readonly plus: Locator;
-  /** Create's view, in the list's place, its arrow back, its find field, its repositories in their order and its line where it has none or its read failed. */
+  /** Create's view, in the list's place, its find field and its repositories in their order. */
   readonly create: Locator;
-  readonly createBack: Locator;
   readonly createFind: Locator;
   readonly repos: Locator;
-  readonly reposNone: Locator;
-  readonly reposFailed: Locator;
 
   constructor(
     page: Page,
@@ -98,11 +95,8 @@ export class EnvPopupPage {
     this.menu = page.getByTestId(`${testId}.env.menu`);
     this.plus = page.getByTestId(`${testId}.plus`);
     this.create = page.getByTestId(`${testId}.create`);
-    this.createBack = page.getByTestId(`${testId}.create.back`);
     this.createFind = page.getByTestId(`${testId}.create.find`);
     this.repos = page.getByTestId(`${testId}.create.repo`);
-    this.reposNone = page.getByTestId(`${testId}.create.none`);
-    this.reposFailed = page.getByTestId(`${testId}.create.failed`);
   }
 
   /** Create's repository `repo`, `owner/Name`. */
@@ -113,11 +107,6 @@ export class EnvPopupPage {
   /** Create's repositories listed, in their order. */
   async repoNames(): Promise<string[]> {
     return this.repos.evaluateAll((repos) => repos.map((repo) => repo.getAttribute('data-repo')!));
-  }
-
-  /** Create's repository the keys highlight. */
-  highlightedRepo(): Locator {
-    return this.create.locator('.ek-repo.hl');
   }
 
   /** The name's field in the row, while it is renamed. */

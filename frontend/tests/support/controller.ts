@@ -143,7 +143,6 @@ export class Conditions {
 export class Controller {
   private unanswered = false;
   private createsHeld = false;
-  private githubDown = false;
   private heldSearches = new Set<string>();
   private heldFolders = new Set<string>();
   private usageMoved = false;
@@ -309,12 +308,6 @@ export class Controller {
     await this.verb('recent-repositories', { repos });
   }
 
-  /** GitHub does not answer the controller, or (`on` false) answers again: its search is `502 github-unreachable`. */
-  async githubUnreachable(on = true): Promise<void> {
-    await this.verb('github-unreachable', { on });
-    this.githubDown = on;
-  }
-
   /** The search for `query`, as the page sends it, answers only once `on` false releases it. */
   async holdSearch(query: string, on = true): Promise<void> {
     await this.verb('hold-search', { query, on });
@@ -382,7 +375,6 @@ export class Controller {
   async restore(): Promise<void> {
     if (this.unanswered) await this.outage(false);
     if (this.createsHeld) await this.settleCreates('running');
-    if (this.githubDown) await this.githubUnreachable(false);
     for (const query of this.heldSearches) await this.holdSearch(query, false);
     for (const envId of this.heldFolders) await this.holdFolders(envId, false);
     if (this.usageMoved) {
