@@ -1,15 +1,10 @@
 /**
  * A work item's session log in the overlay (F69), at its own address, by the item's id, which is
- * its session's (F97): off a phone its popover over the tab showing, on a phone a view. Its head is
- * "Session log", the session's id its tooltip, over the item's title and its environment in a work
- * item's env chip (environment-chip.tsx), going nowhere, once its start has one, none for Pilot's
- * own work (F26.3); a worker's run's carries Pilot's job after its turn, in whichever form it
- * stands, whose log then takes its place, on a phone pushed over it (F59.1); on a phone the Debrief, where the item has one, opening the debrief over it
- * (F26.6), and the link icon and Discuss, quoting the item (F69.1, D127, F187.1). Its body is the session's records rendered
- * as the chat renders a reply — the runs of calls, the sub-agents' cards, the phantom — streamed
- * from the first record while it is open (F40.3), one reply per turn, each ended one closing on
- * its time; it sticks to the end while it grows, and only the reader's own scrolling lets go
- * (F69.2). Before a turn's reply stands what the server sent it, as Pilot's message, cut after its
+ * its session's (F97): off a phone its popover over the tab showing, on a phone a view, under its
+ * head (session-log-sheet.tsx). Its body is the session's records rendered as the chat renders a
+ * reply — the runs of calls, the sub-agents' cards, the phantom — streamed from the first record
+ * while it is open (F40.3), one reply per turn, each ended one closing on its time; it sticks to the
+ * end while it grows, and only the reader's own scrolling lets go (F69.2). Before a turn's reply stands what the server sent it, as Pilot's message, cut after its
  * first lines, Show more at the end of the last one and, once opened, Show less after its end:
  * the brief, a continuation, a Resume's; a turn sent and not yet answered shows its message alone, one the gate holds unsent too. Its tail is the working cue while the session is held, starts or runs, else how it
  * ended: "Stopped by you · <time>", by whom else, by Pilot at the usage limit, the environment
@@ -24,31 +19,25 @@
 
 import { useMemo, useRef, type RefObject } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Check, CircleAlert, RotateCw, ScrollText, Square } from 'lucide-react';
-import { DiscussPair } from '@/components/chat/discuss-button';
+import { Check, CircleAlert, RotateCw, Square } from 'lucide-react';
 import { PILOT } from '@/components/chat/party';
 import { ReplyBody, ReplyCue } from '@/components/chat/reply';
 import { StepLine } from '@/components/chat/step-line';
 import { WorkingCue } from '@/components/chat/working-cue';
-import { DidNotLoad, Overlay } from '@/components/overlay/overlay';
+import { SessionLogSheet } from '@/components/overlay/session-log-sheet';
 import { Avatar } from '@/components/shared/avatar';
 import { Clamp } from '@/components/shared/clamp';
-import { EnvironmentChip } from '@/components/shared/environment-chip';
-import { DebriefButton } from '@/components/timeline/debrief-button';
-import { JobOn } from '@/components/timeline/job';
 import { LinkedText } from '@/components/shared/linked-text';
 import { Time } from '@/components/shared/time';
 import { useSseContext } from '@/contexts/sse-context';
 import { useChatStream } from '@/hooks/use-chat-stream';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
-import { useOverlayClose } from '@/hooks/use-overlay-close';
-import { usePhone } from '@/hooks/use-phone';
 import { useShownProject } from '@/hooks/use-project-address';
 import { usePerson } from '@/hooks/use-self';
 import { useSessionTransport } from '@/hooks/use-session-transport';
 import { useSessionTurns, type SessionTurn } from '@/hooks/use-session-turns';
 import { useStickyBottom } from '@/hooks/use-sticky-bottom';
-import { titleOf, type TimelineItem } from '@/hooks/use-timeline';
+import type { TimelineItem } from '@/hooks/use-timeline';
 import { useGetProjectsTimelineByProjectId } from '@/lib/api/generated/hooks';
 import type { components } from '@/lib/api/generated/types';
 import type { Activity } from '@/lib/chat/activity';
@@ -66,59 +55,15 @@ interface SessionLogOverlayProps {
 }
 
 export function SessionLogOverlay({ projectId, sessionId }: SessionLogOverlayProps) {
-  const close = useOverlayClose();
   const { data, error } = useGetProjectsTimelineByProjectId({ path: { project_id: projectId } });
   const item = data?.items.find((each) => each.id === sessionId);
   const work = item?.work ?? undefined;
   const failed = error !== null || (data !== undefined && work === undefined);
   const body = useRef<HTMLDivElement>(null);
-  const phone = usePhone();
   return (
-    <Overlay
-      showing={`session ${sessionId}`}
-      titles={item && work && <Titles item={item} work={work} />}
-      acts={
-        item && (
-          <>
-            {item.after_turn !== null && <JobOn job={item.after_turn} testId="overlay.job" />}
-            {phone && work?.debriefed && <DebriefButton itemId={item.id} testId="overlay.debrief" />}
-            {phone && work && <DiscussPair link={item.link} name={titleOf(item)} title="Discuss: ask Pilot about this session" testId="overlay" />}
-          </>
-        )
-      }
-      foot={null}
-      onClose={close}
-      bodyRef={body}
-      ownScroll
-    >
-      {failed ? (
-        <DidNotLoad what="The session log" />
-      ) : (
-        item && work && <SessionLog key={sessionId} item={item} work={work} body={body} />
-      )}
-    </Overlay>
-  );
-}
-
-function Titles({ item, work }: { item: TimelineItem; work: Work }) {
-  return (
-    <>
-      <h2 title={`Session ${item.id}`} data-testid="overlay.title">
-        <ScrollText className="icon" aria-hidden="true" /> Session log
-      </h2>
-      <div className="sub" data-testid="overlay.sub">
-        <span data-testid="session-log.item">
-          <LinkedText text={titleOf(item)} />
-        </span>
-        {/* The dot goes with the chip, so that no line ends on it. */}
-        {!work.pilots_own && work.environment !== null && (
-          <span className="log-env">
-            <span>·</span>
-            <EnvironmentChip name={work.environment.name} testId="session-log.environment" />
-          </span>
-        )}
-      </div>
-    </>
+    <SessionLogSheet sessionId={sessionId} item={item} work={work} failed={failed} body={body}>
+      {item && work && <SessionLog key={sessionId} item={item} work={work} body={body} />}
+    </SessionLogSheet>
   );
 }
 
