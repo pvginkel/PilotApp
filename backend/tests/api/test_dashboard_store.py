@@ -673,9 +673,12 @@ class TestLoadWorkflow:
             ),
         ]
         assert [
-            (ratio["key"], ratio["system"], ratio["offered"])
+            (ratio["key"], ratio["origin"], ratio["system"], ratio["offered"])
             for ratio in stored["custom_ratios"]
-        ] == [("per_ride", True, True), ("per_serving", True, True)]
+        ] == [
+            ("per_ride", "workflow", True, True),
+            ("per_serving", "workflow", True, True),
+        ]
 
     def test_a_loaded_ratio_under_a_built_in_key_is_listed_as_not_offered(
         self, client: FlaskClient, session: DbSession, person: User

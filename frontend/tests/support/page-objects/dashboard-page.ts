@@ -16,17 +16,17 @@ export const dashboardAddress = (state: string, tab = 't1') => `#dash/${tab}/${s
  * filter and its name, and Remove (F162.4); the quick filters' line under them, each its name, its
  * count, its amount and its ×, and the dialog its × asks (F162.6); and the view's card: its head, By
  * and its list, the presentation's Rows, In order, Over time and Table, the grain over time, Color
- * and its list, Relative, and the table's Copy and CSV (F163.1 to F163.3, F163.7), each list's search, its groups and its entries, each its pick,
- * its count and its star, By's "n hidden"; + Measure and its groups of measures (F163.4); a
+ * and its list, Relative, and the table's Copy and CSV (F163.1 to F163.3, F163.7), each list's groups and its entries, each its pick,
+ * its count and its star, By's "n hidden"; + Measure and its list (F163.4); a
  * measure's heading, its name, its arrow, its menu's sign and its ×, its panel with the aggregate
  * and the grain, Filter… and Edit…, a heading dragged and the line of its drop; a threshold's pane,
  * its line on a ratio, its operator and number, Mark, Add or Apply, Add as quick filter and
  * Remove (F162.5); + Measure's ratios, a person's pencil and ×, New ratio…,
- * the dialog the × asks, and the ratio's form, its name, its sides, each its figure, aggregate,
+ * the dialog the × asks, and the ratio's form, its name, its sides, each its figure,
  * items and filters, its format and Save (F163.6); what the By refuses (F163.5); the
  * legend, the headings' row, the All row and a row per
  * value of the By, each its label, its time where it has one, and a figure per measure; the medians;
- * the table, its headings, its All row and its rows, each its label, its time and its cells; a series
+ * the table, its All row and its rows, each its label, its time and its cells; a series
  * (F163.3, F164.1), its plot, a panel per measure with its scale's
  * figures, its columns, its line, its dots, its band, its medians and its rings, and what it says
  * beside its title (F164.2), the points named on its axis and the axis' own name, the running quota
@@ -114,7 +114,6 @@ export class DashboardPage {
   readonly copy: Locator;
   readonly csv: Locator;
   readonly table: Locator;
-  readonly tableHeads: Locator;
   readonly tableAll: Locator;
   readonly tableRows: Locator;
   readonly tableLabels: Locator;
@@ -128,7 +127,6 @@ export class DashboardPage {
   readonly measurePaneFilter: Locator;
   readonly measurePaneEdit: Locator;
   readonly threshold: Locator;
-  readonly thresholdRowsAlone: Locator;
   readonly thresholdNumber: Locator;
   readonly thresholdMark: Locator;
   readonly thresholdApply: Locator;
@@ -141,9 +139,7 @@ export class DashboardPage {
   readonly ratioTaken: Locator;
   readonly ratioFormat: Locator;
   readonly ratioSave: Locator;
-  readonly ratioBack: Locator;
   readonly addMeasure: Locator;
-  readonly addMeasureGroups: Locator;
   readonly dragGhost: Locator;
   readonly dropMark: Locator;
   readonly refused: Locator;
@@ -275,7 +271,6 @@ export class DashboardPage {
     this.copy = page.getByTestId('dashboard.copy');
     this.csv = page.getByTestId('dashboard.csv');
     this.table = page.getByTestId('dashboard.table');
-    this.tableHeads = page.getByTestId('dashboard.table.head');
     this.tableAll = page.getByTestId('dashboard.table.all');
     this.tableRows = page.getByTestId('dashboard.table.row');
     this.tableLabels = page.getByTestId('dashboard.table.row.label');
@@ -289,7 +284,6 @@ export class DashboardPage {
     this.measurePaneFilter = page.getByTestId('dashboard.measure-pane.filter');
     this.measurePaneEdit = page.getByTestId('dashboard.measure-pane.edit');
     this.threshold = page.getByTestId('dashboard.threshold');
-    this.thresholdRowsAlone = page.getByTestId('dashboard.threshold.rows-alone');
     this.thresholdNumber = page.getByTestId('dashboard.threshold.number');
     this.thresholdMark = page.getByTestId('dashboard.threshold.mark');
     this.thresholdApply = page.getByTestId('dashboard.threshold.apply');
@@ -302,9 +296,7 @@ export class DashboardPage {
     this.ratioTaken = page.getByTestId('dashboard.ratio-form.taken');
     this.ratioFormat = page.getByTestId('dashboard.ratio-form.format');
     this.ratioSave = page.getByTestId('dashboard.ratio-form.save');
-    this.ratioBack = page.getByTestId('dashboard.ratio-form.back');
     this.addMeasure = page.getByTestId('dashboard.add-measure');
-    this.addMeasureGroups = page.getByTestId('dashboard.add-measure.group');
     this.dragGhost = page.getByTestId('dashboard.drag-ghost');
     this.dropMark = page.getByTestId('dashboard.drop-mark');
     this.refused = page.getByTestId('dashboard.refused');
@@ -529,11 +521,6 @@ export class DashboardPage {
     return this.page.getByTestId(`dashboard.measure-pane.${of}.${key}`);
   }
 
-  /** The labels of the choices of the heading's panel's aggregates or grains, in their order. */
-  paneChoices(of: 'Aggregate' | 'Grain'): Locator {
-    return this.measurePane.getByRole('group', { name: of }).getByRole('button');
-  }
-
   /** + Measure's entry labelled `label`, which adds it. */
   addMeasureEntry(label: string): Locator {
     return this.page.getByTestId('dashboard.add-measure.list').getByRole('button', { name: label, exact: true });
@@ -555,12 +542,11 @@ export class DashboardPage {
     return this.page.getByTestId(`dashboard.threshold.op.${operator}`);
   }
 
-  /** A side of the ratio's form: its figure, its aggregate, its items, its filters, each's ×, and its + Filter. */
-  ratioSide(side: 'numerator' | 'denominator'): { figure: Locator; aggregate: Locator; grain: Locator; filters: Locator; removeFilter: Locator; addFilter: Locator } {
+  /** A side of the ratio's form: its figure, its items, its filters, each's ×, and its + Filter. */
+  ratioSide(side: 'numerator' | 'denominator'): { figure: Locator; grain: Locator; filters: Locator; removeFilter: Locator; addFilter: Locator } {
     const at = `dashboard.ratio-form.${side}`;
     return {
       figure: this.page.getByTestId(`${at}.figure`),
-      aggregate: this.page.getByTestId(`${at}.aggregate`),
       grain: this.page.getByTestId(`${at}.grain`),
       filters: this.page.getByTestId(`${at}.filter`),
       removeFilter: this.page.getByTestId(`${at}.filter.remove`),
@@ -585,11 +571,6 @@ export class DashboardPage {
       amount: item.getByTestId('dashboard.quick-filter.amount'),
       remove: item.getByTestId('dashboard.quick-filter.remove'),
     };
-  }
-
-  /** The search of By's list or Color's. */
-  listSearch(of: 'by' | 'color'): Locator {
-    return this.page.getByTestId(`dashboard.${of}.search`);
   }
 
   /** The groups of By's list or Color's, in its order, each its heading where it has one. */

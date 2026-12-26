@@ -1,13 +1,11 @@
 /**
- * The custom ratios (F163.6, F155.1, F155.3): made and changed in + Measure, with the built-in ones,
- * a person's with a pencil and a × on hover, and New ratio…; a name, a numerator and a denominator,
- * each side a figure with its aggregate, its items and filters of its own, and the format the
- * person picks, by default a share where the two figures have one format, else the numerator's. A
- * new one joins the view's columns, the entry in place; a change shows in every view that shows it,
- * keeping the note the form does not show, Edit… in its heading's panel changing it too; a name
- * another ratio has is said under the field. A remove asks in a dialog, and the ratio leaves every
- * open tab, now and as it opened. A ratio loaded from the workflow's file stands there as a built-in
- * one does, with no pencil, no × and no Edit…. A threshold on a custom ratio is on the By's rows.
+ * The custom ratios (F163.6, F155.1, F155.3): made and changed in + Measure, by New ratio… and by a
+ * person's ratio's pencil; a name, a numerator and a denominator, each side a figure with filters of
+ * its own, and the format the person picks. A new one joins the view's columns, the entry in place; a
+ * change shows in every view that shows it, keeping the note the form does not show, Edit… in its
+ * heading's panel changing it too; a name another ratio has is said under the field. A remove asks in
+ * a dialog, and the ratio leaves every open tab, now and as it opened. What the form opens on, and
+ * which ratios have a pencil, a × and Edit…, are src/components/dashboard/ratio-form.browser.test.tsx's.
  * The figures are the tally's (`TALLY`), on two projects of the spec's own: 16 Calls and 5 Pilot
  * turns, 3 and 1 on Bikes, 13 and 4 on Recipes.
  */
@@ -46,64 +44,7 @@ const toast = (page: Page) => page.getByTestId('app-shell.toast.item');
 const isWrite = (method: string) => (request: Request) => request.method() === method && new URL(request.url()).pathname.startsWith('/api/dashboard/custom-ratios');
 
 test.describe('A custom ratio', () => {
-  test('is made by New ratio… in + Measure, of two figures and the format picked, for everyone, and joins the view’s columns, the entry in place; a threshold on it is on the By’s rows', { tag: '@core' }, async ({
-    page,
-    people,
-    projects,
-    collection,
-    shell,
-    dashboard,
-  }) => {
-    const { recipeBox, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&col=none`)}`);
-    await expect(dashboard.allValues).toHaveText(['$2.29']);
-    const entries = await historyLength(page);
-
-    await dashboard.addMeasure.click();
-    await dashboard.newRatio.click();
-
-    await expect(dashboard.ratioName).toBeFocused();
-    const numerator = dashboard.ratioSide('numerator');
-    const denominator = dashboard.ratioSide('denominator');
-    await expect(numerator.figure).toHaveValue('cost');
-    await expect(numerator.aggregate).toHaveValue('sum');
-    await expect(denominator.figure).toHaveValue('calls');
-    await expect(denominator.aggregate).toHaveValue('count');
-    // Cost in dollars over a count: the numerator's.
-    await expect(dashboard.ratioFormat).toHaveValue('usd');
-
-    await numerator.figure.selectOption('calls');
-    await expect(numerator.aggregate).toHaveValue('count');
-    await denominator.figure.selectOption('turns');
-    // Two counts: a share.
-    await expect(dashboard.ratioFormat).toHaveValue('share');
-    await dashboard.ratioFormat.selectOption('count');
-    const name = makeUnique('Calls a turn');
-    await dashboard.ratioName.fill(name);
-    const made = page.waitForRequest(isWrite('POST'));
-    await dashboard.ratioSave.click();
-
-    expect((await made).postDataJSON()).toEqual({ name, numerator: 'calls.count', denominator: 'turns.count', format: 'count' });
-    await expect(toast(page)).toContainText(`Added the ratio "${name}" for everyone`);
-    await expect(dashboard.ratioForm).toHaveCount(0);
-    await expect(dashboard.measureHeadings).toHaveText(['Cost', name]);
-    await expect(dashboard.allValues).toHaveText(['$2.29', '3.2']);
-    await expect(dashboard.values(dashboard.rows.first())).toHaveText(['$1.18', '3']);
-    await expect(dashboard.values(dashboard.rows.last())).toHaveText(['$1.11', '3.25']);
-    expect(stateOf(page)).toMatch(/&m=r:person_calls_a_turn\w*&/);
-    expect(await historyLength(page)).toBe(entries);
-
-    await openPanel(dashboard, name);
-    await dashboard.measurePaneFilter.click();
-    await expect(dashboard.thresholdRowsAlone).toBeVisible();
-    await dashboard.thresholdNumber.fill('3.1');
-    await dashboard.thresholdApply.click();
-
-    await expect(dashboard.chipWords(dashboard.chips.last())).toHaveText(`By rows: ${name} > 3.1`);
-    await expect(dashboard.labels).toHaveText([/^Recipes/]);
-  });
-
-  test('takes on each side a filter of its own, picked in a dimension’s pane among those that reach its figure, Is or Is not, with no mark and no quick filter', async ({
+  test('is made by New ratio… in + Measure, of two figures, one with a filter of its own, and the format picked, for everyone, and joins the view’s columns, the entry in place', { tag: '@core' }, async ({
     page,
     people,
     projects,
@@ -114,33 +55,41 @@ test.describe('A custom ratio', () => {
     const { recipeBox, recipes, chip } = await tally(people, projects, collection);
     await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&col=none`)}`);
     await expect(dashboard.allValues).toHaveText(['$2.29']);
+    const entries = await historyLength(page);
 
     await dashboard.addMeasure.click();
     await dashboard.newRatio.click();
-    const numerator = dashboard.ratioSide('numerator');
-    await numerator.addFilter.click();
 
-    await expect(dashboard.filterGroup('Parts').getByText('Project', { exact: true })).toBeVisible();
+    const numerator = dashboard.ratioSide('numerator');
+    await numerator.figure.selectOption('calls');
+    await numerator.addFilter.click();
     await dashboard.filterGroup('Parts').getByText('Project', { exact: true }).click();
     await dashboard.paneValue(recipes).getByRole('checkbox').check();
     await expect(dashboard.paneMark).toHaveCount(0);
-    await expect(dashboard.paneQuickFilter).toHaveCount(0);
     await dashboard.paneApply.click();
-
     await expect(numerator.filters).toHaveText([`Project is ${recipes}`]);
-    const name = makeUnique('Recipes a call');
+    await dashboard.ratioSide('denominator').figure.selectOption('turns');
+    // Two counts are a share where no one picks.
+    await expect(dashboard.ratioFormat).toHaveValue('share');
+    await dashboard.ratioFormat.selectOption('count');
+    const name = makeUnique('Calls a turn');
     await dashboard.ratioName.fill(name);
     const made = page.waitForRequest(isWrite('POST'));
     await dashboard.ratioSave.click();
 
-    expect((await made).postDataJSON()).toEqual({ name, numerator: `cost.sum(project=${recipeBox})`, denominator: 'calls.count', format: 'usd' });
+    expect((await made).postDataJSON()).toEqual({ name, numerator: `calls.count(project=${recipeBox})`, denominator: 'turns.count', format: 'count' });
+    await expect(toast(page)).toContainText(`Added the ratio "${name}" for everyone`);
+    await expect(dashboard.ratioForm).toHaveCount(0);
     await expect(dashboard.measureHeadings).toHaveText(['Cost', name]);
-    // Recipes' cost, $1.11, over every Call, 16, and over its own 13.
-    await expect(dashboard.allValues).toHaveText(['$2.29', '$0.07']);
-    await expect(dashboard.values(dashboard.rows.last())).toHaveText(['$1.11', '$0.09']);
+    // Recipes' 13 Calls over all 5 Pilot turns, and over their own 4.
+    await expect(dashboard.allValues).toHaveText(['$2.29', '2.6']);
+    await expect(dashboard.values(dashboard.rows.first())).toHaveText(['$1.18', '0']);
+    await expect(dashboard.values(dashboard.rows.last())).toHaveText(['$1.11', '3.25']);
+    expect(stateOf(page)).toMatch(/&m=r:person_calls_a_turn\w*&/);
+    expect(await historyLength(page)).toBe(entries);
   });
 
-  test('of a person’s has a pencil and a × in + Measure and Edit… in its heading’s panel, changing it for everyone, the views that show it showing it changed; a name another has is said under the field; a built-in one has neither', async ({
+  test('of a person’s is changed for everyone by its pencil in + Measure, its note kept, the view that shows it showing it changed; a name another has is said under the field; Edit… in its heading’s panel opens it as changed', async ({
     page,
     people,
     projects,
@@ -158,21 +107,11 @@ test.describe('A custom ratio', () => {
     await expect(dashboard.allValues).toHaveText(['$2.29', '$0.14', '$0.14']);
 
     await dashboard.addMeasure.click();
-    const builtIn = dashboard.addMeasureRow('Cost per call');
-    await expect(builtIn.pick).toBeVisible();
-    await expect(builtIn.edit).toHaveCount(0);
-    await expect(builtIn.remove).toHaveCount(0);
     const mine = dashboard.addMeasureRow(spend.name);
-    // Shown under the pointer alone: toBeVisible holds at opacity 0.
-    for (const act of [mine.edit, mine.remove]) await expect(act).toHaveCSS('opacity', '0');
     await mine.row.hover();
-    for (const act of [mine.edit, mine.remove]) await expect(act).toHaveCSS('opacity', '1');
     await mine.edit.click();
 
     await expect(dashboard.ratioName).toHaveValue(spend.name);
-    await expect(dashboard.ratioSide('numerator').figure).toHaveValue('cost');
-    await expect(dashboard.ratioSide('denominator').figure).toHaveValue('calls');
-    await expect(dashboard.ratioFormat).toHaveValue('usd');
     await dashboard.ratioName.fill(other.name);
     await dashboard.ratioSave.click();
     await expect(dashboard.ratioTaken).toHaveText('Another ratio has that name');
@@ -182,8 +121,6 @@ test.describe('A custom ratio', () => {
     await dashboard.ratioName.fill(renamed);
     await expect(dashboard.ratioTaken).toHaveCount(0);
     await dashboard.ratioSide('denominator').figure.selectOption('turns');
-    // The format picked stays.
-    await expect(dashboard.ratioFormat).toHaveValue('usd');
     const changed = page.waitForRequest(isWrite('PUT'));
     await dashboard.ratioSave.click();
 
@@ -197,17 +134,10 @@ test.describe('A custom ratio', () => {
     // $2.29 over 5 Pilot turns.
     await expect(dashboard.allValues).toHaveText(['$2.29', '$0.46', '$0.14']);
 
-    await openPanel(dashboard, 'Cost per call');
-    await expect(dashboard.measurePaneFilter).toBeVisible();
-    await expect(dashboard.measurePaneEdit).toHaveCount(0);
-    await dashboard.measurePaneClose.click();
-
     await openPanel(dashboard, renamed);
     await dashboard.measurePaneEdit.click();
     await expect(dashboard.ratioName).toHaveValue(renamed);
     await expect(dashboard.ratioSide('denominator').figure).toHaveValue('turns');
-    await dashboard.ratioBack.click();
-    await expect(dashboard.measurePaneName).toHaveText(renamed);
   });
 
   test('of a person’s, removed after the dialog’s question, leaves every open tab, now and as it opened', async ({ page, people, projects, collection, customRatios, shell, dashboard }) => {
@@ -247,37 +177,5 @@ test.describe('A custom ratio', () => {
     await expect(dashboard.reset).toBeDisabled();
     await dashboard.addMeasure.click();
     await expect(dashboard.addMeasureRow(spend.name).row).toHaveCount(0);
-  });
-
-  test('loaded from the workflow’s file stands in + Measure as a built-in one does, with no pencil and no ×, and its heading’s panel has no Edit…', async ({
-    people,
-    projects,
-    collection,
-    customRatios,
-    shell,
-    dashboard,
-  }) => {
-    const { recipeBox, chip } = await tally(people, projects, collection);
-    const loaded = makeUnique('Spend a turn, loaded');
-    await customRatios.loadWorkflow([{ key: 'spec_per_turn', name: loaded, numerator: 'cost.sum', denominator: 'turns.count' }]);
-    const mine = await customRatios.make({ name: makeUnique('Spend a call'), numerator: 'cost.sum', denominator: 'calls.count', format: 'usd' });
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&m=r:spec_per_turn&${chip}&col=none`)}`);
-    await expect(dashboard.measureHeadings).toHaveText(['Cost', loaded]);
-    await expect(dashboard.allValues).toHaveText(['$2.29', '$0.46']);
-
-    await openPanel(dashboard, loaded);
-    await expect(dashboard.measurePaneFilter).toBeVisible();
-    await expect(dashboard.measurePaneEdit).toHaveCount(0);
-    await dashboard.measurePaneClose.click();
-
-    await dashboard.addMeasure.click();
-    const workflows = dashboard.addMeasureRow(loaded);
-    await workflows.row.hover();
-    await expect(workflows.edit).toHaveCount(0);
-    await expect(workflows.remove).toHaveCount(0);
-    const persons = dashboard.addMeasureRow(mine.name);
-    for (const act of [persons.edit, persons.remove]) await expect(act).toHaveCSS('opacity', '0');
-    await persons.row.hover();
-    for (const act of [persons.edit, persons.remove]) await expect(act).toHaveCSS('opacity', '1');
   });
 });
