@@ -2,16 +2,15 @@
  * A switch that never blanks the screen (H5): the router keeps the screen it leaves until the
  * project's head and its timeline are read, or a draft's chats, and until a document's tab has its
  * document; the project's tab reads its project's on hover or touch, so that its switch waits for
- * nothing; and a wait that lasts 200 ms shows the loading bar, on a phone at the page's top, until the
- * screen comes (off one, and to the millisecond, loading-bar.browser.test.tsx's). What the page shows is read at each change of its DOM, by the
- * page's clock, so that a screen drawn between two reads shows in the record.
+ * nothing. What the page shows is read at each change of its DOM, by the page's clock, so that a screen
+ * drawn between two reads shows in the record. The loading bar of a wait that lasts is
+ * loading-bar.browser.test.tsx's, and that a switch of the app shows it create-project.spec.ts's.
  */
 
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { makeUnique, waitForUiState } from '../support/helpers';
 import { slowNetwork } from '../support/network';
-import { PHONE_ZOOM } from '../support/screen';
 
 const WORDS = Array.from({ length: 160 }, (_, index) => `word${index}`).join(' ');
 /** A document long enough to be a card on the timeline, whose Open opens it. */
@@ -205,37 +204,15 @@ test.describe('A switch of screens', () => {
 test.describe('A switch of screens on a phone', () => {
   test.use({ viewport: PHONE, hasTouch: true });
 
-  test('from the home to a project whose row was touched reads its head and timeline from the touch; a wait of 200 ms shows the loading bar at the page’s top, over the home', async ({
-    page,
-    people,
-    projects,
-    projectList,
-    projectHead,
-    shell,
-  }) => {
+  test('from the home to a project whose row is touched reads its head and timeline from the touch', async ({ page, people, projects, projectList, shell }) => {
     const me = await people.signIn();
-    const b = makeUnique('B');
-    const bId = await projects.makeWithSession({ name: b, members: [me.handle!] });
-    const c = makeUnique('C');
-    await projects.makeWithSession({ name: c, members: [me.handle!] });
+    const name = makeUnique('B');
+    const id = await projects.makeWithSession({ name, members: [me.handle!] });
     await shell.open('/');
     await expect(shell.home).toBeVisible();
 
-    const read = projectRead(page, bId);
-    await projectList.tab(b).dispatchEvent('touchstart');
+    const read = projectRead(page, id);
+    await projectList.tab(name).dispatchEvent('touchstart');
     await read;
-
-    const restore = await slowNetwork(page, 800);
-    await projectList.tabName(c).tap();
-    await expect(shell.loading).toBeVisible();
-    await expect(shell.home).toBeVisible();
-    const bar = (await shell.loading.boundingBox())!;
-    const app = (await shell.app.boundingBox())!;
-    expect([bar.x, bar.width]).toEqual([0, PHONE.width]);
-    expect(bar.height).toBeCloseTo(3 * PHONE_ZOOM, 1);
-    expect(bar.y).toBeCloseTo(app.y, 0);
-    await expect(projectHead.name).toHaveText(c);
-    await expect(shell.loading).toHaveCount(0);
-    await restore();
   });
 });
