@@ -2,7 +2,8 @@
  * Where a row's menu in the Environments popup stands under the UI's size: at 110 % at a right-click's
  * point, under its row by a key, and its question under the verb, the question's pointer at the verb's
  * middle; on a phone, at 107 %, under the row a tap pressed, at the row's right end. What the menu
- * offers and what its verbs do is tests/chats/popup-menu.spec.ts's.
+ * offers and how it opens is env-menu.browser.test.tsx's, and what its verbs do on KubeCoder
+ * tests/chats/popup-menu.spec.ts's.
  */
 
 import { useState } from 'react';
