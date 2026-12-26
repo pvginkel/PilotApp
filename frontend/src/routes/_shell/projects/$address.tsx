@@ -58,6 +58,7 @@ import { SessionLogOverlay } from '@/components/overlay/session-log-overlay';
 import { Panel } from '@/components/panel/panel';
 import { PanelDivider } from '@/components/panel/panel-divider';
 import { CreateProject } from '@/components/projects/create-project';
+import { DeskFrame } from '@/components/projects/desk-frame';
 import { DocTabs } from '@/components/projects/doc-tabs';
 import { PhoneProject } from '@/components/projects/phone-project';
 import { ProjectHead } from '@/components/projects/project-head';
@@ -265,39 +266,33 @@ function DeskProject({ projectId, project: data, tab, goneTo, draftBlock, plan, 
       <DiscussContext.Provider value={discuss}>
         <InChatContext.Provider value={inChat}>
           <DraftBlockContext.Provider value={toDraftBlock}>
-            <div ref={setPage} className="project">
-              <div className="project-main">
-                {data && <ProjectHead ref={setHead} project={data} />}
-                {data && <DocTabs projectId={projectId} draft={draft} line={line} />}
-                <div className="stage">
-                  {data !== undefined &&
-                    (draft ? (
-                      <ProjectChat
-                        projectId={projectId}
-                        members={data.members}
-                        home="feed"
-                        covered={covered}
-                        end={<CreateProject project={data} />}
-                      />
-                    ) : (
-                      <Timeline projectId={projectId} address={goneTo} inert={covered} />
-                    ))}
-                  {tab !== null && (
-                    <DocTabContext.Provider key={tab.key} value={line.shown(tab.key)}>
-                      {children}
-                    </DocTabContext.Provider>
-                  )}
-                  {log}
-                </div>
-              </div>
-              {/* Not before the head is read, which says whether it is a draft. */}
-              {data !== undefined && (
-                <>
-                  <PanelDivider project={page} draft={draft} />
-                  <Panel projectId={projectId} draft={draft} members={data.members} tab={panel.tab} head={head} onTab={panel.show} />
-                </>
+            <DeskFrame
+              ref={setPage}
+              head={data && <ProjectHead ref={setHead} project={data} />}
+              tabs={data && <DocTabs projectId={projectId} draft={draft} line={line} />}
+              side={
+                // Not before the head is read, which says whether it is a draft.
+                data !== undefined && (
+                  <>
+                    <PanelDivider project={page} draft={draft} />
+                    <Panel projectId={projectId} draft={draft} members={data.members} tab={panel.tab} head={head} onTab={panel.show} />
+                  </>
+                )
+              }
+            >
+              {data !== undefined &&
+                (draft ? (
+                  <ProjectChat projectId={projectId} members={data.members} home="feed" covered={covered} end={<CreateProject project={data} />} />
+                ) : (
+                  <Timeline projectId={projectId} address={goneTo} inert={covered} />
+                ))}
+              {tab !== null && (
+                <DocTabContext.Provider key={tab.key} value={line.shown(tab.key)}>
+                  {children}
+                </DocTabContext.Provider>
               )}
-            </div>
+              {log}
+            </DeskFrame>
           </DraftBlockContext.Provider>
         </InChatContext.Provider>
       </DiscussContext.Provider>

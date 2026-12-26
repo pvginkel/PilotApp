@@ -26,6 +26,7 @@ import { StandIns } from '@/components/chat/person-message';
 import { ChatColumn } from '@/components/chat/chat-column';
 import { NewPanel, NewPhonePanel, type NewPanelTab } from '@/components/panel/panel';
 import { PanelDivider } from '@/components/panel/panel-divider';
+import { DeskFrame } from '@/components/projects/desk-frame';
 import { PhoneTabs } from '@/components/projects/phone-project';
 import { HomeButton } from '@/components/shell/home-head';
 import { useNewProjectRunsOn, useStartProject } from '@/hooks/use-chats';
@@ -51,16 +52,18 @@ function DeskNewProject() {
   const [head, setHead] = useState<HTMLElement | null>(null);
   const [page, setPage] = useState<HTMLElement | null>(null);
   return (
-    <div ref={setPage} className="project">
-      <div className="project-main">
-        <NewHead ref={setHead} />
-        <div className="stage">
-          <NewChat covered={false} />
-        </div>
-      </div>
-      <PanelDivider project={page} draft />
-      <NewPanel tab={tab} head={head} onTab={setTab} />
-    </div>
+    <DeskFrame
+      ref={setPage}
+      head={<NewHead ref={setHead} />}
+      side={
+        <>
+          <PanelDivider project={page} draft />
+          <NewPanel tab={tab} head={head} onTab={setTab} />
+        </>
+      }
+    >
+      <NewChat covered={false} />
+    </DeskFrame>
   );
 }
 
