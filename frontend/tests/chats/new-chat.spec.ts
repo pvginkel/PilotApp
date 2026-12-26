@@ -3,7 +3,8 @@
  * chat over an open chat opens the picker as a modal over the column, its cross and Esc leaving
  * everything as it was, and a pick opens a new chat at `#chat/new`, a new entry, with nothing in
  * the column, no row selected, the text typed for a new chat before cleared and the focus in its
- * field. A new chat with nothing picked is picker.spec.ts's, and its composer disabled whole
+ * field. A new chat with nothing picked is src/components/chats/chat-screen-picker.browser.test.tsx's,
+ * on a phone picker.spec.ts's, and its composer disabled whole
  * src/components/chat/composer.browser.test.tsx's. The `…` menu of the model and the effort, from
  * the server's offer; how it opens, shows a pick and closes is
  * src/components/chat/runs-on-menu.browser.test.tsx's. Send makes the chat on the pick, the model

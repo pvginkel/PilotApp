@@ -4,8 +4,8 @@
  * effort, and no menu; a message sent standing at the column's end at once, the focus staying in the
  * field; and while the party answers Stop in Send's place, the field taking the next words, which
  * Ctrl+Enter does not send, the focus back in it once Stop is pressed. That the model and effort are
- * the chat's as the server holds them, that the message's record takes its place, and that Stop ends
- * the answer are tests/chats/composer.spec.ts's.
+ * the chat's as the server holds them is tests/chats/new-chat.spec.ts's, and that the message's record
+ * takes its place and Stop ends the answer tests/chats/composer.spec.ts's.
  */
 
 import { useRef } from 'react';

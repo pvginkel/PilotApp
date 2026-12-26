@@ -1,4 +1,4 @@
-/** The Environments popup's two lists and the head's words on them (F177.3); the popup is tests/chats/popup.spec.ts's. */
+/** The Environments popup's two lists and the head's words on them (F177.3); the popup is components/chats/chat-screen-popup.browser.test.tsx's. */
 
 import { expect, test } from 'vitest';
 import { environmentList } from '@/lib/env-list';

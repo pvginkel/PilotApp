@@ -1,7 +1,7 @@
 /**
  * The verbs of the Environments popup's row menu on KubeCoder (F177.7, F177.8), on a new chat's page:
  * Restart, Reset and Delete, each asked first in KubeCoder's words, do it once, the question and the
- * menu going (Rename's field, `popup-rename.spec.ts`). The menu's verbs by state, its openings, its
+ * menu going (Rename is `popup-rename.spec.ts`'s). The menu's verbs by state, its openings, its
  * place and its keys, each way out of the question, a refusal and a press on what the fleet no longer
  * offers are env-menu.browser.test.tsx's, in src/components/environments/.
  *

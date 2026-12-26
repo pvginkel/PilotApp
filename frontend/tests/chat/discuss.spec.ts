@@ -1,15 +1,17 @@
 /**
- * Discuss (F39): on every item head, done line, block of a document, confirmation card, overlay
- * head and session log it shows the side panel's Chat tab and puts the full link of what it stands
- * on at the start of the composer's field, as a chip: the thing's icon and its name, which its cross
- * leaves out; a second Discuss puts a second before it (F39.3, F44.1). A link of this stage's that
- * a person pastes becomes the same chip, the rest of the paste plain text. The sent message carries
- * each chip as the thing's full link, drawn there as the thing's name (F38.3). The chips are kept
- * among the composer's words in the browser until sent (C12). It puts the focus in the composer's
- * field. The head has none (F2.3; tests/projects/panel.spec.ts). How the field draws a chip and takes
+ * Discuss (F39): on an item's head, a done line, a block of a document, a confirmation card and the head
+ * of an opened document, the project's own among them, it shows the side panel's Chat tab and puts the
+ * full link of what it stands on at the start of the composer's field, as a chip: the
+ * thing's icon and its name, which its cross leaves out; a second Discuss puts a second before it
+ * (F39.3, F44.1). A link of this stage's that a person pastes becomes the same chip, the rest of the
+ * paste plain text. The sent message carries each chip as the thing's full link, drawn there as the
+ * thing's name (F38.3). The chips are kept among the composer's words in the browser until sent (C12).
+ * It puts the focus in the composer's field. The head has none (F2.3; tests/projects/panel.spec.ts). How the field draws a chip and takes
  * a paste, how its links stand apart from the words and that a chip stays within its width are
- * src/components/chat/chat-field.browser.test.tsx's, and what each link is named the server's
- * (backend/tests/services/test_permalink_service.py).
+ * src/components/chat/chat-field.browser.test.tsx's, what each link is named the server's
+ * (backend/tests/services/test_permalink_service.py), and that an attachment's head has Discuss and the
+ * session log's popover none overlay-head.browser.test.tsx's and session-log-place.browser.test.tsx's in
+ * src/components/overlay/.
  *
  * The unread dot (F43) stands on the Chat tab while a reply of Pilot's came
  * after the person last saw the chat to its end; the chat shown at its end is marked seen, and

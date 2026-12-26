@@ -2,9 +2,9 @@
  * The environment picker's folder screen and the start at the folder's pick on the real stack (F176.6
  * to F176.9): a pick of an environment on New chat's picker reads its folders from the server at once,
  * whatever its status, and starts nothing; nor does leaving the screen, or a stream that comes up
- * again while it shows. The pick of a folder is Pilot's start for a person, a running environment's as
- * a stopped one's, which stamps its use (POST /api/environments/<env_id>/start; the backend suite pins
- * the stamp), and stands under "New chat". A read fails at once in the server's words while the
+ * again while it shows. The pick of a folder is Pilot's start for a person, of an environment that runs
+ * already too, which stamps its use (POST /api/environments/<env_id>/start; the backend suite pins the
+ * stamp), and stands under "New chat". A read fails at once in the server's words while the
  * controller does not answer. The screen itself, its skeleton rows, its keys and its failure's line are
  * src/components/environments/env-picker-folders.browser.test.tsx's, and the pick's line, with the one
  * folder taken at once, src/components/chats/chat-screen-line.browser.test.tsx's.

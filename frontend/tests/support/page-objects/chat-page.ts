@@ -37,8 +37,6 @@ export class ChatPage {
   readonly texts: Locator;
   readonly phantom: Locator;
   readonly cue: Locator;
-  /** The cue's dancing dots. */
-  readonly dots: Locator;
   readonly failures: Locator;
   readonly replyEnds: Locator;
   /** An ended reply's copy of what Pilot said in it, beside its time. */
@@ -103,7 +101,6 @@ export class ChatPage {
     this.texts = this.root.getByTestId('chat.text');
     this.phantom = this.root.getByTestId('chat.phantom');
     this.cue = this.root.getByTestId('chat.cue');
-    this.dots = this.cue.getByTestId('chat.cue.dots');
     this.failures = this.root.getByTestId('chat.failure');
     this.replyEnds = this.root.getByTestId('chat.answer.end');
     this.replyCopies = this.replyEnds.getByTestId('chat.answer.copy');
@@ -242,11 +239,5 @@ export class ChatPage {
       (window as unknown as { messagesShown: [number, number][] }).messagesShown = shown;
     });
     return () => this.page.evaluate(() => (window as unknown as { messagesShown: [number, number][] }).messagesShown);
-  }
-
-  /** Where an element stands from the top of the transcript's view. */
-  async top(locator: Locator): Promise<number> {
-    const [box, view] = await Promise.all([locator.boundingBox(), this.body.boundingBox()]);
-    return box!.y - view!.y;
   }
 }

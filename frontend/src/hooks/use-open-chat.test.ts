@@ -1,4 +1,4 @@
-/** Which chats have the bar over their composer, their environment gone (F180.5); the bar is tests/chats/gone.spec.ts's. */
+/** Which chats have the bar over their composer, their environment gone (F180.5); the bar is components/chats/gone-environment.browser.test.tsx's. */
 
 import { expect, test } from 'vitest';
 import { goneEnvironment, type OpenChat } from '@/hooks/use-open-chat';

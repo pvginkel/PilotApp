@@ -5,7 +5,8 @@
  * and document-head.browser.test.tsx's beside it; an action's copy is
  * src/components/timeline/item-head.browser.test.tsx's, a code block's
  * src/components/shared/markdown.browser.test.tsx's, the link icon's link-button.browser.test.tsx's
- * there. A reply's copy in the chat is in tests/chat/chat-tab/chat-tab.spec.ts.
+ * there. A reply's copy in the chat is src/components/chat/reply-end.browser.test.tsx's, its links the
+ * full ones tests/chat/chat-tab/chat-tab.spec.ts's.
  */
 
 import { test, expect } from '../support/fixtures';

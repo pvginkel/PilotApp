@@ -1,6 +1,6 @@
 /**
  * The side panel (F38.1) and its Documents tab (F37) on the real page. It has the Chat tab, first and
- * the one it opens on until the person picks another (tests/chat/chat-tab/chat-tab.spec.ts), and the
+ * the one it opens on until the person picks another (what it shows, tests/chat/chat-tab/), and the
  * Documents tab with its count, whose lists come of the timeline and fill live: the attachments, the
  * files of one call under their folder, then the timeline's documents and reviews, each opening in its
  * tab at its address. Off a phone it is always open, with no cross and nothing in the head toggling it

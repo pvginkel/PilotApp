@@ -1,4 +1,4 @@
-/** The tooltip of a row of the Environments popup (F177.5), KubeCoder's hover; the row is tests/chats/popup.spec.ts's. */
+/** The tooltip of a row of the Environments popup (F177.5), KubeCoder's hover; the row is components/environments/env-popup.browser.test.tsx's. */
 
 import { describe, expect, test } from 'vitest';
 import { environmentTooltip } from '@/lib/env-row';

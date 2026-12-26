@@ -1,8 +1,9 @@
 /**
- * A chat whose environment is gone on a phone, on the real stack (F180.5, F176.12): the button of the
- * bar over its composer opens the picker as a view of its own over the chat's, an entry Back takes off,
- * the chat under it out of sight and keeping its scroll; a pick closes the view and binds the chat; a
- * reload of the view keeps it. The bar and the picker themselves are
+ * A chat whose environment is gone on a phone, on the real stack (F180.5, F176.12): the status mark in
+ * its head follows it live as KubeCoder deletes the environment; the button of the bar over its
+ * composer opens the picker as a view of its own over the chat's, an entry Back takes off, the chat
+ * under it out of sight and keeping its scroll; a pick closes the view and binds the chat; a reload of
+ * the view keeps it. The bar and the picker themselves are
  * src/components/chats/gone-environment.browser.test.tsx's, and the head of a conversation's view
  * src/components/chats/chat-screen-head.browser.test.tsx's.
  *
