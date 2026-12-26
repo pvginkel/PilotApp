@@ -106,21 +106,20 @@ test('a run’s line has a rounded box round it under the mouse alone, moving no
   const card = screen.getByTestId('chat.agent');
   await expect.element(head).toHaveTextContent('Read a file, ran a command · 2 steps');
   const boxed = (part: Locator) => ({ edge: styleOf(part).borderTopColor, ground: styleOf(part).backgroundColor });
-  const place = (part: Locator) => boxOf(part).toJSON() as DOMRect;
   const drawn = boxed(card);
   expect(drawn.edge).not.toBe(NONE);
 
   // Away from the mouse the line has no box.
   await expect.element(run).toHaveAttribute('data-open', 'false');
   expect(boxed(run)).toEqual({ edge: NONE, ground: NONE });
-  const before = { head: place(head), icon: iconOf(head), after: place(after) };
+  const before = { head: boxOf(head), icon: iconOf(head), after: boxOf(after) };
 
   // Under it the box is the agent's card's: its border, its ground, its corners; nothing moves.
   await head.hover();
   await expect.poll(() => boxed(run)).toEqual(drawn);
   expect(styleOf(run).borderRadius).toBe(styleOf(card).borderRadius);
-  expect(place(head)).toEqual(before.head);
-  expect(place(after)).toEqual(before.after);
+  expect(boxOf(head)).toEqual(before.head);
+  expect(boxOf(after)).toEqual(before.after);
   // The box stands round the line, 6px out on either side.
   const [box, line] = [boxOf(run), boxOf(head)];
   expect(line.left - box.left).toBeCloseTo(6, 0);
@@ -135,7 +134,7 @@ test('a run’s line has a rounded box round it under the mouse alone, moving no
   await userEvent.unhover(head);
   await expect.element(run).toHaveAttribute('data-open', 'true');
   expect(boxed(run)).toEqual(drawn);
-  expect(place(head)).toEqual(before.head);
+  expect(boxOf(head)).toEqual(before.head);
   expect(iconOf(head).left).toBe(before.icon.left);
   const list = run.getByTestId('chat.run.steps');
   const [opened, last, within] = [boxOf(run), boxOf(tools.last()), boxOf(list)];
@@ -154,7 +153,7 @@ test('a run’s line has a rounded box round it under the mouse alone, moving no
   await userEvent.unhover(head);
   await expect.element(run).toHaveAttribute('data-open', 'false');
   await expect.poll(() => boxed(run)).toEqual({ edge: NONE, ground: NONE });
-  expect(place(after)).toEqual(before.after);
+  expect(boxOf(after)).toEqual(before.after);
 });
 
 describe('While its calls come', () => {
