@@ -52,9 +52,12 @@ test.describe('The dashboard kept current', () => {
   }) => {
     await setDesktopViewport(page, { width: 1280, height: 500 });
     const { first, chip, more } = await fourProjects(people, projects, collection);
-    await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`)}`);
+    await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=call&m=cost.sum&m=turns.count&${chip}`)}`);
     await deploymentSse.ensureConnected();
     await expect(dashboard.rows).toHaveCount(TALLY.calls);
+    await expect(dashboard.refused).toHaveText('Call refuses Pilot turns: turns is a figure of Pilot turns, which have no call.');
+    const heading = dashboard.measureHeadings.first();
+    await heading.evaluate((drawn) => drawn.setAttribute('data-drawn', 'before'));
     await dashboard.main.evaluate((main) => (main.scrollTop = 150));
     const left = await dashboard.scrollTop();
     await more();
@@ -72,6 +75,8 @@ test.describe('The dashboard kept current', () => {
     await restore();
     expect(reads()).toHaveLength(1);
     expect(await dashboard.scrollTop()).toBe(left);
+    // The headings are the same elements, so that a drag of one under way goes on (V07).
+    await expect(heading).toHaveAttribute('data-drawn', 'before');
   });
 
   test('reads it again while the Projects screen shows, and Dashboard shows the new figures with nothing read again', { tag: '@core' }, async ({
