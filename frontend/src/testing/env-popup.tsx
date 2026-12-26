@@ -34,7 +34,7 @@ function NoCreate() {
 
 type SheetProps = ComponentProps<typeof EnvSheet>;
 /** What the popup's opener hands it. */
-type Frame = Pick<SheetProps, 'onClose' | 'opener' | 'testId'>;
+export type PopupFrame = Pick<SheetProps, 'onClose' | 'opener' | 'testId'>;
 
 interface Given {
   environments: FleetEnvironment[];
@@ -45,7 +45,7 @@ interface Given {
 }
 
 /** The popup on what the test gives, for one that holds its starts itself. */
-export function EnvsOn({ environments, acts, starts, create = NoCreate, ...frame }: Given & Frame) {
+export function EnvsOn({ environments, acts, starts, create = NoCreate, ...frame }: Given & PopupFrame) {
   const noStart = () => console.error('The test gave no `start`');
   return (
     <EnvSheet
@@ -59,7 +59,7 @@ export function EnvsOn({ environments, acts, starts, create = NoCreate, ...frame
 }
 
 /** The screen the popup stands over, and the button that opens it, which keeps the focus and has it back. */
-function Screen({ popup }: { popup: (frame: Frame) => ReactNode }) {
+function Screen({ popup }: { popup: (frame: PopupFrame) => ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="relative h-window">
@@ -80,7 +80,7 @@ const verbsOf = (buttons: Locator) =>
     .map((button) => button.getAttribute('data-verb'));
 
 /** The popup `popup` draws, opened, by its parts; the menu and the questions stand in the page's body. */
-export async function openedPopup(popup: (frame: Frame) => ReactNode, around?: Parameters<typeof mount>[1]) {
+export async function openedPopup(popup: (frame: PopupFrame) => ReactNode, around?: Parameters<typeof mount>[1]) {
   const screen = await mount(<Screen popup={popup} />, around);
   const part = (name: string) => screen.getByTestId(`envs.${name}`);
   const menu = page.getByTestId('envs.env.menu');
@@ -89,7 +89,7 @@ export async function openedPopup(popup: (frame: Frame) => ReactNode, around?: P
   return {
     screen,
     /** Draws it anew, open or closed as it is. */
-    redrawWith: (next: (frame: Frame) => ReactNode) => screen.rerender(<Screen popup={next} />),
+    redrawWith: (next: (frame: PopupFrame) => ReactNode) => screen.rerender(<Screen popup={next} />),
     opener,
     root: screen.getByTestId('envs'),
     /** Of its head: `title`, `description`, `swap`, `plus`, `help`, `close`, `exit`; of the rest: `body`, `empty`, `create` and its own. */
@@ -129,7 +129,7 @@ export async function openedPopup(popup: (frame: Frame) => ReactNode, around?: P
 
 /** The popup opened on what the test gives, by its parts. */
 export async function envPopup(given: Given, around?: Parameters<typeof mount>[1]) {
-  const on = (over: Partial<Given>) => (frame: Frame) => <EnvsOn {...given} {...over} {...frame} />;
+  const on = (over: Partial<Given>) => (frame: PopupFrame) => <EnvsOn {...given} {...over} {...frame} />;
   const { redrawWith, ...parts } = await openedPopup(on({}), around);
   return {
     ...parts,
