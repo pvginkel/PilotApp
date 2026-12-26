@@ -41,6 +41,12 @@ test.describe("A new chat's page on a phone", () => {
     await expect(page).toHaveURL(/#chat\/$/);
     await expect(chatScreen.list.root).toBeVisible();
     await expect(chatScreen.conversation).toHaveCount(0);
+    // Esc is the same way back.
+    await page.goForward();
+    await expect(chatScreen.title).toHaveText('New chat');
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(/#chat\/$/);
+    await expect(chatScreen.conversation).toHaveCount(0);
     await page.goBack();
     await expect(page.getByTestId('home')).toBeVisible();
     await expect(chatScreen.root).toBeHidden();

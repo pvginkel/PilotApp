@@ -85,7 +85,12 @@ test.describe("The popup's Create", () => {
     await expect(popup.env(id).getByTestId('chats.envs.popup.env.badge')).toHaveCount(0);
     await toastHelper.expectNoToast();
 
-    // KubeCoder's recent ones put it first.
+    // Esc goes back to the list, the popup open; KubeCoder's recent ones put it first.
+    await popup.plus.click();
+    await expect(popup.create).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(popup.create).toHaveCount(0);
+    await expect(popup.env(id)).toBeVisible();
     await popup.plus.click();
     await expect.poll(() => popup.repoNames()).toEqual([repo, older]);
 

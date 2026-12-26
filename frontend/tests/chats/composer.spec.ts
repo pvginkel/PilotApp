@@ -6,9 +6,10 @@
  * focus are src/components/chats/chat-composer.browser.test.tsx's, and the words not sent, kept by the
  * chat, src/components/chat/composer.browser.test.tsx's. Seen at its end: a reply's dot on its row
  * while its chat is not shown at its end, gone once it is, here and at once on the person's other
- * device; a reply watched as it lands leaving none. A reply below where the reader scrolled, and a
- * mark that fails, are src/components/chats/chat-seen.browser.test.tsx's, and the open chat's row kept
- * in view where a message moves it src/components/chats/chat-list-moved.browser.test.tsx's.
+ * device; a reply watched as it lands leaving none, and one below where the reader scrolled its dot
+ * until they are back at the end. A mark that fails is
+ * src/components/chats/chat-seen.browser.test.tsx's, and the open chat's row kept in view where a
+ * message moves it src/components/chats/chat-list-moved.browser.test.tsx's.
  *
  * The worker's backend holds every chat its earlier specs made, everyone's, so a spec names its
  * chats uniquely and reads the rows it made, which stand first, being the newest.
@@ -18,7 +19,7 @@ import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import { ChatScreenPage } from '../support/page-objects/chat-screen-page';
 import type { Controller } from '../support/controller';
-import { text } from '../chat/chat-tab/support';
+import { LONG, text } from '../chat/chat-tab/support';
 
 /** A unique stem for a spec's environments' ids and names, lower-case. */
 const stem = () => makeUnique('env').toLowerCase();
@@ -108,7 +109,7 @@ test.describe("Writing in a chat of Chat's", () => {
 });
 
 test.describe("Reading a chat of Chat's", () => {
-  test("a reply puts the dot on its row while its chat is not shown at its end; shown there, the chat is seen, its dot gone here and at once on the person's other device; a reply watched as it lands leaves none", async ({
+  test("a reply puts the dot on its row while its chat is not shown at its end; shown there, the chat is seen, its dot gone here and at once on the person's other device; a reply watched as it lands leaves none, one that ends below where the reader scrolled its dot until they are back at the end", async ({
     page,
     people,
     controller,
@@ -167,6 +168,20 @@ test.describe("Reading a chat of Chat's", () => {
     await expect(view.texts.last()).toHaveText('Twelve.');
     expect((await standaloneChats.get(chat.id)).unread).toBe(false);
     expect(await page.evaluate(() => (window as unknown as { dotFound: { dot: boolean } }).dotFound.dot)).toBe(false);
+
+    // One that ends below where the reader scrolled leaves its dot until they are back at the chat's end.
+    await standaloneChats.send(chat.id, 'And the route?');
+    await expect(view.stop).toBeVisible();
+    await controller.play(env, session, [text('route', LONG)]);
+    await expect(view.texts).toHaveCount(3);
+    const up = view.sticky(false);
+    await view.body.hover();
+    await page.mouse.wheel(0, -600);
+    await up;
+    await controller.finish(env, session, 'success', 'The route.');
+    await expect(list.part(chat.id, 'unread')).toBeVisible();
+    await page.mouse.wheel(0, 100_000);
+    await expect(list.part(chat.id, 'unread')).toHaveCount(0);
     await device.close();
   });
 });

@@ -113,7 +113,8 @@ test.describe('The Chat tab', () => {
     await expect(chat.names).toHaveText(['Bea Example']);
     await chats.working(session);
     await controller.play(chats.store, session, [blockStart('thinking')]);
-    await expect(chat.cue).toHaveText(/^Thinking · \d+ s$/);
+    // Its seconds go on.
+    await expect(chat.cue).toHaveText(/^Thinking · [1-9]\d* s$/);
     await controller.finish(chats.store, session, 'error', 'The model is overloaded.');
     await expect(chat.failures).toHaveText(['The model is overloaded.']);
     await expect(chat.replyEnds.last()).toContainText('· Failed');
