@@ -18,11 +18,11 @@
  * verb (.kubecoder/project.yaml) has `--pass-with-no-tests` for it, which only the command line can
  * say. A spec or a name the tree does not have is no error, since the same two files go to a run on the commit before the phase. The output names
  * it, and says last how many tests each part gave.
- * tests/infrastructure/selected-tests.spec.ts pins it on nested runs.
+ * selected-tests.test.ts pins it.
  */
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { posix } from 'node:path';
+import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ReporterDescription } from '@playwright/test';
 import type { FullConfig, Reporter, Suite, TestCase } from '@playwright/test/reporter';
@@ -63,14 +63,17 @@ export function selectedTests(): SelectedTests {
   if (!changedFiles) {
     return { grep: undefined, reporters: [] };
   }
-  const changed = linesOf(changedFiles);
-  const changedSpecs = changed.filter(isSpec).map(path => path.slice(FRONTEND.length));
-  const options: ReporterOptions = {
-    changedSpecs,
-    readers: readersOf(changed.filter(path => !isSpec(path) && !isShared(path))),
-    named: linesOf(process.env[NAMED_TESTS_VARIABLE]!).filter(name => !isAnotherSuites(name)),
-  };
+  const options = partsOf(linesOf(changedFiles), linesOf(process.env[NAMED_TESTS_VARIABLE]!));
   return { grep: grepOf(options), reporters: [[fileURLToPath(import.meta.url), options]] };
+}
+
+/** What a selection has beside the core, by the changed paths and the named tests, `folder` being the frontend. */
+export function partsOf(changed: string[], named: string[], folder: string = '.'): ReporterOptions {
+  return {
+    changedSpecs: changed.filter(isSpec).map(path => path.slice(FRONTEND.length)),
+    readers: readersOf(changed.filter(path => !isSpec(path) && !isShared(path)), folder),
+    named: named.filter(name => !isAnotherSuites(name)),
+  };
 }
 
 function isSpec(path: string): boolean {
@@ -88,13 +91,13 @@ function isShared(path: string): boolean {
  * below one it names. And those that import a value from one, a module of src/, as a setting a test
  * turns on.
  */
-function readersOf(paths: string[]): string[] {
-  const specs = readdirSync(TEST_DIR, { recursive: true, encoding: 'utf8' })
+function readersOf(paths: string[], folder: string): string[] {
+  const specs = readdirSync(join(folder, TEST_DIR), { recursive: true, encoding: 'utf8' })
     .filter(file => file.endsWith('.spec.ts'))
     .map(file => `${TEST_DIR}${file}`);
   const modules = new Set(paths.filter(path => path.startsWith(FRONTEND + SOURCE_DIR)).map(moduleOf));
   return specs.filter(spec => {
-    const source = readFileSync(spec, 'utf8');
+    const source = readFileSync(join(folder, spec), 'utf8');
     const lists = source.includes('readdir');
     return (
       paths.some(path => namesPath(source, path) || (lists && foldersOf(path).some(each => namesPath(source, each)))) ||
@@ -153,7 +156,7 @@ function plain(name: string): string {
  * every test under it. The grep sees one space where a name has a separator, so it takes a test whose
  * title only begins with the words of a named one's too.
  */
-function grepOf({ changedSpecs, readers, named }: ReporterOptions): RegExp {
+export function grepOf({ changedSpecs, readers, named }: ReporterOptions): RegExp {
   const beginnings = [...changedSpecs, ...readers, ...named.map(plain)]
     .filter(name => name.startsWith(TEST_DIR))
     .map(patternOf);

@@ -18,7 +18,7 @@
  *
  * A test's name is what the output prints, less what moves: the path, every describe and the title,
  * `tests/shell/ask.spec.ts › <describe> › <title>`, with no project, line, column or tag.
- * tests/infrastructure/listed-tests.spec.ts pins both on nested runs.
+ * listed-tests.test.ts pins both.
  */
 
 import { appendFileSync, readFileSync } from 'node:fs';
