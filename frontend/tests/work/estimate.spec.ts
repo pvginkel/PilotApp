@@ -156,9 +156,12 @@ test.describe('The time a running work item still takes', () => {
     await page.setViewportSize(WIDE);
     await expect.poll(height).toBe(row);
 
-    // On a phone the head's one line has it too, and the Plan tab none of its own.
+    // On a phone the head's one line has it too, moving with the list as it does off one, and the Plan tab none of its own.
     await page.setViewportSize(PHONE);
     await expect(projectHead.eta).toHaveText('1 h');
+    await publish(projects, work, { kind, ahead: 2, tag: 'phone-' });
+    await expect(item.work.eta).toHaveText('30 min');
+    await expect(projectHead.eta).toHaveText('30 min');
     await projectHead.donut.click();
     await expect(phoneTabs.plan.root).toBeVisible();
     await expect(phoneTabs.plan.root.locator('.eta-badge')).toHaveCount(0);
