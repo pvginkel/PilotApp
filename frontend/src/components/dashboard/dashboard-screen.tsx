@@ -16,17 +16,18 @@
  * (`measure-heads.tsx`). A series on a line is drawn in the view's window, its tools in the card's head
  * (`window-tools.tsx`, `use-chart-window.ts`), and what a series draws is chosen in Options there
  * (`series-options.tsx`); its events are a read of their own, asked once it stands (`use-series-events.ts`).
- * The legend of the rows and of a series lights the color's values, and the focus's ring on them drops it, or
- * opens the view on another thing (`use-focus.ts`). At the main area's right stands the drawer, once opened
- * from a row, from All or from the head, the items behind it a list (`items-drawer.tsx`), or a conversation
- * in its reader, from an item, from a row by Call or from a Call's dot in a series (`reader.tsx`,
- * `use-call-reads.ts`). Each move of the view keeps the sorts the tab remembers by By (`sorts.ts`), the state
- * the tab opened with read for the first of them, and lets the window go with the place it lay in
- * (`window.ts`); one that changes the view's look alone asks nothing. The tabs follow the address
- * (`use-view-tabs.ts`), read off the hash as the browser holds it; `#dash` names none and shows the tab at
- * hand as it was left, the panel at the first opening. The toolbar's left holds the view's time after the one
- * view's tab (`time-picker.tsx`), its right Reset and Save view, and no Refresh (F160.7): the screen reads
- * again by itself.
+ * The legend of the rows and of a series lights the color's values, and the focus's ring on them drops it,
+ * or opens the view on another thing (`use-focus.ts`). At the main area's right stands the drawer, once
+ * opened from a row, from All or from the head, the items behind it a list (`items-drawer.tsx`), or a
+ * conversation in its reader, from an item, from a row by Call or from a Call's dot in a series
+ * (`reader.tsx`, `use-call-reads.ts`); the call selected there is one for the reader and the chart,
+ * whichever it was pressed in (`use-call-selection.ts`). Each move of the view keeps the sorts the tab
+ * remembers by By (`sorts.ts`), the state the tab opened with read for the first of them, and lets the
+ * window go with the place it lay in (`window.ts`); one that changes the view's look alone asks nothing. The
+ * tabs follow the address (`use-view-tabs.ts`), read off the hash as the browser holds it; `#dash` names
+ * none and shows the tab at hand as it was left, the panel at the first opening. The toolbar's left holds
+ * the view's time after the one view's tab (`time-picker.tsx`), its right Reset and Save view, and no
+ * Refresh (F160.7): the screen reads again by itself.
  *
  * Each tab's answers are kept for as long as the tab (F160.6), By's counts among them: a tab out of
  * sight holds its view's queries without reading them, so that the walk's event leaves them stale
@@ -42,6 +43,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSseContext } from '@/contexts/sse-context';
 import { ByCounts, useByCountTasks, useCountFollowed } from '@/hooks/use-by-counts';
 import { useCallReads } from '@/hooks/use-call-reads';
+import { useCallSelection, type SelectedFrom } from '@/hooks/use-call-selection';
 import { useChartWindow } from '@/hooks/use-chart-window';
 import { ReadFailures, shapeOf, useDashboardView, type Failure } from '@/hooks/use-dashboard-view';
 import { useDrawer } from '@/hooks/use-drawer';
@@ -206,11 +208,17 @@ function View({ tab, now, one, moves, wrote, reads, steps, onSteps, itemSorts, o
     moves.set(tab.id, written, replace, settled.sorts);
   };
   const heads = useMeasureHeads(state, answer, place);
-  const calls = useCallReads(state, (next) => place(next, true));
+  const [selection, selected] = useCallSelection(state);
+  /** The view moved to `next` in place of the entry, the call it selects, where it does, pressed in `from`. */
+  const placeInstead = (next: ViewState, from?: SelectedFrom) => {
+    place(next, true);
+    if (from !== undefined && next.call !== null) selected({ call: next.call, from });
+  };
+  const calls = useCallReads(state, placeInstead);
   const drills = useDrills(state, answer, place, calls);
   const focus = useFocus({ now, state, place, landed: (next) => settling(next).state });
   const ringed = view.inPlace ? focus : undefined;
-  const drawer = useDrawer(state, (next) => place(next, true));
+  const drawer = useDrawer(state, placeInstead);
   const listItems = view.inPlace ? drawer?.list : undefined;
   // The main area's box and the drawer's, which the divider between them measures.
   const [body, setBody] = useState<HTMLDivElement | null>(null);
@@ -276,14 +284,14 @@ function View({ tab, now, one, moves, wrote, reads, steps, onSteps, itemSorts, o
                       drill={drills.series}
                     />
                   )}
-                  {rows !== undefined && (table ? <RowsTable rows={rows} heads={heads} onItems={listItems} scrollRef={tableScroll.scrollRef} /> : <RowsChart rows={rows} heads={heads} relative={view.relative} onLit={light} onDrill={drills.rows} onItems={listItems} focus={ringed} />)}
+                  {rows !== undefined && (table ? <RowsTable rows={rows} heads={heads} onItems={listItems} scrollRef={tableScroll.scrollRef} /> : <RowsChart rows={rows} heads={heads} relative={view.relative} onLit={light} onDrill={drills.rows} selection={selection} onItems={listItems} focus={ringed} />)}
                 </>
               )}
             </div>
           </section>
         </div>
         {state !== null && state.drawer && (
-          <ItemsDrawer tab={tab.id} body={body} state={state} moves={drawer!} focus={focus} label={label} sorts={itemSorts} onSorts={onItemSorts} kept={drawerScroll} />
+          <ItemsDrawer tab={tab.id} body={body} state={state} selection={selection} moves={drawer!} focus={focus} label={label} sorts={itemSorts} onSorts={onItemSorts} kept={drawerScroll} />
         )}
       </div>
       {heads !== null && <DragLayer layer={heads.layer} />}

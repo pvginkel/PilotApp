@@ -43,9 +43,11 @@
   .dash .rd-conversation { position: relative; flex: 1; min-height: 0; overflow-y: auto; overflow-anchor: none; }
   .dash .rd-conversation:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
   .dash .rd-column { max-width: 760px; margin: 0 auto; padding: 0 18px 80px; }
-  .dash .rd-bar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0 -12px; padding: 5px 12px 4px; border-bottom: 1px solid hsl(var(--border)); background: hsl(var(--background)); color: hsl(var(--muted-foreground)); font-size: var(--text-xs); }
+  .dash .rd-bar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0 -12px; padding: 5px 12px 4px; border-bottom: 1px solid hsl(var(--border)); background: hsl(var(--background)); color: hsl(var(--muted-foreground)); font-size: var(--text-xs); cursor: pointer; }
+  .dash .rd-bar:focus-visible { outline: none; }
   .dash .rd-bar.sel { background: hsl(var(--primary-muted)); box-shadow: inset 3px 0 0 hsl(var(--primary)); }
   .dash .rd-bar .when { color: hsl(var(--foreground)); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .dash .rd-bar:hover .when { color: hsl(var(--primary-muted-foreground)); }
   .dash .rd-bar .figures, .dash .rd-bar .wrongs { display: flex; flex-wrap: wrap; gap: 0 10px; min-width: 0; }
   .dash .rd-bar .figures { flex: 1 1 0; }
   .dash .rd-bar .wrongs { flex: 1 0 100%; }

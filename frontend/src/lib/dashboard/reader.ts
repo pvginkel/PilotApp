@@ -40,6 +40,9 @@ const PAST_TTL = 'past_ttl';
 /** The conversation the drawer of `state` reads; none where it lists items, and while it is closed. */
 export const readIn = ({ drawer, item }: ViewState): string | null => (drawer && item?.grain === CONVERSATION ? item.key : null);
 
+/** The call selected in the conversation the drawer of `state` reads; none where none is. */
+export const selectedIn = (state: ViewState): number | null => (readIn(state) === null ? null : state.call);
+
 /** The drawer reading `conversation` at its call `call`, or at none; the row and the grain it listed kept, for the way back. */
 export const reading = (state: ViewState, conversation: string, call: number | null): ViewState => ({ ...state, drawer: true, item: { grain: CONVERSATION, key: conversation }, call });
 

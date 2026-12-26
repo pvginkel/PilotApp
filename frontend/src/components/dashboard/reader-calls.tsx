@@ -13,10 +13,13 @@
  * The up and down keys on the rail select the call before and after, Home and End the first and the last;
  * with none selected an arrow starts at the one read. A line and a section are drawn anew by their own call,
  * its texts and by being selected alone.
+ *
+ * A press on a line and one on a bar each select the call, which is marked on both (F165.6).
  */
 
 import { memo, type KeyboardEvent, type Ref } from 'react';
 import { TriangleAlert } from 'lucide-react';
+import type { DrawerMoves } from '@/hooks/use-drawer';
 import { toneOf } from '@/lib/dashboard/events';
 import { barOf, classOf, costOf, signsOf, TOOL_ERROR, wrongsOf, type Call, type CallColumns, type PlacedCall } from '@/lib/dashboard/reader';
 import { didWords, failedTools, type CallTexts } from '@/lib/dashboard/reader-texts';
@@ -37,12 +40,12 @@ interface CallsProps {
   placed: readonly PlacedCall[];
   /** The texts that have come, by call. */
   texts: ReadonlyMap<number, CallTexts>;
+  selected: number | null;
+  /** Selects a call, from the rail or from its bar; the same function for as long as the reader is open. */
+  onSelect: DrawerMoves['select'];
 }
 
 interface RailProps extends CallsProps {
-  selected: number | null;
-  /** Selects a call; the same function for as long as the reader is open. */
-  onSelect: (call: number) => void;
   /** The call read now, where none is selected. */
   readNow: () => number | null;
   boxRef: Ref<HTMLElement>;
@@ -72,7 +75,7 @@ export function Rail({ columns, placed, texts, selected, onSelect, readNow, boxR
     if (to === null) return;
     event.preventDefault();
     const next = at < 0 && event.key.startsWith('Arrow') ? readNow() : placed[to].call.call;
-    if (next !== null && next !== selected) onSelect(next);
+    if (next !== null && next !== selected) onSelect(next, 'rail');
   };
   return (
     <nav ref={boxRef} className="rd-rail" aria-label="The calls" tabIndex={0} onKeyDown={onKeyDown} data-testid="dashboard.reader.rail">
@@ -110,7 +113,7 @@ const RailCall = memo(function RailCall({ columns, call, texts, day, wait, time,
         className={cn('rd-line', selected && 'sel')}
         aria-current={selected || undefined}
         title={call.label ?? undefined}
-        onClick={() => onSelect(call.call!)}
+        onClick={() => onSelect(call.call!, 'rail')}
         data-call={call.call}
         data-testid="dashboard.reader.rail.call"
       >
@@ -134,7 +137,6 @@ const RailCall = memo(function RailCall({ columns, call, texts, day, wait, time,
 });
 
 interface ConversationCallsProps extends CallsProps {
-  selected: number | null;
   /** What stands for a call's texts that have not come; none where there are none to read, and a call is its bar alone. */
   absent: string | null;
   /** What stands over what followed the last call. */
@@ -144,7 +146,7 @@ interface ConversationCallsProps extends CallsProps {
 }
 
 /** The conversation's calls, one under another. */
-export function ConversationCalls({ columns, placed, texts, selected, absent, after, onRead }: ConversationCallsProps) {
+export function ConversationCalls({ columns, placed, texts, selected, onSelect, absent, after, onRead }: ConversationCallsProps) {
   return placed.map(({ call, day, wait, past }, index) => (
     <ConversationCall
       key={call.call}
@@ -156,6 +158,7 @@ export function ConversationCalls({ columns, placed, texts, selected, absent, af
       wait={wait}
       past={past}
       selected={call.call === selected}
+      onSelect={onSelect}
       absent={absent}
       after={index === placed.length - 1 ? after : null}
       onRead={onRead}
@@ -163,12 +166,12 @@ export function ConversationCalls({ columns, placed, texts, selected, absent, af
   ));
 }
 
-interface ConversationCallProps extends CallProps, Pick<PlacedCall, 'day' | 'wait' | 'past'>, Pick<ConversationCallsProps, 'absent' | 'onRead'> {
+interface ConversationCallProps extends CallProps, Pick<PlacedCall, 'day' | 'wait' | 'past'>, Pick<ConversationCallsProps, 'onSelect' | 'absent' | 'onRead'> {
   before: CallTexts | undefined;
   after: string | null;
 }
 
-const ConversationCall = memo(function ConversationCall({ columns, call, before, texts, day, wait, past, selected, absent, after, onRead }: ConversationCallProps) {
+const ConversationCall = memo(function ConversationCall({ columns, call, before, texts, day, wait, past, selected, onSelect, absent, after, onRead }: ConversationCallProps) {
   return (
     <>
       {(day !== null || wait !== null) && (
@@ -180,7 +183,7 @@ const ConversationCall = memo(function ConversationCall({ columns, call, before,
         </div>
       )}
       <section className="rd-call" aria-label={call.label ?? undefined} data-call={call.call} data-testid="dashboard.reader.call">
-        <CallBar columns={columns} call={call} texts={texts} past={past} selected={selected} />
+        <CallBar columns={columns} call={call} texts={texts} past={past} selected={selected} onSelect={onSelect} />
         {absent !== null && <CallBody before={before} own={texts} absent={absent} after={after} zone={columns.zone} onRead={onRead} />}
       </section>
     </>
@@ -194,12 +197,20 @@ function gapWords(day: string | null, wait: string | null, past: boolean): strin
   return day === null ? waited : `${day} · after a ${waited}`;
 }
 
-/** A call's bar: its time and its model, its figures, each with what it is, and under them what went wrong. */
-function CallBar({ columns, call, texts, past, selected }: CallProps & { past: boolean }) {
+/** A call's bar: its time and its model, its figures, each with what it is, and under them what went wrong; a press on it selects the call. */
+function CallBar({ columns, call, texts, past, selected, onSelect }: CallProps & Pick<PlacedCall, 'past'> & Pick<CallsProps, 'onSelect'>) {
   const { time, exact, model, figures } = barOf(columns, call);
   const wrongs = wrongsOf(columns, call, past, failedTools(texts, call));
   return (
-    <div className={cn('rd-bar', selected && 'sel')} data-testid="dashboard.reader.bar">
+    <div
+      role="button"
+      tabIndex={-1}
+      className={cn('rd-bar', selected && 'sel')}
+      aria-current={selected || undefined}
+      title="A click selects this call"
+      onClick={() => onSelect(call.call!, 'bar')}
+      data-testid="dashboard.reader.bar"
+    >
       <span className="when" title={exact}>
         {time}
       </span>

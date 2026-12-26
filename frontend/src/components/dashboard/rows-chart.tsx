@@ -7,20 +7,24 @@
  * figure; the peers' median per column. A measure's heading is its column's (`measure-heads.tsx`), its slot
  * the column's width. Past 40 rows, Show all draws up to 1,000 until what is shown changes. A row is a button
  * where the view drills into its value, or where it is a Call's, whose conversation a press reads, the
- * transcript's sign after its label (`onDrill`, by its place in the answer). Under the pointer a row has the
- * items' sign, which opens the drawer on what is behind it (`row-control.tsx`), as a press on the All row
- * opens it on all. The rows that hold the focus stand first, each with its ring, which drops it; a row of a
- * value a view can be opened on has one under the pointer, which opens it (`focus-ring.tsx`); the label is
- * cut short of both. What follows the pointer (`rows-pointer.ts`, `use-chart-pointer.ts`), its panel, over a
- * label its whole name, and the crosshair over the columns, is drawn by hand.
+ * transcript's sign after its label (`onDrill`, by its place in the answer). The row of the call selected in
+ * the reader is marked, and brought into sight or held where it was pressed (`use-selected-row.ts`). Under
+ * the pointer a row has the items' sign, which opens the drawer on what is behind it (`row-control.tsx`), as
+ * a press on the All row opens it on all. The rows that hold the focus stand first, each with its ring, which
+ * drops it; a row of a value a view can be opened on has one under the pointer, which opens it
+ * (`focus-ring.tsx`); the label is cut short of both. What follows the pointer (`rows-pointer.ts`,
+ * `use-chart-pointer.ts`), its panel, over a label its whole name, and the crosshair over the columns, is
+ * drawn by hand.
  */
 
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
+import type { CallSelection } from '@/hooks/use-call-selection';
 import { useChartBox } from '@/hooks/use-chart-box';
 import { useChartPointer } from '@/hooks/use-chart-pointer';
 import type { RowsDrill } from '@/hooks/use-drills';
 import type { FocusMoves } from '@/hooks/use-focus';
 import type { Heads } from '@/hooks/use-measure-heads';
+import { useSelectedRow } from '@/hooks/use-selected-row';
 import { useViewWords } from '@/hooks/use-view-words';
 import { timeWords } from '@/lib/dashboard/describe';
 import { whole } from '@/lib/dashboard/figures';
@@ -47,6 +51,8 @@ interface RowsChartProps {
   /** Takes the color's values a press on the legend lights; none while the rows drawn are not in the view's color. */
   onLit: ((lit: ViewState['lit']) => void) | undefined;
   onDrill: RowsDrill | undefined;
+  /** The call selected in the reader, whose row is marked where the rows are Calls. */
+  selection: CallSelection | null;
   /** Opens the drawer on the items of a row, or of all with none; none while the rows drawn are not the view's. */
   onItems: ((row: Row | null) => void) | undefined;
   /** What the rings do; none while the rows drawn are not the view's. */
@@ -62,7 +68,10 @@ const ITEMS = '≡';
 const ITEMS_OF_ROW = 'The items behind this row';
 const ITEMS_OF_ALL = 'All items';
 
-export function RowsChart({ rows, heads, relative, onLit, onDrill, onItems, focus }: RowsChartProps) {
+/** Whether a row is that of the call selected: one whose press reads a conversation is a Call's. */
+const isSelected = ({ transcript, key }: Layout['rows'][number], selection: CallSelection | null) => selection !== null && transcript !== null && key === String(selection.call);
+
+export function RowsChart({ rows, heads, relative, onLit, onDrill, selection, onItems, focus }: RowsChartProps) {
   const holder = useRef<HTMLDivElement>(null);
   const { width, measure } = useChartBox(holder);
   // Show all holds for the answer it was asked on.
@@ -91,6 +100,7 @@ export function RowsChart({ rows, heads, relative, onLit, onDrill, onItems, focu
           act();
         };
   };
+  useSelectedRow(holder, selection, layout !== null && layout.rows.some((row) => isSelected(row, selection)));
   const legend = legendOf(rows, heads.names);
   const press = (index: number, at: Ring) => {
     pointer.leave();
@@ -118,7 +128,7 @@ export function RowsChart({ rows, heads, relative, onLit, onDrill, onItems, focu
                 Nothing in this scope
               </div>
             ) : (
-              <Plot layout={layout} onDrill={drill} onItems={list} rings={rings} surface={pointer.surface} cross={cross} />
+              <Plot layout={layout} selection={selection} onDrill={drill} onItems={list} rings={rings} surface={pointer.surface} cross={cross} />
             )}
             {layout.total > layout.shown && (
               <div className="showall" data-testid="dashboard.cut">
@@ -181,6 +191,8 @@ const segmentStyle = ({ fill, value }: Layout['rows'][number]['cells'][number]['
 
 interface PlotProps {
   layout: Layout;
+  /** The call selected, whose row is marked. */
+  selection: CallSelection | null;
   onDrill: RowsDrill;
   /** Takes a row's place, or none for all. */
   onItems: ((index: number | null) => void) | undefined;
@@ -190,7 +202,7 @@ interface PlotProps {
   cross: RefObject<SVGGElement | null>;
 }
 
-function Plot({ layout, onDrill, onItems, rings, surface, cross }: PlotProps) {
+function Plot({ layout, selection, onDrill, onItems, rings, surface, cross }: PlotProps) {
   const { all, focusEnd } = layout;
   const acts = layout.rows.map((_, index) => onDrill(index));
   /** The props of what is a button named `label` that does `act`; none for one that does nothing. */
@@ -233,7 +245,8 @@ function Plot({ layout, onDrill, onItems, rings, surface, cross }: PlotProps) {
       {layout.rows.map((row, index) => (
         <g
           key={index}
-          className={cn('row', row.marked && 'marked', row.focus && 'focus', acts[index] !== null && 'drill')}
+          className={cn('row', row.marked && 'marked', row.focus && 'focus', isSelected(row, selection) && 'sel', acts[index] !== null && 'drill')}
+          aria-current={isSelected(row, selection) || undefined}
           {...press(row.whole, acts[index])}
           data-key={row.key}
           data-testid="dashboard.row"

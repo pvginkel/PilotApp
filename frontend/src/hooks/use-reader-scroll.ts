@@ -1,19 +1,21 @@
 /**
  * Where the reader stands (F165.2, F165.3; the mockup's `reader.js`, `convTo`, `railTo` and `callAtTop`):
- * its conversation and its rail, two boxes that scroll by themselves. It opens at the call selected, its
- * bar at the conversation's top under the day and the wait before it, its line in the middle of the rail;
- * a call selected after that is scrolled to in the same way, its line brought just into sight. A tab that
- * comes back to a conversation finds it where it was read (`use-kept-scroll.ts`), and with no call the
- * conversation stands where its box puts it. As the person scrolls it, the rail keeps the line of the call
- * at its top in sight; the reader's own scrolls move the rail to the call they are to, and no further.
+ * its conversation and its rail, two boxes that scroll by themselves. It opens at the call selected, its bar
+ * at the conversation's top under the day and the wait before it, its line in the middle of the rail; a call
+ * selected after that is scrolled to in the same way, at every press on it (`use-call-selection.ts`), its
+ * line brought just into sight, or to the middle where the chart selected it. One selected by its bar leaves
+ * the conversation where it is, the call standing where the person has it. A tab that comes back to a
+ * conversation finds it where it was read (`use-kept-scroll.ts`), and with no call the conversation stands
+ * where its box puts it. As the person scrolls it, the rail keeps the line of the call at its top in sight;
+ * the reader's own scrolls move the rail to the call they are to, and no further.
  *
  * Whatever comes above the place read, the texts of the calls before it, leaves it where it is: the call the
  * reader went to at the top, until the person scrolls, then whatever begins first of what they see, a call
  * or a block of one. What the person presses in sight is the place read then, so that what opens there does
- * so under it, and what they fold from below its head comes back into sight. Where the browser's search goes
- * to a hit out of sight, which opens (`reader-fold.tsx`), the place is where it goes. The reader holds it
- * itself as the conversation's size changes, the browser's own anchoring being off (reader.css), which would
- * do so a second time.
+ * so under it, and what they fold from below its head comes back into sight; a call pressed by its bar,
+ * where it begins in sight. Where the browser's search goes to a hit out of sight, which opens
+ * (`reader-fold.tsx`), the place is where it goes. The reader holds it itself as the conversation's size
+ * changes, the browser's own anchoring being off (reader.css), which would do so a second time.
  *
  * The boxes hold an element a call, each naming its call in `data-call`, the conversation's with its blocks
  * in a `.rd-body` that they are placed in, `absent` while they have not come, a text at its fold in a
@@ -21,6 +23,7 @@
  */
 
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import type { CallSelection } from '@/hooks/use-call-selection';
 import type { KeptBox } from '@/hooks/use-kept-scroll';
 
 /** What a line of the rail stands clear of the rail's foot by, and under the head of its day. */
@@ -91,11 +94,11 @@ interface ReaderBoxes {
   rail: RefObject<HTMLElement | null>;
 }
 
-/** The scrolls of the reader's boxes with `call` selected, `drawn` once they hold the calls; `kept`, the conversation's box, whose scroll the tab keeps. */
-export function useReaderScroll({ conversation, rail }: ReaderBoxes, call: number | null, drawn: boolean, { comesBack: comes, returning }: KeptBox): void {
+/** The scrolls of the reader's boxes at `selection`, `drawn` once they hold the calls; `kept`, the conversation's box, whose scroll the tab keeps. */
+export function useReaderScroll({ conversation, rail }: ReaderBoxes, selection: CallSelection | null, drawn: boolean, { comesBack: comes, returning }: KeptBox): void {
   const [comesBack] = useState(comes);
-  // The call last scrolled to, none before the reader opened; and where the conversation then stood.
-  const at = useRef<{ call: number | null } | null>(null);
+  // The selection last scrolled to, none before the reader opened; and where the conversation then stood.
+  const at = useRef<{ selection: CallSelection | null } | null>(null);
   const own = useRef<number | null>(null);
   // The place read: what begins there, where it began in the conversation as it was last seen, and how far under its top; none until there is one.
   const place = useRef<{ element: HTMLElement; top: number; under: number } | null>(null);
@@ -112,16 +115,17 @@ export function useReaderScroll({ conversation, rail }: ReaderBoxes, call: numbe
     const [box, lines] = [conversation.current, rail.current];
     if (!drawn || box === null || lines === null) return;
     const opens = at.current === null;
-    if (at.current?.call === call) return;
-    at.current = { call };
-    if (call === null) return;
-    railTo(lines, call, opens);
+    if (at.current?.selection === selection) return;
+    at.current = { selection };
+    if (selection === null) return;
+    const { call, from } = selection;
+    railTo(lines, call, opens || from === 'chart');
     const section = elementOf(box, call);
-    if (section === null || (opens && comesBack)) return;
+    if (section === null || (opens ? comesBack : from === 'bar')) return;
     const top = startOf(section);
     own.current = scrolled(box, top);
     place.current = { element: section, top, under: 0 };
-  }, [conversation, rail, call, drawn, comesBack]);
+  }, [conversation, rail, selection, drawn, comesBack]);
 
   useEffect(() => {
     const box = conversation.current;
@@ -162,11 +166,15 @@ export function useReaderScroll({ conversation, rail }: ReaderBoxes, call: numbe
       if (frame === 0) frame = requestAnimationFrame(follow);
     };
     const onPress = ({ target }: MouseEvent) => {
-      const block = target instanceof Element ? target.closest<HTMLElement>('.rd-block, .rd-body > *') : null;
-      if (block === null || returning()) return;
+      if (!(target instanceof Element) || returning()) return;
+      const call = target.closest('.rd-bar')?.closest<HTMLElement>('[data-call]');
+      const block = call ?? target.closest<HTMLElement>('.rd-block, .rd-body > *');
+      if (block === null) return;
       const top = topOf(block);
+      // A call that begins above is read by one of its blocks, which is the place already.
+      if (block === call && top < box.scrollTop) return;
       if (top + block.offsetHeight <= box.scrollTop || top >= box.scrollTop + box.clientHeight) return;
-      const folds = (target as Element).closest('[aria-expanded="true"]') !== null;
+      const folds = target.closest('[aria-expanded="true"]') !== null;
       place.current = { element: block, top, under: folds ? Math.max(top - box.scrollTop, barOf(block)) : top - box.scrollTop };
     };
     const onFound = () => {

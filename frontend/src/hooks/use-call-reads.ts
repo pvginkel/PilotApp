@@ -8,6 +8,7 @@
 
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import type { SelectedFrom } from '@/hooks/use-call-selection';
 import { useFailureShown } from '@/hooks/use-dashboard-view';
 import { useScreenInView } from '@/hooks/use-screens';
 import { itemsOf } from '@/lib/dashboard/items';
@@ -25,8 +26,8 @@ export interface CallReads {
 /** The view whose rows are the Calls, listing calls. */
 const BY_CALL = readState('t=all&by=call&m=cost.sum&col=none&ig=call');
 
-/** The Calls of the view at `state`, moved in place by `place`. */
-export function useCallReads(state: ViewState | null, place: (next: ViewState) => void): CallReads {
+/** The Calls of the view at `state`, moved in place by `place`, which takes that the call a move selects was pressed in the chart. */
+export function useCallReads(state: ViewState | null, place: (next: ViewState, from: SelectedFrom) => void): CallReads {
   const inView = useScreenInView();
   const at = state === null ? null : writeState(state);
   // The opening pressed last, from the state it was pressed at.
@@ -45,13 +46,13 @@ export function useCallReads(state: ViewState | null, place: (next: ViewState) =
   const there = next !== null && writeState(next) === at;
   if (asked !== null && (opening === null || there)) setAsked(null);
   useEffect(() => {
-    if (next !== null && !there) place(next);
+    if (next !== null && !there) place(next, 'chart');
   });
 
   return {
     read: (selected, call, known) => {
       if (known === null) setAsked({ selected, call, from: at });
-      else place(readingFrom(state!, selected, known, call));
+      else place(readingFrom(state!, selected, known, call), 'chart');
     },
     opening: opening !== null && !found.isError,
   };

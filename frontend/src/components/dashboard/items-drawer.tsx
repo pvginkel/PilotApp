@@ -20,6 +20,7 @@ import { memo, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'reac
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, X } from 'lucide-react';
 import { useFailureShown } from '@/hooks/use-dashboard-view';
+import type { CallSelection } from '@/hooks/use-call-selection';
 import type { DrawerMoves } from '@/hooks/use-drawer';
 import type { FocusMoves } from '@/hooks/use-focus';
 import type { KeptBox } from '@/hooks/use-kept-scroll';
@@ -66,6 +67,8 @@ interface ItemsDrawerProps {
   /** The box that holds it and the main area, once drawn. */
   body: HTMLElement | null;
   state: ViewState;
+  /** The call selected in the conversation it reads; none where none is. */
+  selection: CallSelection | null;
   moves: DrawerMoves;
   focus: FocusMoves;
   /** The words of the values its head names (`drawerNamed`). */
@@ -77,7 +80,7 @@ interface ItemsDrawerProps {
   kept: KeptBox;
 }
 
-export function ItemsDrawer({ tab, body, kept, ...list }: ItemsDrawerProps) {
+export function ItemsDrawer({ tab, body, selection, kept, ...list }: ItemsDrawerProps) {
   const [drawer, setDrawer] = useState<HTMLElement | null>(null);
   const { state, moves } = list;
   useEscape('drawer', true, moves.close);
@@ -86,13 +89,13 @@ export function ItemsDrawer({ tab, body, kept, ...list }: ItemsDrawerProps) {
     <>
       <DrawerDivider body={body} drawer={drawer} />
       <aside ref={setDrawer} className="dash-drawer" aria-label={conversation === null ? 'Items' : 'Conversation'} data-testid="dashboard.drawer">
-        {conversation === null ? <ItemsList {...list} scrollRef={kept.scrollRef} /> : <Reader key={conversation} tab={tab} conversation={conversation} call={state.call} moves={moves} kept={kept} />}
+        {conversation === null ? <ItemsList {...list} scrollRef={kept.scrollRef} /> : <Reader key={conversation} tab={tab} conversation={conversation} selection={selection} moves={moves} kept={kept} />}
       </aside>
     </>
   );
 }
 
-function ItemsList({ state, moves, focus, label, sorts, onSorts, scrollRef }: Omit<ItemsDrawerProps, 'tab' | 'body' | 'kept'> & { scrollRef: Ref<HTMLDivElement> }) {
+function ItemsList({ state, moves, focus, label, sorts, onSorts, scrollRef }: Omit<ItemsDrawerProps, 'tab' | 'body' | 'selection' | 'kept'> & { scrollRef: Ref<HTMLDivElement> }) {
   const words = useViewWords();
   const key = itemsKey(state);
   const query = useQuery(itemsQuery(key));

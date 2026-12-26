@@ -454,6 +454,25 @@ export class DashboardPage {
     return this.rows.filter({ has: this.page.getByTestId('dashboard.row.label').getByText(label, { exact: true }) });
   }
 
+  /** The row by Call of the call `id`, the record's. */
+  callRow(id: string): Locator {
+    return this.rows.and(this.page.locator(`[data-key="${id}"]`));
+  }
+
+  /** The keys of the rows marked as the call selected in the reader. */
+  selectedRows(): Promise<string[]> {
+    return this.rows.and(this.page.locator('.sel[aria-current="true"]')).evaluateAll((rows) => rows.map((row) => row.getAttribute('data-key') ?? ''));
+  }
+
+  /** Whether a row stands whole in sight in the main area, under the headings there. */
+  rowInSight(row: Locator): Promise<boolean> {
+    return row.locator('.bg').evaluate((drawn) => {
+      const { top, bottom } = drawn.getBoundingClientRect();
+      const [heads, main] = [document.querySelector('[data-testid="dashboard.heads"]')!, drawn.closest('.dash-main')!].map((each) => each.getBoundingClientRect());
+      return top >= heads.bottom && bottom <= main.bottom;
+    });
+  }
+
   /** A row's sign that opens the drawer on the items behind it, there while the pointer is on the row. */
   rowItems(row: Locator): Locator {
     return row.getByTestId('dashboard.row.items');

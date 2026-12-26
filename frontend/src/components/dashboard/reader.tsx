@@ -17,6 +17,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefCallba
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, X } from 'lucide-react';
 import { useFailureShown } from '@/hooks/use-dashboard-view';
+import type { CallSelection } from '@/hooks/use-call-selection';
 import type { DrawerMoves } from '@/hooks/use-drawer';
 import type { KeptBox } from '@/hooks/use-kept-scroll';
 import { callAtTop, useReaderScroll } from '@/hooks/use-reader-scroll';
@@ -34,14 +35,15 @@ interface ReaderProps {
   /** The tab that reads it, by its id. */
   tab: string;
   conversation: string;
-  /** The call selected in it, none where none is. */
-  call: number | null;
+  /** The call selected in it; none where none is. */
+  selection: CallSelection | null;
   moves: DrawerMoves;
   /** The box the conversation scrolls in, whose scroll the tab keeps. */
   kept: KeptBox;
 }
 
-export function Reader({ tab, conversation, call, moves, kept }: ReaderProps) {
+export function Reader({ tab, conversation, selection, moves, kept }: ReaderProps) {
+  const call = selection?.call ?? null;
   const callsRead = useQuery(callsQuery(conversation));
   const { read, texts, drawn, ask, fetching, error } = useReaderTexts(conversation, call);
   useFailureShown(callsRead);
@@ -77,13 +79,13 @@ export function Reader({ tab, conversation, call, moves, kept }: ReaderProps) {
     },
     [scrollRef],
   );
-  useReaderScroll({ conversation: box, rail }, call, calls !== undefined, kept);
+  useReaderScroll({ conversation: box, rail }, selection, calls !== undefined, kept);
 
   const latest = useRef(moves);
   useLayoutEffect(() => {
     latest.current = moves;
   });
-  const [select] = useState(() => (to: number) => latest.current.select(to));
+  const [select] = useState((): DrawerMoves['select'] => (to, from) => latest.current.select(to, from));
   const [readStarted] = useState(() => (started: string) => latest.current.read(started, null, null));
   return (
     <>
@@ -134,7 +136,7 @@ export function Reader({ tab, conversation, call, moves, kept }: ReaderProps) {
               <div className="rd-column">
                 {calls !== undefined && (
                   <ReaderOpenedContext value={opened}>
-                    <ConversationCalls columns={columns} placed={all} texts={texts} selected={call} absent={unread !== null ? null : error === null ? '…' : 'The texts did not load'} after={afterWords(calls)} onRead={readStarted} />
+                    <ConversationCalls columns={columns} placed={all} texts={texts} selected={call} onSelect={select} absent={unread !== null ? null : error === null ? '…' : 'The texts did not load'} after={afterWords(calls)} onRead={readStarted} />
                   </ReaderOpenedContext>
                 )}
               </div>

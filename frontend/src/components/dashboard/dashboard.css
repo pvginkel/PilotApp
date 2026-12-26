@@ -704,13 +704,15 @@
   .dash svg.rowschart .row .bg { fill: transparent; }
   .dash svg.rowschart .row:hover .bg { fill: hsl(var(--accent)); }
   .dash svg.rowschart .row.drill { cursor: pointer; }
-  .dash svg.rowschart .row.drill:focus-visible { outline: none; }
+  .dash svg.rowschart .row.drill:focus { outline: none; }
   .dash svg.rowschart .row.drill:focus-visible .bg { fill: hsl(var(--primary-muted)); }
   .dash svg.rowschart .row.marked .bg { fill: hsl(var(--warning) / 0.15); }
   /* A row that holds the focus, and the line under the last; a label cut short of its signs while they show. */
   .dash svg.rowschart .row.focus .bg { fill: hsl(var(--primary-muted)); stroke: hsl(var(--primary)); stroke-width: 1.2; }
   .dash svg.rowschart .row.focus .lab { font-weight: 600; }
   .dash svg.rowschart .focusend { stroke: hsl(var(--primary)); stroke-dasharray: 4 3; opacity: 0.6; }
+  /* The row of the call selected in the reader. */
+  .dash svg.rowschart .row.sel .bg { fill: hsl(var(--primary-muted)); stroke: hsl(var(--primary)); stroke-width: 1.5; }
   .dash svg.rowschart .lab.hover, .dash svg.rowschart .row:is(:hover, :focus-visible, :has(:focus-visible)) .lab.rest { display: none; }
   .dash svg.rowschart .row:is(:hover, :focus-visible, :has(:focus-visible)) .lab.hover { display: inline; }
   .dash svg.rowschart .allbg { fill: hsl(var(--muted)); }
