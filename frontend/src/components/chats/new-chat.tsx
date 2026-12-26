@@ -1,6 +1,6 @@
 /**
  * A new chat in the conversation's column, up to its first Send (F179): nothing behind it on the
- * server, its pick and its model and effort the page's alone (`chat-screen.tsx`), so that a reload
+ * server, its pick and its model and effort the page's alone (`use-new-chat.ts`), so that a reload
  * shows it with nothing picked, its typed text kept.
  *
  * With nothing picked (F179.2) the column holds the picker's page form, and the composer at its
