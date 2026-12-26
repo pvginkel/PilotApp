@@ -1,6 +1,7 @@
 /** A timeline item as the API gives it, invented, each test's own fields over it. */
 
-import type { Attachment, Block, TimelineConversation, TimelineItem, TimelineUser } from '@/hooks/use-timeline';
+import type { Attachment, Block, BodyPart, TimelineConversation, TimelineItem, TimelineUser } from '@/hooks/use-timeline';
+import type { components } from '@/lib/api/generated/types';
 
 const LINK = 'https://pilot.example.com/projects/camping/items/1-which-tent';
 
@@ -45,6 +46,22 @@ export function item(over: Partial<TimelineItem> = {}): TimelineItem {
     ...over,
   };
 }
+
+/** A part of an item's text, its prose, `section` the heading of the block it stands in. */
+export const prose = (markdown: string, section: string | null = null): BodyPart => ({ type: 'prose', markdown, section });
+
+type Timeline = components['schemas']['TimelineSchema.1fdd8ae'];
+
+/** The read of a project's timeline that holds `items`, each with an id of its own, and nothing else. */
+export const timeline = (items: TimelineItem[], over: Partial<Timeline> = {}): Timeline => ({
+  items,
+  conversations: [],
+  archive_question: null,
+  finished_at: null,
+  ready_after: null,
+  unhung_attachments: [],
+  ...over,
+});
 
 /** A Markdown file attached to an item, named by its title. */
 export function attachment(title: string): Attachment {

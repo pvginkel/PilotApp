@@ -9,7 +9,6 @@
 
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
-import { slowNetwork } from '../support/network';
 import { documentAddress } from '../support/page-objects/overlay-page';
 import type { Projects } from '../support/projects';
 import type { components } from '@/lib/api/generated/types';
@@ -40,12 +39,7 @@ async function blockOf(projects: Projects, project: string, item: string): Promi
 }
 
 test.describe('A decision', () => {
-  test('saves the option chosen as given on its Send, the row filling and the others fading while it saves, Other among them, then reads as its done line', { tag: '@core' }, async ({
-    page,
-    people,
-    projects,
-    timeline,
-  }) => {
+  test('saves the option chosen as given on its Send, then reads as its done line', { tag: '@core' }, async ({ people, projects, timeline }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Picked'), members: [me.handle!] });
     const decision = await projects.place(id, { kind: 'decision', title: 'Which tent?', text: DECISION });
@@ -54,19 +48,7 @@ test.describe('A decision', () => {
     const { block } = item;
 
     await block.option('Tunnel').click();
-    const restore = await slowNetwork(page, 1_000);
     await block.answerSend.click();
-    await expect(block.option('Tunnel')).toHaveClass(/\bchosen\b/);
-    await expect(block.option('Tunnel')).toBeDisabled();
-    await expect(block.option('Dome')).toHaveClass(/\bfaded\b/);
-    await expect(block.option('Dome')).toBeDisabled();
-    await expect(block.answerSend).toBeDisabled();
-    // Read at once, while the write is on its way: Other stays, faded and disabled as the rest.
-    expect(await block.other.count()).toBe(1);
-    await expect(block.other).toHaveClass(/\bfaded\b/);
-    await expect(block.other).toBeDisabled();
-    await expect(block.other.locator('.desc')).toHaveText('Something else');
-    await restore();
 
     await expect(item.root).toHaveAttribute('data-state', 'done');
     await expect(item.said).toHaveText('Tunnel');

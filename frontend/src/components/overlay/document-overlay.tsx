@@ -91,7 +91,7 @@ interface DocumentSheetProps extends DocumentOverlayProps {
 }
 
 /** The document as it is drawn, from its read. */
-function DocumentSheet({ projectId, documentId, block, press, attachment, box, data, error, writes }: DocumentSheetProps) {
+export function DocumentSheet({ projectId, documentId, block, press, attachment, box, data, error, writes }: DocumentSheetProps) {
   const clarification = useClarificationBox(box && attachment === null ? documentId : null);
   const { handle } = usePerson();
   const close = useOverlayClose();

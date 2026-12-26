@@ -13,7 +13,9 @@ import { ShownProjectContext } from '@/hooks/use-project-address';
 import { PersonProvider } from '@/hooks/use-self';
 import type { TimelineUser } from '@/hooks/use-timeline';
 
-const PROJECT = { id: '00000000-0000-4000-8000-0000000000a1', address: 'camping', archived: false, autopilotOff: false };
+/** The project shown. */
+export const PROJECT_ID = '00000000-0000-4000-8000-0000000000a1';
+const PROJECT = { id: PROJECT_ID, address: 'camping' };
 
 /** Where the project's addresses start. */
 export const AT_PROJECT = `/projects/${PROJECT.address}`;
@@ -24,26 +26,41 @@ export const BEN: TimelineUser = { kind: 'person', handle: 'ben', name: 'Ben Exa
 
 const SELF = { handle: ADA.handle, handle_prefill: null, name: ADA.name, initials: ADA.initials, avatar_slot: 1, alarms: false, join_calls: false };
 
-interface OnTimelineProps {
+interface InProjectProps {
   discuss?: (link: string) => void;
-  folds?: ReturnType<typeof useFolds>;
+  /** The project is archived; and its auto pilot is off. */
+  archived?: boolean;
+  autopilotOff?: boolean;
   children: ReactNode;
 }
 
-export function OnTimeline({ discuss = () => undefined, folds = null, children }: OnTimelineProps) {
+/** What a project's screens hand down to whatever they show. */
+export function InProject({ discuss = () => undefined, archived = false, autopilotOff = false, children }: InProjectProps) {
   return (
-    <ShownProjectContext value={PROJECT}>
+    <ShownProjectContext value={{ ...PROJECT, archived, autopilotOff }}>
       <PersonProvider value={SELF}>
         <DiscussContext value={discuss}>
-          <FoldsContext value={folds}>
-            <div className="feed" data-testid="timeline">
-              <div className="feed-inner">{children}</div>
-            </div>
-            <Address />
-          </FoldsContext>
+          {children}
+          <Address />
         </DiscussContext>
       </PersonProvider>
     </ShownProjectContext>
+  );
+}
+
+interface OnTimelineProps extends InProjectProps {
+  folds?: ReturnType<typeof useFolds>;
+}
+
+export function OnTimeline({ folds = null, children, ...project }: OnTimelineProps) {
+  return (
+    <InProject {...project}>
+      <FoldsContext value={folds}>
+        <div className="feed" data-testid="timeline">
+          <div className="feed-inner">{children}</div>
+        </div>
+      </FoldsContext>
+    </InProject>
   );
 }
 

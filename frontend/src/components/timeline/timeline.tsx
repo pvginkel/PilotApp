@@ -97,7 +97,7 @@ export function Timeline({ projectId, address, inert }: TimelineProps) {
   return <Feed data={data} reading={isFetching} readAgain={readAgain} muted={muted} writes={writes} address={address} inert={inert} />;
 }
 
-interface FeedProps extends Omit<TimelineProps, 'projectId'> {
+export interface FeedProps extends Omit<TimelineProps, 'projectId'> {
   /** The timeline as read; none until it is. */
   data: TimelineData | undefined;
   /** A read of it is under way. */
@@ -110,7 +110,7 @@ interface FeedProps extends Omit<TimelineProps, 'projectId'> {
 }
 
 /** The timeline as it is drawn: drawn anew when what it was given has changed, and not as one of its writes goes its way. */
-const Feed = memo(function Feed({ data, reading, readAgain, muted, writes, address, inert }: FeedProps) {
+export const Feed = memo(function Feed({ data, reading, readAgain, muted, writes, address, inert }: FeedProps) {
   const items = useMemo(() => data?.items.filter(isLine), [data]);
   const placed = useMemo(() => data && placedOf(data.items, data.conversations, data.archive_question), [data]);
   const drawn = useMemo(() => data && [...data.items.filter(isLine), ...data.conversations].map((each) => each.id), [data]);

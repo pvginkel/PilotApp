@@ -4,6 +4,7 @@
  * so that no press writes what the test does not know of.
  */
 
+import type { Kept } from '@/hooks/use-item-writes';
 import type { TimelineWrites } from '@/hooks/use-timeline-writes';
 
 const unexpected = (name: keyof TimelineWrites) => (): Promise<never> => {
@@ -32,3 +33,6 @@ export const writes = (over: Partial<TimelineWrites> = {}): TimelineWrites => ({
   stopConversation: unexpected('stopConversation'),
   ...over,
 });
+
+/** An answer the record holds, which the screens have read back once `readBack` settles: at once unless given. */
+export const kept = (readBack: Promise<void> = Promise.resolve()): Kept => ({ readBack });

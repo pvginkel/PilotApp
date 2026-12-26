@@ -253,50 +253,6 @@ test.describe('Anchored to its end', () => {
     return id;
   }
 
-  test('a short timeline stands at its top', async ({ people, projects, timeline }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Short'), members: [me.handle!] });
-    await timeline.open(id);
-
-    const feed = (await timeline.root.boundingBox())!;
-    const [first, opening] = await Promise.all([timeline.rows.first().boundingBox(), timeline.opening.boundingBox()]);
-    // The column's padding and the day divider's margin above it.
-    expect(Math.abs(first!.y - feed.y - (20 + 26))).toBeLessThan(1.5);
-    expect(opening!.y + opening!.height).toBeLessThan(feed.y + feed.height / 2);
-  });
-
-  test('leaves no band under the last item at its end: 20 px of the column’s padding', async ({ people, projects, timeline }) => {
-    const me = await people.signIn();
-    const id = await longProject(projects, me.handle!, makeUnique('Foot'));
-    await timeline.open(id);
-    await expect.poll(() => timeline.fromEnd()).toBeLessThan(2);
-
-    expect(await timeline.root.locator('.feed-inner').evaluate((inner) => getComputedStyle(inner).padding)).toBe('20px 24px');
-    const feed = (await timeline.root.boundingBox())!;
-    const last = (await timeline.items.last().boundingBox())!;
-    // The column's padding and the item's own margin.
-    expect(Math.abs(feed.y + feed.height - (last.y + last.height) - (20 + 8))).toBeLessThan(1.5);
-  });
-
-  test('at its end, follows long items arriving to their end, their Read under their whole text, three in a row', async ({
-    people,
-    projects,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const id = await longProject(projects, me.handle!, makeUnique('Long arrivals'));
-    await timeline.open(id);
-    await expect.poll(() => timeline.fromEnd()).toBeLessThan(2);
-
-    const arrived: string[] = [];
-    for (let index = 0; index < 3; index += 1) {
-      arrived.push(await projects.place(id, { kind: 'notice', title: `Long ${index + 1}`, text: LONG }));
-    }
-    for (const each of arrived) await expect(timeline.item(each).read).toBeAttached();
-    await expect(timeline.item(arrived[2]).read).toBeInViewport();
-    await expect.poll(() => timeline.fromEnd()).toBeLessThan(2);
-  });
-
   test('the reader’s own Details at its end unfolds downward, and the timeline no longer follows its end', async ({
     people,
     projects,
@@ -326,36 +282,6 @@ test.describe('Anchored to its end', () => {
     await expect(timeline.item(later).root).toBeAttached();
     expect(await timeline.scrollTop()).toBe(top);
     await expect(timeline.item(later).root).not.toBeInViewport();
-  });
-
-  test('a block the reader opened at its end and closed again leaves the timeline at its end, following what arrives', async ({
-    people,
-    projects,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const id = await longProject(projects, me.handle!, makeUnique('Closed again'));
-    const options = ['Dome', 'Tunnel', 'Tarp', 'Bivvy', 'Hammock', 'Van'].map((option) => `  - ${option}\n`).join('');
-    const decision = await projects.place(id, {
-      kind: 'decision',
-      title: 'Which tent?',
-      text: `\`\`\`decision id=D1\noptions:\n${options}answer: Dome\nby: agent\nat: 2026-10-20T09:00:00Z\n\`\`\`\n`,
-    });
-    await timeline.open(id);
-    const { block } = timeline.item(decision);
-    await expect(block.toggle).toBeInViewport();
-    await expect.poll(() => timeline.fromEnd()).toBeLessThan(2);
-
-    await block.toggle.click();
-    await expect(block.options).toHaveCount(6);
-    await expect.poll(() => timeline.fromEnd()).toBeGreaterThan(100);
-    await block.toggle.click();
-    await expect(block.options).toHaveCount(1);
-    await expect.poll(() => timeline.fromEnd()).toBeLessThan(2);
-
-    const later = await projects.place(id, { kind: 'notice', title: 'Later', text: NOTICE });
-    await expect(timeline.item(later).root).toBeAttached();
-    await expect.poll(() => timeline.fromEnd()).toBeLessThan(2);
   });
 
   test('opens at its end, follows new items there with a flash, and stays where the reader scrolled', async ({

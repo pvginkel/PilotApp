@@ -50,8 +50,6 @@ const TRIP = [
 const DECISION = 'Which tent for the trip?\n\n```decision id=D1\noptions:\n  - Dome\n  - Tunnel\n```\n';
 const PILOTS_DECISION =
   'Which tent for the trip?\n\n```decision id=D1\noptions:\n  - Dome\n  - Tunnel\nanswer: Tunnel\nby: agent\nat: 2026-10-20T09:00:00Z\n```\n';
-const DEFERRED_TENT = '```decision id=D1\noptions:\n  - Dome\n  - Tunnel\nanswer: deferred\nby: agent\nat: 2026-10-20T09:00:00Z\nto: plan\n```\n';
-const PILOTS_PITCH = '```question id=Q1\nanswer: Lake Garda\nby: agent\nat: 2026-10-20T09:00:00Z\n```\n';
 const BUILD = [{ id: 'build', title: 'Build the card', status: 'in_progress' as const }];
 
 /** The button's middle is the title's line's, which is not the head's. */
@@ -390,19 +388,6 @@ test.describe('A done line’s Open', () => {
     for (const option of await block.options.all()) await expect(option).toBeDisabled();
     await expect(block.other).toHaveCount(0);
     await expect(overlay.doneChip).toHaveText('Done');
-  });
-
-  test('of a document Pilot settled and marked Done names Pilot in its foot', async ({ people, projects, timeline, overlay }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('By Pilot'), members: [me.handle!] });
-    const settled = await projects.place(id, { kind: 'document', title: 'Settled', text: `${DEFERRED_TENT}\n${PILOTS_PITCH}` });
-    await projects.doneByPilot(settled);
-    await timeline.open(id);
-    await timeline.item(settled).lineTitle.click();
-
-    const { done } = await itemOf(projects, id, settled);
-    await expect(overlay.done).toHaveText(`Done · ${stamp(done!.at)} · Pilot`);
-    await expect(overlay.blockAt('D1').deferred).toBeVisible();
   });
 });
 
