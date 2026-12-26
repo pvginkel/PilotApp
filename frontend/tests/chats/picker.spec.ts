@@ -1,9 +1,9 @@
 /**
  * New chat's picker and a new chat's page on a phone (F176.12, F179.2), each a view over Chat's list
  * and an entry of its own in the browser's history: Back from each, the arrow, a pick that puts the
- * new chat's view in the picker's place, and a reload, which forgets the pick; and the picker as the
- * window leaves a phone's width, where it is the page's modal. What the picker shows, its lists, its
- * keys, its two forms and how each closes, is the unit suite's
+ * new chat's view in the picker's place, and a reload, which forgets the pick and keeps the text
+ * typed; and the picker as the window leaves a phone's width, where it is the page's modal. What the
+ * picker shows, its lists, its keys, its two forms and how each closes, is the unit suite's
  * (src/components/environments/env-picker-list.browser.test.tsx, env-picker-keys.browser.test.tsx and
  * src/components/chats/chat-screen-picker.browser.test.tsx), and its rows following the fleet
  * popup.spec.ts's and popup-rename.spec.ts's.
@@ -16,7 +16,7 @@ const PHONE = { width: 390, height: 844 };
 test.describe("A new chat's page on a phone", () => {
   test.use({ viewport: PHONE, hasTouch: true });
 
-  test("a reload forgets a new chat's pick: the picker on its page, the composer disabled whole; its arrow is back to Chat's list, and Back from there the home", async ({
+  test("a reload forgets a new chat's pick and keeps its typed text: the picker on its page, the composer disabled whole; its arrow is back to Chat's list, and Back from there the home", async ({
     people,
     chatScreen,
     page,
@@ -27,13 +27,15 @@ test.describe("A new chat's page on a phone", () => {
     await chatScreen.modal.pilot.click();
     await expect(chatScreen.linePilot).toBeVisible();
     await expect(chatScreen.picker.root).toHaveCount(0);
+    await chatScreen.chat.field.pressSequentially('Where do we camp?');
 
     await page.reload();
     await expect(chatScreen.title).toHaveText('New chat');
     await expect(chatScreen.line).toBeEmpty();
     await expect(chatScreen.picker.root).toBeVisible();
-    // Nowhere to send to.
+    // Nowhere to send to, the text kept in the field it cannot be sent from.
     await expect(chatScreen.chat.box).toHaveClass(/\boff\b/);
+    await chatScreen.chat.expectWords('Where do we camp?');
 
     await chatScreen.back.click();
     await expect(page).toHaveURL(/#chat\/$/);
