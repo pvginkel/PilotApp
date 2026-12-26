@@ -2,7 +2,8 @@
  * The row of the call selected (F165.6) among the rows by Call, which the main area scrolls: a call pressed
  * in the drawer has it brought into the middle where it is out of sight. While a call that was pressed stays
  * selected the rows stand where they are, whatever wraps over them as the main area takes another width: as
- * the drawer opens on the row pressed, and as its divider is dragged. The browser's own anchoring, which
+ * the drawer opens on the row pressed, and as its divider is dragged; and so they do, of any By, while the
+ * drawer lists the items of a row, or of all, asked for among them. The browser's own anchoring, which
  * knows no row of a chart and holds nothing at the area's top, is off meanwhile. A call the address names
  * moves nothing.
  */
@@ -17,8 +18,8 @@ const CLEAR_FOOT = 30;
 
 const mainOf = (chart: HTMLElement) => chart.closest<HTMLElement>('.dash-main')!;
 
-/** The rows `chart` holds, with the row of `selection` marked `.sel` among them; `marked`, whether it is. */
-export function useSelectedRow(chart: RefObject<HTMLElement | null>, selection: CallSelection | null, marked: boolean): void {
+/** The rows `chart` holds, with the row of `selection` marked `.sel` among them where it is `marked`; `lists`, whether the drawer lists what was asked for among them. */
+export function useSelectedRow(chart: RefObject<HTMLElement | null>, selection: CallSelection | null, marked: boolean, lists: boolean): void {
   useCallShown(selection, () => {
     const row = chart.current!.querySelector('.row.sel > .bg');
     if (row === null) return;
@@ -28,7 +29,7 @@ export function useSelectedRow(chart: RefObject<HTMLElement | null>, selection: 
     main.scrollTop += cssPx((top + bottom) / 2 - box.top) - main.clientHeight / 2;
   });
 
-  const holds = marked && selection!.from !== null;
+  const holds = lists || (marked && selection!.from !== null);
   const held = useRef(false);
   useLayoutEffect(() => {
     const main = mainOf(chart.current!);

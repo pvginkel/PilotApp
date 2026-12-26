@@ -10,11 +10,11 @@
  * transcript's sign after its label (`onDrill`, by its place in the answer). The row of the call selected in
  * the reader is marked, and brought into sight or held where it was pressed (`use-selected-row.ts`). Under
  * the pointer a row has the items' sign, which opens the drawer on what is behind it (`row-control.tsx`), as
- * a press on the All row opens it on all. The rows that hold the focus stand first, each with its ring, which
- * drops it; a row of a value a view can be opened on has one under the pointer, which opens it
- * (`focus-ring.tsx`); the label is cut short of both. What follows the pointer (`rows-pointer.ts`,
- * `use-chart-pointer.ts`), its panel, over a label its whole name, and the crosshair over the columns, is
- * drawn by hand.
+ * a press on the All row opens it on all, the rows standing where they were pressed. The rows that hold the
+ * focus stand first, each with its ring, which drops it; a row of a value a view can be opened on has one
+ * under the pointer, which opens it (`focus-ring.tsx`); the label is cut short of both. What follows the
+ * pointer (`rows-pointer.ts`, `use-chart-pointer.ts`), its panel, over a label its whole name, and the
+ * crosshair over the columns, is drawn by hand.
  */
 
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
@@ -34,7 +34,7 @@ import { valueShown } from '@/lib/dashboard/palette';
 import { stateOf } from '@/lib/dashboard/queries';
 import { layOut, SHOW_ALL, TRANSCRIPT_SIZE, type Layout, type Rows } from '@/lib/dashboard/rows-layout';
 import { rowsCross, rowsTip, rowsUnder } from '@/lib/dashboard/rows-pointer';
-import { readState, type ViewState } from '@/lib/dashboard/state';
+import { placeKey, readState, type ViewState } from '@/lib/dashboard/state';
 import { cn } from '@/lib/utils';
 import { FocusRing } from './focus-ring';
 import { Legend } from './legend';
@@ -71,6 +71,9 @@ const ITEMS_OF_ALL = 'All items';
 /** Whether a row is that of the call selected: one whose press reads a conversation is a Call's. */
 const isSelected = ({ transcript, key }: Layout['rows'][number], selection: CallSelection | null) => selection !== null && transcript !== null && key === String(selection.call);
 
+/** The drawer's list of the row `selected`, or of all with none, in the place `state` is in. */
+const listOf = (state: ViewState, selected: ViewState['selected']) => JSON.stringify([placeKey(state), selected]);
+
 export function RowsChart({ rows, heads, relative, onLit, onDrill, selection, onItems, focus }: RowsChartProps) {
   const holder = useRef<HTMLDivElement>(null);
   const { width, measure } = useChartBox(holder);
@@ -100,7 +103,10 @@ export function RowsChart({ rows, heads, relative, onLit, onDrill, selection, on
           act();
         };
   };
-  useSelectedRow(holder, selection, layout !== null && layout.rows.some((row) => isSelected(row, selection)));
+  // What was last asked for among the rows, the items of one or of all.
+  const [listed, setListed] = useState<string | null>(null);
+  const lists = heads.state.drawer && listed === listOf(heads.state, heads.state.selected);
+  useSelectedRow(holder, selection, layout !== null && layout.rows.some((row) => isSelected(row, selection)), lists);
   const legend = legendOf(rows, heads.names);
   const press = (index: number, at: Ring) => {
     pointer.leave();
@@ -114,7 +120,9 @@ export function RowsChart({ rows, heads, relative, onLit, onDrill, selection, on
       ? undefined
       : (index: number | null) => {
           pointer.leave();
-          onItems(index === null ? null : rows.rows[index]);
+          const row = index === null ? null : rows.rows[index];
+          setListed(listOf(heads.state, row === null ? null : { value: keyOf(row) }));
+          onItems(row);
         };
   return (
     <>

@@ -8,7 +8,7 @@
  * the spec's own, its 16 calls the rows, in a window too low for them.
  */
 
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { components } from '@/lib/api/generated/types';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
@@ -228,6 +228,35 @@ test('A row pressed stays where it was as the drawer opens beside it and as its 
     await dashboard.drawerClose.click();
     await expect(dashboard.drawer).toHaveCount(0);
   }
+});
+
+test('So do a row whose items are opened by its sign and the All row, and a view in another place opens at its top beside the list', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
+  const { view, calls, open } = await loaded({ page, backendUrl, people, projects, collection, shell, dashboard });
+  await setDesktopViewport(page, { width: 1600, height: 600 });
+  const colored = view.replace('col=none', 'col=call_class');
+  await open(colored);
+  const topOf = (row: Locator) => row.evaluate((element) => element.firstElementChild!.getBoundingClientRect().top);
+  const over = () => dashboard.rowsChart.evaluate((chart) => (chart as Element).getBoundingClientRect().top + chart.closest('.dash-main')!.scrollTop);
+  const row = dashboard.callRow(calls[5]);
+  for (const [pressed, press] of [
+    [row, () => dashboard.rowItems(row).click()],
+    [dashboard.all, () => dashboard.all.click()],
+  ] as const) {
+    await pressed.hover();
+    const [stood, height] = [await topOf(pressed), await over()];
+    await press();
+    await expect(dashboard.drawerItems).not.toHaveCount(0);
+    expect(await over()).toBeGreaterThan(height);
+    stands(await topOf(pressed), stood);
+    if (pressed === row) await dashboard.drawerClose.click();
+  }
+
+  // As many rows, of another time.
+  await dashboard.go(dashboardAddress(`${colored.replace('t=all', 't=c,2020-01-01,')}&d=items`));
+  await expect.poll(() => dashboard.scrollTop()).toBe(0);
+  await dashboard.settled();
+  expect(await dashboard.scrollTop()).toBe(0);
+  await expect(dashboard.rows).toHaveCount(16);
 });
 
 test('Rows that are no Calls have none marked and stand where they are, whatever is selected in the reader', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
