@@ -14,6 +14,7 @@ import { Plus } from 'lucide-react';
 import { AskPop } from '@/components/shared/ask';
 import { ReadyBox } from '@/components/shared/ready-box';
 import { useAsk } from '@/hooks/use-ask';
+import { told } from '@/hooks/use-item-writes';
 import { usePress } from '@/hooks/use-press';
 import type { ProjectHead as Project } from '@/hooks/use-projects';
 import { usePostProjectsTransitionsByProjectId } from '@/lib/api/generated/hooks';
@@ -25,20 +26,33 @@ const CREATE_FORM = 'project.create';
 const WORDS = 'Hand the project to Pilot: it sets it up and starts the plan';
 
 export function CreateProject({ project }: { project: Project }) {
-  // Pending until every query is read again, the head included: until then a second press would
-  // ask for the same change.
-  const create = usePostProjectsTransitionsByProjectId(UNTIL_READ);
+  // Answers once every query is read again, the head included, and the screens show it: until then
+  // a second press would ask for the same change.
+  const { mutateAsync: create } = usePostProjectsTransitionsByProjectId(UNTIL_READ);
+  const onCreate = () => create({ path: { project_id: project.id }, body: { kind: 'opened' } }).finally(told);
+  return <CreateReady refusal={project.create_refusal} onCreate={onCreate} />;
+}
+
+interface CreateReadyProps {
+  /** Why the project cannot be created yet, the head's `create_refusal`: there is no box while it says. */
+  refusal: Project['create_refusal'];
+  /** Writes the transition, and answers once the screens show it, or is refused, which the query client has toasted by then. */
+  onCreate: () => Promise<unknown>;
+}
+
+/** The box, its button and the question under it. */
+export function CreateReady({ refusal, onCreate }: CreateReadyProps) {
   const press = usePress();
   const ask = useAsk();
   const { anchor } = ask;
-  if (project.create_refusal !== null) return null;
-  const pending = press.held !== null || create.isPending;
+  if (refusal !== null) return null;
+  const pending = press.held !== null;
   const act = () => {
     press.run(() => {
       trackFormSubmit(CREATE_FORM);
-      // Succeeded once that read has ended, and by the write's own promise, not in `mutate`'s
-      // callbacks: the head read open unmounts the definition chat, and `mutate`'s callbacks with it.
-      return create.mutateAsync({ path: { project_id: project.id }, body: { kind: 'opened' } }).then(
+      // By the write's own promise, which answers here though the head read open has unmounted the
+      // definition chat, and the box with it.
+      return onCreate().then(
         () => trackFormSuccess(CREATE_FORM),
         () => trackFormError(CREATE_FORM),
       );
