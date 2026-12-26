@@ -54,15 +54,17 @@ interface TopBarProps extends HeadProps {
   conditions?: Condition[];
   /** The project list's drawer, at the narrow width. */
   drawer?: Drawer | null;
+  /** The dot on Chat's tab. */
+  dot?: boolean;
 }
 
 /** The top bar, its tabs moving the screen the router's address names, the drawer's toggle on Projects alone. */
-export function WholeTopBar({ usage, onProfile = nothing, conditions = [], drawer = null }: TopBarProps) {
+export function WholeTopBar({ usage, onProfile = nothing, conditions = [], drawer = null, dot = false }: TopBarProps) {
   const screens = useScreens(false, true);
   return (
     <TopBarFrame
       toggle={screens.shown === 'projects' && drawer !== null && <DrawerButton drawer={drawer} tinted={false} />}
-      tabs={<ScreenTabs screens={screens} dot={false} />}
+      tabs={<ScreenTabs screens={screens} dot={dot} />}
       conditions={conditions}
       onOverrule={() => Promise.reject(new Error('An overrule was made'))}
       ring={ring(usage)}

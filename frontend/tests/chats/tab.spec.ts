@@ -2,8 +2,8 @@
  * Chat's tab in the top bar off a phone (F175.1, F175.2, F175.4), against chats made through Chat's
  * own routes, their replies played on the fake: a press shows Chat as one new entry, where `#chat/`
  * enters, and Back shows the screen before; with a key held, or with the middle button, the
- * browser opens its address as a link, the page staying as it is. Its dot, white on the bar's blue
- * on the icon's corner with no count, stands while any chat holds a reply the person has not seen:
+ * browser opens its address as a link, the page staying as it is. Its dot, whose look and place are
+ * screen-nav.browser.test.tsx's, stands while any chat holds a reply the person has not seen:
  * from the page's load, Chat never drawn for it; the same on every device of the person's, gone on
  * each at once as the chat is seen on one, and each person's own; never for a reply watched as it
  * lands; as last known while the page's stream is down, caught up as it comes back; and apart from
@@ -13,7 +13,7 @@
  * only for its people, so a spec's fresh person sees the dot for its own chats alone.
  */
 
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import type { Controller } from '../support/controller';
 import { test, expect } from '../support/fixtures';
 import { makeUnique, waitForUiState } from '../support/helpers';
@@ -23,9 +23,6 @@ import { projectAddress } from '../support/projects';
 import { text } from '../chat/chat-tab/support';
 
 const historyLength = (page: Page) => page.evaluate(() => history.length);
-
-/** The box of `locator`, in the window's pixels. */
-const box = async (locator: Locator) => (await locator.boundingBox())!;
 
 /** A page of the same person's beside the spec's, open at the app's bare address with its stream up. */
 async function anotherDevice(page: Page): Promise<{ device: Page; shell: ShellPage }> {
@@ -103,44 +100,6 @@ test.describe("Chat's tab", () => {
 });
 
 test.describe("Chat's tab's dot", () => {
-  test('stands from the page’s load while a chat holds a reply the person has not seen, Chat never drawn for it: white on the bar’s blue at the icon’s corner, no count; gone once the chat is seen', async ({
-    people,
-    controller,
-    chats,
-    shell,
-    chatScreen,
-    standaloneChats,
-  }) => {
-    await people.signIn();
-    const { chat, session } = await standaloneChats.pilot(makeUnique('Is the stove packed?'));
-    await reply(controller, chats.store, session, 'It is.');
-    await expect.poll(async () => (await standaloneChats.get(chat.id)).unread).toBe(true);
-
-    await shell.open('/');
-    await expect(shell.chatDot).toBeVisible();
-    await expect(chatScreen.root).toHaveCount(0);
-    await expect(shell.chatDot).toHaveText('');
-    await expect(shell.chatTab).toHaveAccessibleName('Chat');
-    await expect(shell.chatDot).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-    const ring = await shell.topBar.evaluate((bar) => getComputedStyle(bar).backgroundColor);
-    await expect(shell.chatDot).toHaveCSS('box-shadow', `${ring} 0px 0px 0px 2px`);
-    const [dot, icon] = [await box(shell.chatDot), await box(shell.chatTab.locator('svg'))];
-    expect([dot.width, dot.height]).toEqual([8, 8]);
-    expect(dot.x + dot.width).toBeCloseTo(icon.x + icon.width + 3, 0);
-    expect(dot.y).toBeCloseTo(icon.y - 1, 0);
-
-    // Chat shown on a new chat, the chat unseen still: the dot stands.
-    await shell.chatTab.click();
-    await expect(chatScreen.root).toBeVisible();
-    await expect(shell.chatDot).toBeVisible();
-
-    // Seen at its end, the dot goes.
-    const seen = chatScreen.chat.acted('read');
-    await chatScreen.list.row(chat.id).click();
-    await seen;
-    await expect(shell.chatDot).toHaveCount(0);
-  });
-
   test('is the same on every device of the person’s, gone on each at once as the chat is seen on one; each person’s own; a reply watched as it lands puts none', async ({
     page,
     people,
@@ -273,9 +232,11 @@ test.describe("Chat's tab's dot", () => {
     await expect.poll(async () => (await chats.list(project)).unread).toBe(false);
     await chat.tab.click();
 
-    // Chat shows, its chat seen: no dot.
+    // Chat shows on a new chat, the chat unseen still: the dot stands. The chat seen: no dot.
     const seen = chatScreen.chat.acted('read');
     await shell.chatTab.click();
+    await expect(chatScreen.title).toHaveText('New chat');
+    await expect(shell.chatDot).toBeVisible();
     await chatScreen.list.row(mine.chat.id).click();
     await seen;
     await expect(shell.chatDot).toHaveCount(0);
