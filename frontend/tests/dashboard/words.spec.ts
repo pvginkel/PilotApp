@@ -12,7 +12,7 @@ import { expect, test } from '@playwright/test';
 import { placeOf } from '@/lib/dashboard/address';
 import { clip, type Measure } from '@/lib/dashboard/clip';
 import { dayTime } from '@/lib/dashboard/dates';
-import { describe as describeView, timeWords, type Words } from '@/lib/dashboard/describe';
+import { describe as describeView, timeWords, valueName, type Words } from '@/lib/dashboard/describe';
 import type { Catalogue } from '@/lib/dashboard/queries';
 import { readState } from '@/lib/dashboard/state';
 import { figure, multiple, percent, whole } from '@/lib/dashboard/figures';
@@ -130,6 +130,15 @@ test('a view’s time reads its quota weeks by their numbers, a week cut short b
   expect(described('t=c,2026-11-01T08%3A30,2026-11-07&by=project&m=cost.sum&col=none')).toBe(`By Project · ${of('1 Nov')} 08:30 – ${of('7 Nov')} · Cost`);
   expect(described('t=c,2026-11-01,&by=project&m=cost.sum&col=none')).toBe(`By Project · From ${of('1 Nov')} · Cost`);
   expect(described('t=c,,2026-11-07&by=project&m=cost.sum&col=none')).toBe(`By Project · Until ${of('7 Nov')} · Cost`);
+});
+
+test('a value reads its label, a sitting, which has none, the moment it began in the zone, and any other its key', () => {
+  const year = new Date().getFullYear() === 2026 ? '' : ' 2026';
+  const named = (dimension: string, key: string | number | null, label: string | null = null) => valueName(dimension, { key, label }, 'Europe/Amsterdam');
+  expect(named('sitting', '2026-10-30T09:46:10Z')).toBe(`30 Oct${year} 10:46`);
+  expect(named('sitting', null, '(No sitting)')).toBe('(No sitting)');
+  expect(named('model', 'opus')).toBe('opus');
+  expect(named('model', 'opus', 'Opus')).toBe('Opus');
 });
 
 test('a view reads a part’s key where the catalogue has not come yet', () => {

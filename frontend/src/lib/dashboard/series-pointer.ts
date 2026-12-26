@@ -11,7 +11,7 @@
  */
 
 import { dayTime } from './dates';
-import { weekWords, type Words } from './describe';
+import { valueName, weekWords, type Words } from './describe';
 import { figure, multiple, percent, whole } from './figures';
 import { RING } from './focus';
 import type { CrossLine, Spot, TipLine } from './pointer';
@@ -102,7 +102,7 @@ export function seriesTip(series: Series, hit: SeriesHit, names: readonly string
   if (dot !== null && item !== null) {
     const panel = measures[dot.panel];
     lines.push(
-      { kind: 'head', words: `${item.focus ? `${RING} ` : ''}${item.label ?? String(item.key)} — ${dayTime(item.at, zone)}`, inner: true },
+      { kind: 'head', words: `${item.focus ? `${RING} ` : ''}${valueName(panel.grain!, item, zone)} — ${dayTime(item.at, zone)}`, inner: true },
       { kind: 'figure', name: panel.label, words: `${figure(panel.format, item.value)}${times(item.value, panel)}`, tone: 'on' },
       ...bandAt(panel, panel.band?.[dot.at]),
     );

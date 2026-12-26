@@ -356,7 +356,7 @@ function ValuePane({ dimension, chip, scope, label, onDone, onClose, onRemove, f
               <label key={value ?? '~'} className="dash-val" data-testid="dashboard.pane.value">
                 <input type="checkbox" checked={picked.includes(value)} onChange={() => pick(value)} />
                 <span className="l" data-testid="dashboard.pane.value.label">
-                  {each.label ?? value}
+                  {named(dimension, value)}
                 </span>
                 <span className="a" data-testid="dashboard.pane.value.amount">
                   {each.cost === null ? whole(each.count) : `${figure('usd', each.cost)} · ${whole(each.count)}`}

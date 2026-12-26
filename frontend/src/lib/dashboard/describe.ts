@@ -4,10 +4,12 @@
  * series in order its order dimension's label, which says the order; and a dimension's label,
  * which names a tab by its By (F161.2). A view's time reads in the same words collapsed in the
  * time picker (F162.2): "Quota week 46" for this, the last and one picked quota week, a range's
- * label for the others, a range between two times its days, "7 Nov – 13 Nov". Each word is the
+ * label for the others, a range between two times its days, "7 Nov – 13 Nov". A sitting, which is
+ * known by the moment it began alone, reads that moment, "7 Nov 09:52". Each word is the
  * catalogue's, a part of it that has not come yet reading its key. Pure, with no DOM.
  */
 
+import { dayTime } from './dates';
 import type { Catalogue } from './queries';
 import type { ViewState } from './state';
 
@@ -23,6 +25,16 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 /** A dimension's label, of the catalogue's `dimensions` part; its key until that has come. */
 export const dimensionLabel = (dimensions: Catalogue | undefined, key: string) =>
   dimensions?.dimensions?.find((dimension) => dimension.key === key)?.label ?? key;
+
+/** The part whose values have no name but the instant each began, their key: the runs of conversations on no project. */
+const SITTING = 'sitting';
+
+/** A sitting's name, by its key, in the engine's zone. */
+export const sittingWords = (key: string, zone: string): string => dayTime(key, zone);
+
+/** The name of a value of `dimension` as an answer gives it, read in the answer's zone: its label, a sitting's its start in words, else its key. */
+export const valueName = (dimension: string, { key, label }: { key: string | number | null; label: string | null }, zone: string): string =>
+  label ?? (dimension === SITTING && key !== null ? sittingWords(String(key), zone) : String(key));
 
 function presentationWords(state: ViewState, words: Words): string {
   const by = dimensionLabel(words.dimensions, state.by);

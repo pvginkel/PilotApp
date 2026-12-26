@@ -20,6 +20,7 @@
 import type { components } from '@/lib/api/generated/types';
 import { clip, type Measure } from './clip';
 import { dayTime } from './dates';
+import { valueName } from './describe';
 import { figure, multiple, percent, whole, type Format } from './figures';
 import type { Ring } from './focus';
 import { OTHERS, valueFill } from './palette';
@@ -314,7 +315,7 @@ export function layOut(answer: Rows, { width: wide, relative, all, measure, name
   const total = allValues[0] ?? null;
   const lines: RowLine[] = rows.map((row, i) => {
     const y = top + i * rowHeight;
-    const name = `${row.marked ? '◇ ' : ''}${row.label ?? String(row.key)}`;
+    const name = `${row.marked ? '◇ ' : ''}${valueName(answer.by.key, row, answer.zone)}`;
     const n = whole(row.n[0] ?? null);
     const ring = ringOf(row);
     const end = Math.min(labelWidth - 6, nX - 8 - measure(n, 12, 400));

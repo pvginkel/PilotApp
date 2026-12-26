@@ -11,6 +11,7 @@
 
 import type { Ref } from 'react';
 import { dayTime } from '@/lib/dashboard/dates';
+import { valueName } from '@/lib/dashboard/describe';
 import { whole } from '@/lib/dashboard/figures';
 import { valueText } from '@/lib/dashboard/queries';
 import { SHOW_ALL, type Rows } from '@/lib/dashboard/rows-layout';
@@ -96,7 +97,7 @@ export function RowsTable({ rows, heads, onItems, scrollRef }: RowsTableProps) {
                 >
                   <td className="lab">
                     <button type="button" className="t" data-testid="dashboard.table.row.label">
-                      {`${row.marked ? '◇ ' : ''}${row.label ?? String(row.key)}`}
+                      {`${row.marked ? '◇ ' : ''}${valueName(rows.by.key, row, rows.zone)}`}
                     </button>
                     {row.at !== null && (
                       <div className="at" data-testid="dashboard.table.row.at">

@@ -16,6 +16,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
 import { NONE_LEFT } from '../support/dashboard-bounds';
+import { dayTime } from '@/lib/dashboard/dates';
 import { expectConsoleError, makeUnique } from '../support/helpers';
 import { dashboardAddress } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
@@ -188,6 +189,38 @@ test.describe('The drill path', () => {
     await expect(dashboard.labels).toHaveText(['Turn 1 · brief', 'Turn 2 · continuation']);
     await expect(dashboard.pathValues).toHaveText([recipes, '#2 Sort the spices']);
     await expect(dashboard.tab).toHaveText('#2 Sort the spices');
+  });
+
+  test('a sitting is named by the moment it began, in words, wherever the view names it', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
+    const { recipeBox } = await tally(people, projects, collection);
+    const response = await page.request.get(`${backendUrl}/api/dashboard/rows`, { params: { state: 't=all&by=sitting&m=cost.sum' } });
+    expect(response.status(), await response.text()).toBe(200);
+    const { rows, zone } = (await response.json()) as { rows: { key: string | null }[]; zone: string };
+    // The dearest of them that has one, among the first drawn.
+    const key = rows.find((row) => row.key !== null)!.key!;
+    const began = dayTime(key, zone);
+    const state = 't=all&by=sitting&m=cost.sum&col=none';
+    const row = dashboard.rows.and(page.locator(`[data-key="${key}"]`));
+    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(state)}`);
+
+    await expect(row.getByTestId('dashboard.row.label')).toHaveText(began);
+    await row.hover();
+    await dashboard.rowItems(row).click();
+    await expect(dashboard.drawerTitle).toHaveText(`Items of Sitting ${began}`);
+    await dashboard.tablePresentation.click();
+    await expect(dashboard.tableRows.and(page.locator(`[data-key="${key}"]`)).getByTestId('dashboard.table.row.label')).toHaveText(began);
+    await dashboard.rowsPresentation.click();
+    await row.click();
+    await expect(dashboard.pathValues).toHaveText([began]);
+    await expect(dashboard.tab).toHaveText(began);
+
+    // Opened cold, in a chip and in its pane.
+    await page.goto('about:blank');
+    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`${state}&c=sitting:${encodeURIComponent(key)}`)}`);
+    await expect(dashboard.chips).toHaveText([`Sitting: ${began}`]);
+    await dashboard.chipWords(dashboard.chips.first()).click();
+    await expect(dashboard.paneValues.filter({ hasText: began })).toHaveCount(1);
+    await expect(dashboard.paneValues.filter({ hasText: key })).toHaveCount(0);
   });
 
   test('an attribute’s row keeps its value in a chip, the By back to the parts; a Call’s row drills into nothing, its conversation read beside the view', async ({ page, people, projects, collection, shell, dashboard }) => {

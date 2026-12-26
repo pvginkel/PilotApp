@@ -7,6 +7,7 @@
  * after the label: tab-separated for the clipboard, comma-separated for a file. Pure, with no DOM.
  */
 
+import { valueName } from './describe';
 import { figure, percent, whole } from './figures';
 import { valueFill } from './palette';
 import type { Rows } from './rows-layout';
@@ -46,7 +47,7 @@ export function columnsOf(rows: Rows, names: readonly string[]): Column[] {
   if (stacked >= 0 && rows.color !== null) {
     const { format } = rows.measures[stacked];
     for (const [k, value] of rows.color.values.entries()) {
-      const name = value.label ?? String(value.key);
+      const name = valueName(rows.color.key, value, rows.zone);
       columns.push({
         kind: 'split',
         slot: null,

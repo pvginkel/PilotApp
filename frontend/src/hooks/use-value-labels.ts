@@ -1,9 +1,10 @@
 /**
  * The words of dimensions' values in a view (F162.3, F162.4): a closed list's value is its name, an
- * hour of the day its time, a quota week its number and a day its date, the value with none its dimension's label of none, and any other its
- * label as the page was told it, else as it is looked up among the values in its scope
- * (`labelQuery`, `valuesNamed`); its key until the label comes, and where the scope holds no such
- * value. A lookup that fails stands in the banner, with a Retry that asks every lookup refused again.
+ * hour of the day its time, a quota week its number, a day its date and a sitting the moment it began,
+ * the value with none its dimension's label of none, and any other its label as the page was told it,
+ * else as it is looked up among the values in its scope (`labelQuery`, `valuesNamed`); its key until
+ * the label comes, and where the scope holds no such value. A lookup that fails stands in the banner,
+ * with a Retry that asks every lookup refused again.
  * Not `enabled`, the labels the page holds are kept, none is looked up and none of their failures
  * shown.
  */
@@ -12,13 +13,13 @@ import { useLayoutEffect, useRef } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useFailureShown } from '@/hooks/use-dashboard-view';
 import { catalogueQuery, labelQuery, type Catalogue } from '@/lib/dashboard/queries';
-import { boundWords, weekWords } from '@/lib/dashboard/describe';
+import { boundWords, sittingWords, weekWords } from '@/lib/dashboard/describe';
 import type { LabelOf, Named } from '@/lib/dashboard/scope';
 import { hourWords } from '@/lib/dashboard/time';
 
 const dimensionOf = (dimensions: Catalogue | undefined, key: string) => dimensions?.dimensions?.find((each) => each.key === key);
 
-/** The words of a span of time, or a value's name in its dimension's closed list; none where its words are the record's. */
+/** The words of a span of time or of a sitting, or a value's name in its dimension's closed list; none where its words are the record's. */
 function listed(dimensions: Catalogue | undefined, time: Catalogue | undefined, dimension: string, value: string): string | undefined {
   switch (dimension) {
     case 'hod':
@@ -27,6 +28,8 @@ function listed(dimensions: Catalogue | undefined, time: Catalogue | undefined, 
       return weekWords(value, { time });
     case 'day':
       return boundWords(value, new Date().getFullYear());
+    case 'sitting':
+      return time?.zone == null ? value : sittingWords(value, time.zone);
     default:
       return dimensionOf(dimensions, dimension)?.values?.find((each) => each.code === value)?.name;
   }

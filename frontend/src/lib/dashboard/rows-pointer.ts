@@ -10,6 +10,7 @@
  */
 
 import type { Measure } from './clip';
+import { valueName } from './describe';
 import { figure, multiple, percent, whole } from './figures';
 import { valueFill } from './palette';
 import { CROSS_SIZE, type CrossLine, type Spot, type TipLine } from './pointer';
@@ -71,7 +72,7 @@ function figuresOf(rows: Rows, { values, n, marks }: Rows['all'], names: readonl
 }
 
 /** The color's split of the row's figure in the column `j`, its values in the color's order; none where it has one part or none. */
-function splitOf({ measures, color }: Rows, row: Row, j: number, { scales }: Layout, names: readonly string[]): TipLine[] {
+function splitOf({ measures, color, zone }: Rows, row: Row, j: number, { scales }: Layout, names: readonly string[]): TipLine[] {
   const parts = (row.split?.[j] ?? []).flatMap((amount, at) => (amount > 0 ? [{ amount, at }] : []));
   if (color === null || parts.length < 2) return [];
   const { by } = scales[j];
@@ -79,9 +80,9 @@ function splitOf({ measures, color }: Rows, row: Row, j: number, { scales }: Lay
   return [
     { kind: 'head', words: `${names[j]}, by ${color.label}`, inner: true },
     ...parts.map(({ amount, at }): TipLine => {
-      const { label, key, others } = color.values[at];
+      const value = color.values[at];
       const said = by === null ? figure(measures[j].format, amount) : multiple(amount / by);
-      return { kind: 'figure', name: label ?? String(key), words: `${said}${total ? ` · ${percent(amount / total)}` : ''}`, fill: valueFill(others, at) };
+      return { kind: 'figure', name: valueName(color.key, value, zone), words: `${said}${total ? ` · ${percent(amount / total)}` : ''}`, fill: valueFill(value.others, at) };
     }),
   ];
 }
