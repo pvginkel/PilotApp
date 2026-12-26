@@ -1,6 +1,6 @@
 /**
- * One call selected in the conversation the drawer reads (F165.6): from the drawer's list, from the rail,
- * from its bar or from its row by Call, marked in all three, the others going to it, every press doing so,
+ * One call selected in the conversation the drawer reads (F165.6): from the rail, from its bar, from its
+ * row by Call or from the drawer's list, marked in all three, the others going to it, every press doing so,
  * one on the call selected already too. It is the state's `call=`, in place of the entry, and asks nothing;
  * a link, a tab come back to and a reload open the reader at it, the rows standing where they open. Where
  * the rows and the conversation stand after each press, as the rows are sorted and as the drawer takes
@@ -89,7 +89,7 @@ async function expectMarked(dashboard: DashboardPage, name: string, id: string):
   await expect.poll(() => dashboard.reader.selected()).toEqual({ lines: [name], bars: [name] });
 }
 
-test('A call selected from the drawer’s list, on the rail, by its bar and by its row is marked in all three and in sight, again at a press on the one selected already, in place of the entry and asking nothing; no row is marked as the drawer lists again or closes', { tag: '@core' }, async ({
+test('A call selected on the rail, by its bar, by its row and from the drawer’s list is marked in all three and in sight, again at a press on the one selected already, in place of the entry and asking nothing; no row is marked as the drawer lists again or closes', { tag: '@core' }, async ({
   page,
   backendUrl,
   people,
@@ -108,6 +108,7 @@ test('A call selected from the drawer’s list, on the rail, by its bar and by i
     expect(await dashboard.rowInSight(row(call))).toBe(false);
   };
 
+  // From the drawer's list, and back to it.
   const item = dashboard.drawerItems.and(page.locator(`[data-key="${calls[4]}"]`));
   await expect(dashboard.drawerItems).toHaveCount(16);
   await away(5);
