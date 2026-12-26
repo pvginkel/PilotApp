@@ -61,6 +61,8 @@ import { Reader } from './reader';
 import { TranscriptSign } from './transcript-sign';
 
 interface ItemsDrawerProps {
+  /** The tab whose drawer it is, by its id. */
+  tab: string;
   /** The box that holds it and the main area, once drawn. */
   body: HTMLElement | null;
   state: ViewState;
@@ -75,7 +77,7 @@ interface ItemsDrawerProps {
   kept: KeptBox;
 }
 
-export function ItemsDrawer({ body, kept, ...list }: ItemsDrawerProps) {
+export function ItemsDrawer({ tab, body, kept, ...list }: ItemsDrawerProps) {
   const [drawer, setDrawer] = useState<HTMLElement | null>(null);
   const { state, moves } = list;
   useEscape('drawer', true, moves.close);
@@ -84,13 +86,13 @@ export function ItemsDrawer({ body, kept, ...list }: ItemsDrawerProps) {
     <>
       <DrawerDivider body={body} drawer={drawer} />
       <aside ref={setDrawer} className="dash-drawer" aria-label={conversation === null ? 'Items' : 'Conversation'} data-testid="dashboard.drawer">
-        {conversation === null ? <ItemsList {...list} scrollRef={kept.scrollRef} /> : <Reader key={conversation} conversation={conversation} call={state.call} moves={moves} kept={kept} />}
+        {conversation === null ? <ItemsList {...list} scrollRef={kept.scrollRef} /> : <Reader key={conversation} tab={tab} conversation={conversation} call={state.call} moves={moves} kept={kept} />}
       </aside>
     </>
   );
 }
 
-function ItemsList({ state, moves, focus, label, sorts, onSorts, scrollRef }: Omit<ItemsDrawerProps, 'body' | 'kept'> & { scrollRef: Ref<HTMLDivElement> }) {
+function ItemsList({ state, moves, focus, label, sorts, onSorts, scrollRef }: Omit<ItemsDrawerProps, 'tab' | 'body' | 'kept'> & { scrollRef: Ref<HTMLDivElement> }) {
   const words = useViewWords();
   const key = itemsKey(state);
   const query = useQuery(itemsQuery(key));

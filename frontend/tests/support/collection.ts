@@ -14,7 +14,8 @@
  *
  * The collector that serves a conversation's reading is the worker backend's own fake, under
  * /api/testing/collector (`backend-env-extensions.ts`), driven by its verbs: a transcript gone from its
- * home, and every read refused, which the fixture takes back after a spec that refused them.
+ * home, one that goes on with a long line, past what comes in one answer as well (F154.7), and every read
+ * refused, which the fixture takes back after a spec that refused them.
  */
 
 import { expect, type Page } from '@playwright/test';
@@ -81,6 +82,11 @@ export class Collection {
   /** The collector answers again after a spec that had it refuse. */
   async restore(): Promise<void> {
     if (this.refusing) await this.refuse(false);
+  }
+
+  /** The transcript goes on, after its last call, with a person's line of `characters` characters. */
+  async goesOn({ session_id, agent_id }: Scenario['transcripts'][number], characters: number): Promise<void> {
+    await this.verb('too-large', { session_id, agent_id, characters });
   }
 
   /** A verb of the fake collector's. */

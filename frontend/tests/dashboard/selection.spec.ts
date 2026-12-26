@@ -35,8 +35,8 @@ const ADDRESS = '/api/dashboard/address';
 const ROWS = '/api/dashboard/rows';
 const COUNTS = '/api/dashboard/counts/quick-filters';
 const ITEMS = '/api/dashboard/items';
-/** What the reader asks of `conversation`: its calls and its reading. */
-const readsOf = (conversation: string) => [`/api/dashboard/conversations/${conversation}/calls`, `/api/dashboard/conversations/${conversation}/reading`];
+/** What the reader asks of `conversation`, one with a text the server cuts: its calls, its reading and its full texts. */
+const readsOf = (conversation: string) => ['calls', 'reading', 'reading/texts'].map((part) => `/api/dashboard/conversations/${conversation}/${part}`);
 
 /** The route of a read, as `dashboard.dashboardReads()` records it. */
 const pathOf = (read: string) => read.split(' ')[0];

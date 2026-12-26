@@ -9,11 +9,15 @@
  *
  * Whatever comes above the place read, the texts of the calls before it, leaves it where it is: the call the
  * reader went to at the top, until the person scrolls, then whatever begins first of what they see, a call
- * or a block of one. The reader holds it itself as the conversation's size changes, the browser's own
- * anchoring being off (reader.css), which would do so a second time.
+ * or a block of one. What the person presses in sight is the place read then, so that what opens there does
+ * so under it, and what they fold from below its head comes back into sight. Where the browser's search goes
+ * to a hit out of sight, which opens (`reader-fold.tsx`), the place is where it goes. The reader holds it
+ * itself as the conversation's size changes, the browser's own anchoring being off (reader.css), which would
+ * do so a second time.
  *
  * The boxes hold an element a call, each naming its call in `data-call`, the conversation's with its blocks
- * in a `.rd-body` that they are placed in, `absent` while they have not come.
+ * in a `.rd-body` that they are placed in, `absent` while they have not come, a text at its fold in a
+ * `.rd-clip`.
  */
 
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
@@ -73,6 +77,9 @@ function placeRead(box: HTMLElement): HTMLElement | null {
   return blocks.filter((block) => topOf(block) < above).at(-1) ?? section;
 }
 
+/** The height of the bar over `block`, which covers what stands at the conversation's top. */
+const barOf = (block: HTMLElement): number => block.closest('[data-call]')!.querySelector<HTMLElement>('.rd-bar')!.offsetHeight;
+
 /** The conversation `box` scrolled to `top`; answers where it then stands, which its end may keep it from. */
 function scrolled(box: HTMLElement, top: number): number {
   box.scrollTop = top;
@@ -92,6 +99,8 @@ export function useReaderScroll({ conversation, rail }: ReaderBoxes, call: numbe
   const own = useRef<number | null>(null);
   // The place read: what begins there, where it began in the conversation as it was last seen, and how far under its top; none until there is one.
   const place = useRef<{ element: HTMLElement; top: number; under: number } | null>(null);
+  // The browser's search opened something: the place is where it leaves the conversation.
+  const sought = useRef(false);
   // Mounted anew, as React does twice in development, its boxes are set back anew too: it opens again.
   useLayoutEffect(
     () => () => {
@@ -117,7 +126,18 @@ export function useReaderScroll({ conversation, rail }: ReaderBoxes, call: numbe
   useEffect(() => {
     const box = conversation.current;
     if (box === null) return;
+    /** What begins at the place read, once it is to be taken anew. */
+    const take = () => {
+      sought.current = false;
+      const element = returning() ? null : placeRead(box);
+      const top = element === null ? 0 : topOf(element);
+      place.current = element === null ? null : { element, top, under: top - box.scrollTop };
+    };
     const hold = () => {
+      if (sought.current) {
+        take();
+        return;
+      }
       const read = place.current;
       if (read === null || returning() || !read.element.isConnected) return;
       read.top = topOf(read.element);
@@ -138,15 +158,38 @@ export function useReaderScroll({ conversation, rail }: ReaderBoxes, call: numbe
       const read = place.current;
       const moved = read !== null && read.element.isConnected ? topOf(read.element) - read.top : 0;
       if (moved !== 0) own.current = scrolled(box, box.scrollTop + moved);
-      const element = returning() ? null : placeRead(box);
-      const top = element === null ? 0 : topOf(element);
-      place.current = element === null ? null : { element, top, under: top - box.scrollTop };
+      take();
       if (frame === 0) frame = requestAnimationFrame(follow);
     };
+    const onPress = ({ target }: MouseEvent) => {
+      const block = target instanceof Element ? target.closest<HTMLElement>('.rd-block, .rd-body > *') : null;
+      if (block === null || returning()) return;
+      const top = topOf(block);
+      if (top + block.offsetHeight <= box.scrollTop || top >= box.scrollTop + box.clientHeight) return;
+      const folds = (target as Element).closest('[aria-expanded="true"]') !== null;
+      place.current = { element: block, top, under: folds ? Math.max(top - box.scrollTop, barOf(block)) : top - box.scrollTop };
+    };
+    const onFound = () => {
+      sought.current = true;
+      place.current = null;
+    };
+    // A text scrolled inside its fold, to a hit or a link in the lines cut off there: it opens, what was gone to standing where the browser had it.
+    const onClipped = ({ target }: Event) => {
+      if (!(target instanceof HTMLElement) || !target.matches('.rd-clip') || target.scrollTop === 0) return;
+      const past = target.scrollTop;
+      target.dispatchEvent(new Event('beforematch', { bubbles: true }));
+      box.scrollTop += past;
+    };
     box.addEventListener('scroll', onScroll, { passive: true });
+    box.addEventListener('scroll', onClipped, { capture: true, passive: true });
+    box.addEventListener('click', onPress, { capture: true });
+    box.addEventListener('beforematch', onFound);
     return () => {
       growing.disconnect();
       box.removeEventListener('scroll', onScroll);
+      box.removeEventListener('scroll', onClipped, { capture: true });
+      box.removeEventListener('click', onPress, { capture: true });
+      box.removeEventListener('beforematch', onFound);
       cancelAnimationFrame(frame);
     };
   }, [conversation, rail, returning]);

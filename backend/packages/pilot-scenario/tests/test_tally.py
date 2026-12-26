@@ -151,6 +151,38 @@ class TestItsChat:
         ] == [first.message, second.message]
 
 
+class TestItsLongTexts:
+    def test_its_file_holds_the_log_the_job_read_and_what_it_thought_as_written(
+        self,
+    ) -> None:
+        """Texts a reader folds: a log of more lines than it shows, a line
+        past the 1,500 characters it is first given, and thinking of five
+        lines, the only one of the scenario with a text."""
+        builder = Builder(TALLY, UNTIL)
+        lines = [
+            json.loads(line)
+            for file in builder.files()
+            if file.path.endswith(f"{builder.runs()[2].conversation}.jsonl")
+            for line in file.content.splitlines()
+        ]
+        blocks = [
+            block
+            for line in lines
+            if isinstance(content := line.get("message", {}).get("content"), list)
+            for block in content
+        ]
+        (log, _) = [
+            block["content"] for block in blocks if block["type"] == "tool_result"
+        ]
+        (thought,) = [
+            block["thinking"] for block in blocks if block["type"] == "thinking"
+        ]
+
+        assert (len(log), len(log.splitlines())) == (48_000, 1_490)
+        assert log.index("and the new chain went on after it") > 1_500
+        assert len(thought.splitlines()) == 5
+
+
 class TestItsFigures:
     def test_sixteen_calls_over_five_turns(self) -> None:
         """Two counts a ratio is made of: 3.2 Calls a Turn."""

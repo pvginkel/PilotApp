@@ -103,12 +103,12 @@ test('A call has what came in with it and what it put out under its bar: a brief
   await read.locator('[hidden="until-found"]').dispatchEvent('beforematch');
   await expect(read.getByText('file_path')).toBeVisible();
 
-  // What it returned came in with the next call, cut where it is long.
+  // What it returned came in with the next call, whole.
   const second = reader.texts('Call 2');
   await expect(reader.results(second)).toHaveCount(1);
   await expect(reader.results(second).locator('.rd-head')).toHaveText('Readspices/list.md');
   await expect(reader.results(second)).toContainText(`${WORDS}`);
-  await expect(reader.results(second)).toContainText(/ …$/);
+  await expect(reader.results(second)).not.toContainText('…');
   await expect(reader.messages(second)).toHaveCount(0);
 
   // A compaction's summary is the harness's, and what follows the last call stands after it.

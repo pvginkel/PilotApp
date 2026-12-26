@@ -283,7 +283,7 @@ function View({ tab, now, one, moves, wrote, reads, steps, onSteps, itemSorts, o
           </section>
         </div>
         {state !== null && state.drawer && (
-          <ItemsDrawer body={body} state={state} moves={drawer!} focus={focus} label={label} sorts={itemSorts} onSorts={onItemSorts} kept={drawerScroll} />
+          <ItemsDrawer tab={tab.id} body={body} state={state} moves={drawer!} focus={focus} label={label} sorts={itemSorts} onSorts={onItemSorts} kept={drawerScroll} />
         )}
       </div>
       {heads !== null && <DragLayer layer={heads.layer} />}

@@ -32,6 +32,7 @@ import { WRITES_PASS_OVER } from '@/lib/api/generated/hooks';
 import type { components } from '@/lib/api/generated/types';
 import type { Items } from './items';
 import { reading, type Calls, type Reading } from './reader';
+import type { Place } from './reader-texts';
 import type { Rows } from './rows-layout';
 import type { Strip } from './series-events';
 import type { Series } from './series-layout';
@@ -39,6 +40,8 @@ import { entryOn, lookOf, readState, writeState, type ViewState } from './state'
 import { taskAnswer, type Listen } from './task';
 
 type Address = components['schemas']['AddressResponseSchema.b67cf98'];
+type WholeTexts = components['schemas']['ReadingTextsResponseSchema.ac264a0'];
+type WholeBlock = components['schemas']['ReadingBlockResponseSchema.ac264a0'];
 type Values = components['schemas']['ValuesResponseSchema.b67cf98'];
 export type Catalogue = components['schemas']['CatalogueResponseSchema.b67cf98'];
 export type Favourites = components['schemas']['FavouritesSchema.ddf95d6'];
@@ -205,6 +208,9 @@ export function callsQuery(conversation: string) {
   });
 }
 
+/** A read of a conversation's texts, asked again at every opening of a reader (F154.7), what the page holds of it drawn meanwhile. */
+const ASKED_AT_OPENING = { staleTime: Infinity, refetchOnMount: 'always', refetchOnWindowFocus: false, meta: KEPT_FROM_WRITES } as const;
+
 /** What the reader asks of `conversation`'s texts: its head and the batch `batch`, or with none the one that holds `call`. */
 async function readingOf(conversation: string, call: number | null, batch: number | null, signal: AbortSignal): Promise<Reading> {
   const query = { state: writeState(reading(WHOLE, conversation, call)), ...(batch === null ? {} : { batch }) };
@@ -216,17 +222,13 @@ async function readingOf(conversation: string, call: number | null, batch: numbe
 /**
  * The reading of `conversation`, its head and its first batch of texts, the one that holds `call`, the
  * call selected as it is first asked; asked again it is of the batch the page holds of it, so that no
- * text leaves the page. Asked again at every opening of a reader (F154.7), what the page holds of it drawn
- * meanwhile.
+ * text leaves the page.
  */
 export function readingQuery(conversation: string, call: number | null) {
   return queryOptions({
     queryKey: [FIGURES, 'reading', conversation],
     queryFn: ({ signal, client, queryKey }): Promise<Reading> => readingOf(conversation, call, client.getQueryData<Reading>(queryKey)?.batch ?? null, signal),
-    staleTime: Infinity,
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: false,
-    meta: KEPT_FROM_WRITES,
+    ...ASKED_AT_OPENING,
   });
 }
 
@@ -235,10 +237,35 @@ export function batchQuery(conversation: string, batch: number) {
   return queryOptions({
     queryKey: [FIGURES, 'reading', conversation, batch],
     queryFn: ({ signal }): Promise<Reading> => readingOf(conversation, null, batch, signal),
-    staleTime: Infinity,
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: false,
-    meta: KEPT_FROM_WRITES,
+    ...ASKED_AT_OPENING,
+  });
+}
+
+/** Every block of `conversation` that its batches cut, whole, in the one answer they come in where they add up to little enough (F154.7); read as the batches are. */
+export function textsQuery(conversation: string) {
+  return queryOptions({
+    queryKey: [FIGURES, 'reading', conversation, 'texts'],
+    queryFn: async ({ signal }): Promise<WholeTexts> => {
+      const params = { path: { transcript_id: conversation }, query: { state: writeState(reading(WHOLE, conversation, null)) } };
+      const { data, error, response } = await api.GET('/api/dashboard/conversations/{transcript_id}/reading/texts', { params, signal });
+      if (error !== undefined) throw toApiError(error, response.status);
+      return data;
+    },
+    ...ASKED_AT_OPENING,
+  });
+}
+
+/** The block at `place` of `conversation`, whole, one of more text than comes in one answer; read as the batches are. */
+export function blockQuery(conversation: string, { call, part, index }: Place) {
+  return queryOptions({
+    queryKey: [FIGURES, 'reading', conversation, call, part, index],
+    queryFn: async ({ signal }): Promise<WholeBlock> => {
+      const params = { path: { transcript_id: conversation }, query: { state: writeState(reading(WHOLE, conversation, null)), call, part, index } };
+      const { data, error, response } = await api.GET('/api/dashboard/conversations/{transcript_id}/reading/block', { params, signal });
+      if (error !== undefined) throw toApiError(error, response.status);
+      return data;
+    },
+    ...ASKED_AT_OPENING,
   });
 }
 

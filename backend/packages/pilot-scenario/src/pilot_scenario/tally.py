@@ -10,8 +10,9 @@ chat about the spices, a Turn each, whose message its prompt holds; and a job
 tidies the bike log's ride notes, its first Call reading the whole log, the
 one expensive Call of the scenario.
 
-The job's last words are the scenario's own, `TIDIED`; every other answer
-is a few invented ones.
+The log the job reads is the scenario's own, `RIDES`, and so are its last
+thinking and its last words, `WEIGHED` and `TIDIED`, and the chat's answer to
+Ada, `SHELVES`; every other text is a few invented words.
 
 Its Calls and Turns give each figure of the dashboard a case: 16 Calls over
 5 Turns of Pilot's, three Sessions of Pilot's, five threads, each seeded
@@ -275,6 +276,20 @@ characters."""
 ASKED_NEXT = f"The message, from ben (a member):\n{BENS_WORDS}"
 """Its next: another person's words, after the line that names him."""
 
+SHELVES = "\n\n".join(
+    [
+        "Cumin and sumac run out first, by the notes. Shelf by shelf:",
+        *(
+            f"**Shelf {shelf}** has {shelf % 7 + 3} jars, of which"
+            f" {shelf % 3 + 1} would not last the month."
+            for shelf in range(1, 40)
+        ),
+        "The fennel on the last shelf is all that needs no buying.",
+    ]
+)
+"""The chat's answer to Ada: more words than a reader is given of a block at
+first."""
+
 PANTRY_CHAT = Session(
     name="pantry-chat",
     directory=STORE,
@@ -338,6 +353,7 @@ PANTRY_CHAT = Session(
                                 cache_read=16_900,
                                 output=410,
                             ),
+                            said=SHELVES,
                         ),
                     ),
                 ),
@@ -369,6 +385,28 @@ PANTRY_CHAT = Session(
         ),
     ),
 )
+
+_LOGGED = 48_000
+"""The characters of the log the job reads."""
+
+
+def _ride(number: int) -> str:
+    """A ride's line in the log."""
+    noted = ", and the new chain went on after it" if number == 700 else ""
+    return f"Ride {number}: {number % 37 + 8} km along the canal{noted}"
+
+
+RIDES = "\n".join(_ride(number) for number in range(1, 2_000))[:_LOGGED]
+"""The log, a line a ride: far more lines than a reader shows of a result at
+first, and past its first 1,500 characters the line that names the chain."""
+
+WEIGHED = """\
+The log has every ride of the year.
+Its distances add up, but for the week of the storm.
+The chain was changed once, after ride 700.
+The notes should say so, and nothing else of it.
+Then the map is all that is left to add."""
+"""What the job thought before its last words, a line a thought."""
 
 TIDIED = """\
 Each ride has its day, its **distance** and its [map](https://maps.example/ride), as \
@@ -424,7 +462,8 @@ RIDE_NOTES = Session(
                                     "Read",
                                     "projects/bike-log/rides.md",
                                     took=2,
-                                    characters=48_000,
+                                    characters=_LOGGED,
+                                    gave=RIDES,
                                 ),
                             ),
                         ),
@@ -455,6 +494,7 @@ RIDE_NOTES = Session(
                                 cache_read=97_700,
                                 output=210,
                             ),
+                            thought=WEIGHED,
                             said=TIDIED,
                         ),
                     ),

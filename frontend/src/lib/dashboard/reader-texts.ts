@@ -8,11 +8,14 @@
  * either of which may not have come yet. The last call has what followed it after its output.
  *
  * A transcript's text is data: a terminal's codes are left out of it here, and what Claude Code wraps a
- * command's words in; a text the server cut ends on "…". With the texts come what a call did, for its
- * line of the rail, and which of its tools failed. Pure, with no DOM.
+ * command's words in; a text the server cut ends on "…", with where the rest of it is had
+ * (`reader-whole.ts`). With the texts come what a call did, for its line of the rail, and which of its
+ * tools failed. Pure, with no DOM.
  */
 
+import { whole as counted } from './figures';
 import type { Call, Reading } from './reader';
+import { FOLDS, linesOf } from './reader-folds';
 import { callWords, givenText, givenWords, toolName, type Given } from './tool-words';
 
 /** A call's blocks, those of the calls the reading does not hold none. */
@@ -22,6 +25,21 @@ type Block = Shown['block'];
 type BlockOf<Kind extends Block['kind']> = Extract<Block, { kind: Kind }>;
 type Writer = BlockOf<'user'>['writer'];
 type Result = Pick<BlockOf<'tool_result'>, 'error' | 'text' | 'images'>;
+
+type Part = 'received' | 'sent' | 'after';
+
+/** Where a block stands: its call, in what came in with it, what it put out or what followed it, and its place there. */
+export interface Place {
+  call: number;
+  part: Part;
+  index: number;
+}
+
+/** A text that a person may open: `key` tells it from every other of the conversation's, and `cut` is the block of it whose rest is yet to come, none where it is whole. */
+interface Opens {
+  key: string;
+  cut: Place | null;
+}
 
 /** An image that stood in the conversation: what it was, never the image. */
 export type ImageShown = Result['images'][number];
@@ -46,16 +64,33 @@ const TERMINAL = new RegExp(`${ESC}(?:\\[[0-?]*[ -/]*[@-~]?|\\][^${BEL}${ESC}]*(
 /** A text as it reads: a terminal's codes left out. */
 export const cleaned = (text: string): string => text.replace(TERMINAL, '');
 
-/** A message as its words: a command as it was typed, the output of one run at the prompt as it came, without the tags Claude Code keeps them in. */
+/** A message as its words: a command as it was typed, one the text was cut in as well, the output of one run at the prompt as it came, without the tags Claude Code keeps them in. */
 export const unwrapped = (text: string): string =>
   text
     .replace(/<command-message>[\s\S]*?<\/command-message>\s*/g, '')
-    .replace(/<command-name>([\s\S]*?)<\/command-name>\s*(?:<command-args>([\s\S]*?)<\/command-args>)?/g, (_, name: string, args?: string) => `${name.trim()} ${(args ?? '').trim()}`.trimEnd())
+    .replace(/<command-name>([\s\S]*?)<\/command-name>\s*(?:<command-args>([\s\S]*?)(?:<\/command-args>|$))?/g, (_, name: string, args?: string) => `${name.trim()} ${(args ?? '').trim()}`.trimEnd())
     .replace(/<((?:local-command|bash)-(?:stdout|stderr|input))>([\s\S]*?)<\/\1>/g, '$2')
     .trim();
 
-/** The words of `text`, of a block the server cut or not. */
-const wordsOf = (text: string, { length }: Shown): string => `${cleaned(text)}${length !== null && text.length >= CUT ? ' …' : ''}`;
+/** The characters of the strings a tool call was given, as the server counts them for its cut. */
+function charactersOf(given: unknown): number {
+  if (typeof given === 'string') return given.length;
+  return typeof given === 'object' && given !== null ? Object.values(given).reduce((sum: number, each) => sum + charactersOf(each), 0) : 0;
+}
+
+/** Whether the server cut a text of `characters` of the block `shown`, whose others it may have cut alone. */
+const cutsAt = (characters: number, { length }: Shown): boolean => length !== null && characters >= CUT;
+
+/** `text` as it reads, ending on "…" where it is `cut`. */
+const ending = (text: string, cut: boolean): string => `${cleaned(text)}${cut ? ' …' : ''}`;
+
+/** The words of a block that has one text, at its place. */
+function wordsAt(text: string, shown: Shown, place: Place): { text: string; cut: Place | null } {
+  const cut = cutsAt(text.length, shown);
+  return { text: ending(text.trimEnd(), cut), cut: cut ? place : null };
+}
+
+const keyAt = ({ call, part, index }: Place): string => `${call} ${part} ${index}`;
 
 /** A code of Claude Code's as words: "total tokens reminder". */
 const codeWords = (code: string): string => code.replaceAll('_', ' ');
@@ -82,23 +117,22 @@ export function senderWords(writer: Exclude<Writer, 'notice'>): string | null {
 
 // ------------------------------------------------------------------ what came in
 
-/** What a call drew in, `key` telling it from the others on the call for as long as it stands there. */
+/** What a call drew in, `key` telling it from every other of the conversation's for as long as it stands there. */
 export type CameIn =
   /** A message, `sender` over it; `person`, who sent it in one of Pilot's chats, its words then theirs as Pilot keeps them. */
-  | { kind: 'message'; key: string; at: string; sender: string | null; person: string | null; text: string; images: ImageShown[] }
-  /** A tool's result, under what its call was given. */
-  | { kind: 'result'; key: string; tool: string; given: string; error: boolean; text: string; images: ImageShown[] }
+  | ({ kind: 'message'; at: string; sender: string | null; person: string | null; text: string; images: ImageShown[] } & Opens)
+  /** A tool's result, under what its call was given; `size`, how long it is where that is more than it shows, none where the page cannot tell. */
+  | ({ kind: 'result'; tool: string; given: string; error: boolean; text: string; size: string | null; images: ImageShown[] } & Opens)
   | { kind: 'interrupted'; key: string; duringTool: boolean }
   /** Claude Code's own words where a response would stand. */
   | { kind: 'said'; key: string; text: string; failed: boolean }
   /** What else Claude Code added, what each is on one line. */
   | { kind: 'harness'; key: string; line: string; entries: HarnessEntry[] };
 
-export interface HarnessEntry {
-  key: string;
+export interface HarnessEntry extends Opens {
   title: string;
-  /** Its words; none where it has none. */
-  text: string | null;
+  /** Its words, '' where it has none. */
+  text: string;
   images: ImageShown[];
 }
 
@@ -110,7 +144,21 @@ function listed(titles: readonly string[]): string {
   return kinds.length <= NAMED ? kinds.join(', ') : `${kinds.slice(0, NAMED).join(', ')} and ${kinds.length - NAMED} more`;
 }
 
-const resultOf = (key: string, tool: string, given: string, { error, text, images }: Result, shown: Shown): CameIn => ({ kind: 'result', key, tool, given, error, text: wordsOf(text, shown), images });
+/** How long a result is: its lines, where it has more than it shows; the characters of one the server cut, where it cut no other text with it. */
+function sizeWords(text: string, { block, length }: Shown, cut: boolean): string | null {
+  if (cut) {
+    const given = block.kind === 'tool_call' ? charactersOf(block.input) : 0;
+    return given < CUT ? `${counted(length! - given)} characters` : null;
+  }
+  const lines = linesOf(text);
+  return lines > FOLDS.result.lines ? `${counted(lines)} lines` : null;
+}
+
+/** A tool's result, of the block `shown` at `place`; `asked`, what the tool was and was given. */
+function resultOf(key: string, [tool, given]: [string, string], { error, text, images }: Result, shown: Shown, place: Place): CameIn {
+  const words = wordsAt(text, shown, place);
+  return { kind: 'result', key, tool, given, error, ...words, size: sizeWords(words.text, shown, words.cut !== null), images };
+}
 
 /** The results of the tools `call` asked for, each with when it came, the earliest first. */
 function resultsOf(call: CallTexts | undefined): { at: string; came: CameIn }[] {
@@ -118,35 +166,37 @@ function resultsOf(call: CallTexts | undefined): { at: string; came: CameIn }[] 
     .flatMap((shown, index) => {
       const { block } = shown;
       if (block.kind !== 'tool_call' || block.result === null) return [];
-      return [{ at: block.result.at, came: resultOf(`result ${index}`, toolName(block.tool), givenWords(block.tool, block.input), block.result, shown) }];
+      const place: Place = { call: call!.call, part: 'sent', index };
+      return [{ at: block.result.at, came: resultOf(`${keyAt(place)} result`, [toolName(block.tool), givenWords(block.tool, block.input)], block.result, shown, place) }];
     })
     .sort((one, other) => Date.parse(one.at) - Date.parse(other.at));
 }
 
-/** The blocks `part` that came in, with the results of the tools the call `before` asked for. */
-function cameIn(before: CallTexts | undefined, part: readonly Shown[]): CameIn[] {
+/** The blocks of the part `part` of the call `own`, which came in, with the results of the tools the call `before` them asked for. */
+function cameIn(before: CallTexts | undefined, own: CallTexts, part: 'received' | 'after'): CameIn[] {
   const results = resultsOf(before);
   const came: CameIn[] = [];
   const entries: HarnessEntry[] = [];
   // What an image stands with: the message or the entry of the line it came in.
   let holds: { images: ImageShown[] } | null = null;
-  const enter = (index: number, title: string, text: string | null) => {
-    const entry: HarnessEntry = { key: String(index), title, text, images: [] };
-    entries.push(entry);
-    holds = entry;
-  };
-  part.forEach((shown, index) => {
+  own[part].forEach((shown, index) => {
     const { block } = shown;
     while (results.length > 0 && Date.parse(results[0].at) <= Date.parse(block.at)) came.push(results.shift()!.came);
-    const key = String(index);
+    const place: Place = { call: own.call, part, index };
+    const key = keyAt(place);
+    const enter = (title: string, text: string | null) => {
+      const entry: HarnessEntry = { key, title, ...wordsAt(text ?? '', shown, place), images: [] };
+      entries.push(entry);
+      holds = entry;
+    };
     switch (block.kind) {
       case 'user': {
         const interrupted = INTERRUPTED.exec(block.text.trim());
         if (interrupted !== null) came.push({ kind: 'interrupted', key, duringTool: interrupted[1] !== undefined });
-        else if (block.writer === 'notice') enter(index, 'notice', wordsOf(block.text, shown));
+        else if (block.writer === 'notice') enter('notice', block.text);
         else {
-          const text = wordsOf(block.text, shown);
-          const message = { kind: 'message' as const, key, at: block.at, sender: senderWords(block.writer), person: block.person, text: block.person === null ? unwrapped(text) : text, images: [] };
+          const { text, cut } = wordsAt(block.text, shown, place);
+          const message = { kind: 'message' as const, key, at: block.at, sender: senderWords(block.writer), person: block.person, text: block.person === null ? unwrapped(text) : text, cut, images: [] };
           came.push(message);
           holds = message;
         }
@@ -156,54 +206,57 @@ function cameIn(before: CallTexts | undefined, part: readonly Shown[]): CameIn[]
         holds?.images.push({ media_type: block.media_type, size: block.size });
         break;
       case 'tool_result':
-        came.push(resultOf(key, 'Tool', '', block, shown));
+        came.push(resultOf(key, ['Tool', ''], block, shown, place));
         break;
       case 'synthetic':
-        came.push({ kind: 'said', key, text: wordsOf(block.text, shown).trim(), failed: FAILED.test(block.text) });
+        came.push({ kind: 'said', key, text: wordsAt(block.text, shown, place).text.trim(), failed: FAILED.test(block.text) });
         break;
       case 'attachment':
-        enter(index, codeWords(block.type), wordsOf(block.text, shown));
+        enter(codeWords(block.type), block.text);
         break;
       case 'system':
-        enter(index, block.subtype === null ? 'system line' : codeWords(block.subtype), block.text === null ? null : wordsOf(block.text, shown));
+        enter(block.subtype === null ? 'system line' : codeWords(block.subtype), block.text);
         break;
       default:
         throw new Error(`A block of the kind ${block.kind} came in`);
     }
   });
   came.push(...results.map((result) => result.came));
-  if (entries.length > 0) came.push({ kind: 'harness', key: 'harness', line: listed(entries.map(({ title }) => title)), entries: entries.map((entry) => ({ ...entry, title: capital(entry.title) })) });
+  if (entries.length > 0) came.push({ kind: 'harness', key: `${own.call} ${part} harness`, line: listed(entries.map(({ title }) => title)), entries: entries.map((entry) => ({ ...entry, title: capital(entry.title) })) });
   return came;
 }
 
 /** What came in with the call `own`, the one `before` it holding its tools' results. */
-export const received = (before: CallTexts | undefined, own: CallTexts | undefined): CameIn[] => cameIn(before, own?.received ?? []);
+export const received = (before: CallTexts | undefined, own: CallTexts): CameIn[] => cameIn(before, own, 'received');
 
 /** What followed the last call, its own tools' results first. */
-export const followed = (last: CallTexts): CameIn[] => cameIn(last, last.after);
+export const followed = (last: CallTexts): CameIn[] => cameIn(last, last, 'after');
 
 // ------------------------------------------------------------------ what it put out
 
 export type PutOut =
   /** Its words, Markdown. */
-  | { kind: 'text'; key: string; text: string }
+  | ({ kind: 'text'; text: string } & Opens)
   /** Its thinking; no text where the file has none. */
-  | { kind: 'thinking'; key: string; text: string | null }
+  | ({ kind: 'thinking'; text: string | null } & Opens)
   /** A tool it called; `conversation`, that of the sub-agent it started. */
-  | { kind: 'tool'; key: string; tool: string; given: string; whole: string; conversation: string | null };
+  | ({ kind: 'tool'; tool: string; given: string; whole: string; conversation: string | null } & Opens);
 
 /** What the call put out, in order; thinking the file has no text of told only where the call did nothing else. */
-export function putOut({ sent }: CallTexts): PutOut[] {
+export function putOut({ call, sent }: CallTexts): PutOut[] {
   const out = sent.map((shown, index): PutOut => {
     const { block } = shown;
-    const key = String(index);
+    const place: Place = { call, part: 'sent', index };
+    const key = keyAt(place);
     switch (block.kind) {
       case 'text':
-        return { kind: 'text', key, text: wordsOf(block.text, shown) };
+        return { kind: 'text', key, ...wordsAt(block.text, shown, place) };
       case 'thinking':
-        return { kind: 'thinking', key, text: block.text.trim() === '' ? null : wordsOf(block.text, shown) };
-      case 'tool_call':
-        return { kind: 'tool', key, tool: toolName(block.tool), given: givenWords(block.tool, block.input), whole: wordsOf(givenText(block.input), shown), conversation: block.conversation };
+        return block.text.trim() === '' ? { kind: 'thinking', key, text: null, cut: null } : { kind: 'thinking', key, ...wordsAt(block.text, shown, place) };
+      case 'tool_call': {
+        const cut = cutsAt(charactersOf(block.input), shown);
+        return { kind: 'tool', key, tool: toolName(block.tool), given: givenWords(block.tool, block.input), whole: ending(givenText(block.input), cut), conversation: block.conversation, cut: cut ? place : null };
+      }
       default:
         throw new Error(`A call put out a block of the kind ${block.kind}`);
     }

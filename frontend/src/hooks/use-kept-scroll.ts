@@ -2,21 +2,62 @@
  * Where a box of a view tab is scrolled to, kept with the tab in the browser (F161.1, F160.10), each box
  * its own (`KeptScroll`): the ref of the box, which sets it back to where the tab was left, down and
  * sideways, as its view is drawn, the view growing to it, until the person scrolls it: until it stands
- * there and the box is no longer being filled, which it says as `aria-busy`. Where it is scrolled to is
- * kept a moment after a scroll, and as the box or the tab leaves the screen.
+ * there and the box is no longer being filled, which it says as `aria-busy`. Content that grows shorter
+ * meanwhile, as in a drawer that takes its width, moves the box to its end, which is no scroll of theirs.
+ * Where it is scrolled to is kept a moment after a scroll, and as the box or the tab leaves the screen.
  *
  * A box that shows one thing after another, as the drawer does, says which, `shows`: where the tab was
  * left is that of what it shows as the tab comes to hand, anything else starts at its top, and what it
  * showed before while the tab is at hand stands where it was left.
+ *
+ * What a person opened in a box is the page's, and so is its height: the browser keeps where the box would
+ * stand with all of it folded, as a reload finds it, and the page where it stands. An element that is open is
+ * a `.stands-open` and names the height it folds to, `data-folds-to`.
  */
 
 import { useCallback, useRef, useState, type RefCallback } from 'react';
 import { keepScroll, scrollOf, type ScrollBox } from '@/hooks/use-view-tabs';
 import { UNSCROLLED, type Spot } from '@/lib/browser-state';
+import { cssPx } from '@/lib/zoom';
 
 const TOP: Spot = UNSCROLLED.table;
 
 const same = (one: Spot, other: Spot) => one.top === other.top && one.left === other.left;
+
+/** Whether a box at `now` stands where it was `set`, or at the end of its content, `most`, that has grown shorter than that. */
+const heldAt = (now: number, set: number, most: number) => Math.abs(now - Math.min(set, most)) <= 1;
+
+/** Where a box stands, and where the browser keeps it, with nothing in it open. */
+interface Stood {
+  at: Spot;
+  kept: Spot;
+}
+
+const AT_TOP: Stood = { at: TOP, kept: TOP };
+
+/** Where each box was left, by its tab and its name, while the page lasts. */
+const stood = new Map<string, Stood>();
+
+const keyOf = (id: string, box: ScrollBox) => `${id} ${box}`;
+
+/** Where the box `box` of the tab `id` was left: by this page, unless the browser has kept it elsewhere since. */
+function leftAt(id: string, box: ScrollBox): Stood {
+  const kept = scrollOf(id, box);
+  const left = stood.get(keyOf(id, box));
+  return left !== undefined && same(left.kept, kept) ? left : { at: kept, kept };
+}
+
+/** How much of what is `open` in `box`, scrolled out of it above, folds away: each element's height past the one it folds to, but one's inside another. */
+function foldsAway(box: HTMLElement, open: HTMLCollectionOf<HTMLElement>): number {
+  let height = 0;
+  for (const element of open) {
+    if (element.parentElement!.closest('.stands-open') !== null) continue;
+    const folded = Number(element.dataset.foldsTo);
+    const past = cssPx(box.getBoundingClientRect().top - element.getBoundingClientRect().top) - folded;
+    height += Math.max(Math.min(past, element.offsetHeight - folded), 0);
+  }
+  return height;
+}
 
 /** A box whose scroll is kept. */
 export interface KeptBox {
@@ -33,15 +74,21 @@ export function useKeptScroll(id: string, box: ScrollBox, shows: string | null |
   // What it showed as the tab came to hand, and where each thing shown since was left.
   const [first, setFirst] = useState(shows);
   if (first === undefined && shows !== undefined) setFirst(shows);
-  const [left] = useState(() => new Map<string | null | undefined, Spot>());
+  const [left] = useState(() => new Map<string | null | undefined, Stood>());
   const owed = useRef(false);
   const scrollRef = useCallback(
     (element: HTMLElement) => {
       const at = (): Spot => ({ top: element.scrollTop, left: element.scrollLeft });
-      const to = left.get(shows) ?? (shows === first ? scrollOf(id, box) : TOP);
+      let last = left.get(shows) ?? (shows === first ? leftAt(id, box) : AT_TOP);
+      const to = last.at;
       owed.current = to.top > 0 || to.left > 0;
       let set: Spot | null = null;
-      let last = to;
+      // Found again only as the box's content changes, so that a scroll costs what is open alone.
+      const open = element.getElementsByClassName('stands-open') as HTMLCollectionOf<HTMLElement>;
+      const keep = () => {
+        stood.set(keyOf(id, box), last);
+        keepScroll(id, box, last.kept);
+      };
       const restore = () => {
         element.scrollTop = to.top;
         element.scrollLeft = to.left;
@@ -56,11 +103,11 @@ export function useKeptScroll(id: string, box: ScrollBox, shows: string | null |
       let timer: ReturnType<typeof setTimeout> | undefined;
       const onScroll = () => {
         const now = at();
-        if (owed.current && set !== null && same(now, set)) return;
+        if (owed.current && set !== null && heldAt(now.top, set.top, element.scrollHeight - element.clientHeight) && heldAt(now.left, set.left, element.scrollWidth - element.clientWidth)) return;
         owed.current = false;
-        last = now;
+        last = { at: now, kept: { top: now.top - foldsAway(element, open), left: now.left } };
         clearTimeout(timer);
-        timer = setTimeout(() => keepScroll(id, box, last), 200);
+        timer = setTimeout(keep, 200);
       };
       element.addEventListener('scroll', onScroll, { passive: true });
       return () => {
@@ -68,12 +115,12 @@ export function useKeptScroll(id: string, box: ScrollBox, shows: string | null |
         growing.disconnect();
         element.removeEventListener('scroll', onScroll);
         clearTimeout(timer);
+        keep();
         left.set(shows, last);
-        keepScroll(id, box, last);
       };
     },
     [id, box, shows, first, left],
   );
   const [returning] = useState(() => () => owed.current);
-  return { scrollRef, comesBack: shows != null && shows === first && !left.has(shows) && scrollOf(id, box).top > 0, returning };
+  return { scrollRef, comesBack: shows != null && shows === first && !left.has(shows) && leftAt(id, box).at.top > 0, returning };
 }

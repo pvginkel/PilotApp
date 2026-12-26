@@ -89,7 +89,7 @@ test.describe('What came in with a call', () => {
         { title: 'Date' },
         { title: 'Date' },
         { title: 'Notice', text: 'A task ended' },
-        { title: 'System line', text: null },
+        { title: 'System line', text: '' },
       ],
     });
   });

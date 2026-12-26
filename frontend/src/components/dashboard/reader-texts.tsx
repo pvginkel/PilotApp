@@ -5,26 +5,29 @@
  * where no person did; one a person sent in one of Pilot's chats is drawn as the chat draws theirs. A tool's
  * result stands under what its call was given, an error's told in the danger colour. The agent's words are
  * prose, its thinking muted. A tool call, and what Claude Code added, are one muted line each, which opens
- * to the whole of it; closed, the browser's search still finds it, and opens it. A call that started a
- * sub-agent reads that conversation, its line carrying the transcript's sign.
+ * to the whole of it. A call that started a sub-agent reads that conversation, its line carrying the
+ * transcript's sign. What no agent said folds where it is long, a message, a result, thinking and an entry of
+ * the harness's (`reader-fold.tsx`); the agent's words stand whole, but in a conversation of so much text
+ * that they come as they open (F154.7), where those the server cut fade out at their foot.
  *
  * A transcript's text is data: nothing of it is run or fetched, and what is no prose is shown as written.
  */
 
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefCallback } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { useContext, type ReactNode } from 'react';
 import { QuoteLine } from '@/components/chat/quote-chip';
 import { Avatar } from '@/components/shared/avatar';
 import { Markdown } from '@/components/shared/markdown';
+import { ReaderOpenedContext, useTextFold, type TextFold } from '@/hooks/use-reader-folds';
 import { usePerson } from '@/hooks/use-self';
 import { leadQuotes } from '@/lib/chat/quotes';
 import { dayTimeSeconds } from '@/lib/dashboard/dates';
-import { followed, putOut, received, type CallTexts, type CameIn, type ImageShown, type PutOut } from '@/lib/dashboard/reader-texts';
+import { parted, type FoldKind } from '@/lib/dashboard/reader-folds';
+import { followed, putOut, received, type CallTexts, type CameIn, type ImageShown, type Place, type PutOut } from '@/lib/dashboard/reader-texts';
 import { sizeOf } from '@/lib/file-size';
 import { cn } from '@/lib/utils';
 import { EventSign, SIGN_SMALL } from './event-sign';
+import { Folded, FoldTitle, FoldToggle, OpenedLine } from './reader-fold';
 import { TranscriptProse } from './reader-prose';
-import { TranscriptSign } from './transcript-sign';
 
 interface CallBodyProps {
   /** The texts of the call before, whose tools' results came in with this one; none where there is none, or they have not come. */
@@ -75,17 +78,25 @@ function Came({ came, zone }: { came: CameIn; zone: string }) {
       return <Message message={came} zone={zone} />;
     case 'result':
       return (
-        <div className={cn('rd-block rd-result', came.error && 'err')} data-testid="dashboard.reader.result">
-          <div className="rd-head">
-            {came.error && <span className="error">Error</span>}
-            <span className="name">{came.tool}</span>
-            <span className="given" title={came.given}>
-              {came.given}
-            </span>
-          </div>
-          {came.text.trim() !== '' && <div className="rd-under rd-written">{came.text}</div>}
-          <Images images={came.images} className="rd-under" />
-        </div>
+        <Block
+          textKey={came.key}
+          kind="result"
+          className={cn('rd-result', came.error && 'err')}
+          text={came.text}
+          cut={came.cut}
+          size={came.size}
+          images={came.images}
+          title={
+            <>
+              {came.error && <span className="error">Error</span>}
+              <span className="name">{came.tool}</span>
+              <span className="given" title={came.given}>
+                {came.given}
+              </span>
+            </>
+          }
+          testId="dashboard.reader.result"
+        />
       );
     case 'interrupted':
       return (
@@ -105,19 +116,13 @@ function Came({ came, zone }: { came: CameIn; zone: string }) {
       );
     case 'harness':
       return (
-        <Opened className="rd-harness" title="What Claude Code added to the request: attachments, its own lines, its notices" line={`Harness: ${came.line}`} testId="dashboard.reader.harness">
+        <OpenedLine textKey={came.key} className="rd-harness" title="What Claude Code added to the request: attachments, its own lines, its notices" line={`Harness: ${came.line}`} testId="dashboard.reader.harness">
           <div className="rd-entries">
-            {came.entries.map(({ key, title, text, images }) => (
-              <div key={key} className="rd-block" data-testid="dashboard.reader.harness.entry">
-                <div className="rd-head">
-                  <span className="name">{title}</span>
-                </div>
-                {text !== null && text.trim() !== '' && <div className="rd-under rd-written">{text}</div>}
-                <Images images={images} className="rd-under" />
-              </div>
+            {came.entries.map(({ key, title, ...entry }) => (
+              <Block key={key} textKey={key} kind="entry" {...entry} title={<span className="name">{title}</span>} testId="dashboard.reader.harness.entry" />
             ))}
           </div>
-        </Opened>
+        </OpenedLine>
       );
     default: {
       const unknown: never = came;
@@ -129,19 +134,14 @@ function Came({ came, zone }: { came: CameIn; zone: string }) {
 function Put({ out, onRead }: { out: PutOut; onRead: CallBodyProps['onRead'] }) {
   switch (out.kind) {
     case 'text':
-      return <TranscriptProse text={out.text} className="rd-says" />;
+      return <Says out={out} />;
     case 'thinking':
       return out.text === null ? (
         <p className="rd-quiet" data-testid="dashboard.reader.thinking">
           Thinking, not recorded
         </p>
       ) : (
-        <div className="rd-block rd-thinking" data-testid="dashboard.reader.thinking">
-          <div className="rd-head">
-            <span className="name">Thinking</span>
-          </div>
-          <div className="rd-under">{out.text}</div>
-        </div>
+        <Block textKey={out.key} kind="thinking" className="rd-thinking" text={out.text} cut={out.cut} title={<span className="name">Thinking</span>} testId="dashboard.reader.thinking" />
       );
     case 'tool': {
       const { conversation } = out;
@@ -152,9 +152,9 @@ function Put({ out, onRead }: { out: PutOut; onRead: CallBodyProps['onRead'] }) 
         </>
       );
       return (
-        <Opened className="rd-tool" title="The tool call: all it was given" line={line} onRead={conversation === null ? undefined : () => onRead(conversation)} testId="dashboard.reader.tool">
+        <OpenedLine textKey={out.key} cut={out.cut} className="rd-tool" title="The tool call: all it was given" line={line} onRead={conversation === null ? undefined : () => onRead(conversation)} testId="dashboard.reader.tool">
           <div className="rd-under rd-written">{out.whole}</div>
-        </Opened>
+        </OpenedLine>
       );
     }
     default: {
@@ -162,6 +162,47 @@ function Put({ out, onRead }: { out: PutOut; onRead: CallBodyProps['onRead'] }) 
       return unknown;
     }
   }
+}
+
+interface BlockProps {
+  textKey: string;
+  kind: Exclude<FoldKind, 'message'>;
+  className?: string;
+  title: ReactNode;
+  /** Its text, as written; '' where it has none. */
+  text: string;
+  cut: Place | null;
+  size?: string | null;
+  images?: readonly ImageShown[];
+  testId: string;
+}
+
+/** A block: its title, its text under it folded to its first lines, and the images that stood in it. */
+function Block({ textKey, kind, className, title, text, cut, size, images = [], testId }: BlockProps) {
+  const [first, rest] = parted(text, kind);
+  const fold = useTextFold(textKey, text === '' ? null : kind, cut, rest !== null);
+  return (
+    <div className={cn('rd-block', className)} data-testid={testId}>
+      <FoldTitle fold={fold} size={size}>
+        {title}
+      </FoldTitle>
+      {text !== '' && <Folded fold={fold} kind={kind} cut={cut !== null} first={first} rest={rest} className={cn('rd-under', kind !== 'thinking' && 'rd-written')} />}
+      <Images images={images} className="rd-under" />
+    </div>
+  );
+}
+
+type Says = Extract<PutOut, { kind: 'text' }>;
+
+/** The agent's words, whole. */
+function Says({ out }: { out: Says }) {
+  return useContext(ReaderOpenedContext)!.follow ? <TranscriptProse text={out.text} className="rd-says" /> : <SaysAtFirst out={out} />;
+}
+
+/** The agent's words in a conversation whose texts come as they open: all of them, or what the server gave of them at first, which opens at its foot. */
+function SaysAtFirst({ out: { key, text, cut } }: { out: Says }) {
+  const fold = useTextFold(key, null, cut, false);
+  return <Folded fold={fold} kind={null} cut={cut !== null} first={<TranscriptProse text={text} />} alone className="rd-says" />;
 }
 
 /** The images that stood in a text, each what it was. */
@@ -174,8 +215,9 @@ function Images({ images, className }: { images: readonly ImageShown[]; classNam
 }
 
 function Message({ message, zone }: { message: Extract<CameIn, { kind: 'message' }>; zone: string }) {
-  const { at, sender, person, text, images } = message;
+  const { key, at, sender, person, text, cut, images } = message;
   const exact = dayTimeSeconds(at, zone);
+  const fold = useTextFold(key, text === '' ? null : 'message', cut, false);
   return (
     <section className="rd-message" data-testid="dashboard.reader.message">
       {sender !== null && (
@@ -183,9 +225,9 @@ function Message({ message, zone }: { message: Extract<CameIn, { kind: 'message'
           {sender}
         </div>
       )}
-      {person !== null && <PersonWords text={text} />}
+      {person !== null && <PersonWords text={text} fold={fold} cut={cut !== null} />}
       {person === null && text !== '' && (
-        <Bubble>
+        <Bubble fold={fold} cut={cut !== null}>
           <TranscriptProse text={text} typed />
         </Bubble>
       )}
@@ -193,20 +235,24 @@ function Message({ message, zone }: { message: Extract<CameIn, { kind: 'message'
       <div className="rd-message-end">
         {person !== null && <PersonName handle={person} />}
         <time title={exact}>{exact.slice(-'HH:MM:SS'.length, -':SS'.length)}</time>
+        <FoldToggle fold={fold} />
         {person !== null && <PersonAvatar handle={person} />}
       </div>
     </section>
   );
 }
 
-const Bubble = ({ children }: { children: ReactNode }) => (
-  <div className="rd-bubble" data-testid="dashboard.reader.message.text">
-    {children}
-  </div>
-);
+/** A message's words in the chat's bubble, folded in it where they are long. */
+function Bubble({ fold, cut, children }: { fold: TextFold; cut: boolean; children: ReactNode }) {
+  return (
+    <div className="rd-bubble" data-testid="dashboard.reader.message.text">
+      <Folded fold={fold} kind="message" cut={cut} first={children} />
+    </div>
+  );
+}
 
 /** What a person sent in one of Pilot's chats, as the chat draws it (`person-message.tsx`): the quotes an old message opens with over it, its links the record's. */
-function PersonWords({ text }: { text: string }) {
+function PersonWords({ text, fold, cut }: { text: string; fold: TextFold; cut: boolean }) {
   const { lead, rest } = leadQuotes(text);
   return (
     <>
@@ -214,7 +260,7 @@ function PersonWords({ text }: { text: string }) {
         <QuoteLine key={index} quote={quote} />
       ))}
       {rest !== '' && (
-        <Bubble>
+        <Bubble fold={fold} cut={cut}>
           <Markdown text={rest} className="wrap-anywhere [&_a:not(.ref)]:underline" typed />
         </Bubble>
       )}
@@ -230,66 +276,4 @@ function PersonName({ handle }: { handle: string }) {
 function PersonAvatar({ handle }: { handle: string }) {
   const me = usePerson();
   return <Avatar who={me.handle === handle ? { name: me.name, initials: me.initials, slot: me.avatar_slot } : { name: handle, initials: null, slot: null }} size="xs" />;
-}
-
-interface OpenedProps {
-  className: string;
-  title: string;
-  line: ReactNode;
-  /** The line reads a conversation, its chevron alone opening what is under it. */
-  onRead?: () => void;
-  testId: string;
-  children: ReactNode;
-}
-
-/** One muted line that opens to what is under it: by a press, or as the browser's search finds a hit there. */
-function Opened({ className, title, line, onRead, testId, children }: OpenedProps) {
-  const [open, setOpen] = useState(false);
-  const turn = () => setOpen(!open);
-  const chevron = <ChevronRight className="icon" aria-hidden="true" />;
-  return (
-    <div className={cn(className, open && 'open')} data-testid={testId}>
-      {onRead === undefined ? (
-        <button type="button" className="rd-row" aria-expanded={open} title={title} onClick={turn}>
-          {chevron}
-          {typeof line === 'string' ? <span className="given">{line}</span> : line}
-        </button>
-      ) : (
-        <div className="rd-row">
-          <button type="button" className="turn" aria-expanded={open} aria-label={title} title={title} onClick={turn}>
-            {chevron}
-          </button>
-          <button type="button" className="reads" title="Read the conversation it started" onClick={onRead} data-testid="dashboard.reader.tool.reads">
-            {line}
-            <TranscriptSign />
-          </button>
-        </div>
-      )}
-      <Found open={open} onFound={() => setOpen(true)}>
-        {children}
-      </Found>
-    </div>
-  );
-}
-
-/** What stands under a line, out of sight until it is `open`, but for the browser's search, which says so as it goes to a hit in it (`hidden="until-found"`, which React writes no value of). */
-function Found({ open, onFound, children }: { open: boolean; onFound: () => void; children: ReactNode }) {
-  const box = useRef<HTMLDivElement | null>(null);
-  const found = useRef(onFound);
-  const ref = useCallback<RefCallback<HTMLDivElement>>((element) => {
-    if (element === null) return;
-    box.current = element;
-    element.setAttribute('hidden', 'until-found');
-    const open = () => found.current();
-    element.addEventListener('beforematch', open);
-    return () => element.removeEventListener('beforematch', open);
-  }, []);
-  useEffect(() => {
-    found.current = onFound;
-  });
-  useEffect(() => {
-    if (open) box.current!.removeAttribute('hidden');
-    else box.current!.setAttribute('hidden', 'until-found');
-  }, [open]);
-  return <div ref={ref}>{children}</div>;
 }

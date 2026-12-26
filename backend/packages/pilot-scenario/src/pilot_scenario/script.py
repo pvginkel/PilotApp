@@ -65,7 +65,8 @@ class Committed:
 class ToolUse:
     """A call of one tool, requested as its Call completed. `took` is the
     seconds to its result, none where none arrived, and `characters` that
-    result's length; `saved` the output's full length where it was saved to
+    result's length, `gave` its words, invented ones where the script gives
+    none; `saved` the output's full length where it was saved to
     disk, the result then saying so in Claude Code's words; `interrupted`
     whether the person interrupted a command, which came back with no error;
     `denied` the Denial Kind's code where it was denied before it ran, by a
@@ -81,6 +82,7 @@ class ToolUse:
     argument: str | None = None
     took: int | None = None
     characters: int | None = None
+    gave: str | None = None
     server: str | None = None
     failed: bool = False
     exit_code: int | None = None
@@ -103,7 +105,8 @@ class Call:
     ended where it was no ordinary end, a Stop Reason's code. `back_to`
     makes it a rewind: the earlier Call, by name, its chain continues from.
     `said` are the words of its response, a few invented ones where the script
-    gives none.
+    gives none, and `thought` those of its thinking, which most of Claude
+    Code's files hold none of.
     `miss` is the cause of a cache miss. `retried` are the attempts at its
     request that failed before the one it answered. `carried` are its
     Context Parts: on a Launch's first Call its system prompt, its tools and
@@ -125,6 +128,7 @@ class Call:
     miss: str | None = None
     back_to: str | None = None
     said: str | None = None
+    thought: str | None = None
     tools: tuple[ToolUse, ...] = ()
     retried: tuple[Retry, ...] = ()
     occurred: tuple[Occurrence, ...] = ()

@@ -217,6 +217,10 @@ export const afterWords = ({ calls, total }: Calls): string => (calls.length < t
 /** Where the reader stopped short of the conversation's end; none where it holds it whole. */
 export const stopWords = ({ calls, total }: Calls): string | null => (calls.length < total ? `Only the first ${whole(calls.length)} of its ${whole(total)} calls are shown` : null);
 
+/** That the conversation's texts come as they open, and how much there is of them, where they add up to more than comes at once (F154.7); none where they are all here, or are not served. */
+export const cutWords = ({ whole: all, characters }: Reading): string | null =>
+  all === false ? `It holds ${(characters! / 1_000_000).toFixed(1)} million characters: a long block loads the rest of its text as it opens` : null;
+
 /** What stands in the texts' place where there are none to read; none where the reading was served. */
 export function unreadWords({ status, why }: Reading): string | null {
   switch (status) {

@@ -80,17 +80,37 @@
      down, wrapped, as written. */
   .dash .rd-written { font: 12px/18px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-  /* A block: its title, muted and small, what a tool was given beside its name; its text under it behind
-     a rule, an error's in the danger colour. */
-  .dash .rd-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; color: hsl(var(--muted-foreground)); font-size: var(--text-xs); }
+  /* A block: its title, muted and small, what a tool was given beside its name and how long it is at its
+     right, with the chevron that opens a long one; its text under it behind a rule, an error's in the
+     danger colour. */
+  .dash .rd-head { display: flex; align-items: baseline; gap: 8px; width: 100%; min-width: 0; padding: 0; border: 0; background: none; color: hsl(var(--muted-foreground)); font: inherit; font-size: var(--text-xs); text-align: left; }
+  .dash .rd-head > .icon { flex: none; align-self: center; width: 12px; height: 12px; margin-right: -2px; transition: transform 0.12s; }
+  .dash .rd-head.short > .icon { visibility: hidden; }
+  .dash .rd-head.opened > .icon { transform: rotate(90deg); }
+  .dash button.rd-head { cursor: pointer; }
+  .dash button.rd-head:hover { color: hsl(var(--foreground)); }
+  .dash .rd-head .size { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; opacity: 0.8; }
   .dash .rd-head .name { flex: none; font-weight: 600; }
   .dash .rd-head .error { flex: none; color: hsl(var(--destructive-text)); font-weight: 700; }
   .dash :is(.rd-head, .rd-row) .given { min-width: 0; overflow: hidden; font: 11.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-overflow: ellipsis; white-space: nowrap; }
   .dash .rd-under { margin: 3px 0 0 5px; padding-left: 13px; border-left: 2px solid hsl(var(--border)); }
   .dash .rd-result .rd-under { color: hsl(var(--foreground) / 0.82); }
   .dash .rd-result.err .rd-under { border-left-color: hsl(var(--destructive) / 0.7); }
-  .dash .rd-thinking .rd-under { color: hsl(var(--muted-foreground)); font-size: var(--text-sm); font-style: italic; line-height: 21px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .dash .rd-thinking .rd-under { color: hsl(var(--muted-foreground)); font-size: var(--text-sm); font-style: italic; white-space: pre-wrap; overflow-wrap: anywhere; }
   .dash .rd-image { color: hsl(var(--muted-foreground)); font-size: var(--text-xs); }
+
+  /* A long text folded: the height and the line of its kind are the page's (reader-folds.ts). Its last lines
+     fade out, over them the control that opens it; one that opens by its fade alone shows where it stands. */
+  .dash .rd-fold { position: relative; }
+  .dash .rd-clip.shut { overflow: hidden; }
+  .dash .rd-fold.folded > .rd-clip { mask-image: linear-gradient(#000 calc(100% - 1.7lh), transparent); }
+  .dash .rd-fade { position: absolute; inset: auto 0 0; height: 32px; padding: 0; border: 0; background: none; cursor: pointer; }
+  .dash .rd-past { display: flow-root; }
+  .dash .rd-waits { margin-top: 6px; }
+  .dash .rd-toggle { display: inline-flex; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+  .dash .rd-toggle:hover { color: hsl(var(--foreground)); }
+  .dash .rd-toggle .icon { width: 14px; height: 14px; transition: transform 0.12s; }
+  .dash .rd-toggle.opened .icon { transform: rotate(180deg); }
 
   /* A line that opens to what is under it, a tool call's and the harness's: muted, its tool in the
      primary's tint. One that reads a conversation has its chevron apart. */

@@ -31,8 +31,8 @@ async function tally(people: People, projects: Projects, collection: Collection)
   const me = await people.signIn();
   const ids: string[] = [];
   for (const name of ['Recipes', 'Bikes']) ids.push(await projects.make({ name: makeUnique(name), members: [me.handle!] }));
-  const [spices, jars, chat] = await collection.loadScenario('tally', { 'recipe-box': ids[0], 'bike-log': ids[1] });
-  return { handle: me.handle!, project: ids[0], chip: `c=project:${[...ids].sort().join(',')}`, spices, jars, chat };
+  const [spices, jars, chat, rides] = await collection.loadScenario('tally', { 'recipe-box': ids[0], 'bike-log': ids[1] });
+  return { handle: me.handle!, project: ids[0], chip: `c=project:${[...ids].sort().join(',')}`, spices, jars, chat, rides };
 }
 
 const historyLength = (page: Page) => page.evaluate(() => history.length);
@@ -53,8 +53,8 @@ const JARS = 'Explore · Find where the jars are counted';
 const CHAT = 'Project chat';
 const RIDES = 'Tidy the ride notes';
 
-/** What the reader asks of `conversation`: its calls and its reading. */
-const readsOf = (conversation: string) => [`/api/dashboard/conversations/${conversation}/calls`, `/api/dashboard/conversations/${conversation}/reading`];
+/** What the reader asks of `conversation`, one with a text the server cuts: its calls, its reading and its full texts. */
+const readsOf = (conversation: string) => ['calls', 'reading', 'reading/texts'].map((part) => `/api/dashboard/conversations/${conversation}/${part}`);
 const paths = (reads: readonly string[]) => [...new Set(reads.map((read) => read.split(' ')[0]))].sort();
 
 /** The view of every conversation of the tally's, the drawer open on them. */
@@ -114,7 +114,7 @@ test.describe('A conversation', () => {
     await expect(dashboard.drawerNames).toHaveText([SPICES]);
     expect(stateOf(page)).toBe(state);
     await fetches.landed();
-    expect(paths(reads())).toEqual(readsOf(spices.id));
+    await expect.poll(() => paths(reads())).toEqual(readsOf(spices.id));
     expect(await historyLength(page)).toBe(entries);
 
     await dashboard.drawerItem(SPICES).getByRole('button').focus();
@@ -151,7 +151,7 @@ test.describe('A conversation', () => {
   });
 
   test('is read at a call from its row by Call, which carries the transcript’s sign at rest and under the pointer; a row of any other By carries none and drills', async ({ page, people, projects, collection, shell, dashboard }) => {
-    const { project, chip } = await tally(people, projects, collection);
+    const { project, chip, rides } = await tally(people, projects, collection);
     const state = `t=all&by=call&m=cost.sum&${chip}&col=none`;
     const fetches = new PageFetches(page);
     await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
@@ -174,8 +174,7 @@ test.describe('A conversation', () => {
     await expect(dashboard.tip).toBeHidden();
     expect(after(page, state)).toMatch(new RegExp(`^&d=items&sel=${call}&it=conversation,[0-9a-f-]+&call=${call}$`));
     await fetches.landed();
-    expect(paths(reads())).toEqual(expect.arrayContaining([expect.stringMatching(/\/calls$/), expect.stringMatching(/\/reading$/)]));
-    expect(paths(reads())).toHaveLength(2);
+    await expect.poll(() => paths(reads())).toEqual(readsOf(rides.id));
     expect(await historyLength(page)).toBe(entries);
     // Behind it stand the items of the row.
     await reader.back.click();
@@ -277,7 +276,7 @@ test('A Call’s dot in a series reads the call’s conversation at it, asked si
   expect(await reader.selected()).toEqual({ lines: ['Call 6'], bars: ['Call 6'] });
   expect(after(page, `${state}&d=items&sel=${String(points[0].key)}`)).toMatch(new RegExp(`^&it=conversation,[0-9a-f-]+&call=${String(dots[1].key)}$`));
   await fetches.landed();
-  expect(paths(reads())).toEqual([expect.stringMatching(/\/calls$/), expect.stringMatching(/\/reading$/), '/api/dashboard/items']);
+  await expect.poll(() => paths(reads())).toEqual([expect.stringMatching(/\/calls$/), expect.stringMatching(/\/reading$/), expect.stringMatching(/\/reading\/texts$/), '/api/dashboard/items']);
   expect(await historyLength(page)).toBe(entries);
   await reader.back.click();
   await expect(dashboard.drawerTitle).toHaveText(/^Items of Quota week (\d+|of \d+ \w+)$/);

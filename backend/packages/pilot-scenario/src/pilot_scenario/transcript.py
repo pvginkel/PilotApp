@@ -715,9 +715,12 @@ class Lines:
                     "to": {"model": call.model},
                 }
             )
-        if call.thinking is not None:
+        if call.thinking is not None or call.thought is not None:
             signature = uuid.uuid5(_IDS, f"{message_id}/thinking").hex * 4
-            blocks.append({"type": "thinking", "thinking": "", "signature": signature})
+            thought = call.thought or ""
+            blocks.append(
+                {"type": "thinking", "thinking": thought, "signature": signature}
+            )
         said = text(96) if call.said is None else call.said
         blocks.append({"type": "text", "text": said})
         final = len(blocks) if requests else len(blocks) - 1
