@@ -40,19 +40,23 @@ interface ToastProps extends Omit<NativeToastRootProps, 'duration' | 'onOpenChan
   onRemove: (id: string) => void
 }
 
+interface ToastComponentProps extends ToastProps {
+  /** Whether the backend allows internal detail, such as the toast's diagnostics. */
+  exposeInternals: boolean
+}
+
 const DEFAULT_TOAST_DURATION_MS = 15000
 
-const ToastComponent = React.forwardRef<
+export const ToastComponent = React.forwardRef<
   React.ElementRef<typeof ToastPrimitive.Root>,
-  ToastProps
->(({ toast, onRemove, className, ...props }, ref) => {
+  ToastComponentProps
+>(({ toast, onRemove, exposeInternals, className, ...props }, ref) => {
   const tone = toastToneStyles[toast.type];
   const { copyState, copy } = useCopyToClipboard();
-  const uiSetup = useUiSetup();
 
   // The copy button replaces the icon only where the backend allows internal
   // detail, and only on a toast that carries diagnostics.
-  const showCopyButton = !!uiSetup?.exposeInternals && !!toast.diagnostics;
+  const showCopyButton = exposeInternals && !!toast.diagnostics;
 
   return (
     <ToastPrimitive.Root
@@ -138,6 +142,12 @@ const ToastComponent = React.forwardRef<
 })
 ToastComponent.displayName = "ToastComponent"
 
+/** A toast which reads, as it comes, whether the backend allows internal detail. */
+function ReadToast(props: ToastProps) {
+  const uiSetup = useUiSetup();
+  return <ToastComponent {...props} exposeInternals={!!uiSetup?.exposeInternals} />
+}
+
 interface ToastContainerProps {
   toasts: Toast[]
   onRemove: (id: string) => void
@@ -146,11 +156,8 @@ interface ToastContainerProps {
 }
 
 export function ToastContainer({ toasts, onRemove, viewportProps, getItemProps }: ToastContainerProps) {
-  const viewportRecord = (viewportProps ?? {}) as Record<string, unknown>
-  const viewportTestId = (viewportRecord['data-testid'] as string | undefined) ?? 'app-shell.toast.viewport'
-
   return (
-    <ToastPrimitive.Provider swipeDirection="right">
+    <ToastStack viewportProps={viewportProps}>
       {toasts.map((toast) => {
         const userItemProps = getItemProps?.(toast) || {}
         const resolvedItemProps: Partial<ToastProps> & Record<string, unknown> = {
@@ -164,7 +171,7 @@ export function ToastContainer({ toasts, onRemove, viewportProps, getItemProps }
         }
 
         return (
-          <ToastComponent
+          <ReadToast
             key={toast.id}
             toast={toast}
             onRemove={onRemove}
@@ -172,6 +179,18 @@ export function ToastContainer({ toasts, onRemove, viewportProps, getItemProps }
           />
         )
       })}
+    </ToastStack>
+  )
+}
+
+/** Where the toasts stand, each its child. */
+export function ToastStack({ viewportProps, children }: Pick<ToastContainerProps, 'viewportProps'> & { children: React.ReactNode }) {
+  const viewportRecord = (viewportProps ?? {}) as Record<string, unknown>
+  const viewportTestId = (viewportRecord['data-testid'] as string | undefined) ?? 'app-shell.toast.viewport'
+
+  return (
+    <ToastPrimitive.Provider swipeDirection="right">
+      {children}
       <ToastPrimitive.Viewport
         data-testid={viewportTestId}
         {...viewportProps}
