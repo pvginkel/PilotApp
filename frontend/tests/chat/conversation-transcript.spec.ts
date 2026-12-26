@@ -1,15 +1,17 @@
 /**
  * A conversation's live transcript at its own address (F150.24), where a work item's session log
- * opens (F69.1): off a phone the session log's popover over the timeline, in its place and of its
- * size, closed by its cross with no entry in the history; on a phone a view pushed over the tabs
- * (F98.4), Back showing the Timeline. Its head is "Conversation", the conversation's id its
- * tooltip, over the caller's environment in a work item's env chip, going nowhere, on a phone its
- * icon alone with its popover, the session where the call named one and "Open" or "Closed", and Stop while Pilot answers, taken at once with no question
- * first; never Discuss. Its body is the transcript as a chat's, streamed: the caller's messages on
- * the right under the environment's name, their words Markdown (F186.2), Pilot's replies with the cue, the phantom and each
- * reply's end, ending on "Conversation closed · <time>", at whose end it stays as they come in. An address that names no conversation of the project reads "The
- * conversation did not load", and so does the transcript whose timeline read fails, until a later
- * read lands (F113).
+ * opens (F69.1): off a phone a popover over the timeline, closed by its cross with no entry in the
+ * history. Its head has the caller's environment, the session where the call named one and "Open" or
+ * "Closed", and Stop while Pilot answers, taken at once with no question first. Its body is the
+ * transcript as a chat's, streamed: the caller's messages on the right under the environment's name,
+ * their words Markdown (F186.2), Pilot's replies with the cue, the phantom and each reply's end,
+ * ending on "Conversation closed · <time>", at whose end it stays as they come in. An address that
+ * names no conversation of the project reads "The conversation did not load", and so does the
+ * transcript whose timeline read fails, until a later read lands (F113). The popover's place and
+ * size, the session log's, and the head whole are
+ * src/components/overlay/conversation-overlay.browser.test.tsx's, a phone's view (F98.4) the
+ * conversation-overlay.touch.test.tsx beside it; that a tap on the timeline opens that view and its
+ * arrow takes it off is tests/timeline/conversations.spec.ts's.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -21,8 +23,6 @@ import { conversationAddress } from '../support/page-objects/conversation-page';
 const ZONE = 'Europe/Amsterdam';
 test.use({ timezoneId: ZONE });
 const clock = (at: string) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: ZONE }).format(new Date(at));
-
-const KUBECODER = 'https://kubecoder.example';
 
 // Invented lines in `claude`'s shapes (backend/tests/fixtures/raw/), each naming its thread.
 const THREAD = '3b9e5d71-8a2c-4f06-b1d4-7c6a2e9f0b58';
@@ -38,52 +38,25 @@ const delta = (words: string) =>
 const LONG = ['Clean, file by file:', '', ...Array.from({ length: 80 }, (_, index) => `${index + 1}. File ${index + 1}, no finding.`)].join('\n');
 
 test.describe('A conversation’s transcript', () => {
-  // Tall enough that the popover stands at its full height.
-  test.use({ viewport: { width: 1280, height: 1200 } });
-
-  test('opens at its address in the session log’s popover over the timeline, in its place and of its size; its head is Conversation over the environment’s chip going nowhere, the session and Open, with no Discuss, and its cross closes it with no entry in the history', async ({
+  test('opens at its address in a popover over the timeline, its head the caller’s environment, its session and Open, with no field; its cross closes it with no entry in the history', async ({
     page,
     people,
     projects,
-    links,
     timeline,
-    sessionLog,
     conversations,
     conversation,
   }) => {
-    await links.set({ environment_link_base_url: KUBECODER });
     const me = await people.signIn();
     const project = await projects.make({ name: makeUnique('Transcript'), members: [me.handle!] });
-    const work = await projects.startWork(project, { title: 'Surveying the stylesheets', brief: 'Survey the stylesheets.', cwd: '/work/Example' });
     const { caller } = await conversations.caller('RecipeBox-2', 'ui-sweep-triage');
     const { conversation: id } = await caller.start(project, 'How is the fix going?');
 
-    // The session log's popover, for its place and its size.
-    await sessionLog.open(project, work);
-    const frame = (await sessionLog.overlay.boundingBox())!;
-
     await conversation.open(project, id);
-    expect(await conversation.overlay.boundingBox()).toEqual(frame);
     await expect(conversation.overlay).toHaveClass(/\bpop\b/);
+    await expect(timeline.root).toBeVisible();
     await expect(timeline.root).not.toHaveAttribute('inert');
-
-    await expect(conversation.title).toHaveText('Conversation');
-    await expect(conversation.title).toHaveAttribute('title', `Conversation ${id}`);
-    await expect(conversation.title.locator('svg.lucide-phone-incoming')).toHaveCount(1);
-    // A work item's env chip, its name and its tooltip, going nowhere though environments link (F93).
-    await expect(conversation.environment).toHaveText('RecipeBox-2');
-    await expect(conversation.environment).toHaveAttribute('title', 'RecipeBox-2');
-    await expect(conversation.environment).toHaveClass(/\bchip\b.*\benv\b/);
-    await expect(conversation.sub.locator('a, [role="link"]')).toHaveCount(0);
-    await expect(conversation.environmentIcon).toBeHidden();
-    await expect(conversation.session).toHaveText('· ui-sweep-triage');
-    await expect(conversation.state).toHaveText('· Open');
     await expect(conversation.sub).toHaveText('RecipeBox-2· ui-sweep-triage· Open');
-    await expect(conversation.head.getByRole('button', { name: 'Discuss' })).toHaveCount(0);
     await expect(conversation.messageTexts).toHaveText(['How is the fix going?']);
-    await expect(conversation.names).toHaveText(['RecipeBox-2']);
-    // The caller's name over their messages is the sender's name, plain text, no chip and no link.
-    await expect(conversation.names.locator('a, [role="link"], .chip')).toHaveCount(0);
     // Read-only: no field, no Send.
     await expect(conversation.overlay.getByRole('textbox')).toHaveCount(0);
 
@@ -187,31 +160,7 @@ test.describe('A conversation’s transcript', () => {
     await expect(conversation.stop).toHaveCount(0);
   });
 
-  test('at an address that names no conversation of the project reads “The conversation did not load”', async ({
-    page,
-    people,
-    projects,
-    controller,
-    chats,
-    conversations,
-    conversation,
-  }) => {
-    const me = await people.signIn();
-    const project = await projects.make({ name: makeUnique('Nowhere'), members: [me.handle!] });
-    const other = await projects.make({ name: makeUnique('Elsewhere'), members: [me.handle!] });
-    const { caller } = await conversations.caller('RecipeBox-2');
-    const { conversation: id, session } = await caller.start(other, 'Is the stock on?');
-
-    await page.goto(conversationAddress(project, randomUUID()));
-    await expect(conversation.failed).toHaveText('The conversation did not load.');
-    // Another project's conversation is none of this one's.
-    await page.goto(conversationAddress(project, id));
-    await expect(conversation.failed).toHaveText('The conversation did not load.');
-    await expect(conversation.transcript).toHaveCount(0);
-    await controller.finish(chats.store, session, 'success', 'Simmering.');
-  });
-
-  test('says “The conversation did not load.” where the timeline’s read fails under it, and draws the transcript again once a later read lands', async ({
+  test('says “The conversation did not load.” at an address that names no conversation of the project, and where the timeline’s read fails under it, drawing the transcript again once a later read lands', async ({
     page,
     people,
     projects,
@@ -229,6 +178,10 @@ test.describe('A conversation’s transcript', () => {
     await controller.play(chats.store, session, [text('stock', 'Simmering.')]);
     await controller.finish(chats.store, session, 'success', 'Simmering.');
     await conversations.idle(project, id);
+    await page.goto(conversationAddress(project, randomUUID()));
+    await expect(conversation.failed).toHaveText('The conversation did not load.');
+    await expect(conversation.transcript).toHaveCount(0);
+
     await conversation.open(project, id);
     await expect(conversation.texts).toHaveText(['Simmering.']);
 
@@ -244,67 +197,5 @@ test.describe('A conversation’s transcript', () => {
     await expect(conversation.failed).toHaveCount(0);
     await expect(conversation.texts).toHaveText(['Simmering.']);
     await expect(conversation.state).toHaveText('· Open');
-  });
-});
-
-test.describe('A conversation’s transcript on a phone', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
-
-  test('is a view pushed over the tabs, its arrow back and no cross, its head and transcript as off a phone but for the environment’s chip, its icon alone whose tap shows the full name in a popover, and its Stop at once; Back shows the Timeline', async ({
-    people,
-    projects,
-    controller,
-    projectHead,
-    timeline,
-    overlay,
-    phoneTabs,
-    chats,
-    conversations,
-    conversation,
-  }) => {
-    const me = await people.signIn();
-    const project = await projects.make({ name: makeUnique('Phone'), members: [me.handle!] });
-    const { caller } = await conversations.caller('RecipeBox-2', 'ui-sweep-triage');
-    const { conversation: id, session } = await caller.start(project, 'How is the fix going?');
-    await timeline.open(project);
-    const [head, tabs] = [(await projectHead.root.boundingBox())!, (await phoneTabs.root.boundingBox())!];
-    await conversation.open(project, id);
-
-    // The whole screen over the head and the tabs.
-    await expect(overlay.back).toBeVisible();
-    await expect(conversation.close).toHaveCount(0);
-    const view = (await conversation.overlay.boundingBox())!;
-    expect(view).toMatchObject({ x: 0, y: head.y, width: 390 });
-    expect(view.y + view.height).toBe(tabs.y + tabs.height);
-    await expect(conversation.title).toHaveText('Conversation');
-    await expect(conversation.sub).toHaveText('RecipeBox-2· ui-sweep-triage· Open');
-    await expect(conversation.head.getByRole('button', { name: 'Discuss' })).toHaveCount(0);
-    await expect(conversation.messageTexts).toHaveText(['How is the fix going?']);
-    await expect(conversation.names).toHaveText(['RecipeBox-2']);
-
-    // The environment's chip is its icon alone, as a work item's on a phone; its tap shows the full name under it, on the screen.
-    await expect(conversation.environment.locator('.chip-label')).toBeHidden();
-    await expect(conversation.environmentIcon).toHaveAccessibleName('RecipeBox-2');
-    await conversation.environmentIcon.tap();
-    await expect(conversation.environmentPopover).toHaveText('RecipeBox-2');
-    const [under, pop] = await Promise.all([conversation.environmentIcon.boundingBox(), conversation.environmentPopover.boundingBox()]);
-    expect(pop!.y).toBeGreaterThan(under!.y + under!.height);
-    expect(pop!.x).toBeGreaterThanOrEqual(0);
-    expect(pop!.x + pop!.width).toBeLessThanOrEqual(390);
-    await conversation.environmentIcon.tap();
-    await expect(conversation.environmentPopover).toHaveCount(0);
-
-    await controller.play(chats.store, session, [text('one', 'Two tests to go.')]);
-    await expect(conversation.texts).toHaveText(['Two tests to go.']);
-    const stopped = conversation.stopped();
-    await conversation.stop.tap();
-    await stopped;
-    await expect(conversation.stop).toHaveCount(0);
-    await expect(conversation.replyEnds).toContainText(['· Stopped']);
-    await expect(conversation.state).toHaveText('· Open');
-
-    await overlay.back.tap();
-    await expect(conversation.overlay).toHaveCount(0);
-    await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
   });
 });

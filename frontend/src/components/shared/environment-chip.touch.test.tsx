@@ -3,7 +3,7 @@
  * a button named after the environment, whose tap shows the full name in a popover under it, on the
  * screen, and whose next tap closes it. Off a phone it is the environment's name
  * (session-log-head.browser.test.tsx, under overlay/); a conversation's transcript's on a phone is
- * tests/chat/conversation-transcript.spec.ts's.
+ * conversation-overlay.touch.test.tsx's, there too.
  */
 
 import { expect, test } from 'vitest';
