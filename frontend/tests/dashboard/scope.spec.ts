@@ -6,12 +6,11 @@
  * drill, each a new entry (F160.4); a tab is named by its drill's last level (F161.2). What a row of
  * each By drills into is src/lib/dashboard/scope.test.ts's, what a project's opens in which time
  * backend/tests/dashboard/test_tally.py's, and a Call's row, whose conversation is read in the drawer,
- * `reader.spec.ts`'s. A level and a chip opened cold are named by a lookup, and a sitting
- * by the moment it began. A chip: its sign, a funnel where it filters and a diamond where it marks, which
- * a press flips; its words, its values cut before "n more" and every value in its tooltip, which open its
- * pane; its ×; at most 300 px wide; of a negated chip only "is not" marked out. The filter picker
- * lists the parts and the attributes, no time; a dimension's pane its values in scope, searched,
- * Is or Is not. The figures are the tally's, on two projects of the spec's own.
+ * `reader.spec.ts`'s. A level opened cold is named by a lookup, and a sitting by
+ * the moment it began. A dimension's pane, from the filter picker, lists its values in scope, searched,
+ * and adds a chip of those picked; how the chips, the picker and the pane are drawn and what a press on
+ * each does is src/components/dashboard/scope.browser.test.tsx's. The figures are the tally's, on two
+ * projects of the spec's own.
  */
 
 import type { Page } from '@playwright/test';
@@ -158,7 +157,7 @@ test.describe('The drill path', () => {
     await expect(dashboard.tab).toHaveText('#2 Sort the spices');
   });
 
-  test('a sitting is named by the moment it began, in words, wherever the view names it', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
+  test('a sitting is named by the moment it began, in words: its row, the drawer on it, the drill path and the tab', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
     const { recipeBox } = await tally(people, projects, collection);
     const response = await page.request.get(`${backendUrl}/api/dashboard/rows`, { params: { state: 't=all&by=sitting&m=cost.sum' } });
     expect(response.status(), await response.text()).toBe(200);
@@ -166,109 +165,27 @@ test.describe('The drill path', () => {
     // The dearest of them that has one, among the first drawn.
     const key = rows.find((row) => row.key !== null)!.key!;
     const began = dayTime(key, zone);
-    const state = 't=all&by=sitting&m=cost.sum&col=none';
     const row = dashboard.rows.and(page.locator(`[data-key="${key}"]`));
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(state)}`);
+    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress('t=all&by=sitting&m=cost.sum&col=none')}`);
 
     await expect(row.getByTestId('dashboard.row.label')).toHaveText(began);
     await row.hover();
     await dashboard.rowItems(row).click();
     await expect(dashboard.drawerTitle).toHaveText(`Items of Sitting ${began}`);
-    await dashboard.tablePresentation.click();
-    await expect(dashboard.tableRows.and(page.locator(`[data-key="${key}"]`)).getByTestId('dashboard.table.row.label')).toHaveText(began);
-    await dashboard.rowsPresentation.click();
     await row.click();
     await expect(dashboard.pathValues).toHaveText([began]);
     await expect(dashboard.tab).toHaveText(began);
-
-    // Opened cold, in a chip and in its pane.
-    await page.goto('about:blank');
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`${state}&c=sitting:${encodeURIComponent(key)}`)}`);
-    await expect(dashboard.chips).toHaveText([`Sitting: ${began}`]);
-    await dashboard.chipWords(dashboard.chips.first()).click();
-    await expect(dashboard.paneValues.filter({ hasText: began })).toHaveCount(1);
-    await expect(dashboard.paneValues.filter({ hasText: key })).toHaveCount(0);
   });
 });
 
 test.describe('A filter’s chip', () => {
-  test('names its values, cut before "n more", every value in its tooltip, at most 300 px wide; each named by a lookup', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
-    const { recipeBox, recipes, bikes, chip } = await tally(people, projects, collection);
-    const turns = await keysOf(page, backendUrl, 'pturn', chip);
-    const pick = (label: string) => turns.find((turn) => turn.label === label)!.key;
-    const four = [pick('Turn 2 · continuation'), pick('Turn 1 · person'), pick('Turn 2 · person'), turns[0].key];
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&c=pturn:${four.join(',')}`)}`);
-    await expect(dashboard.chips).toHaveCount(2);
-    const [projectChip, turnChip] = [dashboard.chips.first(), dashboard.chips.last()];
-
-    await expect(dashboard.chipWords(projectChip)).toContainText(recipes);
-    await expect(dashboard.chipWords(projectChip)).toContainText(bikes);
-    await expect(dashboard.chipWords(turnChip)).toHaveText('Pilot turn: Turn 2 · continuation, Turn 1 · person, 2 more');
-    await expect(dashboard.chipWords(turnChip)).toHaveAttribute('title', /^Pilot turn: Turn 2 · continuation, Turn 1 · person, Turn 2 · person, Turn 1 · brief\n/);
-    expect((await turnChip.boundingBox())!.width).toBeLessThanOrEqual(300);
-    await expect(turnChip.getByTestId('dashboard.chip.kind')).toHaveAttribute('aria-label', /^Filters\./);
-  });
-
-  test('flips between a filter and a mark by its sign; its pane makes it Is not, only "is not" marked out; its × removes it, each a new entry', async ({ page, people, projects, collection, shell, dashboard }) => {
-    const { recipeBox, recipes, bikes, chip } = await tally(people, projects, collection);
-    // The tally's chip keeps the marked rows to the spec's two projects: the worker's database holds every other spec's, and past 40 rows the chart draws none.
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&c=project:${recipeBox}`)}`);
-    await expect(dashboard.chips).toHaveCount(2);
-    const flipped = dashboard.chips.last();
-    await expect(dashboard.labels).toHaveText([recipes]);
-    await expect(dashboard.chipWords(flipped)).toHaveText(`Project: ${recipes}`);
-    await expect(flipped).toHaveClass(/\bfilter\b/);
-    const entries = await historyLength(page);
-
-    await flipped.getByTestId('dashboard.chip.kind').click();
-
-    expect(stateOf(page)).toContain(`&c=~project:${recipeBox}&`);
-    await expect(flipped).toHaveClass(/\bmark\b/);
-    await expect(dashboard.labels).toHaveText([bikes, `◇ ${recipes}`]);
-    await expect(dashboard.row(`◇ ${recipes}`)).toHaveClass(/\bmarked\b/);
-    await expect(dashboard.row(bikes)).not.toHaveClass(/\bmarked\b/);
-
-    await flipped.getByTestId('dashboard.chip.kind').click();
-    await expect(flipped).toHaveClass(/\bfilter\b/);
-    await expect(dashboard.labels).toHaveText([recipes]);
-
-    await dashboard.chipWords(flipped).click();
-    await expect(dashboard.paneValue(recipes).getByRole('checkbox')).toBeChecked();
-    await dashboard.paneIsNot.click();
-    await dashboard.paneApply.click();
-
-    expect(stateOf(page)).toContain(`&c=!project:${recipeBox}&`);
-    await expect(dashboard.pane).toHaveCount(0);
-    await expect(dashboard.chipWords(flipped)).toHaveText(`Project is not: ${recipes}`);
-    const not = flipped.getByTestId('dashboard.chip.not');
-    await expect(not).toHaveText('is not');
-    expect(await not.evaluate((element) => getComputedStyle(element).fontWeight)).toBe('700');
-    expect(await flipped.locator('.on').evaluate((element) => getComputedStyle(element).fontWeight)).not.toBe('700');
-    await expect(dashboard.labels).toHaveText([bikes]);
-
-    await flipped.getByTestId('dashboard.chip.remove').click();
-
-    await expect(dashboard.chips).toHaveCount(1);
-    expect(stateOf(page)).toBe(`t=all&by=project&m=cost.sum&${chip}&col=none`);
-    expect(await historyLength(page)).toBe(entries + 4);
-  });
-
-  test('the picker lists the parts and the attributes and no time; a dimension’s pane its values in scope, searched, and adds a chip of those picked', async ({ page, people, projects, collection, shell, dashboard }) => {
+  test('a dimension’s pane lists its values in scope, searched, and adds a chip of those picked', async ({ page, people, projects, collection, shell, dashboard }) => {
     const { recipeBox, recipes, chip } = await tally(people, projects, collection);
     await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`)}`);
     await expect(dashboard.rows).toHaveCount(2);
     const entries = await historyLength(page);
 
     await dashboard.addFilter.click();
-
-    // The tally declares one kind of work, the errand: a scenario loaded before it on the same
-    // worker's record can leave its own kinds among the parts, so the parts are read as a subset.
-    await expect(dashboard.filterGroup('Parts')).toContainText(['Project', 'Pilot session', 'Pilot turn', 'Sitting', 'Conversation', 'Call', 'Work unit', 'Errand']);
-    await expect(dashboard.filterGroup('Attributes')).toContainText(['Source', 'Work type', 'Model']);
-    for (const time of ['Quota week', 'Day', 'Weekday', 'Hour of day', 'Pilot session, in the order created']) {
-      await expect(dashboard.filterDimensions.getByText(time, { exact: true })).toHaveCount(0);
-    }
-
     await dashboard.filterGroup('Parts').getByText('Pilot session', { exact: true }).click();
 
     await expect(dashboard.paneLabels).toHaveText(['#2 Tidy the ride notes', '#2 Sort the spices', 'Project chat']);
@@ -283,30 +200,6 @@ test.describe('A filter’s chip', () => {
     expect(stateOf(page)).toMatch(/&c=psession:[^&]+&/);
     await expect(dashboard.chipWords(dashboard.chips.last())).toHaveText('Pilot session: #2 Sort the spices');
     expect(await historyLength(page)).toBe(entries + 1);
-  });
-
-  test('Esc in a dimension’s pane, its search focused as it opens, clears what is typed, then closes the pane, a chip’s pane too', async ({ people, projects, collection, shell, dashboard }) => {
-    const { recipeBox, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`)}`);
-    await expect(dashboard.rows).toHaveCount(2);
-    await dashboard.addFilter.click();
-    await dashboard.filterGroup('Parts').getByText('Pilot session', { exact: true }).click();
-    await expect(dashboard.paneSearch).toBeFocused();
-    await dashboard.paneSearch.fill('spices');
-    await expect(dashboard.paneLabels).toHaveText(['#2 Sort the spices']);
-
-    await dashboard.paneSearch.press('Escape');
-
-    await expect(dashboard.paneSearch).toHaveValue('');
-    await expect(dashboard.paneLabels).toHaveCount(3);
-    await dashboard.paneSearch.press('Escape');
-    await expect(dashboard.pane).toHaveCount(0);
-
-    await dashboard.chipWords(dashboard.chips.first()).click();
-    await expect(dashboard.paneSearch).toBeFocused();
-    await dashboard.paneSearch.press('Escape');
-    await expect(dashboard.pane).toHaveCount(0);
-    await expect(dashboard.chips).toHaveCount(1);
   });
 });
 
