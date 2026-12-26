@@ -9,8 +9,8 @@
  * It opens at its first step in progress, scrolls inside the window or the pane that scrolls it,
  * above its button where there is no room below it, and on a phone stays within the window, a long
  * why wrapping. What the plan makes of its tasks is plan-popover.browser.test.tsx's, a step's open
- * notes and the plan's popover's own size tests/projects/project-head/plan-steps.spec.ts's, and the
- * live event that moves a run's steps tests/work/progress.spec.ts's.
+ * notes plan-steps.browser.test.tsx's and the plan's popover's own size plan-popover-size.browser.test.tsx's,
+ * and the live event that moves a run's steps tests/work/progress.spec.ts's.
  */
 
 import type { ReactNode } from 'react';

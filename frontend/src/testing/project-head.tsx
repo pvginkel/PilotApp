@@ -40,6 +40,8 @@ interface WholeHeadProps extends Partial<HeadWrites> {
   project: ProjectHead;
   /** Auto pilot's warning triangle, none unless given. */
   warning?: ReactNode;
+  /** Discuss on the project's screens, which does nothing unless given. */
+  discuss?: (link: string) => void;
   /** What stands under the head. */
   children?: ReactNode;
 }
@@ -51,11 +53,11 @@ interface DeskHeadProps extends WholeHeadProps {
 }
 
 /** The head off a phone, on a page of the width given: the window is to be wider than that. */
-export function WholeProjectHead({ project, width, height = 300, warning = null, children, ...over }: DeskHeadProps) {
+export function WholeProjectHead({ project, width, height = 300, warning = null, discuss, children, ...over }: DeskHeadProps) {
   const { onFlip, onJoin, onLeave, onTransition } = headWrites(over);
   const flip = useFlipPress(project, onFlip);
   return (
-    <InProject archived={project.archived} autopilotOff={!project.autopilot}>
+    <InProject discuss={discuss} archived={project.archived} autopilotOff={!project.autopilot}>
       <ShellKeys />
       <div className="project-main" style={{ width, height, flex: 'none' }}>
         <ProjectHeadFrame
@@ -77,11 +79,11 @@ interface PhoneHeadProps extends WholeHeadProps {
 const nothing = () => undefined;
 
 /** The head on a phone, whose menu has auto pilot's row: the window is to be a phone's. */
-export function WholePhoneHead({ project, warning = null, onHome = nothing, onPlan = nothing, children, ...over }: PhoneHeadProps) {
+export function WholePhoneHead({ project, warning = null, discuss, onHome = nothing, onPlan = nothing, children, ...over }: PhoneHeadProps) {
   const { onFlip, onJoin, onLeave, onTransition } = headWrites(over);
   const flip = useFlipPress(project, onFlip);
   return (
-    <InProject archived={project.archived} autopilotOff={!project.autopilot}>
+    <InProject discuss={discuss} archived={project.archived} autopilotOff={!project.autopilot}>
       <ShellKeys />
       <div className="project-main h-window">
         <PhoneHeadFrame

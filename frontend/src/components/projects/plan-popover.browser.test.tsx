@@ -6,7 +6,7 @@
  * F187.2); on a phone the plan a page between the head and the tabs, its rows a thumb's height, a
  * step in progress in the popover's look, a step's notes opened in place by a tap on its row and
  * closed by a second, and the head's donut, which shows it. The button of steps itself is
- * steps-button.browser.test.tsx's, a step's notes off a phone tests/projects/project-head/plan-steps.spec.ts's.
+ * steps-button.browser.test.tsx's, a step's notes off a phone plan-steps.browser.test.tsx's.
  */
 
 import { describe, expect, test, vi } from 'vitest';
