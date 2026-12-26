@@ -2,20 +2,19 @@
  * A project's tight head (F2) on its page: as wide as the window leaves it beside the project list
  * and the side panel, in two rows where its parts run past it in one, a tab open or not, its menu
  * clear of the panel, its members unfolding as the window widens; what gives way, and in which order,
- * is src/components/projects/tight-head.browser.test.tsx's. On a phone one line (F2.8): no ticket and
- * no switch, auto pilot's warning triangle in the switch's place while it shows, the donut alone
- * (F3.7), a finished and an archived project's chips their icon alone, the unattended icon just before
- * the donut, a draft's before its members; its members' circles, its name giving way, a draft's parts
- * and its chip are src/components/projects/tight-phone-head.browser.test.tsx's.
+ * is src/components/projects/tight-head.browser.test.tsx's. On a phone's page one line of the record
+ * (F2.8): its name, its plan's figures and notes, its members. Which parts that line has and where each
+ * stands, auto pilot's warning triangle, the unattended icon and the chips among them, are
+ * src/components/projects/phone-head-line.touch.test.tsx's, its members' circles, its name giving way and
+ * a draft's tight-phone-head.browser.test.tsx's beside it.
  */
 
 import type { Locator } from '@playwright/test';
 import type { ProjectHeadPage } from '../../support/page-objects/project-head-page';
-import { cssColour } from '../../support/contrast';
 import { test, expect } from '../../support/fixtures';
 import { makeUnique } from '../../support/helpers';
 import { PHONE_ZOOM } from '../../support/screen';
-import { note, UNATTENDED, step, boxOf } from './support';
+import { note, step, boxOf } from './support';
 
 test.describe('A tight head beside the side panel', () => {
   const LONG_STEP = { id: 'a', title: 'A step whose title runs on well past what the head has room for', status: 'in_progress' as const, notes: [] };
@@ -119,141 +118,25 @@ test.describe('A tight head beside the side panel', () => {
 test.describe('The head on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('is one line: the arrow to the home, the name, the donut alone, the members, the notes’ button and the menu, with no ticket, repo, switch or step button', async ({
+  test('holds the record in its one line: the arrow to the home, the name, the donut with the plan’s figures, the members, the notes’ button with the plan’s notes and the menu, with no switch or step button', async ({
     people,
     projects,
     projectHead,
-    shell,
   }) => {
     const me = await people.signIn();
-    const id = await projects.make({
-      name: makeUnique('Line'),
-      ticket: 'PL-7',
-      repo: 'pvginkel/Example',
-      members: [me.handle!, 'ada'],
-      tasks: [step('a', 'done'), step('b', 'in_progress')],
-      notes: [note('one')],
-    });
+    const name = makeUnique('Line');
+    const id = await projects.make({ name, members: [me.handle!, 'ada'], tasks: [step('a', 'done'), step('b', 'in_progress')], notes: [note('one')] });
     await projectHead.open(id);
 
-    for (const absent of [projectHead.ticket, projectHead.repo, projectHead.autopilot, projectHead.step]) await expect(absent).toHaveCount(0);
-    await expect(projectHead.donut).toHaveText('');
+    await expect(projectHead.name).toHaveText(name);
     await expect(projectHead.donut).toHaveAttribute('title', '1 of 2 steps done · in progress: Step b');
-    await expect(projectHead.donut).toHaveAccessibleName('The plan: 1 of 2 steps done · in progress: Step b');
-    await expect(projectHead.donut.getByTestId('project.step.ring')).toBeVisible();
     await expect(projectHead.memberAvatars).toHaveCount(2);
-    await expect(projectHead.membersMore).toHaveCount(0);
-
-    const head = await boxOf(projectHead.root);
+    expect(await projectHead.controls()).toEqual(['shell.home-button', 'project.donut', 'project.notes.button', 'project.menu.button']);
+    const [head, menu] = await Promise.all([projectHead.root, projectHead.menuButton].map(boxOf));
     expect(head.height).toBeCloseTo(52 * PHONE_ZOOM, 1);
-    const parts = [
-      shell.homeButton,
-      projectHead.name,
-      projectHead.donut,
-      projectHead.members,
-      projectHead.notesButton,
-      projectHead.menuButton,
-    ];
-    const boxes = await Promise.all(parts.map(boxOf));
-    for (const [index, box] of boxes.entries()) {
-      expect(box.y + box.height / 2, `part ${index}`).toBeCloseTo(head.y + head.height / 2, -1);
-      if (index > 0) expect(box.x, `part ${index}`).toBeGreaterThanOrEqual(boxes[index - 1].x + boxes[index - 1].width - 0.5);
-    }
-    expect(boxes.at(-1)!.x + boxes.at(-1)!.width).toBeLessThanOrEqual(390);
+    expect(menu.x + menu.width).toBeLessThanOrEqual(390);
 
     await projectHead.notesButton.tap();
     await expect(projectHead.notes.getByTestId('project.notes.list.note.summary')).toHaveText(['Summary one']);
-    const notes = await boxOf(projectHead.notes);
-    expect(notes.x).toBeGreaterThanOrEqual(0);
-    expect(notes.x + notes.width).toBeLessThanOrEqual(390);
-  });
-
-  test('the warning triangle stands where the switch would, after the name and before the unattended icon and the donut, while work briefed under the other setting is held', async ({
-    page,
-    people,
-    projects,
-    projectHead,
-  }) => {
-    const me = await people.signIn();
-    const project = await projects.make({
-      name: `A rather long project name that cannot fit ${makeUnique('Warned')}`,
-      members: [me.handle!, 'ada', 'ben'],
-      autopilot: true,
-      paused: true,
-      unattended: true,
-      notes: [note('one')],
-    });
-    const work = await projects.startWork(project, { title: 'Surveying', brief: 'Survey it.', cwd: '/work/Example' });
-    await expect.poll(async () => (await projects.work(project, work)).state).toBe('held');
-    await projects.transition(project, 'autopilot_off');
-    await projectHead.open(project);
-
-    await expect(projectHead.autopilotWarning).toBeVisible();
-    await expect(projectHead.autopilot).toHaveCount(0);
-    await expect(projectHead.autopilotWarning.locator('svg')).toHaveCSS('color', await cssColour(page, 'hsl(var(--warning-text))'));
-    const head = await boxOf(projectHead.root);
-    expect(head.height).toBeCloseTo(52 * PHONE_ZOOM, 1);
-    const parts = [projectHead.name, projectHead.autopilotWarning, projectHead.unattended, projectHead.donut, projectHead.members, projectHead.notesButton, projectHead.menuButton];
-    const boxes = await Promise.all(parts.map(boxOf));
-    for (const [index, box] of boxes.entries()) {
-      expect(box.y + box.height / 2, `part ${index}`).toBeCloseTo(head.y + head.height / 2, -1);
-      if (index > 0) expect(box.x, `part ${index}`).toBeGreaterThanOrEqual(boxes[index - 1].x + boxes[index - 1].width - 0.5);
-    }
-    expect(boxes.at(-1)!.x + boxes.at(-1)!.width).toBeLessThanOrEqual(390);
-  });
-
-  test('the unattended icon stands between the name and the donut, a draft’s between its Draft chip and its members, level with the rest, its tooltip saying what it means', async ({
-    page,
-    people,
-    projects,
-    projectHead,
-  }) => {
-    const me = await people.signIn();
-    const open = await projects.make({ name: makeUnique('Unattended'), unattended: true, members: [me.handle!, 'ada'], tasks: [step('a', 'in_progress')] });
-    const draft = await projects.make({ name: makeUnique('Unattended draft'), state: 'draft', unattended: true, members: [me.handle!] });
-
-    for (const [id, before, after] of [
-      [open, projectHead.name, projectHead.donut],
-      [draft, projectHead.draft, projectHead.members],
-    ] as const) {
-      await projectHead.open(id);
-      await expect(projectHead.unattended).toHaveAttribute('title', UNATTENDED);
-      await expect(projectHead.unattended).toHaveAccessibleName(UNATTENDED);
-      await expect(projectHead.unattended).toHaveCSS('color', await cssColour(page, 'hsl(var(--primary))'));
-      const head = await boxOf(projectHead.root);
-      expect(head.height).toBeCloseTo(52 * PHONE_ZOOM, 1);
-      const [left, icon, right, menu] = await Promise.all([before, projectHead.unattended, after, projectHead.menuButton].map(boxOf));
-      expect(icon.x).toBeGreaterThanOrEqual(left.x + left.width);
-      expect(right.x).toBeGreaterThanOrEqual(icon.x + icon.width);
-      expect(icon.y + icon.height / 2).toBeCloseTo(head.y + head.height / 2, -1);
-      expect(menu.x + menu.width).toBeLessThanOrEqual(390);
-    }
-  });
-
-  test('a finished project shows the Finished chip before the donut, an archived one its chip after the name, each its icon alone, its word on the tooltip and to a screen reader', async ({
-    people,
-    projects,
-    projectHead,
-  }) => {
-    const me = await people.signIn();
-    const finished = await projects.make({ name: makeUnique('Done'), state: 'finished', members: [me.handle!], tasks: [step('a', 'done')] });
-    const archived = await projects.make({ name: makeUnique('Archived'), archived: true, members: [me.handle!] });
-
-    await projectHead.open(finished);
-    await expect(projectHead.finished).toHaveText('Finished');
-    await expect(projectHead.finished).toHaveAttribute('title', 'Finished');
-    await expect(projectHead.finished.locator('svg')).toBeVisible();
-    expect((await boxOf(projectHead.finished)).width).toBeLessThan(30);
-    await expect(projectHead.autopilot).toHaveCount(0);
-    const [chip, donut] = await Promise.all([projectHead.finished, projectHead.donut].map(boxOf));
-    expect(donut.x).toBeGreaterThanOrEqual(chip.x + chip.width);
-
-    await projectHead.open(archived);
-    await expect(projectHead.archived).toHaveText('Archived');
-    await expect(projectHead.archived).toHaveAttribute('title', 'Archived');
-    await expect(projectHead.archived.locator('svg')).toBeVisible();
-    expect((await boxOf(projectHead.archived)).width).toBeLessThan(30);
-    await expect(projectHead.autopilot).toHaveCount(0);
-    expect((await boxOf(projectHead.archived)).x).toBeGreaterThan((await boxOf(projectHead.name)).x);
   });
 });
