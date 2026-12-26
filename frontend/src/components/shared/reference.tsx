@@ -16,16 +16,17 @@
  * is plain text there, a project's tab and a steps button's name, it is the name alone (→ D182).
  * Named, off a phone, under the mouse or with the keyboard's focus, it has its popover (F186.4),
  * which an Esc hides before what lies under it, the link keeping the focus, till the link is hovered
- * or focused anew (F110); on a phone a tap goes straight to the thing (F98.8).
+ * or focused anew (F110); on a phone a tap goes straight to the thing (F98.8). What the link names is
+ * handed to it as read, by `ReadReference` (read-reference.tsx), which the page's texts draw.
  */
 
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type PointerEvent, type ReactNode, type SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate, useRouter } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { Link2Off } from 'lucide-react';
 import { ProjectIcon, ThingIcon } from '@/components/shared/thing-icon';
 import { TabMovesContext } from '@/hooks/use-doc-tabs';
-import { usePermalink, type Thing } from '@/hooks/use-permalink';
+import type { Permalink, Thing } from '@/hooks/use-permalink';
 import { isPhone } from '@/hooks/use-phone';
 import { ShownProjectContext } from '@/hooks/use-project-address';
 import { pressed } from '@/hooks/use-reached';
@@ -37,38 +38,10 @@ import { cssPx } from '@/lib/zoom';
 /** How the popover shown hides, one at a time: the link under the mouse takes it from the one with the focus. */
 let popped: (() => void) | null = null;
 
-/** The routes whose address names a thing of the record's: the project, and each thing's link and address by id (F185.1). */
-const THINGS = new Set([
-  '/_shell/projects/$address',
-  '/_shell/projects/$address/items/$itemId',
-  '/_shell/projects/$address/inbox/$itemId',
-  '/_shell/projects/$address/items/$itemId/blocks/$blockId',
-  '/_shell/projects/$address/inbox/$itemId/blocks/$blockId',
-  '/_shell/projects/$address/items/$itemId/attachments/$attachmentId',
-  '/_shell/projects/$address/documents/$documentId',
-  '/_shell/projects/$address/documents/$documentId/clarification',
-  '/_shell/projects/$address/documents/$documentId/attachments/$attachmentId',
-  '/_shell/projects/$address/attachments/$',
-  '/_shell/projects/$address/project',
-  '/_shell/projects/$address/project-document',
-  '/_shell/projects/$address/project/blocks/$blockId',
-  '/_shell/projects/$address/handbook',
-  '/_shell/projects/$address/journal',
-  '/_shell/projects/$address/plan/$taskId',
-  '/_shell/projects/$address/plan/notes/$noteId',
-]);
-
-/** Whether `href` is a thing's address, or none of the app's: what a link that names nothing is broken at. */
-function thingOrNothingAt(router: ReturnType<typeof useRouter>, href: string): boolean {
-  const [, params, route] = router.getMatchedRoutes(new URL(href).pathname);
-  // A path no route takes whole is matched loosely, the rest of it under `**`.
-  return route === undefined || '**' in params || THINGS.has(route.id);
-}
-
 /** Where a reference stands: in text, inside a link or a button, or where a ticket id is plain text. */
 type ReferenceAs = 'link' | 'nested' | 'plain';
 
-interface ReferenceProps {
+export interface ReferenceProps {
   /** The link as written, a link of Pilot's own (`isOwn`). */
   href: string;
   /** Its words as plain text. */
@@ -76,11 +49,13 @@ interface ReferenceProps {
   /** Its words as drawn, while it is drawn as written; its plain words where unset. */
   children?: ReactNode;
   as?: ReferenceAs;
+  /** What the link names, once read. */
+  read: Permalink | undefined;
+  /** Whether a link that names nothing is broken at its address: a thing's, or none of the app's. */
+  brokenAt: (href: string) => boolean;
 }
 
-export function Reference({ href, words, children = words, as = 'link' }: ReferenceProps) {
-  const read = usePermalink(href);
-  const router = useRouter();
+export function Reference({ href, words, children = words, as = 'link', read, brokenAt }: ReferenceProps) {
   const shown = useContext(ShownProjectContext);
   const tabMoves = useContext(TabMovesContext);
   const navigate = useNavigate();
@@ -89,7 +64,7 @@ export function Reference({ href, words, children = words, as = 'link' }: Refere
   const unpop = useCallback(() => setUnder(null), []);
   const thing = read?.thing ?? null;
   const named = thing !== null && !thing.gone ? thing : null;
-  const broken = read !== undefined && (thing === null ? thingOrNothingAt(router, href) : thing.gone);
+  const broken = read !== undefined && (thing === null ? brokenAt(href) : thing.gone);
   const name = thing !== null && wordsAreLink(words, href, thing) ? cutName(thing.name, NAME) : null;
   useEscape('reference', under !== null && named !== null, unpop);
   if (as === 'plain') return <>{name ?? children}</>;

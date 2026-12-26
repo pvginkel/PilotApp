@@ -29,7 +29,7 @@ import { NestedLink } from '@/components/shared/linked-text';
 import { useLinker } from '@/components/shared/links-context';
 import { remarkPlugins, typedPlugins } from '@/components/shared/markdown-syntax';
 import { ProseOfContext } from '@/components/shared/prose-of';
-import { Reference } from '@/components/shared/reference';
+import { ReadReference } from '@/components/shared/read-reference';
 import { usePhone } from '@/hooks/use-phone';
 import { linksMaterial } from '@/hooks/use-timeline';
 import { parseQuoteHref, QUOTE_SCHEME, quotesToLinks } from '@/lib/chat/quotes';
@@ -107,9 +107,9 @@ function RecordLink({ href, title, className, children, node }: LinkProps) {
   if (own !== null) {
     // The renderer hands every element it draws its node.
     return (
-      <Reference href={own} words={textOf(node!)}>
+      <ReadReference href={own} words={textOf(node!)}>
         {children}
-      </Reference>
+      </ReadReference>
     );
   }
   if (href !== undefined && screenOf(href) === 'dashboard') {
@@ -172,9 +172,9 @@ const nestedComponents: Components = {
   // A link's address is never unset: the Markdown that makes the link gives it one.
   a: ({ href, title, children, node }) =>
     isOwn(href!) ? (
-      <Reference href={href!} words={textOf(node!)} as="nested">
+      <ReadReference href={href!} words={textOf(node!)} as="nested">
         {children}
-      </Reference>
+      </ReadReference>
     ) : (
       <NestedLink href={href!} title={title}>
         {children}

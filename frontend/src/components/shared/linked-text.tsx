@@ -9,7 +9,7 @@
 
 import { useMemo, type ReactNode, type SyntheticEvent } from 'react';
 import { LinksContext, useLinker } from '@/components/shared/links-context';
-import { Reference } from '@/components/shared/reference';
+import { ReadReference } from '@/components/shared/read-reference';
 import { useGetLinks } from '@/lib/api/generated/hooks';
 import { linker, unlinked } from '@/lib/links';
 import { ownLinksIn } from '@/lib/permalinks';
@@ -36,7 +36,7 @@ export function LinkedText({ text, nested = false, tickets = true }: LinkedTextP
   return ownLinksIn(text).flatMap((part, at) => {
     if (part.own) {
       const as = !tickets ? 'plain' : nested ? 'nested' : 'link';
-      return [<Reference key={at} href={part.text} words={part.text} as={as} />];
+      return [<ReadReference key={at} href={part.text} words={part.text} as={as} />];
     }
     return link(part.text).map((piece, index) => {
       if (piece.link === undefined || (!tickets && piece.link.kind === 'ticket')) return piece.text;
