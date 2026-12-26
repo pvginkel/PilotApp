@@ -6,7 +6,8 @@
  * home (F98.3). Finished and Archived, the rows at the list's foot, each open a view of their own
  * pushed over the home and its head (F128.2, F98.4), an entry in the browser's history, so that a
  * reload keeps it and Back from a project opened there shows it again: its arrow back, Esc and Back
- * take it off.
+ * take it off. `HomeFrame` and `HomeView` are the home and a view as they are laid out, each part
+ * that reads handed to them.
  */
 
 import { useRef, type ReactNode } from 'react';
@@ -24,19 +25,41 @@ export function PhoneHome() {
   const person = usePerson();
   const view = useRouterState({ select: (state) => state.location.state.homeView });
   const navigate = useNavigate();
-  if (view !== undefined) return <HomeView view={view} />;
+  if (view !== undefined) {
+    return (
+      <HomeView view={view}>
+        <ViewProjects view={view} />
+      </HomeView>
+    );
+  }
+  return (
+    <HomeFrame head={<HomeHead self={person} />} tabs={<HomeTabs shown="projects" />}>
+      <ProjectList onView={(homeView) => void navigate({ to: '/', state: { homeView } })} />
+    </HomeFrame>
+  );
+}
+
+interface HomeFrameProps {
+  head: ReactNode;
+  /** The home's tab line, at its foot. */
+  tabs: ReactNode;
+  /** The project list. */
+  children: ReactNode;
+}
+
+/** The home itself, around its head, the project list and its tab line. */
+export function HomeFrame({ head, tabs, children }: HomeFrameProps) {
   return (
     <div className="home" data-testid="home">
-      <HomeHead self={person} />
-      <HomeList label="Projects">
-        <ProjectList onView={(homeView) => void navigate({ to: '/', state: { homeView } })} />
-      </HomeList>
-      <HomeTabs shown="projects" />
+      {head}
+      <HomeList label="Projects">{children}</HomeList>
+      {tabs}
     </div>
   );
 }
 
-function HomeView({ view }: { view: ListView }) {
+/** A view over the home, around its projects, `children`; Esc takes it off, as its arrow back does. */
+export function HomeView({ view, children }: { view: ListView; children: ReactNode }) {
   const router = useRouter();
   const back = () => router.history.back();
   useEscape('overlay', true, back);
@@ -56,9 +79,7 @@ function HomeView({ view }: { view: ListView }) {
         </button>
         <h1>{name}</h1>
       </header>
-      <HomeList label={`${name} projects`}>
-        <ViewProjects view={view} />
-      </HomeList>
+      <HomeList label={`${name} projects`}>{children}</HomeList>
     </div>
   );
 }
