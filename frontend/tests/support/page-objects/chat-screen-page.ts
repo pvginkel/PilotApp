@@ -138,13 +138,9 @@ export class EnvPopupPage {
     return this.create.locator('.ek-repo.hl');
   }
 
-  /** The name's field in the row, while it is renamed, and KubeCoder's prompt under it. */
+  /** The name's field in the row, while it is renamed. */
   renameField(envId: string): Locator {
     return this.env(envId).getByTestId(`${this.testId}.env.rename`);
-  }
-
-  renamePrompt(envId: string): Locator {
-    return this.env(envId).getByTestId(`${this.testId}.env.rename.prompt`);
   }
 
   /** The environment's row. */
