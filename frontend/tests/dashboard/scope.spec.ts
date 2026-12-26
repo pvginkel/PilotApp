@@ -191,6 +191,7 @@ test.describe('A filter’s chip', () => {
     await expect(dashboard.paneLabels).toHaveText(['#2 Tidy the ride notes', '#2 Sort the spices', 'Project chat']);
     await expect(dashboard.paneAmounts).toHaveText(['$1.18 · 3', '$0.86 · 10', '$0.25 · 3']);
     await dashboard.paneSearch.fill('spices');
+    await expect(dashboard.paneSearch).toHaveValue('spices');
     await expect(dashboard.paneLabels).toHaveText(['#2 Sort the spices']);
     await dashboard.paneValue('#2 Sort the spices').getByRole('checkbox').check();
     await dashboard.paneApply.click();
