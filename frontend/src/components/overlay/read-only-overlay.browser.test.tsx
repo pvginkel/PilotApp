@@ -13,13 +13,13 @@
 import { describe, expect, test } from 'vitest';
 import { BookText, FileText, NotebookText } from 'lucide-react';
 import { ReadOnlyOverlay } from '@/components/overlay/read-only-overlay';
-import { DocTabContext } from '@/hooks/use-doc-tabs';
 import type { ProjectDocument } from '@/hooks/use-document';
 import { DEFERRED, type BodyPart } from '@/hooks/use-timeline';
 import { textsOf } from '@/testing/boxes';
 import { blockIn } from '@/testing/item-box';
 import { mount } from '@/testing/mount';
-import { ADA, InProject, PROJECT_ID } from '@/testing/on-timeline';
+import { ADA, PROJECT_ID } from '@/testing/on-timeline';
+import { Opened } from '@/testing/sheet';
 import { block, confirmation, option, PILOT, prose } from '@/testing/timeline';
 
 const OWN = {
@@ -39,20 +39,14 @@ const readOf = (over: Partial<ProjectDocument>): ProjectDocument => ({ link: 'ht
 async function opened(which: keyof typeof OWN, read: Partial<ProjectDocument> | Error) {
   const failed = read instanceof Error;
   const screen = await mount(
-    <InProject>
-      <div className="flex h-window flex-col">
-        <div className="stage">
-          <DocTabContext value={{ close: () => undefined, scroll: 0, keep: () => undefined }}>
-            <ReadOnlyOverlay
-              projectId={PROJECT_ID}
-              read={failed ? { data: undefined, error: read } : { data: readOf(read), error: null }}
-              materialLink={({ children }) => <>{children}</>}
-              {...OWN[which]}
-            />
-          </DocTabContext>
-        </div>
-      </div>
-    </InProject>,
+    <Opened>
+      <ReadOnlyOverlay
+        projectId={PROJECT_ID}
+        read={failed ? { data: undefined, error: read } : { data: readOf(read), error: null }}
+        materialLink={({ children }) => <>{children}</>}
+        {...OWN[which]}
+      />
+    </Opened>,
   );
   const part = (name: string) => screen.getByTestId(`overlay.${name}`);
   return {

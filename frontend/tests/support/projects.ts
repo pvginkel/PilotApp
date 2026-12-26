@@ -10,8 +10,7 @@
  * and a note struck (/api/testing/projects/<id>/plan/saves), its session's turn ended, a document it settled whole marked
  * Done by Pilot and files it copied attached to an item (/api/testing/items/<id>/attachments), or a
  * draft's hung on nothing, as its definition chat attaches them (/api/testing/projects/<id>/attachments); they
- * are answered through the items API, and a block of the handbook or of the project document by its
- * path in the store's tree, as the record answers it (/api/testing/sync/answer). A work item is placed by repository and its session started
+ * are answered through the items API. A work item is placed by repository and its session started
  * in an environment of Pilot's own its start takes or creates in the worker's fake controller
  * (/api/testing/projects/<id>/work; `controller.ts` drives the fake), and read as the timeline and
  * the session log read it; a file its session wrote in that environment is registered as its

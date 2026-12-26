@@ -12,11 +12,10 @@ import { NotebookText } from 'lucide-react';
 import { describe, expect, test, vi } from 'vitest';
 import { AttachmentSheet } from '@/components/overlay/attachment-sheet';
 import { ReadOnlyOverlay } from '@/components/overlay/read-only-overlay';
-import { DocTabContext } from '@/hooks/use-doc-tabs';
 import { boxOf } from '@/testing/boxes';
 import { mount } from '@/testing/mount';
-import { ADA, AT_PROJECT, InProject, PROJECT_ID } from '@/testing/on-timeline';
-import { documentOf, sheetOf } from '@/testing/sheet';
+import { ADA, AT_PROJECT, PROJECT_ID } from '@/testing/on-timeline';
+import { documentOf, Opened, sheetOf } from '@/testing/sheet';
 import { attachment, done, prose, work } from '@/testing/timeline';
 import { writes } from '@/testing/writes';
 
@@ -35,16 +34,7 @@ const headOf = (screen: Screen) => {
 const middle = ({ top, height }: DOMRect) => top + height / 2;
 
 /** What opens in a tab of the project's screen. */
-const inTab = (sheet: ReactNode) =>
-  mount(
-    <InProject>
-      <div className="flex h-window flex-col">
-        <div className="stage">
-          <DocTabContext value={{ close: () => undefined, scroll: 0, keep: () => undefined }}>{sheet}</DocTabContext>
-        </div>
-      </div>
-    </InProject>,
-  );
+const inTab = (sheet: ReactNode) => mount(<Opened>{sheet}</Opened>);
 
 test('Pilot’s job stands in an opened document’s head before Undo and Discuss, level with the title’s line, and opens its session log; Undo opens the document again, the job and the Undo gone', async () => {
   const onUndo = vi.fn(() => Promise.resolve());
