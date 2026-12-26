@@ -9,7 +9,8 @@
  * By and the presentation the next level was drilled from, that level's own part where it does not say
  * its By, and over time the part the levels left open; a drill and a step let go of the sort, the
  * drawer's row, its item and its call, a chip removed of all but the sort. A level is named by a lookup in
- * the view's time and the levels down to it, a chip's value in the view's time alone. In the path a
+ * the view's time and the levels down to it, a chip's value in the view's time alone. What is drawn leads on
+ * only from the view it is of. In the path a
  * level says only what no level before it said; a chip's values are cut past three, before "n more". A
  * quick filter's name is filled with its chip's words, cut to the 60 characters the server takes.
  */
@@ -18,7 +19,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import type { Catalogue } from '@/lib/dashboard/queries';
-import { chipText, chipWords, drilled, intoItem, pathWords, QUICK_FILTER_NAME_LENGTH, quickFilterName, timed, unchipped, upTo, valuesNamed } from '@/lib/dashboard/scope';
+import { chipText, chipWords, drilled, intoItem, leadsFrom, pathWords, QUICK_FILTER_NAME_LENGTH, quickFilterName, timed, unchipped, upTo, valuesNamed } from '@/lib/dashboard/scope';
 import { readState, writeState, type Chip } from '@/lib/dashboard/state';
 import { dimension } from '@/testing/dashboard';
 
@@ -117,6 +118,13 @@ describe('A click on a point over time', () => {
   test('is none before the catalogue’s dimensions have come', () => {
     expect(timed(view('t=l8&by=project&p=time,day&m=cost.sum&col=none'), '2026-11-12', undefined)).toBeNull();
   });
+});
+
+test('A series leads on from the view at hand, and not from the view at another grain, whose own is on its way', () => {
+  const rest = 'm=calls.count&c=project:p1&col=none';
+  const drawn = `#dash/t=all&by=project&p=time,qweek&${rest}`;
+  expect(leadsFrom(drawn, view(`t=all&by=project&p=time,qweek&${rest}`))).toBe(true);
+  expect(leadsFrom(drawn, view(`t=all&by=project&p=time,hod&${rest}`))).toBe(false);
 });
 
 describe('A step back up the drill path', () => {

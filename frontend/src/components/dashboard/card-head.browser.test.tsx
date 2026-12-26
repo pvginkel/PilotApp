@@ -1,7 +1,8 @@
 /**
  * The view's card's head as it is drawn (card-head.tsx; F163.1 to F163.3, F163.7), what it offers and
  * what a pick makes of the view head.test.ts's: its line, By and the presentation, at the right
- * + Measure, Color, Relative, Options and Items; By's list, "n hidden" and its unfolding, its search
+ * + Measure, Color, Relative, Options and Items; the presentations a By offers, and over time the grains,
+ * By dimmed; By's list, "n hidden" and its unfolding, its search
  * and Esc in it, and a dimension's star; Color's; Relative, which reads the chart's figures otherwise
  * and is greyed over a table; and the table's Copy and CSV, whose text is table.test.ts's.
  */
@@ -13,12 +14,14 @@ import { AddMeasureBody } from '@/components/dashboard/measure-heads';
 import { ByList, CardHeadFrame, ColorList } from '@/components/dashboard/card-head';
 import type { Words } from '@/lib/dashboard/describe';
 import type { Rows } from '@/lib/dashboard/rows-layout';
-import { readState, writeState, type ViewState } from '@/lib/dashboard/state';
+import { isSeries, readState, writeState, type ViewState } from '@/lib/dashboard/state';
 import { textsOf } from '@/testing/boxes';
 import { copies } from '@/testing/clipboard';
+import { stopClock } from '@/testing/clock';
 import { cssColour } from '@/testing/colours';
-import { ViewOn } from '@/testing/dash';
-import { answered, answerOf, dimension, DIMENSIONS, row, WORDS } from '@/testing/dashboard';
+import { HeadedView, ViewOn } from '@/testing/dash';
+import { answerAt, answered, answerOf, dimension, DIMENSIONS, row, WORDS } from '@/testing/dashboard';
+import { point, seriesAt, week } from '@/testing/dashboard-series';
 import { mount, newToasts } from '@/testing/mount';
 import { ShellKeys } from '@/testing/shell-keys';
 
@@ -146,6 +149,66 @@ describe('The card’s head', () => {
     await expect.element(presentations).toHaveLength(3);
     expect(textsOf(presentations)).toEqual(['Rows', 'Over time', 'Table']);
     expect(presentations.elements().map((button) => button.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'false']);
+  });
+});
+
+describe('The presentation’s control', () => {
+  const PROJECTS = { Bikes: { 'cost.sum': 1.18, 'calls.count': 3 }, Recipes: { 'cost.sum': 1.11, 'calls.count': 13 } };
+  const figures = { 'cost.sum': [1.18, 1.11], 'calls.count': [3, 13] };
+  /** The rows of the two projects; two weeks, the running one the last; or two hours of the day. */
+  const answer = (state: ViewState) => (isSeries(state) ? seriesAt(state, state.axis === 'hod' ? [point('9', []), point('10', [])] : [week(12, []), week(19, [])], figures) : answerAt(state, PROJECTS));
+
+  const pressed = (buttons: Element[]) => buttons.filter((button) => button.getAttribute('aria-pressed') === 'true').map((button) => button.textContent);
+
+  test('turns the view over time, by the week, then by the grain picked, each a new entry, By dimmed; and back to rows', async () => {
+    stopClock('2026-11-22T22:00:00Z');
+    const onState = vi.fn<(state: string, replace: boolean) => void>();
+    const screen = await mount(<HeadedView cardHead from="t=all&by=project&m=cost.sum&m=calls.count&col=none" answer={answer} onState={onState} />);
+    const presentation = screen.getByRole('group', { name: 'Presentation' }).getByRole('button');
+    const grains = screen.getByRole('group', { name: 'Grain' }).getByRole('button');
+    const by = screen.getByTestId('dashboard.by');
+    const running = screen.getByTestId('dashboard.series.running');
+    const names = screen.getByTestId('dashboard.series.name');
+    await expect.element(presentation).toHaveLength(3);
+    expect(textsOf(presentation)).toEqual(['Rows', 'Over time', 'Table']);
+    expect(pressed(presentation.elements())).toEqual(['Rows']);
+    expect(grains.query()).toBeNull();
+    await expect.element(by).toHaveStyle({ opacity: '1' });
+
+    await screen.getByTestId('dashboard.presentation.time').click();
+
+    await expect.element(screen.getByTestId('dashboard.series.caption')).toHaveTextContent('Quota week');
+    expect(pressed(presentation.elements())).toEqual(['Over time']);
+    expect(textsOf(grains)).toEqual(['Week', 'Day', 'Weekday', 'Hour']);
+    expect(pressed(grains.elements())).toEqual(['Week']);
+    await expect.element(by).toHaveStyle({ opacity: '0.5' });
+    await expect.element(running).toBeInTheDocument();
+
+    await grains.nth(3).click();
+
+    await expect.element(screen.getByTestId('dashboard.series.caption')).toHaveTextContent('Hour of day');
+    expect(pressed(grains.elements())).toEqual(['Hour']);
+    await expect.element(names.first()).toHaveTextContent('09:00');
+    // No time falls on an hour's axis.
+    expect(running.query()).toBeNull();
+
+    await screen.getByTestId('dashboard.presentation.rows').click();
+
+    await expect.element(screen.getByTestId('dashboard.row')).toHaveLength(2);
+    expect(grains.query()).toBeNull();
+    await expect.element(by).toHaveStyle({ opacity: '1' });
+    expect(onState.mock.calls).toEqual([
+      ['t=all&by=project&p=time,qweek&m=cost.sum&m=calls.count&col=none', false],
+      ['t=all&by=project&p=time,hod&m=cost.sum&m=calls.count&col=none', false],
+      ['t=all&by=project&m=cost.sum&m=calls.count&col=none', false],
+    ]);
+  });
+
+  test('offers In order where the By has an order', async () => {
+    const screen = await mount(<HeadedView cardHead from="t=all&by=pturn&m=cost.sum&col=none" answer={answer} />);
+    const presentation = screen.getByRole('group', { name: 'Presentation' }).getByRole('button');
+    await expect.element(presentation).toHaveLength(4);
+    expect(textsOf(presentation)).toEqual(['Rows', 'In order', 'Over time', 'Table']);
   });
 });
 

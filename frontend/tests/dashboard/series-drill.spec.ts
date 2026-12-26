@@ -3,9 +3,10 @@
  * grain down, a weekday or an hour is kept in a chip on rows; in order a point drills into its value
  * as its row does, and in any series an item's dot into the item, both landing on rows, By what the
  * answer says it opens, the level named as the point was; a step back up brings the series back. Each
- * is a new entry. A series that is not the view's any more, the next one on its way, leads nowhere.
- * The rules themselves are src/lib/dashboard/scope.test.ts's. The figures are the tally's (`TALLY`), on two projects
- * of the spec's own.
+ * is a new entry. The rules themselves are src/lib/dashboard/scope.test.ts's, that a series the next one
+ * is on its way for leads nowhere among them, whose panel and whose click are
+ * src/components/dashboard/series-chart.browser.test.tsx's. The figures are the tally's (`TALLY`), on two
+ * projects of the spec's own.
  */
 
 import type { Page } from '@playwright/test';
@@ -13,7 +14,6 @@ import type { components } from '@/lib/api/generated/types';
 import { test, expect } from '../support/fixtures';
 import { TALLY, type Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
-import { slowNetwork } from '../support/network';
 import { dashboardAddress, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import { projectAddress, type Projects } from '../support/projects';
@@ -62,7 +62,11 @@ test('a week sets the time to itself by the day, a day by the hour, an hour is k
   await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
   await dashboard.settled();
   await expect(dashboard.seriesCaption).toHaveText('Quota week');
+  // The running week, the tally's, which the catalogue numbers.
+  await expect(dashboard.runningWords).toHaveText(/^Week .+ · \d{1,3}% elapsed$/);
   const weeks = await answered(page, backendUrl, state);
+  // The browser writes a day the American way: the month first. A week another spec's usage reading cut short may have no number.
+  await expect(dashboard.seriesNames).toHaveText(Array(weeks.points.length).fill(/^Week (\d{1,2} ·|of) \d{1,2}\/\d{1,2}$/));
   const entries = await historyLength(page);
 
   await page.mouse.click(...(await spotOf(dashboard, weeks.points.length - 1, weeks.points.length)));
@@ -96,7 +100,7 @@ test('a week sets the time to itself by the day, a day by the hour, an hour is k
   await expect(dashboard.chipWords(dashboard.chips.last())).toHaveText(`Hour of day: ${String(hour).padStart(2, '0')}:00`);
 });
 
-test('a point in order drills into its value as its row does, on rows, the path naming it; a step back up brings the series back', async ({
+test('a point in order drills into its value as its row does, and an item’s dot into the item, whatever the view is by, on rows, the path naming it; a step back up brings the series back as it was', async ({
   page,
   backendUrl,
   people,
@@ -105,6 +109,7 @@ test('a point in order drills into its value as its row does, on rows, the path 
   shell,
   dashboard,
 }) => {
+  await setDesktopViewport(page, { width: 1280, height: 900 });
   const { project, chip } = await tally(people, projects, collection);
   const state = `t=all&by=psession&p=order&m=cost.sum&${chip}&col=none`;
   await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
@@ -129,69 +134,36 @@ test('a point in order drills into its value as its row does, on rows, the path 
 
   await expect(dashboard.seriesCaption).toHaveText('Pilot session, in the order created →');
   expect(stateOf(page)).toBe(state);
-});
 
-test('an item’s dot drills into the item, whatever the view is by, and a step back up brings the series back as it was', async ({
-  page,
-  people,
-  projects,
-  collection,
-  shell,
-  dashboard,
-  backendUrl,
-}) => {
-  await setDesktopViewport(page, { width: 1280, height: 900 });
-  const { project, chip } = await tally(people, projects, collection);
-  const state = `t=all&by=project&p=time,qweek&m=cost.median.pturn&${chip}&col=none`;
-  await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
-  await dashboard.settled();
+  // The turns' dots over the week, one of them pointed at where its place in the week and its figure put it.
+  const overTime = `t=all&by=project&p=time,qweek&m=cost.median.pturn&${chip}&col=none`;
+  await dashboard.go(dashboardAddress(overTime));
+  await expect(dashboard.seriesCaption).toHaveText('Quota week');
   await expect(dashboard.seriesPanels).toHaveCount(1);
-  const { measures, points } = await answered(page, backendUrl, state);
-  expect(points).toHaveLength(1);
-  const dots = measures[0].dots!;
+  const week = await answered(page, backendUrl, overTime);
+  expect(week.points).toHaveLength(1);
+  const dots = week.measures[0].dots!;
   expect(dots).toHaveLength(TALLY.turns);
-  const at = dots.findIndex((dot) => dot.label === 'Turn 2 · continuation');
+  const turn = dots.findIndex((dot) => dot.label === 'Turn 2 · continuation');
   const surface = (await dashboard.seriesSurface.boundingBox())!;
   const scale = await dashboard.seriesPanel(0).scale.evaluateAll((texts) => texts.map((text) => Number(text.getAttribute('y')) - 4));
   const svg = (await dashboard.series.boundingBox())!;
   const largest = Math.max(...dots.map((dot) => dot.value));
-  const spot = [
-    surface.x + surface.width * (0.12 + (0.76 * (at + 0.5)) / dots.length),
-    svg.y + scale[0] - ((scale[0] - scale[2]) * dots[at].value) / largest,
+  const dot = [
+    surface.x + surface.width * (0.12 + (0.76 * (turn + 0.5)) / dots.length),
+    svg.y + scale[0] - ((scale[0] - scale[2]) * dots[turn].value) / largest,
   ] as const;
-  await page.mouse.move(...spot);
+  await page.mouse.move(...dot);
   await expect(dashboard.tipHeads.last()).toHaveText(/^Turn 2 · continuation — /);
 
-  await page.mouse.click(...spot);
+  await page.mouse.click(...dot);
 
   await expect(dashboard.pathValues).toHaveText(['Turn 2 · continuation']);
-  expect(stateOf(page)).toBe(`t=all&by=conversation&m=cost.median.pturn&dr=pturn:${String(dots[at].key)}@qweek&${chip}&col=none`);
+  expect(stateOf(page)).toBe(`t=all&by=conversation&m=cost.median.pturn&dr=pturn:${String(dots[turn].key)}@qweek&${chip}&col=none`);
   await expect(dashboard.rows).not.toHaveCount(0);
 
   await dashboard.pathSegments.first().click();
 
   await expect(dashboard.seriesPanels).toHaveCount(1);
-  expect(stateOf(page)).toBe(state);
-});
-
-test('a series that the next one is on its way for leads nowhere', async ({ page, people, projects, collection, shell, dashboard }) => {
-  const { project, chip } = await tally(people, projects, collection);
-  await shell.open(`${projectAddress(project)}${dashboardAddress(`t=all&by=project&p=time,qweek&m=calls.count&${chip}&col=none`)}`);
-  await dashboard.settled();
-  await expect(dashboard.seriesCaption).toHaveText('Quota week');
-  const restore = await slowNetwork(page, 2000);
-  await dashboard.grain('Hour').click();
-  await expect(dashboard.card).toHaveAttribute('aria-busy', 'true');
-  const state = stateOf(page);
-  const spot = await spotOf(dashboard, 0, 1);
-  await page.mouse.move(...spot);
-  await expect(dashboard.tip).toBeVisible();
-  await expect(dashboard.tip).not.toContainText('A click');
-
-  await page.mouse.click(...spot);
-
-  expect(stateOf(page)).toBe(state);
-  await restore();
-  await expect(dashboard.seriesCaption).toHaveText('Hour of day');
-  expect(stateOf(page)).toBe(state);
+  expect(stateOf(page)).toBe(overTime);
 });
