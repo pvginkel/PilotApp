@@ -67,13 +67,14 @@ dev until all of it is green. Its stages, in order:
    (`codeproxy/scripts/build.sh`, in the `golang` container). Every worker of the browser suite runs
    both, and the suite's Job has no Go to build them with, so they go to it with the tree
    ([`codeproxy.md`](codeproxy.md#the-fake-editor)).
-3. **`Test and build images`** starts seven stages at once. A red one stops no other, so a build's
+3. **`Test and build images`** starts eight stages at once. A red one stops no other, so a build's
    page names every failure:
    - `Test frontend`, the Playwright suite, once on a test-mode build under `vite preview`
      ([`ui.md`](ui.md#testing-it)), at four workers;
    - `Test frontend-unit`, the frontend's unit suite ([`unit-tests.md`](unit-tests.md)), with no build
      of the app, on four workers;
-   - `Test backend`, the backend's suite, on three processes;
+   - `Test backend (1 of 2)` and `Test backend (2 of 2)`, a half of the backend's suite each
+     ([`suites.md`](suites.md#the-halves-ci-runs)), on three processes each;
    - `Test sidecar`, `go vet` and `go test -race` of `sidecar/` in a `golang` container on the image
      this environment's `go` tool runs;
    - `Test codeproxy`, the same of `codeproxy/`, in that container;
@@ -106,28 +107,30 @@ in the registry, and dev's pod and every `dev-latest`, the dev store's `pilot-sy
 at the last green build's. One that fails as it writes its pins has moved `dev-latest` already. A new
 build aborts one still running, and Jenkins aborts one that takes over 60 minutes (D371).
 
-**The backend's suite and the frontend's two run in a pod of their own each**, a Kubernetes Job,
-through the pipeline library's `modernApp.testSuites`; Playwright's and the backend's have a
-PostgreSQL each in it. The other four stages run in the build's one agent pod, which prefers srvk8s1,
-the node for Jenkins' pods (D366).
+**The halves of the backend's suite and the frontend's two suites run in a pod of their own each**, a
+Kubernetes Job, through the pipeline library's `modernApp.testSuites`; Playwright's and the backend's
+two have a PostgreSQL each in it. The other four stages run in the build's one agent pod, which
+prefers srvk8s1, the node for Jenkins' pods (D366).
 
 - **Playwright's**, `pilot-frontend-validation-<n>`, prefers srvk8s1 too, for the cores
   Playwright's four workers keep busy, and requests one CPU, which holds its share against the agent
   pod's work and the unit suite's Job.
-- **The backend's**, `pilot-backend-validation-<n>`, goes to srvk8s2 or srvk8s3, so that it takes no
-  CPU from Playwright. Where neither has room it runs beside Playwright on srvk8s1 and does not wait
-  (D367). Its pod is limited to 2.4 cores, which leaves production's pods a share of a small node's
-  three, and requests `100m`, since those pods request none and a larger request would outweigh
-  them. `run-suite` stops pytest after 45 minutes, so that a busy node makes a build slow and not red
-  (D372).
+- **The backend's two**, `pilot-backend-validation-<n>` and `pilot-backend-2-validation-<n>`, go to
+  srvk8s2 or srvk8s3, so that they take no CPU from Playwright, and neither is tied to one of them: a
+  half that finds a small node full takes the other, and where neither has room it runs beside
+  Playwright on srvk8s1 and does not wait (D367, D412). Each pod is limited to 2.4 cores, which leaves
+  production's pods a share of a small node's three, and requests `100m`, since those pods request
+  none and a larger request would outweigh them. `run-suite` stops pytest after 45 minutes, so that a
+  busy node makes a build slow and not red (D372).
 - **The unit suite's**, `pilot-frontend-unit-validation-<n>`, goes where Playwright's does and gives
   way to it, since Playwright is the longer of the two: it requests `100m`, a tenth of Playwright's,
   and is limited to three of srvk8s1's eight cores, where Playwright uses five at most (D411).
 
-None of the three tolerates srvk8s4's taint, and none states a memory request, which the cluster sets.
-The build's description has a part for each suite, in the order they ended, `exit=0; frontend-unit … |
-exit=0; frontend … | exit=0; backend …`; its test report counts all three, and its archive has each
-one's logs, in the folder of its Job's name without the number.
+None of the four tolerates srvk8s4's taint, and none states a memory request: the cluster sets it,
+from what a Job of the same name used before, so one under a new name has none on its first day.
+The build's description has a part for each Job, in the order they ended, `exit=0; frontend-unit … |
+exit=0; backend … | exit=0; frontend … | exit=0; backend …`; its test report counts all four, and its
+archive has each one's logs, in the folder of its Job's name without the number.
 
 #### A push of docs alone
 

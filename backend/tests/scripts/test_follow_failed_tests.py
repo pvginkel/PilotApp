@@ -1,6 +1,7 @@
 """The list of a red build's failed tests that `scripts/follow-delivery.py` leaves for
 the run loop's driver: it is the whole of what is red, or it is not there."""
 
+import re
 from collections.abc import Generator
 from pathlib import Path
 from typing import Any
@@ -17,7 +18,7 @@ from tests.scripts.followed import (
     case,
     following,
 )
-from tests.scripts.support import git
+from tests.scripts.support import ROOT, git, load
 
 
 @pytest.fixture
@@ -38,7 +39,12 @@ class TestTheList:
     ) -> None:
         unit = "tests.services.test_lamp"
         followed.is_red(
-            red=_red("Test backend", "Test frontend", "Test frontend-unit"),
+            red=_red(
+                "Test backend (1 of 2)",
+                "Test backend (2 of 2)",
+                "Test frontend",
+                "Test frontend-unit",
+            ),
             backend=[
                 case(f"{unit}.TestLamp.TestWick", "test_burns[a/b.c::d › e-[1]]"),
                 case(unit, "test_is_dim", "REGRESSION"),
@@ -47,6 +53,8 @@ class TestTheList:
                 case(unit, "test_is_out", "PASSED"),
                 case(unit, "test_is_blown", "FIXED"),
                 case(unit, "test_is_sold", "SKIPPED"),
+            ],
+            backend_too=[
                 case("packages.pilot-dsl.tests.test_reader.TestRead", "test_a_page"),
             ],
             frontend=[
@@ -105,7 +113,7 @@ class TestTheList:
         ("what", "reason"),
         [
             pytest.param(
-                {"red": _red("Test backend", "Test sidecar")},
+                {"red": _red("Test backend (1 of 2)", "Test sidecar")},
                 "red beside a suite: Test sidecar",
                 id="a red stage that is no suite",
             ),
@@ -120,12 +128,12 @@ class TestTheList:
                 id="one that another's output calls left out",
             ),
             pytest.param(
-                {"red": _red("Test backend", "Test frontend")},
+                {"red": _red("Test backend (1 of 2)", "Test frontend")},
                 "Test frontend is red and reported no failed test",
                 id="a suite that was killed",
             ),
             pytest.param(
-                {"red": _red("Test backend") | {"Test frontend": "ABORTED"}},
+                {"red": _red("Test backend (1 of 2)") | {"Test frontend": "ABORTED"}},
                 "Test frontend is red and reported no failed test",
                 id="a suite that was aborted",
             ),
@@ -242,3 +250,18 @@ def test_a_red_suites_output_is_kept(followed: Followed) -> None:
     ]
     said = (followed.out / "pilot-backend-validation.log").read_text()
     assert said == "What pilot-backend-validation said.\n1 failed\n"
+
+
+def test_every_suite_of_the_build_is_one_it_lists_the_tests_of(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    script = load("follow-delivery", monkeypatch)
+    suite = (
+        r"stage\('([^']+)'\) \{\n +steps \{\n +script \{\n"
+        r" +(?:testBackend\(|modernApp\.testSuites\(\n +job: )'([^']+)'"
+    )
+
+    suites = re.findall(suite, (ROOT / "Jenkinsfile").read_text())
+
+    assert dict(suites) == script.SUITES
+    assert script.NAMES.keys() == script.SUITES.keys()

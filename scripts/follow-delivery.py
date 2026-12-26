@@ -143,7 +143,8 @@ SUPERSEDED = re.compile(r"Superseded by #(\d+)")
 """The cause Jenkins gives a build that a newer one ended."""
 
 SUITES = {
-    "Test backend": "pilot-backend-validation",
+    "Test backend (1 of 2)": "pilot-backend-validation",
+    "Test backend (2 of 2)": "pilot-backend-2-validation",
     "Test frontend": "pilot-frontend-validation",
     "Test frontend-unit": "pilot-frontend-unit-validation",
 }
@@ -511,7 +512,8 @@ def _unit_name(files: set[str], case: dict[str, Any]) -> str:
 
 
 NAMES = {
-    "Test backend": _backend_name,
+    "Test backend (1 of 2)": _backend_name,
+    "Test backend (2 of 2)": _backend_name,
     "Test frontend": _frontend_name,
     "Test frontend-unit": _unit_name,
 }

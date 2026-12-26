@@ -1,8 +1,9 @@
 // Tests PilotApp and builds its images side by side: Playwright's suite, the frontend's unit suite and
-// the backend's in a Kubernetes Job each, and in the pod the pilot-sync sidecar's, the editors' proxy's and the
-// collector's tests and the pilot, pilot-ui, pilot-sync, pilot-collector and pilot-codeproxy images,
-// each pushed as dev-<n>. Once all of it is green, it moves the images' dev-latest to dev-<n> and pins
-// all but pilot-sync into PilotDeploy's main, which Argo CD syncs to pilot-dev.
+// each half of the backend's in a Kubernetes Job of its own, and in the pod the pilot-sync sidecar's, the
+// editors' proxy's and the collector's tests and the pilot, pilot-ui, pilot-sync, pilot-collector and
+// pilot-codeproxy images, each pushed as dev-<n>. Once all of it is green, it moves the images'
+// dev-latest to dev-<n> and pins all but pilot-sync into PilotDeploy's main, which Argo CD syncs to
+// pilot-dev.
 //
 // A push that changed only docs or environment configuration since the last green build has none of
 // that to do: its build skips all of it and ends green, and its page says since which build.
@@ -42,6 +43,38 @@ String judged(String commit, build) {
 @NonCPS
 Map<String, Object> described(build) {
     return [number: build.number, result: build.result, causes: build.buildCauses.collect { it._class }]
+}
+
+/**
+ * Runs half of the backend's suite in the Job `job`, beside a PostgreSQL of its own.
+ *
+ * It goes off the Jenkins nodes, so that it takes no CPU from Playwright, and to no node by name:
+ * where a node has no room it takes another, Playwright's too, and does not wait. The limit leaves
+ * production's pods on a node of three vCPUs a share of them, and the request is small because those
+ * pods request none and a larger one would outweigh them. The cluster sets the memory request, from
+ * what a Job of the same name used before.
+ */
+void testBackend(String job, String half) {
+    modernApp.testSuites(
+        job: job,
+        nodes: 'other',
+        cpu: [request: '100m', limit: '2400m'],
+        install: 'uv sync --locked --no-dev',
+        run: 'uv run --no-sync',
+        suites: ['backend'],
+        services: [
+            [name: 'postgres', image: 'postgres:18-trixie', env: [
+                POSTGRES_PASSWORD: 'postgres',
+            ]],
+        ],
+        env: [
+            STAGE: 'tst',
+            // Three processes (pytest-xdist) for the pod's 2.4 cores, at a peak of 3.1 GiB with the
+            // database. pytest reads the variable itself, --half with it.
+            PYTEST_ADDOPTS: "-n 3 --half ${half}",
+        ],
+        secrets: [],
+    )
 }
 
 // Set by the Checkout stage, read by the `when` of the stages after it.
@@ -157,12 +190,12 @@ pipeline {
                                 install: 'uv sync --locked --no-dev',
                                 run: 'uv run --no-sync',
                                 suites: ['frontend'],
-                                // This Job and the backend's have a PostgreSQL each to create and
+                                // This Job and the backend's two have a PostgreSQL each to create and
                                 // drop their databases on, at the default TEST_DATABASE_ADMIN_URL,
                                 // Playwright's for the backend it boots per worker. It starts with
                                 // the suite, so the suite runner waits for it
                                 // (backend/scripts/wait-for-services.py). Its major version is
-                                // production's, in both Jobs.
+                                // production's, in all three.
                                 services: [
                                     [name: 'postgres', image: 'postgres:18-trixie', env: [
                                         POSTGRES_PASSWORD: 'postgres',
@@ -209,34 +242,20 @@ pipeline {
                     }
                 }
 
-                // pytest, off the Jenkins nodes, so that it takes no CPU from Playwright; where no
-                // other node has room it runs beside it there and does not wait. The limit leaves
-                // production's pods on a node of three vCPUs a share of them, and the request is small
-                // because those pods request none and a larger one would outweigh them.
-                stage('Test backend') {
+                // The backend's suite in its two halves, which take about as long as each other. Every
+                // test is in exactly one, by its name (backend/tests/support/halves.py).
+                stage('Test backend (1 of 2)') {
                     steps {
                         script {
-                            modernApp.testSuites(
-                                job: 'pilot-backend-validation',
-                                nodes: 'other',
-                                cpu: [request: '100m', limit: '2400m'],
-                                install: 'uv sync --locked --no-dev',
-                                run: 'uv run --no-sync',
-                                suites: ['backend'],
-                                services: [
-                                    [name: 'postgres', image: 'postgres:18-trixie', env: [
-                                        POSTGRES_PASSWORD: 'postgres',
-                                    ]],
-                                ],
-                                env: [
-                                    STAGE: 'tst',
-                                    // Three processes (pytest-xdist) for the pod's 2.4 cores, at a
-                                    // peak of 2.4 GiB with the database. pytest reads the variable
-                                    // itself.
-                                    PYTEST_ADDOPTS: '-n 3',
-                                ],
-                                secrets: [],
-                            )
+                            testBackend('pilot-backend-validation', '1/2')
+                        }
+                    }
+                }
+
+                stage('Test backend (2 of 2)') {
+                    steps {
+                        script {
+                            testBackend('pilot-backend-2-validation', '2/2')
                         }
                     }
                 }

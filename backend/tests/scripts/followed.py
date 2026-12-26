@@ -80,9 +80,13 @@ class Build:
     """Whether it runs, which one with no result does too."""
     roll: int = 0
     """The tracker's exit of a green one."""
-    red: dict[str, str] = field(default_factory=lambda: {"Test backend": "FAILED"})
+    red: dict[str, str] = field(
+        default_factory=lambda: {"Test backend (1 of 2)": "FAILED"}
+    )
     """The stages that are not green, beside the one left out."""
     backend: list[dict[str, Any]] = field(default_factory=lambda: [LAMP])
+    """The first half of the backend's suite."""
+    backend_too: list[dict[str, Any]] = field(default_factory=list)
     frontend: list[dict[str, Any]] = field(default_factory=list)
     unit: list[dict[str, Any]] = field(default_factory=list)
     console: str = LEFT_OUT
@@ -97,7 +101,8 @@ class Build:
         if self.superseded_by:
             causes.append(f"Superseded by #{self.superseded_by}")
         reports = {
-            "Test backend": self.backend,
+            "Test backend (1 of 2)": self.backend,
+            "Test backend (2 of 2)": self.backend_too,
             "Test frontend": self.frontend,
             "Test frontend-unit": self.unit,
         }
@@ -105,6 +110,7 @@ class Build:
         files = ["test-results/junit.xml", "validation-summary.log", "validation.log"]
         suites = [
             "pilot-backend-validation",
+            "pilot-backend-2-validation",
             "pilot-frontend-validation",
             "pilot-frontend-unit-validation",
         ]

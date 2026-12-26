@@ -1,8 +1,9 @@
 # The suites
 
 The build, the tests and the lint of every component: the gate, whose run it is in a slice, which
-tests a gate selects, how a test is named, how a session runs a suite itself, what a red one says,
-the lock the two large suites share, and what the backend's tests set up and check at their end.
+tests a gate selects, the halves CI runs, how a test is named, how a session runs a suite itself,
+what a red one says, the lock the two large suites share, and what the backend's tests set up and
+check at their end.
 
 ## The gate
 
@@ -104,6 +105,19 @@ and in the backend each other changed file of `backend/` that selected nothing:
 NOT FOUND tests/services/test_gone.py::test_one - a named test, not in this tree
 NO TESTS backend/app/schemas/people.py - a changed file that selects none by itself
 🎯 2391 of the backend's tests selected: changed test files 56, changed modules 158, other changed files 146, named tests 7, fixed set 2176.
+```
+
+## The halves CI runs
+
+**The build runs the backend's suite in two halves side by side**, each in a Job with a database of
+its own ([`deployment.md`](deployment.md#the-build)), by the option `--half 1/2` or `--half 2/2`
+(`backend/tests/support/halves.py`). A test's half goes by its name alone, so each test is in exactly
+one, a new one too, with no list to keep, and the halves take about as long as each other. A run
+without the option, as `kc project test` makes it, is whole. One half as the build runs it, which
+takes [the lock](#the-test-suite-lock):
+
+```bash
+cexec modern-app sh -c 'cd backend && uv run pytest -n 3 --half 2/2'
 ```
 
 ## A test's name

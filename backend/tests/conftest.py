@@ -60,6 +60,10 @@ from tests.support.fake_push_service import (
     web_push_of,
 )
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID, SYNC_TOKEN, FakeSidecar
+from tests.support.halves import (  # noqa: F401 - pytest's hooks, called here
+    pytest_addoption,
+    pytest_collection_modifyitems,
+)
 from tests.support.publications import COLLECTOR_TOKEN
 from tests.support.select_tests import selected_tests_of
 from tests.support.suite_lock import HeldLock, hold_suite_lock, suite_lock_file
