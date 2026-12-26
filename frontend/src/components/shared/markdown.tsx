@@ -34,7 +34,7 @@ import { usePhone } from '@/hooks/use-phone';
 import { linksMaterial } from '@/hooks/use-timeline';
 import { parseQuoteHref, QUOTE_SCHEME, quotesToLinks } from '@/lib/chat/quotes';
 import type { Linker } from '@/lib/links';
-import { isOwn, openLinkAtEnd, trimLink } from '@/lib/permalinks';
+import { isOwn, openLinkAtEnd, ownOf, trimLink } from '@/lib/permalinks';
 import { hashOf, screenOf } from '@/lib/screens';
 import { cn } from '@/lib/utils';
 
@@ -77,13 +77,6 @@ interface Drawn {
 
 const DrawnContext = createContext<Drawn>({ document: null, open: null });
 
-/** The link of Pilot's own that `href` is in a text drawn as `drawn`: as written, or a block of its document's. */
-function ownOf(href: string, { document }: Drawn): string | null {
-  // A fragment naming a block is its id alone, and names no screen: `#dash` and `#dash/<state>` are the dashboard's.
-  if (/^#[^/#]+$/.test(href) && screenOf(href) === 'projects' && document !== null) return `${document}/blocks/${href.slice(1)}`;
-  return isOwn(href) ? href : null;
-}
-
 interface LinkProps {
   href?: string;
   title?: string;
@@ -103,7 +96,7 @@ function RecordLink({ href, title, className, children, node }: LinkProps) {
   const quote = href === undefined ? null : parseQuoteHref(href);
   if (quote) return <QuoteChip quote={{ ...quote, label: String(children) }} label={children} />;
   if (href !== undefined && drawn.open !== null && trimLink(href) === drawn.open) return <>{children}</>;
-  const own = href === undefined ? null : ownOf(href, drawn);
+  const own = href === undefined ? null : ownOf(href, drawn.document);
   if (own !== null) {
     // The renderer hands every element it draws its node.
     return (
@@ -250,7 +243,7 @@ export const Markdown = memo(function Markdown({
       return {
         a: ({ href, title, className, children, node }) => {
           // A link's address is never unset: the Markdown that makes the link gives it one.
-          if (parseQuoteHref(href!) !== null || ownOf(href!, drawnBy) !== null) {
+          if (parseQuoteHref(href!) !== null || ownOf(href!, drawnBy.document) !== null) {
             return (
               <RecordLink href={href} title={title} className={className} node={node}>
                 {children}

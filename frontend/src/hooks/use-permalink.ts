@@ -10,7 +10,7 @@ import { useQueries, useQuery } from '@tanstack/react-query';
 import { toApiError } from '@/lib/api/api-error';
 import { api } from '@/lib/api/generated/client';
 import type { components } from '@/lib/api/generated/types';
-import { ownLinksIn } from '@/lib/permalinks';
+import { ownLinksIn, readable } from '@/lib/permalinks';
 
 /** A link as read: the project its folder names, and the thing its path names there, null where it names none. */
 export type Permalink = components['schemas']['PermalinksSchema.7c55d22.PermalinkSchema'];
@@ -21,12 +21,6 @@ export const PERMALINK = 'permalink';
 
 /** The most links one read takes (the server's `LINKS_MAX`). */
 const LINKS_MAX = 500;
-
-/** The longest link a read takes (the server's `LINK_MAX_LENGTH`), which refuses the whole read over one longer. */
-const LINK_MAX_LENGTH = 2048;
-
-/** Whether `link` is asked at all: a longer one stays as written, and never fails the read of the links asked with it. */
-const readable = (link: string) => link.length <= LINK_MAX_LENGTH;
 
 interface Asked {
   promise: Promise<Permalink>;

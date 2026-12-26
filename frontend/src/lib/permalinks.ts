@@ -7,6 +7,7 @@
  */
 
 import type { Thing } from '@/hooks/use-permalink';
+import { screenOf } from '@/lib/screens';
 
 /** A link written in text: up to a space, a bracket or a quote. */
 const LINK_IN_TEXT = /https?:\/\/[^\s<>()[\]"'`]+/g;
@@ -20,6 +21,9 @@ const NAME_END = /[\s.,;:!?'"“”‘’()[\]\-–—·…]+$/u;
 /** A name's length wherever a link is drawn as it, and in the composer's chip (F186.3, F44.1). */
 export const NAME = 80;
 export const CHIP_NAME = 40;
+
+/** The longest link a read takes (the server's `LINK_MAX_LENGTH`), which refuses the whole read over one longer. */
+const LINK_MAX_LENGTH = 2048;
 
 /** A Project Document's path, its file's with `.md` dropped (F185.1). */
 const ROLE_PATHS: Record<NonNullable<Thing['role']>, string> = { draft: 'project', handbook: 'handbook', journal: 'journal' };
@@ -51,6 +55,16 @@ function decodes(path: string): boolean {
     throw error;
   }
 }
+
+/** The link of Pilot's own that `href` is in the prose of `document`, by its link: as written, or a block of the document's. */
+export function ownOf(href: string, document: string | null): string | null {
+  // A fragment naming a block is its id alone, and names no screen: `#dash` and `#dash/<state>` are the dashboard's.
+  if (/^#[^/#]+$/.test(href) && screenOf(href) === 'projects' && document !== null) return `${document}/blocks/${href.slice(1)}`;
+  return isOwn(href) ? href : null;
+}
+
+/** Whether the server is asked what `link` names: a longer one stays as written, and never fails the read of the links asked with it. */
+export const readable = (link: string) => link.length <= LINK_MAX_LENGTH;
 
 /** The pathname, query and fragment of a link of the stage's, which the page goes to. */
 export function pathOf(href: string): string {
