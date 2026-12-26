@@ -1,10 +1,10 @@
 /**
- * The views on a phone (F98.4, F98.5): what opens from a tab — a document, an attachment, a
+ * The views on a phone, on the real page (F98.4, F98.5): what opens from a tab — a document, an attachment, a
  * draft's material hung on nothing, the project document, the handbook, the journal, a work item's session log —
- * is a view pushed over it, the whole screen over the head and the tabs, with no animation; an
- * arrow back at the left of its head, where the head's arrow to the home stands, at the top however
- * tall its head, and no cross, maximize or backdrop. A view opened from a view lies on top of it,
- * an attachment's link to its document Back to it where it lies under it. Done in a document's
+ * is a view pushed over it, the whole screen over the head and the tabs. How it is drawn, and its
+ * arrow back at the left of its head, are src/components/overlay/phone-view.browser.test.tsx's. A view opened from a view lies on top of it,
+ * an attachment's link to its document Back to it where it lies under it, by whichever address it was
+ * opened at (src/components/overlay/document-link.browser.test.tsx). Done in a document's
  * view closes it; Discuss in a view takes every view off and shows the Chat tab, the quote in its
  * composer, the session log's Discuss included. Back is the browser's: a view is an entry of its
  * own, and Back, the arrow or Esc takes it off and shows what lay under it, the tab it was opened
@@ -12,19 +12,17 @@
  * the item's link and reloaded lands on the Timeline at the item (F185.4); a view's address reached cold lies over the
  * project's Timeline over the home (F98.6), so that Back lands there and then on the home, never on
  * the project before, at the project's id too, which gives way to its own
- * address, the views kept by their paths within the project, so that an attachment's link there is
- * still Back to its document, and so is one over views a browser kept by their addresses (P-261).
+ * address. The views are kept by their paths within the project, those a browser kept by their
+ * addresses read as them (P-261, src/hooks/views-kept.browser.test.ts).
  * A view keeps its scroll while another lies over it,
  * so that Back from an attachment shows its document where it was read; one opened afresh, or
  * reloaded, starts at its top.
  */
 
-import type { Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import { documentAddress, documentAttachmentAddress, handbookAddress, journalAddress, projectDocumentAddress, PROJECT_DOCUMENT_ICONS } from '../support/page-objects/overlay-page';
 import { sessionLogAddress } from '../support/page-objects/session-log-page';
-import { addressOf } from '../support/page-objects/timeline-page';
 import { projectAddress, type AttachedFile } from '../support/projects';
 
 const SUMMARY = 'Where we go, what we take and who drives.';
@@ -39,73 +37,37 @@ const NOTES: AttachedFile = {
 };
 const LIST: AttachedFile = { title: 'Packing list', filename: 'packing-list.md', content_type: 'text/markdown', content: '# Packing list\n\nThe stove.\n' };
 
-/** The view as it stands on the frame it shows on, read before the page paints once it is drawn. */
-function viewAsDrawn(page: Page) {
-  return page.evaluate(
-    () =>
-      new Promise<{ x: number; y: number; width: number; opacity: string; animation: string }>((resolve) => {
-        const read = () => {
-          const view = document.querySelector('[data-testid="overlay"]');
-          if (view === null) return false;
-          const { x, y, width } = view.getBoundingClientRect();
-          const style = getComputedStyle(view);
-          resolve({ x, y, width, opacity: style.opacity, animation: style.animationName });
-          return true;
-        };
-        const observer = new MutationObserver(() => read() && observer.disconnect());
-        observer.observe(document.body, { childList: true, subtree: true });
-      }),
-  );
-}
-
 test.describe('Views on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('a document opened from the Documents tab is a view over the head and the tabs, drawn at once in its place, its arrow back where the arrow to the home stands and at the top however tall its head, with no cross, maximize or backdrop; the arrow shows the Documents tab again, adding no entry', async ({
+  test('a document opened from the Documents tab is a view over the head and the tabs, drawn once, and its arrow back shows the tab again as it was, adding no entry', async ({
     page,
     people,
     projects,
     projectHead,
-    shell,
     overlay,
     panel,
     phoneTabs,
   }) => {
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
     const me = await people.signIn();
-    // A name long enough that the line under the view's title wraps, the view's head taller than the project's.
-    const id = await projects.makeWithSession({ name: makeUnique('A trip to the lake with the whole family and the dog'), members: [me.handle!] });
+    const id = await projects.makeWithSession({ name: makeUnique('Viewed'), members: [me.handle!] });
     const trip = await projects.place(id, { kind: 'document', title: 'The trip', text: TRIP });
     await projectHead.open(id);
     await expect(projectHead.root).toBeVisible();
-    const home = (await shell.homeButton.boundingBox())!;
     const [head, tabs] = [(await projectHead.root.boundingBox())!, (await phoneTabs.root.boundingBox())!];
 
     await phoneTabs.tab('documents').tap();
     // The tab under the view keeps its place: the same panel, never drawn again.
     await panel.root.evaluate((element) => element.setAttribute('data-kept', ''));
-    const drawn = viewAsDrawn(page);
     await panel.document(trip).root.tap();
     await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, trip)));
     await expect(overlay.title).toHaveText('The trip');
-    expect(await drawn).toMatchObject({ x: 0, y: head.y, width: 390, opacity: '1', animation: 'none' });
     const view = (await overlay.root.boundingBox())!;
     expect(view).toMatchObject({ x: 0, y: head.y, width: 390 });
     expect(view.y + view.height).toBe(tabs.y + tabs.height);
     // Drawn once: the entry saying it is a view draws it no second time.
     await overlay.root.evaluate((element) => element.setAttribute('data-kept', ''));
-
     await expect(overlay.back).toBeVisible();
-    const arrow = (await overlay.back.boundingBox())!;
-    expect(arrow.x).toBeCloseTo(home.x, 0);
-    expect(arrow.y).toBeCloseTo(home.y, 0);
-    expect(arrow.width).toBe(home.width);
-    expect(arrow.height).toBe(home.height);
-    expect((await overlay.head.boundingBox())!.height).toBeGreaterThan(head.height);
-    await expect(overlay.back).toHaveAccessibleName('Back');
-    await expect(overlay.close).toHaveCount(0);
-    await expect(overlay.maximize).toHaveCount(0);
-    await expect(overlay.backdrop).toHaveCount(0);
     await expect(overlay.discuss).toBeVisible();
     await expect(overlay.root).toHaveAttribute('data-kept', '');
 
@@ -290,125 +252,6 @@ test.describe('Views on a phone', () => {
     await expect(page).toHaveURL('/');
   });
 
-  test('a document’s view reached at the project’s id lies under its attachment at the project’s own address: the attachment’s document link is Back to it, adding no entry', async ({
-    page,
-    people,
-    projects,
-    timeline,
-    overlay,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('At its id'), members: [me.handle!] });
-    const trip = await projects.place(id, { kind: 'document', title: 'The trip', text: TRIP });
-    const [notes] = await projects.attach(trip, [NOTES]);
-    await timeline.open(id);
-
-    await page.goto(`/projects/${id}/documents/${trip}`);
-    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, trip)));
-    await expect(overlay.summary).toHaveText(SUMMARY);
-    await overlay.attachmentChip(notes).tap();
-    await expect(page).toHaveURL(documentAttachmentAddress(id, trip, notes));
-    await expect(overlay.title).toHaveText('Tent notes');
-    const entries = await page.evaluate(() => history.length);
-    await overlay.documentLink.tap();
-    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, trip)));
-    await expect(overlay.summary).toHaveText(SUMMARY);
-    expect(await page.evaluate(() => history.length)).toBe(entries);
-    await page.goForward();
-    await expect(overlay.title).toHaveText('Tent notes');
-  });
-
-  test('views a browser kept by their addresses still open after a reload: the attachment’s document link is Back to its document, adding no entry, and Back takes them off down to the tab', async ({
-    page,
-    people,
-    projects,
-    timeline,
-    overlay,
-    phoneTabs,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Kept before'), members: [me.handle!] });
-    const trip = await projects.place(id, { kind: 'document', title: 'The trip', text: TRIP });
-    const [notes] = await projects.attach(trip, [NOTES]);
-    await timeline.open(id);
-    await timeline.item(trip).card.open.tap();
-    await expect(overlay.summary).toHaveText(SUMMARY);
-    await overlay.attachmentChip(notes).tap();
-    await expect(overlay.title).toHaveText('Tent notes');
-    // The entry as a page before this one wrote it, its views at the addresses they were opened at.
-    await expect.poll(() => page.evaluate(() => (history.state as { phoneViews?: string[] }).phoneViews)).toHaveLength(2);
-    await page.evaluate(
-      (views) => history.replaceState({ ...(history.state as object), phoneViews: views }, ''),
-      [`/projects/${id}/documents/${trip}`, `/projects/${id}/documents/${trip}/attachments/${notes}`],
-    );
-    await page.reload();
-    await expect(overlay.title).toHaveText('Tent notes');
-
-    const entries = await page.evaluate(() => history.length);
-    await overlay.documentLink.tap();
-    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, trip)));
-    await expect(overlay.summary).toHaveText(SUMMARY);
-    expect(await page.evaluate(() => history.length)).toBe(entries);
-    await page.goBack();
-    await expect(overlay.root).toHaveCount(0);
-    await expect(page).toHaveURL(projectAddress(id));
-    await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
-  });
-
-  test('a card’s document opened at one of its blocks lies under its attachment too: the attachment’s document link is Back to it, adding no entry', async ({
-    page,
-    people,
-    projects,
-    timeline,
-    overlay,
-    phoneTabs,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('At a block'), members: [me.handle!] });
-    const trip = await projects.place(id, { kind: 'document', title: 'The trip', text: TRIP });
-    const [notes] = await projects.attach(trip, [NOTES]);
-    await timeline.open(id);
-
-    await page.goto(addressOf(id, trip, 'A2'));
-    await expect(overlay.summary).toHaveText(SUMMARY);
-    await overlay.attachmentChip(notes).tap();
-    await expect(page).toHaveURL(documentAttachmentAddress(id, trip, notes));
-    const entries = await page.evaluate(() => history.length);
-    await overlay.documentLink.tap();
-    await expect(page).toHaveURL(await projects.linkAt(addressOf(id, trip, 'A2')));
-    await expect(overlay.summary).toHaveText(SUMMARY);
-    expect(await page.evaluate(() => history.length)).toBe(entries);
-    await overlay.back.tap();
-    await expect(overlay.root).toHaveCount(0);
-    await expect(page).toHaveURL(projectAddress(id));
-    await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
-  });
-
-  test('a card’s document opened at its block’s link, as a reference opens it, lies under its attachment too: the attachment’s document link is Back to it, adding no entry', async ({
-    page,
-    people,
-    projects,
-    timeline,
-    overlay,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('At a link'), members: [me.handle!] });
-    const trip = await projects.place(id, { kind: 'document', title: 'The trip', text: TRIP });
-    const [notes] = await projects.attach(trip, [NOTES]);
-    await timeline.open(id);
-    const block = await projects.linkAt(addressOf(id, trip, 'A2'));
-
-    await page.goto(block);
-    await expect(overlay.summary).toHaveText(SUMMARY);
-    await overlay.attachmentChip(notes).tap();
-    await expect(page).toHaveURL(documentAttachmentAddress(id, trip, notes));
-    const entries = await page.evaluate(() => history.length);
-    await overlay.documentLink.tap();
-    await expect(page).toHaveURL(block);
-    await expect(overlay.summary).toHaveText(SUMMARY);
-    expect(await page.evaluate(() => history.length)).toBe(entries);
-  });
-
   test('a document’s view stands at its item’s link, which Back and Forward find it at; a reload of it lands on the Timeline tab at the item, flashed, the home under it', async ({
     page,
     people,
@@ -512,7 +355,7 @@ test.describe('Views on a phone', () => {
     await expect(overlay.root).toHaveCount(0);
   });
 
-  test('a work item’s session log is a view over the Timeline, its environment’s chip its icon alone whose tap shows the full name in a popover, keeping its Discuss, which shows the Chat tab with the item quoted', async ({
+  test('a work item’s session log is a view over the Timeline, which its arrow back shows again, keeping its Discuss, which shows the Chat tab with the item quoted', async ({
     page,
     people,
     projects,
@@ -530,21 +373,10 @@ test.describe('Views on a phone', () => {
     await timeline.item(work).work.sessionLog.tap();
     await expect(page).toHaveURL(sessionLogAddress(id, work));
     await expect(sessionLog.title).toHaveText('Session log');
+    const { name } = await projects.environment(id, work);
+    await expect(sessionLog.environmentIcon).toHaveAccessibleName(name);
     await expect(overlay.back).toBeVisible();
     await expect(overlay.close).toHaveCount(0);
-
-    // The environment's chip is its icon alone, as a work item's on a phone; its tap shows the full name under it, on the screen.
-    const { name } = await projects.environment(id, work);
-    await expect(sessionLog.environment.locator('.chip-label')).toBeHidden();
-    await expect(sessionLog.environmentIcon).toHaveAccessibleName(name);
-    await sessionLog.environmentIcon.tap();
-    await expect(sessionLog.environmentPopover).toHaveText(name);
-    const [under, pop] = await Promise.all([sessionLog.environmentIcon.boundingBox(), sessionLog.environmentPopover.boundingBox()]);
-    expect(pop!.y).toBeGreaterThan(under!.y + under!.height);
-    expect(pop!.x).toBeGreaterThanOrEqual(0);
-    expect(pop!.x + pop!.width).toBeLessThanOrEqual(390);
-    await sessionLog.environmentIcon.tap();
-    await expect(sessionLog.environmentPopover).toHaveCount(0);
 
     await overlay.back.tap();
     await expect(overlay.root).toHaveCount(0);
