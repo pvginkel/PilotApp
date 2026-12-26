@@ -1,9 +1,10 @@
 /**
  * The profile page (F134), opened from the profile menu (F126), what it shows
- * src/components/people/profile-page.browser.test.tsx's; the switch of this browser's notifications,
- * its subscription from the worker's fake push service (F146.1), which Sign out removes (F146.3), and the
- * offer over the page, which goes with it and stays away (F146.2); the alarms switch, the person's on
- * every browser (F142.1); and the switch *Join projects started on my behalf* (F134.2).
+ * src/components/people/profile-page.browser.test.tsx's; that menu's Sign out, in a browser with no
+ * subscription; the switch of this browser's notifications, its subscription from the worker's fake push
+ * service (F146.1), which Sign out removes (F146.3), and the offer over the page, which goes with it and
+ * stays away (F146.2); the alarms switch, the person's on every browser (F142.1); and the switch *Join
+ * projects started on my behalf* (F134.2).
  */
 
 import type { Page, Request } from '@playwright/test';
@@ -18,7 +19,7 @@ function subscriptionWrite(page: Page, method: 'POST' | 'DELETE'): Promise<Reque
 }
 
 test.describe('The profile page', () => {
-  test('opens from Profile in the profile menu, with the handle of who is signed in', { tag: '@core' }, async ({ page, people, shell, profile }) => {
+  test('opens from Profile in the profile menu, with the handle of who is signed in; Sign out, in a browser whose notifications were never on, leaves through the sign-out endpoint', { tag: '@core' }, async ({ page, people, shell, profile }) => {
     const me = await people.signIn();
     await shell.open();
 
@@ -28,6 +29,12 @@ test.describe('The profile page', () => {
     await expect(shell.profileMenu).toBeHidden();
     await expect(page).toHaveURL(/\/profile$/);
     await expect(profile.handle).toHaveText(me.handle!);
+
+    // This browser has no subscription to remove.
+    await shell.user.click();
+    const signOut = page.waitForRequest((request) => request.url().includes('/api/auth/logout'));
+    await shell.signOut.click();
+    await signOut;
   });
 });
 
