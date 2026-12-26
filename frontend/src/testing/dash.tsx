@@ -7,7 +7,7 @@ import { ViewChart, ViewFrame } from '@/components/dashboard/view-card';
 import { useChartWindow } from '@/hooks/use-chart-window';
 import { drawnBy } from '@/hooks/use-dashboard-view';
 import { useMeasureHeads, type Heads } from '@/hooks/use-measure-heads';
-import type { Rows } from '@/lib/dashboard/rows-layout';
+import type { Answer } from '@/lib/dashboard/queries';
 import { settle } from '@/lib/dashboard/sorts';
 import { readState, writeState, type ViewState } from '@/lib/dashboard/state';
 import { headsOf, WORDS } from './dashboard';
@@ -43,7 +43,7 @@ type Chart = ComponentProps<typeof ViewChart>;
 interface ViewOnProps extends Partial<Frame>, Partial<Pick<Chart, 'words' | 'focus' | 'heads'>> {
   state: ViewState;
   /** The answer it draws, the state's; none before the first. */
-  answer?: Rows;
+  answer?: Answer;
 }
 
 /** The view at `state` in its card, on `answer`, under the card's head where the test gives one; what a press on what it draws leads to is nothing, unless given. */
@@ -81,7 +81,7 @@ interface HeadedViewProps extends Pick<ViewOnProps, 'words'> {
   /** The state it opens on, as an address carries it. */
   from: string;
   /** The answer it draws at a state. */
-  answer: (state: ViewState) => Rows;
+  answer: (state: ViewState) => Answer;
   /** Told each move: the state as an address carries it, and whether it replaces the entry. */
   onState?: (state: string, replace: boolean) => void;
   /** What a heading's menu's sign opens; none, nothing. */

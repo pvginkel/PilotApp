@@ -7,7 +7,7 @@
 import { vi } from 'vitest';
 import type { Heads } from '@/hooks/use-measure-heads';
 import type { Words } from '@/lib/dashboard/describe';
-import type { Catalogue, SavedView } from '@/lib/dashboard/queries';
+import type { Answer, Catalogue, SavedView } from '@/lib/dashboard/queries';
 import type { Rows } from '@/lib/dashboard/rows-layout';
 import { measureKey, readState, type ViewState } from '@/lib/dashboard/state';
 
@@ -138,13 +138,13 @@ export function answerAt(state: ViewState, figures: Record<string, Record<string
   return answerOf(measures, rows, state.sort === null ? {} : { sort: state.sort });
 }
 
-/** The headings over `rows`, each its measure's label, what they do as calls a test reads. */
-export function headsOf(rows: Rows, over: Partial<Heads> = {}): Heads {
-  const names = rows.measures.map(({ label }) => label);
+/** The headings over `answer`, each its measure's label, what they do as calls a test reads. */
+export function headsOf(answer: Answer, over: Partial<Heads> = {}): Heads {
+  const names = answer.measures.map(({ label }) => label);
   return {
-    state: readState(rows.address),
-    answer: rows,
-    sorted: rows.sort,
+    state: readState(answer.address),
+    answer,
+    sorted: 'sort' in answer ? answer.sort : null,
     names,
     titles: names,
     open: null,
