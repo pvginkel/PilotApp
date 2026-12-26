@@ -17,7 +17,7 @@
  */
 
 import { readFile } from 'node:fs/promises';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { allowClipboard, copied, expectCopied } from '../support/clipboard';
 import { TALLY, type Collection } from '../support/collection';
@@ -586,6 +586,39 @@ test.describe('The table', () => {
     await expect.poll(() => dashboard.tableScroll()).toEqual({ top: 90, left: 60 });
     await dashboard.rowsPresentation.click();
     await expect.poll(() => dashboard.scrollTop()).toBe(40);
+  });
+
+  test('and Rows start at their top in another place, and stand where they were left as Back leads to the one before; a sort moves neither', async ({ page, people, projects, collection, shell, dashboard }) => {
+    await setDesktopViewport(page, { width: 1000, height: 420 });
+    const { recipeBox, chip } = await tally(people, projects, collection);
+    const view = `t=all&by=call&m=cost.sum&m=tokens.sum&${chip}&col=none`;
+    // The recipe box's calls alone, enough of them that the scroll left would still stand.
+    const narrower = view.replace(chip, `c=project:${recipeBox}`);
+    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(view)}`);
+    await expect(dashboard.rows).toHaveCount(TALLY.calls);
+    await dashboard.settled();
+    const left = 90;
+    const room = (box: Locator) => box.evaluate((element) => element.scrollHeight - element.clientHeight);
+
+    await dashboard.main.evaluate((main, to) => (main.scrollTop = to), left);
+    await dashboard.go(dashboardAddress(`${view}&o=desc,tokens.sum`));
+    await expect(dashboard.measure('Tokens').arrow).toHaveText('▼');
+    expect(await dashboard.scrollTop()).toBe(left);
+    await dashboard.go(dashboardAddress(narrower));
+    await expect(dashboard.rows).not.toHaveCount(TALLY.calls);
+    await expect.poll(() => dashboard.scrollTop()).toBe(0);
+    expect(await room(dashboard.main)).toBeGreaterThan(left);
+    await page.goBack();
+    await expect(dashboard.rows).toHaveCount(TALLY.calls);
+    await expect.poll(() => dashboard.scrollTop()).toBe(left);
+
+    await dashboard.go(dashboardAddress(`${view}&p=table`));
+    await expect(dashboard.tableRows).toHaveCount(TALLY.calls);
+    await dashboard.table.evaluate((wrap, to) => (wrap.scrollTop = to), left);
+    await dashboard.go(dashboardAddress(`${narrower}&p=table`));
+    await expect(dashboard.tableRows).not.toHaveCount(TALLY.calls);
+    await expect.poll(() => dashboard.tableScroll()).toEqual({ top: 0, left: 0 });
+    expect(await room(dashboard.table)).toBeGreaterThan(left);
   });
 
   test('’s Copy puts every row on the clipboard tab-separated, the All row first, and CSV downloads them comma-separated', async ({

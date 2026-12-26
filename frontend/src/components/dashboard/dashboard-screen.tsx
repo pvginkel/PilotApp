@@ -268,8 +268,10 @@ function View(props: ViewProps) {
   // card reads none of them, so their updates re-render By's list alone.
   useQuery({ ...byCountsQuery(state === null ? '' : scopeKey(state)), notifyOnChangeProps: [] });
   const label = useValueLabels(namedIn(state, drawn.state));
-  const mainScroll = useKeptScroll(tab.id, 'main', '');
-  const tableScroll = useKeptScroll(tab.id, 'table', '');
+  // A view drawn in another place starts at its top; Rows and Table draw one answer, of one place, each in its own box.
+  const drawnAt = drawn.state === null ? undefined : placeKey(drawn.state);
+  const mainScroll = useKeptScroll(tab.id, 'main', drawnAt);
+  const tableScroll = useKeptScroll(tab.id, 'table', drawnAt);
   const drawerScroll = useKeptScroll(tab.id, 'drawer', drawerShows(state));
   // The list a conversation was opened from is held while that is read, for the way back.
   useQuery({ ...itemsQuery(listLeft(state)), enabled: false });

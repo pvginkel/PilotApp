@@ -6,9 +6,10 @@
  * meanwhile, as in a drawer that takes its width, moves the box to its end, which is no scroll of theirs.
  * Where it is scrolled to is kept a moment after a scroll, and as the box or the tab leaves the screen.
  *
- * A box that shows one thing after another, as the drawer does, says which, `shows`: where the tab was
- * left is that of what it shows as the tab comes to hand, anything else starts at its top, and what it
- * showed before while the tab is at hand stands where it was left.
+ * A box shows one thing after another, the drawer its lists and its conversations, the main area and the
+ * table the view in one place after another, and says which, `shows`: where the tab was left is that of
+ * what it shows as the tab comes to hand, anything else starts at its top, and what it showed before
+ * while the tab is at hand stands where it was left.
  *
  * What a person opened in a box is the page's, and so is its height: the browser keeps where the box would
  * stand with all of it folded, as a reload finds it, and the page where it stands. An element that is open is
@@ -69,7 +70,7 @@ export interface KeptBox {
   returning: () => boolean;
 }
 
-/** `shows` '' for a box that always shows the same; null while the box is closed, and undefined until the page can tell. */
+/** `shows` null while the box is closed, and undefined until the page can tell. */
 export function useKeptScroll(id: string, box: ScrollBox, shows: string | null | undefined): KeptBox {
   // What it showed as the tab came to hand, and where each thing shown since was left.
   const [first, setFirst] = useState(shows);
