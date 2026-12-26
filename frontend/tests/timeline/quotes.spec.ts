@@ -3,9 +3,9 @@
  * Markdown — an item on the timeline, a confirmation's details, a document's overlay, the handbook,
  * the project document, a Markdown attachment — each going to what it quotes: an item to its
  * address, a block to its own, opening the overlay where its document is a card, and a path to its
- * file's overlay, the handbook's, the journal's, the project document's or an attachment's. Inside a code span or
- * a fence, or behind a backslash escape, a tag shows as written, as does a tag naming a path that is
- * no quote.
+ * file's overlay, the handbook's, the journal's, the project document's or an attachment's. Which
+ * tags are quotes, and that any other shows as written, are src/lib/chat/quotes.test.ts's and
+ * quotes.browser.test.tsx's.
  */
 
 import { test, expect } from '../support/fixtures';
@@ -24,7 +24,7 @@ const tag = (kind: 'item' | 'block', id: string, title: string) => `<quoted_${ki
 const pathTag = (path: string, title: string) => `<quoted_path path="${path}">${title}</quoted_path path="${path}">`;
 
 test.describe('A quote', () => {
-  test('on a timeline item is a chip: an item’s goes to the item, a block’s to the block, opening the overlay where its document is a card; in a code span or a fence, or behind a backslash escape, the tag shows as written', async ({
+  test('on a timeline item is a chip: an item’s goes to the item, a block’s to the block, opening the overlay where its document is a card', async ({
     page,
     people,
     projects,
@@ -37,21 +37,12 @@ test.describe('A quote', () => {
     const card = await projects.place(id, { kind: 'document', title: 'The trip', text: CARD });
     const item = tag('item', decision, 'Which tent?');
     const block = tag('block', `${card}/D1`, 'The tent to take');
-    const notice = await projects.place(id, {
-      kind: 'notice',
-      title: 'Quoted',
-      text: `See ${item} and ${block}.\n\nIn a span: \`${item}\`\n\n\`\`\`\n${block}\n\`\`\`\n\nEscaped: \\${item}\n`,
-    });
+    const notice = await projects.place(id, { kind: 'notice', title: 'Quoted', text: `See ${item} and ${block}.\n` });
     await timeline.open(id);
 
     const text = timeline.item(notice).text;
     const chips = text.getByTestId('chat.quote');
     await expect(chips).toHaveText(['Which tent?', 'The tent to take']);
-    await expect(chips.first()).toHaveAttribute('data-quote', `item ${decision}`);
-    await expect(chips.last()).toHaveAttribute('data-quote', `block ${card}/D1`);
-    await expect(text.locator('code')).toHaveText([item, block]);
-    await expect(text.getByText('Escaped:')).toHaveText(`Escaped: ${item}`);
-    await expect(text).not.toContainText('pilot-quote');
 
     await chips.first().click();
     await expect(page).toHaveURL(await projects.linkAt(addressOf(id, decision)));
@@ -64,7 +55,7 @@ test.describe('A quote', () => {
     await expect(overlay.blockAt('D1').root).toBeVisible();
   });
 
-  test('by a path is a chip opening the handbook’s, the journal’s, the project document’s or an attachment’s tab; a path naming any other file shows as written', async ({
+  test('by a path is a chip opening the handbook’s, the journal’s, the project document’s or an attachment’s tab', async ({
     page,
     people,
     projects,
@@ -83,7 +74,6 @@ test.describe('A quote', () => {
       { title: 'Tent notes', filename: 'tent-notes.md', content_type: 'text/markdown', content: '# Tent notes\n\nThe dome is lighter.\n' },
     ]);
     const { batch } = (await projects.item(id, sketches)).attachments[0]!;
-    const unknown = [pathTag('notes.md', 'Notes'), pathTag('../handbook.md', 'Up'), pathTag('journals.md', 'Journals')];
     const notice = await projects.place(id, {
       kind: 'notice',
       title: 'Read these',
@@ -92,7 +82,6 @@ test.describe('A quote', () => {
         pathTag('journal.md', 'Journal'),
         pathTag('project.md', 'The trip plan'),
         pathTag(`attachments/${batch}/tent-notes.md`, 'Tent notes'),
-        ...unknown,
       ].join(' and '),
     });
     await timeline.open(id);
@@ -100,9 +89,6 @@ test.describe('A quote', () => {
     const text = timeline.item(notice).text;
     const chips = text.getByTestId('chat.quote');
     await expect(chips).toHaveText(['Handbook', 'Journal', 'The trip plan', 'Tent notes']);
-    await expect(chips.nth(1)).toHaveAttribute('data-quote', 'path journal.md');
-    await expect(chips.nth(3)).toHaveAttribute('data-quote', `path attachments/${batch}/tent-notes.md`);
-    for (const written of unknown) await expect(text).toContainText(written);
 
     await chips.nth(0).click();
     await expect(page).toHaveURL(handbookAddress(id));

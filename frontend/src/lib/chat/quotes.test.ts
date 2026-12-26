@@ -1,4 +1,7 @@
-/** A quote tag while its text streams in (F39.3, F40.4); the chip's press is tests/timeline/quotes.spec.ts's. */
+/**
+ * Which tags of a text are quotes (F39.3), and one while its text streams in (F40.4). What is no quote
+ * shows as written, quotes.browser.test.tsx's; the chip's press is tests/timeline/quotes.spec.ts's.
+ */
 
 import { expect, test } from 'vitest';
 import { hungAt } from '@/hooks/use-timeline';
@@ -10,6 +13,28 @@ import { attachment, item, work } from '@/testing/timeline';
 
 const PATH = 'attachments/2/day1/tent.md';
 const QUOTE = `<quoted_path path="${PATH}">The tent</quoted_path path="${PATH}">`;
+
+/** What each link of a text's Markdown quotes. */
+const quotesIn = (text: string) => [...quotesToLinks(text).markdown.matchAll(/\((pilot-quote:.*?)\)/g)].map(([, link]) => parseQuoteHref(link!));
+
+test('an item’s tag and a block’s are quotes, and none in a code span or a fence, or behind a backslash escape', () => {
+  const item = '<quoted_item id="i-1">Which tent?</quoted_item id="i-1">';
+  const block = '<quoted_block id="i-2/D1">The tent to take</quoted_block id="i-2/D1">';
+  const written = `In a span: \`${item}\`\n\n\`\`\`\n${block}\n\`\`\`\n\nEscaped: \\${item}\n`;
+  const text = `See ${item} and ${block}.\n\n${written}`;
+  expect(quotesToLinks(text).markdown).toBe(`See [Which tent?](pilot-quote:item/i-1) and [The tent to take](pilot-quote:block/i-2%2FD1).\n\n${written}`);
+  expect(quotesIn(text)).toMatchObject([
+    { kind: 'item', id: 'i-1' },
+    { kind: 'block', id: 'i-2/D1' },
+  ]);
+});
+
+test('a tag by the path of the handbook, the journal, the project document or an attachment is a quote, and none by any other path', () => {
+  const tag = (path: string) => `<quoted_path path="${path}">The file</quoted_path path="${path}">`;
+  const known = ['handbook.md', 'journal.md', 'project.md', 'attachments/1/tent-notes.md'];
+  expect(quotesIn(known.map(tag).join(' and '))).toMatchObject(known.map((id) => ({ kind: 'path', id })));
+  for (const other of ['notes.md', '../handbook.md', 'journals.md']) expect(quotesToLinks(tag(other)).markdown, other).toBe(tag(other));
+});
 
 test('nothing of a quote’s tag shows while it streams in, wherever it is cut, and the chip’s link once it has closed', () => {
   const whole = `The sketch: ${QUOTE}`;
