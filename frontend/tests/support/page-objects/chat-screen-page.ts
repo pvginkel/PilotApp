@@ -7,10 +7,10 @@ import { ChatPage } from './chat-page';
 /**
  * The environment picker (F176), its page form or its modal by its test id: its frame, its head's
  * title, arrow back and cross, the find field, the rows of the list, the Pilot row, the row that
- * swaps to the managed ones with their count, the managed ones' heading in a search and the line of
- * no match; the folder screen, its list, its skeleton rows, its folders and its failure's line.
+ * swaps to the managed ones with their count and the line of no match; the folder screen, its list,
+ * its skeleton rows, its folders and its failure's line.
  */
-export class EnvPickerPage {
+class EnvPickerPage {
   readonly root: Locator;
   readonly title: Locator;
   readonly back: Locator;
@@ -22,7 +22,6 @@ export class EnvPickerPage {
   readonly pilot: Locator;
   readonly managed: Locator;
   readonly managedCount: Locator;
-  readonly managedHead: Locator;
   readonly none: Locator;
   /** The folder screen, KubeCoder's line over its list. */
   readonly folders: Locator;
@@ -43,7 +42,6 @@ export class EnvPickerPage {
     this.pilot = page.getByTestId(`${testId}.pilot`);
     this.managed = page.getByTestId(`${testId}.managed`);
     this.managedCount = page.getByTestId(`${testId}.managed.count`);
-    this.managedHead = page.getByTestId(`${testId}.managed-head`);
     this.none = page.getByTestId(`${testId}.none`);
     this.folders = page.getByTestId(`${testId}.folders`);
     this.folderList = page.getByTestId(`${testId}.folders.list`);
