@@ -24,8 +24,12 @@ const TABS: { screen: Screen; label: string; Icon: ComponentType<SVGAttributes<S
 ];
 
 export function ScreenNav({ screens }: { screens: Screens }) {
+  return <ScreenTabs screens={screens} dot={useChatTabDot()} />;
+}
+
+/** The tabs, Chat's with its `dot`. */
+export function ScreenTabs({ screens, dot }: { screens: Screens; dot: boolean }) {
   const router = useRouter();
-  const dot = useChatTabDot();
   const go = (event: MouseEvent, screen: Screen) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
