@@ -32,18 +32,14 @@ export class SessionLogPage {
   readonly log: Locator;
   readonly turns: Locator;
   readonly turnEnds: Locator;
-  /** What the server sent each turn, as Pilot's message: its text, clamped, and under it Pilot and the time; and its More and Less. */
+  /** What the server sent each turn, as Pilot's message: its text, clamped. */
   readonly sent: Locator;
   readonly sentTexts: Locator;
-  readonly sentEnds: Locator;
-  readonly sentMore: Locator;
-  readonly sentLess: Locator;
   readonly texts: Locator;
   readonly tools: Locator;
   readonly runs: Locator;
   readonly agents: Locator;
   readonly phantom: Locator;
-  readonly failures: Locator;
   readonly notices: Locator;
   /** The effects whose call no record shows; a call's own stand in its line's place, among `tools`. */
   readonly effects: Locator;
@@ -54,7 +50,6 @@ export class SessionLogPage {
   /** Under the tail of a job retried: that it was, and its words, the link to the retry's log. */
   readonly retried: Locator;
   readonly retriedLink: Locator;
-  readonly failed: Locator;
   /** On a phone, the link icon and Discuss in its head (F187.1). */
   readonly link: Locator;
   readonly discuss: Locator;
@@ -83,15 +78,11 @@ export class SessionLogPage {
     this.turnEnds = this.log.getByTestId('session-log.turn-end');
     this.sent = this.log.getByTestId('session-log.sent');
     this.sentTexts = this.log.getByTestId('session-log.sent.text');
-    this.sentEnds = this.log.getByTestId('session-log.sent.end');
-    this.sentMore = this.log.getByTestId('session-log.sent.text.more');
-    this.sentLess = this.log.getByTestId('session-log.sent.text.less');
     this.texts = this.log.getByTestId('chat.text');
     this.tools = this.log.getByTestId('chat.tool');
     this.runs = this.log.getByTestId('chat.run');
     this.agents = this.log.getByTestId('chat.agent');
     this.phantom = this.log.getByTestId('chat.phantom');
-    this.failures = this.log.getByTestId('chat.failure');
     this.notices = this.log.getByTestId('chat.notice');
     this.effects = this.log.getByTestId('chat.effect');
     this.cue = this.log.getByTestId('session-log.cue');
@@ -99,7 +90,6 @@ export class SessionLogPage {
     this.tail = this.log.getByTestId('session-log.tail');
     this.retried = this.log.getByTestId('session-log.retried');
     this.retriedLink = this.log.getByTestId('session-log.retried.link');
-    this.failed = this.overlay.getByTestId('overlay.failed');
     this.link = this.overlay.getByTestId('overlay.link');
     this.discuss = this.overlay.getByTestId('overlay.discuss');
     this.debrief = this.overlay.getByTestId('overlay.debrief');

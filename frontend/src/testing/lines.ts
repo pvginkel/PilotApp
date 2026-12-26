@@ -1,4 +1,4 @@
-/** Measures of a step line or a working cue in a browser test: its icon against its words, tests/support/lines.ts's. */
+/** Measures of a step line or a working cue: its icon against its words. */
 
 import type { Locator } from 'vitest/browser';
 import { boxOf } from '@/testing/boxes';
