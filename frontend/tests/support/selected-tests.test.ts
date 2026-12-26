@@ -206,9 +206,7 @@ describe('A selection', () => {
   }
 
   test('takes the suite’s own spec that imports a value from a changed module', () => {
-    expect(partsOf(['frontend/src/lib/config/new-version.ts'], [], FRONTEND).readers).toContain(
-      'tests/infrastructure/deployment/deployment-banner.spec.ts',
-    );
+    expect(partsOf(['frontend/src/lib/dashboard/figures.ts'], [], FRONTEND).readers).toContain('tests/dashboard/series.spec.ts');
   });
 
   test('is the core alone where nothing else is taken, less what is slow', async () => {

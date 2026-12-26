@@ -1,47 +1,18 @@
 /**
  * Authentication Flow Tests
  *
- * Tests for OIDC authentication integration including:
- * - Auth loading and error states
- * - Login redirect on 401 (skipped - OIDC disabled in test backend)
- * - User display and dropdown
+ * Tests for OIDC authentication integration:
+ * - Login redirect on 401, the path and its query kept for the way back
+ * - The gate's words on a 500, and its Retry, which signs in by the real session and its name
  * - Logout flow
- * - App shell layout tests are in auth-shell.spec.ts (requires use_app_shell)
+ * How the person's name, avatar and menu look is src/components/shell/avatar-menu.browser.test.tsx's.
  */
 
 import { test, expect } from '../../support/fixtures-infrastructure'
 import { AuthPage } from './AuthPage'
 
 test.describe('Authentication', () => {
-  test.describe('Auth Loading State', () => {
-    test('shows loading indicator before auth completes', async ({ page, auth }) => {
-      await auth.clearSession()
-      await auth.createSession({ name: 'Test User', roles: ['editor'] })
-
-      await page.goto('/')
-
-      const authPage = new AuthPage(page)
-      await authPage.waitForAuthenticated()
-      await expect(authPage.userDropdownTrigger).toBeVisible()
-    })
-  })
-
   test.describe('Login Redirect on 401', () => {
-    test('redirects to login when not authenticated', async ({ page, auth }) => {
-      await auth.clearSession()
-      await auth.forceError(401)
-
-      const loginRequestPromise = page.waitForRequest(request =>
-        request.url().includes('/api/auth/login')
-      )
-
-      await page.goto('/')
-
-      const loginRequest = await loginRequestPromise
-      expect(loginRequest.url()).toContain('/api/auth/login')
-      expect(loginRequest.url()).toContain('redirect=')
-    })
-
     test('preserves full path including query params in redirect', async ({ page, auth }) => {
       await auth.clearSession()
       await auth.forceError(401)
@@ -96,46 +67,7 @@ test.describe('Authentication', () => {
     })
   })
 
-  test.describe('Authenticated User Display', () => {
-    test('displays user name in top bar when authenticated', async ({ page, auth }) => {
-      await auth.createSession({ name: 'John Doe', roles: ['editor'] })
-
-      await page.goto('/')
-
-      const authPage = new AuthPage(page)
-      await authPage.waitForAuthenticated()
-
-      await expect(authPage.userName).toHaveText('John Doe')
-    })
-
-    test('displays "Unknown User" when name is null', async ({ page, auth }) => {
-      await auth.createSession({ name: null, email: 'test@example.com', roles: ['editor'] })
-
-      await page.goto('/')
-
-      const authPage = new AuthPage(page)
-      await authPage.waitForAuthenticated()
-
-      await expect(authPage.userName).toHaveText('Unknown User')
-    })
-  })
-
   test.describe('Logout Flow', () => {
-    test('shows dropdown menu when clicking user name', async ({ page, auth }) => {
-      await auth.createSession({ name: 'Dropdown User', roles: ['editor'] })
-
-      await page.goto('/')
-
-      const authPage = new AuthPage(page)
-      await authPage.waitForAuthenticated()
-
-      await authPage.openUserDropdown()
-
-      await authPage.waitForDropdownOpen()
-      await expect(authPage.userDropdownMenu).toBeVisible()
-      await expect(authPage.logoutButton).toBeVisible()
-    })
-
     test('clicking logout navigates to logout endpoint', async ({ page, auth }) => {
       await auth.createSession({ name: 'Logout User', roles: ['editor'] })
 

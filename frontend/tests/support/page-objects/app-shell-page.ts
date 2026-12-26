@@ -3,7 +3,7 @@ import { BasePage } from './base-page';
 
 /**
  * Page object for template infrastructure: top bar, sidebar, mobile menu,
- * deployment banner, and toast viewport.
+ * and toast viewport.
  */
 export class AppShellPage extends BasePage {
   readonly root: Locator;
@@ -16,8 +16,6 @@ export class AppShellPage extends BasePage {
   readonly mobileSidebar: Locator;
   readonly toastViewport: Locator;
   readonly toastItems: Locator;
-  readonly deploymentBanner: Locator;
-  readonly deploymentReloadButton: Locator;
 
   constructor(page: Page) {
     super(page);
@@ -31,8 +29,6 @@ export class AppShellPage extends BasePage {
     this.mobileSidebar = page.getByTestId('app-shell.sidebar.mobile');
     this.toastViewport = page.getByTestId('app-shell.toast.viewport');
     this.toastItems = page.getByTestId('app-shell.toast.item');
-    this.deploymentBanner = page.getByTestId('deployment.banner');
-    this.deploymentReloadButton = page.getByTestId('deployment.banner.reload');
   }
 
   sidebarLink(slug: string, options?: { variant?: 'desktop' | 'mobile' }): Locator {

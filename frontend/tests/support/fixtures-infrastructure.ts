@@ -53,7 +53,6 @@ export type InfrastructureFixtures = {
   backendLogs: BackendLogCollector;
   frontendLogs: FrontendLogCollector;
   appLogs: ServiceLogCollector;
-  sseTimeout: number;
   testEvents: TestEventCapture;
   toastHelper: ToastHelper;
   fileUploadHelper: FileUploadHelper;
@@ -113,10 +112,6 @@ export const infrastructureFixtures = base.extend<InfrastructureFixtures, Intern
 
     baseURL: async ({ frontendUrl }, use) => {
       await use(frontendUrl);
-    },
-
-    sseTimeout: async ({}, use) => {
-      await use(35_000);
     },
 
     page: async ({ page, _serviceManager }, use) => {
