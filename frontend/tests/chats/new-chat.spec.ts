@@ -15,7 +15,8 @@
  * The environment's start, which a folder's pick asks as it lands, goes on in the background: one
  * that failed shows nothing before the Send, which starts the environment again, and one still under
  * way the Send joins, on the server (backend/tests/services/environment_person_start/). A pick the page
- * form completes while the modal stands is src/hooks/use-new-chat.browser.test.tsx's.
+ * form completes while the modal stands waits, asking no start, and lands as the modal closes; what
+ * else becomes of it is src/hooks/use-new-chat.browser.test.tsx's.
  *
  * The worker's backend holds every chat its earlier specs made, everyone's, and its fleet their
  * environments, so a spec names its chats and environments uniquely.
@@ -23,7 +24,7 @@
 
 import type { Page, Request } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
-import { makeUnique } from '../support/helpers';
+import { makeUnique, waitForUiState } from '../support/helpers';
 import { slowNetwork } from '../support/network';
 import type { Controller } from '../support/controller';
 import { line, text } from '../chat/chat-tab/support';
@@ -317,7 +318,7 @@ test.describe('Send on a new chat', () => {
     await again();
   });
 
-  test("after a start the folder's pick began fails, shows nothing of it; the Send starts the environment again, a failure then ending the turn with its reason, the chat made and stopped", async ({
+  test("a pick the page form completes while New chat's modal stands lands as the modal closes, its start asked then; after that start fails, nothing of it shows; the Send starts the environment again, a failure then ending the turn with its reason, the chat made and stopped", async ({
     people,
     controller,
     chatScreen,
@@ -331,14 +332,28 @@ test.describe('Send on a new chat', () => {
     const view = chatScreen.chat;
     const asked = starts(page);
 
-    const answered = startAnswer(page, env);
+    // The pick completes while New chat's modal stands, its folders' read held until then: it waits, the modal open, and lands as the modal closes.
+    await controller.holdFolders(env);
     await chatScreen.picker.env(env).click();
+    await expect(chatScreen.picker.skeleton).toHaveCount(2);
+    await chatScreen.list.newChat.click();
+    await expect(chatScreen.modal.root).toBeVisible();
+    const landed = waitForUiState(page, 'env-picker.folders', 'ready');
+    await controller.holdFolders(env, false);
+    expect((await landed).metadata).toEqual({ env_id: env, outcome: 'picked' });
+    await expect(chatScreen.modal.root).toBeVisible();
+    await expect(chatScreen.line).toBeEmpty();
+    expect(asked).toEqual([]);
+    const answered = startAnswer(page, env);
+    await chatScreen.modal.close.click();
+    await expect(chatScreen.modal.root).toHaveCount(0);
     await answered;
     await expect.poll(() => controller.status(env)).toBe('error');
 
     // Its line and its composer as after any pick.
     await expect(chatScreen.lineEnv).toHaveText(`${env}-name`);
     await expect(chatScreen.lineFolder).toHaveText('Camp');
+    await expect(chatScreen.picker.root).toHaveCount(0);
     await expect(view.box).not.toHaveClass(/\boff\b/);
     await expect(view.field).toBeFocused();
     await expect(view.send).toHaveAttribute('title', 'Send (Ctrl+Enter)');
