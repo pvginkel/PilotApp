@@ -376,7 +376,7 @@ def _run_vitest(args, report_dir, frontend, results):
         cmd.append(f"--bail={args.max_failures}")
 
     col = progress_start("Running frontend unit tests")
-    ok, detail, peak_mb = _run_cmd(cmd, cwd=frontend, timeout=900)
+    ok, detail, peak_mb = _run_cmd(cmd, cwd=frontend, timeout=2700)
     progress_end(ok, col)
     results.append(StepResult("frontend unit", ok, detail, peak_mb, suite=True,
                               counts=report_counts(report)))

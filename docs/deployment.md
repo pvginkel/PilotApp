@@ -120,8 +120,8 @@ prefers srvk8s1, the node for Jenkins' pods (D366).
   half that finds a small node full takes the other, and where neither has room it runs beside
   Playwright on srvk8s1 and does not wait (D367, D412). Each pod is limited to 2.4 cores, which leaves
   production's pods a share of a small node's three, and requests `100m`, since those pods request
-  none and a larger request would outweigh them. `run-suite` stops pytest after 45 minutes, so that a
-  busy node makes a build slow and not red (D372).
+  none and a larger request would outweigh them. `run-suite` stops pytest after 45 minutes, and the
+  unit suite too, so that a busy node makes a build slow and not red (D372).
 - **The unit suite's**, `pilot-frontend-unit-validation-<n>`, goes where Playwright's does and gives
   way to it, since Playwright is the longer of the two: it requests `100m`, a tenth of Playwright's,
   and is limited to three of srvk8s1's eight cores, where Playwright uses five at most (D411).
