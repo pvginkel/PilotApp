@@ -74,6 +74,7 @@ test.describe('Authentication', () => {
 
       await authPage.waitForErrorScreen()
       await expect(authPage.errorScreen).toBeVisible()
+      await expect(authPage.errorScreen).toContainText('The server encountered an error.')
       await expect(authPage.retryButton).toBeVisible()
     })
 
