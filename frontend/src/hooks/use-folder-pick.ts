@@ -1,12 +1,13 @@
 /**
  * The environment picker's folder step (F176.6, F176.8): a pick of an environment reads its
- * folders at once, whatever its status, and starts nothing, GET /api/environments/<env_id>/folders,
- * each an absolute path: several are the folder screen's list, and one is the pick, taken at once.
- * The environment's start is what the pick opens, New chat's (`chat-screen.tsx`).
+ * folders at once, whatever its status, and starts nothing, each an absolute path: several are the
+ * folder screen's list, and one is the pick, taken at once. The environment's start is what the pick
+ * opens, New chat's (`chat-screen.tsx`).
  *
  * The screen meanwhile is loading, for as long as the read takes. A failed read is the
  * controller's title, its detail the line's tooltip; a second pick of the environment reads it
- * again.
+ * again. The step takes the read as a call, `readFolders` the picker's: GET
+ * /api/environments/<env_id>/folders.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -24,6 +25,9 @@ type FolderScreen =
   | { phase: 'folders'; folders: string[] }
   | { phase: 'failed'; reason: string | null; detail: string | null };
 
+/** What a read of an environment's folders answers: the folders, each an absolute path; or the failure's reason and tooltip, none for "Failed" alone. */
+export type FoldersRead = { folders: string[] } | { reason: string | null; detail: string | null };
+
 interface Asked {
   env: FleetEnvironment;
   /** Picked by Enter: the first folder highlighted once they show. */
@@ -40,17 +44,22 @@ interface FolderPick {
   back: () => void;
 }
 
-async function readFolders(envId: string) {
-  const result = await api.GET('/api/environments/{env_id}/folders', { params: { path: { env_id: envId } } });
+/** Reads the environment's folders from the server. */
+export async function readFolders(env: FleetEnvironment): Promise<FoldersRead> {
+  const result = await api.GET('/api/environments/{env_id}/folders', { params: { path: { env_id: env.env_id } } });
   if (result.error) throw toApiError(result.error, result.response.status);
-  return result.data;
+  const { folders, reason, detail } = result.data;
+  return folders === null ? { reason, detail } : { folders };
 }
 
-export function useFolderPick(onPicked: (env: FleetEnvironment, folder: string) => void): FolderPick {
+/** The folder step on `read`, asked once at each pick of an environment; one refused is "Failed" alone. */
+export function useFolderPick(read: (env: FleetEnvironment) => Promise<FoldersRead>, onPicked: (env: FleetEnvironment, folder: string) => void): FolderPick {
   const [asked, setAsked] = useState<Asked | null>(null);
   const [screen, setScreen] = useState<FolderScreen>({ phase: 'loading' });
+  const reads = useRef(read);
   const picked = useRef(onPicked);
   useEffect(() => {
+    reads.current = read;
     picked.current = onPicked;
   });
 
@@ -62,14 +71,14 @@ export function useFolderPick(onPicked: (env: FleetEnvironment, folder: string) 
       endUiState(SCOPE, { env_id: env.env_id, outcome: typeof next === 'string' ? next : next.phase });
       if (next !== 'picked') setScreen(next);
     };
-    readFolders(env.env_id).then(
-      ({ folders, reason, detail }) => {
+    reads.current(env).then(
+      (answer) => {
         if (!live) return;
-        if (folders === null) land({ phase: 'failed', reason, detail });
-        else if (folders.length === 1) {
+        if (!('folders' in answer)) land({ phase: 'failed', ...answer });
+        else if (answer.folders.length === 1) {
           land('picked');
-          picked.current(env, folders[0]);
-        } else land({ phase: 'folders', folders });
+          picked.current(env, answer.folders[0]);
+        } else land({ phase: 'folders', folders: answer.folders });
       },
       () => {
         if (live) land({ phase: 'failed', reason: null, detail: null });

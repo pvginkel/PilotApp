@@ -41,6 +41,9 @@
  * On a phone the modal is a view of its own (F176.12): the whole screen with no edge, shadow or
  * cross, its head a view's, the arrow back at its left going back a level and on your environments
  * closing it, as Esc does; its opener keeps it in the browser's history, which Back takes off.
+ *
+ * `EnvPicker` is the picker on the live fleet and the server's read of an environment's folders;
+ * `EnvPickerSheet` draws it, on the fleet and the read it is handed.
  */
 
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
@@ -51,7 +54,7 @@ import { PilotIcon } from '@/components/shared/pilot-icon';
 import { focusLost, PopSheet } from '@/components/shared/pop-sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFleet } from '@/hooks/use-fleet';
-import { useFolderPick } from '@/hooks/use-folder-pick';
+import { readFolders, useFolderPick, type FoldersRead } from '@/hooks/use-folder-pick';
 import { usePhone } from '@/hooks/use-phone';
 import { useEscape } from '@/lib/keys';
 import { cwdLabel, labelOf, matches, named, splitFleet, type Fleet, type FleetEnvironment } from '@/lib/fleet';
@@ -101,18 +104,30 @@ type EnvPickerProps = Switches & {
 };
 
 export function EnvPicker(props: EnvPickerProps) {
-  const { form, pilot, repo, onClose, opener, testId } = props;
+  const fleet = useFleet();
+  return <EnvPickerSheet {...props} fleet={fleet} readFolders={readFolders} />;
+}
+
+type EnvPickerSheetProps = EnvPickerProps & {
+  /** The fleet as it stands now; undefined until it is read, the lists then empty. */
+  fleet: Fleet | undefined;
+  /** Reads a picked environment's folders for the folder screen, once at each pick: the folders, or why they could not be read. */
+  readFolders: (env: FleetEnvironment) => Promise<FoldersRead>;
+};
+
+/** The picker drawn: its text, its list, its highlight and its folder screen are its own, new each time it opens. */
+export function EnvPickerSheet(props: EnvPickerSheetProps) {
+  const { form, pilot, repo, onClose, opener, testId, fleet } = props;
   const modal = form === 'modal';
   const phone = usePhone();
   // On a phone the modal is a view: no cross and no press outside, its arrow and Esc closing it.
   const view = modal && phone;
-  const fleet = useFleet();
   const [managedView, setManagedView] = useState(false);
   const [text, setText] = useState('');
   const [chosen, setChosen] = useState<RowKey | null>(null);
   const list = useRef<HTMLDivElement>(null);
   // The folder step yields an environment and a folder; a picker with none never opens it.
-  const folderPick = useFolderPick((env, folder) => {
+  const folderPick = useFolderPick(props.readFolders, (env, folder) => {
     if (props.folders) props.onPick({ env, folder });
   });
   const { asked, screen } = folderPick;
