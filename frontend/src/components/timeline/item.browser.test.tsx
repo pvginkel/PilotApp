@@ -2,8 +2,7 @@
  * An item as the timeline draws it where nothing of it writes: a done line, its actions under the
  * mouse (F13.8), what its title and a tap open (F13.3, F13.9) and Pilot's job on it (F13.7, F59.1);
  * the line of an item Pilot is working on, on a phone; and a flash, an arrival's or a jump's
- * (F185.7), under either motion (D175). An open ask, a notice's Read and an Undo write, and are the
- * timeline's specs'.
+ * (F185.7), under either motion (D175).
  */
 
 import { describe, expect, test, vi } from 'vitest';

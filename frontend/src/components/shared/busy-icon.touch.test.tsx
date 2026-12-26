@@ -1,4 +1,4 @@
-/** A button that starts Pilot's work, on a phone (F59.3): with no hover it keeps its icon. The mark that takes the icon's place under a mouse is starts-work.spec.ts's. */
+/** A button that starts Pilot's work, on a phone (F59.3): with no hover it keeps its icon. The mark that takes the icon's place under a mouse is starts-work.browser.test.tsx's, under timeline/. */
 
 import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';

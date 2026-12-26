@@ -675,8 +675,9 @@ withdrawal and Retry; `test_job_use_pause.py` what goes on under a pause), `test
 (`backend/tests/services/working_on/test_working_on_cancel.py`); the setup's line, its Retry and the
 pause at Create, in `frontend/tests/projects/create-project.spec.ts`; a job on the line of the item
 it follows from, its forms, its Retry, and the job in an opened document's head and a run's log's, on
-a phone too, in `frontend/tests/timeline/jobs.spec.ts`; a job in an open item's head, on a phone's
-row and in a wait's menu, in `item-head.browser.test.tsx` and `item.browser.test.tsx`
+a phone too, in `frontend/tests/timeline/jobs.spec.ts`; a job on a done line, in an open item's head, on a phone's
+row and in a wait's menu, and its Retry, in `item-job.browser.test.tsx`, `job-retry.browser.test.tsx`,
+`item-head.browser.test.tsx` and `item.browser.test.tsx`
 (`frontend/src/components/timeline/`), one held behind another in `job.browser.test.tsx` there, and a
 wait's run coming into its open card's head in `frontend/tests/timeline/waits.spec.ts`; and a job
 the pause holds, on its line until the Undo that withdraws it and nowhere after, in
@@ -698,11 +699,12 @@ and each end of the pass that places it in `TestDebriefNoticeAtThePassEnd`,
 (`relay/test_relay_service_pass_end.py`), `TestPassEndsOffItsTurnsEnd`, `TestQuotaWallsPass` and the take-over's
 test (`session_start/`), `test_clarification_service.py` and
 `store_updater/`; the pass's brief, the full debrief and the journal, in
-`brief/`. That it comes in live as the pass ends, its links, its Read, Undo and line, and its phone
+`brief/`. That it comes in live as the pass ends, its links, its Read and Undo, and its phone
 views are in `frontend/tests/timeline/debrief-notice.spec.ts`, whose specs run the pass after each
 work item to its end in the store (`chats.passing`), or hold it open (`chats.pass(project)`), since
 the notice waits on it; its box, the stages' times, Pilot's lines and Details in
-`frontend/src/components/timeline/debrief-notice.browser.test.tsx`, its fold and Discuss in
+`frontend/src/components/timeline/debrief-notice.browser.test.tsx`, its line once read in
+`debrief-notice-item.browser.test.tsx`, its fold and Discuss in
 `item-head.browser.test.tsx` beside it, and that the badge and the project's status leave it out in
 `timeline/test_timeline_status_badges.py`. A spec that reads the badge or the project's status runs
 Pilot's job after each worker's turn in the store too, since that job left alone fails to start and

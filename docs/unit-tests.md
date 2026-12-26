@@ -30,13 +30,13 @@ Its settings are `frontend/vitest.config.ts`, and what its tests share stands in
 | `on-timeline.tsx` | `OnTimeline`, a project's timeline around the items drawn, its people and the address a press leads to; `InProject`, what the project's screens hand down alone |
 | `writes.ts` | `writes()`, the writes of a timeline, each the test's own call or refused |
 | `item-box.tsx` | `boxOfItem()`, an open item on its timeline, whole, by its parts, and `blockIn()`, a block's |
-| `feed.tsx` | `feedOf()`, a timeline's feed on a whole read, and how far it stands from its end |
-| `sheet.tsx` | `sheetOf()`, an item's document opened, and `documentOf()`, its read |
+| `feed.tsx` | `feedOf()`, a timeline's feed on a whole read, how far it stands from its end, and where a jump leaves an item and a block; `endFlash()`, a flash's end |
+| `sheet.tsx` | `Opened`, the tab, or a phone's view, around what a test opens, `sheetOf()`, an item's document in it, and `documentOf()`, its read |
 | `panel.tsx` | `Panel`, a block's open panel in its item |
 | `chat.tsx` | `Transcript`, a chat's column pinned to its end, and `Box`, its composer |
 | `item-line.tsx`, `pane.tsx` | an item drawn on its timeline with the parts of its line, and a pane that scrolls with its drawn scrollbar, for the tests on both kinds of page |
 | `dash.tsx` | `Dash`, the dashboard's main area and card around a part of its view |
-| `timeline.ts`, `plan.ts`, `chat-lines.ts`, `dashboard.ts`, `fleet.ts` | an area's data, invented, by builders: the timeline's items, a plan's steps and notes, with the look of a step's sign, a chat's records, the dashboard's answers, the fleet's environments |
+| `timeline.ts`, `document.ts`, `alert.ts`, `things.ts`, `plan.ts`, `chat-lines.ts`, `dashboard.ts`, `fleet.ts` | an area's data, invented, by builders: the timeline's items, a document and Pilot's alert on one, each with its parts, what a link of Pilot's own names, a plan's steps and notes, with the look of a step's sign, a chat's records, the dashboard's answers, the fleet's environments |
 | `listed-tests.ts` | the names a gate lists and runs again ([`suites.md`](suites.md#the-tests-that-went-red-run-again-alone)) |
 
 `capabilities.browser.test.tsx` and `capabilities.touch.test.tsx` there are the suite's own proof:

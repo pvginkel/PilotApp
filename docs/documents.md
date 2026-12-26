@@ -307,7 +307,7 @@ under the handbook's rules ([`engine.md`](engine.md)).
 
 **A link to the project's attached material.** In any of them, a link to a path in the project's
 `attachments/`, as written, a leading `./` and escapes allowed (`linksMaterial` and `pathOfLink` in
-`hooks/use-timeline.ts`), is `MaterialLink` (`project-document-overlay.tsx`, through `Markdown`'s
+`hooks/use-timeline.ts`), is `MaterialLink` (`overlay/material-link.tsx`, through `Markdown`'s
 `materialLink`). It opens the attachment where it hangs, at its address under its item's, the
 opening's for a draft's material after Create, or under the project's where it hangs on nothing: off
 a phone a tab of its own, adding no entry, on a phone a view pushed over this one. A path naming no
@@ -461,20 +461,23 @@ The reads are pinned in `TestItemDocument`, `TestProjectDocument` and `TestPilot
 (`tests/api/items/test_items_answers.py`) and `TestGetProjectDocuments` (`tests/api/projects/test_projects_documents.py`); the store
 and the stream in `tests/engine/test_attachments.py`, `tests/services/test_attachment_service.py`
 and `tests/api/test_attachments.py`; a draft's answers in `tests/services/test_draft_service.py`.
-The browser suites are `frontend/tests/timeline/overlay.spec.ts`, `document-head.spec.ts` (a
-document's head at both widths), `attachments.spec.ts` and `project-documents.spec.ts`, and `tests/projects/doc-tabs.spec.ts` (the tab line, its addresses and
+The browser suites are `frontend/tests/timeline/overlay.spec.ts`, `attachments.spec.ts` and `project-documents.spec.ts`, and `tests/projects/doc-tabs.spec.ts` (the tab line, its addresses and
 what the browser keeps of it), `panel.spec.ts` (its width among the rest), `draft-panel.spec.ts`
 and, for the views on a phone, `phone-views.spec.ts`; a document's tab that waits for its document
-in `tests/shell/screen-switch.spec.ts`. The unit suite has the scroll a document's frame keeps while
-another tab or view shows (`frontend/src/components/overlay/overlay.browser.test.tsx`), the one tab
+in `tests/shell/screen-switch.spec.ts`. The unit suite has what each of them draws of its read, beside
+its part in `frontend/src/components/overlay/`: a document's head at both widths
+(`document-head.browser.test.tsx`), its body and its foot (`document-overlay.browser.test.tsx`), the
+project's own documents (`read-only-overlay.browser.test.tsx`), an attachment's head and its text, and
+a link to attached material; and the Documents tab's rows
+(`src/components/panel/documents-list.browser.test.tsx`), the scroll a document's frame keeps while
+another tab or view shows (`src/components/overlay/overlay.browser.test.tsx`), the one tab
 of an attachment reached at another of its addresses (`src/hooks/use-doc-tabs.browser.test.tsx`),
 the panel's bounds at every width (`src/components/panel/panel-divider.browser.test.tsx`), and a done
 line's attachments and their menu (`src/components/timeline/attachments.browser.test.tsx`).
 
 A spec hangs files on an item with `projects.attach(itemId, files)`, or on nothing in a draft with
-`projects.attachToDraft(projectId, files)`, saves the handbook, the journal or the project document
-with `projects.saveProjectDocument(projectId, role, text)` and answers an open project's with
-`projects.answerProjectDocument(projectId, role, block, answer, handle)`, over the record's testing
+`projects.attachToDraft(projectId, files)`, and saves the handbook, the journal or the project document
+with `projects.saveProjectDocument(projectId, role, text)`, over the record's testing
 endpoints ([`projects.md`](projects.md)), on a project made with a session. The `overlay` fixture
 (`tests/support/page-objects/overlay-page.ts`) opens a document's address (`open`), the handbook,
 the journal or the project document (`openProjectDocument`), and reads what opens, its head, body and foot, the

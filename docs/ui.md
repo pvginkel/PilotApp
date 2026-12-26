@@ -971,10 +971,10 @@ The Playwright suite's fixtures (`frontend/tests/support/fixtures.ts`):
 - `DrawnBar` and `expectDrawnBar` (`tests/support/scroll-bar.ts`) read a pane's drawn scrollbar,
   `tests/shell/scrollbar.spec.ts` pinning that every pane has one, and
   `src/components/shared/scroll-bar.browser.test.tsx` what it does; a popover's scroll is read in
-  its body, `<testId>.body`. `tests/timeline/busy-press.spec.ts` pins a busy button on a notice's
-  Read, the unit tests of the timeline's components (`src/components/timeline/`) the others', and
+  its body, `<testId>.body`. The unit tests of the timeline's components
+  (`src/components/timeline/`) pin a busy button, a notice's Read's among them, and
   `src/hooks/use-press.browser.test.tsx` that one press writes at a time.
-  `tests/timeline/starts-work.spec.ts` pins the mark: a marked button holds two svgs, its icon and
+  `src/components/timeline/starts-work.browser.test.tsx` pins the mark: a marked button holds two svgs, its icon and
   `.job-glyph`.
 - `browserPush` gives the spec's browser its notifications permission and a subscription from the
   worker's fake push service, and reads the pushes it took; `device` hands a push to the page's

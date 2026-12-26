@@ -287,10 +287,11 @@ revisions' tests, `tests/migrations/test_0043_conversations.py` and
 `open_conversation(opener=)` writes a conversation with its first Turn, and `close_conversation`
 closes one.
 
-The browser's specs are `frontend/tests/timeline/conversations.spec.ts`, the box and the line,
-and `frontend/tests/chat/conversation-transcript.spec.ts`, the transcript. The unit suite has the
-environment's icon in the box on a phone (`conversation.browser.test.tsx`) and a conversation's
-place among the timeline's rows (`rows.test.ts`), both in `frontend/src/components/timeline/`. The
+The browser's specs are `frontend/tests/timeline/conversations.spec.ts`, a conversation as it
+comes in, is stopped and closes, and `frontend/tests/chat/conversation-transcript.spec.ts`, the transcript. The unit suite has what its
+box and its line draw (`conversation-item.browser.test.tsx`), the environment's icon in the box on a
+phone (`conversation.browser.test.tsx`) and a conversation's place among the timeline's rows
+(`rows.test.ts`), all in `frontend/src/components/timeline/`. The
 `conversations` fixture (`frontend/tests/support/conversations.ts`) gives a spec a calling session:
 `conversations.caller(<environment name>, <session>)`, a service user of its own on a connection of
 its own, calling from an environment the record names, which opens a conversation as the surface

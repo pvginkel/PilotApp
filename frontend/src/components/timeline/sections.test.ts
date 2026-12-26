@@ -1,4 +1,4 @@
-/** Which sections of a document stand collapsed, Pilot's answer in them (F31.5); a section as it is drawn, opened and folded is tests/timeline/settled.spec.ts's. */
+/** Which sections of a document stand collapsed, Pilot's answer in them (F31.5); a section as it is drawn, opened and folded is document-settled.browser.test.tsx's. */
 
 import { describe, expect, test } from 'vitest';
 import { isSettled, piecesOf } from '@/components/timeline/sections';

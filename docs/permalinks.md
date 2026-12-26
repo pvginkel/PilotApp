@@ -242,10 +242,12 @@ briefs' line in `tests/services/brief/`; a push's names in
 
 The browser suites are `frontend/tests/projects/landing.spec.ts` (every way in, the plan's landings,
 what is gone, a press again), `tests/work/clarification.spec.ts` (the box's address in the bar),
-`tests/timeline/references.spec.ts` (the reference, its look, its wrap, its popover and its Esc, a
-phone's tap), `tests/timeline/link-pair.spec.ts` (the pair, and a block's link copied),
-`copy.spec.ts` (a document's copy) and `tests/chat/discuss.spec.ts` (the chips). The unit suite holds
-which words of a link stand for its thing's name (`frontend/src/lib/permalinks.test.ts`), the link
+`tests/timeline/references.spec.ts` (which texts draw a reference, and what the server's read names
+in it), `copy.spec.ts` (a document's copy, and the link icon's beside it) and `tests/chat/discuss.spec.ts` (the chips). The unit suite holds
+which words of a link stand for its thing's name (`frontend/src/lib/permalinks.test.ts`), a
+reference's look, its wrap, its popover, its Esc and a phone's tap
+(`src/components/shared/reference.browser.test.tsx` and `reference.touch.test.tsx`), where the link
+icon stands beside Discuss (`src/components/timeline/link-pair.browser.test.tsx`), the link
 icon's copies and its check (`src/components/shared/link-button.browser.test.tsx`) and the jump's
 flash (`src/components/timeline/item.browser.test.tsx`).
 

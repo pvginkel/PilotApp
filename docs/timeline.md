@@ -844,27 +844,41 @@ The engine's side is pinned in `backend/tests/engine/`, the read in
 `tests/services/timeline/` and `TestGetTimeline` (`tests/api/projects/test_projects_timeline.py`), the
 writes and the event in `tests/api/items/`, `tests/services/item_service/` and
 `tests/services/test_project_event_service.py`. The browser suites are `frontend/tests/timeline/`,
-with `tests/projects/badge.spec.ts`; `document.spec.ts`, `card.spec.ts` and `settled.spec.ts` pin
-the documents, `fold.spec.ts` the fold, `item-title.spec.ts` every kind's title on one line,
-`decision.spec.ts`'s "A one-ask item’s Send" a choice and its Send, `busy-press.spec.ts` a notice's
-busy Read and `starts-work.spec.ts` the mark of a button that starts work ([`ui.md`](ui.md)),
-`confirmation.spec.ts` a confirmation's marks, `tests/work/claimed.spec.ts` and
-`tests/chat/cancel-ask.spec.ts` the cancelled mark, `phone-items.spec.ts` an item's address, a done
-line and where an item's head keeps Discuss on a phone, `addresses.spec.ts` where a jump lands, and
-`frontend/tests/work/timeline.spec.ts` the work items ([`work.md`](work.md)),
-`debrief-notice.spec.ts` when the debrief's notice is placed, its Read and its views on a phone,
-`conversations.spec.ts` a conversation's box and line
-([`conversations.md`](conversations.md#testing-it)), `line-actions.spec.ts` when a done line's
-actions show and what its title opens, `jobs.spec.ts` Pilot's jobs on their items, and
-`waits.spec.ts` the waits, open and done, and a wait's menu on a phone, through the `waits` fixture
+with `tests/projects/badge.spec.ts`. They hold what only the page on its backend shows: an answer, a
+mark, an Undo, a wait's request and a fold saved and read back (`decision.spec.ts`,
+`question.spec.ts`, `action.spec.ts`, `confirmation.spec.ts`, `document.spec.ts`,
+`archive-question.spec.ts`, `undo.spec.ts`, `waits.spec.ts`, `fold.spec.ts`), what arrives live
+(`live.spec.ts`, `urgency.spec.ts`), an address opened in the app and the way back
+(`addresses.spec.ts`, `phone-items.spec.ts`, `line-actions.spec.ts`), and, with what a session writes,
+the documents (`card.spec.ts`, `settled.spec.ts`), Pilot's note and its alert (`pilots-note.spec.ts`,
+`send-alert.spec.ts`), Pilot's jobs on their items (`jobs.spec.ts`), a conversation
+(`conversations.spec.ts`, [`conversations.md`](conversations.md#testing-it)) and the debrief's notice
+as it is placed (`debrief-notice.spec.ts`). `tests/work/claimed.spec.ts` and
+`tests/chat/cancel-ask.spec.ts` have the cancelled mark, `frontend/tests/work/timeline.spec.ts` the
+work items ([`work.md`](work.md)), and the `waits` fixture a wait's cards and its time
 ([`waits.md`](waits.md)).
 
-What the timeline draws of an item it is given is the unit tests', beside the components in
-`frontend/src/components/timeline/`: the opening, every kind's head with the parts it carries and
-its wraps on a phone (`item-head.browser.test.tsx`), a done line with its actions, its job and its
-menu on a phone (`item.browser.test.tsx`), each kind of block with its busy button, the debrief's
-notice's box, and the order of the rows, their step dividers and their conversations
-(`rows.test.ts`). What "N open above" counts is in `src/hooks/use-timeline.test.ts`.
+What the timeline draws of what it read, and what a press on it calls, is the unit tests', beside the
+components in `frontend/src/components/timeline/`:
+
+- **The feed**: where it stands and what it follows (`timeline.browser.test.tsx`), where an address
+  and a segment land (`timeline-landing.browser.test.tsx`), its urgent banner and "N open above"
+  (`timeline-urgent.browser.test.tsx`, what counts there in `src/hooks/use-timeline.test.ts`), its end
+  once finished, its folded items, and the order of its rows, their dividers and their conversations
+  (`rows.test.ts`).
+- **An item**: its head with the parts it carries and its wraps on a phone, its title on one line, its
+  text, its fold, a done line with its actions, its answer, its job and its menu on a phone, by the
+  files whose names begin with `item`, and the link icon beside Discuss wherever the two stand
+  (`link-pair.browser.test.tsx`).
+- **A block**, from its choice to the answer the record holds, closed, opened and drawn twice: a file
+  for each kind (`block-decision.browser.test.tsx` and its like), Pilot's note in it
+  (`block-note.browser.test.tsx`), which buttons have the mark of Pilot's job
+  (`starts-work.browser.test.tsx`), and what an archived project disables
+  (`archived.browser.test.tsx`).
+- **A document**, inline, as its card, its settled sections and its *Send answers* with its dialog, by
+  the files whose names begin with `document`, the rules they draw by in `document-state.test.ts`.
+- **The rest**, each in a file of its component's name: a confirmation's card, the archive question, a
+  wait, a conversation, the debrief's notice, Pilot's alert, a job's Retry.
 
 A spec makes its project with `projects.makeWithSession`, places items with `projects.place`, a
 text written in the block DSL, and posts an agent's save with `projects.save`; `projects.answer`,
@@ -887,8 +901,8 @@ it undone (`writerAsked`, `claim`, `claimWork`, `undone`, pinned in
 `tests/work/clarification.spec.ts` and `claimed.spec.ts`), Pilot's line and its button
 (`item(id).pilots`, `data-doing` the API's `doing`), a held block's line (`held`), the auto pilot
 marks and chip
-(`autopilotMark`, `autopilotChip`, `tests/timeline/autopilot-mark.spec.ts`), the archive question's
-buttons and Send (`archiveQuestion`, `archive-question.spec.ts`), the ready box (`ready`, `{root,
+(`autopilotMark`, `autopilotChip`), the archive question's
+buttons and Send (`archiveQuestion`), the ready box (`ready`, `{root,
 resume, line}`, its Resume's form event `timeline.ready.resume`, pinned in `create-project.spec.ts`),
 a block's Send (`block.answerSend`, `confirm.answerSend` on a confirmation's card), an open item's
 kind and its fold (`timeline.item.kind`, `item.fold`, the box's `data-folded`), a conversation's
@@ -905,7 +919,6 @@ offer?})` and `projects.alert(itemId, {text, awaits})` write as the pass does
 (`tests/timeline/pilots-note.spec.ts`, `send-alert.spec.ts`); `slowNetwork`
 (`tests/support/network.ts`) holds a write on its way, to see what shows while it saves. Whether an
 item counts for "N open above" is its article's `data-actionable`; `lift` (`tests/support/chips.ts`)
-measures a chip's words against its pill's middle, `allowClipboard(context)` and `copied(page)`
-(`tests/support/clipboard.ts`) read what a copy button copied (`copy.spec.ts`), and `headingOf`
-(`tests/support/prose.ts`) the space a prose heading keeps above it (`prose.spec.ts`). A spec
+measures a chip's words against its pill's middle, and `allowClipboard(context)` and `copied(page)`
+(`tests/support/clipboard.ts`) read what a copy button copied (`copy.spec.ts`). A spec
 asserting a live update waits for the stream first (`deploymentSse.ensureConnected()`).

@@ -3,8 +3,8 @@
  * linked outside code, every link opening a new tab; its headings bold and sized by the type scale;
  * a code block under its copy, which shows under the mouse or with the keyboard's focus (F187.4); and
  * a link to the dashboard its words alone on a phone, which shows no dashboard (F160.9). A heading's
- * room where a later part of a text opens with it is tests/timeline/prose.spec.ts's, a link of
- * Pilot's own tests/timeline/references.spec.ts's.
+ * room where a later part of a text opens with it is item-prose.browser.test.tsx's, under timeline/, a
+ * link of Pilot's own reference.browser.test.tsx's.
  */
 
 import { describe, expect, test } from 'vitest';

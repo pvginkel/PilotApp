@@ -2,7 +2,7 @@
  * The link icon (F187.3): a press copies the thing's full link, as plain text and, as HTML, under
  * the thing's name; the icon is the check in the success green for 1.5 s, and a toast says the link
  * was copied; a copy the browser refuses, its permission to the clipboard taken, is an error toast
- * and no check. Where the icon stands is tests/timeline/link-pair.spec.ts's.
+ * and no check. Where the icon stands is link-pair.browser.test.tsx's, under timeline/.
  */
 
 import { describe, expect, test } from 'vitest';
