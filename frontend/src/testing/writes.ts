@@ -7,7 +7,8 @@
 import type { Kept } from '@/hooks/use-item-writes';
 import type { TimelineWrites } from '@/hooks/use-timeline-writes';
 
-const unexpected = (name: keyof TimelineWrites) => (): Promise<never> => {
+/** A write the test did not give, by its name. */
+export const unexpected = (name: string) => (): Promise<never> => {
   console.error(`The test gave no write \`${name}\``);
   return Promise.reject(new Error(name));
 };

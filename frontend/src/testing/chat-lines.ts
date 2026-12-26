@@ -35,8 +35,11 @@ export const STARTED = '2026-10-20T09:00:00.000Z';
 /** A record less its place in the session, which `recordsOf` gives it. */
 type Unplaced<R> = R extends ChatRecord ? Omit<R, 'seq' | 'at'> : never;
 
-/** A person's message, or what the server sent a work item's turn. */
-export const sent = (message: string, turn = 1): Unplaced<SendRecord> => ({ kind: 'send', turn, author: null, message });
+/** A person's message, by their handle, or what the server sent a work item's turn. */
+export const sent = (message: string, turn = 1, author: string | null = null): Unplaced<SendRecord> => ({ kind: 'send', turn, author, message });
+
+/** A line of `claude`'s in a later turn than the first. */
+export const lineIn = (turn: number, line: ClaudeLine): Unplaced<ChatRecord> => ({ kind: 'claude', turn, raw_offset: 0, payload: line });
 
 /** The server's own word, in its turn unless it falls in none. */
 export const server = (payload: ServerRecord['payload'], turn: number | null = 1): Unplaced<ServerRecord> => ({ kind: 'server', turn, payload });
