@@ -1,11 +1,12 @@
 /**
  * The timeline's rows (F9): the step dividers and what a run of work items does to them, and where a
- * conversation (F150.24) and the archive question (F5.6) stand among the lines. The day dividers are
- * tests/timeline/timeline.spec.ts's.
+ * conversation (F150.24) and the archive question (F5.6) stand among the lines; and the items the
+ * urgent banner names (F10.2). The day dividers are tests/timeline/timeline.spec.ts's, the banner
+ * itself timeline-urgent.browser.test.tsx's.
  */
 
 import { describe, expect, test } from 'vitest';
-import { placedOf, rowsOf } from '@/components/timeline/rows';
+import { placedOf, rowsOf, urgentIn } from '@/components/timeline/rows';
 import type { TimelineConversation, TimelineItem } from '@/hooks/use-timeline';
 import { conversation, item, work } from '@/testing/timeline';
 
@@ -101,4 +102,11 @@ test('an earlier finish’s archive question stands in its place among the items
   const kept = item({ id: 'question', kind: 'archive_question', title: 'Archive the project?', done: { at: '2026-10-20T10:00:00Z', by: null, cause: 'answered', undo: false } });
   const items = [notice('News'), kept, notice('Reopened')];
   expect(placedOf(items, [], null)).toEqual({ rows: items.map((each) => ({ type: 'item', item: each })), under: [] });
+});
+
+test('the banner names no urgent item while Pilot works on it, and names it once Pilot’s pass on it ends', () => {
+  const pitch = item({ id: 'pitch', kind: 'document', title: 'Where do we pitch?', urgent: true });
+  const passing = { ...pitch, pilots_work: { doing: 'pre_ruling', work: { id: 'pass', title: 'Pre-ruling the pitch' }, pulse: true, asked_in: null } } satisfies TimelineItem;
+  expect(urgentIn([passing], null)).toEqual([]);
+  expect(urgentIn([pitch], null)).toEqual([pitch]);
 });

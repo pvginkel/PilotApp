@@ -1,4 +1,4 @@
-/** What "N open above" counts of a timeline (F11, F94.5); the count as the timeline is scrolled is tests/timeline/urgency.spec.ts's. */
+/** What "N open above" counts of a timeline (F11, F94.5); the count as the timeline is scrolled is src/components/timeline/timeline-urgent.browser.test.tsx's. */
 
 import { describe, expect, test } from 'vitest';
 import { isActionable, type TimelineItem, type TimelineUser } from '@/hooks/use-timeline';
@@ -41,6 +41,7 @@ describe('An item can be acted on', () => {
     ['a wait', wait()],
     ['a debrief’s notice once read', debriefed({ done: { ...DONE, cause: 'marked' } })],
     ['a done line', item({ kind: 'question', title: 'Which lake?', done: DONE })],
+    ['an item Pilot is working on', item({ kind: 'document', title: 'Where do we pitch?', pilots_work: { doing: 'pre_ruling', work: null, pulse: true, asked_in: null } })],
   ])('never while it is %s', (_, each) => {
     expect(isActionable(each)).toBe(false);
   });
