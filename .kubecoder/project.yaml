@@ -102,8 +102,8 @@ projects:
     # checked against a client or a route tree of the commit before.
     lint: cexec modern-app sh -c 'pnpm generate:api:build && pnpm generate:routes && pnpm check'
 
-  # The frontend's other suite, a component of its own so that a gate and a sweep
-  # give it a row beside Playwright's: a changed file under frontend/ is that of
+  # The frontend's other suite, a component of its own so that a gate and the full
+  # test run give it a row beside Playwright's: a changed file under frontend/ is that of
   # every component there. The frontend's own verbs set it up, build it and lint it.
   frontend-unit:
     description: >-

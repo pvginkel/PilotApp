@@ -7,8 +7,9 @@
  * On a phone the tint is a press's.
  * Several steps stand open at once, kept while the popover is closed, and on a phone while another
  * tab shows, until another project opens. The plan's popover is 400 px wide, its steps 5 px apart,
- * inside the window at every width off a phone, its head in one row or two (F3.8). The plan
- * popover's other tests are in project-head.spec.ts, the Plan tab's in ../phone-tabs.spec.ts.
+ * inside the window at every width off a phone, its head in one row or two (F3.8). What
+ * else the popover and the Plan tab draw is the unit suite's, in src/components/shared/
+ * steps-button.browser.test.tsx and src/components/projects/plan-popover.browser.test.tsx.
  */
 
 import type { Locator, Page } from '@playwright/test';
