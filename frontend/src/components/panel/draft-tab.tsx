@@ -19,9 +19,9 @@ import { useFlashes } from '@/components/timeline/flash';
 import { landingOf, sectionOpenings } from '@/components/timeline/sections';
 import { PilotWriting } from '@/components/timeline/writing';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
-import { useProjectDraft } from '@/hooks/use-document';
+import { useProjectDraft, type ProjectDocument } from '@/hooks/use-document';
 import { useDraftPlace } from '@/hooks/use-draft-place';
-import { useDraftWrites } from '@/hooks/use-item-writes';
+import { useDraftWrites, type AnswerWrites } from '@/hooks/use-item-writes';
 import { useShownProject } from '@/hooks/use-project-address';
 import { hungAt, pathOfLink } from '@/hooks/use-timeline';
 import { useGetProjectsTimelineByProjectId } from '@/lib/api/generated/hooks';
@@ -29,6 +29,20 @@ import { useGetProjectsTimelineByProjectId } from '@/lib/api/generated/hooks';
 export function DraftTab({ projectId }: { projectId: string }) {
   const { data, error } = useProjectDraft(projectId, 'panel.draft');
   const writes = useDraftWrites(projectId);
+  return <DraftSheet projectId={projectId} data={data} error={error} writes={writes} />;
+}
+
+interface DraftSheetProps {
+  projectId: string;
+  /** The draft as read, and its latest read's failure. */
+  data: ProjectDocument | undefined;
+  error: Error | null;
+  /** The answers of its asks. */
+  writes: AnswerWrites;
+}
+
+/** The draft as it is drawn, from its read; a link in it reads the timeline for the attachment it names. */
+export function DraftSheet({ projectId, data, error, writes }: DraftSheetProps) {
   const { place, reached } = useDraftPlace(projectId);
   const { fresh, flashed, flash } = useFlashes();
   const sheet = useRef<HTMLDivElement>(null);
