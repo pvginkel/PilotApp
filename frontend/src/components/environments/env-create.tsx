@@ -16,7 +16,8 @@
  * POST /api/environments, an environment no client manages: created, the popup goes back to the
  * default list, where the new environment arrives as KubeCoder reports it; refused, a toast, "The
  * environment was not created — <cause>", and the question stands. Its form event is
- * `envs.create`'s, its field `repo`.
+ * `envs.create`'s, its field `repo`. `Create` reads and writes, and `CreateView` draws what it is
+ * handed.
  */
 
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
@@ -24,7 +25,7 @@ import { ArrowLeft, Plus } from 'lucide-react';
 import { AskPop } from '@/components/shared/ask';
 import { FindField } from '@/components/shared/find-field';
 import { useAsk } from '@/hooks/use-ask';
-import { causeOf } from '@/hooks/use-env-acts';
+import { causeOf, type Refusal } from '@/hooks/use-env-acts';
 import { usePress } from '@/hooks/use-press';
 import { useRepoSearch, type RepoListing } from '@/hooks/use-repo-search';
 import { useToast } from '@/hooks/use-toast';
@@ -37,7 +38,7 @@ const FORM = 'envs.create';
 /** The key of a Create's press, before its repository. */
 const CREATE = 'create:';
 
-interface CreateViewProps {
+export interface CreateProps {
   /** Back to the list: Esc and the arrow. */
   onBack: () => void;
   /** Created: the new environment's id. */
@@ -46,8 +47,41 @@ interface CreateViewProps {
   testId: string;
 }
 
-export function CreateView({ onBack, onCreated, testId }: CreateViewProps) {
+export function Create({ onBack, onCreated, testId }: CreateProps) {
   const { listing, query, end } = useRepoSearch();
+  const { mutateAsync } = usePostEnvironments();
+  const create = async (repo: string): Promise<Refusal | null> => {
+    const fields = { repo };
+    trackFormSubmit(FORM, fields);
+    // A request that fails is the global handler's toast.
+    const answer = await mutateAsync({ body: { repo } }).catch(() => null);
+    if (answer === null || answer.env_id === null) {
+      trackFormError(FORM, fields);
+      return answer;
+    }
+    trackFormSuccess(FORM, fields);
+    onCreated(answer.env_id);
+    return null;
+  };
+  return <CreateView listing={listing} onQuery={query} onAsk={end} onCreate={create} onBack={onBack} testId={testId} />;
+}
+
+interface CreateViewProps {
+  /** The last answer; null until the first lands. */
+  listing: RepoListing | null;
+  /** A key typed: the text as it stands now. */
+  onQuery: (text: string) => void;
+  /** A repository's question opens. */
+  onAsk: () => void;
+  /** Creates an environment of the repository: the controller's refusal, or null where there is none to say. */
+  onCreate: (repo: string) => Promise<Refusal | null>;
+  /** Back to the list: Esc and the arrow. */
+  onBack: () => void;
+  /** The popup's: the view's is `<testId>.create`. */
+  testId: string;
+}
+
+export function CreateView({ listing, onQuery, onAsk, onCreate, onBack, testId }: CreateViewProps) {
   const [text, setText] = useState('');
   // The highlight, with the answer it was moved over: each answer highlights its first.
   const [chosen, setChosen] = useState<{ of: RepoListing | null; at: number }>({ of: null, at: 0 });
@@ -56,7 +90,6 @@ export function CreateView({ onBack, onCreated, testId }: CreateViewProps) {
   // The highlight moved by a key, which scrolls it into view.
   const moved = useRef(false);
   const press = usePress();
-  const create = usePostEnvironments();
   const { showError } = useToast();
   const repositories = listing?.repositories ?? [];
   const highlight = chosen.of === listing ? chosen.at : 0;
@@ -89,18 +122,9 @@ export function CreateView({ onBack, onCreated, testId }: CreateViewProps) {
   };
 
   const write = (repo: string) => {
-    const fields = { repo };
     press.run(async () => {
-      trackFormSubmit(FORM, fields);
-      // A request that fails is the global handler's toast.
-      const answer = await create.mutateAsync({ body: { repo } }).catch(() => null);
-      if (answer === null || answer.env_id === null) {
-        trackFormError(FORM, fields);
-        if (answer !== null) showError(`The environment was not created — ${causeOf(answer)}`);
-        return;
-      }
-      trackFormSuccess(FORM, fields);
-      onCreated(answer.env_id);
+      const refusal = await onCreate(repo);
+      if (refusal !== null) showError(`The environment was not created — ${causeOf(refusal)}`);
     }, `${CREATE}${repo}`);
   };
 
@@ -125,7 +149,7 @@ export function CreateView({ onBack, onCreated, testId }: CreateViewProps) {
         onChange={(typed) => {
           setText(typed);
           setChosen({ of: listing, at: 0 });
-          query(typed);
+          onQuery(typed);
         }}
         placeholder="Pick a recent repository, or type to search"
         label="Create an environment"
@@ -149,7 +173,7 @@ export function CreateView({ onBack, onCreated, testId }: CreateViewProps) {
             repo={repo}
             highlighted={at === highlight}
             pending={press.held === `${CREATE}${repo}`}
-            onAsk={end}
+            onAsk={onAsk}
             onCreate={write}
             testId={`${id}.repo`}
           />

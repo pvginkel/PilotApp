@@ -12,21 +12,23 @@
  */
 
 import { useId, useLayoutEffect, useRef } from 'react';
-import { useEnvCheck, useEnvRename } from '@/hooks/use-env-acts';
+import { useEnvCheck, useEnvRename, type EnvActs } from '@/hooks/use-env-acts';
 import { RENAME_PROMPT } from '@/lib/env-actions';
 import { labelOf, type FleetEnvironment } from '@/lib/fleet';
 
 interface RenameFieldProps {
   environment: FleetEnvironment;
+  /** What it reads as it ends, and the rename it writes. */
+  acts: EnvActs;
   /** Its end, before the rename is sent: `keyed` where a key ended it. */
   onEnd: (keyed: boolean) => void;
   /** The row's: the field's is `<testId>.rename`. */
   testId: string;
 }
 
-export function RenameField({ environment, onEnd, testId }: RenameFieldProps) {
-  const check = useEnvCheck();
-  const rename = useEnvRename();
+export function RenameField({ environment, acts, onEnd, testId }: RenameFieldProps) {
+  const check = useEnvCheck(acts);
+  const rename = useEnvRename(acts);
   const field = useRef<HTMLInputElement>(null);
   const ended = useRef(false);
   const prompt = useId();

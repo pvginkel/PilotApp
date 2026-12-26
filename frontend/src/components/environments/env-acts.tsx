@@ -23,7 +23,7 @@ import { AskPop } from '@/components/shared/ask';
 import { BusyIcon } from '@/components/shared/busy-icon';
 import { focusLost } from '@/components/shared/pop-sheet';
 import { useAsk } from '@/hooks/use-ask';
-import { useEnvWrite, type EnvActs, type EnvCheck, type EnvWrite } from '@/hooks/use-env-acts';
+import { useEnvCheck, useEnvWrite, type EnvActs, type EnvCheck, type EnvWrite } from '@/hooks/use-env-acts';
 import type { StartVerb } from '@/hooks/use-env-starts';
 import { LIFECYCLE_SLOT, VERB_WORDS, type LifecycleVerb } from '@/lib/env-actions';
 import { labelOf, type FleetEnvironment } from '@/lib/fleet';
@@ -94,7 +94,7 @@ interface RowActsProps {
 }
 
 export function RowActs({ environment, acts, starting, onStart, more, testId }: RowActsProps) {
-  const { check } = acts;
+  const check = useEnvCheck(acts);
   const press = useEnvWrite(acts);
   const row = useRef<HTMLSpanElement>(null);
   const { keep, held } = useKeptFocus(row, press.held !== null || press.reading !== null);

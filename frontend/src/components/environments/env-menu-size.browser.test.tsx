@@ -25,11 +25,12 @@ const PHONE_ZOOM = 32 / 30;
 
 const FLEET = [environment('lab-1'), environment('lab-2')];
 
-/** What the rows read and write: each environment as it stands, no warning on an act, and no act sent. */
+/** What the rows read and write: the fleet as it stands, no warning on an act, and no act sent. */
 const ACTS: EnvActs = {
-  check: (each) => each,
+  fleetNow: () => ({ read: true, environments: FLEET }),
   warnings: () => Promise.resolve([]),
   send: (verb) => Promise.reject(new Error(`${verb} was sent`)),
+  rename: () => Promise.reject(new Error('a rename was sent')),
 };
 
 /** The popup over its screen (env-popup.tsx), its two rows, and the one menu open. */

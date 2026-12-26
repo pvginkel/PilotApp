@@ -30,7 +30,7 @@ import { AskPop } from '@/components/shared/ask';
 import { BusyIcon } from '@/components/shared/busy-icon';
 import { MenuPop } from '@/components/shared/menu';
 import { useAsk } from '@/hooks/use-ask';
-import { useEnvWrite, type EnvActs, type EnvCheck, type EnvWrite } from '@/hooks/use-env-acts';
+import { useEnvCheck, useEnvWrite, type EnvActs, type EnvCheck, type EnvWrite } from '@/hooks/use-env-acts';
 import { CONTEXT_MENU, VERB_WORDS, type ContextMenuVerb } from '@/lib/env-actions';
 import { labelOf, type FleetEnvironment } from '@/lib/fleet';
 import { useEscape } from '@/lib/keys';
@@ -76,7 +76,7 @@ interface RowMenuProps {
 }
 
 export function RowMenu({ environment, acts, at, phone, onClose, onRename, fallback, testId }: RowMenuProps) {
-  const { check } = acts;
+  const check = useEnvCheck(acts);
   const press = useEnvWrite(acts);
   const holder = useRef<HTMLDivElement>(null);
   const closing = useRef(onClose);

@@ -42,24 +42,27 @@
  * keeps it in the browser's history, which Back takes off. A row there is 40 px, has no tooltip and
  * no ⋯, and shows its buttons always; a tap on it off its buttons opens its menu, on another row
  * that row's in its place, and on the same row closes it.
+ *
+ * `EnvPopup` reads the fleet and holds what its rows read and write, and `EnvSheet` draws the popup
+ * of them.
  */
 
-import { useCallback, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type ComponentType, type SyntheticEvent } from 'react';
 import { ArrowLeft, CircleHelp, Eye, Plus } from 'lucide-react';
 import { RowActs } from '@/components/environments/env-acts';
-import { CreateView } from '@/components/environments/env-create';
+import { Create, type CreateProps } from '@/components/environments/env-create';
 import { EnvStateIcon } from '@/components/environments/env-icons';
 import { RowMenu, type MenuAt } from '@/components/environments/env-menu';
 import { RenameField } from '@/components/environments/env-rename';
 import { focusLost, PopSheet } from '@/components/shared/pop-sheet';
 import { useEnvActs, type EnvActs } from '@/hooks/use-env-acts';
-import { useEnvStarts, type StartVerb } from '@/hooks/use-env-starts';
+import { useEnvStarts, type EnvStarts, type StartVerb } from '@/hooks/use-env-starts';
 import { useFleet } from '@/hooks/use-fleet';
 import { usePhone } from '@/hooks/use-phone';
 import { CONTEXT_MENU } from '@/lib/env-actions';
 import { environmentList } from '@/lib/env-list';
 import { environmentTooltip } from '@/lib/env-row';
-import { labelOf, named, type FleetEnvironment } from '@/lib/fleet';
+import { labelOf, named, type Fleet, type FleetEnvironment } from '@/lib/fleet';
 import { useEscape } from '@/lib/keys';
 import { cn } from '@/lib/utils';
 import { cssPx } from '@/lib/zoom';
@@ -83,10 +86,25 @@ interface EnvPopupProps {
 }
 
 export function EnvPopup({ onClose, opener, testId }: EnvPopupProps) {
-  const phone = usePhone();
   const fleet = useFleet();
   const starts = useEnvStarts();
   const acts = useEnvActs();
+  return <EnvSheet fleet={fleet} starts={starts} acts={acts} create={Create} onClose={onClose} opener={opener} testId={testId} />;
+}
+
+interface EnvSheetProps extends EnvPopupProps {
+  /** The fleet as read; undefined until its first read lands. */
+  fleet: Fleet | undefined;
+  /** The starts under way, and a row's Start and Retry. */
+  starts: EnvStarts;
+  /** What the rows read and write. */
+  acts: EnvActs;
+  /** Create's view, drawn in the list's place while the head's + is pressed. */
+  create: ComponentType<CreateProps>;
+}
+
+export function EnvSheet({ fleet, starts, acts, create: CreateSlot, onClose, opener, testId }: EnvSheetProps) {
+  const phone = usePhone();
   const [hiddenShown, setHiddenShown] = useState(false);
   const [creating, setCreating] = useState(false);
   const body = useRef<HTMLDivElement>(null);
@@ -250,14 +268,14 @@ export function EnvPopup({ onClose, opener, testId }: EnvPopupProps) {
           )
         )}
       </div>
-      {creating && <CreateView onBack={toList} onCreated={created} testId={testId} />}
+      {creating && <CreateSlot onBack={toList} onCreated={created} testId={testId} />}
     </PopSheet>
   );
 }
 
 interface RowProps {
   environment: FleetEnvironment;
-  /** What its buttons and its menu read and write. */
+  /** What its buttons, its menu and its name's field read and write. */
   acts: EnvActs;
   phone: boolean;
   starting: boolean;
@@ -343,6 +361,7 @@ export function Row({
       {renaming ? (
         <RenameField
           environment={environment}
+          acts={acts}
           onEnd={(keyed) => {
             refocus.current = keyed;
             onRenameEnd();
