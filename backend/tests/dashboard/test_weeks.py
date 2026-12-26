@@ -259,6 +259,11 @@ class TestPastTheLimits:
             if shown["block"]["kind"] == "user"
         ]
         assert (said["person"], said["text"]) == (
-            "ben",
+            {
+                "handle": "ben",
+                "name": "Ben Example",
+                "initials": "BE",
+                "avatar_slot": 2,
+            },
             "Question 2: How far did we ride?",
         )
