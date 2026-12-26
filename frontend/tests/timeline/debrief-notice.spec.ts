@@ -120,6 +120,7 @@ test.describe('The debrief’s notice', () => {
     await expect(timeline.item(notice).title).toHaveText(`Debrief · ${SUBJECT}`);
     await expect(timeline.item(notice).stages).toHaveCount(1);
     await expect(timeline.item(notice).stage(work).title).toHaveText(RUN);
+    await expect(timeline.item(notice).stage(work).time).toHaveText('<1m');
     await expect(timeline.item(notice).notable.locator('strong')).toHaveText('again');
     expect(await timeline.items.last().getAttribute('data-item-id')).toBe(notice);
   });

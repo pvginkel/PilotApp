@@ -65,12 +65,12 @@ test.describe('A link of Pilot’s own', () => {
     const pages = [sessionLogAddress(id, session), debriefAddress(id, session), conversationAddress(id, crypto.randomUUID())].map((address) => `${origin()}${address}`);
     const long = `${origin()}${projectAddress(id)}#dash/${'x'.repeat(2100)}`;
     const words = [
-      `Read ${linkTo(id, `items/${seq}`)} and ${linkTo(other, `items/${woodSeq}`)}.`,
+      `Read ${linkTo(id, `items/${seq}`)} (and ${linkTo(other, `items/${woodSeq}`)}).`,
       `Not ${linkTo(id, 'plan/t2')} nor ${linkTo(id, 'items/999')}.`,
       `See ${pages.join(', ')}.`,
       `And ${long}`,
     ].join('\n\n');
-    const said = await projects.place(id, { kind: 'notice', title: `Before ${linkTo(id, `items/${seq}`)}`, text: words });
+    const said = await projects.place(id, { kind: 'notice', title: `Before the rain (${linkTo(id, `items/${seq}`)})`, text: words });
     await timeline.open(id);
     const item = timeline.item(said);
 
@@ -82,6 +82,7 @@ test.describe('A link of Pilot’s own', () => {
       await expect(drawn.nth(index)).toHaveAttribute('data-named', 'false');
       await expect(drawn.nth(index)).toHaveAttribute('data-broken', 'false');
     }
+    await expect(item.title).toHaveText(`Before the rain (${TENT_CUT})`);
     await expect(references(item.title)).toHaveText(TENT_CUT);
 
     await drawn.nth(1).hover();
