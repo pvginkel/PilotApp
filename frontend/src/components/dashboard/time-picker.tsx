@@ -98,6 +98,7 @@ export function TimePicker({ state, window, words, onTime }: TimePickerProps) {
   );
 }
 
+/** The popover's body, on the catalogue's time as it is read at each opening. */
 function TimePane(props: TimePickerProps) {
   const time = useQuery({ ...catalogueQuery('time'), staleTime: 0 }).data;
   if (time === undefined) return <p className="empty dash-time-wait">Loading the time…</p>;
@@ -120,7 +121,8 @@ interface DayPick {
   over: number;
 }
 
-function TimeForm({ state, window, words, onTime, time }: TimePickerProps & { time: Catalogue }) {
+/** The time to pick, on `time`, the catalogue's part of it. */
+export function TimeForm({ state, window, words, onTime, time }: TimePickerProps & { time: Catalogue }) {
   const zone = time.zone!;
   const [today] = useState(() => boundAt(new Date(), zone));
   const todayNo = dayNumber(today);
