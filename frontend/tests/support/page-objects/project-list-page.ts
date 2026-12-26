@@ -17,9 +17,8 @@ type ListView = 'finished' | 'archived';
  */
 export class ProjectListPage {
   readonly head: Locator;
-  /** The head's find field, and the line that says no project matches it. */
+  /** The head's find field. */
   readonly find: Locator;
-  readonly none: Locator;
   readonly newProject: Locator;
   readonly mine: Locator;
   readonly tabs: Locator;
@@ -34,7 +33,6 @@ export class ProjectListPage {
   constructor(private readonly page: Page) {
     this.head = page.getByTestId('projects.head');
     this.find = page.getByTestId('projects.find');
-    this.none = page.getByTestId('projects.none');
     this.newProject = page.getByTestId('projects.new');
     this.mine = page.getByTestId('projects.mine');
     this.tabs = page.getByTestId('projects.tab');
@@ -101,14 +99,9 @@ export class ProjectListPage {
     return { root: this.page.getByTestId(`projects.row.${view}`), count: this.page.getByTestId(`projects.row.${view}.count`) };
   }
 
-  /** The view a row at the list's foot opens: its back arrow, its find field and the line that says none is listed or matches. */
-  view(view: ListView): { root: Locator; back: Locator; find: Locator; none: Locator } {
-    return {
-      root: this.page.getByTestId(`projects.${view}`),
-      back: this.page.getByTestId(`projects.${view}.back`),
-      find: this.page.getByTestId(`projects.${view}.find`),
-      none: this.page.getByTestId(`projects.${view}.none`),
-    };
+  /** The view a row at the list's foot opens, and its back arrow. */
+  view(view: ListView): { root: Locator; back: Locator } {
+    return { root: this.page.getByTestId(`projects.${view}`), back: this.page.getByTestId(`projects.${view}.back`) };
   }
 
   group(group: Group): { root: Locator; toggle: Locator; count: Locator } {

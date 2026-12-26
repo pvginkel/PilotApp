@@ -1,7 +1,7 @@
 /**
  * The project list's head as it is sized (F1.8): the find field's text at base size, the one scale's
  * 15px, and New project's icon at 18px, on a phone as off one. That the list draws it, as Chat's
- * list's head is laid out, is tests/projects/list-head.spec.ts's.
+ * list's head is laid out, is list-grid.browser.test.tsx's.
  */
 
 import { expect, test } from 'vitest';
