@@ -11,8 +11,8 @@ import { page, userEvent } from 'vitest/browser';
 import type { MenuAt } from '@/components/environments/env-menu';
 import { Row } from '@/components/environments/env-popup';
 import { PopSheet } from '@/components/shared/pop-sheet';
-import type { EnvActs } from '@/hooks/use-env-acts';
 import { boxOf } from '@/testing/boxes';
+import { envActs } from '@/testing/env-popup';
 import { environment } from '@/testing/fleet';
 import { mount } from '@/testing/mount';
 import { ShellKeys } from '@/testing/shell-keys';
@@ -25,13 +25,8 @@ const PHONE_ZOOM = 32 / 30;
 
 const FLEET = [environment('lab-1'), environment('lab-2')];
 
-/** What the rows read and write: the fleet as it stands, no warning on an act, and no act sent. */
-const ACTS: EnvActs = {
-  fleetNow: () => ({ read: true, environments: FLEET }),
-  warnings: () => Promise.resolve([]),
-  send: (verb) => Promise.reject(new Error(`${verb} was sent`)),
-  rename: () => Promise.reject(new Error('a rename was sent')),
-};
+/** What the rows read and write: no warning on an act, and no act sent. */
+const ACTS = envActs(FLEET, { warnings: () => Promise.resolve([]) });
 
 /** The popup over its screen (env-popup.tsx), its two rows, and the one menu open. */
 function Popup({ phone }: { phone: boolean }) {
