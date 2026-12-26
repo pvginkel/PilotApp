@@ -6,13 +6,13 @@
  * field. A new chat with nothing picked is picker.spec.ts's, and its composer disabled whole
  * src/components/chat/composer.browser.test.tsx's. The `…` menu of the model and the effort, from
  * the server's offer; how it opens, shows a pick and closes is
- * src/components/chat/runs-on-menu.browser.test.tsx's. Send makes the chat on the pick, the model and
- * the effort: the message at the column's end from the press, the chat the list's first row, its address in the new chat's
- * entry, the environment's start in the cue, then the session's, then the reply; a Send the server
- * refuses makes nothing and puts the words back; a start that fails ends the turn with its reason,
- * the chat staying, stopped. The environment's start, which a folder's pick asks as it lands, goes on
- * in the background: one that failed shows nothing before the Send, which starts the environment
- * again, and one still under way the Send joins, on the server
+ * src/components/chat/runs-on-menu.browser.test.tsx's. Send makes the chat on the pick, the model
+ * and the effort: the message at the column's end from the press, the chat the list's first row, its
+ * address in the new chat's entry, the environment's start in the cue, then the session's, then the
+ * reply; a Send the server refuses makes nothing and puts the words back; a start that fails ends
+ * the turn with its reason, the chat staying, stopped. The environment's start, which a folder's
+ * pick asks as it lands, goes on in the background: one that failed shows nothing before the Send,
+ * which starts the environment again, and one still under way the Send joins, on the server
  * (backend/tests/services/environment_person_start/). A pick the page form completes while the modal
  * stands is src/hooks/use-new-chat.browser.test.tsx's.
  *
