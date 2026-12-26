@@ -5,6 +5,7 @@
  * server's normal form; and Save view, a pane that asks a name, for everyone, the field holding the
  * name of the saved view the tab is of. A name a saved view has is replaced; a system view's stays,
  * the saved view standing beside it in the other list, where the mockup's pane refuses the name.
+ * `SavePane` reads the views and writes, and `SaveForm` draws the pane.
  */
 
 import { useState } from 'react';
@@ -13,7 +14,7 @@ import { Save } from 'lucide-react';
 import { Popover } from '@/components/shared/popover';
 import type { useViewTabMoves, ViewTab } from '@/hooks/use-view-tabs';
 import { useSaveView } from '@/hooks/use-view-writes';
-import { addressQuery, catalogueQuery } from '@/lib/dashboard/queries';
+import { addressQuery, catalogueQuery, type SavedView } from '@/lib/dashboard/queries';
 
 type Moves = ReturnType<typeof useViewTabMoves>;
 
@@ -61,15 +62,31 @@ export function SaveViewButton({ tab, now }: { tab: ViewTab; now: string }) {
 }
 
 function SavePane({ tab, now, onSaved }: { tab: ViewTab; now: string; onSaved: () => void }) {
-  const views = useQuery(catalogueQuery('stored')).data?.saved_views;
+  const views = useQuery(catalogueQuery('stored')).data?.saved_views ?? undefined;
   const save = useSaveView();
-  const [name, setName] = useState(() => (tab.view === null ? '' : (views?.find((each) => each.id === tab.view!.id)?.name ?? tab.view.name)));
+  return <SaveForm of={tab.view} views={views} pending={save.isPending} onSave={(name) => save.mutate({ tab: tab.id, name, state: now }, { onSuccess: onSaved })} />;
+}
+
+interface SaveFormProps {
+  /** The view the tab is of, as it was opened; null for one of none. */
+  of: ViewTab['view'];
+  /** Every view, system and saved; none until read. */
+  views: readonly SavedView[] | undefined;
+  /** The save is under way. */
+  pending: boolean;
+  /** Saves the tab's state under `name`. */
+  onSave: (name: string) => void;
+}
+
+/** The pane: the name's field, what saving under the name comes to, and Save. */
+export function SaveForm({ of, views, pending, onSave }: SaveFormProps) {
+  const [name, setName] = useState(() => (of === null ? '' : (views?.find((each) => each.id === of.id)?.name ?? of.name)));
   const typed = name.trim();
   const named = (system: boolean) => views?.some((each) => each.system === system && each.name === typed) === true;
   const note = typed === '' ? null : named(false) ? `Replaces the saved view "${typed}".` : named(true) ? 'A system view has this name: yours is saved beside it, in Saved views.' : null;
   const go = () => {
-    if (typed === '' || save.isPending) return;
-    save.mutate({ tab: tab.id, name: typed, state: now }, { onSuccess: onSaved });
+    if (typed === '' || pending) return;
+    onSave(typed);
   };
   return (
     <div className="dash-save-pane">
@@ -95,7 +112,7 @@ function SavePane({ tab, now, onSaved }: { tab: ViewTab; now: string; onSaved: (
         </p>
       )}
       <div className="foot">
-        <button type="button" className="btn btn-primary btn-sm" disabled={typed === '' || save.isPending} onClick={go} data-testid="dashboard.save.save">
+        <button type="button" className="btn btn-primary btn-sm" disabled={typed === '' || pending} onClick={go} data-testid="dashboard.save.save">
           Save
         </button>
       </div>
