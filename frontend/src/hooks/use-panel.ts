@@ -66,6 +66,19 @@ export function usePanelDocuments(projectId: string): PanelDocuments {
     isLoading: timeline.isLoading || draft.isLoading,
     error: timeline.error ?? draft.error,
   });
+  return documentsIn(timeline, draft);
+}
+
+/** One of the tab's two reads: its data, none before it landed, and its latest failure. */
+interface Read<T> {
+  data: T | undefined;
+  error: unknown;
+}
+
+type Timeline = Read<{ items: readonly TimelineItem[]; unhung_attachments: Attachment[] }>;
+
+/** What the tab lists, and its count, of the project's timeline and its project document, `draft`, as far as the two are read. */
+export function documentsIn(timeline: Timeline, draft: Read<{ title: string | null }>): PanelDocuments {
   const projectDocument = draft.data?.title ?? null;
   if (timeline.error !== null || draft.error !== null) return { projectDocument, lists: 'failed', count: 0 };
   if (timeline.data === undefined || draft.data === undefined) return { projectDocument, lists: 'pending', count: 0 };
