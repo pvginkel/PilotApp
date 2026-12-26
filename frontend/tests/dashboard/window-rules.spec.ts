@@ -79,6 +79,16 @@ test.describe('A window on a series’ line', () => {
     expect(writeState(readState(written))).toBe(written);
   });
 
+  test('in order holds every point of a moment that its first and its last both stand among, and is none where all the points are of it', () => {
+    const at = (...hours: number[]) => seriesLine(series('session_start', COST, hours.map((hour) => ordered(`2026-11-12T${hour}:00:00.250Z`, [1]))), NOUNS)!;
+    const among = at(10, 12, 12, 12, 12, 13);
+    expect(among.spanOf(among.zoomOf([2, 4]))).toEqual([1, 5]);
+    expect(among.zoomOf([2, 4])).toEqual(among.zoomOf([1, 5]));
+    const ahead = at(12, 12, 12, 13);
+    expect(ahead.spanOf(ahead.zoomOf([0, 2]))).toEqual([0, 3]);
+    expect(at(12, 12, 12, 12).zoomOf([1, 3])).toBeNull();
+  });
+
   test('is on no weekday’s or hour’s axis, whose values come round again, nor on one with no point', () => {
     const cycle = series('weekday', COST, [point(1, [1], { label: 'Mon' }), point(4, [2], { label: 'Thu' })]);
     expect(seriesLine(cycle, NOUNS)).toBeNull();

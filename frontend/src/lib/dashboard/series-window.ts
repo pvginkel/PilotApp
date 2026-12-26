@@ -48,6 +48,8 @@ function pointsIn(series: Series, zoom: Zoom): [first: number, last: number] {
  * The window that holds the points from `first` to `last`, none for all of them: over time from where
  * the first starts to where the last ends, in order halfway to the points beside them; in whole
  * seconds where those hold the same points, else finer than the points' own times, a millisecond.
+ * Points of one moment that stand between others of it are not told apart from them: the window holds
+ * every point of the moment.
  */
 function windowOf(series: Series, first: number, last: number): Zoom {
   const { points, presentation } = series;
@@ -57,6 +59,7 @@ function windowOf(series: Series, first: number, last: number): Zoom {
     presentation === 'order'
       ? [first === 0 ? at(first) : (at(first - 1) + at(first)) / 2, last === points.length - 1 ? at(last) : (at(last) + at(last + 1)) / 2]
       : [seconds(points[first].starts_at!), seconds(points[last].ends_at!)];
+  if (from === to) return windowOf(series, ...pointsIn(series, [from, to]));
   const round: Zoom = [Math.floor(from), Math.ceil(to)];
   const held = pointsIn(series, round);
   return held[0] === first && held[1] === last ? round : [Math.round(from * 10_000) / 10_000, Math.round(to * 10_000) / 10_000];
