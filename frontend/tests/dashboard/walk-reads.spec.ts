@@ -89,6 +89,7 @@ test.describe('One walk', () => {
     await heard;
     await expect(dashboard.rows).toHaveCount(TALLY.calls * 2);
     await expect(dashboard.quickFilter('Cache misses').count).toHaveText('4');
+    await expect(dashboard.quickFilter('Cache misses').amount).toHaveText('$0.99');
     await fetches.landed();
     const [counts, rows] = [...reads()].sort();
     expect(reads().map(pathOf).sort()).toEqual([COUNTS, ROWS]);
@@ -139,6 +140,7 @@ test.describe('One walk', () => {
     await heard;
     await page.evaluate(() => undefined);
     expect(reads()).toEqual([]);
+    await expect(dashboard.rows).toHaveCount(TALLY.calls);
     await device.foreground();
     await expect(dashboard.rows).toHaveCount(TALLY.calls * 2);
     await expect(dashboard.quickFilter('Cache misses').count).toHaveText('4');

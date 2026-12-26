@@ -2,9 +2,10 @@
  * The dashboard kept current (F160.6): each part of the screen a query keyed by the state without
  * its look-only parts, a link opened cold read through the server's normal form first, a read a
  * change supersedes cancelled; on the walk's event the view is read again in place, its figures
- * drawn until the new arrive and its scroll left alone, whichever screen is in view, and a hidden
- * page reads nothing until it shows. Each walk here comes after a second load of the tally, on two
- * projects of the spec's own that the view's chip already names, so that the new figures show.
+ * drawn until the new arrive and its scroll left alone, whichever screen is in view; a hidden page,
+ * which reads nothing until it shows, is `walk-reads.spec.ts`'s. Each walk here comes after a second
+ * load of the tally, on two projects of the spec's own that the view's chip already names, so that
+ * the new figures show.
  */
 
 import type { Page, Request } from '@playwright/test';
@@ -128,28 +129,6 @@ test.describe('The dashboard kept current', () => {
     await expect.poll(() => log, { timeout: 15_000 }).toEqual(['sent', 'landed', 'sent', 'landed']);
     await restore();
     await expect(dashboard.rows).toHaveCount(4);
-  });
-
-  test('reads nothing while the browser page is hidden, and reads the view again as it shows', async ({ page, people, projects, collection, shell, dashboard, device, deploymentSse }) => {
-    const { first, chip, more } = await fourProjects(people, projects, collection);
-    await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`)}`);
-    await deploymentSse.ensureConnected();
-    await expect(dashboard.rows).toHaveCount(2);
-    await more();
-    await device.hide();
-    const reads = dashboard.rowsReads();
-    const heard = walkHeard(page);
-
-    await collection.walk();
-
-    await heard;
-    await page.evaluate(() => undefined);
-    expect(reads()).toEqual([]);
-    await expect(dashboard.rows).toHaveCount(2);
-
-    await device.foreground();
-    await expect(dashboard.rows).toHaveCount(4);
-    expect(reads()).toHaveLength(1);
   });
 
   test('reads a figure never answered, its read refused, not again as the page shows: it waits for its Retry', async ({

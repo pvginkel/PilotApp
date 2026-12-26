@@ -4,10 +4,10 @@
  * made, with no chip added, a second press off, each a new entry (F160.4); one that is on narrows the
  * others' counts; one that counts nothing and is off takes no press. "Add as quick filter", in a
  * dimension's pane, makes one under a name, for everyone, its amount the cost, no chip joining the
- * scope; its × removes it after a dialog. On the walk's event the counts are read again with the
- * rows (F160.6), and a count whose answer the stream lost, as it dropped or before it first stood,
- * is asked again as it comes up; the counts are asked again where their answer lacks a quick filter
- * another person made since they were read. The figures are the tally's
+ * scope; its × removes it after a dialog. A count whose answer the stream lost, as it dropped or
+ * before it first stood, is asked again as it comes up (F160.6); the counts are asked again where
+ * their answer lacks a quick filter another person made since they were read. That the walk's event
+ * reads them again with the rows is `walk-reads.spec.ts`'s. The figures are the tally's
  * (`backend/tests/dashboard/test_tally.py`), on projects of the spec's own; the quick filters are
  * everyone's in the worker's record, so each is found by its name.
  */
@@ -223,26 +223,6 @@ test.describe('The quick filters', () => {
     await expect(dashboard.quickFilter(name).count).toHaveText('3');
     await expect(dashboard.quickFilter(name).amount).toHaveText('$0.25');
     await expect(dashboard.panel).toHaveCount(0);
-  });
-
-  test('on the walk’s event reads the counts again with the rows', async ({ people, projects, collection, shell, dashboard, deploymentSse }) => {
-    const { first, chip, more } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`)}`);
-    await deploymentSse.ensureConnected();
-    await expectSeeded(dashboard);
-    const counts = dashboard.countsReads();
-    const rows = dashboard.rowsReads();
-
-    await more();
-    expect((await collection.walk()).announced).toBe(true);
-
-    await expect(dashboard.quickFilter('Cache misses').count).toHaveText('4');
-    await expect(dashboard.quickFilter('Cache misses').amount).toHaveText('$0.99');
-    await expect(dashboard.rows).toHaveCount(32);
-    expect(counts()).toHaveLength(1);
-    expect(rows()).toHaveLength(1);
-    // Each asked the parts it is read of: the rows their color too.
-    expect(rows()[0]).toBe(`${counts()[0]}&col=none`);
   });
 
   test('asks a count again as the stream comes back up where its answer came while the stream was down', async ({
