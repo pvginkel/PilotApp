@@ -3,8 +3,8 @@
  * row of the record, a call's conversation before them and its tokens by their kinds; what an item has
  * none of left blank; its name and its time; the order it stands in, the answer's until a heading sorts
  * it, the lists of calls apart from the others; how many items it says there are; which of its rows list
- * the calls of their item; and the drawer's moves of the state. What the drawer's head names is
- * scope-drawer.test.ts's.
+ * the calls of their item, and which are read and what they read; and the drawer's moves of the state.
+ * What the drawer's head names is scope-drawer.test.ts's.
  */
 
 import { describe, expect, test } from 'vitest';
@@ -19,6 +19,7 @@ import {
   listsCalls,
   nameOf,
   nameWords,
+  readsOf,
   sortOf,
   sortPressed,
   timeOf,
@@ -184,6 +185,17 @@ test('An item’s row lists its calls, but a call’s and a conversation’s; th
   for (const grain of ['project', 'psession', 'event', 'errand']) expect(lists(grain, 'k')).toBe(true);
   expect(lists('project', null)).toBe(true);
   expect([lists('call', 1), lists('call', null), lists('conversation', 'c1'), lists('conversation', null)]).toEqual([false, false, false, true]);
+});
+
+test('A press on a conversation’s row reads it, on a call’s its conversation at the call, named where the list says it; the row of no conversation, a stand-in’s call and any other item read none', () => {
+  const reads = (grain: string, one: Item, shows: Items['shows'] = []) => readsOf(list(grain, [one], { shows }), one);
+  expect(reads('conversation', item('c1', { label: 'Sort the spices' }))).toEqual({ conversation: 'c1', call: null, name: 'Sort the spices' });
+  expect(reads('conversation', item(null, { label: '(No transcript)' }))).toBeNull();
+  expect(reads('call', item(7, { call: 7, conversation: 'c1' }))).toEqual({ conversation: 'c1', call: 7, name: null });
+  expect(reads('call', item(7, { call: 7, conversation: 'c1', shown: [{ key: 'opus', label: 'opus' }, { key: 'c1', label: 'Project chat' }] }), [MODEL, CONVERSATION])).toEqual({ conversation: 'c1', call: 7, name: 'Project chat' });
+  expect(reads('call', item(null, { label: '(Estimate: no transcript)' }))).toBeNull();
+  expect(reads('event', item('api_error:5', { call: 7, conversation: 'c1' }))).toBeNull();
+  expect(reads('pturn', item(36))).toBeNull();
 });
 
 test('The grains a list can be of are the catalogue’s, each by its noun of several', () => {

@@ -1,17 +1,15 @@
 /**
- * The reader's rules (F165.2 to F165.4), held with no page, the modules being pure: which state reads a
- * conversation, and the moves that open it at a call; which items a press reads and which it does not;
- * where the days and the long waits stand between the calls; a call's bar, its *Took* and its *Waited* two
- * intervals that never overlap, and what went wrong in it; the conversation's facts, and the words for one
- * the reader stops short in, one that is gone and one refused; and the room a row by Call keeps for the
- * transcript's sign. No browser, no backend.
+ * The reader's rules (F165.2 to F165.4): which state reads a conversation, and the moves that open it at a
+ * call; where the days and the long waits stand between the calls; a call's bar, its *Took* and its
+ * *Waited* two intervals that never overlap, and what went wrong in it; the conversation's facts, and the
+ * words for one the reader stops short in, one that is gone and one refused. Which items a press reads is
+ * items.test.ts's, the colour an event is told in events-tone.test.ts's, and the room a row by Call keeps
+ * for the transcript's sign rows-transcript.test.ts's.
  */
 
-import { expect, test } from '@playwright/test';
-import { toneOf } from '@/lib/dashboard/events';
-import { itemLeft, readsOf, type Item, type Items } from '@/lib/dashboard/items';
-import { barOf, factsOf, lengthWords, placed, readIn, reading, readingFrom, signsOf, stopWords, unreadWords, wrongsOf, type Call, type Calls, type Reading } from '@/lib/dashboard/reader';
-import { layOut, type Rows } from '@/lib/dashboard/rows-layout';
+import { describe, expect, test } from 'vitest';
+import { itemLeft } from '@/lib/dashboard/items';
+import { barOf, factsOf, lengthWords, placed, readIn, reading, readingFrom, signsOf, stopWords, unreadWords, wrongsOf, type Call, type CallColumns, type Calls, type Reading } from '@/lib/dashboard/reader';
 import { drawerNamed } from '@/lib/dashboard/scope';
 import { readState, writeState } from '@/lib/dashboard/state';
 
@@ -20,7 +18,7 @@ const NO_DETAIL = { qualifier: null, tool: null, characters: null, denial: null,
 const event = (kind: string, label: string, more: Partial<Call['events'][number]> = {}): Call['events'][number] => ({ key: `${kind}:1`, kind, label, is_error: false, at: '2026-11-12T08:31:07Z', detail: NO_DETAIL, ...more });
 
 /** The figures and the dimensions of the calls' answer, those the reader reads among others. */
-const COLUMNS = {
+const COLUMNS: CallColumns = {
   zone: 'Europe/Amsterdam',
   figures: [
     { key: 'cost', label: 'Cost', format: 'usd', kinds: null },
@@ -35,7 +33,7 @@ const COLUMNS = {
     { key: 'effort', label: 'Effort', group: 'attribute' },
     { key: 'miss_cause', label: 'Miss cause', group: 'attribute' },
   ],
-} as unknown as Pick<Calls, 'figures' | 'shows' | 'zone'>;
+};
 
 interface Said {
   waited?: number | null;
@@ -48,27 +46,55 @@ interface Said {
 }
 
 /** The call `id` at `first`. */
-const call = (id: number, first: string, { waited = null, took = 12, missCost, missCause, model = 'claude-opus-4-5', effort = 'high', events = [] }: Said = {}) =>
-  ({
-    key: id,
-    call: id,
-    label: `Call ${id}`,
-    first,
-    values: [0.5, 22_200, 21_920, waited, took, missCost ?? null],
-    kinds: [null, [1_320, 20_600, 0, 280], null, null, null, null],
-    shown: [
-      { key: model, label: model },
-      { key: effort, label: null },
-      { key: missCause ?? null, label: missCause === undefined ? '(No cause)' : null },
-    ],
-    events,
-  }) as unknown as Call;
+const call = (id: number, first: string, { waited = null, took = 12, missCost, missCause, model = 'claude-opus-4-5', effort = 'high', events = [] }: Said = {}): Call => ({
+  key: id,
+  call: id,
+  conversation: 'c1',
+  session: null,
+  turn_seq: null,
+  position: null,
+  in_scope: true,
+  focus: false,
+  label: `Call ${id}`,
+  first,
+  last: null,
+  detail: null,
+  values: [0.5, 22_200, 21_920, waited, took, missCost ?? null],
+  kinds: [null, [1_320, 20_600, 0, 280], null, null, null, null],
+  shown: [
+    { key: model, label: model },
+    { key: effort, label: null },
+    { key: missCause ?? null, label: missCause === undefined ? '(No cause)' : null },
+  ],
+  events,
+});
 
-const conversation = (calls: Call[], total = calls.length) => ({ ...COLUMNS, calls, total }) as unknown as Calls;
+const conversation = (calls: Call[], total = calls.length): Calls => ({ ...COLUMNS, address: '', look: [], notes: [], conversation: 'c1', window: null, calls, total });
+
+/** The conversation's reading, served whole. */
+const readingOf = (more: Partial<Reading>): Reading => ({
+  address: '',
+  look: [],
+  notes: [],
+  conversation: 'c1',
+  label: 'Sort the spices',
+  started_by: null,
+  status: 'served',
+  why: null,
+  stopped: false,
+  whole: true,
+  characters: 0,
+  batch: null,
+  batches: [],
+  held: 0,
+  total: 0,
+  calls: [],
+  ...more,
+});
 
 const NOW = new Date('2026-12-01T12:00:00Z');
 
-test.describe('A state', () => {
+describe('A state', () => {
   const view = 't=all&by=project&m=cost.sum&col=none';
 
   test('reads the conversation opened in the open drawer, and names nothing to look up; any other item, and one of no conversation, is listed', () => {
@@ -90,19 +116,7 @@ test.describe('A state', () => {
   });
 });
 
-test('A press on a conversation’s row reads it, on a call’s its conversation at the call, named where the list says it; the row of no conversation, a stand-in’s call and any other item read none', () => {
-  const list = (grain: string, shows: string[] = []) => ({ grain: { key: grain }, shows: shows.map((key) => ({ key })) }) as unknown as Items;
-  const item = (more: Partial<Item>) => ({ key: null, label: null, first: null, detail: null, conversation: null, call: null, shown: [], ...more }) as Item;
-  expect(readsOf(list('conversation'), item({ key: 'c1', label: 'Sort the spices' }))).toEqual({ conversation: 'c1', call: null, name: 'Sort the spices' });
-  expect(readsOf(list('conversation'), item({ label: '(No transcript)' }))).toBeNull();
-  expect(readsOf(list('call'), item({ key: 7, call: 7, conversation: 'c1' }))).toEqual({ conversation: 'c1', call: 7, name: null });
-  expect(readsOf(list('call', ['model', 'conversation']), item({ key: 7, call: 7, conversation: 'c1', shown: [{ key: 'opus', label: 'opus' }, { key: 'c1', label: 'Project chat' }] }))).toEqual({ conversation: 'c1', call: 7, name: 'Project chat' });
-  expect(readsOf(list('call'), item({ label: '(Estimate: no transcript)' }))).toBeNull();
-  expect(readsOf(list('event'), item({ key: 'api_error:5', call: 7, conversation: 'c1' }))).toBeNull();
-  expect(readsOf(list('pturn'), item({ key: 36 }))).toBeNull();
-});
-
-test.describe('The calls', () => {
+describe('The calls', () => {
   test('stand under their day in the engine’s zone, its first alone saying it, each long wait before the call that ended it, over midnight too; a minute said again is told apart', () => {
     const days = placed(
       conversation([
@@ -138,7 +152,7 @@ test.describe('The calls', () => {
   });
 });
 
-test.describe('A call’s bar', () => {
+describe('A call’s bar', () => {
   test('has its time to the second, its model without the name they all have and its effort, and its figures, a short time to a tenth; the first waited for none, and one with no sending time took none', () => {
     const { time, exact, model, figures } = barOf(COLUMNS, call(4, '2026-11-12T08:31:07Z', { waited: 4.25, took: 71 }));
     expect([time, model]).toEqual(['09:31:07', 'opus-4-5 high']);
@@ -183,14 +197,9 @@ test.describe('A call’s bar', () => {
       ['output_saved', 'Output saved to disk'],
     ]);
   });
-
-  test('tells an error and a cache miss in the danger colour, a tool’s output saved muted, and anything else, the labeller’s kinds among them, in the warning’s', () => {
-    expect([toneOf('api_error', true), toneOf('gate_red', true), toneOf('cache_miss', false)]).toEqual(['danger', 'danger', 'danger']);
-    expect([toneOf('compaction', false), toneOf('gate_slow', false), toneOf('output_saved', false)]).toEqual(['warning', 'warning', 'quiet']);
-  });
 });
 
-test.describe('The conversation', () => {
+describe('The conversation', () => {
   test('has its calls, their cost, when it ran and for how long, and its model, or how many where they are more than two', () => {
     const [first, last] = [call(1, '2026-11-12T08:31:07Z'), call(2, '2026-11-12T09:41:07Z')];
     expect(factsOf(conversation([first, last]), NOW)).toEqual(['2 calls', '$1.00', 'Thu 12 Nov 09:31 → 10:41', '1 h 10 min', 'opus-4-5 high']);
@@ -209,33 +218,9 @@ test.describe('The conversation', () => {
   });
 
   test('says in words that its transcript is gone, and why the collector refused it; nothing where it was served', () => {
-    const read = (status: Reading['status'], why: string | null = null) => unreadWords({ status, why } as Reading);
+    const read = (status: Reading['status'], why: string | null = null) => unreadWords(readingOf({ status, why }));
     expect(read('gone')).toBe('The transcript is gone from the collector’s home, so its texts cannot be read. The calls and their figures are Pilot’s record.');
     expect(read('refused', 'the collector answered 500')).toBe('The texts cannot be read: the collector answered 500.');
     expect(read('served')).toBeNull();
   });
-});
-
-test('A row by Call keeps room after its label for the transcript’s sign, at rest and under the pointer; the row of the stand-ins has none', () => {
-  const measure = (text: string) => text.length * 5;
-  const row = (key: number | null, label: string, thread: string | null) => ({ key, label, at: null, focus: false, marked: false, conversation: thread, values: [1], n: [1], split: null, marks: null });
-  const rows = {
-    address: '',
-    zone: 'Europe/Amsterdam',
-    by: { key: 'call', label: 'Call' },
-    measures: [{ key: 'cost.sum', format: 'usd', aggregate: 'sum', median: null, over: 0 }],
-    color: null,
-    sort: { direction: 'desc', column: 'cost.sum' },
-    all: { values: [3], n: [3], split: null, marks: null },
-    rows: [row(7, 'Call 7', 'c1'), row(8, 'Call 8 of a conversation with a name far longer than its room', 'c1'), row(null, '(Estimate: no transcript)', null)],
-    total_rows: 3,
-  } as unknown as Rows;
-  const { rows: lines, itemsX } = layOut(rows, { width: 700, relative: false, all: false, measure, names: ['Cost'], ringOf: () => null });
-  const [short, long, none] = lines;
-  expect(short.transcript).toMatchObject({ rest: 6 + measure('Call 7') + 4, hover: 6 + measure('Call 7') + 4 });
-  expect(long.label).toMatch(/…$/);
-  expect(long.hover.length).toBeLessThan(long.label.length);
-  expect(long.transcript!.rest).toBe(6 + measure(long.label) + 4);
-  expect(long.transcript!.hover + 12).toBeLessThanOrEqual(itemsX - 4);
-  expect(none.transcript).toBeNull();
 });
