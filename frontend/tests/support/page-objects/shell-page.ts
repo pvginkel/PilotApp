@@ -64,8 +64,6 @@ export class ShellPage {
   readonly size: Locator;
   readonly profileItem: Locator;
   readonly signOut: Locator;
-  /** The profile menu's foot: the short hash of the commit the page is built from. */
-  readonly profileVersion: Locator;
   readonly keys: Locator;
   /** The tint of a dropped connection, over the whole page (F149), and its badge. */
   readonly connection: Locator;
@@ -110,7 +108,6 @@ export class ShellPage {
     this.size = page.getByTestId('shell.profile.size');
     this.profileItem = page.getByTestId('shell.profile.page');
     this.signOut = page.getByTestId('app-shell.topbar.user.logout');
-    this.profileVersion = page.getByTestId('shell.profile.version');
     this.keys = page.getByTestId('shell.keys');
     this.connection = page.getByTestId('shell.connection');
     this.connectionBadge = page.getByTestId('shell.connection.badge');
@@ -124,11 +121,6 @@ export class ShellPage {
   /** The gold bar's line for a condition on a phone, by its code: the button that opens its flyout. */
   goldLine(code: ConditionCode): Locator {
     return this.goldBar.locator(`[data-testid="shell.gold-bar.line"][data-condition="${code}"]`);
-  }
-
-  /** The words on a phone's line (`goldLine()`), which are cut where they do not fit. */
-  goldLineWords(line: Locator): Locator {
-    return line.getByTestId('shell.gold-bar.line.words');
   }
 
   /** A condition's whole line, in the popover (`goldPopover`) or a phone's flyout (`goldFlyout`), without its button. */
