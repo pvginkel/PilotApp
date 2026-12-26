@@ -11,6 +11,9 @@ export const ZONE = 'Europe/Amsterdam';
 
 export const TITLE = 'Surveying the stylesheets';
 
+/** A time of the API's as the page shows it. */
+export const clock = (at: string) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: ZONE }).format(new Date(at));
+
 // Invented lines in `claude`'s shapes (backend/tests/fixtures/raw/). Each names its conversation,
 // as every line `claude` prints does, so that a Resume continues it.
 const CONVERSATION = '3f6c2a8e-5b1d-4c7e-9a2f-8d4b6e1c0a57';

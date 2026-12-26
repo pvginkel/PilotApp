@@ -13,14 +13,12 @@ import { sessionLogAddress } from './session-log-page';
  */
 export class DebriefPage {
   readonly overlay: Locator;
-  readonly head: Locator;
   readonly title: Locator;
   readonly item: Locator;
   /** The time the item's turn ended. */
   readonly ended: Locator;
   readonly close: Locator;
   readonly back: Locator;
-  readonly body: Locator;
   /** The debrief's words, as prose. */
   readonly text: Locator;
   readonly failed: Locator;
@@ -32,20 +30,15 @@ export class DebriefPage {
   readonly rowNames: Locator;
   readonly rowRounds: Locator;
   readonly rowTimes: Locator;
-  /** The full debrief's sections, each its name over its entries. */
-  readonly sections: Locator;
-  readonly sectionNames: Locator;
 
   constructor(page: Page) {
     // A dialog, never a tab, which it may lie over.
     this.overlay = page.locator('[data-testid="overlay"][role="dialog"]');
-    this.head = this.overlay.getByTestId('overlay.head');
     this.title = this.overlay.getByTestId('overlay.title');
     this.item = this.overlay.getByTestId('debrief.item');
     this.ended = this.overlay.getByTestId('debrief.ended');
     this.close = this.overlay.getByTestId('overlay.close');
     this.back = this.overlay.getByTestId('overlay.back');
-    this.body = this.overlay.getByTestId('overlay.body');
     this.text = this.overlay.getByTestId('debrief');
     this.failed = this.overlay.getByTestId('overlay.failed');
     this.full = this.overlay.getByTestId('debrief.full');
@@ -54,18 +47,6 @@ export class DebriefPage {
     this.rowNames = this.index.getByTestId('debrief.index.name');
     this.rowRounds = this.index.getByTestId('debrief.index.rounds');
     this.rowTimes = this.index.getByTestId('debrief.index.time');
-    this.sections = this.overlay.getByTestId('debrief.section');
-    this.sectionNames = this.sections.getByTestId('debrief.section.name');
-  }
-
-  /** A section's entries, in the order given. */
-  entries(section: Locator): Locator {
-    return section.getByTestId('debrief.entry');
-  }
-
-  /** A section's lines in their order, by their kind: `entry`, or `round` for a round's why. */
-  async lineKinds(section: Locator): Promise<string[]> {
-    return section.locator('ol > li').evaluateAll((lines) => lines.map((line) => (line.classList.contains('db-round') ? 'round' : 'entry')));
   }
 }
 

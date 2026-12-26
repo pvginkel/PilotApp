@@ -198,9 +198,8 @@ export class TimelinePage {
       settledHead: (blockId: string) => settledHeadParts(root, blockId),
       send: root.getByTestId('timeline.item.send'),
       work: {
-        /** The env chip, its name; on a phone its icon's button. */
+        /** The env chip, its name. */
         environment: root.getByTestId('timeline.work.environment'),
-        environmentIcon: root.getByTestId('timeline.work.environment.icon'),
         /** The head's pulse while its run is under way, and the running time beside it once the run began. */
         live: root.getByTestId('timeline.work.live'),
         running: root.getByTestId('timeline.work.running'),
@@ -217,11 +216,9 @@ export class TimelinePage {
         stop: root.getByTestId('timeline.work.stop'),
         /** The row under the line, and Resume in it. */
         row: root.getByTestId('timeline.work.row'),
-        /** The progress button, its donut and its name, and the popover listing the steps. */
+        /** The progress button and the popover listing the steps. */
         progress: root.getByTestId('timeline.work.progress'),
-        progressRing: root.getByTestId('timeline.work.progress.ring'),
         steps: {
-          root: root.getByTestId('timeline.work.steps'),
           items: root.getByTestId('timeline.work.steps.step'),
           /** The whys under the steps' labels, in the steps' order. */
           whys: root.getByTestId('timeline.work.steps.step.why'),
@@ -385,16 +382,12 @@ function carriedParts(within: Locator, workId: string) {
 }
 
 /**
- * The figures an ETA badge opens (F156.13) within `within`, by the badge's test id: the pop, a red
- * badge's sentence, the work item's title over a project's head's at rest, the table, its row per
- * running step and the run's.
+ * The figures an ETA badge opens (F156.13) within `within`, by the badge's test id: the work item's
+ * title over a project's head's at rest, the table's row per running step and the run's.
  */
 export function etaPopParts(within: Locator | Page, testId: string) {
   return {
-    root: within.getByTestId(`${testId}.pop`),
-    says: within.getByTestId(`${testId}.says`),
     title: within.getByTestId(`${testId}.title`),
-    table: within.getByTestId(`${testId}.figures`),
     steps: within.getByTestId(`${testId}.figures.step`),
     run: within.getByTestId(`${testId}.figures.run`),
   };

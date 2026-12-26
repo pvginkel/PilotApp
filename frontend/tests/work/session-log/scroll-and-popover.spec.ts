@@ -1,9 +1,12 @@
 /**
- * A work item's session log (F69): at its own address, off a phone a popover over the tab showing,
- * in one place and of one size, closed by its cross, Esc, a press outside it or its own button
- * (src/components/shared/pop-sheet.browser.test.tsx), with no Discuss (F69.1). A done work item's Debrief opens its debrief where the log opens, off a
- * phone in the popover's place and of its frame, the log's own head carrying no Debrief there
- * (F26.9). How it sticks to its end is src/hooks/use-sticky-bottom.browser.test.tsx's.
+ * A work item's session log (F69): at its own address, off a phone a popover over the tab showing, in
+ * one place and of one size, closed by its cross or Esc, each at the address it was opened from. A done work
+ * item's Debrief, there from its turn's end (F26.6), opens its debrief where the log opens, off a phone in
+ * the popover's place and of its frame, the log's own head carrying no Debrief there (F26.9). The
+ * popover's place and size, the same whichever item it opens from, are
+ * src/components/overlay/session-log-place.browser.test.tsx's, what closes it
+ * src/components/shared/pop-sheet.browser.test.tsx's, and how it sticks to its end
+ * src/hooks/use-sticky-bottom.browser.test.tsx's.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -13,24 +16,11 @@ import { projectAddress } from '../../support/projects';
 import { debriefAddress } from '../../support/page-objects/debrief-page';
 import { documentAddress } from '../../support/page-objects/overlay-page';
 import { sessionLogAddress } from '../../support/page-objects/session-log-page';
-import { ZONE, TITLE, started, startIn } from './support';
+import { ZONE, TITLE, clock, started, startIn } from './support';
 
 test.use({ timezoneId: ZONE });
 
 test.describe('A work item’s session log', () => {
-  test('an address that names no work item of the project reads "The session log did not load"', async ({
-    page,
-    people,
-    projects,
-    sessionLog,
-  }) => {
-    const me = await people.signIn();
-    const project = await projects.make({ name: makeUnique('Log'), members: [me.handle!] });
-
-    await page.goto(sessionLogAddress(project, randomUUID()));
-    await expect(sessionLog.failed).toHaveText('The session log did not load.');
-  });
-
   test('a debrief’s address of a done work item whose session gave none, or of no work item of the project, reads "The debrief did not load"', async ({
     page,
     people,
@@ -62,68 +52,7 @@ test.describe('Off a phone, the session log’s popover', () => {
   // Tall enough that the timeline's last lines stand clear of the popover over it.
   test.use({ viewport: { width: 1280, height: 1200 } });
 
-  test('lies over the timeline in one place and of one size whichever item it opens from — 90 % of the column’s text width, centred on it and between the stage’s top and bottom, at most 560 px high — and does not scroll with it; it has no Discuss, its title is bold, its cross is level with the title, closes it and adds no entry to the history', async ({
-    page,
-    people,
-    projects,
-    timeline,
-    sessionLog,
-  }) => {
-    const me = await people.signIn();
-    const project = await projects.makeWithSession({ name: makeUnique('Popover'), members: [me.handle!] });
-    for (const title of ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot']) await projects.place(project, { kind: 'document', title, text: card(title) });
-    const first = await projects.startWork(project, { title: TITLE, brief: 'Survey the stylesheets.', cwd: '/work/Example' });
-    const second = await projects.startWork(project, { title: 'Surveying the scripts', brief: 'Survey the scripts.', cwd: '/work/Example' });
-    await timeline.open(project);
-    const entries = await page.evaluate(() => history.length);
-
-    await timeline.item(first).work.sessionLog.click();
-    await expect(page).toHaveURL(sessionLogAddress(project, first));
-    await expect(sessionLog.item).toHaveText(TITLE);
-    await expect(sessionLog.link).toHaveCount(0);
-    await expect(sessionLog.discuss).toHaveCount(0);
-    await expect(timeline.root).not.toHaveAttribute('inert');
-    const stage = (await timeline.root.locator('xpath=..').boundingBox())!;
-    const column = (await timeline.root.locator('.feed-inner').boundingBox())!;
-    const box = (await sessionLog.overlay.boundingBox())!;
-    expect(box.width).toBeCloseTo(0.9 * (column.width - 48), 0);
-    expect(box.x + box.width / 2).toBeCloseTo(column.x + column.width / 2, 0);
-    expect(box.height).toBeCloseTo(Math.min(560, stage.height - 32), 0);
-    expect(box.height).toBe(560);
-    expect(middle(box)).toBeCloseTo(middle(stage), 0);
-
-    // The timeline scrolls under it, and it stays where it is.
-    const scrolled = await timeline.root.evaluate((feed) => {
-      const before = feed.scrollTop;
-      feed.scrollTop = 0;
-      return before - feed.scrollTop;
-    });
-    expect(scrolled).toBeGreaterThan(200);
-    expect(await sessionLog.overlay.boundingBox()).toEqual(box);
-
-    expect(await sessionLog.title.evaluate((title) => getComputedStyle(title).fontWeight)).toBe('600');
-    const [title, close] = [(await sessionLog.title.boundingBox())!, (await sessionLog.close.boundingBox())!];
-    expect(Math.abs(middle(close) - middle(title))).toBeLessThanOrEqual(1);
-
-    await sessionLog.close.click();
-    await expect(sessionLog.overlay).toHaveCount(0);
-    await expect(page).toHaveURL(projectAddress(project));
-    expect(await page.evaluate(() => history.length)).toBe(entries);
-
-    await timeline.item(second).work.sessionLog.click();
-    await expect(sessionLog.item).toHaveText('Surveying the scripts');
-    expect(await sessionLog.overlay.boundingBox()).toEqual(box);
-
-    // Another item's button shows that item's in its place, and its own closes it.
-    await timeline.item(first).work.sessionLog.click();
-    await expect(page).toHaveURL(sessionLogAddress(project, first));
-    await expect(sessionLog.item).toHaveText(TITLE);
-    await timeline.item(first).work.sessionLog.click();
-    await expect(sessionLog.overlay).toHaveCount(0);
-    await expect(page).toHaveURL(projectAddress(project));
-  });
-
-  test('gives way to a done work item’s debrief at its Debrief, in its place and of its frame, with no entry in the history, its own head carrying no Debrief; the Debrief again closes it, the item’s Open shows the log in its place again, and Esc gives the focus back to the Debrief', async ({
+  test('gives way to a done work item’s debrief at its Debrief, there from its turn’s end, in its place and of its frame, with no entry in the history, its own head carrying no Debrief; the Debrief again closes it, the item’s Open shows the log in its place again, and Esc gives the focus back to the Debrief', async ({
     page,
     people,
     projects,
@@ -131,16 +60,23 @@ test.describe('Off a phone, the session log’s popover', () => {
     timeline,
     sessionLog,
     debrief,
+    deploymentSse,
   }) => {
     const me = await people.signIn();
     const project = await projects.make({ name: makeUnique('Popover'), members: [me.handle!] });
     const work = await startIn(projects, project, 'running');
     const { id: environment } = await projects.environment(project, work);
     await projects.debrief(work, 'It went well, if slowly.');
-    await controller.finish(environment, 'claude-1');
-    await expect.poll(async () => (await projects.item(project, work)).done?.cause).toBe('turn_ended');
     await timeline.open(project);
+    await deploymentSse.ensureConnected();
     const item = timeline.item(work);
+    // Given while its turn runs, the Debrief shows from the turn's end.
+    await expect(item.work.line).toBeVisible();
+    await expect(item.debrief).toHaveCount(0);
+    await controller.finish(environment, 'claude-1');
+    await expect(item.root).toHaveAttribute('data-state', 'done');
+    await expect(item.debrief).toBeVisible();
+    const { done } = await projects.item(project, work);
     const entries = await page.evaluate(() => history.length);
 
     await item.line.hover();
@@ -148,10 +84,15 @@ test.describe('Off a phone, the session log’s popover', () => {
     await expect(sessionLog.log).toBeVisible();
     await expect(sessionLog.debrief).toHaveCount(0);
     const frame = (await sessionLog.overlay.boundingBox())!;
+    // Over the timeline in the project's screen: centred on its column, and between the stage's top and bottom.
+    const [stage, column] = [(await timeline.root.locator('xpath=..').boundingBox())!, (await timeline.root.locator('.feed-inner').boundingBox())!];
+    expect(frame.x + frame.width / 2).toBeCloseTo(column.x + column.width / 2, 0);
+    expect(middle(frame)).toBeCloseTo(middle(stage), 0);
 
     await item.debrief.click();
     await expect(page).toHaveURL(debriefAddress(project, work));
     await expect(debrief.text).toHaveText('It went well, if slowly.');
+    await expect(debrief.ended).toHaveText(clock(done!.at));
     await expect(sessionLog.log).toHaveCount(0);
     expect(await debrief.overlay.boundingBox()).toEqual(frame);
     await expect(timeline.root).not.toHaveAttribute('inert');

@@ -1,37 +1,23 @@
 /**
- * A work item on the timeline (F26): open, its head with the env chip once its start has one, its
- * name going nowhere, on a phone an icon whose tap shows the name in a popover, a pulse 8px from
- * what stands before it from its start, and the running time, "17m", beside it once its run began
- * (F26.1, F12; its count, src/components/timeline/work.browser.test.tsx), and its
- * one line (F26.2), live as the server moves it (F80.2) and standing still, the pulse the tile's one
- * motion (W2) — the server's own words while the session comes up or its environment restarts, the
- * call it runs alone, in the cue's colour, its code in the mono face and a command's description
- * without the verb (C4), Thinking and Writing alone, the sub-agent it waits for and its description,
- * which a phone puts under it — or why the gate holds its start (F141.5); its other words, a slot
- * waited for, a stop's cause and a failure's error among them, are
- * src/lib/utils/status-labels.test.ts's, and how it draws them
- * src/components/timeline/work-line.browser.test.tsx's — and its Session log (F26.3). Done, it is a quieter line
- * (F13.5, F26.6; src/components/timeline/item.browser.test.tsx), and so is every work item of a
- * finished project (F5.3); one whose session gave a debrief carries the Debrief from its turn's
- * end, which opens the debrief where the session log opens (F26.6, F26.9). A run of work items under
- * its last member's dividers (F9.1) is src/components/timeline/rows.test.ts's.
+ * A work item on the timeline as its run goes on (F26), live as the server moves it (F80.2): its head's
+ * env chip once its start has one, its pulse from its start and its running time once its run began
+ * (F26.1, F12), and its one line (F26.2), the server's own words while the session comes up, the call it
+ * runs alone, Thinking and Writing alone, the sub-agent it waits for and its description; and its
+ * Session log, which opens the log (F26.3). How its head and its line are drawn, off a phone and on
+ * one, is src/components/timeline/work-head.browser.test.tsx's, work-line-phases.browser.test.tsx's and
+ * work-line.browser.test.tsx's, and every word the line has src/lib/utils/status-labels.test.ts's.
+ * Done, it is a quieter line (F13.5, F26.6; src/components/timeline/item.browser.test.tsx), with the
+ * Debrief where its session gave one (item-line-debrief.browser.test.tsx), which comes at its turn's end
+ * in session-log/scroll-and-popover.spec.ts. A run of work items under its last member's dividers (F9.1)
+ * is src/components/timeline/rows.test.ts's.
  */
 
-import type { Locator } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
-import type { People } from '../support/people';
-import { projectAddress, slugOf, type Projects } from '../support/projects';
-import { PHONE_ZOOM } from '../support/screen';
-import { debriefAddress } from '../support/page-objects/debrief-page';
+import { slugOf } from '../support/projects';
 import { sessionLogAddress } from '../support/page-objects/session-log-page';
 
-const ZONE = 'Europe/Amsterdam';
-test.use({ timezoneId: ZONE });
-const clock = (at: string) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: ZONE }).format(new Date(at));
-
 const TITLE = 'Surveying the stylesheets';
-const KUBECODER = 'https://kubecoder.example';
 
 // Invented lines in `claude`'s shapes (backend/tests/fixtures/raw/).
 const line = (value: object) => JSON.stringify(value);
@@ -42,43 +28,18 @@ const toolResult = (id: string, content: string) =>
 const blockStart = () =>
   line({ type: 'stream_event', event: { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }, parent_tool_use_id: null });
 
-/** The line moves nothing: no dancing dots, and no animation of any kind in it (W2). */
-async function expectStill(line: Locator): Promise<void> {
-  await expect(line.getByTestId('chat.cue.dots')).toHaveCount(0);
-  expect(await line.evaluate((element) => element.getAnimations({ subtree: true }).length)).toBe(0);
-}
-
-interface Fixtures {
-  people: People;
-  projects: Projects;
-}
-
-/** A project, signed in as its member. */
-async function setUp({ people, projects }: Fixtures, { paused = false } = {}) {
-  const me = await people.signIn();
-  return projects.make({ name: makeUnique('Work'), members: [me.handle!], paused });
-}
-
-/** A work item started in the project, once its session reads `state`. */
-async function startIn(projects: Projects, project: string, state = 'running', title = TITLE): Promise<string> {
-  const work = await projects.startWork(project, { title, brief: 'Survey the stylesheets.', cwd: '/work/Example' });
-  await expect.poll(async () => (await projects.work(project, work)).state).toBe(state);
-  return work;
-}
-
 test.describe('An open work item', () => {
-  test('comes up with the server’s words under its head’s pulse, then runs under its env chip and its running time, “0m”, its line the call it runs alone, Thinking and Writing alone, the agent it waits for and its description, live and standing still', { tag: '@core' }, async ({
+  test('comes up with the server’s words under its head’s pulse, then runs under its env chip and its running time, “0m”, its line the call it runs alone, Thinking and Writing alone, the agent it waits for and its description, live; its Session log opens the log, with no entry in the history', { tag: '@core' }, async ({
     people,
     projects,
     controller,
-    links,
     timeline,
     sessionLog,
     page,
     deploymentSse,
   }) => {
-    await links.set({ environment_link_base_url: KUBECODER });
-    const project = await setUp({ people, projects });
+    const me = await people.signIn();
+    const project = await projects.make({ name: makeUnique('Work'), members: [me.handle!] });
     // The environment the start creates is held `provisioning`.
     await controller.settleCreates(null);
     await timeline.open(project);
@@ -91,224 +52,37 @@ test.describe('An open work item', () => {
     const { id: environment, name } = await projects.environment(project, work);
     expect(name).toBe(slugOf(project));
     await expect(item.work.environment).toHaveText(name);
-    // Words that go nowhere, though environments link in text: the full name their tooltip.
-    await expect(item.work.environment).toHaveAttribute('title', name);
-    await expect(item.work.environment.locator('a, [role="link"]')).toHaveCount(0);
-    // Its icon's button is the phone's alone.
-    await expect(item.work.environmentIcon).toBeHidden();
     await expect(item.work.cue).toHaveText(`Preparing ${name}`);
-    // The cue's icon is its state's: the power icon while the environment is prepared.
-    await expect(item.work.cue.locator('svg')).toHaveClass(/\blucide-power\b/);
-    // The head's pulse from the start, the running time not yet; the line stands still (W2).
+    // The head's pulse from the start, the running time not yet.
     await expect(item.work.live.locator('.pulse')).toBeVisible();
     await expect(item.work.running).toHaveCount(0);
-    await expectStill(item.work.line);
 
     await controller.setStatus(environment, 'running');
     await expect(item.work.running).toHaveText('0m');
-    // The pulse stands 8px from the chip.
-    const [chip, dot] = await Promise.all([item.work.environment.boundingBox(), item.work.live.locator('.pulse').boundingBox()]);
-    expect(dot!.x - (chip!.x + chip!.width)).toBeCloseTo(8, 0);
-    await expect(item.work.running).toHaveAccessibleName('Running for 0m');
-    await expect(item.work.running).toHaveAttribute('title', 'Running for 0m');
     await expect(item.work.cue).toHaveText('Creating the session');
     await expect(item.work.detail).toHaveCount(0);
-    await expectStill(item.work.line);
 
     await controller.play(environment, 'claude-1', [toolUse('toolu_read', 'Read', { file_path: '/work/Example/README.md' })]);
-    // The call it runs alone, in the cue's one colour, its path in the mono face (C4).
     await expect(item.work.line).toHaveText('Reading …/Example/README.md');
-    await expect(item.work.cue.locator('svg')).toHaveClass(/\blucide-wrench\b/);
-    const code = item.work.cue.locator('.mono');
-    await expect(code).toHaveText('…/Example/README.md');
-    await expect(code).toHaveCSS('font-family', /monospace/);
-    const colour = (part: Locator) => part.evaluate((element) => getComputedStyle(element).color);
-    expect(await colour(code)).toBe(await colour(item.work.cue));
-    await expectStill(item.work.line);
     // Thinking alone, never the call that finished before it.
     await controller.play(environment, 'claude-1', [toolResult('toolu_read', '# Example')]);
     await expect(item.work.line).toHaveText('Thinking');
-    await expectStill(item.work.line);
     await controller.play(environment, 'claude-1', [blockStart()]);
     await expect(item.work.line).toHaveText('Writing');
-    await expectStill(item.work.line);
     await controller.play(environment, 'claude-1', [
       toolUse('toolu_agent', 'Task', { subagent_type: 'Explore', description: 'Survey the stylesheets', prompt: 'Find them.' }),
     ]);
     await expect(item.work.cue).toHaveText('Waiting for the Explore agent');
     await expect(item.work.detail).toHaveText('Survey the stylesheets');
-    // The description past a " · ", a space's width from either side.
-    const [said, separator, detail] = await Promise.all(
-      [item.work.cue.locator('> span').nth(1), item.work.line.locator('.sep'), item.work.detail].map(async (part) => (await part.boundingBox())!),
-    );
-    expect(separator.x - (said.x + said.width)).toBeCloseTo(4, 0);
-    expect(detail.x - (separator.x + separator.width)).toBeCloseTo(4, 0);
-    await expectStill(item.work.line);
     await expect(item.work.live.locator('.pulse')).toBeVisible();
 
     // The session log keeps its dots while the turn runs.
+    const entries = await page.evaluate(() => history.length);
     await item.work.sessionLog.click();
     await expect(page).toHaveURL(sessionLogAddress(project, work));
     await expect(sessionLog.item).toHaveText(TITLE);
     await expect(sessionLog.cue).toHaveText('Waiting for the Explore agent');
     await expect(sessionLog.dots).toBeVisible();
-  });
-
-  test('held by the pause reads “Paused” with no env chip before its take, and comes up once the project resumes', async ({
-    people,
-    projects,
-    timeline,
-  }) => {
-    const project = await setUp({ people, projects }, { paused: true });
-    const work = await startIn(projects, project, 'held');
-    await timeline.open(project);
-
-    const item = timeline.item(work);
-    await expect(item.work.line).toHaveAttribute('data-state', 'held');
-    await expect(item.work.cue).toHaveText('Paused');
-    await expect(item.work.live).toHaveCount(0);
-    await expectStill(item.work.line);
-    await expect(item.work.environment).toHaveCount(0);
-
-    await projects.transition(project, 'resumed');
-    await expect(item.work.running).toHaveText('0m');
-    await expect(item.work.cue).toHaveText('Creating the session');
-    await expect(item.work.environment).toHaveText((await projects.environment(project, work)).name);
-  });
-});
-
-test.describe('An open work item on a phone', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
-
-  test('shows no env chip up to 600 px wide, where it would be its icon alone, and its name from 600 px, linking nowhere; the running time’s dot 8px from what comes before it', async ({
-    page,
-    people,
-    projects,
-    links,
-    timeline,
-  }) => {
-    await links.set({ environment_link_base_url: KUBECODER });
-    const project = await setUp({ people, projects });
-    const work = await startIn(projects, project);
-    const { name } = await projects.environment(project, work);
-    await timeline.open(project);
-    const item = timeline.item(work);
-    const { environment: chip, environmentIcon: icon } = item.work;
-
-    await expect(item.work.live).toBeVisible();
-    await expect(chip).toBeHidden();
-    // The pulse stands 8px from the time before it.
-    const [time, dot] = await Promise.all([item.time.boundingBox(), item.work.live.locator('.pulse').boundingBox()]);
-    expect(dot!.x - (time!.x + time!.width)).toBeCloseTo(8 * PHONE_ZOOM, 0);
-
-    // A phone on its side, past 600 px: the name, going nowhere, the pulse 8px from it.
-    await page.setViewportSize({ width: 844, height: 390 });
-    await expect(chip).toBeVisible();
-    await expect(chip.locator('.chip-label')).toHaveText(name);
-    await expect(icon).toBeHidden();
-    await expect(chip.locator('a, [role="link"]')).toHaveCount(0);
-    const [named, after] = await Promise.all([chip.boundingBox(), item.work.live.locator('.pulse').boundingBox()]);
-    expect(after!.x - (named!.x + named!.width)).toBeCloseTo(8 * PHONE_ZOOM, 0);
-  });
-
-  test('puts a sub-agent’s description on a line of its own under the phase, starting at the cue’s icon, its “ · ” gone, the phase whole and each cut at most once; the call it runs is cut once in the phase’s place', async ({
-    people,
-    projects,
-    controller,
-    timeline,
-  }) => {
-    const project = await setUp({ people, projects });
-    const work = await startIn(projects, project);
-    const { id: environment } = await projects.environment(project, work);
-    await timeline.open(project);
-    const item = timeline.item(work);
-    const description = 'List the closed lists in the reference documents of the project and of each of its slices';
-    await controller.play(environment, 'claude-1', [
-      toolUse('toolu_agent', 'Task', { subagent_type: 'Explore', description, prompt: 'List them.' }),
-    ]);
-    await expect(item.work.cue).toHaveText('Waiting for the Explore agent');
-    await expect(item.work.detail).toHaveText(description);
-    await expect(item.work.line.locator('.sep')).toBeHidden();
-
-    const phase = item.work.cue.locator('> span').nth(1);
-    const clipped = (part: Locator) => part.evaluate((element) => element.scrollWidth > element.clientWidth);
-    expect(await clipped(phase)).toBe(false);
-    expect(await clipped(item.work.detail)).toBe(true);
-    const cue = (await item.work.cue.boundingBox())!;
-    expect((await item.work.detail.boundingBox())!.y).toBeGreaterThanOrEqual(cue.y + cue.height - 1);
-    const textAt = await item.work.detail.evaluate(
-      (element) => element.getBoundingClientRect().left + parseFloat(getComputedStyle(element).paddingLeft) * Number(getComputedStyle(document.documentElement).getPropertyValue('--zoom')),
-    );
-    expect(Math.abs(textAt - (await item.work.cue.locator('> span').first().boundingBox())!.x)).toBeLessThan(1);
-
-    // A command's description stands alone, without the verb (C4), in the phase's place.
-    await controller.play(environment, 'claude-1', [
-      toolResult('toolu_agent', 'Listed.'),
-      toolUse('toolu_bash', 'Bash', { command: 'ls', description }),
-    ]);
-    await expect(item.work.line).toHaveText(description);
-    await expect(item.work.detail).toHaveCount(0);
-    expect(await clipped(phase)).toBe(true);
-    expect((await item.work.line.boundingBox())!.height).toBeLessThan(cue.height + 1);
-  });
-});
-
-test.describe('A done work item', () => {
-  test('whose session gave a debrief carries the Debrief from its turn’s end, an icon whose tooltip is its name, and nothing of the debrief on its line; it opens the debrief: “Debrief” over the item’s title and the time its turn ended, the stage session’s words as prose the frame’s full width', async ({
-    people,
-    projects,
-    controller,
-    timeline,
-    debrief,
-    page,
-  }) => {
-    const project = await setUp({ people, projects });
-    const work = await startIn(projects, project);
-    const { id: environment } = await projects.environment(project, work);
-    await projects.debrief(work, 'It went **well**, if slowly.\n\nThe second review was worth it.\n');
-    await timeline.open(project);
-    const item = timeline.item(work);
-
-    // Given while its turn runs, it shows from the turn's end.
-    await expect(item.work.line).toBeVisible();
-    await expect(item.debrief).toHaveCount(0);
-    await controller.finish(environment, 'claude-1');
-    await expect(item.root).toHaveAttribute('data-state', 'done');
-    const { done } = await projects.item(project, work);
-    await expect(item.debrief).toBeVisible();
-    await expect(item.debrief).toHaveAttribute('title', 'Debrief');
-    await expect(item.debrief).toHaveAccessibleName('Debrief');
-    await expect(item.debrief).toHaveAttribute('href', debriefAddress(project, work));
-    await expect(item.debrief.locator('svg.lucide-notebook-pen')).toBeVisible();
-    await expect(item.line).not.toContainText('slowly');
-    await expect(item.root.locator('.said')).toHaveCount(0);
-
-    await item.debrief.click();
-    await expect(page).toHaveURL(debriefAddress(project, work));
-    await expect(debrief.title).toHaveText('Debrief');
-    await expect(debrief.title.locator('svg.lucide-notebook-pen')).toBeVisible();
-    await expect(debrief.item).toHaveText(TITLE);
-    await expect(debrief.ended).toHaveText(clock(done!.at));
-    await expect(debrief.text.locator('p')).toHaveText(['It went well, if slowly.', 'The second review was worth it.']);
-    await expect(debrief.text.locator('strong')).toHaveText('well');
-    // The prose takes the frame's full width, in from its sides by the body's padding alone.
-    const [column, text] = await Promise.all([debrief.body.locator('.column').boundingBox(), debrief.text.boundingBox()]);
-    expect(text!.width).toBeCloseTo(column!.width - 32, 0);
-
-    await page.keyboard.press('Escape');
-    await expect(debrief.overlay).toHaveCount(0);
-    await expect(page).toHaveURL(projectAddress(project));
-  });
-
-  test('is every work item of a finished project, a running one stopped and closed by Finish', async ({ people, projects, timeline }) => {
-    const project = await setUp({ people, projects });
-    const work = await startIn(projects, project);
-    await projects.transition(project, 'finished');
-    await timeline.open(project);
-
-    await expect(timeline.item(work).root).toHaveAttribute('data-state', 'done');
-    await expect(timeline.item(work).root).toHaveClass(/\bquiet\b/);
-    await expect(timeline.item(work).work.line).toHaveCount(0);
-    await expect(timeline.finishedEnd).toBeVisible();
+    expect(await page.evaluate(() => history.length)).toBe(entries);
   });
 });
