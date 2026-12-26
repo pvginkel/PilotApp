@@ -188,8 +188,8 @@ markers, the strip and the counts in Options are of what is in view.
 - **The window lies in one place**, the view's time, By, presentation, grain, drill, chips, quick
   filters and focus: a move that changes one of them lets it go (`windowed`,
   `lib/dashboard/window.ts`). The walk's event leaves it.
-- **Undo's steps** are the page's, kept for as long as the tab is open and the window is the one
-  they led to: after a reload the window stands and Undo is gone.
+- **Undo's steps** (`use-windowing.ts`) are the page's, kept for as long as the tab is open and the
+  window is the one they led to: after a reload the window stands and Undo is gone.
 
 On a weekday's or an hour's axis there is no window, a drag does nothing, and its release opens
 nothing.

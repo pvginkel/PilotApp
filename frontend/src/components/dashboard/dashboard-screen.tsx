@@ -15,7 +15,7 @@
  * standing still at the room it has, or in order or over time as a series (`series-chart.tsx`), whose points
  * and items drill too; in each the measures are the columns, a series' panels, each changed in its heading
  * (`measure-heads.tsx`). A series on a line is drawn in the view's window, its tools in the card's head
- * (`window-tools.tsx`, `use-chart-window.ts`), and what a series draws is chosen in Options there
+ * (`window-tools.tsx`, `use-windowing.ts`), and what a series draws is chosen in Options there
  * (`series-options.tsx`); its events are a read of their own, asked once it stands (`use-series-events.ts`).
  * The legend of the rows and of a series lights the color's values, and the focus's ring on them drops it,
  * or opens the view on another thing (`use-focus.ts`). At the main area's right stands the drawer, once
@@ -41,13 +41,12 @@
  * kept for as long as the tab is open; and so is the sort of the drawer's lists, one for every tab.
  */
 
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSseContext } from '@/contexts/sse-context';
 import { ByCounts, useByCountTasks, useCountFollowed } from '@/hooks/use-by-counts';
 import { useCallReads } from '@/hooks/use-call-reads';
 import { useCallSelection, type SelectedFrom } from '@/hooks/use-call-selection';
-import { useChartWindow, type ChartWindow } from '@/hooks/use-chart-window';
 import { drawnBy, ReadFailures, shapeOf, useDashboardView, useReadFailures, type DashboardView, type Failure } from '@/hooks/use-dashboard-view';
 import { useDrawer } from '@/hooks/use-drawer';
 import { useDrills } from '@/hooks/use-drills';
@@ -62,6 +61,7 @@ import { useValueLabels } from '@/hooks/use-value-labels';
 import { useViewWords, useWordsAgain } from '@/hooks/use-view-words';
 import { WriteFailures } from '@/hooks/use-view-writes';
 import { useWalkReads } from '@/hooks/use-walk-reads';
+import { useSeriesLine, useWindowing } from '@/hooks/use-windowing';
 import { byCountsQuery, type ByCountTasks, type Count } from '@/lib/dashboard/by-counts';
 import type { Words } from '@/lib/dashboard/describe';
 import { itemLeft, UNSORTED, type ItemSorts } from '@/lib/dashboard/items';
@@ -69,11 +69,9 @@ import { addressQuery, answerQuery, callsQuery, eventsQuery, itemsQuery, knowNor
 import { readIn } from '@/lib/dashboard/reader';
 import type { Rows } from '@/lib/dashboard/rows-layout';
 import { drawerNamed, focusNamed, valuesNamed } from '@/lib/dashboard/scope';
-import type { Series } from '@/lib/dashboard/series-layout';
-import { seriesLine } from '@/lib/dashboard/series-window';
 import { settle } from '@/lib/dashboard/sorts';
 import { answerKey, countsKey, eventsKey, formKey, isSeries, itemsKey, placeKey, readState, scopeKey, writeState, type ViewState } from '@/lib/dashboard/state';
-import { stepped, stepsAt, undone, windowed, type Steps, type WindowLine } from '@/lib/dashboard/window';
+import { windowed, type Steps } from '@/lib/dashboard/window';
 import { Banner, type Wrote } from './banner';
 import { CardHead } from './card-head';
 import { ItemsDrawer } from './items-drawer';
@@ -222,31 +220,8 @@ function usePlaced({ tab, moves, onSteps }: ViewProps, state: ViewState | null, 
   return { settling, place };
 }
 
-/** The line the windows of `series` lie on; none for no series, and for one whose axis is no line. */
-function useSeriesLine(series: Series | undefined, { dimensions, time }: Words): WindowLine | null {
-  return useMemo(() => (series === undefined ? null : seriesLine(series, { dimensions, time })), [series, dimensions, time]);
-}
-
-/** The window the view's series is drawn in, and Undo, with how many zooms it goes back over. */
-interface Windowing {
-  chartWindow: ChartWindow;
-  zooms: number;
-  undo: () => void;
-}
-
-/** The window of the view's series on its `line`, each move of it written to the view by `place` in place of the entry. */
-function useWindowing({ steps, onSteps }: ViewProps, { state, zoom, inPlace }: DashboardView, line: WindowLine | null, place: ViewMoves['place']): Windowing {
-  const rezoom = (next: Steps) => {
-    onSteps(next);
-    place({ ...state!, zoom: next.zoom }, true);
-  };
-  const chartWindow = useChartWindow({ line, zoom, write: inPlace ? (to, zoomed) => rezoom(stepped(steps, state!, to, zoomed)) : null }, state === null ? '' : placeKey(state));
-  const before = state === null ? [] : stepsAt(steps, state);
-  return { chartWindow, zooms: before.length, undo: () => rezoom(undone(before, state!)) };
-}
-
 function View(props: ViewProps) {
-  const { tab, now, one, moves, wrote, reads, itemSorts, onItemSorts } = props;
+  const { tab, now, one, moves, wrote, reads, steps, onSteps, itemSorts, onItemSorts } = props;
   const view = useDashboardView(now);
   const { answer, state } = view;
   const drawn = drawnBy(view);
@@ -281,7 +256,7 @@ function View(props: ViewProps) {
   const changing = view.changing || focus.opening || calls.opening;
   const line = useSeriesLine(series, words);
   const events = useSeriesEvents(line === null ? null : drawn.state, state);
-  const windowing = useWindowing(props, view, line, place);
+  const windowing = useWindowing(steps, onSteps, view, line, place);
   return (
     <>
       <ViewBar tab={tab} now={now} one={one} moves={moves} state={state} words={words} window={windowIn(view, drawn.state)} onState={place} />
