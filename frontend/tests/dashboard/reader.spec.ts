@@ -176,9 +176,11 @@ test.describe('A conversation', () => {
     await fetches.landed();
     await expect.poll(() => paths(reads())).toEqual(readsOf(rides.id));
     expect(await historyLength(page)).toBe(entries);
-    // Behind it stand the items of the row.
+    // Behind it stand the items of the row, whose name the press has told the page: the list alone is asked.
     await reader.back.click();
     await expect(dashboard.drawerTitle).toHaveText('Items of Call Call 1');
+    await fetches.landed();
+    await expect.poll(() => paths(reads())).toEqual([...readsOf(rides.id), '/api/dashboard/items']);
 
     await row.focus();
     await page.keyboard.press('Enter');

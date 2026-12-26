@@ -56,7 +56,12 @@ export function useDrills(state: ViewState | null, answer: Answer | undefined, p
       rows: (index) => {
         const { key, next, label, conversation } = answer.rows[index];
         const value = key === null ? null : String(key);
-        if (conversation !== null) return () => calls.read(value!, Number(key), conversation);
+        if (conversation !== null) {
+          return () => {
+            knowLabel(queryClient, state.by, value!, label);
+            calls.read(value!, Number(key), conversation);
+          };
+        }
         return next === null ? null : () => into(drilled(state, value, next, dimensions), state.by, value, label);
       },
     };
