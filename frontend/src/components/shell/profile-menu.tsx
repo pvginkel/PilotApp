@@ -30,6 +30,24 @@ export function ProfileMenu({ self }: { self: Self }) {
   const signOut = useSignOut();
   const navigate = useNavigate();
   const phone = usePhone();
+  return (
+    <AvatarMenu
+      self={self}
+      onProfile={() => navigate({ to: '/profile', state: phone ? OVER_HOME : undefined })}
+      onSignOut={isPerson(self) ? signOut : logout}
+    />
+  );
+}
+
+interface AvatarMenuProps {
+  self: Self;
+  /** Opens the profile page. */
+  onProfile: () => void;
+  onSignOut: () => void;
+}
+
+/** The avatar and the menu it opens. */
+export function AvatarMenu({ self, onProfile, onSignOut }: AvatarMenuProps) {
   const [theme, chooseTheme] = useTheme();
   const name = self.name ?? 'Unknown User';
   return (
@@ -73,11 +91,11 @@ export function ProfileMenu({ self }: { self: Self }) {
       <SizeSlider />
       <hr className="menu-rule" />
       {isPerson(self) && (
-        <MenuItem icon={UserRound} onSelect={() => navigate({ to: '/profile', state: phone ? OVER_HOME : undefined })} testId="shell.profile.page">
+        <MenuItem icon={UserRound} onSelect={onProfile} testId="shell.profile.page">
           Profile
         </MenuItem>
       )}
-      <MenuItem icon={LogOut} onSelect={isPerson(self) ? signOut : logout} testId="app-shell.topbar.user.logout">
+      <MenuItem icon={LogOut} onSelect={onSignOut} testId="app-shell.topbar.user.logout">
         Sign out
       </MenuItem>
       <div className="menu-foot" data-testid="shell.profile.version">
@@ -93,7 +111,7 @@ export function ProfileMenu({ self }: { self: Self }) {
  * the page at once; a drag moves the thumb alone and zooms the page once let go, so that the page
  * does not scale under the pointer.
  */
-function SizeSlider() {
+export function SizeSlider() {
   const [size, choose] = useSize();
   /** The step a drag holds the thumb at, before it is let go. */
   const [held, setHeld] = useState<number | null>(null);
