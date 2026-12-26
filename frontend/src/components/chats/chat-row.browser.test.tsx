@@ -2,8 +2,9 @@
  * A row of Chat's list (chat-list.tsx, chat-mark.tsx, chat-where.tsx; F178.2) on its list: its status
  * mark, running and pulsing while its party answers, or stopped; its title, cut on one line; the dot of
  * a reply not seen; the people in it, on a phone two at most; and under the title where it runs and the
- * time of its last message; and the open chat's, selected. That a row follows its chat live is
- * tests/chats/list.spec.ts's, and what a time on a later day reads src/lib/utils/time-format.test.ts's.
+ * time of its last message, today's and an earlier day's; and the open chat's, selected. That a row
+ * follows its chat live is tests/chats/list.spec.ts's, and what a time reads as its days pass
+ * src/lib/utils/time-format.test.ts's.
  */
 
 import { expect, test } from 'vitest';
@@ -77,6 +78,20 @@ test('a row: the status mark, the title cut with its tooltip, the unread dot, it
   await screen.rerender(list({ running: false }));
   await expect.element(part('mark')).toHaveAttribute('title', 'Stopped');
   await expect.element(part('mark')).toHaveClass('stopped');
+});
+
+test('the time of a last message on an earlier day is the weekday within the week, and the day and the month beyond, the full stamp its tooltip', async () => {
+  stopClock(STARTED);
+  // One day before today, six and seven.
+  const sent = { one: '2026-10-19T09:00:00Z', six: '2026-10-14T09:00:00Z', seven: '2026-10-13T09:00:00Z' };
+  const screen = await mount(<WholeChatList chats={Object.entries(sent).map(([id, at]) => chatOf(id, { last_message_at: at }))} />);
+  const time = (chat: string) => screen.css(`[data-chat-id="${chat}"]`).getByTestId('chats.list.row.time');
+  await expect.element(time('one')).toHaveTextContent('Mon');
+  await expect.element(time('one')).toHaveAttribute('title', 'Monday, 19 October 2026 at 11:00:00 CEST');
+  await expect.element(time('six')).toHaveTextContent('Wed');
+  await expect.element(time('six')).toHaveAttribute('title', 'Wednesday, 14 October 2026 at 11:00:00 CEST');
+  await expect.element(time('seven')).toHaveTextContent('13 Oct');
+  await expect.element(time('seven')).toHaveAttribute('title', 'Tuesday, 13 October 2026 at 11:00:00 CEST');
 });
 
 test('the open chat’s row is on the primary’s tint, the primary’s line at its left, its status mark centred 21.5 px in', async () => {
