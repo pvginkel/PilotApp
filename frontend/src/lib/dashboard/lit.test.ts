@@ -1,19 +1,19 @@
 /**
- * Which of a color's values are lit (F164.4), held with no page, the module being pure: a press while
- * every value is lit lights that one alone; on a muted one it lights that as well; on a lit one it mutes
- * it, on the last one lit it lights them all again; the values folded into one, and the value of none,
- * light as any other. A state that lights none of the values the answer has, or each of them, lights them
- * all. Over a label the chart shows what lighting its value would do, over one lit what is lit. And what a
- * chart's marks say of the value they are of: a bar's parts in the rows, a series' columns and dots, none
- * where no color splits them. No browser, no backend.
+ * Which of a color's values are lit (F164.4): a press while every value is lit lights that one alone; on
+ * a muted one it lights that as well; on a lit one it mutes it, on the last one lit it lights them all
+ * again; the values folded into one, and the value of none, light as any other. A state that lights none
+ * of the values the answer has, or each of them, lights them all. Over a label the chart shows what
+ * lighting its value would do, over one lit what is lit. And what a chart's marks say of the value they
+ * are of: a bar's parts in the rows, a series' columns and dots, none where no color splits them.
  */
 
-import { expect, test } from '@playwright/test';
-import { litDoes, litOf, pressed, shownOver, type Lit } from '@/lib/dashboard/lit';
+import { describe, expect, test } from 'vitest';
 import { legendOf } from '@/lib/dashboard/legend';
-import { layOut as layOutRows, type Rows } from '@/lib/dashboard/rows-layout';
+import { litDoes, litOf, pressed, shownOver, type Lit } from '@/lib/dashboard/lit';
+import { layOut as layOutRows } from '@/lib/dashboard/rows-layout';
 import { readState, writeState } from '@/lib/dashboard/state';
-import { colored, item, layOut, panel, point, ratio, series, week } from '@/testing/dashboard-series';
+import { answerOf, row } from '@/testing/dashboard';
+import { colored, item, layOut, panel, ratio, series, week } from '@/testing/dashboard-series';
 
 const VALUES = ['chat', 'work', null, '…'];
 
@@ -73,20 +73,10 @@ test('The legend names each value as a state’s lit= does: none by ~, the value
   expect(readState(writeState(state)).lit).toEqual(['…', null]);
 });
 
-test.describe('A mark says which value it is of', () => {
+describe('A mark says which value it is of', () => {
   test('in the rows each part of a bar the color splits, and none of a bar it does not', () => {
     const measures = [panel('cost.sum', { stacks: true }), panel('turns.count')];
-    const rows = [{ ...point('p1', [5, 2], { split: [[0, 3, 2], null] }), label: 'Recipes' }];
-    const answer = {
-      by: { key: 'project', label: 'Project', group: 'part' },
-      measures,
-      color: colored(0, 0, 3),
-      all: { values: [5, 2], n: [1, 1], split: null, marks: null },
-      rows,
-      sort: { direction: 'desc', column: 'cost.sum' },
-      total_rows: 1,
-      zone: 'Europe/Amsterdam',
-    } as unknown as Rows;
+    const answer = answerOf(measures, [row('p1', 'Recipes', [5, 2], { split: [[0, 3, 2], null] })], { color: colored(0, 0, 3), all: { values: [5, 2], n: [1, 1], split: null, marks: null } });
     const { cells } = layOutRows(answer, { width: 1000, relative: false, all: false, measure: (text) => text.length * 5, names: ['Cost', 'Pilot turns'], ringOf: () => null }).rows[0];
     expect(cells.map(({ segments }) => segments.map(({ value, fill }) => [value, fill]))).toEqual([
       [
