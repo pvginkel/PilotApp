@@ -7,6 +7,9 @@
 // A push that changed only docs or environment configuration since the last green build has none of
 // that to do: its build skips all of it and ends green, and its page says since which build.
 //
+// Only a build of main builds the images and does what comes after them. A job on another branch runs
+// the tests alone: it counts its builds from 1, so its images would write over old dev-<n> of main's.
+//
 // Unless every test and every image is green, no dev-latest moves and no pin is written, so nothing
 // of the build reaches a stage. One that fails later, as it writes its pins, has moved dev-latest.
 // The prd pins take effect when PilotApp/Promote-PRD retags the five images prd-<n> and advances prd.
@@ -43,6 +46,7 @@ Map<String, Object> described(build) {
 
 // Set by the Checkout stage, read by the `when` of the stages after it.
 boolean skipped = false
+boolean ofMain = false
 
 pipeline {
     agent {
@@ -74,6 +78,14 @@ pipeline {
             steps {
                 script {
                     Map checkedOut = checkout scm
+                    // The job's branch, as its checkout names it. `when { branch 'main' }` reads
+                    // BRANCH_NAME, which only a multibranch job has, so here it would hold for no
+                    // build, main's included.
+                    ofMain = checkedOut.GIT_BRANCH == 'origin/main'
+                    if (!ofMain) {
+                        currentBuild.description = "Tests alone, no image and no pin: a build of ${checkedOut.GIT_BRANCH}"
+                        echo currentBuild.description
+                    }
                     String lastGreen = checkedOut.GIT_PREVIOUS_SUCCESSFUL_COMMIT
                     String builds = "${env.WORKSPACE_TMP}/builds.json"
                     writeFile file: builds, text: judged(lastGreen, currentBuild), encoding: 'UTF-8'
@@ -251,6 +263,9 @@ pipeline {
                 // One after another, in the pod's one kaniko container, so a red one skips those
                 // after it.
                 stage('Build images') {
+                    when {
+                        expression { ofMain }
+                    }
                     stages {
                         stage('Build pilot image') {
                             steps {
@@ -338,7 +353,7 @@ pipeline {
         // so a red build leaves every dev-latest at the last green build's image.
         stage('Move dev-latest tags') {
             when {
-                expression { !skipped }
+                expression { ofMain && !skipped }
             }
             steps {
                 container('k8s') {
@@ -357,7 +372,7 @@ pipeline {
         // commit of main, so the prd pins are written now for the promotion to release.
         stage('Write image pins') {
             when {
-                expression { !skipped }
+                expression { ofMain && !skipped }
             }
             steps {
                 container('k8s') {

@@ -93,6 +93,13 @@ dev until all of it is green. Its stages, in order:
    ([below](#how-a-change-gets-to-production)). The step edits those lines in place and never
    creates a key, so the four keys stay in each file.
 
+**Only a build of `main` builds the images and runs the last two stages.** A job on another branch
+runs the tests alone and says so in its build's description, which opens with `Tests alone`: it
+counts its builds from 1, so its images would write over old `dev-<n>` of `main`'s. `Checkout` takes
+the branch from what its own checkout answers, `GIT_BRANCH`, `origin/main` in `PilotApp/Build-Main`.
+`BRANCH_NAME`, which `when { branch 'main' }` reads, is set in a multibranch job alone, and neither
+job is one.
+
 A build with a red test or image reaches neither of the last two: its `dev-<n>` images stay behind
 in the registry, and dev's pod and every `dev-latest`, the dev store's `pilot-sync` among them, stay
 at the last green build's. One that fails as it writes its pins has moved `dev-latest` already. A new
