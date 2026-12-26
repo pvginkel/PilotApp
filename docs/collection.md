@@ -697,10 +697,9 @@ and replaces the first, the record holding it once, as it was loaded last, and a
 projects is a scenario of its own beside it; the group's project is found by its key. Another set of
 projects than the scenario's is a `400`, an unknown project or a Turn's author the record lacks (the
 tally's `ada` and `ben`) a `404`, and a stage with no service user a `409` `NO_SERVICE_USER`, each
-writing nothing. The fake collector serves each scenario loaded. A Playwright spec makes the service
-user with `people.serviceUser()` and loads a scenario with `collection.loadScenario(scenario,
-projects)`, then ends a walk with `collection.walk()` (`frontend/tests/support/collection.ts`); a
-backend test takes the `service_user` fixture.
+writing nothing. The fake collector serves each scenario loaded. A Playwright spec loads a scenario
+with `collection.loadScenario(scenario, projects)`, then ends a walk with `collection.walk()`
+(`frontend/tests/support/collection.ts`); a backend test takes the `service_user` fixture.
 
 **A walk's end.** `POST /api/testing/walks`, with no body, for a signed-in editor on every stage but
 prd, as the record's testing routes are, ends a walk through the same service and answers `201`

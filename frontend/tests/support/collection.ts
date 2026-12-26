@@ -58,7 +58,7 @@ export class Collection {
    * on, by the scenario's name of it: `recipe-box` for `supper`, `recipe-box` and `bike-log` for `tally`
    * and `weeks`, none for `long`. Answers its transcripts in the scenario's order, each with its id in the
    * record, by which the reader opens it, and the adopted project that adopted it; `supper`'s group's is
-   * made by the stage's service user (`people.serviceUser()`).
+   * made by the stage's service user, which the record has to hold.
    */
   async loadScenario(scenario: ScenarioLoad['scenario'], projects: ScenarioLoad['projects']): Promise<Scenario['transcripts']> {
     const response = await this.page.request.post(`${this.backendUrl}/api/testing/scenarios`, { data: { scenario, projects } });
