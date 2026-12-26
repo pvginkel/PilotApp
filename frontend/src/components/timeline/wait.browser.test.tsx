@@ -40,7 +40,7 @@ const link = linker({ ticket_id_pattern: '[A-Z]+-\\d+', ticket_url_template: 'ht
 const CHECKING = { open: false, refusal: 'Pilot is checking' };
 const firing = (over: Partial<Firing>): Firing => ({ seq: 1, cause: 'due', fired_at: FIRED, outcome: null, requested_by: null, transition: null, ...over });
 const moved = (outcome: Firing['outcome']) =>
-  firing({ cause: 'transition', transition: { at: FIRED, by: 'pieter', card: 'PL-4', from_state: 'In Progress', to_state: 'Done' }, outcome });
+  firing({ cause: 'transition', transition: { at: FIRED, by: 'ada', card: 'PL-4', from_state: 'In Progress', to_state: 'Done' }, outcome });
 const requested = (outcome: Firing['outcome']) => firing({ cause: 'requested', requested_by: ADA, outcome });
 
 /** A card wait on two cards, and a timed wait three hours from its due time. */
