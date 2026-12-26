@@ -15,7 +15,7 @@ import type { Rows } from '@/lib/dashboard/rows-layout';
 import { boxOf, textsOf } from '@/testing/boxes';
 import { stopClock } from '@/testing/clock';
 import { Dash } from '@/testing/dash';
-import { answered, answerOf, headsOf, row } from '@/testing/dashboard';
+import { answered, answerOf, DIMENSIONS, headsOf, MEASURES, row } from '@/testing/dashboard';
 import { mount } from '@/testing/mount';
 
 const COST = answered('cost.sum', 'Cost');
@@ -28,7 +28,7 @@ const callsOf = (count: number) => Array.from({ length: count }, (_, index) => r
 const draw = (rows: Rows, onDrill?: RowsDrill) =>
   mount(
     <Dash>
-      <RowsChart rows={rows} heads={headsOf(rows)} relative={false} onLit={undefined} onDrill={onDrill} selection={null} onItems={undefined} focus={undefined} />
+      <RowsChart rows={rows} heads={headsOf(rows)} words={{ dimensions: DIMENSIONS, measures: MEASURES, time: undefined }} relative={false} onLit={undefined} onDrill={onDrill} selection={null} onItems={undefined} focus={undefined} />
     </Dash>,
   );
 

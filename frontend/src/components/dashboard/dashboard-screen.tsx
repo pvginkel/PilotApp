@@ -326,6 +326,7 @@ function View(props: ViewProps) {
                   view={view}
                   drawn={drawn}
                   heads={heads}
+                  words={words}
                   label={label}
                   events={events}
                   chartWindow={windowing.chartWindow}
@@ -374,6 +375,7 @@ interface ViewChartProps {
   view: DashboardView;
   drawn: Drawn;
   heads: Heads;
+  words: Words;
   label: LabelOf;
   events: SeriesEvents | null;
   chartWindow: ChartWindow;
@@ -389,7 +391,7 @@ interface ViewChartProps {
 }
 
 /** What the view draws under its card's head: its answer as a series, as a table or as rows, whose controls lead somewhere only while the answer is of the view at hand. */
-function ViewChart({ view, drawn, heads, label, events, chartWindow, onLook, focus, drills, onItems, selection, tableRef }: ViewChartProps) {
+function ViewChart({ view, drawn, heads, words, label, events, chartWindow, onLook, focus, drills, onItems, selection, tableRef }: ViewChartProps) {
   const { answer, state, relative, zoom, inPlace } = view;
   const { series, rows, table } = drawn;
   const inColor = state !== null && answer !== undefined && (answer.color?.key ?? null) === state.color;
@@ -416,7 +418,7 @@ function ViewChart({ view, drawn, heads, label, events, chartWindow, onLook, foc
           drill={drills.series}
         />
       )}
-      {rows !== undefined && (table ? <RowsTable rows={rows} heads={heads} onItems={listItems} scrollRef={tableRef} /> : <RowsChart rows={rows} heads={heads} relative={relative} onLit={light} onDrill={drills.rows} selection={selection} onItems={listItems} focus={ringed} />)}
+      {rows !== undefined && (table ? <RowsTable rows={rows} heads={heads} onItems={listItems} scrollRef={tableRef} /> : <RowsChart rows={rows} heads={heads} words={words} relative={relative} onLit={light} onDrill={drills.rows} selection={selection} onItems={listItems} focus={ringed} />)}
     </>
   );
 }

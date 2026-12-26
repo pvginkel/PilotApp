@@ -25,8 +25,7 @@ import type { RowsDrill } from '@/hooks/use-drills';
 import type { FocusMoves } from '@/hooks/use-focus';
 import type { Heads } from '@/hooks/use-measure-heads';
 import { useSelectedRow } from '@/hooks/use-selected-row';
-import { useViewWords } from '@/hooks/use-view-words';
-import { timeWords } from '@/lib/dashboard/describe';
+import { timeWords, type Words } from '@/lib/dashboard/describe';
 import { whole } from '@/lib/dashboard/figures';
 import { DROPS, opensOn, ringOf, type Ring } from '@/lib/dashboard/focus';
 import { legendOf } from '@/lib/dashboard/legend';
@@ -47,6 +46,7 @@ import { TranscriptSign } from './transcript-sign';
 interface RowsChartProps {
   rows: Rows;
   heads: Heads;
+  words: Words;
   relative: boolean;
   /** Takes the color's values a press on the legend lights; none while the rows drawn are not in the view's color. */
   onLit: ((lit: ViewState['lit']) => void) | undefined;
@@ -74,13 +74,12 @@ const isSelected = ({ transcript, key }: Layout['rows'][number], selection: Call
 /** The drawer's list of the row `selected`, or of all with none, in the place `state` is in. */
 const listOf = (state: ViewState, selected: ViewState['selected']) => JSON.stringify([placeKey(state), selected]);
 
-export function RowsChart({ rows, heads, relative, onLit, onDrill, selection, onItems, focus }: RowsChartProps) {
+export function RowsChart({ rows, heads, words, relative, onLit, onDrill, selection, onItems, focus }: RowsChartProps) {
   const holder = useRef<HTMLDivElement>(null);
   const { width, measure } = useChartBox(holder);
   // Show all holds for the answer it was asked on.
   const [allFor, setAllFor] = useState<string | null>(null);
   const all = allFor === rows.address;
-  const words = useViewWords();
   const drawn = readState(stateOf(rows.address));
   const part = words.dimensions?.dimensions?.find((dimension) => dimension.key === rows.by.key);
   const ring = (row: Row) => ringOf(part, { key: keyOf(row), holds: row.focus }, drawn.focus);

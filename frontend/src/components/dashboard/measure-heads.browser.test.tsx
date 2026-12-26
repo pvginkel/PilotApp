@@ -5,7 +5,7 @@ import { RowsChart } from '@/components/dashboard/rows-chart';
 import type { Heads } from '@/hooks/use-measure-heads';
 import { textsOf } from '@/testing/boxes';
 import { Dash } from '@/testing/dash';
-import { answered, answerOf, headsOf, row } from '@/testing/dashboard';
+import { answered, answerOf, DIMENSIONS, headsOf, MEASURES, row } from '@/testing/dashboard';
 import { mount } from '@/testing/mount';
 
 const COST = answered('cost.sum', 'Cost');
@@ -17,7 +17,7 @@ test('has the menu’s sign and a × under the pointer, the × removing its meas
     const rows = answerOf(measures, [row('recipes', 'Recipes', measures.map(() => 2))]);
     return (
       <Dash>
-        <RowsChart rows={rows} heads={headsOf(rows, { remove })} relative={false} onLit={undefined} onDrill={undefined} selection={null} onItems={undefined} focus={undefined} />
+        <RowsChart rows={rows} heads={headsOf(rows, { remove })} words={{ dimensions: DIMENSIONS, measures: MEASURES, time: undefined }} relative={false} onLit={undefined} onDrill={undefined} selection={null} onItems={undefined} focus={undefined} />
       </Dash>
     );
   };
