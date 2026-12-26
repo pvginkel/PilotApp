@@ -2,7 +2,7 @@
  * A toast (F112), the template's in the mockup's look and place: on the page's background, its words at
  * the base size and its action at a small button's, 24px from the window's corner; it stands at once
  * under reduced motion and slides in under no preference. That the app draws one on what it is told is
- * tests/people/handle-step.spec.ts's, and its copy button tests/infrastructure/toast's.
+ * tests/people/handle-step.spec.ts's, and its copy button toast-copy.browser.test.tsx's.
  */
 
 import { expect, test } from 'vitest';
