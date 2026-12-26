@@ -2,7 +2,9 @@
  * What failed is a banner under the global toolbar (F160.8): a refusal of the engine's shows its
  * reason there, with Retry, the previous answer staying drawn; the banner closes, and a read that
  * goes well takes it away. A state's fault is refused as its normal form is read; a read past the
- * engine's bounds (F154.5) as its rows are, the engine's timeout set below any read's here.
+ * engine's bounds (F154.5) as its rows are, the engine's timeout set below any read's here. Which of
+ * several failures it shows, and that a pane's leaves with its pane, the rows' standing there again, is
+ * src/components/dashboard/banner-reads.browser.test.tsx's.
  */
 
 import type { Page, Request, Response } from '@playwright/test';
@@ -184,49 +186,7 @@ test.describe('The dashboard’s banner', () => {
     await expect(dashboard.banner).toHaveCount(0);
   });
 
-  test('a pane’s refusal leaves the banner as the pane closes, the rows’ refusal standing there with its Retry', async ({
-    page,
-    people,
-    projects,
-    collection,
-    shell,
-    dashboard,
-    dashboardBounds,
-    deploymentSse,
-  }) => {
-    const { first, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`)}`);
-    await deploymentSse.ensureConnected();
-    await expect(dashboard.rows).toHaveCount(2);
-    await labelled(dashboard);
-    await declareRefusals(page);
-    await dashboardBounds.set({ timeout_seconds: NONE_LEFT });
-    const reads = dashboard.rowsReads();
-    expect((await collection.walk()).announced).toBe(true);
-    await expect(dashboard.bannerText).toContainText(TIMED_OUT);
-
-    // The pane's values refused under a timeout of their own, so that its refusal reads apart from the rows'.
-    await dashboardBounds.set({ timeout_seconds: 2 * NONE_LEFT });
-    await dashboard.addFilter.click();
-    await dashboard.filterGroup('Parts').getByText('Pilot session', { exact: true }).click();
-    await expect(dashboard.pane).toContainText('The values did not come.');
-    await expect(dashboard.bannerText).toContainText(PANE_TIMED_OUT);
-    await dashboard.addFilter.click();
-    await expect(dashboard.pane).toHaveCount(0);
-
-    await expect(dashboard.bannerText).toContainText(TIMED_OUT);
-    await expect(dashboard.bannerText).not.toContainText(PANE_TIMED_OUT);
-    await dashboardBounds.set({});
-    const answered = rowsAnswered(page);
-    await dashboard.retry.click();
-
-    await expect.poll(() => reads()).toHaveLength(2);
-    await answered;
-    await expect(dashboard.banner).toHaveCount(0);
-    await expect(dashboard.allValues).toHaveText(['$2.29']);
-  });
-
-  test('one Retry asks again every value’s lookup refused, a link opened cold naming two values the page has no label for', async ({
+  test('one Retry asks again every value’s lookup refused, a link opened cold naming two values the page has no label for; a pane’s refusal stands there while the pane is open', async ({
     page,
     people,
     projects,
@@ -247,6 +207,16 @@ test.describe('The dashboard’s banner', () => {
     await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`)}`);
     await expect(dashboard.bannerText).toContainText(TIMED_OUT);
     await expect.poll(() => new Set(lookups).size).toBe(2);
+
+    // The pane's values refused under a timeout of their own, so that its refusal reads apart.
+    await dashboardBounds.set({ timeout_seconds: 2 * NONE_LEFT });
+    await dashboard.addFilter.click();
+    await dashboard.filterGroup('Parts').getByText('Pilot session', { exact: true }).click();
+    await expect(dashboard.pane).toContainText('The values did not come.');
+    await expect(dashboard.bannerText).toContainText(PANE_TIMED_OUT);
+    await dashboard.addFilter.click();
+    await expect(dashboard.pane).toHaveCount(0);
+    await expect(dashboard.bannerText).toContainText(TIMED_OUT);
     const asked = lookups.length;
 
     await dashboardBounds.set({});
