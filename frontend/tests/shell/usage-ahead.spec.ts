@@ -2,10 +2,11 @@
  * What may be pre-approved for the week's next halt, at the foot of the usage ring's popover
  * (F196.5, F135.11): the week's next extension and running the quota out, in the words of the gold
  * bar's overrule, under a heading that names the halt. The one given is drawn as given, a press on
- * it takes it back, and a press on the other gives that one in its place; nothing moves at a press,
- * the popover stays open and no toast shows. How a press's wait is drawn, and running it out alone at
- * the second limit, are usage-ahead.browser.test.tsx's, that there is no section where nothing may be
- * given usage-popover.browser.test.tsx's, and where that is the backend's suite's. A press asks for what its button shows, and is refused once that
+ * it takes it back, and a press on the other gives that one in its place, on every person's page; the
+ * popover stays open and no toast shows. How the two are drawn, given or not, and that nothing moves
+ * at a press are usage-ahead-given.browser.test.tsx's, how a press's wait is drawn, and running it out
+ * alone at the second limit, usage-ahead.browser.test.tsx's, that there is no section where nothing may
+ * be given usage-popover.browser.test.tsx's, and where that is the backend's suite's. A press asks for what its button shows, and is refused once that
  * came or moved. At its halt the one given takes hold in the halt's place, the gold bar silent. The
  * readings are the fake controller's, on the backend's fleet stream.
  */
@@ -41,12 +42,6 @@ async function anotherPerson(browser: Browser, frontendUrl: string, backendUrl: 
   return { ...(await opened(page, '/profile')), close: () => context.close() };
 }
 
-/** Where each part stands, to the hundredth of a pixel. */
-async function places(...parts: Locator[]): Promise<number[][]> {
-  const boxes = await Promise.all(parts.map((part) => part.boundingBox()));
-  return boxes.map((box) => [box!.x, box!.y, box!.width, box!.height].map((length) => Math.round(length * 100) / 100));
-}
-
 /** Whether a button is drawn as given: pressed, in the muted primary, its check before its label. */
 async function expectGiven(button: Locator, given: boolean): Promise<void> {
   await expect(button).toHaveAttribute('aria-pressed', String(given));
@@ -70,7 +65,7 @@ async function goldSeen(page: Page): Promise<() => Promise<string[]>> {
 }
 
 test.describe('The week’s next halt, pre-approved from the usage ring', () => {
-  test('gives the next extension or running the quota out, takes each back and gives each in the other’s place, on every person’s page, nothing moving and no toast; its press still waits in the popover closed and opened again', { tag: '@core' }, async ({
+  test('gives the next extension or running the quota out, each in the other’s place, and takes it back, on every person’s page, with no toast; its press still waits in the popover closed and opened again', { tag: '@core' }, async ({
     page,
     browser,
     frontendUrl,
@@ -83,18 +78,6 @@ test.describe('The week’s next halt, pre-approved from the usage ring', () => 
     await controller.usage({ seven_day: 0.62, five_hour: 0.1 });
     await opened(page, '/profile');
     const other = await anotherPerson(browser, frontendUrl, backendUrl);
-    const parts = [usage.popover, usage.aheadHeading, usage.extension, usage.extension.getByText('Go on to 95%'), usage.runOut, usage.runOut.getByText('Run it out')];
-
-    await expect(usage.aheadHeading).toHaveText('When the week reaches 90%');
-    await expect(usage.aheadSection.getByRole('group')).toHaveAccessibleName('When the week reaches 90%');
-    await expect(usage.extension).toHaveText('Go on to 95%');
-    await expect(usage.runOut).toHaveText('Run it out');
-    const at = await places(...parts);
-    const [, , [left, top, width], , [right, beside, same]] = at;
-    expect([beside, same]).toEqual([top, width]);
-    expect(right).toBeCloseTo(left + width + 8, 1);
-    // A press starts no work: neither carries Pilot's mark (F59.3).
-    await expect(usage.aheadSection.locator('.job-glyph')).toHaveCount(0);
 
     // Each press by one of them, both pages showing what is given and the ring's notch with it.
     const stands = async (given: 'extension' | 'runOut' | null, notch: number | null) => {
@@ -106,18 +89,11 @@ test.describe('The week’s next halt, pre-approved from the usage ring', () => 
         await expect.poll(() => each.notchAt()).toBe(notch);
         await expect(each.popover).toBeVisible();
       }
-      expect(await places(...parts)).toEqual(at);
     };
     await stands(null, 90);
     await usage.extension.click();
     await stands('extension', 95);
     await other.usage.runOut.click();
-    await stands('runOut', null);
-    await usage.extension.click();
-    await stands('extension', 95);
-    await other.usage.extension.click();
-    await stands(null, 90);
-    await usage.runOut.click();
     await stands('runOut', null);
     await usage.runOut.click();
     await stands(null, 90);

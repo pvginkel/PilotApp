@@ -6,11 +6,10 @@
  * there, *Send answers* closing its tab, and a review's Reviewed leaving it open (F28.4). It stays live
  * and keeps its scroll, Pilot's dots and then *Edited <time>* with it (F28.7); a read that fails reads
  * "The document did not load" (F113). What it draws, and what each press in it does, are
- * src/components/overlay/document-overlay.browser.test.tsx's.
+ * src/components/overlay/document-opened.browser.test.tsx's and document-overlay.browser.test.tsx's.
  */
 
 import { randomUUID } from 'node:crypto';
-import type { Locator } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import { documentAddress } from '../support/page-objects/overlay-page';
@@ -43,21 +42,13 @@ const TRIP = [
 ].join('\n');
 const BUILD = [{ id: 'build', title: 'Build the card', status: 'in_progress' as const }];
 
-/** The button's middle is the title's line's, which is not the head's. */
-async function expectLevelWithTitle(button: Locator, title: Locator, head: Locator): Promise<void> {
-  const middle = (box: { y: number; height: number }) => box.y + box.height / 2;
-  const [at, line, whole] = [(await button.boundingBox())!, (await title.boundingBox())!, (await head.boundingBox())!];
-  expect(Math.abs(middle(whole) - middle(line))).toBeGreaterThan(4);
-  expect(Math.abs(middle(at) - middle(line))).toBeLessThanOrEqual(1);
-}
-
 /** An item as the project's timeline reads it. */
 async function itemOf(projects: Projects, project: string, item: string): Promise<TimelineItem> {
   return (await projects.timeline(project)).items.find((each) => each.id === item)!;
 }
 
 test.describe('A document’s address', () => {
-  test('opens it in its tab in its project’s timeline’s place: its title, step and segment bar in its head, the summary leading its body, then its prose and blocks', async ({
+  test('opens it in its tab in its project’s timeline’s place, under the tab line and left of the side panel, its title, its step and its summary as written', async ({
     page,
     people,
     projectList,
@@ -82,36 +73,7 @@ test.describe('A document’s address', () => {
 
     await expect(overlay.title).toHaveText('The trip');
     await expect(overlay.step).toHaveText('Build the card');
-    await expect(overlay.segments).toHaveCount(3);
-    // The title bold, Discuss level with its line and not the middle of the head under it.
-    expect(await overlay.title.evaluate((title) => getComputedStyle(title).fontWeight)).toBe('600');
-    await expectLevelWithTitle(overlay.discuss, overlay.title, overlay.head);
-    await expect(overlay.unsent).toHaveCount(0);
-    await expect(overlay.doneChip).toHaveCount(0);
-    await expect(overlay.edited).toHaveCount(0);
-
     await expect(overlay.summary).toHaveText(SUMMARY);
-    expect(await overlay.body.locator('.column > *').evaluateAll((parts) => parts.map((part) => part.className))).toEqual([
-      'lead',
-      'sheet-doc',
-    ]);
-    expect(await overlay.document.locator('> *').evaluateAll((parts) => parts.map((part) => part.className))).toEqual([
-      'prose',
-      'prose',
-      'block open',
-      'prose',
-      'block open',
-      'prose',
-      'block open',
-      'prose',
-    ]);
-    await expect(overlay.blockAt('D1').kind).toHaveText('Decision');
-    await expect(overlay.blockAt('Q1').answerField).toHaveAttribute('placeholder', 'Default: Lake Garda');
-    await expect(overlay.blockAt('A1').done).toHaveText('Done');
-    await expect(overlay.writing).toHaveCount(0);
-    // The action has no recommendation: nothing sends until it is done.
-    await expect(overlay.send).toHaveText('Send answers');
-    await expect(overlay.send).toBeDisabled();
 
     // In the timeline's place under the tab line, left of the side panel, which stands open at the
     // window's right (F28.1, F98.1).

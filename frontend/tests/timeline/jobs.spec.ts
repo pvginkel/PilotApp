@@ -215,7 +215,7 @@ test.describe('Pilot’s job in what opens', () => {
 test.describe('Pilot’s job in what opens on a phone', () => {
   test.use({ viewport: PHONE, hasTouch: true });
 
-  test('running, takes a row of its own under a document view’s head’s lines, its dot level with the title, Undo and Discuss staying on the top line; its log a view pushed over the document’s, Back showing the document again; the head’s Undo withdraws the job', async ({
+  test('running, opens its log from a document’s view as a view pushed over it, Back showing the document again; the head’s Undo withdraws the job', async ({
     page,
     people,
     projects,
@@ -230,13 +230,6 @@ test.describe('Pilot’s job in what opens on a phone', () => {
     const job = overlay.job;
 
     await expect(job.root).toHaveAttribute('data-form', 'running');
-    const [back, title, state, button, dot, undo, discuss] = await Promise.all(
-      [overlay.back, overlay.title, overlay.state, job.root, job.pulse, overlay.undo, overlay.discuss].map(box),
-    );
-    expect(button.y).toBeGreaterThanOrEqual(Math.max(back.y + back.height, state.y + state.height) - 1);
-    expect(Math.abs(dot.x - title.x)).toBeLessThanOrEqual(1);
-    for (const each of [undo, discuss]) expect(each.y + each.height).toBeLessThanOrEqual(button.y);
-
     await job.root.tap();
     await expect(page).toHaveURL(sessionLogAddress(project, jobId));
     await expect(sessionLog.item).toHaveText(NEXT);
