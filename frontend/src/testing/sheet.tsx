@@ -2,6 +2,7 @@
 
 import type { ComponentProps } from 'react';
 import { DocumentSheet } from '@/components/overlay/document-overlay';
+import { DocTabContext } from '@/hooks/use-doc-tabs';
 import type { ItemDocument } from '@/hooks/use-document';
 import type { TimelineItem } from '@/hooks/use-timeline';
 import { blockIn } from '@/testing/item-box';
@@ -27,17 +28,19 @@ const sheet = ({ project, data, ...given }: Given) => (
   <InProject {...project}>
     <div className="flex h-window flex-col">
       <div className="stage">
-        <DocumentSheet
-          projectId={PROJECT_ID}
-          documentId={data.id}
-          block={null}
-          attachment={null}
-          box={false}
-          data={data}
-          error={null}
-          writes={writes()}
-          {...given}
-        />
+        <DocTabContext value={{ close: () => undefined, scroll: 0, keep: () => undefined }}>
+          <DocumentSheet
+            projectId={PROJECT_ID}
+            documentId={data.id}
+            block={null}
+            attachment={null}
+            box={false}
+            data={data}
+            error={null}
+            writes={writes()}
+            {...given}
+          />
+        </DocTabContext>
       </div>
     </div>
   </InProject>
