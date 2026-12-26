@@ -36,6 +36,24 @@ interface PanelProps {
 
 export function Panel({ projectId, draft, members, tab, head, onTab }: PanelProps) {
   const documents = usePanelDocuments(projectId);
+  return (
+    <PanelFrame draft={draft} tab={tab} count={documents.count} dot={<ChatDot projectId={projectId} />} head={head} onTab={onTab}>
+      <PanelBody projectId={projectId} draft={draft} members={members} tab={tab} documents={documents} covered={false} />
+    </PanelFrame>
+  );
+}
+
+interface PanelFrameProps extends Pick<PanelProps, 'draft' | 'tab' | 'head' | 'onTab'> {
+  /** The Documents tab's count. */
+  count: number;
+  /** The Chat tab's unread dot, which a draft's panel does not draw. */
+  dot: ReactNode;
+  /** The tab's body. */
+  children: ReactNode;
+}
+
+/** The panel off a phone: its tab strip, lined up with the project's head, over the tab's body. */
+export function PanelFrame({ draft, tab, count, dot, head, onTab, children }: PanelFrameProps) {
   const panelHead = useAlignedHead(head);
   return (
     <aside className="panel" aria-label={labelOf(draft)} data-testid="panel">
@@ -52,7 +70,7 @@ export function Panel({ projectId, draft, members, tab, head, onTab }: PanelProp
             Draft
           </button>
         ) : (
-          <ChatTab projectId={projectId} on={tab === 'chat'} onTab={onTab} />
+          <ChatTab on={tab === 'chat'} dot={dot} onTab={onTab} />
         )}
         <button
           type="button"
@@ -63,14 +81,14 @@ export function Panel({ projectId, draft, members, tab, head, onTab }: PanelProp
           data-testid="panel.tab.documents"
         >
           Documents
-          {documents.count > 0 && (
+          {count > 0 && (
             <span className="ptab-count" data-testid="panel.tab.documents.count">
-              {documents.count}
+              {count}
             </span>
           )}
         </button>
       </div>
-      <PanelBody projectId={projectId} draft={draft} members={members} tab={tab} documents={documents} covered={false} />
+      {children}
     </aside>
   );
 }
@@ -157,7 +175,7 @@ function PanelBody({ projectId, draft, members, tab, documents, covered }: Phone
 }
 
 /** A tab's body that scrolls, under its drawn bar; the Chat tab's transcript scrolls alone. */
-function ScrollingBody({ children }: { children: ReactNode }) {
+export function ScrollingBody({ children }: { children: ReactNode }) {
   const body = useRef<HTMLDivElement>(null);
   return (
     <div className="scroll-frame">
@@ -170,8 +188,7 @@ function ScrollingBody({ children }: { children: ReactNode }) {
 }
 
 /** The Chat tab, with its unread dot (F43). */
-function ChatTab({ projectId, on, onTab }: { projectId: string; on: boolean; onTab: (tab: PanelTab) => void }) {
-  const unread = useChatDot(projectId);
+function ChatTab({ on, dot, onTab }: { on: boolean; dot: ReactNode; onTab: (tab: PanelTab) => void }) {
   return (
     <button
       type="button"
@@ -182,9 +199,15 @@ function ChatTab({ projectId, on, onTab }: { projectId: string; on: boolean; onT
       data-testid="panel.tab.chat"
     >
       Chat
-      {unread && <span className="unread" role="img" aria-label="Unread reply" data-testid="panel.tab.chat.unread" />}
+      {dot}
     </button>
   );
+}
+
+/** The dot, while a reply is unread. */
+function ChatDot({ projectId }: { projectId: string }) {
+  const unread = useChatDot(projectId);
+  return unread && <span className="unread" role="img" aria-label="Unread reply" data-testid="panel.tab.chat.unread" />;
 }
 
 /** The panel's head, lined up with the project's: its height, and its tab's baseline on the name's. */
