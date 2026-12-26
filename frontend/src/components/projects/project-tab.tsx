@@ -15,6 +15,7 @@
  * shows first (`screen-reads.ts`).
  */
 
+import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { StatusIcon } from '@/components/projects/status-icon';
 import { LinkedText } from '@/components/shared/linked-text';
@@ -28,9 +29,21 @@ import { projectStatusLine } from '@/lib/utils/status-labels';
 import { cn } from '@/lib/utils';
 
 export function ProjectTab({ project, archived = false }: { project: Project; archived?: boolean }) {
-  const status = projectStatusLine(project);
-  // The tab of the project on screen is no switch (F1.6): it goes to the project's own address.
   const onScreen = useProjectOnScreen() === project.id;
+  return <ProjectTile project={project} onScreen={onScreen} icon={<StatusIcon project={project} archived={archived} />} />;
+}
+
+interface ProjectTileProps {
+  project: Project;
+  /** The project is the one on screen. */
+  onScreen: boolean;
+  /** Its status icon, which writes the pause. */
+  icon: ReactNode;
+}
+
+/** The tab itself, around its status icon. */
+export function ProjectTile({ project, onScreen, icon }: ProjectTileProps) {
+  const status = projectStatusLine(project);
   const phone = usePhone();
   const name = shownName(project);
   const { badge, progress } = project;
@@ -40,6 +53,7 @@ export function ProjectTab({ project, archived = false }: { project: Project; ar
     <Link
       to="/projects/$address"
       params={{ address: project.address }}
+      // The tab of the project on screen is no switch (F1.6): it goes to the project's own address.
       state={phone ? OVER_HOME : onScreen ? undefined : { fromList: project.id }}
       replace={onScreen}
       preload="intent"
@@ -47,7 +61,7 @@ export function ProjectTab({ project, archived = false }: { project: Project; ar
       data-testid="projects.tab"
     >
       <div className="tab-name">
-        <StatusIcon project={project} archived={archived} />
+        {icon}
         <span className="tab-title" title={name} data-testid="projects.tab.name">
           <LinkedText text={name} nested tickets={false} />
         </span>
