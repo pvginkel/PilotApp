@@ -1,4 +1,4 @@
-/** What links in text (F91, F93), and where to. A link as a tab draws it is tests/shell/links.spec.ts's. */
+/** What links in text (F91, F93), and where to. A link as a tab draws it is src/components/projects/project-tab-links.browser.test.tsx's. */
 
 import { describe, expect, test } from 'vitest';
 import { linker } from '@/lib/links';

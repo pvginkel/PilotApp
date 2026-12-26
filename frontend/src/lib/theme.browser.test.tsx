@@ -48,9 +48,9 @@ test('System follows the OS, live', async () => {
   await shows('light');
 });
 
-for (const { theme, os, secondary } of [
-  { theme: 'dark', os: 'light', secondary: '215 28% 17%' },
-  { theme: 'light', os: 'dark', secondary: '220 15% 96%' },
+for (const { theme, os, background, secondary } of [
+  { theme: 'dark', os: 'light', background: 'rgb(3, 7, 17)', secondary: '215 28% 17%' },
+  { theme: 'light', os: 'dark', background: 'rgb(255, 255, 255)', secondary: '220 15% 96%' },
 ] as const) {
   test(`${theme} holds where the OS is ${os}, over the tokens the OS’s scheme sets too, and System follows the OS again`, async () => {
     const { choice, choose } = await drawn();
@@ -59,6 +59,7 @@ for (const { theme, os, secondary } of [
 
     await choose(theme);
     await shows(theme);
+    expect(getComputedStyle(document.body).backgroundColor).toBe(background);
     // A token index.css sets in its prefers-color-scheme block.
     expect(token('--secondary')).toBe(secondary);
     expect(kept()).toBe(theme);

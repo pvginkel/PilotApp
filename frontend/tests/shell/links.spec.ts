@@ -1,23 +1,20 @@
 /**
- * Links in text (F91, F93): a ticket id by the deployment's pattern and URL template, a repo
- * written pvginkel/Name to GitHub, an environment by its id's form or by a name of the record's to
- * KubeCoder's Open, drawn as src/components/shared/linked-text.browser.test.tsx says. A project's
- * tab is the first text they show in: an <a> itself, so each is a span that opens it, and its ticket
- * ids, as a step button's name's, are plain text (the step button's in
- * src/components/shared/steps-button.browser.test.tsx); the tab names no ticket of its own. Which text
- * links, a setting unset among it, is src/lib/links.test.ts's.
+ * Links in text (F91, F93) in the app: a repo to GitHub and an environment, by a name of the record's,
+ * to KubeCoder's Open under the deployment's base URL, in a project's tab, the first text they show in.
+ * Each is a span there that opens it, as src/components/projects/project-tab-links.browser.test.tsx
+ * says, a ticket id plain text; a link is drawn as src/components/shared/linked-text.browser.test.tsx
+ * says, a step button's name as steps-button.browser.test.tsx beside it. Which text links, a setting
+ * unset among it, is src/lib/links.test.ts's.
  *
- * The ticket and KubeCoder addresses are the backend's own, so a link opened in a popup loads.
+ * KubeCoder's address is the backend's own, so a link opened in a popup loads.
  */
 
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import { projectAddress } from '../support/projects';
 
-const ENVIRONMENT_ID = 'pvginkel-example-1a2b3c';
-
 test.describe('Links in text', () => {
-  test('a repo and an environment link in a tab, each a span that opens it, the tab naming no ticket', { tag: '@core' }, async ({
+  test('a repo and an environment of the record’s link in a tab by the deployment’s settings, and a click opens the environment, not the tab', { tag: '@core' }, async ({
     page,
     backendUrl,
     people,
@@ -25,65 +22,27 @@ test.describe('Links in text', () => {
     projectList,
     links,
   }) => {
-    await links.set({ ticket_url_template: `${backendUrl}/tickets/{id}`, environment_link_base_url: `${backendUrl}/kubecoder` });
+    await links.set({ environment_link_base_url: `${backendUrl}/kubecoder` });
     const lab = { id: makeUnique('env'), name: `${makeUnique('Lab')}-1` };
     await links.environment(lab.id, lab.name);
     const me = await people.signIn();
     const onScreen = await projects.make({ name: makeUnique('On screen'), members: [me.handle!] });
     const name = `${makeUnique('Port')} to pvginkel/Example`;
-    const title = `Restart ${lab.name} and ${ENVIRONMENT_ID}`;
-    await projects.make({ name, ticket: 'PL-7', members: [me.handle!], tasks: [{ id: 'a', title, status: 'in_progress' }] });
+    await projects.make({ name, members: [me.handle!], tasks: [{ id: 'a', title: `Restart ${lab.name}`, status: 'in_progress' }] });
     await projectList.open(onScreen);
 
     const tab = projectList.tab(name);
-    const status = tab.getByTestId('projects.tab.status');
-    const environment = status.getByRole('link', { name: lab.name });
-    const byId = status.getByRole('link', { name: ENVIRONMENT_ID });
-    const kubecoder = `${backendUrl}/kubecoder/environments`;
+    const environment = tab.getByTestId('projects.tab.status').getByRole('link', { name: lab.name });
+    const opens = `${backendUrl}/kubecoder/environments/${lab.id}/ssh/open`;
     await expect(tab.getByTestId('projects.tab.name').getByRole('link', { name: 'pvginkel/Example' })).toHaveAttribute(
       'data-href',
       'https://github.com/pvginkel/Example',
     );
-    await expect(environment).toHaveAttribute('data-href', `${kubecoder}/${lab.id}/ssh/open`);
-    await expect(byId).toHaveAttribute('data-href', `${kubecoder}/${ENVIRONMENT_ID}/ssh/open`);
-    await expect(status).toHaveText(title);
-    await expect(tab.getByTestId('projects.tab.ticket')).toHaveCount(0);
+    await expect(environment).toHaveAttribute('data-href', opens);
 
-    // A click opens the environment, and not the tab around it.
     const clicked = page.waitForEvent('popup');
     await environment.click();
-    expect((await clicked).url()).toBe(`${kubecoder}/${lab.id}/ssh/open`);
+    expect((await clicked).url()).toBe(opens);
     await expect(page).toHaveURL(projectAddress(onScreen));
-
-    // Enter on a focused one opens it too.
-    await byId.focus();
-    const entered = page.waitForEvent('popup');
-    await page.keyboard.press('Enter');
-    expect((await entered).url()).toBe(`${kubecoder}/${ENVIRONMENT_ID}/ssh/open`);
-    await expect(page).toHaveURL(projectAddress(onScreen));
-  });
-
-  test('a ticket id is plain text in a tab, in its name and status line, a repo linking still', async ({
-    backendUrl,
-    people,
-    projects,
-    projectList,
-    links,
-  }) => {
-    await links.set({ ticket_url_template: `${backendUrl}/tickets/{id}` });
-    const me = await people.signIn();
-    const name = `${makeUnique('Port')} for PL-8`;
-    const title = 'Close PL-9 on pvginkel/Example';
-    const id = await projects.make({ name, ticket: 'PL-7', members: [me.handle!], tasks: [{ id: 'a', title, status: 'in_progress' }] });
-    await projectList.open(id);
-
-    const tab = projectList.tab(name);
-    await expect(tab.getByTestId('projects.tab.name')).toHaveText(name);
-    await expect(tab.getByTestId('projects.tab.status')).toHaveText(title);
-    // The repo still links; no ticket id does.
-    await expect(tab.getByTestId('projects.tab.status').getByRole('link', { name: 'pvginkel/Example' })).toBeVisible();
-    for (const part of ['name', 'status']) {
-      await expect(tab.getByTestId(`projects.tab.${part}`).getByRole('link', { name: /PL-/ })).toHaveCount(0);
-    }
   });
 });
