@@ -2,8 +2,8 @@
 
 import type { Locator } from 'vitest/browser';
 
-/** The locator's element's box, which must be one. */
-export const boxOf = (locator: Locator): DOMRect => locator.element().getBoundingClientRect();
+/** The locator's element's box, which must be one, as plain figures: a `DOMRect` has none of its own, so that `toEqual` holds for any two. */
+export const boxOf = (locator: Locator): DOMRect => locator.element().getBoundingClientRect().toJSON() as DOMRect;
 
 /** How far the middle of `step` stands under the middle of `scroller`, the box its list scrolls in, in pixels. */
 export function underMiddle(scroller: Locator, step: Locator): number {
