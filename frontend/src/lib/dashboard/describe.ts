@@ -5,8 +5,9 @@
  * which names a tab by its By (F161.2). A view's time reads in the same words collapsed in the
  * time picker (F162.2): "Quota week 46" for this, the last and one picked quota week, a range's
  * label for the others, a range between two times its days, "7 Nov – 13 Nov". A sitting, which is
- * known by the moment it began alone, reads that moment, "7 Nov 09:52". Each word is the
- * catalogue's, a part of it that has not come yet reading its key. Pure, with no DOM.
+ * known by the moment it began alone, reads that moment, "7 Nov 09:52", and a kind of token its
+ * code in words, "Cache write". Each other word is the catalogue's, a part of it that has not come
+ * yet reading its key. Pure, with no DOM.
  */
 
 import { dayTime } from './dates';
@@ -32,9 +33,24 @@ const SITTING = 'sitting';
 /** A sitting's name, by its key, in the engine's zone. */
 export const sittingWords = (key: string, zone: string): string => dayTime(key, zone);
 
-/** The name of a value of `dimension` as an answer gives it, read in the answer's zone: its label, a sitting's its start in words, else its key. */
-export const valueName = (dimension: string, { key, label }: { key: string | number | null; label: string | null }, zone: string): string =>
-  label ?? (dimension === SITTING && key !== null ? sittingWords(String(key), zone) : String(key));
+/** The color that splits Tokens alone, by the kind of token, whose values an answer gives by their codes. */
+export const TOKEN_KIND = 'token_kind';
+
+/** A kind of token's name, by its code: "Cache write". */
+export const tokenKindWords = (kind: string): string => `${kind.charAt(0).toUpperCase()}${kind.slice(1).replaceAll('_', ' ')}`;
+
+/** The name of a value of `dimension` as an answer gives it, read in the answer's zone: its label, a sitting's its start in words, a kind of token's its code in words, else its key. */
+export function valueName(dimension: string, { key, label }: { key: string | number | null; label: string | null }, zone: string): string {
+  if (label !== null || key === null) return label ?? String(key);
+  switch (dimension) {
+    case SITTING:
+      return sittingWords(String(key), zone);
+    case TOKEN_KIND:
+      return tokenKindWords(String(key));
+    default:
+      return String(key);
+  }
+}
 
 function presentationWords(state: ViewState, words: Words): string {
   const by = dimensionLabel(words.dimensions, state.by);

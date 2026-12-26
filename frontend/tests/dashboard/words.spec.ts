@@ -132,11 +132,12 @@ test('a view’s time reads its quota weeks by their numbers, a week cut short b
   expect(described('t=c,,2026-11-07&by=project&m=cost.sum&col=none')).toBe(`By Project · Until ${of('7 Nov')} · Cost`);
 });
 
-test('a value reads its label, a sitting, which has none, the moment it began in the zone, and any other its key', () => {
+test('a value reads its label, a sitting, which has none, the moment it began in the zone, a kind of token, which has none, its code in words, and any other its key', () => {
   const year = new Date().getFullYear() === 2026 ? '' : ' 2026';
   const named = (dimension: string, key: string | number | null, label: string | null = null) => valueName(dimension, { key, label }, 'Europe/Amsterdam');
   expect(named('sitting', '2026-10-30T09:46:10Z')).toBe(`30 Oct${year} 10:46`);
   expect(named('sitting', null, '(No sitting)')).toBe('(No sitting)');
+  expect(['input', 'cache_write', 'cache_read', 'output'].map((kind) => named('token_kind', kind))).toEqual(['Input', 'Cache write', 'Cache read', 'Output']);
   expect(named('model', 'opus')).toBe('opus');
   expect(named('model', 'opus', 'Opus')).toBe('Opus');
 });

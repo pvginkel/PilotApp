@@ -17,6 +17,7 @@
  * time dimensions, the first where a view turns to time.
  */
 
+import { TOKEN_KIND } from './describe';
 import type { Catalogue } from './queries';
 import { isSeries, NO_ITEM, type ViewState } from './state';
 
@@ -27,9 +28,6 @@ const GROUPS = [
   ['part', 'Parts'],
   ['attribute', 'Attributes'],
 ] as const;
-
-/** The color that splits Tokens alone, by the kind of token. */
-const TOKEN_KIND = 'token_kind';
 
 export interface Entry {
   /** The dimension's key, `token_kind`; none for Color's None. */

@@ -21,6 +21,7 @@
 
 import type { components } from '@/lib/api/generated/types';
 import { dayTime, dayTimeSeconds } from './dates';
+import { tokenKindWords } from './describe';
 import { figure, whole } from './figures';
 import type { Catalogue } from './queries';
 import { sortedBy, type Sort } from './sorts';
@@ -73,7 +74,7 @@ export function itemColumns(items: Items): ItemColumn[] {
     if (kinds === null || !oneRow(items)) return;
     kinds.forEach((kind, part) => {
       const value = (item: Item) => item.kinds[at]?.[part] ?? null;
-      figures.push({ key: `${key}.${kind}`, label: capital(kind.replaceAll('_', ' ')), kind: 'figure', value, words: (item) => figure(format, value(item)) });
+      figures.push({ key: `${key}.${kind}`, label: tokenKindWords(kind), kind: 'figure', value, words: (item) => figure(format, value(item)) });
     });
   });
   return [...shown.filter(({ kind }) => kind === 'part'), ...figures, ...shown.filter(({ kind }) => kind === 'attribute')];
