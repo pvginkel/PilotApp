@@ -1,14 +1,14 @@
 /**
- * The events under a series on a line (F164.6): a strip under the axis marks each point that holds an
- * event drawn, an error's in the danger colour, and the pointer's panel counts the point's by kind. They
- * are a read of their own, asked once the series stands: while it is on its way the series is drawn and
- * works, the strip's room kept, and a view that goes elsewhere cancels it; one that fails leaves the
- * strip out, says so under the chart, in Options and in the banner, whose Retry brings it. Options has a
- * switch per kind (F164.2), its sign and its count in view, the errors first and alone on until chosen,
- * each change in place of the entry and asking nothing. The strip and the counts are of the points in
- * view, a walk reads them again in place, and they are kept as long as their tab (F160.6). The rules'
- * own spec is `events-rules.spec.ts`. The figures are the weeks', six errors on five of their twenty
- * days, and the tally's, on projects of the spec's own.
+ * The events under a series on a line (F164.6), a read of their own beside the series': on the real
+ * answer, the strip marks the days that hold an error, the pointer counts a day's events by kind, and
+ * Options has a switch per kind with its count, each change in place of the entry and asking nothing. The
+ * read is asked once the series stands, which works while it is on its way, and is cancelled as the view
+ * goes elsewhere; one that fails leaves the strip out, says so under the chart and in the banner, and
+ * comes by its Retry. It is of the points in view with nothing asked again but for another axis, a walk
+ * reads it again in place, and it is kept as long as its tab (F160.6). How the strip, the pointer's lines
+ * and the switches are drawn is the unit suite's, series-chart-events.browser.test.tsx and
+ * event-options.browser.test.tsx beside the components. The figures are the weeks', six errors on five of
+ * their twenty days, and the tally's, on projects of the spec's own.
  */
 
 import type { Locator, Page, Request } from '@playwright/test';
@@ -25,16 +25,14 @@ import { projectAddress, type Projects } from '../support/projects';
 import { setDesktopViewport } from '../support/screen';
 
 type Strip = components['schemas']['StripResponseSchema.7edbcdf'];
-type Series = components['schemas']['SeriesResponseSchema.7edbcdf'];
 
 const EVENTS = '/api/dashboard/series/events';
 
 const TALL = { width: 1500, height: 1100 };
 
-/** The days of the weeks that hold work; those that hold an error, by their places, and one that holds none, a denied tool use among its others. */
+/** The days of the weeks that hold work, and those that hold an error, by their places. */
 const DAYS = 20;
 const ERRORS = [3, 7, 9, 12, 19];
-const DENIED = 4;
 
 /** The scenario loaded on two projects of the person's, and the chip that keeps them; `more` loads the tally on two more, under the chip `four` that keeps them all. */
 async function load(people: People, projects: Projects, collection: Collection, scenario: 'tally' | 'weeks') {
@@ -78,7 +76,7 @@ function asked(page: Page): () => [string, string][] {
 const isEvents = (request: Request) => new URL(request.url()).pathname === EVENTS;
 
 test.describe('The strip under a series', () => {
-  test('marks the days that hold an error in the danger colour, and once others are chosen theirs beside them; the pointer counts a day’s by kind, the errors first', { tag: '@core' }, async ({
+  test('marks the days that hold an error, and the pointer counts a day’s by kind as the API does; each kind has a switch in Options, with the API’s name and count, a change taking the entry in place and asking nothing, and a reload brings it back', { tag: '@core' }, async ({
     page,
     backendUrl,
     people,
@@ -96,68 +94,50 @@ test.describe('The strip under a series', () => {
 
     await expect(dashboard.eventStrip).toHaveCount(1);
     expect(await placesOf(dashboard, dashboard.errorCells, DAYS)).toEqual(ERRORS);
-    await expect(dashboard.eventCells).toHaveCount(0);
-    await expect(dashboard.noEvents).toHaveCount(0);
 
-    // On the strip itself, over the third week's Monday: two errors, and a wait beside them.
+    // Over the strip, at the third week's Monday: two errors, and a wait beside them.
     const surface = await box(dashboard.seriesSurface);
-    const strip = await box(dashboard.errorCells);
-    expect(strip.y).toBeGreaterThan(surface.y);
-    expect(strip.y + strip.height).toBeLessThan(surface.y + surface.height);
-    const over = (place: number) => [Math.round(surface.x + ((place + 0.5) * surface.width) / DAYS), Math.round(strip.y + strip.height / 2)] as const;
-    await page.mouse.move(...over(12));
-    await expect(dashboard.cross).toHaveCount(1);
+    await page.mouse.move(Math.round(surface.x + (12.5 * surface.width) / DAYS), Math.round(surface.y + surface.height - 5));
     // A version was first seen that day too.
     await expect(dashboard.tipHeads).toHaveText([/^Mon /, /^\d+ events$/, 'A marker']);
     const lines = await dashboard.tipLines();
-    const named = lines.slice(1, lines.indexOf('A click sets the time to it'));
+    const counted = lines.slice(1, lines.indexOf('A click sets the time to it'));
     const bucket = buckets.find(({ errors }) => errors === 2)!;
-    expect(named).toEqual(kinds.flatMap(({ label, is_error }, at) => (bucket.counts[at] === 0 ? [] : [is_error ? `${label}: ${bucket.counts[at]}` : `(${label}: ${bucket.counts[at]})`])));
-    expect(named.slice(0, 2).sort()).toEqual([expect.stringMatching(/: 1$/), expect.stringMatching(/: 1$/)]);
-    expect(named.length).toBeGreaterThan(2);
+    expect(counted).toEqual(kinds.flatMap(({ label, is_error }, at) => (bucket.counts[at] === 0 ? [] : [is_error ? `${label}: ${bucket.counts[at]}` : `(${label}: ${bucket.counts[at]})`])));
+    expect(counted.slice(0, 2).sort()).toEqual([expect.stringMatching(/: 1$/), expect.stringMatching(/: 1$/)]);
+    expect(counted.length).toBeGreaterThan(2);
+    expect(lines.at(-1)).toMatch(/^claude-code version 2\.1\.\d+, first seen .+ \(the one before it: 2\.1\.\d+\)$/);
 
-    // The denied tool use drawn too: a day with no error of its own takes the other colour.
-    await page.mouse.move(0, 0);
+    const named = (isError: boolean) => kinds.filter((kind) => kind.is_error === isError).map(({ label, total }) => `${label} ${total}`);
+    const reads = dashboard.dashboardReads();
+    const entries = await page.evaluate(() => history.length);
     await dashboard.options.click();
-    await dashboard.option('event.denied').click();
-    await expect(dashboard.eventCells).toHaveCount(1);
-    expect(await placesOf(dashboard, dashboard.eventCells, DAYS)).toEqual([DENIED]);
-    expect(await placesOf(dashboard, dashboard.errorCells, DAYS)).toEqual(ERRORS);
-    const colors = await Promise.all([dashboard.errorCells, dashboard.eventCells].map((cells) => cells.evaluate((path) => getComputedStyle(path).fill)));
-    expect(new Set(colors).size).toBe(2);
-  });
+    expect(await dashboard.kindOptions('Error events')).toEqual(named(true));
+    expect(await dashboard.kindOptions('Other events')).toEqual(named(false));
 
-  test('stands in order too, and under no weekday’s or hour’s axis, which asks for no events; with none in the scope it says so', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
-    const { project, chip } = await load(people, projects, collection, 'weeks');
-    const reads = asked(page);
-    await shell.open(`${projectAddress(project)}${dashboardAddress(`t=all&by=project&p=time,weekday&m=cost.sum&${chip}&col=none`)}`);
+    await dashboard.option('event.api_error').click();
+    await dashboard.option('event.burnt').click();
+    await dashboard.option('event.compaction').click();
+    await dashboard.option('event.compaction').click();
+
+    await expect(dashboard.option('event.compaction')).toHaveAttribute('aria-checked', 'false');
+    // The third week's Monday holds another error; the other two that held one alone are none's now.
+    expect(await placesOf(dashboard, dashboard.errorCells, DAYS)).toEqual([7, 9, 12]);
+    expect(await placesOf(dashboard, dashboard.eventCells, DAYS)).toEqual([4, 5, 15]);
+    const chosen = `${state}&ev=-api_error,burnt`;
+    expect(stateOf(page)).toBe(chosen);
+    expect(await page.evaluate(() => history.length)).toBe(entries);
+    expect(reads()).toEqual([]);
+
+    await page.reload();
     await dashboard.settled();
-    await expect(dashboard.seriesPanels).toHaveCount(1);
-    await expect(dashboard.eventStrip).toHaveCount(0);
+    expect(await placesOf(dashboard, dashboard.eventCells, DAYS)).toEqual([4, 5, 15]);
     await dashboard.options.click();
-    await expect(dashboard.optionGroup('Markers')).toHaveCount(0);
-    for (const heading of ['Events', 'Error events', 'Other events'] as const) await expect(dashboard.optionGroup(heading)).toHaveCount(0);
-    await page.keyboard.press('Escape');
-    expect(reads().filter(([path]) => path === EVENTS)).toEqual([]);
-
-    await dashboard.go(dashboardAddress(`t=all&by=pturn&p=order&m=cost.sum&${chip}&col=none`));
-    await expect(dashboard.eventStrip).toHaveCount(1);
-    // Each error in a turn of its own.
-    await expect(dashboard.seriesCaption).toHaveText(/ →$/);
-    expect(await placesOf(dashboard, dashboard.errorCells, 204)).toHaveLength(6);
-
-    // Two of the weeks' days hold no event at all.
-    const byDay = `t=all&by=project&p=time,day&m=cost.sum&${chip}&col=none`;
-    const { points } = (await (await page.request.get(`${backendUrl}/api/dashboard/series`, { params: { state: byDay } })).json()) as Series;
-    const { buckets } = await answered(page, backendUrl, byDay);
-    const quiet = points.map((point) => point.key).filter((key) => !buckets.some((bucket) => bucket.key === key));
-    expect(quiet).toHaveLength(2);
-    await dashboard.go(dashboardAddress(byDay.replace('t=all', `t=c,${quiet[0]},${quiet[0]}`)));
-    await expect(dashboard.noEvents).toHaveText('No events in this scope');
-    await expect(dashboard.seriesNames).toHaveCount(1);
-    await expect(dashboard.eventStrip.locator('.evtrack')).toHaveCount(0);
-    await dashboard.options.click();
-    for (const heading of ['Error events', 'Other events'] as const) await expect(dashboard.optionGroup(heading)).toHaveText(`${heading}None in this scope`);
+    await expect(dashboard.option('event.burnt')).toHaveAttribute('aria-checked', 'true');
+    // What the chart draws by itself again is no choice.
+    await dashboard.option('event.burnt').click();
+    await dashboard.option('event.api_error').click();
+    await expect.poll(() => stateOf(page)).toBe(state);
   });
 
   test('is a read of its own, which the series never waits for: until it comes its room is kept, Options says it is on its way, and the chart is read and zoomed', async ({
@@ -231,7 +211,7 @@ test.describe('The strip under a series', () => {
     await expect.poll(() => placesOf(dashboard, dashboard.errorCells, 4)).toEqual([0, 1, 2, 3]);
   });
 
-  test('that fails is left out, the chart drawn without it: a line under it, Options and the banner say so, and Retry brings it', async ({ page, people, projects, collection, shell, dashboard, dashboardBounds }) => {
+  test('that fails is left out, the chart drawn without it: a line under it and the banner say so, and Retry brings it', async ({ page, people, projects, collection, shell, dashboard, dashboardBounds }) => {
     await setDesktopViewport(page, TALL);
     const { project, chip } = await load(people, projects, collection, 'weeks');
     await expectConsoleError(page, /409/);
@@ -243,11 +223,6 @@ test.describe('The strip under a series', () => {
     await expect(dashboard.seriesPanels).toHaveCount(1);
     await expect(dashboard.bannerText).toContainText("ran past the engine's timeout");
     await expect(dashboard.eventStrip).toHaveCount(0);
-    await expect(dashboard.series).toHaveAttribute('aria-busy', 'false');
-    const without = (await box(dashboard.series)).height;
-    await dashboard.options.click();
-    await expect(dashboard.optionGroup('Events')).toHaveText(/The events did not load: the chart is drawn without them$/);
-    await page.keyboard.press('Escape');
 
     await dashboardBounds.set({});
     await dashboard.retry.click();
@@ -256,14 +231,12 @@ test.describe('The strip under a series', () => {
     expect(await placesOf(dashboard, dashboard.errorCells, DAYS)).toEqual(ERRORS);
     await expect(dashboard.eventsFailed).toHaveCount(0);
     await expect(dashboard.banner).toHaveCount(0);
-    expect((await box(dashboard.series)).height).toBe(without + 14);
   });
 });
 
-test.describe('The kinds of event in Options', () => {
-  test('have a switch each, with their sign and their count in view, the errors first and alone on; a change takes the entry in place and asks nothing, and a reload brings it back', async ({
+test.describe('The events of a series', () => {
+  test('are of the points in view, Options’ counts too; no change of a figure, of the color, of the band or of the window asks for them again, another axis does, and a weekday’s asks for none', async ({
     page,
-    backendUrl,
     people,
     projects,
     collection,
@@ -272,57 +245,7 @@ test.describe('The kinds of event in Options', () => {
   }) => {
     await setDesktopViewport(page, TALL);
     const { project, chip } = await load(people, projects, collection, 'weeks');
-    const state = `t=all&by=project&p=time,day&m=cost.sum&${chip}&col=none`;
-    await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
-    await dashboard.settled();
-    const { kinds } = await answered(page, backendUrl, state);
-    const named = (isError: boolean) => kinds.filter((kind) => kind.is_error === isError).map(({ label, total }) => `${label} ${total}`);
-    const reads = dashboard.dashboardReads();
-    const entries = await page.evaluate(() => history.length);
-
-    await dashboard.options.click();
-
-    expect(await dashboard.kindOptions('Error events')).toEqual(named(true));
-    expect(await dashboard.kindOptions('Other events')).toEqual(named(false));
-    expect((await box(dashboard.optionGroup('Error events'))).y).toBeLessThan((await box(dashboard.optionGroup('Other events'))).y);
-    const on = (heading: 'Error events' | 'Other events') => dashboard.optionGroup(heading).getByRole('switch').evaluateAll((all) => all.map((each) => each.getAttribute('aria-checked')));
-    expect(new Set(await on('Error events'))).toEqual(new Set(['true']));
-    expect(new Set(await on('Other events'))).toEqual(new Set(['false']));
-    await expect(dashboard.optionsPanel.getByTestId('dashboard.event-sign')).toHaveCount(kinds.length);
-    // The labeller's own kind has the dot.
-    await expect(dashboard.option('event.burnt').locator('.evglyph.dot')).toHaveCount(1);
-    await expect(dashboard.optionsPanel.locator('.evglyph.dot')).toHaveCount(1);
-
-    await dashboard.option('event.api_error').click();
-    await dashboard.option('event.burnt').click();
-    await dashboard.option('event.compaction').click();
-    await dashboard.option('event.compaction').click();
-
-    await expect(dashboard.option('event.compaction')).toHaveAttribute('aria-checked', 'false');
-    // The third week's Monday holds another error; the other two that held one alone are none's now.
-    expect(await placesOf(dashboard, dashboard.errorCells, DAYS)).toEqual([7, 9, 12]);
-    expect(await placesOf(dashboard, dashboard.eventCells, DAYS)).toEqual([4, 5, 15]);
-    const chosen = `${state}&ev=-api_error,burnt`;
-    expect(stateOf(page)).toBe(chosen);
-    expect(await page.evaluate(() => history.length)).toBe(entries);
-    expect(reads()).toEqual([]);
-
-    await page.reload();
-    await dashboard.settled();
-    expect(await placesOf(dashboard, dashboard.eventCells, DAYS)).toEqual([4, 5, 15]);
-    await dashboard.options.click();
-    await expect(dashboard.option('event.burnt')).toHaveAttribute('aria-checked', 'true');
-    // What the chart draws by itself again is no choice.
-    await dashboard.option('event.burnt').click();
-    await dashboard.option('event.api_error').click();
-    await expect.poll(() => stateOf(page)).toBe(state);
-  });
-
-  test('and the strip are of the points in view, and follow a drag under way; no change of a figure, of the color, of the band or of the window asks for them again', async ({ page, people, projects, collection, shell, dashboard }) => {
-    await setDesktopViewport(page, TALL);
-    const { project, chip } = await load(people, projects, collection, 'weeks');
-    const state = `t=all&by=project&p=time,day&m=cost.sum&${chip}&col=none`;
-    await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
+    await shell.open(`${projectAddress(project)}${dashboardAddress(`t=all&by=project&p=time,day&m=cost.sum&${chip}&col=none`)}`);
     await dashboard.settled();
     const reads = asked(page);
     const { x, y, width } = await box(dashboard.seriesSurface);
@@ -330,19 +253,14 @@ test.describe('The kinds of event in Options', () => {
     await dashboard.windowTool('in').click();
     // The second and the third week.
     await expect(dashboard.inViewWords).toHaveText(/ · 10 of 20 days \(zoomed\)$/);
-    expect(await placesOf(dashboard, dashboard.errorCells, 10)).toEqual([2, 4, 7]);
-
+    // Two days on.
     await page.mouse.move(...place(8.5));
     await page.mouse.down({ button: 'right' });
     await page.mouse.move(...place(6.5), { steps: 4 });
-
-    // Two days on, the button held still.
-    await expect.poll(() => placesOf(dashboard, dashboard.errorCells, 10)).toEqual([0, 2, 5]);
     await page.mouse.up({ button: 'right' });
-    await expect.poll(() => stateOf(page)).toMatch(/&z=/);
+    await expect.poll(() => placesOf(dashboard, dashboard.errorCells, 10)).toEqual([0, 2, 5]);
     await dashboard.options.click();
     await expect(dashboard.option('event.api_error').getByTestId('dashboard.options.event.api_error.count')).toHaveText('1');
-    await expect(dashboard.option('event.hook_error').getByTestId('dashboard.options.event.hook_error.count')).toHaveText('1');
     await dashboard.bandReads.fill('5');
     await dashboard.bandReads.press('Enter');
     await dashboard.optionsClose.click();
@@ -351,13 +269,26 @@ test.describe('The kinds of event in Options', () => {
     await dashboard.go(dashboardAddress(`t=all&by=project&p=time,day&m=calls.count&${chip}&col=source`));
     await expect(dashboard.legend).toBeVisible();
     await expect(dashboard.eventStrip).toHaveCount(1);
-    expect(reads().filter(([path]) => path === EVENTS)).toEqual([]);
+    const ofEvents = () => reads().filter(([path]) => path === EVENTS).length;
+    expect(ofEvents()).toBe(0);
 
-    // Another grain is another read.
+    // Another grain is another read, and so is an order.
     const read = page.waitForRequest(isEvents);
     await dashboard.grain('Week').click();
     await read;
     await expect.poll(() => placesOf(dashboard, dashboard.errorCells, 4)).toEqual([0, 1, 2, 3]);
+    await dashboard.go(dashboardAddress(`t=all&by=pturn&p=order&m=cost.sum&${chip}&col=none`));
+    await expect(dashboard.seriesCaption).toHaveText(/ →$/);
+    await expect(dashboard.eventStrip).toHaveCount(1);
+    // Each error in a turn of its own.
+    expect(await placesOf(dashboard, dashboard.errorCells, 204)).toHaveLength(6);
+    const before = ofEvents();
+
+    await dashboard.go(dashboardAddress(`t=all&by=project&p=time,weekday&m=cost.sum&${chip}&col=none`));
+    await expect(dashboard.seriesCaption).toHaveText('Weekday');
+    await expect(dashboard.eventStrip).toHaveCount(0);
+    await dashboard.settled();
+    expect(ofEvents()).toBe(before);
   });
 
   test('are kept as long as their tab, past the five minutes a query no one reads is kept for: brought into view it draws them with every read refused', async ({ page, people, projects, collection, shell, dashboard, dashboardBounds }) => {
