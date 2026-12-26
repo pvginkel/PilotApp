@@ -15,9 +15,9 @@ import { makeUnique } from '../support/helpers';
 const envId = () => makeUnique('env').toLowerCase();
 
 /** Adds a running environment of yours named `name`; returns its id. */
-async function add(controller: Controller, name: string | null = null) {
+async function add(controller: Controller, name: string) {
   const id = envId();
-  await controller.addEnvironment(id, 'example/Example', { name: name ?? id, status: 'running', managedBy: null });
+  await controller.addEnvironment(id, 'example/Example', { name, status: 'running', managedBy: null });
   return id;
 }
 
