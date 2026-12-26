@@ -9,10 +9,12 @@
  * its reach. Each view has a field of its own at its head, which filters that view's projects the
  * same way. A finished project on screen opens no view and marks no row. The list and the views are
  * the phone's home's too (`phone-home.tsx`), where New project opens the new project's chat over
- * the home (F98.5) and a view is pushed over the home.
+ * the home (F98.5) and a view is pushed over the home. What draws each, `ProjectListBody` and
+ * `FoundProjects`, is handed its projects as read and how a project's tab is drawn, which reads for
+ * itself.
  */
 
-import { useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Archive, ArrowLeft, ChevronDown, ChevronRight, Flag, type LucideIcon } from 'lucide-react';
 import { ProjectTab } from '@/components/projects/project-tab';
@@ -42,9 +44,29 @@ const GROUP_NAMES: Record<Group, string> = { others: 'Other projects' };
 
 const VIEW_ICONS: Record<ListView, LucideIcon> = { finished: Flag, archived: Archive };
 
+/** A project's tab, as the list and the views draw it. */
+type Tile = (project: Project) => ReactNode;
+
 export function ProjectList({ onView }: { onView: (view: ListView) => void }) {
   const { data } = useProjectList();
   const onScreen = useProjectOnScreen();
+  return (
+    <ProjectListBody projects={data?.projects ?? []} onScreen={onScreen} onView={onView} tile={(project) => <ProjectTab project={project} />} />
+  );
+}
+
+interface ProjectListBodyProps {
+  /** The projects the list was read with, the finished ones among them; none until it is read. */
+  projects: Project[];
+  /** The id of the project on screen; undefined while none is. */
+  onScreen: string | undefined;
+  /** A foot row's press, which opens its view. */
+  onView: (view: ListView) => void;
+  tile: Tile;
+}
+
+/** The list itself: its head, its groups and the rows at its foot. */
+export function ProjectListBody({ projects, onScreen, onView, tile }: ProjectListBodyProps) {
   const { chevrons } = useBrowserState();
   const [find, setFind] = useState('');
   // A group the project on screen is in stands open by itself; closed by the person, it stays
@@ -55,7 +77,6 @@ export function ProjectList({ onView }: { onView: (view: ListView) => void }) {
   });
   if (closed.project !== onScreen) setClosed({ project: onScreen, groups: {} });
 
-  const projects = data?.projects ?? [];
   const finding = find.trim() !== '';
   const groups = groupProjects(projects);
   const found = groupProjects(findProjects(projects, find));
@@ -85,17 +106,20 @@ export function ProjectList({ onView }: { onView: (view: ListView) => void }) {
         </p>
       )}
       <div data-testid="projects.mine">
-        {found.mine.map((project) => (
-          <ProjectTab key={project.id} project={project} />
-        ))}
+        <Tiles projects={found.mine} tile={tile} />
       </div>
-      <TabsGroup group="others" projects={found.others} open={isOpen('others')} onToggle={() => toggle('others')} />
+      <TabsGroup group="others" projects={found.others} open={isOpen('others')} onToggle={() => toggle('others')} tile={tile} />
       <div className="tabs-foot" data-testid="projects.foot">
         <ViewRow view="finished" count={groups.finished.length} onView={onView} />
         <ViewRow view="archived" onView={onView} />
       </div>
     </>
   );
+}
+
+/** The projects' tabs, in their order. */
+function Tiles({ projects, tile }: { projects: Project[]; tile: Tile }) {
+  return projects.map((project) => <Fragment key={project.id}>{tile(project)}</Fragment>);
 }
 
 /** A row at the list's foot, a tile's name in size and colour after its icon, which opens its view (F128.2). */
@@ -139,9 +163,10 @@ interface TabsGroupProps {
   projects: Project[];
   open: boolean;
   onToggle: () => void;
+  tile: Tile;
 }
 
-function TabsGroup({ group, projects, open, onToggle }: TabsGroupProps) {
+function TabsGroup({ group, projects, open, onToggle, tile }: TabsGroupProps) {
   if (projects.length === 0) return null;
   const Chevron = open ? ChevronDown : ChevronRight;
   return (
@@ -159,7 +184,7 @@ function TabsGroup({ group, projects, open, onToggle }: TabsGroupProps) {
           {projects.length}
         </span>
       </button>
-      {open && projects.map((project) => <ProjectTab key={project.id} project={project} />)}
+      {open && <Tiles projects={projects} tile={tile} />}
     </div>
   );
 }
@@ -193,16 +218,24 @@ export function ViewProjects({ view }: { view: ListView }) {
 
 function FinishedProjects() {
   const { data } = useProjectList();
-  return <FoundProjects view="finished" projects={data && groupProjects(data.projects).finished} />;
+  const projects = data && groupProjects(data.projects).finished;
+  return <FoundProjects view="finished" projects={projects} tile={(project) => <ProjectTab project={project} />} />;
 }
 
 function ArchivedProjects() {
   const { data } = useArchivedProjects();
-  return <FoundProjects view="archived" projects={data?.projects} />;
+  return <FoundProjects view="archived" projects={data?.projects} tile={(project) => <ProjectTab project={project} archived />} />;
+}
+
+interface FoundProjectsProps {
+  view: ListView;
+  /** The view's projects, undefined until they are read. */
+  projects: Project[] | undefined;
+  tile: Tile;
 }
 
 /** The find field, then the tabs of the projects it finds, once read; or that there are none, or that none matches. */
-function FoundProjects({ view, projects }: { view: ListView; projects: Project[] | undefined }) {
+export function FoundProjects({ view, projects, tile }: FoundProjectsProps) {
   const [find, setFind] = useState('');
   const found = projects && findProjects(projects, find);
   return (
@@ -221,7 +254,7 @@ function FoundProjects({ view, projects }: { view: ListView; projects: Project[]
           {find.trim() === '' ? 'None yet' : `No project matches “${find.trim()}”`}
         </p>
       )}
-      {found?.map((project) => <ProjectTab key={project.id} project={project} archived={view === 'archived'} />)}
+      {found && <Tiles projects={found} tile={tile} />}
     </>
   );
 }
