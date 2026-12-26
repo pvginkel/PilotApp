@@ -21,7 +21,7 @@
  * icon, the step, the members and the icons.
  */
 
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Archive, Bot, Flag } from 'lucide-react';
 import { Autopilot } from '@/components/projects/autopilot';
 import { NotesButton } from '@/components/projects/plan-notes';
@@ -39,6 +39,18 @@ interface ProjectHeadProps {
 }
 
 export function ProjectHead({ project, ref }: ProjectHeadProps) {
+  return <ProjectHeadFrame ref={ref} project={project} autopilot={<Autopilot project={project} />} menu={<ProjectMenu project={project} />} />;
+}
+
+interface ProjectHeadFrameProps extends ProjectHeadProps {
+  /** Auto pilot's switch and its warning triangle, on a project neither a draft nor finished. */
+  autopilot: ReactNode;
+  /** The project's menu, the head's last part, by which it is measured (`useRows`). */
+  menu: ReactNode;
+}
+
+/** The head's two rows, around the switch and the menu, which read and write for themselves. */
+export function ProjectHeadFrame({ project, autopilot, menu, ref }: ProjectHeadFrameProps) {
   const draft = project.state === 'draft';
   const [head, setHead] = useState<HTMLElement | null>(null);
   useRows(head);
@@ -80,14 +92,14 @@ export function ProjectHead({ project, ref }: ProjectHeadProps) {
           </span>
         )}
         <div className="grow" />
-        {project.state === 'finished' ? <FinishedChip /> : !draft && <Autopilot project={project} />}
+        {project.state === 'finished' ? <FinishedChip /> : !draft && autopilot}
       </div>
       <div className="head-row">
         <Unattended project={project} />
         {!draft && <StepButton projectId={project.id} tasks={project.tasks} />}
         <Members members={project.members} />
         {!draft && <NotesButton projectId={project.id} notes={project.notes} />}
-        <ProjectMenu project={project} />
+        {menu}
       </div>
     </header>
   );
