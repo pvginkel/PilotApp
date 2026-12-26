@@ -173,7 +173,7 @@ interface ChipProps extends ChipPanes {
 }
 
 /** A chip of the scope's, its words opening its pane. */
-export function ChipView({ chip, scope, label, words, onFlip, onApply, onRemove, pane: Pane, threshold: Threshold }: ChipProps) {
+function ChipView({ chip, scope, label, words, onFlip, onApply, onRemove, pane: Pane, threshold: Threshold }: ChipProps) {
   const said = chipWords(chip, label, words);
   const flip = chip.marked ? 'Marks. Press to filter instead' : 'Filters. Press to mark instead: what it names is highlighted, nothing is filtered out';
   const title = `${said.all === null ? '' : `${said.all}\n`}${chipDoes(chip)}`;

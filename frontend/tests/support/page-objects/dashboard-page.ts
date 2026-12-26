@@ -20,7 +20,8 @@ export const dashboardAddress = (state: string, tab = 't1') => `#dash/${tab}/${s
  * its count and its star, By's "n hidden"; + Measure and its groups of measures (F163.4); a
  * measure's heading, its name, its arrow, its menu's sign and its ×, its panel with the aggregate
  * and the grain, Filter… and Edit…, a heading dragged and the line of its drop; a threshold's pane,
- * its line on a ratio, its operator and number, Mark, Add or Apply, Add as quick filter and Remove (F162.5); + Measure's ratios, a person's pencil and ×, New ratio…,
+ * its line on a ratio, its operator and number, Mark, Add or Apply, Add as quick filter and
+ * Remove (F162.5); + Measure's ratios, a person's pencil and ×, New ratio…,
  * the dialog the × asks, and the ratio's form, its name, its sides, each its figure, aggregate,
  * items and filters, its format and Save (F163.6); what the By refuses (F163.5); the
  * legend, the headings' row, the All row and a row per
@@ -58,22 +59,13 @@ export class DashboardPage {
   readonly time: Locator;
   readonly timeWords: Locator;
   readonly timePicker: Locator;
-  readonly from: Locator;
-  readonly to: Locator;
-  readonly apply: Locator;
-  readonly month: Locator;
-  readonly monthBefore: Locator;
-  readonly monthAfter: Locator;
-  readonly days: Locator;
   readonly ranges: Locator;
   readonly weeks: Locator;
-  readonly timeFoot: Locator;
   readonly tab: Locator;
   readonly tabClose: Locator;
   readonly line: Locator;
   readonly lineTabs: Locator;
   readonly lineNames: Locator;
-  readonly closeAll: Locator;
   readonly newView: Locator;
   readonly panel: Locator;
   readonly find: Locator;
@@ -228,22 +220,13 @@ export class DashboardPage {
     this.time = page.getByTestId('dashboard.time');
     this.timeWords = page.getByTestId('dashboard.time.words');
     this.timePicker = page.getByTestId('dashboard.time-picker');
-    this.from = page.getByTestId('dashboard.time-picker.from');
-    this.to = page.getByTestId('dashboard.time-picker.to');
-    this.apply = page.getByTestId('dashboard.time-picker.apply');
-    this.month = page.getByTestId('dashboard.time-picker.month');
-    this.monthBefore = page.getByTestId('dashboard.time-picker.before');
-    this.monthAfter = page.getByTestId('dashboard.time-picker.after');
-    this.days = page.getByTestId('dashboard.time-picker.day');
     this.ranges = page.getByTestId('dashboard.time-picker.range');
     this.weeks = page.getByTestId('dashboard.time-picker.week');
-    this.timeFoot = page.getByTestId('dashboard.time-picker.foot');
     this.tab = page.getByTestId('dashboard.tab');
     this.tabClose = page.getByTestId('dashboard.tab.close');
     this.line = page.getByTestId('dashboard.tabs');
     this.lineTabs = page.getByTestId('dashboard.tabs.tab');
     this.lineNames = page.getByTestId('dashboard.tabs.tab.name');
-    this.closeAll = page.getByTestId('dashboard.tabs.close-all');
     this.newView = page.getByTestId('dashboard.new');
     this.panel = page.getByTestId('dashboard.panel');
     this.find = page.getByTestId('dashboard.panel.find');
@@ -643,11 +626,6 @@ export class DashboardPage {
   /** The pane's value whose label is `label`. */
   paneValue(label: string): Locator {
     return this.paneValues.filter({ has: this.page.getByTestId('dashboard.pane.value.label').getByText(label, { exact: true }) });
-  }
-
-  /** The calendar's day `day` of the month it shows. */
-  day(day: number): Locator {
-    return this.days.filter({ hasText: new RegExp(`^${day}$`) });
   }
 
   /** The line's tab named `name`. */
