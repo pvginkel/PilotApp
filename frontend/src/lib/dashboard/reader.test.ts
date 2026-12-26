@@ -10,82 +10,10 @@
 
 import { describe, expect, test } from 'vitest';
 import { itemLeft } from '@/lib/dashboard/items';
-import { barOf, cutWords, factsOf, lengthWords, placed, readIn, reading, readingFrom, signsOf, stopWords, unreadWords, wrongsOf, type Call, type CallColumns, type Calls, type Reading } from '@/lib/dashboard/reader';
+import { barOf, cutWords, factsOf, lengthWords, placed, readIn, reading, readingFrom, signsOf, stopWords, unreadWords, wrongsOf, type Call, type Reading } from '@/lib/dashboard/reader';
 import { drawerNamed } from '@/lib/dashboard/scope';
 import { readState, writeState } from '@/lib/dashboard/state';
-import { callOf } from '@/testing/reader';
-
-const NO_DETAIL = { qualifier: null, tool: null, characters: null, denial: null, command: null, trigger: null, model: null };
-
-const event = (kind: string, label: string, more: Partial<Call['events'][number]> = {}): Call['events'][number] => ({ key: `${kind}:1`, kind, label, is_error: false, at: '2026-11-12T08:31:07Z', detail: NO_DETAIL, ...more });
-
-/** The figures and the dimensions of the calls' answer, those the reader reads among others. */
-const COLUMNS: CallColumns = {
-  zone: 'Europe/Amsterdam',
-  figures: [
-    { key: 'cost', label: 'Cost', format: 'usd', kinds: null },
-    { key: 'tokens', label: 'Tokens', format: 'tokens', kinds: ['input', 'cache_write', 'cache_read', 'output'] },
-    { key: 'ctx', label: 'Peak context', format: 'tokens', kinds: null },
-    { key: 'waited', label: 'Waited', format: 'seconds', kinds: null },
-    { key: 'took', label: 'Took', format: 'seconds', kinds: null },
-    { key: 'miss_cost', label: 'Miss cost', format: 'usd', kinds: null },
-  ],
-  shows: [
-    { key: 'model', label: 'Model', group: 'attribute' },
-    { key: 'effort', label: 'Effort', group: 'attribute' },
-    { key: 'miss_cause', label: 'Miss cause', group: 'attribute' },
-  ],
-};
-
-interface Said {
-  waited?: number | null;
-  took?: number | null;
-  missCost?: number;
-  missCause?: string;
-  model?: string;
-  effort?: string | null;
-  events?: Call['events'];
-}
-
-/** The call `id` at `first`. */
-const call = (id: number, first: string, { waited = null, took = 12, missCost, missCause, model = 'claude-opus-4-5', effort = 'high', events = [] }: Said = {}): Call =>
-  callOf({
-    key: id,
-    call: id,
-    label: `Call ${id}`,
-    first,
-    values: [0.5, 22_200, 21_920, waited, took, missCost ?? null],
-    kinds: [null, [1_320, 20_600, 0, 280], null, null, null, null],
-    shown: [
-      { key: model, label: model },
-      { key: effort, label: null },
-      { key: missCause ?? null, label: missCause === undefined ? '(No cause)' : null },
-    ],
-    events,
-  });
-
-const conversation = (calls: Call[], total = calls.length): Calls => ({ ...COLUMNS, address: '', look: [], notes: [], conversation: 'c1', window: null, calls, total });
-
-/** The conversation's reading, served whole. */
-const readingOf = (more: Partial<Reading>): Reading => ({
-  address: '',
-  look: [],
-  notes: [],
-  conversation: 'c1',
-  label: 'Sort the spices',
-  started_by: null,
-  status: 'served',
-  why: null,
-  stopped: false,
-  whole: true,
-  characters: 0,
-  batch: null,
-  batches: [],
-  held: 0,
-  total: 0,
-  calls: [],
-  ...more,
-});
+import { call, COLUMNS, conversation, event, NO_DETAIL, readingOf } from '@/testing/reader';
 
 const NOW = new Date('2026-12-01T12:00:00Z');
 

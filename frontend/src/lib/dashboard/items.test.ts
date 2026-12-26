@@ -30,49 +30,9 @@ import {
 } from '@/lib/dashboard/items';
 import type { Catalogue } from '@/lib/dashboard/queries';
 import { readState, writeState } from '@/lib/dashboard/state';
+import { CONVERSATION, item, list, MISS, MODEL, TOKENS } from '@/testing/items';
 
 type Shown = Item['shown'][number];
-type Figure = Items['figures'][number];
-
-const item = (key: Item['key'], more: Partial<Item> = {}): Item => ({
-  key,
-  label: null,
-  first: '2026-11-12T08:31:07Z',
-  last: null,
-  values: [],
-  kinds: [],
-  shown: [],
-  focus: false,
-  conversation: null,
-  session: null,
-  turn_seq: null,
-  call: null,
-  detail: null,
-  ...more,
-});
-
-const COST: Figure = { key: 'cost', label: 'Cost', format: 'usd', kinds: null };
-const TOKENS: Figure = { key: 'tokens', label: 'Tokens', format: 'tokens', kinds: ['input', 'cache_write'] };
-const CONVERSATION = { key: 'conversation', label: 'Conversation', group: 'part' } as const;
-const MODEL = { key: 'model', label: 'Model', group: 'attribute' } as const;
-const MISS = { key: 'miss', label: 'Cache miss', group: 'attribute' } as const;
-
-const list = (grain: string, items: Item[], more: Partial<Items> = {}): Items => ({
-  address: '',
-  look: [],
-  notes: [],
-  by: { key: 'project', label: 'Project', group: 'part' },
-  grain: { key: grain, one: grain, many: `${grain}s`, figures: [], shows: grain === 'call' ? ['conversation', 'model', 'miss'] : grain === 'event' ? ['event_kind'] : [] },
-  figures: [COST, TOKENS],
-  shows: [],
-  items,
-  opened: null,
-  selected: null,
-  total: items.length,
-  window: null,
-  zone: 'Europe/Amsterdam',
-  ...more,
-});
 
 /** What the list says under each heading, by the heading, of each item. */
 const said = (items: Items) => itemColumns(items).map(({ label, words }) => [label, ...items.items.map(words)]);

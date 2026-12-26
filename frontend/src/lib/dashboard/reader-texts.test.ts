@@ -10,18 +10,9 @@
 import { describe, expect, test } from 'vitest';
 import { signsOf, wrongsOf, type CallColumns } from '@/lib/dashboard/reader';
 import { cleaned, didWords, failedTools, followed, putOut, received, senderWords, unwrapped, type CallTexts } from '@/lib/dashboard/reader-texts';
-import { callOf, FIRST, lines, readBlock, shown, texts } from '@/testing/reader';
+import { at, callOf, FIRST, lines, readBlock, result, shown, texts, tool, user } from '@/testing/reader';
 
 type Shown = CallTexts['sent'][number];
-type Block = Shown['block'];
-type Person = Extract<Block, { kind: 'user' }>['person'];
-
-const at = (second: number) => `2026-11-12T08:31:${String(second).padStart(2, '0')}Z`;
-
-const user = (second: number, writer: 'person' | 'brief' | 'parent' | 'notice' | 'unknown', text: string, person: Person = null): Shown => shown({ kind: 'user', at: at(second), writer, person, text });
-const result = (second: number, text: string, more: { error?: boolean; images?: { media_type: string; size: number }[] } = {}) => ({ at: at(second), error: false, images: [], text, ...more });
-const tool = (name: string, input: Record<string, unknown>, held: ReturnType<typeof result> | null = null, conversation: string | null = null): Shown =>
-  shown({ kind: 'tool_call', at: at(1), tool: name, tool_use_id: `${name}:1`, input, result: held, started: null, conversation });
 
 describe('What came in with a call', () => {
   test('is its messages and the results of the tools the call before it called, in time order, a result at a message’s own time first, each under what its call was given', () => {
