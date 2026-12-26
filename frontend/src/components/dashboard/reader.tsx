@@ -10,7 +10,8 @@
  * The calls and their figures are the record's (`callsQuery`), the name, what started it and the texts the
  * reading's (`use-reader-texts.ts`), which the collector serves: a conversation whose transcript it refuses
  * or holds no more says so over the calls, which stand. Both are kept current as a figure is (F160.6), the
- * place read standing meanwhile; one that fails stands in the banner with its Retry (F160.8).
+ * place read standing meanwhile; one that fails stands in the banner with its Retry (F160.8). `Reader`
+ * reads them; what stands is `ReaderBody`'s.
  */
 
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefCallback } from 'react';
@@ -24,7 +25,8 @@ import { callAtTop, useReaderScroll } from '@/hooks/use-reader-scroll';
 import { openedIn, ReaderOpenedContext } from '@/hooks/use-reader-folds';
 import { useReaderTexts } from '@/hooks/use-reader-texts';
 import { callsQuery, labelQuery } from '@/lib/dashboard/queries';
-import { afterWords, cutWords, factsOf, placed, stopWords, unreadWords, type CallColumns } from '@/lib/dashboard/reader';
+import { afterWords, cutWords, factsOf, placed, stopWords, unreadWords, type CallColumns, type Calls, type Reading } from '@/lib/dashboard/reader';
+import type { CallTexts, Place } from '@/lib/dashboard/reader-texts';
 import { useUiStateInstrumentation } from '@/lib/test/ui-state';
 import { ConversationCalls, Rail } from './reader-calls';
 import './reader.css';
@@ -43,27 +45,63 @@ interface ReaderProps {
 }
 
 export function Reader({ tab, conversation, selection, moves, kept }: ReaderProps) {
-  const call = selection?.call ?? null;
   const callsRead = useQuery(callsQuery(conversation));
-  const { read, texts, drawn, ask, fetching, error } = useReaderTexts(conversation, call);
+  const { read, texts, drawn, ask, fetching, error } = useReaderTexts(conversation, selection?.call ?? null);
   useFailureShown(callsRead);
   useUiStateInstrumentation('dashboard.reader', { isLoading: callsRead.isFetching || fetching || !(drawn || error !== null), error: callsRead.error ?? error, getReadyMetadata: () => ({ conversation }) });
   // The name the page was told as the conversation was opened, until its reading names it.
   const told = useQuery({ ...labelQuery('conversation', conversation, ''), enabled: false }).data;
-  const name = read.data?.label ?? told ?? 'Conversation';
-  const calls = callsRead.data;
+  return (
+    <ReaderBody
+      tab={tab}
+      conversation={conversation}
+      name={read.data?.label ?? told ?? 'Conversation'}
+      calls={callsRead.data}
+      callsFailed={callsRead.isError}
+      reading={read.data}
+      texts={texts}
+      busy={callsRead.isFetching || !drawn}
+      failed={error !== null}
+      ask={ask}
+      selection={selection}
+      moves={moves}
+      kept={kept}
+    />
+  );
+}
+
+interface ReaderBodyProps extends ReaderProps {
+  name: string;
+  /** Its calls and their figures; none until they have come. */
+  calls: Calls | undefined;
+  callsFailed: boolean;
+  /** What started it, whether its texts are served and how they come; none until it has come. */
+  reading: Reading | undefined;
+  /** The texts that have come, by call: a new map as more do, each call's the same object for as long as it says the same. */
+  texts: ReadonlyMap<number, CallTexts>;
+  /** More of it is on its way, or it is read again. */
+  busy: boolean;
+  /** A read of its texts failed. */
+  failed: boolean;
+  /** Asks the block at a place whole; the same function always. */
+  ask: (place: Place) => void;
+}
+
+/** The conversation as it stands, in place of the drawer's list. */
+export function ReaderBody({ tab, conversation, name, calls, callsFailed, reading, texts, busy, failed, ask, selection, moves, kept }: ReaderBodyProps) {
+  const call = selection?.call ?? null;
   const all = useMemo(() => (calls === undefined ? [] : placed(calls)), [calls]);
   // The same objects for as long as they say the same, so that a read again draws the calls that changed alone.
   const { figures, shows, zone } = calls ?? NO_CALLS;
   const columns = useMemo(() => ({ figures, shows, zone }), [figures, shows, zone]);
   const stopped = calls === undefined ? null : stopWords(calls);
-  const unread = read.data === undefined ? null : unreadWords(read.data);
-  const cut = read.data === undefined ? null : cutWords(read.data);
-  const follow = read.data?.whole !== false;
-  const waits = error === null ? 'Loading the rest…' : 'The rest did not load';
+  const unread = reading === undefined ? null : unreadWords(reading);
+  const cut = reading === undefined ? null : cutWords(reading);
+  const follow = reading?.whole !== false;
+  const waits = failed ? 'The rest did not load' : 'Loading the rest…';
   const [held] = useState(() => openedIn(tab, conversation));
   const opened = useMemo(() => ({ opened: held, ask, follow, waits }), [held, ask, follow, waits]);
-  const startedBy = read.data?.started_by ?? null;
+  const startedBy = reading?.started_by ?? null;
 
   const box = useRef<HTMLElement | null>(null);
   const rail = useRef<HTMLElement>(null);
@@ -103,7 +141,7 @@ export function Reader({ tab, conversation, selection, moves, kept }: ReaderProp
       <div className="rd" data-testid="dashboard.reader">
         <div className="rd-facts">
           <div className="fact" data-testid="dashboard.reader.facts">
-            {calls === undefined ? (callsRead.isError ? 'The calls did not load' : 'Loading the calls…') : factsOf(calls).join(' · ')}
+            {calls === undefined ? (callsFailed ? 'The calls did not load' : 'Loading the calls…') : factsOf(calls).join(' · ')}
           </div>
           {startedBy !== null && (
             <div className="fact" data-testid="dashboard.reader.started-by">
@@ -132,11 +170,11 @@ export function Reader({ tab, conversation, selection, moves, kept }: ReaderProp
                 {unread}
               </p>
             )}
-            <div ref={boxRef} className="rd-conversation" role="region" tabIndex={0} aria-label="The conversation" aria-busy={callsRead.isFetching || !drawn} data-testid="dashboard.reader.conversation">
+            <div ref={boxRef} className="rd-conversation" role="region" tabIndex={0} aria-label="The conversation" aria-busy={busy} data-testid="dashboard.reader.conversation">
               <div className="rd-column">
                 {calls !== undefined && (
                   <ReaderOpenedContext value={opened}>
-                    <ConversationCalls columns={columns} placed={all} texts={texts} selected={call} onSelect={select} absent={unread !== null ? null : error === null ? '…' : 'The texts did not load'} after={afterWords(calls)} onRead={readStarted} />
+                    <ConversationCalls columns={columns} placed={all} texts={texts} selected={call} onSelect={select} absent={unread !== null ? null : failed ? 'The texts did not load' : '…'} after={afterWords(calls)} onRead={readStarted} />
                   </ReaderOpenedContext>
                 )}
               </div>
