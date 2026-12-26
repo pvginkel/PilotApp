@@ -11,6 +11,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { page, type Locator } from 'vitest/browser';
 import { DEFERRED, type BodyPart, type TimelineItem } from '@/hooks/use-timeline';
 import { textsOf } from '@/testing/boxes';
+import { lift } from '@/testing/chips';
 import { classesIn, documentIn, inline, PITCH, section, TENT, VAN } from '@/testing/document';
 import { boxOfItem } from '@/testing/item-box';
 import { drawn } from '@/testing/item-line';
@@ -51,16 +52,6 @@ const cardIn = (root: Locator) => ({
   open: root.getByTestId('timeline.item.open'),
   reviewed: root.getByTestId('timeline.item.reviewed'),
 });
-
-/** How far a chip's words, and not its icon, stand above its pill's middle, and the pill's height. */
-function lift(chip: Element): { lift: number; height: number } {
-  const texts = [...chip.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE);
-  const words = document.createRange();
-  words.setStartBefore(texts[0]);
-  words.setEndAfter(texts[texts.length - 1]);
-  const [text, pill] = [words.getBoundingClientRect(), chip.getBoundingClientRect()];
-  return { lift: (pill.top + pill.bottom) / 2 - (text.top + text.bottom) / 2, height: pill.height };
-}
 
 describe('A larger document', () => {
   test('leaves a card: its title, its summary, its count chips, the segment bar and Open, and none of its text', async () => {
@@ -104,7 +95,7 @@ describe('A larger document', () => {
     await expect.element(card.open).toHaveTextContent('Open');
   });
 
-  // The Draft chip's stand so too, against the same chip: tests/projects/project-head/project-head.spec.ts.
+  // The Draft chip's stand so too, against the same chip: project-head.browser.test.tsx.
   test.each([
     { on: 'a wide window', width: 1280, height: 720 },
     { on: 'a phone', width: 390, height: 844 },
