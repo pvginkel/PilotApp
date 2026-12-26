@@ -14,10 +14,11 @@ import { boxOf } from '@/testing/boxes';
 import { mount } from '@/testing/mount';
 import { AT_PROJECT, OnTimeline } from '@/testing/on-timeline';
 import { attachment, done, item } from '@/testing/timeline';
+import { writes } from '@/testing/writes';
 
 const LONG = attachment('Architecture decision record: an event-sourced timeline with append-only versions per turn');
 
-const lineOf = (which: TimelineItem) => <Item key={which.id} item={which} fresh={false} flash={false} onFlashed={() => undefined} onUndo={async () => undefined} />;
+const lineOf = (which: TimelineItem) => <Item key={which.id} item={which} fresh={false} flash={false} onFlashed={() => undefined} writes={writes()} />;
 
 /** A text cut short, or a pane that scrolls sideways. */
 const overflows = (locator: Locator) => locator.element().scrollWidth > locator.element().clientWidth;

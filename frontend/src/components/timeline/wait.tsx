@@ -18,13 +18,12 @@ import { LinkedText } from '@/components/shared/linked-text';
 import { Time } from '@/components/shared/time';
 import { HourglassSkip } from '@/components/timeline/hourglass-skip';
 import { ItemHead } from '@/components/timeline/item-head';
+import type { ItemWrites } from '@/hooks/use-item-writes';
 import { useNow } from '@/hooks/use-now';
 import { usePress } from '@/hooks/use-press';
 import { useToday } from '@/hooks/use-today';
 import { titleOf, type TimelineItem } from '@/hooks/use-timeline';
-import { usePostItemsRequestByItemId } from '@/lib/api/generated/hooks';
 import type { components } from '@/lib/api/generated/types';
-import { trackFormError, trackFormSubmit, trackFormSuccess } from '@/lib/test/form-instrumentation';
 import { clockFormat, formatTime } from '@/lib/utils/time-format';
 
 type Wait = components['schemas']['TimelineSchema.1fdd8ae.WaitSchema'];
@@ -71,13 +70,13 @@ function either(states: string[]): string {
   return states.length === 1 ? states[0] : `${states.slice(0, -1).join(', ')} or ${states.at(-1)}`;
 }
 
-export function WaitItem({ item }: { item: TimelineItem }) {
+export function WaitItem({ item, writes }: { item: TimelineItem; writes: ItemWrites }) {
   // The API gives every wait its own, and a wait's kind is one of the two.
   const wait = item.wait!;
   const kind = item.kind as WaitKind;
   return (
     <div className="item-body">
-      <ItemHead item={item} acts={<RequestButton item={item} wait={wait} />} />
+      <ItemHead item={item} onRetry={writes.retry} acts={<RequestButton wait={wait} onRequest={() => writes.request(item.id)} />} />
       <div className="item-title" title={titleOf(item)} data-testid="timeline.item.title">
         <LinkedText text={titleOf(item)} />
       </div>
@@ -178,23 +177,20 @@ const capitalised = (words: string) => words.charAt(0).toUpperCase() + words.sli
  * read says Pilot is checking, its icon the spinner once it has waited (F148). It fires the wait,
  * which starts Pilot's work (F59.3).
  */
-function RequestButton({ item, wait }: { item: TimelineItem; wait: Wait }) {
-  const mutation = usePostItemsRequestByItemId();
+function RequestButton({ wait, onRequest }: { wait: Wait; onRequest: () => Promise<void> }) {
   const press = usePress();
-  // The wait's firings when the request was sent.
-  const [sentAt, setSentAt] = useState(0);
+  // The wait's firings when the last request the record holds was sent; none before one is.
+  const [sentAt, setSentAt] = useState<number | null>(null);
   const { label, open, refusal } = wait.request;
-  const pending = press.held !== null || mutation.isPending || (mutation.isSuccess && wait.firings.length <= sentAt);
-  const fields = { item: item.id };
+  const pending = press.held !== null || (sentAt !== null && wait.firings.length <= sentAt);
   const request = () => {
-    press.run(() => {
-      setSentAt(wait.firings.length);
-      trackFormSubmit('timeline.request', fields);
-      return mutation.mutateAsync({ path: { item_id: item.id } }).then(
-        () => trackFormSuccess('timeline.request', fields),
-        () => trackFormError('timeline.request', fields),
-      );
-    });
+    const count = wait.firings.length;
+    press.run(() =>
+      onRequest().then(
+        () => setSentAt(count),
+        () => setSentAt(null),
+      ),
+    );
   };
   return (
     <button

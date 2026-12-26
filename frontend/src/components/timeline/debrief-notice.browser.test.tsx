@@ -14,6 +14,7 @@ import { stopClock } from '@/testing/clock';
 import { mount } from '@/testing/mount';
 import { AT_PROJECT, OnTimeline } from '@/testing/on-timeline';
 import { item } from '@/testing/timeline';
+import { writes } from '@/testing/writes';
 
 type Carried = NonNullable<TimelineItem['debriefs']>[number];
 
@@ -42,7 +43,7 @@ const noticeOf = (...debriefs: Carried[]) => item({ kind: 'debrief_notice', form
 const boxed = (notice: TimelineItem, drawn = 1) => (
   <OnTimeline>
     <article key={drawn} className="item open">
-      <DebriefNotice item={notice}>
+      <DebriefNotice item={notice} onRetry={writes().retry}>
         <div className="item-actions">
           <button type="button" className="btn btn-primary">
             Read

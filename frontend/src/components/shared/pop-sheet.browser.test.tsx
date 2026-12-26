@@ -18,6 +18,7 @@ import { mount } from '@/testing/mount';
 import { AT_PROJECT, OnTimeline } from '@/testing/on-timeline';
 import { ShellKeys } from '@/testing/shell-keys';
 import { done, item, work } from '@/testing/timeline';
+import { writes } from '@/testing/writes';
 
 const surveyed = (id: string, title: string) =>
   item({ id, kind: 'work', form: 'work', title, work: work({ state: 'idle' }), done: done({ cause: 'turn_ended' }) });
@@ -47,7 +48,7 @@ function Log() {
   );
 }
 
-const drawn = (which: TimelineItem) => <Item key={which.id} item={which} fresh={false} flash={false} onFlashed={() => undefined} onUndo={async () => undefined} />;
+const drawn = (which: TimelineItem) => <Item key={which.id} item={which} fresh={false} flash={false} onFlashed={() => undefined} writes={writes()} />;
 
 /** The timeline with its done items at its foot, `above` over them and `under` them, beside a tab of the side panel's. */
 async function project({ above = null, under = null }: { above?: ReactNode; under?: ReactNode } = {}) {

@@ -69,7 +69,7 @@ function Tabs({ count }: { count: number }) {
 }
 
 const project = (id: string, count = 40) => (
-  <ShownProjectContext value={{ id: own(id), address: 'camping' }}>
+  <ShownProjectContext value={{ id: own(id), address: 'camping', archived: false, autopilotOff: false }}>
     <Tabs count={count} />
   </ShownProjectContext>
 );

@@ -16,6 +16,7 @@ import { EnvironmentChip } from '@/components/shared/environment-chip';
 import { LinkedText } from '@/components/shared/linked-text';
 import { DebriefButton } from '@/components/timeline/debrief-button';
 import { JobOn } from '@/components/timeline/job';
+import type { ItemWrites } from '@/hooks/use-item-writes';
 import { useOverlayClose } from '@/hooks/use-overlay-close';
 import { usePhone } from '@/hooks/use-phone';
 import { titleOf, type TimelineItem } from '@/hooks/use-timeline';
@@ -29,13 +30,15 @@ interface SessionLogSheetProps {
   work: Work | undefined;
   /** The read failed, or its address names no work item of the project. */
   failed: boolean;
+  /** Writes the Retry of the job after its turn. */
+  onRetry: ItemWrites['retry'];
   /** Its body, which scrolls. */
   body: RefObject<HTMLDivElement | null>;
   /** The log, once its item is read. */
   children: ReactNode;
 }
 
-export function SessionLogSheet({ sessionId, item, work, failed, body, children }: SessionLogSheetProps) {
+export function SessionLogSheet({ sessionId, item, work, failed, onRetry, body, children }: SessionLogSheetProps) {
   const close = useOverlayClose();
   const phone = usePhone();
   return (
@@ -45,7 +48,7 @@ export function SessionLogSheet({ sessionId, item, work, failed, body, children 
       acts={
         item && (
           <>
-            {item.after_turn !== null && <JobOn job={item.after_turn} testId="overlay.job" />}
+            {item.after_turn !== null && <JobOn job={item.after_turn} testId="overlay.job" onRetry={onRetry} />}
             {phone && work?.debriefed && <DebriefButton itemId={item.id} testId="overlay.debrief" />}
             {phone && work && <DiscussPair link={item.link} name={titleOf(item)} title="Discuss: ask Pilot about this session" testId="overlay" />}
           </>

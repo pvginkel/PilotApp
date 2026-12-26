@@ -7,7 +7,7 @@ import { ShownProjectContext } from '@/hooks/use-project-address';
 import type { DocTab } from '@/lib/browser-state';
 import { mount } from '@/testing/mount';
 
-const PROJECT = { id: 'project-tab-line', address: 'camping' };
+const PROJECT = { id: 'project-tab-line', address: 'camping', archived: false, autopilotOff: false };
 const TRIP: DocTab = { key: 'document trip', kind: 'document', id: 'trip', path: 'documents/trip' };
 /** The document's attachment as its chip in the document's tab names it, and as its chip on the document's card does. */
 const IN_ITS_TAB: DocTab = { key: 'attachment notes', kind: 'attachment', id: 'notes', documentId: 'trip', path: 'documents/trip/attachments/notes' };

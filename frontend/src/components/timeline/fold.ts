@@ -4,16 +4,13 @@
  * same for every member: each press is a write, and the screens read the item back. The timeline
  * alone offers it; an item drawn anywhere else, in an opened document, has no fold.
  * An archived project's items keep the folds they were left with and take neither (D012). Each is
- * a press that writes, one at a time across the app (use-press.ts). Their form events are
- * `timeline.fold`'s and `timeline.unfold`'s.
+ * a press that writes, one at a time across the app (use-press.ts), its write
+ * use-timeline-writes.ts's.
  */
 
 import { createContext, useCallback, useContext, useRef } from 'react';
 import { usePress } from '@/hooks/use-press';
-import { useArchived } from '@/hooks/use-projects';
-import { usePostItemsFoldByItemId, usePostItemsUnfoldByItemId } from '@/lib/api/generated/hooks';
-import { UNTIL_READ } from '@/lib/api/until-read';
-import { trackFormError, trackFormSubmit, trackFormSuccess } from '@/lib/test/form-instrumentation';
+import { useShownProject } from '@/hooks/use-project-address';
 
 interface Folds {
   fold: (itemId: string) => void;
@@ -31,12 +28,9 @@ export const FoldsContext = createContext<Folds | null>(null);
 
 export const useFolds = () => useContext(FoldsContext);
 
-/** The folds of the project's timeline, for its items. */
-export function useTimelineFolds(projectId: string): Folds {
-  const archived = useArchived(projectId);
-  // Each write stays pending until the screens have read it back.
-  const folding = usePostItemsFoldByItemId(UNTIL_READ);
-  const unfolding = usePostItemsUnfoldByItemId(UNTIL_READ);
+/** The folds of the project's timeline, for its items: `onFold` and `onUnfold` write one, each answering once the screens have read it back. */
+export function useTimelineFolds(onFold: (itemId: string) => Promise<void>, onUnfold: (itemId: string) => Promise<void>): Folds {
+  const { archived } = useShownProject();
   const press = usePress();
   const pressed = useRef<string | null>(null);
   const pressedOn = useCallback((itemId: string) => {
@@ -44,24 +38,18 @@ export function useTimelineFolds(projectId: string): Folds {
     pressed.current = null;
     return true;
   }, []);
-  const write = (mutation: typeof folding, form: string, itemId: string) => {
+  const write = (fold: (itemId: string) => Promise<void>, itemId: string) => {
     if (archived) return;
     press.run(() => {
-      const fields = { item: itemId };
       pressed.current = itemId;
-      trackFormSubmit(form, fields);
-      return mutation.mutateAsync({ path: { item_id: itemId } }).then(
-        () => trackFormSuccess(form, fields),
-        () => {
-          pressed.current = null;
-          trackFormError(form, fields);
-        },
-      );
+      return fold(itemId).catch(() => {
+        pressed.current = null;
+      });
     }, itemId);
   };
   return {
-    fold: (itemId) => write(folding, 'timeline.fold', itemId),
-    unfold: (itemId) => write(unfolding, 'timeline.unfold', itemId),
+    fold: (itemId) => write(onFold, itemId),
+    unfold: (itemId) => write(onUnfold, itemId),
     archived,
     pressedOn,
     busy: (itemId) => press.held === itemId,

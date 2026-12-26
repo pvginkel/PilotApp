@@ -108,8 +108,10 @@ function Project() {
 function ProjectAt({ projectId, address }: { projectId: string; address: string }) {
   useEffect(() => rememberInBrowser({ project: projectId }), [projectId]);
   useEffect(() => enterPlan(projectId), [projectId]);
-  const shown = useMemo(() => ({ id: projectId, address }), [projectId, address]);
   const { data } = useProjectHead(projectId);
+  const archived = data?.archived ?? false;
+  const autopilotOff = data?.autopilot === false;
+  const shown = useMemo(() => ({ id: projectId, address, archived, autopilotOff }), [projectId, address, archived, autopilotOff]);
   const phone = usePhone();
   const router = useRouter();
   // At another of its addresses, an id or a created project's `draft-<number>`, the project's own

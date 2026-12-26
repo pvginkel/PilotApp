@@ -39,9 +39,11 @@ interface ConversationItemProps {
   /** Newly arrived: it flashes once. */
   fresh: boolean;
   onFlashed: () => void;
+  /** Writes the Stop of Pilot's answer in it, and is refused where the record refuses it. */
+  onStop: (conversationId: string) => Promise<void>;
 }
 
-export function ConversationItem({ conversation, fresh, onFlashed }: ConversationItemProps) {
+export function ConversationItem({ conversation, fresh, onFlashed, onStop }: ConversationItemProps) {
   const closedAt = conversation.closed_at;
   const flashed = (event: AnimationEvent) => event.target === event.currentTarget && onFlashed();
   return (
@@ -52,12 +54,12 @@ export function ConversationItem({ conversation, fresh, onFlashed }: Conversatio
       data-conversation-id={conversation.id}
       data-state={closedAt === null ? 'open' : 'closed'}
     >
-      {closedAt === null ? <Box conversation={conversation} /> : <ClosedLine conversation={conversation} closedAt={closedAt} />}
+      {closedAt === null ? <Box conversation={conversation} onStop={onStop} /> : <ClosedLine conversation={conversation} closedAt={closedAt} />}
     </article>
   );
 }
 
-function Box({ conversation }: { conversation: TimelineConversation }) {
+function Box({ conversation, onStop }: Pick<ConversationItemProps, 'conversation' | 'onStop'>) {
   return (
     <div className="item-body">
       <div className="item-head conversation-head" data-testid="timeline.conversation.head">
@@ -74,7 +76,7 @@ function Box({ conversation }: { conversation: TimelineConversation }) {
           </Dotted>
         )}
         {conversation.answering && <Live since={conversation.answering_since} scope="timeline.conversation" />}
-        {conversation.answering && <Stop conversationId={conversation.id} />}
+        {conversation.answering && <Stop onStop={() => onStop(conversation.id)} />}
       </div>
       <div className="item-title" title={conversation.title}>
         <ToTranscript conversationId={conversation.id} className="title" testId="timeline.conversation.title">
@@ -86,15 +88,14 @@ function Box({ conversation }: { conversation: TimelineConversation }) {
 }
 
 /** Stop of Pilot's answer in the conversation, at once. */
-function Stop({ conversationId }: { conversationId: string }) {
-  const { id: projectId } = useShownProject();
-  const stopping = useStopConversation(projectId, conversationId);
+function Stop({ onStop }: { onStop: () => Promise<void> }) {
+  const stopping = useStopConversation(onStop);
   return (
     <button
       type="button"
       className="btn btn-ghost btn-sm btn-icon conversation-stop"
       disabled={stopping.pending}
-      onClick={() => void stopping.act()}
+      onClick={stopping.act}
       title={PILOT.stop}
       aria-label="Stop"
       data-testid="timeline.conversation.stop"

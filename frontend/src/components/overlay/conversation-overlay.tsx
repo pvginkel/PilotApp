@@ -21,7 +21,7 @@ import type { ChatPeople } from '@/components/chat/people';
 import { DidNotLoad, Overlay } from '@/components/overlay/overlay';
 import { EnvironmentChip } from '@/components/shared/environment-chip';
 import { CONVERSATION } from '@/components/timeline/kinds';
-import { useStopConversation } from '@/hooks/use-conversations';
+import { useConversationStop, useStopConversation } from '@/hooks/use-conversations';
 import { useOverlayClose } from '@/hooks/use-overlay-close';
 import { useStickyBottom } from '@/hooks/use-sticky-bottom';
 import { useGetProjectsTimelineByProjectId } from '@/lib/api/generated/hooks';
@@ -82,13 +82,14 @@ function Titles({ conversation }: { conversation: Conversation }) {
 
 /** Stop of Pilot's answer in the conversation, at once. */
 function Stop({ projectId, conversationId }: { projectId: string; conversationId: string }) {
-  const stopping = useStopConversation(projectId, conversationId);
+  const stop = useConversationStop(projectId);
+  const stopping = useStopConversation(() => stop(conversationId));
   return (
     <button
       type="button"
       className="btn btn-ghost btn-sm btn-icon"
       disabled={stopping.pending}
-      onClick={() => void stopping.act()}
+      onClick={stopping.act}
       title={PILOT.stop}
       aria-label="Stop"
       data-testid="conversation.stop"

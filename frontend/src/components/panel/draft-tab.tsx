@@ -21,12 +21,14 @@ import { PilotWriting } from '@/components/timeline/writing';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import { useProjectDraft } from '@/hooks/use-document';
 import { useDraftPlace } from '@/hooks/use-draft-place';
+import { useDraftWrites } from '@/hooks/use-item-writes';
 import { useShownProject } from '@/hooks/use-project-address';
 import { hungAt, pathOfLink } from '@/hooks/use-timeline';
 import { useGetProjectsTimelineByProjectId } from '@/lib/api/generated/hooks';
 
 export function DraftTab({ projectId }: { projectId: string }) {
   const { data, error } = useProjectDraft(projectId, 'panel.draft');
+  const writes = useDraftWrites(projectId);
   const { place, reached } = useDraftPlace(projectId);
   const { fresh, flashed, flash } = useFlashes();
   const sheet = useRef<HTMLDivElement>(null);
@@ -81,6 +83,7 @@ export function DraftTab({ projectId }: { projectId: string }) {
                   if (event.target === event.currentTarget) flashed(part.block.id);
                 },
               }}
+              writes={writes}
             />
           ) : (
             <Markdown key={`prose ${index}`} text={part.markdown} documentLink={DraftLink} section={openings.get(index)} />

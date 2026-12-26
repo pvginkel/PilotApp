@@ -31,6 +31,7 @@ import { useFolds } from '@/components/timeline/fold';
 import { JobOn } from '@/components/timeline/job';
 import { kindOf } from '@/components/timeline/kinds';
 import { WriterAsked } from '@/components/timeline/writer-asked';
+import type { ItemWrites } from '@/hooks/use-item-writes';
 import { proseOf, titleOf, type Block, type TimelineItem } from '@/hooks/use-timeline';
 
 type Reason = NonNullable<Block['because']>;
@@ -79,13 +80,15 @@ interface ItemHeadProps {
   mayTake?: boolean;
   /** Pilot asked the writer about its one block, a one-ask item's or a confirmation's, whose head this is. */
   asked?: boolean;
+  /** Writes the Retry of Pilot's job on it. */
+  onRetry: ItemWrites['retry'];
   /** What a document's head adds after the chips. */
   children?: ReactNode;
   /** The icons it shows always, after the pair: a work item's Session log and Stop, a wait's request. */
   acts?: ReactNode;
 }
 
-export function ItemHead({ item, because = null, mayTake = false, asked = false, children, acts = null }: ItemHeadProps) {
+export function ItemHead({ item, because = null, mayTake = false, asked = false, onRetry, children, acts = null }: ItemHeadProps) {
   const { icon: Icon, label } = kindOf(item);
   const why = because === null ? null : whyOf(because);
   const prose = item.kind === 'action' ? proseOf(item) : '';
@@ -126,7 +129,7 @@ export function ItemHead({ item, because = null, mayTake = false, asked = false,
       )}
       {item.job !== null && (
         <Dotted>
-          <JobOn job={item.job} />
+          <JobOn job={item.job} onRetry={onRetry} />
         </Dotted>
       )}
       {why !== null && (

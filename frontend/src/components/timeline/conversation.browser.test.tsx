@@ -13,6 +13,7 @@ import { OnTimeline } from '@/testing/on-timeline';
 import { ShellKeys } from '@/testing/shell-keys';
 import { conversation } from '@/testing/timeline';
 import { tap } from '@/testing/touch';
+import { writes } from '@/testing/writes';
 
 const NAME = 'RecipeBox-2';
 const ENVIRONMENTS = linker({
@@ -35,7 +36,7 @@ test('on a phone the environment is its icon alone, linking nowhere, whose tap s
   const asked = conversation({ title: 'How is the fix going?', environment: { id: 'env-2', name: NAME }, session: 'ui-sweep-triage' });
   const screen = await mount(
     <OnTimeline>
-      <ConversationItem conversation={asked} fresh={false} onFlashed={() => undefined} />
+      <ConversationItem conversation={asked} fresh={false} onFlashed={() => undefined} onStop={writes().stopConversation} />
       <ShellKeys />
     </OnTimeline>,
     { link: ENVIRONMENTS },

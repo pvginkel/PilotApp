@@ -12,7 +12,7 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, TriangleAlert } from 'lucide-react';
 import { Markdown } from '@/components/shared/markdown';
-import { useOpenQuote } from '@/hooks/use-open-quote';
+import { useOpenBlock } from '@/hooks/use-open-quote';
 import { usePhone } from '@/hooks/use-phone';
 import type { TimelineItem } from '@/hooks/use-timeline';
 import { cn } from '@/lib/utils';
@@ -22,7 +22,7 @@ type SendAlertData = NonNullable<TimelineItem['send_alert']>;
 export function SendAlert({ alert }: { alert: SendAlertData }) {
   const phone = usePhone();
   const [open, setOpen] = useState(false);
-  const openQuote = useOpenQuote();
+  const openBlock = useOpenBlock();
   const { item, block, title } = alert.awaits;
   const toggle = open ? 'Show the alert’s first line only' : 'Show the whole alert';
   return (
@@ -42,7 +42,7 @@ export function SendAlert({ alert }: { alert: SendAlertData }) {
             className="gold-btn"
             onClick={(event) => {
               event.stopPropagation();
-              openQuote({ kind: 'block', id: `${item}/${block}`, label: title });
+              openBlock(item, block);
             }}
             title={`Go to ${block} of “${title}”, to answer it first`}
             data-testid="timeline.item.send-alert.go"

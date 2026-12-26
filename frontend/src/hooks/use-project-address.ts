@@ -65,10 +65,16 @@ export function useProjectOnScreen(): string | undefined {
   return useProjectIdAt(useParams({ strict: false, select: (params) => params.address }));
 }
 
-/** The project its route shows: its id, and the address its pages' URLs take, the one it is at. */
+/**
+ * The project its route shows: its id, the address its pages' URLs take, the one it is at, and of
+ * its head, which the route reads, whether it is archived and whether its auto pilot is off, each
+ * false until that is read.
+ */
 interface ShownProject {
   id: string;
   address: string;
+  archived: boolean;
+  autopilotOff: boolean;
 }
 
 export const ShownProjectContext = createContext<ShownProject | null>(null);

@@ -5,6 +5,7 @@ import type { TimelineItem } from '@/hooks/use-timeline';
 import { mount } from '@/testing/mount';
 import { ADA, OnTimeline } from '@/testing/on-timeline';
 import { block, done, item, work } from '@/testing/timeline';
+import { writes } from '@/testing/writes';
 
 /** A decision answered Tunnel, its document behind its line. */
 export const TENT = item({
@@ -16,7 +17,7 @@ export const surveyed = (over: Partial<NonNullable<TimelineItem['work']>> = {}) 
   item({ kind: 'work', form: 'work', title: 'Surveying the stylesheets', work: work({ state: 'idle', ...over }), done: done({ cause: 'turn_ended' }) });
 
 export const drawn = (which: TimelineItem, over: { fresh?: boolean; flash?: boolean; onFlashed?: () => void } = {}) => (
-  <Item item={which} fresh={over.fresh ?? false} flash={over.flash ?? false} onFlashed={over.onFlashed ?? (() => undefined)} onUndo={async () => undefined} />
+  <Item item={which} fresh={over.fresh ?? false} flash={over.flash ?? false} onFlashed={over.onFlashed ?? (() => undefined)} writes={writes()} />
 );
 
 /** The item on the timeline, by the parts of its line. */

@@ -7,30 +7,17 @@
  * person, with no Undo and no Resume (D1 of slice 042), and one whose run waits on its documents, done
  * anew so. The answer, the item's session as it stands, goes into its project's
  * timeline as read; then every screen reads again. Each is a press that writes, one at a time across the app
- * (use-press.ts). A refusal is the query client's toast, the
+ * (use-press.ts), its write use-item-writes.ts's. A refusal is the query client's toast, the
  * API's words, and the button pressed, disabled while its act was on its way, has the keyboard
- * focus back where it had it and nothing took it meanwhile. Their form events are
- * `timeline.stop`'s, `timeline.resume`'s, `timeline.close`'s and `timeline.retry`'s, sent whether or not the item's
- * actions are still drawn when the answer comes. An act answers the item's session as it stands,
+ * focus back where it had it and nothing took it meanwhile. An act answers the item's session as it stands,
  * or none where it was refused or did nothing, another press waiting.
  */
 
 import { useLayoutEffect, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { useShownProject } from '@/hooks/use-project-address';
 import { usePress } from '@/hooks/use-press';
-import { moveWork } from '@/hooks/use-project-events';
-import {
-  usePostSessionsCloseBySessionId,
-  usePostSessionsResumeBySessionId,
-  usePostSessionsRetryBySessionId,
-  usePostSessionsStopBySessionId,
-} from '@/lib/api/generated/hooks';
 import type { components } from '@/lib/api/generated/types';
-import { UNTIL_READ } from '@/lib/api/until-read';
-import { trackFormError, trackFormSubmit, trackFormSuccess } from '@/lib/test/form-instrumentation';
 
-type Work = components['schemas']['TimelineSchema.1fdd8ae.WorkSchema'];
+export type Work = components['schemas']['TimelineSchema.1fdd8ae.WorkSchema'];
 type State = Work['state'];
 
 /** The states a run is under way in, Stop offered; and Resume's, and a job's Retry until it is retried. */
@@ -41,7 +28,7 @@ export const RESUMABLE: readonly State[] = ['stopped', 'failed'];
 export const offersStop = (work: Work) => STOPPABLE.includes(work.state) || (work.state === 'idle' && work.nudge_owed);
 
 /** The states a Stop's answer replaces the item's session in. */
-const STOPPED_FROM: readonly State[] = [...STOPPABLE, 'idle'];
+export const STOPPED_FROM: readonly State[] = [...STOPPABLE, 'idle'];
 
 /**
  * Whether a job of Pilot's offers Retry: stopped or failed, not retried and owed no nudge — one
@@ -49,39 +36,22 @@ const STOPPED_FROM: readonly State[] = [...STOPPABLE, 'idle'];
  */
 export const offersRetry = (work: Work) => RESUMABLE.includes(work.state) && work.retried === null && !work.nudge_owed;
 
-type Mutation =
-  | ReturnType<typeof usePostSessionsStopBySessionId>
-  | ReturnType<typeof usePostSessionsResumeBySessionId>
-  | ReturnType<typeof usePostSessionsCloseBySessionId>
-  | ReturnType<typeof usePostSessionsRetryBySessionId>;
-
 /** The act of the button `pressed`, the item's session as it stands once it lands, or none where it was refused. */
 type Act = (pressed: HTMLElement) => Promise<Work | null>;
 
-function useAct(mutation: Mutation, form: string, itemId: string, from: readonly State[]): { act: Act; pending: boolean } {
-  const queryClient = useQueryClient();
-  const { id: projectId } = useShownProject();
+/** The act that `write` writes, pending from its press until it lands or is refused. */
+export function useAct(write: () => Promise<Work>): { act: Act; pending: boolean } {
   const press = usePress();
-  const pending = press.held !== null || mutation.isPending;
+  const pending = press.held !== null;
   const focusBack = useFocusBack(pending);
-  const fields = { item: itemId };
   const act: Act = (pressed) => {
     const focused = document.activeElement === pressed;
-    const answered = press.run(() => {
-      trackFormSubmit(form, fields);
-      return mutation.mutateAsync({ path: { session_id: itemId } }).then(
-        (work) => {
-          trackFormSuccess(form, fields);
-          moveWork(queryClient, projectId, itemId, work, from);
-          return work;
-        },
-        () => {
-          trackFormError(form, fields);
-          if (focused) focusBack(pressed);
-          return null;
-        },
-      );
-    });
+    const answered = press.run(() =>
+      write().catch(() => {
+        if (focused) focusBack(pressed);
+        return null;
+      }),
+    );
     return answered ?? Promise.resolve(null);
   };
   return { act, pending };
@@ -106,21 +76,4 @@ function useFocusBack(pending: boolean): (button: HTMLElement) => void {
     button.current = element;
     setRefusals((count) => count + 1);
   };
-}
-
-export function useStop(itemId: string) {
-  return useAct(usePostSessionsStopBySessionId(), 'timeline.stop', itemId, STOPPED_FROM);
-}
-
-export function useResume(itemId: string) {
-  return useAct(usePostSessionsResumeBySessionId(), 'timeline.resume', itemId, RESUMABLE);
-}
-
-export function useClose(itemId: string) {
-  // Pending until the timeline is read again, the item done: its question takes no second press.
-  return useAct(usePostSessionsCloseBySessionId(UNTIL_READ), 'timeline.close', itemId, RESUMABLE);
-}
-
-export function useRetry(itemId: string) {
-  return useAct(usePostSessionsRetryBySessionId(), 'timeline.retry', itemId, RESUMABLE);
 }

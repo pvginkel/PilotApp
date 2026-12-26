@@ -11,29 +11,13 @@ import { Play } from 'lucide-react';
 import { BusyIcon } from '@/components/shared/busy-icon';
 import { ReadyBox } from '@/components/shared/ready-box';
 import { usePress } from '@/hooks/use-press';
-import { usePostProjectsTransitionsByProjectId } from '@/lib/api/generated/hooks';
-import { UNTIL_READ } from '@/lib/api/until-read';
-import { trackFormError, trackFormSubmit, trackFormSuccess } from '@/lib/test/form-instrumentation';
 
-const RESUME_FORM = 'timeline.ready.resume';
-
-export function ProjectReady({ projectId }: { projectId: string }) {
-  // Pending until every query is read again, the timeline included: until then a second press
-  // would ask for a resume the record refuses.
-  const resume = usePostProjectsTransitionsByProjectId(UNTIL_READ);
+/** `onResume` writes the resume, and answers once the timeline is read again. */
+export function ProjectReady({ onResume }: { onResume: () => Promise<void> }) {
   const press = usePress();
-  const pending = press.held !== null || resume.isPending;
+  const pending = press.held !== null;
   const act = () => {
-    press.run(() => {
-      const fields = { project: projectId };
-      trackFormSubmit(RESUME_FORM, fields);
-      // By the write's own promise, not in `mutate`'s callbacks: the timeline read after the resume
-      // unmounts the box, and `mutate`'s callbacks with it.
-      return resume.mutateAsync({ path: { project_id: projectId }, body: { kind: 'resumed' } }).then(
-        () => trackFormSuccess(RESUME_FORM, fields),
-        () => trackFormError(RESUME_FORM, fields),
-      );
-    });
+    press.run(onResume)?.catch(() => undefined);
   };
   return (
     <ReadyBox stuck testId="timeline.ready">

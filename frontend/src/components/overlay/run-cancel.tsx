@@ -9,7 +9,6 @@
  * and the blocks it gives back. The act is a press that writes, its icon the spinner once it has
  * waited (F148), the question standing until the document reads back as done, which takes the
  * Cancel away and the question with it. A refusal is the query client's toast, the API's words.
- * Its form events are `overlay.cancel`'s.
  */
 
 import { Link } from '@tanstack/react-router';
@@ -18,40 +17,22 @@ import { AskPop } from '@/components/shared/ask';
 import { useAsk } from '@/hooks/use-ask';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import type { ItemDocument } from '@/hooks/use-document';
-import { usePress } from '@/hooks/use-press';
+import { useMarkPress } from '@/hooks/use-marks';
 import { useShownProject } from '@/hooks/use-project-address';
-import { useArchived } from '@/hooks/use-projects';
-import { usePostItemsCancelByItemId } from '@/lib/api/generated/hooks';
-import { trackFormError, trackFormSubmit, trackFormSuccess } from '@/lib/test/form-instrumentation';
 import { cn } from '@/lib/utils';
-
-const FORM = 'overlay.cancel';
 
 type Cancel = NonNullable<ItemDocument['cancel']>;
 type TakenBack = Cancel['takes_back'][number];
 
 const AND = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' });
 
-/** The line, the foot's first row, and under it the button. */
-export function RunCancel({ itemId, cancel }: { itemId: string; cancel: Cancel }) {
-  const { id: projectId } = useShownProject();
-  const archived = useArchived(projectId);
-  const mutation = usePostItemsCancelByItemId();
-  const press = usePress();
+/** The line, the foot's first row, and under it the button; `onCancel` writes the Cancel. */
+export function RunCancel({ cancel, onCancel }: { cancel: Cancel; onCancel: () => Promise<void> }) {
+  const { archived } = useShownProject();
+  // From the act's press until the document is read back as done, which takes the Cancel away.
+  const { mark, pending } = useMarkPress(onCancel);
   const ask = useAsk();
   const { anchor } = ask;
-  // From the act's press until the document is read back as done, which takes the Cancel away.
-  const busy = press.held !== null || mutation.isPending || mutation.isSuccess;
-  const fields = { item: itemId };
-  const run = () => {
-    press.run(() => {
-      trackFormSubmit(FORM, fields);
-      return mutation.mutateAsync({ path: { item_id: itemId } }).then(
-        () => trackFormSuccess(FORM, fields),
-        () => trackFormError(FORM, fields),
-      );
-    });
-  };
   const names = unique(cancel.takes_back.map((each) => `“${nameOf(each)}”`));
   return (
     <>
@@ -76,8 +57,8 @@ export function RunCancel({ itemId, cancel }: { itemId: string; cancel: Cancel }
         icon={X}
         tone="danger"
         title={actWords(cancel, names)}
-        pending={busy}
-        onAct={run}
+        pending={pending}
+        onAct={mark}
         testId="overlay.cancel-ask"
       />
     </>

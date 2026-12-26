@@ -47,57 +47,61 @@ import { SettledHead, SettledLines } from '@/components/timeline/settled';
 import { PilotWriting } from '@/components/timeline/writing';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import { useHandedFocus } from '@/hooks/use-handed-focus';
-import { useReviewed, useSend } from '@/hooks/use-marks';
+import type { ItemWrites } from '@/hooks/use-item-writes';
+import { useMarkPress } from '@/hooks/use-marks';
 import { useShownProject } from '@/hooks/use-project-address';
-import { useArchived, useAutopilotOff } from '@/hooks/use-projects';
 import { blocksOf, isAnswered, titleOf, type Block as BlockData, type TimelineItem } from '@/hooks/use-timeline';
 import { cn } from '@/lib/utils';
 
-function DocumentHead({ item }: { item: TimelineItem }) {
+interface DocumentProps {
+  item: TimelineItem;
+  writes: ItemWrites;
+}
+
+function DocumentHead({ item, writes }: DocumentProps) {
   return (
-    <ItemHead item={item}>
+    <ItemHead item={item} onRetry={writes.retry}>
       {item.edited_at !== null && <Edited at={item.edited_at} />}
       {isUnsent(item) && <UnsentChip />}
     </ItemHead>
   );
 }
 
-export function InlineDocument({ item }: { item: TimelineItem }) {
+export function InlineDocument({ item, writes }: DocumentProps) {
   return (
     <div className="item-body">
-      <DocumentHead item={item} />
+      <DocumentHead item={item} writes={writes} />
       <div className="item-title" title={titleOf(item)} data-testid="timeline.item.title">
         <LinkedText text={titleOf(item)} />
       </div>
       <div className="inline-doc" data-testid="timeline.item.document">
         {item.send_alert !== null && <SendAlert alert={item.send_alert} />}
         {item.pilots_note !== null && <DocumentNote note={item.pilots_note} />}
-        <DocumentParts item={item} />
+        <DocumentParts item={item} writes={writes} />
       </div>
       <Attachments item={item} />
       {item.writing && <PilotWriting />}
       <div className="item-actions doc-actions">
         <SegmentBar item={item} />
         <span className="grow" />
-        <SendAnswers item={item} />
+        <SendAnswers item={item} onSend={() => writes.send(item.id)} />
       </div>
     </div>
   );
 }
 
-export function DocumentCard({ item }: { item: TimelineItem }) {
-  const { id: projectId, address } = useShownProject();
+export function DocumentCard({ item, writes }: DocumentProps) {
+  const { address, autopilotOff } = useShownProject();
   const navigate = useNavigate();
   const replace = useTabReplace();
   const blocks = blocksOf(item);
-  const autopilotOff = useAutopilotOff(projectId);
   const read = readOf(item);
   const params = { address, documentId: item.id };
   const openAt = (itemId: string, blockId: string) =>
     void navigate({ to: '/projects/$address/items/$itemId/blocks/$blockId', params: { address, itemId, blockId }, replace });
   return (
     <div className="item-body">
-      <DocumentHead item={item} />
+      <DocumentHead item={item} writes={writes} />
       <div className={cn('doc-card', read)} data-testid="timeline.item.card" data-read={read ?? undefined}>
         <div className="title-row">
           <div className="item-title" title={titleOf(item)} data-testid="timeline.item.title">
@@ -135,7 +139,7 @@ export function DocumentCard({ item }: { item: TimelineItem }) {
             <FileText className="icon" aria-hidden="true" />
             Open
           </Link>
-          {item.kind === 'review' && <Reviewed item={item} />}
+          {item.kind === 'review' && <Reviewed item={item} onReviewed={() => writes.reviewed(item.id)} />}
         </div>
       </div>
       {item.writing && <PilotWriting />}
@@ -171,10 +175,9 @@ function CountChips({ counts, autopilot }: { counts: Counts; autopilot: number }
  * A review's one mark: read, nothing to answer (F25.2); disabled while the project is archived
  * (D012); its icon the job's mark under the mouse where its close starts Pilot's work (F59.3).
  */
-function Reviewed({ item }: { item: TimelineItem }) {
-  const { id: projectId } = useShownProject();
-  const { mark, pending } = useReviewed(item.id);
-  const archived = useArchived(projectId);
+function Reviewed({ item, onReviewed }: { item: TimelineItem; onReviewed: () => Promise<void> }) {
+  const { archived } = useShownProject();
+  const { mark, pending } = useMarkPress(onReviewed);
   return (
     <button type="button" className="btn" onClick={mark} disabled={pending || archived} data-testid="timeline.item.reviewed">
       <BusyIcon busy={pending} starts={item.close_starts_work}>
@@ -209,7 +212,7 @@ export function UnsentChip() {
  * focus to the one that replaces it; and each block Pilot's work holds its section's line, unless
  * the document is Pilot's (F28.9).
  */
-export function DocumentParts({ item }: { item: TimelineItem }) {
+export function DocumentParts({ item, writes }: DocumentProps) {
   const { opened, open, close } = useContext(SectionsContext);
   const locked = useContext(LockedContext);
   const focus = useHandedFocus();
@@ -248,12 +251,12 @@ export function DocumentParts({ item }: { item: TimelineItem }) {
       );
     }
     if (piece.type === 'held') {
-      return <Block key={`block ${piece.block.id}`} item={item} block={piece.block} section={piece.section} />;
+      return <Block key={`block ${piece.block.id}`} item={item} block={piece.block} writes={writes} section={piece.section} />;
     }
     // The same keys whether its section is opened or no settled one, so that a person's answer in
     // an opened section redraws its block in place.
     const { part, index, headed } = piece;
-    if (part.type === 'block') return <Block key={`block ${part.block.id}`} item={item} block={part.block} />;
+    if (part.type === 'block') return <Block key={`block ${part.block.id}`} item={item} block={part.block} writes={writes} />;
     if (!headed) return <Markdown key={`prose ${index}`} text={part.markdown} section={openings.get(index)} />;
     const text = underHeading(part.markdown);
     return text.trim() === '' ? null : <Markdown key={`prose ${index}`} text={text} />;
@@ -300,15 +303,21 @@ function sendTitle(differing: BlockData[], held: boolean, ready: boolean): strin
   return ready ? 'Send the answers to Pilot' : 'Answer every block that has no recommendation first';
 }
 
+interface SendAnswersProps {
+  item: TimelineItem;
+  /** Writes the document's Done, and is refused where the record refuses it. */
+  onSend: () => Promise<void>;
+  onSent?: () => void;
+}
+
 /**
  * `onSent` runs once the record holds the answers; disabled while the project is archived (D012).
  * Where the document's close starts Pilot's work, its icon and its dialog's Confirm's are the job's
  * mark under the mouse (F59.3).
  */
-export function SendAnswers({ item, onSent }: { item: TimelineItem; onSent?: () => void }) {
-  const { id: projectId } = useShownProject();
-  const { mark, pending } = useSend(item.id, onSent);
-  const archived = useArchived(projectId);
+export function SendAnswers({ item, onSend, onSent }: SendAnswersProps) {
+  const { archived } = useShownProject();
+  const { mark, pending } = useMarkPress(onSend, onSent);
   const [asking, setAsking] = useState(false);
   const blocks = blocksOf(item);
   const unanswered = blocks.filter((block) => !isAnswered(block));

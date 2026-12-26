@@ -59,7 +59,7 @@ import { HeldBody, HeldLine, type Hold } from '@/components/timeline/held';
 import { blockKindOf, isOneAsk } from '@/components/timeline/kinds';
 import { LockedContext } from '@/components/timeline/locked';
 import { autopilotMayTake } from '@/components/timeline/may-take';
-import { PilotsNote, type OfferPlace, type PilotsNoteData } from '@/components/timeline/pilots-note';
+import { PilotsNote, type PilotsNoteData } from '@/components/timeline/pilots-note';
 import { QuestionAnswer } from '@/components/timeline/question';
 import { Deferral, DEFERRED } from '@/components/timeline/said';
 import { SectionsContext } from '@/components/timeline/sections';
@@ -67,16 +67,17 @@ import { takeOf } from '@/components/timeline/take-note';
 import { TakenFocusContext, type FocusAsk } from '@/components/timeline/taken-focus';
 import { UserAvatar } from '@/components/timeline/user-avatar';
 import { WriterAsked } from '@/components/timeline/writer-asked';
-import { useAnswer, useDraftAnswer, type Answering } from '@/hooks/use-answer';
+import { useAnswer, type Answering } from '@/hooks/use-answer';
 import { useChoice, useNoChoice } from '@/hooks/use-choice';
+import type { AnswerWrites, ItemWrites } from '@/hooks/use-item-writes';
 import { useShownProject } from '@/hooks/use-project-address';
-import { useArchived, useAutopilotOff } from '@/hooks/use-projects';
 import { isAnswered, titleOf, type Block as BlockData, type BodyPart, type TimelineItem } from '@/hooks/use-timeline';
 import { cn } from '@/lib/utils';
 
 interface BlockProps {
   item: TimelineItem;
   block: BlockData;
+  writes: ItemWrites;
   /** A one-ask item's one block, whose kind the item's head names. */
   solo?: boolean;
   /** Its own section's parts in their order, itself among them, which its line folds while it is held. */
@@ -86,12 +87,13 @@ interface BlockProps {
 }
 
 /** An item's block, answered through its item. */
-export function Block({ item, block, solo = false, section = [{ type: 'block', block }], children }: BlockProps) {
-  const { id: projectId } = useShownProject();
-  const answering = useAnswer(item.id, block.id);
-  const archived = useArchived(projectId);
+export function Block({ item, block, writes, solo = false, section = [{ type: 'block', block }], children }: BlockProps) {
+  const { archived, autopilotOff } = useShownProject();
+  const answering = useAnswer(
+    (body) => writes.answer(item.id, block.id, body),
+    (body) => writes.done(item.id, block.id, body),
+  );
   const locked = useContext(LockedContext);
-  const autopilotOff = useAutopilotOff(projectId);
   const flash = useBlockFlash(item.id, block.id);
   useNoChoice(isOneAsk(item) && item.done !== null ? blockKey(item.id, block.id) : null);
   const sections = useContext(SectionsContext);
@@ -127,7 +129,7 @@ export function Block({ item, block, solo = false, section = [{ type: 'block', b
       flash={flash}
       held={held}
       note={item.kind === 'confirmation' || pilots ? null : block.pilots_note}
-      offerAt={{ item: item.id, block: block.id }}
+      onOffer={(noteId) => writes.offer(item.id, block.id, noteId)}
       over={children}
     />
   );
@@ -154,7 +156,7 @@ export function DocumentBlock({ document, block }: { document: string; block: Bl
       flash={null}
       held={null}
       note={null}
-      offerAt={null}
+      onOffer={null}
     />
   );
 }
@@ -165,12 +167,16 @@ interface DraftBlockProps {
   /** The draft's title, a block's name's where its section has no heading. */
   title: string;
   flash: Flash;
+  writes: AnswerWrites;
 }
 
 /** A block of a draft's `project.md`, in the Draft tab: answered in place (F47.4). */
-export function DraftBlock({ projectId, block, title, flash }: DraftBlockProps) {
-  const answering = useDraftAnswer(projectId, block.id);
-  const archived = useArchived(projectId);
+export function DraftBlock({ projectId, block, title, flash, writes }: DraftBlockProps) {
+  const answering = useAnswer(
+    (body) => writes.answer(block.id, body),
+    (body) => writes.done(block.id, body),
+  );
+  const { archived } = useShownProject();
   return (
     <BlockPanel
       field={blockKey(`${projectId}/project.md`, block.id)}
@@ -187,7 +193,7 @@ export function DraftBlock({ projectId, block, title, flash }: DraftBlockProps) 
       flash={flash}
       held={null}
       note={null}
-      offerAt={null}
+      onOffer={null}
     />
   );
 }
@@ -242,13 +248,13 @@ interface BlockPanelProps {
   held: Held | null;
   /** Pilot's note on it, where it shows (F168.1); none otherwise. */
   note: PilotsNoteData | null;
-  /** Where its note's offer is taken: its item's block; none where no item holds it. */
-  offerAt: OfferPlace | null;
+  /** Writes that its note's offer, the note's id its own, is taken; none where no item holds it. */
+  onOffer: ((noteId: number) => Promise<void>) | null;
   /** What stands over Pilot's note on it: a one-ask item's alert and its note on the item. */
   over?: ReactNode;
 }
 
-export function BlockPanel({ field, block, solo, mayTake, answering, choosing, starts, settled, disabled, thing, asked, flash, held, note, offerAt, over }: BlockPanelProps) {
+export function BlockPanel({ field, block, solo, mayTake, answering, choosing, starts, settled, disabled, thing, asked, flash, held, note, onOffer, over }: BlockPanelProps) {
   const [opened, setOpened] = useState(false);
   // Its note's latest take's ask for the focus, on the field it filled.
   const [focusing, setFocusing] = useState<FocusAsk | null>(null);
@@ -268,7 +274,7 @@ export function BlockPanel({ field, block, solo, mayTake, answering, choosing, s
   const opens = closable && answering !== null && !(settled && block.kind === 'question');
   const take = note === null || answering === null || disabled || !live ? null : takeOf({ field, block, note, answer: answering.answer, choice, focus: (into) => setFocusing({ field: into }) });
   // The API takes an offer on an open action alone, once (DB 629).
-  const offer = note === null || note.offer === null || note.offer_taken || answered || disabled || !live ? null : offerAt;
+  const offer = note === null || note.offer === null || note.offer_taken || answered || disabled || !live ? null : onOffer;
 
   const controls = () => {
     if (block.confirmation) {
@@ -381,7 +387,7 @@ export function BlockPanel({ field, block, solo, mayTake, answering, choosing, s
         />
       )}
       {over}
-      {note !== null && <PilotsNote note={note} answered={answered} take={take} offer={offer} />}
+      {note !== null && <PilotsNote note={note} answered={answered} take={take} onOffer={offer} />}
       <div className="block-controls">
         {deferred && <Deferral block={block} />}
         {!(closed && deferred) && <TakenFocusContext value={focusing}>{controls()}</TakenFocusContext>}

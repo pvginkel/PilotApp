@@ -20,11 +20,24 @@ import type { QuoteRef } from '@/lib/chat/quotes';
 
 const DRAFT_BLOCK = 'project.md/';
 
+/** Going to an item's block, at its address, which opens its document where it is a card. */
+export function useOpenBlock(): (itemId: string, blockId: string) => void {
+  const { address } = useShownProject();
+  const navigate = useNavigate();
+  const replace = useTabReplace();
+  return useCallback(
+    (itemId, blockId) =>
+      void navigate({ to: '/projects/$address/items/$itemId/blocks/$blockId', params: { address, itemId, blockId }, replace, state: pressed() }),
+    [address, navigate, replace],
+  );
+}
+
 export function useOpenQuote(): (quote: QuoteRef) => void {
   const { id: projectId, address } = useShownProject();
   const navigate = useNavigate();
   const replace = useTabReplace();
   const toDraftBlock = useToDraftBlock();
+  const toBlock = useOpenBlock();
   const { data } = useGetProjectsTimelineByProjectId({ path: { project_id: projectId } });
   return useCallback(
     ({ kind, id }: QuoteRef) => {
@@ -34,7 +47,7 @@ export function useOpenQuote(): (quote: QuoteRef) => void {
         toDraftBlock(id.slice(DRAFT_BLOCK.length));
       } else if (kind === 'block') {
         const [itemId, blockId] = id.split('/');
-        void navigate({ to: '/projects/$address/items/$itemId/blocks/$blockId', params: { address, itemId: itemId!, blockId: blockId! }, replace, state: pressed() });
+        toBlock(itemId!, blockId!);
       } else if (id === 'handbook.md') {
         void navigate({ to: '/projects/$address/handbook', params: { address }, replace, state: pressed() });
       } else if (id === 'journal.md') {
@@ -55,6 +68,6 @@ export function useOpenQuote(): (quote: QuoteRef) => void {
             }));
       }
     },
-    [address, data, navigate, replace, toDraftBlock],
+    [address, data, navigate, replace, toBlock, toDraftBlock],
   );
 }

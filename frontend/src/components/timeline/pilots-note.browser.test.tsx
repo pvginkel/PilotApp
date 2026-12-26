@@ -8,6 +8,7 @@ import { textsOf } from '@/testing/boxes';
 import { mount } from '@/testing/mount';
 import { ADA, OnTimeline } from '@/testing/on-timeline';
 import { block, option } from '@/testing/timeline';
+import { writes } from '@/testing/writes';
 
 const WIND = 'The forecast for the weekend gives gusts of 60 km/h on the lake.';
 const STAKES = 'Take the long stakes.';
@@ -49,7 +50,7 @@ const noted = (asked: Block, note: PilotsNoteData) => (
             flash={null}
             held={null}
             note={note}
-            offerAt={{ item: 'trip', block: asked.id }}
+            onOffer={(noteId) => writes().offer('trip', asked.id, noteId)}
           />
         </div>
       </div>

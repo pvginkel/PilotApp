@@ -14,6 +14,7 @@ import { ItemHead } from '@/components/timeline/item-head';
 import { SendChoice } from '@/components/timeline/send-choice';
 import { useAnswer } from '@/hooks/use-answer';
 import { useChoice } from '@/hooks/use-choice';
+import type { ItemWrites } from '@/hooks/use-item-writes';
 import { blocksOf, titleOf, type TimelineItem } from '@/hooks/use-timeline';
 import { cn } from '@/lib/utils';
 
@@ -21,22 +22,30 @@ import { cn } from '@/lib/utils';
 const ARCHIVE = 'Archive';
 const KEEP = 'Keep';
 
-export function ArchiveQuestion({ item }: { item: TimelineItem }) {
+interface ArchiveQuestionProps {
+  item: TimelineItem;
+  writes: ItemWrites;
+}
+
+export function ArchiveQuestion({ item, writes }: ArchiveQuestionProps) {
   return (
     <div className="item-body">
-      <ItemHead item={item} />
+      <ItemHead item={item} onRetry={writes.retry} />
       <div className="item-title" title={titleOf(item)} data-testid="timeline.item.title">
         <LinkedText text={titleOf(item)} />
       </div>
-      <ArchiveAnswers item={item} />
+      <ArchiveAnswers item={item} writes={writes} />
     </div>
   );
 }
 
 /** The open question's Archive and Keep, which choose its one block's answer, and its Send: on the timeline and in the overlay alike. */
-export function ArchiveAnswers({ item }: { item: TimelineItem }) {
+export function ArchiveAnswers({ item, writes }: ArchiveQuestionProps) {
   const [block] = blocksOf(item);
-  const { answer, saving } = useAnswer(item.id, block.id);
+  const { answer, saving } = useAnswer(
+    (body) => writes.answer(item.id, block.id, body),
+    (body) => writes.done(item.id, block.id, body),
+  );
   const choice = useChoice(blockKey(item.id, block.id));
   const chosen = saving === null ? choice.answer : saving.answer;
   return (

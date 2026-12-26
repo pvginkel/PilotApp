@@ -55,15 +55,12 @@ import { useAsk, type Ask } from '@/hooks/use-ask';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import { useNow } from '@/hooks/use-now';
 import { isPhone } from '@/hooks/use-phone';
+import type { ItemWrites } from '@/hooks/use-item-writes';
 import { useShownProject } from '@/hooks/use-project-address';
-import { useArchived } from '@/hooks/use-projects';
 import { titleOf, type TimelineItem } from '@/hooks/use-timeline';
-import { offersRetry, offersStop, RESUMABLE, useClose, useResume, useRetry, useStop } from '@/hooks/use-work-acts';
-import type { components } from '@/lib/api/generated/types';
+import { offersRetry, offersStop, RESUMABLE, useAct, type Work } from '@/hooks/use-work-acts';
 import { cn } from '@/lib/utils';
 import { CLOSE_WORDS, LINE_CLOSE_WORDS, progressStepMark, RETRY_WORDS, stopActWords, workLine } from '@/lib/utils/status-labels';
-
-type Work = components['schemas']['TimelineSchema.1fdd8ae.WorkSchema'];
 
 /** How often the running time is counted again, in milliseconds. */
 const TICK = 15_000;
@@ -84,7 +81,13 @@ export interface LineFocus {
   land: (work: Work | null) => void;
 }
 
-export function WorkItem({ item, lineFocus }: { item: TimelineItem; lineFocus: LineFocus }) {
+interface WorkItemProps {
+  item: TimelineItem;
+  writes: ItemWrites;
+  lineFocus: LineFocus;
+}
+
+export function WorkItem({ item, writes, lineFocus }: WorkItemProps) {
   // The API gives every work item its session.
   const work = item.work!;
   const actions = actionsOf(work);
@@ -93,10 +96,11 @@ export function WorkItem({ item, lineFocus }: { item: TimelineItem; lineFocus: L
     <div className="item-body">
       <ItemHead
         item={item}
+        onRetry={writes.retry}
         acts={
           <>
             <SessionLog item={item} />
-            {actions === 'stop' && <Stop item={item} handoff={handoff} />}
+            {actions === 'stop' && <Stop item={item} onStop={() => writes.stop(item.id)} handoff={handoff} />}
           </>
         }
       >
@@ -109,7 +113,7 @@ export function WorkItem({ item, lineFocus }: { item: TimelineItem; lineFocus: L
         <LinkedText text={titleOf(item)} />
       </div>
       <Line work={work} />
-      <Row item={item} actions={actions} handoff={handoff} lineFocus={lineFocus} steps={work.progress} />
+      <Row item={item} writes={writes} actions={actions} handoff={handoff} lineFocus={lineFocus} steps={work.progress} />
     </div>
   );
 }
@@ -151,15 +155,21 @@ function useHandoff(shown: Actions): Handoff {
   };
 }
 
+interface StopProps {
+  item: TimelineItem;
+  onStop: () => Promise<Work>;
+  handoff: Handoff;
+}
+
 /**
  * Stop's icon in the head, its square red, and its question under it: its act Stop, in the
  * danger's colour, ends the session where it is, its words by the item's state its tooltip.
  */
-function Stop({ item, handoff }: { item: TimelineItem; handoff: Handoff }) {
+function Stop({ item, onStop, handoff }: StopProps) {
   const ask = useAsk();
   const { anchor } = ask;
   const { button } = handoff;
-  const { act, pending } = useStop(item.id);
+  const { act, pending } = useAct(onStop);
   const ref = useCallback(
     (element: HTMLButtonElement | null) => {
       anchor(element);
@@ -197,12 +207,18 @@ function Stop({ item, handoff }: { item: TimelineItem; handoff: Handoff }) {
   );
 }
 
+interface CloseProps {
+  /** Writes the Close for good, and is refused where the record refuses it. */
+  onClose: () => Promise<Work>;
+  focus: LineFocus;
+}
+
 /**
  * The Close on the done line of a worker's run waiting on its documents, where the timeline offers
  * it (`waiting_on_documents`), among the line's actions: an icon, its name its tooltip, asking first
  * in words of its own (item.tsx).
  */
-export function LineClose({ item, focus }: { item: TimelineItem; focus: LineFocus }) {
+export function LineClose({ onClose, focus }: CloseProps) {
   const ask = useAsk();
   const { anchor } = ask;
   return (
@@ -218,7 +234,7 @@ export function LineClose({ item, focus }: { item: TimelineItem; focus: LineFocu
       >
         <X className="icon" aria-hidden="true" />
       </button>
-      <CloseAsk ask={ask} item={item} focus={focus} words={LINE_CLOSE_WORDS} />
+      <CloseAsk ask={ask} onClose={onClose} focus={focus} words={LINE_CLOSE_WORDS} />
     </>
   );
 }
@@ -229,8 +245,8 @@ export function LineClose({ item, focus }: { item: TimelineItem; focus: LineFocu
  * stands in its tile's place, or a done line is drawn anew, under the cancelled mark, and `focus`
  * has the focus onto its title (item.tsx).
  */
-function CloseAsk({ ask, item, focus, words }: { ask: Ask<HTMLButtonElement>; item: TimelineItem; focus: LineFocus; words: string }) {
-  const { act, pending } = useClose(item.id);
+function CloseAsk({ ask, onClose, focus, words }: CloseProps & { ask: Ask<HTMLButtonElement>; words: string }) {
+  const { act, pending } = useAct(onClose);
   return (
     <AskPop
       ask={ask}
@@ -250,6 +266,7 @@ function CloseAsk({ ask, item, focus, words }: { ask: Ask<HTMLButtonElement>; it
 
 interface RowProps {
   item: TimelineItem;
+  writes: ItemWrites;
   actions: Actions;
   handoff: Handoff;
   lineFocus: LineFocus;
@@ -257,14 +274,14 @@ interface RowProps {
 }
 
 /** The row under the line, with the progress button, Resume and Close beside it, or a job's Retry; none where it has none of them. */
-function Row({ item, actions, handoff, lineFocus, steps }: RowProps) {
+function Row({ item, writes, actions, handoff, lineFocus, steps }: RowProps) {
   if (steps.length === 0 && actions !== 'resume' && actions !== 'retry') return null;
   return (
     <div className="item-actions" data-testid="timeline.work.row">
       {steps.length > 0 && <Progress steps={steps} />}
-      {actions === 'resume' && <Resume item={item} handoff={handoff} />}
-      {actions === 'resume' && <Close item={item} focus={lineFocus} />}
-      {actions === 'retry' && <Retry item={item} focus={lineFocus} />}
+      {actions === 'resume' && <Resume onResume={() => writes.resume(item.id)} handoff={handoff} />}
+      {actions === 'resume' && <Close onClose={() => writes.close(item.id)} focus={lineFocus} />}
+      {actions === 'retry' && <Retry onRetry={() => writes.retry(item.id)} focus={lineFocus} />}
     </div>
   );
 }
@@ -273,9 +290,8 @@ function Row({ item, actions, handoff, lineFocus, steps }: RowProps) {
  * Close, beside Resume, asking first; disabled while the project is archived, which the API refuses
  * until Bring back.
  */
-function Close({ item, focus }: { item: TimelineItem; focus: LineFocus }) {
-  const { id: projectId } = useShownProject();
-  const archived = useArchived(projectId);
+function Close({ onClose, focus }: CloseProps) {
+  const { archived } = useShownProject();
   const ask = useAsk();
   const { anchor } = ask;
   return (
@@ -291,7 +307,7 @@ function Close({ item, focus }: { item: TimelineItem; focus: LineFocus }) {
         <X className="icon" aria-hidden="true" />
         Close
       </button>
-      <CloseAsk ask={ask} item={item} focus={focus} words={CLOSE_WORDS} />
+      <CloseAsk ask={ask} onClose={onClose} focus={focus} words={CLOSE_WORDS} />
     </>
   );
 }
@@ -310,10 +326,9 @@ function Progress({ steps }: { steps: Work['progress'] }) {
 }
 
 /** Resume, disabled while the project is archived, which the API refuses until Bring back; it starts Pilot's work (F59.3). */
-function Resume({ item, handoff }: { item: TimelineItem; handoff: Handoff }) {
-  const { id: projectId } = useShownProject();
-  const { act, pending } = useResume(item.id);
-  const archived = useArchived(projectId);
+function Resume({ onResume, handoff }: { onResume: () => Promise<Work>; handoff: Handoff }) {
+  const { archived } = useShownProject();
+  const { act, pending } = useAct(onResume);
   return (
     <button
       ref={(element) => handoff.button(element)}
@@ -340,10 +355,9 @@ function Resume({ item, handoff }: { item: TimelineItem; handoff: Handoff }) {
  * back. The act starts Pilot's work, so it carries the job's mark, Retry, which only asks, keeping
  * its own (F59.3).
  */
-function Retry({ item, focus }: { item: TimelineItem; focus: LineFocus }) {
-  const { id: projectId } = useShownProject();
-  const { act, pending } = useRetry(item.id);
-  const archived = useArchived(projectId);
+function Retry({ onRetry, focus }: { onRetry: () => Promise<Work>; focus: LineFocus }) {
+  const { archived } = useShownProject();
+  const { act, pending } = useAct(onRetry);
   const ask = useAsk();
   const { anchor } = ask;
   return (

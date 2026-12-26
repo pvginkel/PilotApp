@@ -21,26 +21,25 @@ import { Proposal } from '@/components/timeline/confirm-answer';
 import { ItemHead } from '@/components/timeline/item-head';
 import { autopilotMayTake } from '@/components/timeline/may-take';
 import { PilotWriting } from '@/components/timeline/writing';
+import type { ItemWrites } from '@/hooks/use-item-writes';
 import { useShownProject } from '@/hooks/use-project-address';
-import { useAutopilotOff } from '@/hooks/use-projects';
 import { blocksOf, isProse, titleOf, type TimelineItem } from '@/hooks/use-timeline';
 
 /** An open confirmation item's card. */
-export function Confirmation({ item }: { item: TimelineItem }) {
-  const { id: projectId } = useShownProject();
+export function Confirmation({ item, writes }: { item: TimelineItem; writes: ItemWrites }) {
+  const { autopilotOff } = useShownProject();
   const [block] = blocksOf(item);
-  const autopilotOff = useAutopilotOff(projectId);
   const [details, setDetails] = useState(false);
   // The API gives every prose item but the opening its text.
   const prose = item.body!.filter(isProse);
   return (
     <div className="item-body">
-      <ItemHead item={item} because={block.because} mayTake={autopilotMayTake(item, block, autopilotOff)} asked={block.writer_asked} />
+      <ItemHead item={item} because={block.because} mayTake={autopilotMayTake(item, block, autopilotOff)} asked={block.writer_asked} onRetry={writes.retry} />
       <div className="item-title" title={titleOf(item)} data-testid="timeline.item.title">
         <LinkedText text={titleOf(item)} />
       </div>
       <Proposal block={block} />
-      <Block item={item} block={block} solo />
+      <Block item={item} block={block} writes={writes} solo />
       {prose.length > 0 && (
         <div className="confirm-foot">
           <button

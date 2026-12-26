@@ -13,7 +13,7 @@ import { ShownProjectContext } from '@/hooks/use-project-address';
 import { PersonProvider } from '@/hooks/use-self';
 import type { TimelineUser } from '@/hooks/use-timeline';
 
-const PROJECT = { id: '00000000-0000-4000-8000-0000000000a1', address: 'camping' };
+const PROJECT = { id: '00000000-0000-4000-8000-0000000000a1', address: 'camping', archived: false, autopilotOff: false };
 
 /** Where the project's addresses start. */
 export const AT_PROJECT = `/projects/${PROJECT.address}`;

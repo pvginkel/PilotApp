@@ -32,6 +32,7 @@ import { Time } from '@/components/shared/time';
 import { useSseContext } from '@/contexts/sse-context';
 import { useChatStream } from '@/hooks/use-chat-stream';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
+import { useItemWrites } from '@/hooks/use-item-writes';
 import { useShownProject } from '@/hooks/use-project-address';
 import { usePerson } from '@/hooks/use-self';
 import { useSessionTransport } from '@/hooks/use-session-transport';
@@ -56,12 +57,13 @@ interface SessionLogOverlayProps {
 
 export function SessionLogOverlay({ projectId, sessionId }: SessionLogOverlayProps) {
   const { data, error } = useGetProjectsTimelineByProjectId({ path: { project_id: projectId } });
+  const { retry } = useItemWrites(projectId);
   const item = data?.items.find((each) => each.id === sessionId);
   const work = item?.work ?? undefined;
   const failed = error !== null || (data !== undefined && work === undefined);
   const body = useRef<HTMLDivElement>(null);
   return (
-    <SessionLogSheet sessionId={sessionId} item={item} work={work} failed={failed} body={body}>
+    <SessionLogSheet sessionId={sessionId} item={item} work={work} failed={failed} body={body} onRetry={retry}>
       {item && work && <SessionLog key={sessionId} item={item} work={work} body={body} />}
     </SessionLogSheet>
   );

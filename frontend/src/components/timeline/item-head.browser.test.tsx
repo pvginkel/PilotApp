@@ -21,6 +21,7 @@ import { computedColour } from '@/testing/colours';
 import { mount, newToasts } from '@/testing/mount';
 import { AT_PROJECT, BEN, OnTimeline } from '@/testing/on-timeline';
 import { block, item, work } from '@/testing/timeline';
+import { writes } from '@/testing/writes';
 
 type Reason = NonNullable<Block['because']>;
 type Folds = NonNullable<ReturnType<typeof useFolds>>;
@@ -90,7 +91,7 @@ describe('An open item', () => {
       <OnTimeline>
         {cases.map(([which]) => (
           <Box key={which.kind} which={which}>
-            <ItemHead item={which} />
+            <ItemHead item={which} onRetry={writes().retry} />
           </Box>
         ))}
       </OnTimeline>,
@@ -113,7 +114,7 @@ describe('An open item', () => {
       <OnTimeline>
         {[storm, bike].map((which) => (
           <Box key={which.kind} which={which}>
-            <ItemHead item={which} />
+            <ItemHead item={which} onRetry={writes().retry} />
           </Box>
         ))}
       </OnTimeline>,
@@ -134,7 +135,7 @@ describe('An open item', () => {
     const screen = await mount(
       <OnTimeline>
         <Box which={trip}>
-          <ItemHead item={trip}>
+          <ItemHead item={trip} onRetry={writes().retry}>
             <Edited at={trip.edited_at!} />
           </ItemHead>
         </Box>
@@ -163,7 +164,7 @@ test('the auto pilot mark stands in a confirmation card’s head after the time 
     <OnTimeline>
       {cases.map(({ because, mayTake }) => (
         <Box key={because} which={release}>
-          <ItemHead item={release} because={reason(because, !mayTake)} mayTake={mayTake} />
+          <ItemHead item={release} onRetry={writes().retry} because={reason(because, !mayTake)} mayTake={mayTake} />
         </Box>
       ))}
     </OnTimeline>,
@@ -218,7 +219,7 @@ describe('Its kind on the timeline', () => {
     const drawn = (busy: boolean) => (
       <OnTimeline folds={foldsOf({ busy: (id) => busy && id === lake.id })}>
         <Box which={lake}>
-          <ItemHead item={lake} />
+          <ItemHead item={lake} onRetry={writes().retry} />
         </Box>
       </OnTimeline>
     );
@@ -246,7 +247,7 @@ describe('Its kind on the timeline', () => {
     const screen = await mount(
       <OnTimeline folds={folds} discuss={discuss}>
         <Box which={notice}>
-          <DebriefNotice item={notice}>{null}</DebriefNotice>
+          <DebriefNotice item={notice} onRetry={writes().retry}>{null}</DebriefNotice>
         </Box>
       </OnTimeline>,
     );
@@ -270,7 +271,7 @@ test('Pilot’s job stands after the time: its run while it runs, on a narrow ph
     return (
       <OnTimeline>
         <Box which={wait}>
-          <ItemHead item={wait} acts={<button type="button" className="btn btn-ghost btn-sm btn-icon" aria-label="Check now" />} />
+          <ItemHead item={wait} onRetry={writes().retry} acts={<button type="button" className="btn btn-ghost btn-sm btn-icon" aria-label="Check now" />} />
         </Box>
       </OnTimeline>
     );
@@ -313,7 +314,7 @@ describe('An action’s copy', () => {
       <OnTimeline>
         {[action, decision].map((which) => (
           <Box key={which.kind} which={which}>
-            <ItemHead item={which} />
+            <ItemHead item={which} onRetry={writes().retry} />
           </Box>
         ))}
       </OnTimeline>,
@@ -359,7 +360,7 @@ describe('An action’s copy', () => {
     const screen = await mount(
       <OnTimeline>
         <Box which={action}>
-          <ItemHead item={action} />
+          <ItemHead item={action} onRetry={writes().retry} />
           <Markdown text={BEFORE} />
         </Box>
       </OnTimeline>,
@@ -418,6 +419,7 @@ describe('On a phone an urgent item’s head, for the other person, of every kin
           <Box key={which.kind} which={which}>
             {/* A reason long enough that the head wraps before it. */}
             <ItemHead
+              onRetry={writes().retry}
               item={which}
               because={which.kind === 'confirmation' ? reason('standing-grant', true) : null}
               acts={which.form === 'wait' ? <button type="button" className="btn btn-ghost btn-sm btn-icon" aria-label="Check now" /> : null}

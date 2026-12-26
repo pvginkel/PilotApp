@@ -18,6 +18,7 @@ import { Markdown } from '@/components/shared/markdown';
 import { Time } from '@/components/shared/time';
 import { ItemHead } from '@/components/timeline/item-head';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
+import type { ItemWrites } from '@/hooks/use-item-writes';
 import { useShownProject } from '@/hooks/use-project-address';
 import { useToday } from '@/hooks/use-today';
 import { titleOf, type TimelineItem } from '@/hooks/use-timeline';
@@ -27,18 +28,20 @@ type Carried = NonNullable<TimelineItem['debriefs']>[number];
 
 interface DebriefNoticeProps {
   item: TimelineItem;
+  /** Writes the Retry of Pilot's job on it. */
+  onRetry: ItemWrites['retry'];
   /** Its Read, under the whole. */
   children: ReactNode;
 }
 
-export function DebriefNotice({ item, children }: DebriefNoticeProps) {
+export function DebriefNotice({ item, onRetry, children }: DebriefNoticeProps) {
   const [details, setDetails] = useState(false);
   // The API gives a debrief's notice the work items it carries.
   const carried = item.debriefs!;
   const notable = carried.filter((each) => each.notable !== null);
   return (
     <div className="item-body">
-      <ItemHead item={item} />
+      <ItemHead item={item} onRetry={onRetry} />
       <div className="item-title" title={titleOf(item)} data-testid="timeline.item.title">
         <LinkedText text={titleOf(item)} />
       </div>

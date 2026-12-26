@@ -20,28 +20,32 @@ import { Avatar } from '@/components/shared/avatar';
 import { PilotIcon } from '@/components/shared/pilot-icon';
 import { useAsk } from '@/hooks/use-ask';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
+import type { ItemWrites } from '@/hooks/use-item-writes';
 import { useShownProject } from '@/hooks/use-project-address';
-import { useArchived } from '@/hooks/use-projects';
 import type { TimelineItem } from '@/hooks/use-timeline';
-import { offersRetry, useRetry } from '@/hooks/use-work-acts';
+import { offersRetry, useAct, type Work } from '@/hooks/use-work-acts';
 import { cn } from '@/lib/utils';
 import { jobForm, jobHaltLabel, RETRY_WORDS } from '@/lib/utils/status-labels';
 
 type Job = NonNullable<TimelineItem['job']>;
 
-interface JobProps {
+interface JobMarkProps {
   job: Job;
   /** The test id of its button, its dot's and its Retry's under it: the timeline's by default. */
   testId?: string;
 }
 
+interface JobProps extends JobMarkProps {
+  onRetry: ItemWrites['retry'];
+}
+
 /** The job in a head, in whichever form it stands. */
-export function JobOn({ job, testId }: JobProps) {
-  return jobForm(job.work) === 'ended' ? <JobMark job={job} testId={testId} /> : <JobButton job={job} testId={testId} />;
+export function JobOn({ job, testId, onRetry }: JobProps) {
+  return jobForm(job.work) === 'ended' ? <JobMark job={job} testId={testId} /> : <JobButton job={job} testId={testId} onRetry={onRetry} />;
 }
 
 /** The job's button while it is queued or runs, or once it failed or stopped, and then its Retry. */
-export function JobButton({ job, testId = 'timeline.job' }: JobProps) {
+export function JobButton({ job, testId = 'timeline.job', onRetry }: JobProps) {
   const { address } = useShownProject();
   const replace = useTabReplace();
   const button = useRef<HTMLAnchorElement>(null);
@@ -70,13 +74,13 @@ export function JobButton({ job, testId = 'timeline.job' }: JobProps) {
           </>
         )}
       </Link>
-      {halted !== null && offersRetry(job.work) && <Retry job={job} testId={`${testId}.retry`} onLanded={() => button.current?.focus()} />}
+      {halted !== null && offersRetry(job.work) && <Retry testId={`${testId}.retry`} onRetry={() => onRetry(job.id)} onLanded={() => button.current?.focus()} />}
     </span>
   );
 }
 
 /** The ended job's mark, an icon button among a line's actions or in a head. */
-export function JobMark({ job, testId = 'timeline.job' }: JobProps) {
+export function JobMark({ job, testId = 'timeline.job' }: JobMarkProps) {
   const { address } = useShownProject();
   const replace = useTabReplace();
   return (
@@ -121,10 +125,9 @@ export function JobMenuRow({ job, onOpen }: { job: Job; onOpen: () => void }) {
  * Its act pressed from the keyboard, the focus goes to the job's button once Retry, gone with the
  * retried job and its question with it, has left it nowhere. The question's test id is `<testId>-ask`.
  */
-function Retry({ job, testId, onLanded }: { job: Job; testId: string; onLanded: () => void }) {
-  const { id: projectId } = useShownProject();
-  const { act, pending } = useRetry(job.id);
-  const archived = useArchived(projectId);
+function Retry({ testId, onRetry, onLanded }: { testId: string; onRetry: () => Promise<Work>; onLanded: () => void }) {
+  const { archived } = useShownProject();
+  const { act, pending } = useAct(onRetry);
   const ask = useAsk();
   const { anchor } = ask;
   return (

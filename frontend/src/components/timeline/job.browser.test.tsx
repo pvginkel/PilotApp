@@ -6,13 +6,14 @@ import { heldReasonLabel } from '@/lib/utils/status-labels';
 import { mount } from '@/testing/mount';
 import { AT_PROJECT, OnTimeline } from '@/testing/on-timeline';
 import { work } from '@/testing/timeline';
+import { writes } from '@/testing/writes';
 
 const JOB = '00000000-0000-4000-8000-0000000000b2';
 
 test('A job held behind the one before it is its title on the line, under way, opening its session log, which says what it waits for; its turn come, it runs', async () => {
   const drawn = (state: ReturnType<typeof work>) => (
     <OnTimeline>
-      <JobButton job={{ id: JOB, title: 'Deciding what is next', work: state }} />
+      <JobButton job={{ id: JOB, title: 'Deciding what is next', work: state }} onRetry={writes().retry} />
     </OnTimeline>
   );
   const held = work({ state: 'held', held_reason: 'queue', environment: null, started_at: null, pilots_own: true });

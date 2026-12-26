@@ -72,10 +72,10 @@ import { useNoChoice } from '@/hooks/use-choice';
 import { useDiscuss } from '@/hooks/use-discuss';
 import { useDismiss } from '@/hooks/use-dismiss';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
-import { useMarkPress, useRead } from '@/hooks/use-marks';
+import type { ItemWrites } from '@/hooks/use-item-writes';
+import { useMarkPress } from '@/hooks/use-marks';
 import { usePhone } from '@/hooks/use-phone';
 import { useShownProject } from '@/hooks/use-project-address';
-import { useArchived } from '@/hooks/use-projects';
 import {
   blocksOf,
   isActionable,
@@ -98,11 +98,11 @@ interface ItemProps {
   /** Gone to: it flashes once, a jump's flash (F185.7). */
   flash: boolean;
   onFlashed: () => void;
-  /** Writes the item's Undo, and is refused where the record refuses it. */
-  onUndo: () => Promise<void>;
+  /** What a press on it writes. */
+  writes: ItemWrites;
 }
 
-export function Item({ item, fresh, flash, onFlashed, onUndo }: ItemProps) {
+export function Item({ item, fresh, flash, onFlashed, writes }: ItemProps) {
   const done = item.done !== null;
   const [asked] = blocksOf(item);
   useNoChoice(done && isOneAsk(item) && asked !== undefined ? blockKey(item.id, asked.id) : null);
@@ -156,12 +156,12 @@ export function Item({ item, fresh, flash, onFlashed, onUndo }: ItemProps) {
     >
       <ProseOfContext.Provider value={item.link}>
         {done || retried ? (
-          <DoneLine item={item} lineFocus={lineFocus} onUndo={onUndo} />
+          <DoneLine item={item} lineFocus={lineFocus} writes={writes} />
         ) : pilots !== null ? (
           <PilotsItem item={item} pilots={pilots} />
         ) : (
           <div inert={folded} data-testid="timeline.item.fold">
-            <OpenItem item={item} lineFocus={lineFocus} />
+            <OpenItem item={item} lineFocus={lineFocus} writes={writes} />
           </div>
         )}
       </ProseOfContext.Provider>
@@ -215,27 +215,27 @@ function useFoldFocus(root: RefObject<HTMLElement | null>, itemId: string, folde
   }, [root, pressedOn, itemId, folded]);
 }
 
-function OpenItem({ item, lineFocus }: { item: TimelineItem; lineFocus: LineFocus }) {
-  if (item.kind === 'work') return <WorkItem item={item} lineFocus={lineFocus} />;
-  if (item.form === 'wait') return <WaitItem item={item} />;
+function OpenItem({ item, lineFocus, writes }: { item: TimelineItem; lineFocus: LineFocus; writes: ItemWrites }) {
+  if (item.kind === 'work') return <WorkItem item={item} writes={writes} lineFocus={lineFocus} />;
+  if (item.form === 'wait') return <WaitItem item={item} writes={writes} />;
   if (item.form === 'debrief_notice')
     return (
-      <DebriefNotice item={item}>
-        <Read item={item} />
+      <DebriefNotice item={item} onRetry={writes.retry}>
+        <Read onRead={() => writes.read(item.id)} />
       </DebriefNotice>
     );
-  if (item.kind === 'confirmation') return <Confirmation item={item} />;
-  if (item.kind === 'archive_question') return <ArchiveQuestion item={item} />;
-  if (isCard(item)) return <DocumentCard item={item} />;
-  if (item.kind === 'document') return <InlineDocument item={item} />;
+  if (item.kind === 'confirmation') return <Confirmation item={item} writes={writes} />;
+  if (item.kind === 'archive_question') return <ArchiveQuestion item={item} writes={writes} />;
+  if (isCard(item)) return <DocumentCard item={item} writes={writes} />;
+  if (item.kind === 'document') return <InlineDocument item={item} writes={writes} />;
   return (
     <div className="item-body">
-      <ItemHead item={item} asked={blocksOf(item).some((block) => block.writer_asked)} />
+      <ItemHead item={item} asked={blocksOf(item).some((block) => block.writer_asked)} onRetry={writes.retry} />
       <div className="item-title" title={titleOf(item)} data-testid="timeline.item.title">
         <LinkedText text={titleOf(item)} />
       </div>
       {/* The API gives every prose item but the opening its text. */}
-      <ItemText body={item.body!} ask={askOf(item)} />
+      <ItemText body={item.body!} ask={askOf(item, writes)} />
       <Attachments item={item} />
       {item.writing && <PilotWriting />}
     </div>
@@ -246,19 +246,19 @@ function OpenItem({ item, lineFocus }: { item: TimelineItem; lineFocus: LineFocu
  * What an open item asks, answered in place: a one-ask item's one block, Pilot's alert and its note
  * on the item at its top, as an inline document's are; a notice's Read.
  */
-function askOf(item: TimelineItem): ReactNode {
+function askOf(item: TimelineItem, writes: ItemWrites): ReactNode {
   switch (item.kind) {
     case 'decision':
     case 'question':
     case 'action':
       return (
-        <Block item={item} block={blocksOf(item)[0]} solo>
+        <Block item={item} block={blocksOf(item)[0]} writes={writes} solo>
           {item.send_alert !== null && <SendAlert alert={item.send_alert} />}
           {item.pilots_note !== null && <DocumentNote note={item.pilots_note} />}
         </Block>
       );
     case 'notice':
-      return <Read item={item} />;
+      return <Read onRead={() => writes.read(item.id)} />;
     default:
       return null;
   }
@@ -269,10 +269,9 @@ function askOf(item: TimelineItem): ReactNode {
  * (F23.1, F26.13); disabled while the project is archived, which the API refuses until Bring back
  * (D012).
  */
-function Read({ item }: { item: TimelineItem }) {
-  const { id: projectId } = useShownProject();
-  const { mark, pending } = useRead(item.id);
-  const archived = useArchived(projectId);
+function Read({ onRead }: { onRead: () => Promise<void> }) {
+  const { archived } = useShownProject();
+  const { mark, pending } = useMarkPress(onRead);
   return (
     <div className="item-actions">
       <button type="button" className="btn btn-primary" onClick={mark} disabled={pending || archived} data-testid="timeline.item.read">
@@ -429,11 +428,11 @@ function MenuLine({ item, job, line }: MenuLineProps) {
 interface LineProps {
   item: TimelineItem;
   lineFocus: LineFocus;
-  onUndo: () => Promise<void>;
+  writes: ItemWrites;
   onTap?: (event: MouseEvent) => void;
 }
 
-function Line({ item, lineFocus, onUndo, onTap }: LineProps) {
+function Line({ item, lineFocus, writes, onTap }: LineProps) {
   const me = usePerson();
   const phone = usePhone();
   const closes = item.work?.waiting_on_documents ?? false;
@@ -460,13 +459,13 @@ function Line({ item, lineFocus, onUndo, onTap }: LineProps) {
       <span className="line-acts">
         {!phone && ended && <JobMark job={job} />}
         {!phone && hasBehind(item) && <Open item={item} />}
-        {item.done?.undo && <Undo onUndo={onUndo} testId="timeline.line.undo" />}
-        {closes && <LineClose item={item} focus={lineFocus} />}
+        {item.done?.undo && <Undo onUndo={() => writes.undo(item.id)} testId="timeline.line.undo" />}
+        {closes && <LineClose onClose={() => writes.close(item.id)} focus={lineFocus} />}
         {!phone && <DiscussPair link={item.link} name={title} testId="timeline.line" />}
       </span>
       {item.work?.debriefed && <DebriefButton itemId={item.id} testId="timeline.line.debrief" />}
       <LineAttachments item={item} />
-      {job !== null && !ended && <JobButton job={job} />}
+      {job !== null && !ended && <JobButton job={job} onRetry={writes.retry} />}
       <Time at={at} format="clock" testId="timeline.line.time" />
       {(said || place) && (
         <span className="said" data-testid="timeline.line.said">

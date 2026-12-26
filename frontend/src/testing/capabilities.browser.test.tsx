@@ -17,6 +17,7 @@ import { onEveryPage } from '@/testing/every-page';
 import { held } from '@/testing/held';
 import { mount, newToasts } from '@/testing/mount';
 import { item } from '@/testing/timeline';
+import { writes } from '@/testing/writes';
 
 const REPOS = linker({ ticket_id_pattern: '[A-Z]+-\\d+', ticket_url_template: null, environment_link_base_url: null, environments: [] });
 
@@ -35,7 +36,7 @@ describe('The pointer', () => {
   test('an item’s link icon and Discuss take room under the mouse alone', async () => {
     const screen = await mount(
       <article className="item open" data-testid="box">
-        <ItemHead item={item()} />
+        <ItemHead item={item()} onRetry={writes().retry} />
       </article>,
     );
     const width = () => screen.getByTestId('timeline.item.discuss').element().getBoundingClientRect().width;

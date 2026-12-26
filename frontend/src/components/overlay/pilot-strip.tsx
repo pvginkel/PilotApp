@@ -6,8 +6,7 @@
  * and take over* in the danger's colour, with the button's tooltip for its own. The act stops, by
  * the person, what holds the document, and the document is theirs on the read that follows it,
  * which takes the strip away and the question with it, a press that writes (F148); a refusal is the
- * query client's toast, the API's words, the question standing. Its form events are
- * `overlay.take-over`'s. While the document awaits its read, a read one waits on
+ * query client's toast, the API's words, the question standing. While the document awaits its read, a read one waits on
  * another document of its run, or the run holding its blocks waits on the person, there is no Stop.
  */
 
@@ -17,26 +16,24 @@ import { AskPop } from '@/components/shared/ask';
 import { Avatar } from '@/components/shared/avatar';
 import { useAsk } from '@/hooks/use-ask';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
-import { usePress } from '@/hooks/use-press';
+import { useMarkPress } from '@/hooks/use-marks';
 import { useShownProject } from '@/hooks/use-project-address';
 import { pressed } from '@/hooks/use-reached';
 import type { PilotsWork } from '@/hooks/use-timeline';
-import { usePostItemsTakeOverByItemId } from '@/lib/api/generated/hooks';
-import { trackFormError, trackFormSubmit, trackFormSuccess } from '@/lib/test/form-instrumentation';
 import { cn } from '@/lib/utils';
 import { pilotsStripWords } from '@/lib/utils/status-labels';
 
-const FORM = 'overlay.take-over';
 const WORDS = 'Stop Pilot’s work on it: the document is yours then';
 
 interface PilotStripProps {
-  itemId: string;
   pilots: PilotsWork;
   /** Whether the document has a text. */
   read: boolean;
+  /** Writes the *Stop and take over*, and is refused where the record refuses it. */
+  onTakeOver: () => Promise<void>;
 }
 
-export function PilotStrip({ itemId, pilots, read }: PilotStripProps) {
+export function PilotStrip({ pilots, read, onTakeOver }: PilotStripProps) {
   const { before, after } = pilotsStripWords(pilots.doing, read);
   return (
     <div className="pilot-strip" data-testid="overlay.pilot-strip" data-doing={pilots.doing}>
@@ -46,7 +43,7 @@ export function PilotStrip({ itemId, pilots, read }: PilotStripProps) {
         <Linked pilots={pilots} />
         {after}
       </span>
-      {stops(pilots.doing) && <TakeOver itemId={itemId} />}
+      {stops(pilots.doing) && <TakeOver onTakeOver={onTakeOver} />}
     </div>
   );
 }
@@ -104,23 +101,11 @@ function stops(doing: PilotsWork['doing']): boolean {
   }
 }
 
-function TakeOver({ itemId }: { itemId: string }) {
-  const takeOver = usePostItemsTakeOverByItemId();
-  const press = usePress();
+function TakeOver({ onTakeOver }: Pick<PilotStripProps, 'onTakeOver'>) {
+  // From the act's press until the document is read back as the person's, which takes the strip away.
+  const { mark, pending } = useMarkPress(onTakeOver);
   const ask = useAsk();
   const { anchor } = ask;
-  const fields = { item: itemId };
-  // From the act's press until the document is read back as the person's, which takes the strip away.
-  const busy = press.held !== null || takeOver.isPending || takeOver.isSuccess;
-  const take = () => {
-    press.run(() => {
-      trackFormSubmit(FORM, fields);
-      return takeOver.mutateAsync({ path: { item_id: itemId } }).then(
-        () => trackFormSuccess(FORM, fields),
-        () => trackFormError(FORM, fields),
-      );
-    });
-  };
   return (
     <>
       <button
@@ -140,8 +125,8 @@ function TakeOver({ itemId }: { itemId: string }) {
         icon={Square}
         tone="danger"
         title={WORDS}
-        pending={busy}
-        onAct={take}
+        pending={pending}
+        onAct={mark}
         testId="overlay.pilot-strip.stop-ask"
       />
     </>

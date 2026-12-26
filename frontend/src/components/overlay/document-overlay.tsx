@@ -56,10 +56,10 @@ import { SendAlert } from '@/components/timeline/send-alert';
 import { ToClarificationContext } from '@/components/timeline/to-clarification';
 import { PilotWriting } from '@/components/timeline/writing';
 import { useItemDocument, type ItemDocument } from '@/hooks/use-document';
-import { useReviewed, useUndo } from '@/hooks/use-marks';
+import { useItemWrites, type ItemWrites } from '@/hooks/use-item-writes';
+import { useMarkPress } from '@/hooks/use-marks';
 import { useOverlayClose } from '@/hooks/use-overlay-close';
 import { useShownProject } from '@/hooks/use-project-address';
-import { useArchived } from '@/hooks/use-projects';
 import { usePerson } from '@/hooks/use-self';
 import { attachmentIn, blocksOf, titleOf } from '@/hooks/use-timeline';
 import { cn } from '@/lib/utils';
@@ -77,11 +77,24 @@ interface DocumentOverlayProps {
   box: boolean;
 }
 
-export function DocumentOverlay({ projectId, documentId, block, press, attachment, box }: DocumentOverlayProps) {
+export function DocumentOverlay(props: DocumentOverlayProps) {
+  const { data, error } = useItemDocument(props.documentId);
+  const writes = useItemWrites(props.projectId);
+  return <DocumentSheet {...props} data={data} error={error} writes={writes} />;
+}
+
+interface DocumentSheetProps extends DocumentOverlayProps {
+  /** The document as read, and the read's failure. */
+  data: ItemDocument | undefined;
+  error: Error | null;
+  writes: ItemWrites;
+}
+
+/** The document as it is drawn, from its read. */
+function DocumentSheet({ projectId, documentId, block, press, attachment, box, data, error, writes }: DocumentSheetProps) {
   const clarification = useClarificationBox(box && attachment === null ? documentId : null);
   const { handle } = usePerson();
   const close = useOverlayClose();
-  const { data, error } = useItemDocument(documentId);
   // An address may name an item of another project, or the opening, which has no text.
   const own = data !== undefined && data.project_id === projectId ? data : undefined;
   const item = own !== undefined && own.body !== null ? own : undefined;
@@ -115,11 +128,11 @@ export function DocumentOverlay({ projectId, documentId, block, press, attachmen
       }
       doc
       lines={headed && <Lines item={headed} />}
-      acts={headed && <Acts item={headed} />}
+      acts={headed && <Acts item={headed} writes={writes} />}
       // Each document opens with its alert closed.
       alert={item?.send_alert && item.pilots_work === null && <SendAlert key={item.id} alert={item.send_alert} />}
-      strip={headed?.pilots_work && <PilotStrip itemId={headed.id} pilots={headed.pilots_work} read={item !== undefined} />}
-      foot={headed && footOf(headed, handle, close)}
+      strip={headed?.pilots_work && <PilotStrip pilots={headed.pilots_work} read={item !== undefined} onTakeOver={() => writes.takeOver(headed.id)} />}
+      foot={headed && footOf(headed, handle, writes, close)}
       onClose={close}
       bodyRef={clarification.body}
     >
@@ -128,19 +141,18 @@ export function DocumentOverlay({ projectId, documentId, block, press, attachmen
       ) : textless !== undefined ? (
         <Unread item={textless} />
       ) : (
-        item && <Body item={item} box={clarification} />
+        item && <Body item={item} writes={writes} box={clarification} />
       )}
     </Overlay>
   );
 }
 
 /** The head's buttons: Pilot's job on the item in whichever form it stands, its Undo while the record offers it, its text's copy, the link icon and Discuss (F28.10, F187.2). */
-function Acts({ item }: { item: ItemDocument }) {
-  const undo = useUndo();
+function Acts({ item, writes }: { item: ItemDocument; writes: ItemWrites }) {
   return (
     <>
-      {item.job !== null && <JobOn job={item.job} testId="overlay.job" />}
-      {item.done?.undo && <Undo onUndo={() => undo(item.id)} testId="overlay.undo" />}
+      {item.job !== null && <JobOn job={item.job} testId="overlay.job" onRetry={writes.retry} />}
+      {item.done?.undo && <Undo onUndo={() => writes.undo(item.id)} testId="overlay.undo" />}
       {item.text !== null && <CopyButton content={item.text} title="Copy the document’s text" noun="document’s text" testId="overlay.copy" />}
       <DiscussPair link={item.link} name={titleOf(item)} testId="overlay" />
     </>
@@ -194,8 +206,14 @@ function Unread({ item }: { item: ItemDocument }) {
   );
 }
 
-/** `box` goes to the box of Pilot's questions to the writer, which an asked block's mark does in the overlay. */
-function Body({ item, box }: { item: ItemDocument; box: ReturnType<typeof useClarificationBox> }) {
+interface BodyProps {
+  item: ItemDocument;
+  writes: ItemWrites;
+  /** Goes to the box of Pilot's questions to the writer, which an asked block's mark does in the overlay. */
+  box: ReturnType<typeof useClarificationBox>;
+}
+
+function Body({ item, writes, box }: BodyProps) {
   const locked = item.pilots_work !== null;
   return (
     <LockedContext.Provider value={locked}>
@@ -211,7 +229,7 @@ function Body({ item, box }: { item: ItemDocument; box: ReturnType<typeof useCla
           <Clarifications item={item} boxRef={box.box} flashing={box.flashing} onFlashed={box.onFlashed} />
           <div className={cn('sheet-doc', locked && 'locked')} data-testid="overlay.document">
             {/* An open archive question is answered Archive or Keep alone, as the timeline draws it (F5.6). */}
-            {item.kind === 'archive_question' && item.done === null ? <ArchiveAnswers item={item} /> : <DocumentParts item={item} />}
+            {item.kind === 'archive_question' && item.done === null ? <ArchiveAnswers item={item} writes={writes} /> : <DocumentParts item={item} writes={writes} />}
           </div>
           {item.writing && !asDone(item) && <PilotWriting />}
         </ToClarificationContext.Provider>
@@ -229,7 +247,7 @@ function asDone(item: ItemDocument): boolean {
  * What stands in the foot: how it was done, or what marks it done, after the Cancel where it is
  * offered; for a document that is Pilot's, nothing.
  */
-function footOf(item: ItemDocument, myHandle: string, onSent: () => void): ReactNode {
+function footOf(item: ItemDocument, myHandle: string, writes: ItemWrites, onSent: () => void): ReactNode {
   if (item.done !== null) {
     const { at, by } = item.done;
     const who = by === null || (by.kind === 'person' && by.handle === myHandle) ? null : by.kind === 'agent' ? 'Pilot' : by.name;
@@ -241,23 +259,23 @@ function footOf(item: ItemDocument, myHandle: string, onSent: () => void): React
     );
   }
   if (item.pilots_work !== null) return null;
-  const own = ownFoot(item, onSent);
+  const own = ownFoot(item, writes, onSent);
   if (item.cancel === null) return own;
   return (
     <>
-      <RunCancel itemId={item.id} cancel={item.cancel} />
+      <RunCancel cancel={item.cancel} onCancel={() => writes.cancel(item.id)} />
       {own}
     </>
   );
 }
 
 /** What marks an open document of the person's done by its kind: Reviewed, *Send answers*, or nothing. */
-function ownFoot(item: ItemDocument, onSent: () => void): ReactNode {
+function ownFoot(item: ItemDocument, writes: ItemWrites, onSent: () => void): ReactNode {
   if (item.kind === 'review') {
     return (
       <>
         <span className="grow" />
-        <Reviewed item={item} />
+        <Reviewed item={item} onReviewed={() => writes.reviewed(item.id)} />
       </>
     );
   }
@@ -265,7 +283,7 @@ function ownFoot(item: ItemDocument, onSent: () => void): ReactNode {
     return (
       <>
         <span className="grow" />
-        <SendAnswers item={item} onSent={onSent} />
+        <SendAnswers item={item} onSend={() => writes.send(item.id)} onSent={onSent} />
       </>
     );
   }
@@ -276,10 +294,9 @@ function ownFoot(item: ItemDocument, onSent: () => void): ReactNode {
  * A review's one mark: read, nothing to answer (F25.2); disabled while the project is archived
  * (D012); its icon the job's mark under the mouse where its close starts Pilot's work (F59.3).
  */
-function Reviewed({ item }: { item: ItemDocument }) {
-  const { id: projectId } = useShownProject();
-  const { mark, pending } = useReviewed(item.id);
-  const archived = useArchived(projectId);
+function Reviewed({ item, onReviewed }: { item: ItemDocument; onReviewed: () => Promise<void> }) {
+  const { archived } = useShownProject();
+  const { mark, pending } = useMarkPress(onReviewed);
   return (
     <button type="button" className="btn btn-primary" onClick={mark} disabled={pending || archived} data-testid="overlay.reviewed">
       <BusyIcon busy={pending} starts={item.close_starts_work}>

@@ -23,7 +23,7 @@ import { BusyIcon } from '@/components/shared/busy-icon';
 import { LinkedText } from '@/components/shared/linked-text';
 import { HeadingWords, Markdown } from '@/components/shared/markdown';
 import type { Take } from '@/components/timeline/take-note';
-import { useOffer } from '@/hooks/use-offer';
+import { useMarkPress } from '@/hooks/use-marks';
 import type { Block } from '@/hooks/use-timeline';
 
 export type PilotsNoteData = NonNullable<Block['pilots_note']>;
@@ -46,12 +46,6 @@ function NoteMark({ late, on, testId }: NoteMarkProps) {
   );
 }
 
-/** Where a note's offer is taken: its item's block. */
-export interface OfferPlace {
-  item: string;
-  block: string;
-}
-
 /** A text's first line with words on it. */
 const firstLine = (text: string) => text.split('\n').find((line) => line.trim() !== '') ?? '';
 
@@ -61,11 +55,11 @@ interface PilotsNoteProps {
   answered: boolean;
   /** Its button, which puts what it suggests into the block (F168.2); none where there is nothing to take. */
   take: Take | null;
-  /** Where its offer's button takes it (F168.7); none where its offer cannot be taken now, or it has none. */
-  offer: OfferPlace | null;
+  /** Writes that its offer, the note's id its own, is taken (F168.7); none where its offer cannot be taken now, or it has none. */
+  onOffer: ((noteId: number) => Promise<void>) | null;
 }
 
-export function PilotsNote({ note, answered, take, offer }: PilotsNoteProps) {
+export function PilotsNote({ note, answered, take, onOffer }: PilotsNoteProps) {
   const [opened, setOpened] = useState(false);
   // Its block answered or its offer taken, it is its line.
   const folds = answered || note.offer_taken;
@@ -104,7 +98,7 @@ export function PilotsNote({ note, answered, take, offer }: PilotsNoteProps) {
             </span>
           </div>
         )}
-        {(take !== null || offer !== null) && (
+        {(take !== null || onOffer !== null) && (
           <div className="pn-acts">
             {take !== null && (
               <button type="button" className="btn btn-sm" onClick={take.take} title={take.title} data-testid="timeline.block.pilots-note.take">
@@ -112,7 +106,7 @@ export function PilotsNote({ note, answered, take, offer }: PilotsNoteProps) {
               </button>
             )}
             {/* A replaced note's button is another's. */}
-            {offer !== null && <StartWork key={note.id} place={offer} noteId={note.id} />}
+            {onOffer !== null && <StartWork key={note.id} onStart={() => onOffer(note.id)} />}
           </div>
         )}
       </div>
@@ -137,13 +131,13 @@ export function PilotsNote({ note, answered, take, offer }: PilotsNoteProps) {
 const offerLabel = (note: PilotsNoteData) => (note.offer_taken ? 'Started as a work item' : 'Work Pilot would do');
 
 /** The button that starts the work the note offers, once (F168.7): its icon the job's mark under the mouse (F59.3). */
-function StartWork({ place, noteId }: { place: OfferPlace; noteId: number }) {
-  const { take, pending } = useOffer(place.item, place.block, noteId);
+function StartWork({ onStart }: { onStart: () => Promise<void> }) {
+  const { mark, pending } = useMarkPress(onStart);
   return (
     <button
       type="button"
       className="btn btn-primary btn-sm"
-      onClick={take}
+      onClick={mark}
       disabled={pending}
       title="Pilot puts a work item for this on the timeline; the action stays yours, with its Done"
       data-testid="timeline.block.pilots-note.start"

@@ -33,9 +33,12 @@
  * Every jump lands where reading starts: an item's top at the top of the view, under the banner,
  * whatever its height; a block's own section's heading where it has one, else the block's top; the
  * flash on the block or the item, a jump's, which an arrival's is not (F185.7).
+ *
+ * The timeline reads and writes, and its feed draws what was read and takes the writes as its own
+ * calls.
  */
 
-import { useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { ArrowDown, ArrowUp, Flag, TriangleAlert } from 'lucide-react';
 import { LinkedText } from '@/components/shared/linked-text';
@@ -50,11 +53,11 @@ import { ProjectReady } from '@/components/timeline/project-ready';
 import { placedOf, rowsOf, type Row } from '@/components/timeline/rows';
 import { landingOf, SectionsContext, useSections } from '@/components/timeline/sections';
 import { GONE, useSayGone } from '@/hooks/use-landing';
-import { useUndo } from '@/hooks/use-marks';
 import { useOwnGrowth } from '@/hooks/use-own-growth';
 import { useBadgeRing } from '@/hooks/use-projects';
 import { useReached } from '@/hooks/use-reached';
 import { isLine, titleOf, useTimeline, type TimelineItem } from '@/hooks/use-timeline';
+import { useTimelineWrites, type TimelineWrites } from '@/hooks/use-timeline-writes';
 import { smoothly } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import { cssPx, pageZoom } from '@/lib/zoom';
@@ -76,6 +79,8 @@ interface Ask {
   key: string;
 }
 
+type TimelineData = NonNullable<ReturnType<typeof useTimeline>['data']>;
+
 interface TimelineProps {
   projectId: string;
   address: Address | null;
@@ -85,6 +90,27 @@ interface TimelineProps {
 
 export function Timeline({ projectId, address, inert }: TimelineProps) {
   const { data, refetch, isFetching } = useTimeline(projectId);
+  const muted = useBadgeRing(projectId);
+  const writes = useTimelineWrites(projectId);
+  // Over a read under way, which may predate what is asked for.
+  const readAgain = useCallback(() => refetch({ cancelRefetch: true }), [refetch]);
+  return <Feed data={data} reading={isFetching} readAgain={readAgain} muted={muted} writes={writes} address={address} inert={inert} />;
+}
+
+interface FeedProps extends Omit<TimelineProps, 'projectId'> {
+  /** The timeline as read; none until it is. */
+  data: TimelineData | undefined;
+  /** A read of it is under way. */
+  reading: boolean;
+  /** Reads it again, answering once that read has landed. */
+  readAgain: () => Promise<unknown>;
+  /** The project's badge is a ring: "N open above" is muted. */
+  muted: boolean;
+  writes: TimelineWrites;
+}
+
+/** The timeline as it is drawn: drawn anew when what it was given has changed, and not as one of its writes goes its way. */
+const Feed = memo(function Feed({ data, reading, readAgain, muted, writes, address, inert }: FeedProps) {
   const items = useMemo(() => data?.items.filter(isLine), [data]);
   const placed = useMemo(() => data && placedOf(data.items, data.conversations, data.archive_question), [data]);
   const drawn = useMemo(() => data && [...data.items.filter(isLine), ...data.conversations].map((each) => each.id), [data]);
@@ -95,8 +121,7 @@ export function Timeline({ projectId, address, inert }: TimelineProps) {
     finishedAt === null ? (items ?? []).filter((item) => item.urgent && item.done === null && item.pilots_work === null) : [];
   const { fresh, flashing, flashed, flash } = useFresh(drawn);
   const sayGone = useSayGone();
-  const folds = useTimelineFolds(projectId);
-  const muted = useBadgeRing(projectId);
+  const folds = useTimelineFolds(writes.fold, writes.unfold);
   const sections = useSections(address === null || address.block === null ? null : blockKey(address.item, address.block));
   const feed = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
@@ -184,7 +209,7 @@ export function Timeline({ projectId, address, inert }: TimelineProps) {
   }, [data]);
 
   // After the pin to the end above, on every render.
-  useGoToAddress(address, data, refetch, isFetching, goTo);
+  useGoToAddress(address, data, readAgain, reading, goTo);
 
   // The timeline's own height changes, as when the head above it is drawn or the window is
   // resized, and nothing scrolls it: at its end, it stays there. Its content grows or shrinks: an
@@ -243,8 +268,10 @@ export function Timeline({ projectId, address, inert }: TimelineProps) {
               <SectionsContext.Provider value={sections}>
                 <FoldsContext.Provider value={folds}>
                   {placed &&
-                    rowsOf(placed.rows).map((row) => <TimelineRow key={row.key} row={row} fresh={fresh} flashing={flashing} flashed={flashed} />)}
-                  {ready && <ProjectReady projectId={projectId} />}
+                    rowsOf(placed.rows).map((row) => (
+                      <TimelineRow key={row.key} row={row} fresh={fresh} flashing={flashing} flashed={flashed} writes={writes} />
+                    ))}
+                  {ready && <ProjectReady onResume={writes.resumeProject} />}
                   {finishedAt !== null && (
                     <div className="divider finished" data-testid="timeline.divider.finished">
                       <span>
@@ -254,7 +281,13 @@ export function Timeline({ projectId, address, inert }: TimelineProps) {
                     </div>
                   )}
                   {question && (
-                    <FeedItem item={question} fresh={fresh.has(question.id)} flash={flashing.has(question.id)} onFlashed={() => flashed(question.id)} />
+                    <Item
+                      item={question}
+                      fresh={fresh.has(question.id)}
+                      flash={flashing.has(question.id)}
+                      onFlashed={() => flashed(question.id)}
+                      writes={writes}
+                    />
                   )}
                   {placed?.under.map((conversation) => (
                     <ConversationItem
@@ -262,6 +295,7 @@ export function Timeline({ projectId, address, inert }: TimelineProps) {
                       conversation={conversation}
                       fresh={fresh.has(conversation.id)}
                       onFlashed={() => flashed(conversation.id)}
+                      onStop={writes.stopConversation}
                     />
                   ))}
                 </FoldsContext.Provider>
@@ -273,16 +307,14 @@ export function Timeline({ projectId, address, inert }: TimelineProps) {
       <ScrollBar view={feed} testId="timeline.scrollbar" />
     </div>
   );
-}
-
-type TimelineRead = ReturnType<typeof useTimeline>;
+});
 
 /** Goes to the address the timeline is opened at, with `goTo`, on every render, once the timeline as read draws its item. */
 function useGoToAddress(
   address: Address | null,
-  data: TimelineRead['data'],
-  refetch: TimelineRead['refetch'],
-  isFetching: boolean,
+  data: TimelineData | undefined,
+  readAgain: FeedProps['readAgain'],
+  reading: boolean,
   goTo: (address: Address) => void,
 ) {
   // The address last gone to: each is gone to once, when the timeline is read, or when it is opened
@@ -304,10 +336,9 @@ function useGoToAddress(
       if (asked.current?.key !== key) {
         const ask = { key };
         asked.current = ask;
-        // Over a read under way, which may predate the item.
-        void refetch({ cancelRefetch: true }).then(() => setLanded(ask));
+        void readAgain().then(() => setLanded(ask));
       }
-      if (landed !== asked.current || isFetching) return;
+      if (landed !== asked.current || reading) return;
     }
     reached.set(key, address.press);
     goTo(address);
@@ -348,9 +379,10 @@ interface TimelineRowProps {
   fresh: ReadonlySet<string>;
   flashing: ReadonlySet<string>;
   flashed: (id: string) => void;
+  writes: TimelineWrites;
 }
 
-function TimelineRow({ row, fresh, flashing, flashed }: TimelineRowProps) {
+function TimelineRow({ row, fresh, flashing, flashed, writes }: TimelineRowProps) {
   if (row.type === 'day') {
     return (
       <div className="divider date" data-testid="timeline.divider.day">
@@ -369,19 +401,26 @@ function TimelineRow({ row, fresh, flashing, flashed }: TimelineRowProps) {
   }
   if (row.type === 'conversation') {
     const { conversation } = row;
-    return <ConversationItem conversation={conversation} fresh={fresh.has(conversation.id)} onFlashed={() => flashed(conversation.id)} />;
+    return (
+      <ConversationItem
+        conversation={conversation}
+        fresh={fresh.has(conversation.id)}
+        onFlashed={() => flashed(conversation.id)}
+        onStop={writes.stopConversation}
+      />
+    );
   }
   return row.item.kind === 'opening' ? (
     <Opening item={row.item} fresh={fresh.has(row.item.id)} flash={flashing.has(row.item.id)} onFlashed={() => flashed(row.item.id)} />
   ) : (
-    <FeedItem item={row.item} fresh={fresh.has(row.item.id)} flash={flashing.has(row.item.id)} onFlashed={() => flashed(row.item.id)} />
+    <Item
+      item={row.item}
+      fresh={fresh.has(row.item.id)}
+      flash={flashing.has(row.item.id)}
+      onFlashed={() => flashed(row.item.id)}
+      writes={writes}
+    />
   );
-}
-
-/** An item with its Undo's write, a component of its own so that the write draws nothing else anew. */
-function FeedItem(props: Omit<ComponentProps<typeof Item>, 'onUndo'>) {
-  const undo = useUndo();
-  return <Item {...props} onUndo={() => undo(props.item.id)} />;
 }
 
 interface Seen {
