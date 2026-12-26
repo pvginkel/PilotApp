@@ -135,42 +135,60 @@ export function ProjectChat({ projectId, members, home, covered, end }: ProjectC
         />
       }
     >
-      {read === 'failed' ? (
-        <p className="mx-2 my-auto text-center text-base/[1.6] text-muted-foreground" data-testid="chat.failed">
-          The chat did not load.
-        </p>
-      ) : (
-        <>
-          {before !== undefined && (
-            <button
-              type="button"
-              onClick={loadMore}
-              className="mx-auto mt-1 inline-flex items-center gap-1.5 rounded-md border border-r-2 border-b-2 px-2.5 py-0.5 text-sm/[1.6] text-muted-foreground hover:bg-accent hover:text-foreground"
-              data-testid="chat.before"
-            >
-              <ChevronUp className="size-3.5" aria-hidden />
-              Load previous
-            </button>
-          )}
-          {chats?.length === 0 && standIns.length === 0 && <ChatEmptyState home={home} />}
-          {shown.map((chat) => (
-            <ChatSection
-              key={chat.id}
-              chat={chat}
-              party={PILOT}
-              closed="chat"
-              people={people}
-              goTo={place?.chat === chat.id ? place.seq : undefined}
-              onFound={found}
-              flashing={flashing}
-              onFlashed={flashed}
-              standIns={chat === latest ? standIns : undefined}
-            />
-          ))}
-          {chats !== null && opens && <StandIns standIns={standIns} people={people} after={null} />}
-          {chats !== null && end}
-        </>
-      )}
+      <Chats read={typeof read === 'string' ? read : 'read'} end={end}>
+        {before !== undefined && (
+          <button
+            type="button"
+            onClick={loadMore}
+            className="mx-auto mt-1 inline-flex items-center gap-1.5 rounded-md border border-r-2 border-b-2 px-2.5 py-0.5 text-sm/[1.6] text-muted-foreground hover:bg-accent hover:text-foreground"
+            data-testid="chat.before"
+          >
+            <ChevronUp className="size-3.5" aria-hidden />
+            Load previous
+          </button>
+        )}
+        {chats?.length === 0 && standIns.length === 0 && <ChatEmptyState home={home} />}
+        {shown.map((chat) => (
+          <ChatSection
+            key={chat.id}
+            chat={chat}
+            party={PILOT}
+            closed="chat"
+            people={people}
+            goTo={place?.chat === chat.id ? place.seq : undefined}
+            onFound={found}
+            flashing={flashing}
+            onFlashed={flashed}
+            standIns={chat === latest ? standIns : undefined}
+          />
+        ))}
+        {chats !== null && opens && <StandIns standIns={standIns} people={people} after={null} />}
+      </Chats>
     </ChatColumn>
+  );
+}
+
+interface ChatsProps {
+  /** Where the chats' latest read stands. */
+  read: 'pending' | 'failed' | 'read';
+  /** The chats shown, and what stands in their place while there is none. */
+  children: ReactNode;
+  end: ProjectChatProps['end'];
+}
+
+/** What the column holds: the chats, then `end` once they are read, or the line alone that they did not load. */
+export function Chats({ read, children, end }: ChatsProps) {
+  if (read === 'failed') {
+    return (
+      <p className="mx-2 my-auto text-center text-base/[1.6] text-muted-foreground" data-testid="chat.failed">
+        The chat did not load.
+      </p>
+    );
+  }
+  return (
+    <>
+      {children}
+      {read === 'read' && end}
+    </>
   );
 }
