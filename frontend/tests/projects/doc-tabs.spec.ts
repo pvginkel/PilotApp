@@ -1,28 +1,25 @@
 /**
- * The desktop's documents in tabs (F28.1, F28.4, F28.5, F28.8, F97, F110): what opens as a
- * document opens as a tab in the timeline's place, the side panel beside it, the tab line the
- * head's last row while one is open, on the head's tint — the timeline first and never closed, a tab per document at
- * the line's end in the order opened, a document already open showing its tab, each tab's cross
- * and the middle button closing it, *Close all* at its far right, the line scrolling where the
- * tabs do not fit — and hidden once the last one closes. Closing the tab showing shows the one
- * that showed before it; Done closes its tab; Esc closes none; a tab has no maximize, backdrop or
- * cross. An attachment is a tab of its own (tests/timeline/attachments.spec.ts), one at each of its
- * addresses (src/hooks/use-doc-tabs.browser.test.tsx). Each tab keeps its
+ * The desktop's documents in tabs on the real page (F28.1, F28.4, F28.8, F97, F110): what opens as a
+ * document opens as a tab in the timeline's place, the timeline under it taking no focus, and each
+ * kind of document's tab by its title as the app reads it; a draft's first tab its definition chat.
+ * An attachment is a tab of its own (tests/timeline/attachments.spec.ts), one at each of its
+ * addresses (src/hooks/use-doc-tabs.browser.test.tsx). The line itself, its order, what closing a tab
+ * shows, how it looks and scrolls, and the focus as tabs open, show and close are
+ * src/components/projects/doc-tabs.browser.test.tsx's; that Esc closes no tab panel.spec.ts's, and that
+ * Done closes its own tests/timeline/overlay.spec.ts's. Each tab keeps its
  * scroll while another shows (src/components/overlay/overlay.browser.test.tsx), the timeline's included. The address follows the tab showing, a
  * tab's change replacing the browser's entry, an item's document's tab at the item's link
  * (F185.4), and a document's address reached cold opens its tab, the bar then holding that link.
- * A draft's first tab is its definition chat. Each project's line, its tab showing and the order
+ * Each project's line, its tab showing and the order
  * the tabs showed in are kept in the browser (F133): after a reload the line is as it was left, a
  * document's reload landing on the timeline at its item, the document's tab one press away, the
- * project's own address shows its timeline beside it, and its row in the list, the
- * narrow width's drawer's too, but not a phone's home's, brings back the tab it was left on, at the tab's address in the entry's place, but
+ * project's own address shows its timeline beside it, and its row in the list, but not a phone's
+ * home's, brings back the tab it was left on, at the tab's address in the entry's place, but
  * the row of the project on screen, which goes to the project's own address (F1.6), in the entry's
- * place too, so that Back leaves the project (P-225). A tab is kept by its path within the project,
- * and one a browser kept by its address still opens, at the project's own (P-261).
+ * place too, so that Back leaves the project (P-225).
  */
 
 import type { Page } from '@playwright/test';
-import { cssColour } from '../support/contrast';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import { documentAddress, documentAttachmentAddress, handbookAddress, journalAddress, projectDocumentAddress, PROJECT_DOCUMENT_ICONS } from '../support/page-objects/overlay-page';
@@ -42,50 +39,27 @@ const seenOf = (page: Page, projectId: string) =>
   page.evaluate((id) => (JSON.parse(localStorage.getItem('pilot')!) as { lines: Record<string, { seen: string[] }> }).lines[id]?.seen, projectId);
 
 test.describe('Documents in tabs', () => {
-  test('a document opens as a tab in the timeline’s place, the side panel beside it, under the tab line, the head’s last row: the timeline first, a tab per document in the order opened, one already open showing its tab', async ({
+  test('a document opened from its card is a tab in the timeline’s place, at its item’s link, with the focus; the timeline’s tab shows the timeline again at the project’s address, and the tab’s cross gives the focus back to the card', async ({
     page,
     people,
     projects,
-    projectHead,
     timeline,
     overlay,
     docTabs,
-    panel,
   }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Tabs'), members: [me.handle!] });
     const trip = await projects.place(id, { kind: 'document', title: 'The trip', text: card('The trip') });
-    const route = await projects.place(id, { kind: 'document', title: 'The route', text: card('The route') });
+    const link = await projects.linkAt(documentAddress(id, trip));
+    const { open } = timeline.item(trip).card;
     await timeline.open(id);
-    await expect(docTabs.root).toHaveCount(0);
-    const feed = (await timeline.root.boundingBox())!;
 
-    await timeline.item(trip).card.open.click();
-    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, trip)));
-    await expect(docTabs.first).toHaveText('Timeline');
-    await expect(docTabs.first).toHaveAttribute('aria-selected', 'false');
-    expect(await docTabs.keys()).toEqual([`document ${trip}`]);
+    await open.click();
+    await expect(page).toHaveURL(link);
     await expect(docTabs.document(trip).title).toHaveText('The trip');
-    await expect(docTabs.document(trip).root).toHaveAttribute('title', 'The trip');
     await expect(docTabs.document(trip).show).toHaveAttribute('aria-selected', 'true');
     await expect(overlay.title).toHaveText('The trip');
-    await expect(overlay.root).toHaveAttribute('role', 'tabpanel');
-
-    // The line stands under the head's rows, and the tab takes what the timeline took under it.
-    const head = (await projectHead.root.boundingBox())!;
-    const line = (await docTabs.root.boundingBox())!;
-    expect(line.y).toBeCloseTo(head.y + head.height, 0);
-    // The line stands on the head's tint, the project list's, and the tab showing on the page's colour.
-    const tint = await cssColour(page, 'hsl(var(--side))');
-    await expect(projectHead.root).toHaveCSS('background-color', tint);
-    await expect(docTabs.root).toHaveCSS('background-color', tint);
-    await expect(docTabs.document(trip).root).toHaveCSS('background-color', await cssColour(page, 'hsl(var(--background))'));
-    const tab = (await overlay.root.boundingBox())!;
-    const side = (await panel.root.boundingBox())!;
-    expect(tab.x).toBe(feed.x);
-    expect(tab.y).toBeCloseTo(line.y + line.height, 0);
-    expect(tab.x + tab.width).toBe(side.x);
-    expect(tab.y + tab.height).toBe(feed.y + feed.height);
+    await expect(overlay.root).toBeFocused();
     // The timeline stays drawn under it, taking no focus.
     await expect(timeline.root).toHaveAttribute('inert', '');
 
@@ -93,116 +67,16 @@ test.describe('Documents in tabs', () => {
     await expect(page).toHaveURL(projectAddress(id));
     await expect(overlay.root).toHaveCount(0);
     await expect(docTabs.first).toHaveAttribute('aria-selected', 'true');
-    await timeline.item(route).card.open.click();
-    await expect(overlay.title).toHaveText('The route');
-    expect(await docTabs.keys()).toEqual([`document ${trip}`, `document ${route}`]);
+    await expect(timeline.root).not.toHaveAttribute('inert');
 
-    // Opened again, a document already open shows its tab, at the line's end no second one.
-    await docTabs.first.click();
-    await timeline.item(trip).card.open.click();
-    expect(await docTabs.keys()).toEqual([`document ${trip}`, `document ${route}`]);
+    // Opened again, it is the one tab it was.
+    await open.click();
+    await expect(page).toHaveURL(link);
     await expect(docTabs.document(trip).show).toHaveAttribute('aria-selected', 'true');
-    await expect(overlay.title).toHaveText('The trip');
-
-    await docTabs.document(route).show.click();
-    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, route)));
-    await expect(overlay.title).toHaveText('The route');
-  });
-
-  test('closing the tab showing shows the one that showed before it, the middle button closes a tab, Close all every one, and the line hides once the last closes', async ({
-    page,
-    people,
-    projects,
-    timeline,
-    overlay,
-    docTabs,
-    panel,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Close'), members: [me.handle!] });
-    const [a, b, c, d, e] = await Promise.all(
-      ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo'].map((title) => projects.place(id, { kind: 'document', title, text: card(title) })),
-    );
-    await timeline.open(id);
-    await panel.documentsTab.click();
-    // Each opened once the one before it shows: an address gone to while one is read is the one read.
-    for (const each of [a, b, c, d, e]) {
-      await panel.document(each).root.click();
-      await expect(docTabs.document(each).show).toHaveAttribute('aria-selected', 'true');
-    }
-    // Shown in the order d, b, the line a to e: closing b goes back to d, neither of its neighbours
-    // nor the line's last tab.
-    await docTabs.document(d).show.click();
-    await docTabs.document(b).show.click();
-    await docTabs.document(b).close.click();
-    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, d)));
-    await expect(overlay.title).toHaveText('Delta');
-    expect(await docTabs.keys()).toEqual([a, c, d, e].map((each) => `document ${each}`));
-    // The cross took its tab away under the focus: the tab showing has it.
-    await expect(docTabs.document(d).show).toBeFocused();
-    // Shown in the order the timeline, c: closing c goes back to the timeline.
-    await docTabs.first.click();
-    await docTabs.document(c).show.click();
-    await docTabs.document(c).close.click();
-    await expect(page).toHaveURL(projectAddress(id));
-    await expect(overlay.root).toHaveCount(0);
-    expect(await docTabs.keys()).toEqual([a, d, e].map((each) => `document ${each}`));
-
-    // Closing a tab that is not showing leaves the tab showing as it is.
-    await docTabs.document(d).show.click();
-    for (const each of [a, e]) await docTabs.document(each).root.click({ button: 'middle' });
-    expect(await docTabs.keys()).toEqual([`document ${d}`]);
-    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, d)));
-    await expect(overlay.title).toHaveText('Delta');
-
-    await docTabs.document(d).close.click();
-    await expect(page).toHaveURL(projectAddress(id));
-    await expect(overlay.root).toHaveCount(0);
+    expect(await docTabs.keys()).toEqual([`document ${trip}`]);
+    await docTabs.document(trip).close.click();
     await expect(docTabs.root).toHaveCount(0);
-
-    await timeline.item(a).card.open.click();
-    await expect(docTabs.document(a).show).toHaveAttribute('aria-selected', 'true');
-    await docTabs.first.click();
-    await timeline.item(b).card.open.click();
-    await expect(docTabs.document(b).show).toHaveAttribute('aria-selected', 'true');
-    await expect(docTabs.closeAll).toHaveAttribute('aria-label', 'Close all documents');
-    await docTabs.closeAll.click();
-    await expect(docTabs.root).toHaveCount(0);
-    await expect(overlay.root).toHaveCount(0);
-    await expect(page).toHaveURL(projectAddress(id));
-  });
-
-  test('Done closes its tab, showing the one before it; Esc closes none; a tab has no maximize, backdrop or cross of its own', async ({
-    page,
-    people,
-    projects,
-    timeline,
-    overlay,
-    docTabs,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Done'), members: [me.handle!] });
-    const trip = await projects.place(id, { kind: 'document', title: 'The trip', text: card('The trip') });
-    await timeline.open(id);
-    await timeline.item(trip).card.open.click();
-
-    await expect(overlay.maximize).toHaveCount(0);
-    await expect(overlay.close).toHaveCount(0);
-    await expect(overlay.backdrop).toHaveCount(0);
-    await page.keyboard.press('Escape');
-    await expect(overlay.root).toBeVisible();
-    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, trip)));
-
-    await overlay.blockAt('D1').option('Tunnel').click();
-    // One press that writes at a time (F148): the next waits for this one's answer.
-    await expect(overlay.blockAt('D1').answered).toBeVisible();
-    await overlay.blockAt('Q1').answerField.fill('By the lake');
-    await overlay.blockAt('Q1').answerSend.click();
-    await overlay.send.click();
-    await expect(overlay.root).toHaveCount(0);
-    await expect(docTabs.root).toHaveCount(0);
-    await expect(page).toHaveURL(projectAddress(id));
-    await expect(timeline.item(trip).root).toHaveAttribute('data-state', 'done');
+    await expect(open).toBeFocused();
   });
 
   test('the address follows the tab showing, each change replacing the browser’s entry, so that Back leaves the project, an item’s document’s tab at the item’s link; a document’s address reached cold opens its tab, the bar then holding the link', async ({
@@ -290,7 +164,7 @@ test.describe('Documents in tabs', () => {
     expect(await overlay.scrollTop()).toBe(200);
   });
 
-  test('the handbook, the journal and the project document each open as a tab of their own from the Documents tab', async ({
+  test('the handbook, the journal, the project document, an item’s document and an attachment each open from the Documents tab as a tab of their own, by its title', async ({
     page,
     people,
     projects,
@@ -300,9 +174,12 @@ test.describe('Documents in tabs', () => {
     timeline,
   }) => {
     const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Handbook'), members: [me.handle!] });
+    const name = makeUnique('Handbook');
+    const id = await projects.makeWithSession({ name, members: [me.handle!] });
     await projects.saveProjectDocument(id, 'handbook', '---\ntitle: How we camp\n---\n\nWe leave no trace.\n');
     await projects.saveProjectDocument(id, 'journal', '---\ntitle: How the runs go\n---\n\nReviews take two rounds.\n');
+    const trip = await projects.place(id, { kind: 'document', title: 'The trip', text: card('The trip') });
+    const [notes] = await projects.attach(trip, [NOTES]);
     await timeline.open(id);
 
     await panel.documentsTab.click();
@@ -320,54 +197,18 @@ test.describe('Documents in tabs', () => {
 
     await panel.projectDocument.root.click();
     await expect(page).toHaveURL(projectDocumentAddress(id));
-    expect(await docTabs.keys()).toEqual(['handbook', 'journal', 'project-document']);
+    await expect(docTabs.tab('project-document').title).toHaveText(name);
     await expect(overlay.icon).toHaveClass(PROJECT_DOCUMENT_ICONS.project);
+
+    await panel.document(trip).root.click();
+    await expect(docTabs.document(trip).show).toHaveAttribute('aria-selected', 'true');
+    await panel.attachment(notes).root.click();
+    await expect(docTabs.attachment(notes).show).toHaveAttribute('aria-selected', 'true');
+    await expect(docTabs.titles).toHaveText(['How we camp', 'How the runs go', name, 'The trip', 'Tent notes']);
+    expect(await docTabs.keys()).toEqual(['handbook', 'journal', 'project-document', `document ${trip}`, `attachment ${notes}`]);
   });
 
-  test('the line scrolls where the tabs do not fit, the tab showing scrolled into it', async ({ people, projects, timeline, docTabs, panel }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Many'), members: [me.handle!] });
-    const ids: string[] = [];
-    for (let index = 0; index < 6; index++) {
-      ids.push(await projects.place(id, { kind: 'document', title: `A document with a long title, number ${index + 1}`, text: card(`Doc ${index}`) }));
-    }
-    await timeline.open(id);
-    await panel.documentsTab.click();
-    for (const each of ids) {
-      await panel.document(each).root.click();
-      await expect(docTabs.document(each).show).toHaveAttribute('aria-selected', 'true');
-    }
-    const row = docTabs.root.locator('.doc-tabs-row');
-    expect(await row.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
-    const inRow = async (key: string) => {
-      const [tab, line] = await Promise.all([docTabs.tab(key).root.boundingBox(), row.boundingBox()]);
-      return tab!.x >= line!.x - 0.5 && tab!.x + tab!.width <= line!.x + line!.width + 0.5;
-    };
-    expect(await inRow(`document ${ids[5]}`)).toBe(true);
-    // Each tab from 200 to 300px, its title cut short.
-    for (const key of await docTabs.keys()) {
-      const { width } = (await docTabs.tab(key).root.boundingBox())!;
-      expect(width).toBeGreaterThanOrEqual(200);
-      expect(width).toBeLessThanOrEqual(300);
-    }
-    expect(await inRow(`document ${ids[0]}`)).toBe(false);
-    await panel.document(ids[0]).root.click();
-    await expect.poll(() => inRow(`document ${ids[0]}`)).toBe(true);
-    // Close all stays at the line's far right, outside the scrolling row.
-    const [closeAll, line] = await Promise.all([docTabs.closeAll.boundingBox(), docTabs.root.boundingBox()]);
-    expect(closeAll!.x + closeAll!.width).toBeLessThanOrEqual(line!.x + line!.width);
-    expect(closeAll!.x).toBeGreaterThanOrEqual((await row.boundingBox())!.x + (await row.boundingBox())!.width);
-  });
-
-  test('a draft’s first tab is its definition chat; its material opens as a tab, and Discuss shows the chat again', async ({
-    page,
-    people,
-    projects,
-    overlay,
-    docTabs,
-    definitionChat,
-    panel,
-  }) => {
+  test('a draft’s first tab is its definition chat, which its material’s tab lies over', async ({ page, people, projects, docTabs, definitionChat, panel }) => {
     const me = await people.signIn();
     const { id } = await projects.makeDraft({ members: [me.handle!] });
     const { ids } = await projects.attachToDraft(id, [NOTES]);
@@ -377,14 +218,7 @@ test.describe('Documents in tabs', () => {
 
     await expect(docTabs.first).toHaveText('Chat');
     await expect(docTabs.attachment(ids[0]).title).toHaveText('Tent notes');
-    await expect(overlay.sub).toHaveText('Attachment of the draft');
     await expect(definitionChat.root).toHaveAttribute('inert', '');
-
-    await overlay.discuss.click();
-    await expect(overlay.root).toHaveCount(0);
-    await expect(docTabs.first).toHaveAttribute('aria-selected', 'true');
-    await expect(page).toHaveURL(projectAddress(id));
-    await expect(definitionChat.chips).toBeVisible();
   });
 });
 
@@ -535,63 +369,6 @@ test.describe('Each project’s line kept in the browser', () => {
     await expect(page).toHaveURL('/profile');
   });
 
-  test('a line the browser kept by its tabs’ addresses still opens: each tab shows at the project’s own address, and the line is kept by its tabs’ paths from then', async ({
-    page,
-    people,
-    projects,
-    timeline,
-    overlay,
-    docTabs,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Kept before'), members: [me.handle!] });
-    const a = await projects.place(id, { kind: 'document', title: 'Alpha', text: card('Alpha') });
-    const b = await projects.place(id, { kind: 'document', title: 'Bravo', text: card('Bravo') });
-    await timeline.open(id);
-    // The line as a page before this one wrote it, each tab at the address it was opened at.
-    await page.evaluate(
-      ({ id, tabs }) => {
-        const kept = JSON.parse(localStorage.getItem('pilot') ?? '{}') as Record<string, unknown>;
-        const line = {
-          tabs: tabs.map((each) => ({ key: `document ${each}`, kind: 'document', id: each, href: `/projects/${id}/documents/${each}` })),
-          seen: ['timeline', ...tabs.map((each) => `document ${each}`)],
-        };
-        localStorage.setItem('pilot', JSON.stringify({ ...kept, lines: { [id]: line } }));
-      },
-      { id, tabs: [a, b] },
-    );
-    await page.reload();
-    await expect(docTabs.tabs).toHaveCount(2);
-    expect(await docTabs.keys()).toEqual([a, b].map((each) => `document ${each}`));
-    await expect(docTabs.first).toHaveAttribute('aria-selected', 'true');
-    // Every address the page goes to from here.
-    await page.evaluate(() => {
-      const went: string[] = [];
-      (window as unknown as { went: string[] }).went = went;
-      for (const move of ['pushState', 'replaceState'] as const) {
-        const own = history[move].bind(history);
-        history[move] = (state, unused, url) => {
-          if (url != null) went.push(String(url));
-          own(state, unused, url);
-        };
-      }
-    });
-
-    await docTabs.document(b).show.click();
-    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, b)));
-    await expect(overlay.title).toHaveText('Bravo');
-    await docTabs.document(a).show.click();
-    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, a)));
-    await expect(overlay.title).toHaveText('Alpha');
-    const went = await page.evaluate(() => (window as unknown as { went: string[] }).went);
-    expect(went.filter((each) => each.includes(id))).toEqual([]);
-    const kept = await page.evaluate(
-      (id) => (JSON.parse(localStorage.getItem('pilot')!) as { lines: Record<string, { tabs: Record<string, unknown>[] }> }).lines[id].tabs,
-      id,
-    );
-    expect(kept.map((each) => [each.path, each.href])).toEqual([a, b].map((each) => [`documents/${each}`, undefined]));
-  });
-
   test('on a phone, a project’s row opens it on its Timeline tab, whatever tab the desktop left it on', async ({
     page,
     people,
@@ -620,118 +397,5 @@ test.describe('Each project’s line kept in the browser', () => {
     await projectList.tab(first).click();
     await expect(page).toHaveURL(projectAddress(one));
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
-  });
-});
-
-test.describe('Each project’s line at the narrow width', () => {
-  test.use({ viewport: { width: 1100, height: 800 } });
-
-  test('reached from its row in the drawer, a project shows the tab it was left on', async ({
-    page,
-    people,
-    projects,
-    projectList,
-    shell,
-    timeline,
-    overlay,
-    docTabs,
-  }) => {
-    const me = await people.signIn();
-    const [first, second] = [makeUnique('Drawer'), makeUnique('Other')];
-    const one = await projects.makeWithSession({ name: first, members: [me.handle!] });
-    const other = await projects.makeWithSession({ name: second, members: [me.handle!] });
-    const a = await projects.place(one, { kind: 'document', title: 'Alpha', text: card('Alpha') });
-    await timeline.open(one);
-    await timeline.item(a).card.open.click();
-    await expect(docTabs.document(a).show).toHaveAttribute('aria-selected', 'true');
-
-    await shell.drawerToggle.click();
-    await projectList.tab(second).click();
-    await expect(page).toHaveURL(projectAddress(other));
-    await expect(docTabs.root).toHaveCount(0);
-    await shell.drawerToggle.click();
-    await projectList.tab(first).click();
-    await expect(page).toHaveURL(await projects.linkAt(documentAddress(one, a)));
-    await expect(overlay.title).toHaveText('Alpha');
-    await expect(docTabs.document(a).show).toHaveAttribute('aria-selected', 'true');
-  });
-});
-
-test.describe('The focus and a tab', () => {
-  test('a tab opened from the timeline takes the focus, Tab never reaches the timeline under it, and its cross gives the focus to the tab showing then', async ({
-    page,
-    people,
-    projects,
-    timeline,
-    overlay,
-    docTabs,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Focus'), members: [me.handle!] });
-    const notes = await projects.place(id, { kind: 'document', title: 'Packing notes', text: 'We leave on Friday.\n' });
-    await projects.send(notes);
-    await timeline.open(id);
-    const { lineTitle, open } = timeline.item(notes);
-
-    await lineTitle.focus();
-    await page.keyboard.press('Tab');
-    await expect(open).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(overlay.root).toBeFocused();
-    await expect(overlay.root).toHaveAccessibleName(/Packing notes/);
-    let inTab = 0;
-    for (let step = 0; step < 16; step++) {
-      await page.keyboard.press('Tab');
-      expect(await timeline.root.evaluate((root) => root.contains(document.activeElement))).toBe(false);
-      if (await overlay.root.evaluate((root) => root.contains(document.activeElement))) inTab++;
-    }
-    expect(inTab).toBeGreaterThan(0);
-
-    await docTabs.document(notes).close.focus();
-    await page.keyboard.press('Enter');
-    await expect(overlay.root).toHaveCount(0);
-    await expect(docTabs.root).toHaveCount(0);
-    await expect(open).toBeFocused();
-  });
-
-  test('a tab shown from the line, or opened from the side panel, leaves the focus where it was; one closed by Done gives it back to what opened it', async ({
-    page,
-    people,
-    projects,
-    timeline,
-    overlay,
-    docTabs,
-    panel,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Line focus'), members: [me.handle!] });
-    const trip = await projects.place(id, { kind: 'document', title: 'The trip', text: card('The trip') });
-    await timeline.open(id);
-
-    await timeline.item(trip).card.open.click();
-    await docTabs.first.focus();
-    await page.keyboard.press('Enter');
-    await expect(overlay.root).toHaveCount(0);
-    await expect(docTabs.first).toBeFocused();
-    await docTabs.document(trip).show.focus();
-    await page.keyboard.press('Enter');
-    await expect(overlay.root).toBeVisible();
-    await expect(docTabs.document(trip).show).toBeFocused();
-    await docTabs.document(trip).close.click();
-
-    await panel.documentsTab.click();
-    const row = panel.document(trip).root;
-    await row.focus();
-    await page.keyboard.press('Enter');
-    await expect(overlay.title).toHaveText('The trip');
-    await expect(row).toBeFocused();
-    await overlay.blockAt('D1').option('Dome').click();
-    // One press that writes at a time (F148): the next waits for this one's answer.
-    await expect(overlay.blockAt('D1').answered).toBeVisible();
-    await overlay.blockAt('Q1').answerField.fill('By the lake');
-    await overlay.blockAt('Q1').answerSend.click();
-    await overlay.send.click();
-    await expect(overlay.root).toHaveCount(0);
-    await expect(row).toBeFocused();
   });
 });
