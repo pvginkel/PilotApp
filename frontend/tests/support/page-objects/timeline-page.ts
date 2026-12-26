@@ -145,14 +145,6 @@ export class TimelinePage {
       lineClose: root.getByTestId('timeline.line.close'),
       /** A done work item's Debrief, shown always where its stage session gave a debrief (F26.6). */
       debrief: root.getByTestId('timeline.line.debrief'),
-      /**
-       * The menu a tap opens on a phone on a line with nothing behind it, a done wait's or that of an
-       * item Pilot is working on before its read: its row of Pilot's job on it, *Copy link* and
-       * its Discuss (F13.9, F187.2).
-       */
-      lineMenu: root.getByTestId('timeline.line.menu'),
-      lineMenuLink: root.getByTestId('timeline.line.menu.link'),
-      lineMenuDiscuss: root.getByTestId('timeline.line.menu.discuss'),
       /** What Pilot does on an item that is Pilot's, its line's button, and its pulsing dot (F13.7). */
       pilots: {
         root: root.getByTestId('timeline.line.pilots'),
@@ -161,23 +153,19 @@ export class TimelinePage {
       /**
        * Pilot's job on the item (F59.1), in its line or its head: the button in whichever form it
        * stands, `data-form` `running`, `failed`, `stopped` or `ended` and `data-state` the job's
-       * session's; its dot while it is under way, and its Retry once it failed or stopped, with its
-       * question, the app's one question under it: its act Retry and Cancel. A done
+       * session's; its dot while it is under way, and its Retry once it failed or stopped. A done
        * line's ended mark shows off a phone only while the mouse is on its `line` or the focus in it.
        */
       job: {
         root: root.getByTestId('timeline.job'),
         pulse: root.getByTestId('timeline.job.pulse'),
         retry: root.getByTestId('timeline.job.retry'),
-        retryAsk: askOf(this.page, 'timeline.job.retry-ask'),
       },
       /** *In the chat* after a one-ask item's answer given in the chat. */
       lineInChat: root.getByTestId('timeline.line.in-chat'),
       /** The attachments' chips, and each by its attachment's id. */
       attachments: root.getByTestId('timeline.attachment'),
       attachment: (attachmentId: string) => root.locator(`[data-testid="timeline.attachment"][data-attachment-id="${attachmentId}"]`),
-      /** A done line's indicator of the one attachment. */
-      lineAttachment: root.getByTestId('timeline.line.attachment'),
       block: blockParts(this.page, root.getByTestId('timeline.block')),
       confirm: this.confirm(root),
       /** The archive question's two buttons, which choose, and its Send (F5.6). */
@@ -254,12 +242,8 @@ export class TimelinePage {
       wait: {
         /** The head's one button, *Check now* or *Skip wait* (F27.3). */
         request: root.getByTestId('timeline.wait.request'),
-        /** A card wait's cards and states, and each card on its own. */
+        /** A card wait's cards and states. */
         on: root.getByTestId('timeline.wait.on'),
-        cards: root.getByTestId('timeline.wait.card'),
-        since: root.getByTestId('timeline.wait.since'),
-        /** A timed wait's due time from now, and what Pilot did once it fired. */
-        due: root.getByTestId('timeline.wait.due'),
         /** Its firings' lines, a timed wait's due time's not among them. */
         firings: root.getByTestId('timeline.wait.firing'),
         /** The note Pilot closed it with, under its done line's title. */

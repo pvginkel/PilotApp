@@ -589,6 +589,26 @@ class TestUndo:
         assert response.status_code == 204
         assert _done(item) == (None, None)
 
+    def test_undo_of_another_persons_answer(
+        self,
+        client: FlaskClient,
+        container: ServiceContainer,
+        session: Session,
+        camp: Project,
+        run: models.Session,
+    ) -> None:
+        ben = container.test_data_service().person("ben", "Ben Example")
+        item = _bear(container, camp, run, "decision", DECISION)
+        document = session.get_one(Document, item.id)
+        container.record_service().answer(document, "D1", ben, "Dome")
+        _sign_in(client)
+
+        response = client.post(f"{ITEMS}/{item.id}/undo")
+
+        assert response.status_code == 204
+        assert _done(item) == (None, None)
+        assert _block(session, item, "D1").answer is None
+
     def test_undo_the_record_refuses_conflicts(
         self,
         client: FlaskClient,

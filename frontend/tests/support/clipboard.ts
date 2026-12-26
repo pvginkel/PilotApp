@@ -1,8 +1,8 @@
 /**
  * The page's clipboard, for a spec of a copy button: `allowClipboard` before the page copies, then
- * `copied` reads what it holds, as text, and `copiedHtml` as HTML; `expectCopied` waits for a copy
- * button's answer, the check in the success green and the toast (F187.3). A page given no
- * permission is refused the copy by the browser itself.
+ * `copied` reads what it holds, as text; `expectCopied` waits for a copy button's answer, the check
+ * in the success green and the toast (F187.3). A page given no permission is refused the copy by the
+ * browser itself.
  */
 
 import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
@@ -14,13 +14,6 @@ export async function allowClipboard(context: BrowserContext): Promise<void> {
 
 export function copied(page: Page): Promise<string> {
   return page.evaluate(() => navigator.clipboard.readText());
-}
-
-export function copiedHtml(page: Page): Promise<string> {
-  return page.evaluate(async () => {
-    const [item] = await navigator.clipboard.read();
-    return (await item!.getType('text/html')).text();
-  });
 }
 
 /** `button` copied: its check in the success green, and the toast saying `words`. */

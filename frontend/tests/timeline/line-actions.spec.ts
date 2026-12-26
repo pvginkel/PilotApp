@@ -1,91 +1,18 @@
 /**
- * A done line's actions under the mouse (F13.8): what the line says shows always, its actions — Open,
- * Undo, the link icon and Discuss, side by side with no gap (F187.2) — only while the mouse is on
- * the line or the focus in it, taking no room until then
- * and adding no height; its title opens the document behind the line in its tab. That they show always
- * on a screen with no hover is src/components/timeline/item.touch.test.tsx's. A work item's line,
- * its Debrief, which never moves as they show (F26.6, D158), and what its title opens are
- * src/components/timeline/item.browser.test.tsx's, and the focus back on its Open once the session log closes
+ * A done line's title (F13.3) opens the document behind the line in its tab, from the mouse or the
+ * keyboard. The line's actions, shown under the mouse (F13.8), are, in src/components/timeline,
+ * item-line-acts.browser.test.tsx's, on a screen with no hover item.touch.test.tsx's; a work item's
+ * line, its Debrief, which never moves as they show (F26.6, D158), and what its title opens are
+ * item.browser.test.tsx's, and the focus back on its Open once the session log closes
  * src/components/shared/pop-sheet.browser.test.tsx's.
  */
 
-import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import { documentAddress } from '../support/page-objects/overlay-page';
 import { projectAddress } from '../support/projects';
 
 const DECISION = 'Which tent do we take?\n\n```decision id=D1\noptions:\n  - Dome\n  - Tunnel\n```\n';
-const NOTES = { title: 'Tent notes', filename: 'tent-notes.md', content_type: 'text/markdown', content: '# Tents\n' };
-
-const height = async (locator: Locator) => (await locator.boundingBox())!.height;
-const box = async (locator: Locator) => (await locator.boundingBox())!;
-/** The mouse off every line, on the top bar. */
-const away = (page: Page) => page.mouse.move(1, 1);
-
-test.describe('A done line’s actions', () => {
-  test('show only under the mouse or with the focus in the line, taking no room and adding no height; what it says shows always', async ({
-    page,
-    people,
-    projects,
-    timeline,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Under the mouse'), members: [me.handle!] });
-    const decision = await projects.place(id, { kind: 'decision', title: 'Which tent?', text: DECISION });
-    await projects.attach(decision, [NOTES]);
-    await projects.answer(decision, 'D1', 'Tunnel', 'Lighter to carry');
-    await timeline.open(id);
-    const item = timeline.item(decision);
-    const actions = [item.open, item.undo, item.lineLink, item.lineDiscuss];
-
-    await away(page);
-    await expect(item.root).toHaveAttribute('data-state', 'done');
-    for (const action of actions) {
-      await expect(action).toHaveCount(1);
-      await expect(action).toBeHidden();
-    }
-    for (const said of [item.lineKind, item.lineTitle, item.said, item.lineAttachment, item.lineTime]) await expect(said).toBeVisible();
-    const [line, title, attachment] = await Promise.all([box(item.line), box(item.lineTitle), box(item.lineAttachment)]);
-
-    await item.line.hover();
-    for (const action of actions) await expect(action).toBeVisible();
-    expect(await height(item.line)).toBe(line.height);
-    // The actions take the title's room, before the indicator, which stays and touches them.
-    expect((await box(item.lineTitle)).width).toBeLessThan(title.width - 3 * 20);
-    expect((await box(item.lineAttachment)).x).toBe(attachment.x);
-    // The link icon immediately left of Discuss, the icons side by side with no gap (F187.2).
-    const [link, discuss] = await Promise.all([box(item.lineLink), box(item.lineDiscuss)]);
-    expect(link.x + link.width).toBeCloseTo(discuss.x, 0);
-    expect(discuss.x + discuss.width).toBeCloseTo(attachment.x, 0);
-    for (const action of actions) {
-      const { y, height: tall } = await box(action);
-      expect(y).toBeGreaterThanOrEqual(line.y);
-      expect(y + tall).toBeLessThanOrEqual(line.y + line.height);
-    }
-
-    await away(page);
-    for (const action of actions) await expect(action).toBeHidden();
-    expect((await box(item.lineTitle)).width).toBe(title.width);
-    expect((await box(item.lineAttachment)).x).toBe(attachment.x);
-
-    // From the keyboard: the focus on the title shows them, and Tab goes on through them.
-    await item.lineTitle.focus();
-    await expect(item.open).toBeVisible();
-    await page.keyboard.press('Tab');
-    await expect(item.open).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(item.undo).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(item.lineLink).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(item.lineDiscuss).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(item.lineAttachment).toBeFocused();
-    await expect(item.lineDiscuss).toBeVisible();
-    expect(await height(item.line)).toBe(line.height);
-  });
-});
 
 test.describe('A done line’s title', () => {
   test('opens its document in a tab, from the mouse or the keyboard, a link named by the title', async ({ page, people, projects, timeline, docTabs }) => {
