@@ -8,7 +8,8 @@
  * Top to bottom (the mockup's `frame.js`): the line of view tabs, while more than one is open
  * (`view-tabs.tsx`); then the tab at hand: on the new tab's panel (`views-panel.tsx`), or its view, the
  * global toolbar, with one view its tab at the toolbar's left and copy-plus at its end; the banner, what
- * failed; the main area, which scrolls, holding the view's scope (`scope.tsx`) and its card: its head, the
+ * failed; the main area, which scrolls, holding the view's scope (`scope.tsx`) and its card
+ * (`view-card.tsx`, which draws these boxes and what stands in the card): its head, the
  * view's toolbar (`card-head.tsx`), then the view as rows, a row of which drills into its value
  * (`use-drills.ts`), as a table (`rows-table.tsx`), which scrolls inside the card, the main area then
  * standing still at the room it has, or in order or over time as a series (`series-chart.tsx`), whose points
@@ -45,14 +46,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSseContext } from '@/contexts/sse-context';
 import { ByCounts, useByCountTasks, useCountFollowed } from '@/hooks/use-by-counts';
 import { useCallReads } from '@/hooks/use-call-reads';
-import { useCallSelection, type CallSelection, type SelectedFrom } from '@/hooks/use-call-selection';
+import { useCallSelection, type SelectedFrom } from '@/hooks/use-call-selection';
 import { useChartWindow, type ChartWindow } from '@/hooks/use-chart-window';
-import { ReadFailures, shapeOf, useDashboardView, useReadFailures, type Failure } from '@/hooks/use-dashboard-view';
-import { useDrawer, type DrawerMoves } from '@/hooks/use-drawer';
+import { drawnBy, ReadFailures, shapeOf, useDashboardView, useReadFailures, type DashboardView, type Failure } from '@/hooks/use-dashboard-view';
+import { useDrawer } from '@/hooks/use-drawer';
 import { useDrills } from '@/hooks/use-drills';
-import { useFocus, type FocusMoves } from '@/hooks/use-focus';
-import { useKeptScroll, type KeptBox } from '@/hooks/use-kept-scroll';
-import { useMeasureHeads, type Heads } from '@/hooks/use-measure-heads';
+import { useFocus } from '@/hooks/use-focus';
+import { useKeptScroll } from '@/hooks/use-kept-scroll';
+import { useMeasureHeads } from '@/hooks/use-measure-heads';
 import { useHeldTexts } from '@/hooks/use-reader-texts';
 import { ScreenInView } from '@/hooks/use-screens';
 import { useSeriesEvents } from '@/hooks/use-series-events';
@@ -67,25 +68,21 @@ import { itemLeft, UNSORTED, type ItemSorts } from '@/lib/dashboard/items';
 import { addressQuery, answerQuery, callsQuery, eventsQuery, itemsQuery, knowNormal, quickFilterCountsQuery, stateOf } from '@/lib/dashboard/queries';
 import { readIn } from '@/lib/dashboard/reader';
 import type { Rows } from '@/lib/dashboard/rows-layout';
-import { drawerNamed, focusNamed, valuesNamed, type LabelOf } from '@/lib/dashboard/scope';
-import type { SeriesEvents } from '@/lib/dashboard/series-events';
+import { drawerNamed, focusNamed, valuesNamed } from '@/lib/dashboard/scope';
 import type { Series } from '@/lib/dashboard/series-layout';
 import { seriesLine } from '@/lib/dashboard/series-window';
 import { settle } from '@/lib/dashboard/sorts';
 import { answerKey, countsKey, eventsKey, formKey, isSeries, itemsKey, placeKey, readState, scopeKey, writeState, type ViewState } from '@/lib/dashboard/state';
 import { stepped, stepsAt, undone, windowed, type Steps, type WindowLine } from '@/lib/dashboard/window';
-import { cn } from '@/lib/utils';
 import { Banner, type Wrote } from './banner';
 import { CardHead } from './card-head';
 import { ItemsDrawer } from './items-drawer';
-import { DragLayer, Refused } from './measure-heads';
-import { RowsChart } from './rows-chart';
-import { RowsTable } from './rows-table';
+import { DragLayer } from './measure-heads';
 import { ResetButton, SaveViewButton } from './save-view';
 import { Scope } from './scope';
-import { SeriesChart } from './series-chart';
 import { SeriesOptions } from './series-options';
 import { TimePicker } from './time-picker';
+import { ViewChart, ViewFrame } from './view-card';
 import { NewViewButton, OneTab, ViewTabLine } from './view-tabs';
 import { ViewsPanel } from './views-panel';
 import { WindowTools } from './window-tools';
@@ -175,23 +172,6 @@ function NewTab({ tab, moves, wrote }: Pick<ViewProps, 'tab' | 'moves' | 'wrote'
 function WordsAgain() {
   useWordsAgain();
   return null;
-}
-
-type DashboardView = ReturnType<typeof useDashboardView>;
-
-/** The answer drawn: a series, or rows, and those as a table or not; and the state it is of. */
-interface Drawn {
-  series: Series | undefined;
-  rows: Rows | undefined;
-  table: boolean;
-  state: ViewState | null;
-}
-
-/** What the view draws. */
-function drawnBy({ answer, table }: DashboardView): Drawn {
-  if (answer === undefined) return { series: undefined, rows: undefined, table, state: null };
-  const series = 'points' in answer ? answer : undefined;
-  return { series, rows: 'rows' in answer ? answer : undefined, table: table && series === undefined, state: readState(stateOf(answer.address)) };
 }
 
 /** The window of time of the view's answer, which is of the state `drawn`, where that is of the time shown. */
@@ -306,55 +286,56 @@ function View(props: ViewProps) {
     <>
       <ViewBar tab={tab} now={now} one={one} moves={moves} state={state} words={words} window={windowIn(view, drawn.state)} onState={place} />
       <Banner failures={[view.failure, ...reads, wrote.failure]} onClose={(failure) => failure === wrote.failure && wrote.close()} />
-      <div ref={setBody} className="dash-body">
-        <div ref={table ? undefined : mainScroll.scrollRef} className={cn('dash-main', table && 'fit')} aria-busy={counting} data-testid="dashboard.main">
-          {state !== null && <Scope state={state} label={label} words={words} onState={place} />}
-          <section className={changing ? 'dash-card changing' : 'dash-card'} aria-label="View" aria-busy={changing} data-testid="dashboard.card">
-            {state !== null && (
-              <CardHead
-                state={state}
-                rows={rows}
-                words={words}
-                tools={line !== null && <WindowTools window={windowing.chartWindow} whole={line.wholeWords} steps={windowing.zooms} onUndo={windowing.undo} />}
-                options={
-                  isSeries(state) && series !== undefined ? (
-                    <>
-                      <WordsAgain />
-                      <SeriesOptions state={state} series={series} zoom={view.zoom} events={events} words={words} onState={(next) => place(next, true)} />
-                    </>
-                  ) : null
-                }
-                onItems={drawer!.toggle}
-                onState={place}
-              />
-            )}
-            <div className="dash-chart">
-              {heads === null ? (
-                <p className="empty">Loading the view…</p>
-              ) : (
-                <ViewChart
-                  view={view}
-                  drawn={drawn}
-                  heads={heads}
-                  words={words}
-                  label={label}
-                  events={events}
-                  chartWindow={windowing.chartWindow}
-                  onLook={(next) => place(next, true)}
-                  focus={focus}
-                  drills={drills}
-                  onItems={drawer?.list}
-                  selection={selection}
-                  tableRef={tableScroll.scrollRef}
-                />
-              )}
-            </div>
-          </section>
-        </div>
-        {state !== null && state.drawer && (
-          <ItemsDrawer tab={tab.id} body={body} state={state} selection={selection} moves={drawer!} focus={focus} label={label} words={words} sorts={itemSorts} onSorts={onItemSorts} kept={drawerScroll} />
-        )}
-      </div>
+      <ViewFrame
+        table={table}
+        changing={changing}
+        filling={counting}
+        bodyRef={setBody}
+        mainRef={mainScroll.scrollRef}
+        scope={state !== null && <Scope state={state} label={label} words={words} onState={place} />}
+        head={
+          state !== null && (
+            <CardHead
+              state={state}
+              rows={rows}
+              words={words}
+              tools={line !== null && <WindowTools window={windowing.chartWindow} whole={line.wholeWords} steps={windowing.zooms} onUndo={windowing.undo} />}
+              options={
+                isSeries(state) && series !== undefined ? (
+                  <>
+                    <WordsAgain />
+                    <SeriesOptions state={state} series={series} zoom={view.zoom} events={events} words={words} onState={(next) => place(next, true)} />
+                  </>
+                ) : null
+              }
+              onItems={drawer!.toggle}
+              onState={place}
+            />
+          )
+        }
+        drawer={
+          state !== null &&
+          state.drawer && (
+            <ItemsDrawer tab={tab.id} body={body} state={state} selection={selection} moves={drawer!} focus={focus} label={label} words={words} sorts={itemSorts} onSorts={onItemSorts} kept={drawerScroll} />
+          )
+        }
+      >
+        <ViewChart
+          view={view}
+          drawn={drawn}
+          heads={heads}
+          words={words}
+          label={label}
+          events={events}
+          chartWindow={windowing.chartWindow}
+          onLook={(next) => place(next, true)}
+          focus={focus}
+          drills={drills}
+          onItems={drawer?.list}
+          selection={selection}
+          tableRef={tableScroll.scrollRef}
+        />
+      </ViewFrame>
       {heads !== null && <DragLayer layer={heads.layer} />}
       {state !== null && <WordsAgain />}
       {heads !== null && <WordsAgain />}
@@ -383,59 +364,6 @@ function ViewBar({ tab, now, one, moves, state, words, window, onState }: ViewBa
       <SaveViewButton tab={tab} now={now} />
       {one && <NewViewButton moves={moves} />}
     </div>
-  );
-}
-
-interface ViewChartProps {
-  view: DashboardView;
-  drawn: Drawn;
-  heads: Heads;
-  words: Words;
-  label: LabelOf;
-  events: SeriesEvents | null;
-  chartWindow: ChartWindow;
-  /** Takes a change of the view's look, in place of the entry. */
-  onLook: (next: ViewState) => void;
-  focus: FocusMoves;
-  drills: ReturnType<typeof useDrills>;
-  /** Lists the items of a row, or of all; none before there is a state. */
-  onItems: DrawerMoves['list'] | undefined;
-  selection: CallSelection | null;
-  /** The ref of the box a table scrolls in. */
-  tableRef: KeptBox['scrollRef'];
-}
-
-/** What the view draws under its card's head: its answer as a series, as a table or as rows, whose controls lead somewhere only while the answer is of the view at hand. */
-function ViewChart({ view, drawn, heads, words, label, events, chartWindow, onLook, focus, drills, onItems, selection, tableRef }: ViewChartProps) {
-  const { answer, state, relative, zoom, inPlace } = view;
-  const { series, rows, table } = drawn;
-  const inColor = state !== null && answer !== undefined && (answer.color?.key ?? null) === state.color;
-  const light = inColor ? (lit: ViewState['lit']) => onLook({ ...state, lit }) : undefined;
-  const ringed = inPlace ? focus : undefined;
-  const listItems = inPlace ? onItems : undefined;
-  return (
-    <>
-      <Refused heads={heads} words={words} />
-      {series !== undefined && (
-        <SeriesChart
-          series={series}
-          heads={heads}
-          words={words}
-          draw={heads.state.draw}
-          markers={heads.state.markers}
-          events={events}
-          eventKinds={heads.state.events}
-          relative={relative}
-          onLit={light}
-          focus={drawn.state!.focus === null ? null : label(drawn.state!.focus.dimension, drawn.state!.focus.key)}
-          onDropFocus={ringed?.drop}
-          zoom={zoom}
-          chartWindow={chartWindow}
-          drill={drills.series}
-        />
-      )}
-      {rows !== undefined && (table ? <RowsTable rows={rows} heads={heads} words={words} onItems={listItems} scrollRef={tableRef} /> : <RowsChart rows={rows} heads={heads} words={words} relative={relative} onLit={light} onDrill={drills.rows} selection={selection} onItems={listItems} focus={ringed} />)}
-    </>
   );
 }
 

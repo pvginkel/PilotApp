@@ -10,6 +10,8 @@
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { addressQuery, answerQuery, stateOf, type Answer, type Shape } from '@/lib/dashboard/queries';
+import type { Rows } from '@/lib/dashboard/rows-layout';
+import type { Series } from '@/lib/dashboard/series-layout';
 import { answerKey, isSeries, placeKey, readState, type ViewState } from '@/lib/dashboard/state';
 import { sameZoom, type Zoom } from '@/lib/dashboard/window';
 import { useUiStateInstrumentation } from '@/lib/test/ui-state';
@@ -67,7 +69,7 @@ export function useFailureStands(failure: Failure | null): void {
   useEffect(() => () => stand(reader, null), [stand, reader]);
 }
 
-interface DashboardView {
+export interface DashboardView {
   /** The state in its normal form, the last the server wrote back; none before the first. */
   state: ViewState | null;
   /** The answer drawn: the state's, else the last one drawn; none before the first. */
@@ -129,4 +131,19 @@ export function useDashboardView(written: string | null): DashboardView {
     changing: answer.isPlaceholderData || (written !== null && address.isPending),
     failure: failureOf(address) ?? failureOf(answer),
   };
+}
+
+/** The answer drawn: a series, or rows, and those as a table or not; and the state it is of. */
+export interface Drawn {
+  series: Series | undefined;
+  rows: Rows | undefined;
+  table: boolean;
+  state: ViewState | null;
+}
+
+/** What the view draws. */
+export function drawnBy({ answer, table }: Pick<DashboardView, 'answer' | 'table'>): Drawn {
+  if (answer === undefined) return { series: undefined, rows: undefined, table, state: null };
+  const series = 'points' in answer ? answer : undefined;
+  return { series, rows: 'rows' in answer ? answer : undefined, table: table && series === undefined, state: readState(stateOf(answer.address)) };
 }

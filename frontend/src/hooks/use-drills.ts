@@ -28,7 +28,7 @@ export interface SeriesDrill {
 /** What a click on a row, by its place in the answer, does; none for one that leads nowhere. */
 export type RowsDrill = (index: number) => (() => void) | null;
 
-interface Drills {
+export interface Drills {
   rows: RowsDrill | undefined;
   series: SeriesDrill | undefined;
 }
