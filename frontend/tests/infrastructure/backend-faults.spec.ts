@@ -3,9 +3,9 @@
  * fails a spec that leaves its backend's statement over 2,000 characters untaken, and `poolGuard` one
  * that leaves its backend's nesting, a second connection of the pool checked out while it held one.
  * Each spec has the backend make its fault through a testing route, POST
- * /api/testing/statement-cap/send, as statement-cap.spec.ts does, or POST /api/testing/pool-guard/nest,
- * and leaves it to its fixture, under `test.fail()`: it passes only as the fixture fails it. One fault
- * to a spec, so that the other fixture's failure cannot pass it.
+ * /api/testing/statement-cap/send or POST /api/testing/pool-guard/nest, and leaves it to its fixture,
+ * under `test.fail()`: it passes only as the fixture fails it. One fault to a spec, so that the other
+ * fixture's failure cannot pass it.
  */
 
 import type { APIRequestContext } from '@playwright/test';
