@@ -57,3 +57,7 @@ test('of a panel kept closed, as they once were, is the one it was left on, and 
     canoeing: { tab: 'chat' },
   });
 });
+
+test('of a panel left on the Conversations tab, which it no longer has, is Chat', () => {
+  expect(loadPanels({ camping: { tab: 'conversations' } })).toEqual({ camping: { tab: 'chat' } });
+});

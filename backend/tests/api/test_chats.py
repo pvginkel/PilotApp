@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.models import Chat, ChatRead, Project, Turn, User
+from app.models import Chat, ChatRead, Environment, Project, Turn, User
 from app.models.reference import (
     ChatKind,
     CloseCause,
@@ -33,7 +33,7 @@ from app.services.session_start_service import SessionStartService
 from app.services.start_gate import WorkSlots
 from app.services.turn_end_read_service import TurnEndReadService
 from app.utils.after_commit import clear_after_commit_callbacks
-from tests.support.chats import ChatWriter, close_chat, open_chat
+from tests.support.chats import ChatWriter, close_chat, open_chat, open_conversation
 from tests.support.starts import configured_starts
 from tests.support.store_updates import hold
 from tests.support.supervisor import Supervise
@@ -640,6 +640,37 @@ class TestListChats:
             (chat["id"], chat["answering"]) for chat in response.get_json()["chats"]
         ]
         assert (chat_id, answering) == (str(run.id), True)
+
+    def test_a_conversation_about_the_project_is_none_of_its_chats(
+        self,
+        client: FlaskClient,
+        session: DbSession,
+        container: ServiceContainer,
+        opened: Project,
+        person: User,
+        service_user: User,
+    ) -> None:
+        """Nor does Pilot's reply in it leave the project's chat unread."""
+        caller = Environment(
+            id="example-recipebox-1a2b3c", name="RecipeBox-2", exempt=False
+        )
+        session.add(caller)
+        session.flush()
+        run = open_conversation(session, opened, caller, state=SessionState.RUNNING)
+        writer = ChatWriter(session, container.session_record_service(), run)
+        writer.message(service_user, "How is the fix going?")
+        writer.text("Two tests to go.")
+        _sign_in(client)
+
+        response = client.get(_chats(opened.id))
+
+        assert response.status_code == 200
+        assert response.get_json() == {
+            "chats": [],
+            "runs_on": {"model": "opus", "reasoning_effort": "xhigh"},
+            "read_at": None,
+            "unread": False,
+        }
 
     def test_the_chat_archive_closed_reads_archived(
         self,
