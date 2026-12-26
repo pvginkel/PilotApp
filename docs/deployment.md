@@ -72,7 +72,7 @@ dev until all of it is green. Its stages, in order:
    - `Test frontend`, the Playwright suite, once on a test-mode build under `vite preview`
      ([`ui.md`](ui.md#testing-it)), at four workers;
    - `Test frontend-unit`, the frontend's unit suite ([`unit-tests.md`](unit-tests.md)), with no build
-     of the app;
+     of the app, on two workers;
    - `Test backend`, the backend's suite, on three processes;
    - `Test sidecar`, `go vet` and `go test -race` of `sidecar/` in a `golang` container on the image
      this environment's `go` tool runs;

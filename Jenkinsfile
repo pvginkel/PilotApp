@@ -199,6 +199,10 @@ pipeline {
                                 services: [],
                                 env: [
                                     BUILD_CACHE: 'true',
+                                    // Two for the pod's 2.4 cores, at a peak of 2.0 GiB, where the
+                                    // config's four take 2.8 beside production's pods. Vitest reads
+                                    // the variable itself.
+                                    VITEST_MAX_WORKERS: '2',
                                 ],
                                 secrets: [],
                             )
