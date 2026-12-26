@@ -67,16 +67,16 @@
  * what a new chat holds up to its first Send `use-new-chat.ts`'s.
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
 import { ChatConversation, ChatTitles } from '@/components/chats/chat-conversation';
 import { ChatList } from '@/components/chats/chat-list';
+import { ChatsFrame } from '@/components/chats/chats-frame';
 import { NewChat } from '@/components/chats/new-chat';
 import { EnvPicker, type Pick } from '@/components/environments/env-picker';
 import { EnvPopup } from '@/components/environments/env-popup';
 import { EnvWhere, PilotWhere } from '@/components/environments/env-where';
-import { ListDivider } from '@/components/shared/list-divider';
 import { HomeTabs } from '@/components/shell/home-tabs';
 import {
   OVER_LIST,
@@ -90,11 +90,9 @@ import {
 import { useFleet } from '@/hooks/use-fleet';
 import { useNewChat } from '@/hooks/use-new-chat';
 import { usePhone } from '@/hooks/use-phone';
-import { ScreenInView } from '@/hooks/use-screens';
 import { usePostEnvironmentsStartByEnvId } from '@/lib/api/generated/hooks';
 import { whereText } from '@/lib/fleet';
 import { chatHref } from '@/lib/screens';
-import { cn } from '@/lib/utils';
 import './chats.css';
 
 export function ChatScreen({ shown }: { shown: boolean }) {
@@ -112,50 +110,42 @@ export function ChatScreen({ shown }: { shown: boolean }) {
   useLastChat(place, views);
   const toList = usePhoneHistory(phone, shown, over, views);
   const chatHeld = useChatHeld(phone, toList);
-  const [columns, setColumns] = useState<HTMLDivElement | null>(null);
-  // Off a phone the column shows always.
-  const viewing = !phone || over;
-  // On a phone the list lies out of sight under every view.
-  const under = phone && (over || modal || popup);
 
   // A row's press: its chat, a new entry, on a phone its view over the list.
   const openChat = (chatId: string) => router.history.push(chatHref(router.history.location.href, chatId), phone ? OVER_LIST : {});
-  const picker = modal && <EnvPicker form="modal" pilot folders onPick={pickInModal} onClose={pickers.close} opener={pickers.opener} testId="chats.new.picker" />;
 
   return (
-    <ScreenInView value={shown}>
-      <section className={shown ? 'chats' : 'chats away'} inert={!shown} aria-label="Chat" data-testid="chats">
-        <div ref={setColumns} className="cs">
-          <div className={cn('cl-page', under && 'under')} inert={under}>
-            <ChatList
-              phone={phone}
-              open={phone ? null : open}
-              newChat={pickers.newChat}
-              environments={envs.environments}
-              picking={modal}
-              popup={popup}
-              onNewChat={pickers.openPicker}
-              onEnvironments={envs.openPopup}
-              onOpen={openChat}
-            />
-            {phone ? <HomeTabs shown="chat" /> : <ListDivider columns={columns} testId="chats.list.divider" />}
-          </div>
-          {viewing && (
-            <main className={cn('cv', goneView && 'covered')} aria-label="The conversation" data-testid="chats.conversation">
-              <ConversationHead phone={phone} open={open} picked={picked} covered={goneView} onBack={toList} />
-              {open === null ? (
-                <NewChat picked={picked} onPick={pickOnPage} runsOn={runsOn} onRunsOn={setRunsOn} onMade={made} />
-              ) : (
-                <ChatConversation key={open} chatId={open} picking={pickers.goneShown} onPicking={pickers.gonePicking} onHeld={chatHeld} />
-              )}
-              {!phone && picker}
-            </main>
-          )}
-        </div>
-        {phone && picker}
-        {popup && <EnvPopup onClose={envs.closePopup} opener={envs.popupOpener} testId="chats.envs.popup" />}
-      </section>
-    </ScreenInView>
+    <ChatsFrame
+      phone={phone}
+      shown={shown}
+      over={over}
+      covered={goneView}
+      list={
+        <ChatList
+          phone={phone}
+          open={phone ? null : open}
+          newChat={pickers.newChat}
+          environments={envs.environments}
+          picking={modal}
+          popup={popup}
+          onNewChat={pickers.openPicker}
+          onEnvironments={envs.openPopup}
+          onOpen={openChat}
+        />
+      }
+      tabs={<HomeTabs shown="chat" />}
+      picker={
+        modal ? <EnvPicker form="modal" pilot folders onPick={pickInModal} onClose={pickers.close} opener={pickers.opener} testId="chats.new.picker" /> : null
+      }
+      popup={popup ? <EnvPopup onClose={envs.closePopup} opener={envs.popupOpener} testId="chats.envs.popup" /> : null}
+    >
+      <ConversationHead phone={phone} open={open} picked={picked} covered={goneView} onBack={toList} />
+      {open === null ? (
+        <NewChat picked={picked} onPick={pickOnPage} runsOn={runsOn} onRunsOn={setRunsOn} onMade={made} />
+      ) : (
+        <ChatConversation key={open} chatId={open} picking={pickers.goneShown} onPicking={pickers.gonePicking} onHeld={chatHeld} />
+      )}
+    </ChatsFrame>
   );
 }
 
