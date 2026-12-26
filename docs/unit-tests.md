@@ -239,7 +239,9 @@ itself, and has no setting against it: by 50 ms for every 50 that a click or a h
 browser, and by 50 at each look of a polled assertion that does not hold yet, so that a test passes a
 threshold by looking at it. `stopClock()` stops one Vitest does not know, by `@sinonjs/fake-timers`,
 the library Vitest's own is made of. The frames, `performance.now()` and the CSS transitions run on
-under it.
+under it. What measures by `performance.now()`, as the page's beat does the time since its person's
+last input, is tested under `stopClock(at, { performance: true })`: that goes by the stopped clock
+too, until the test's end, and `setDate()` leaves it where it stands.
 
 ## The window, the theme and the media
 

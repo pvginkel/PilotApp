@@ -12,7 +12,7 @@ import { ItemHead } from '@/components/timeline/item-head';
 import { usePress } from '@/hooks/use-press';
 import { linker } from '@/lib/links';
 import { copies } from '@/testing/clipboard';
-import { advance, stopClock } from '@/testing/clock';
+import { advance, setDate, stopClock } from '@/testing/clock';
 import { onEveryPage } from '@/testing/every-page';
 import { held } from '@/testing/held';
 import { mount, newToasts } from '@/testing/mount';
@@ -70,6 +70,15 @@ test('the clock stands still until the test moves it, whatever waits meanwhile: 
   expect(spinner.query()).toBeNull();
   await advance(1);
   expect(spinner.query()).not.toBeNull();
+});
+
+test('performance.now() goes by the stopped clock where the test asks, whatever the date is set to', async () => {
+  stopClock(undefined, { performance: true });
+  const began = performance.now();
+  await expect(expect.poll(() => performance.now(), { timeout: 100 }).toBeGreaterThan(began)).rejects.toThrow();
+  await advance(8_000);
+  setDate('2026-10-20T09:00:00Z');
+  expect(performance.now() - began).toBe(8_000);
 });
 
 test('a copy goes to the clipboard, and its toast says so', async () => {

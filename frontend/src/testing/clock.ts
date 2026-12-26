@@ -11,7 +11,7 @@
 
 import { act } from 'react';
 import { install } from '@sinonjs/fake-timers';
-import { onTestFinished } from 'vitest';
+import { onTestFinished, vi } from 'vitest';
 
 let clock: ReturnType<typeof install> | undefined;
 
@@ -20,15 +20,24 @@ function stopped(): ReturnType<typeof install> {
   return clock;
 }
 
-/** Stops the clock at a time, this moment's unless given, until the test's end. */
-export function stopClock(at: string | number | Date = new Date()): void {
-  clock = install({
+/**
+ * Stops the clock at a time, this moment's unless given, until the test's end. `performance.now()`
+ * runs on beside it, unless `performance` asks for it too: it then goes on, from where it stood, as
+ * the timers do, and `setDate()` leaves it.
+ */
+export function stopClock(at: string | number | Date = new Date(), { performance: measured = false }: { performance?: boolean } = {}): void {
+  const clocked = install({
     now: new Date(at),
     toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
     // A timer set before the clock stopped is cleared as any other.
     shouldClearNativeTimers: true,
   });
+  clock = clocked;
+  // Whole milliseconds, so that a time measured over the clock's steps is the steps' sum.
+  const stoodAt = Math.ceil(performance.now());
+  const now = measured ? vi.spyOn(performance, 'now').mockImplementation(() => stoodAt + (clocked.performance as Performance).now()) : null;
   onTestFinished(() => {
+    now?.mockRestore();
     stopped().uninstall();
     clock = undefined;
   });
