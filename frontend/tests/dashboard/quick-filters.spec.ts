@@ -2,12 +2,13 @@
  * The quick filters (F162.6): a line under the chips, each with its count and the cost of what it
  * keeps in the view's scope, a task's answer; a press turns one on, filtering or marking as it was
  * made, with no chip added, a second press off, each a new entry (F160.4); one that is on narrows the
- * others' counts; one that counts nothing and is off takes no press. "Add as quick filter", in a
- * dimension's pane, makes one under a name, for everyone, its amount the cost, no chip joining the
- * scope; its × removes it after a dialog. A count whose answer the stream lost, as it dropped or
- * before it first stood, is asked again as it comes up (F160.6); the counts are asked again where
- * their answer lacks a quick filter another person made since they were read. That the walk's event
- * reads them again with the rows is `walk-reads.spec.ts`'s. The figures are the tally's
+ * others' counts. "Add as quick filter", in a dimension's pane and in that of a threshold on each item,
+ * makes one under a name, for everyone, its amount the cost, no chip joining the scope; its × removes it
+ * after a dialog. How the line stands, one that counts nothing and is off taking no press, and what the
+ * name asks is src/components/dashboard/quick-filters.browser.test.tsx's. A count whose answer the stream
+ * lost, as it dropped or before it first stood, is asked again as it comes up (F160.6); the counts are
+ * asked again where their answer lacks a quick filter another person made since they were read. That the
+ * walk's event reads them again with the rows is `walk-reads.spec.ts`'s. The figures are the tally's
  * (`backend/tests/dashboard/test_tally.py`), on projects of the spec's own; the quick filters are
  * everyone's in the worker's record, so each is found by its name.
  */
@@ -71,35 +72,6 @@ test.describe('The quick filters', () => {
     }
   });
 
-  test('stand on a line under the chips, each counting what it keeps in scope, with the cost its figure names; by project the outliers count none and take no press', async ({
-    page,
-    people,
-    projects,
-    collection,
-    shell,
-    dashboard,
-  }) => {
-    const { first, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`)}`);
-    await expect(dashboard.rows).toHaveCount(16);
-
-    await expectSeeded(dashboard);
-    const line = dashboard.scope.locator('.dash-line').first();
-    expect((await dashboard.quickFilters.boundingBox())!.y).toBeGreaterThanOrEqual((await line.boundingBox())!.y + (await line.boundingBox())!.height);
-    await expect(dashboard.quickFilter('Compactions').toggle).toHaveAttribute('title', /^The Calls that follow a compaction of their thread's context\n/);
-    await expect(dashboard.quickFilter('Cache misses').toggle).toHaveAttribute('aria-pressed', 'false');
-
-    await dashboard.go(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`));
-    const outliers = dashboard.quickFilter('Outlier rows');
-    await expect(outliers.count).toHaveText('0');
-    await expect(outliers.toggle).toHaveAttribute('aria-disabled', 'true');
-    const entries = await historyLength(page);
-    await outliers.toggle.click({ force: true });
-    await expect(outliers.toggle).toHaveAttribute('aria-pressed', 'false');
-    expect(stateOf(page)).not.toContain('b=');
-    expect(await historyLength(page)).toBe(entries);
-  });
-
   test('a press turns one on, filtering as it was made with no chip added, narrowing the others’ counts; a second press turns it off, each a new entry', async ({
     page,
     people,
@@ -139,7 +111,7 @@ test.describe('The quick filters', () => {
     expect(await historyLength(page)).toBe(entries + 2);
   });
 
-  test('“Add as quick filter” in a dimension’s pane makes one of its chip under a name, for everyone, its amount the cost, with no chip added; it marks as it was made, and its × removes it after a dialog', async ({
+  test('“Add as quick filter” in a dimension’s pane makes one of its chip under a name, for everyone, its amount the cost, with no chip added; it marks as it was made, and its × removes it after a dialog; a threshold’s pane on each item makes one too', async ({
     page,
     people,
     projects,
@@ -157,14 +129,6 @@ test.describe('The quick filters', () => {
     await dashboard.filterGroup('Attributes').getByText('Source', { exact: true }).click();
     await dashboard.paneValue("Pilot's chats").getByRole('checkbox').check();
     await dashboard.paneMark.click();
-    await dashboard.paneQuickFilter.click();
-
-    await expect(dashboard.quickFilterName).toHaveValue("Source: Pilot's chats");
-    await expect(dashboard.quickFilterName).toBeFocused();
-    await dashboard.quickFilterName.press('Escape');
-    await expect(dashboard.quickFilterName).toHaveCount(0);
-    await expect(dashboard.paneApply).toBeVisible();
-
     await dashboard.paneQuickFilter.click();
     const name = makeUnique(MADE);
     await dashboard.quickFilterName.fill(name);
@@ -198,6 +162,21 @@ test.describe('The quick filters', () => {
     await expect(chats.item).toHaveCount(0);
     await expect(page.locator('[data-testid="dashboard.row"].marked')).toHaveCount(0);
     await expectSeeded(dashboard);
+
+    await dashboard.go(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&c=!@items,gt,1,cost.sum`));
+    await expect(dashboard.allValues).toHaveText(['$1.23']);
+    await dashboard.chipWords(dashboard.chips.last()).click();
+    await dashboard.thresholdQuickFilter.click();
+    await expect(dashboard.quickFilterName).toHaveValue('Each call not: Cost > 1');
+    const cheap = makeUnique(`${MADE} cheap`);
+    await dashboard.quickFilterName.fill(cheap);
+    const kept = page.waitForRequest(isMade);
+    await dashboard.quickFilterSave.click();
+
+    expect((await kept).postDataJSON()).toEqual({ label: cheap, chip: '!@items,gt,1,cost.sum', amount: 'cost' });
+    await expect(dashboard.threshold).toHaveCount(0);
+    await expect(dashboard.quickFilter(cheap).count).toHaveText('15');
+    await expect(dashboard.quickFilter(cheap).amount).toHaveText('$1.23');
   });
 
   test('are everyone’s: one another person made meanwhile shows as the line shows again, its count asked again', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
