@@ -27,13 +27,12 @@ function AuthLoading() {
 }
 
 /**
- * Derive user-friendly error title and description based on error type.
+ * Derive user-friendly error title and description based on the status the
+ * server answered with, undefined for none.
  * Server errors (5xx, network) get server-focused messaging,
  * not auth-focused since 401s are already handled by redirect.
  */
-function getErrorDisplay(error: Error): { title: string; description: string } {
-  const status = error instanceof ApiError ? error.status : undefined;
-
+function getErrorDisplay(status: number | undefined): { title: string; description: string } {
   // Network errors (no status) - connection failed entirely
   if (status === undefined) {
     return {
@@ -86,7 +85,7 @@ function getErrorDisplay(error: Error): { title: string; description: string } {
  * The backend returns 403 from /api/auth/self in this case.
  * Offers logout as the only action since nothing else is accessible.
  */
-function AuthForbidden({ onLogout }: { onLogout: () => void }) {
+export function AuthForbidden({ onLogout }: { onLogout: () => void }) {
   return (
     <div
       className="flex h-window w-full items-center justify-center bg-background"
@@ -130,8 +129,8 @@ function AuthForbidden({ onLogout }: { onLogout: () => void }) {
  * Error screen shown when auth check fails (non-401 errors).
  * Displays server-focused messaging since 401s redirect to login.
  */
-function AuthError({ error, onRetry }: { error: Error; onRetry: () => void }) {
-  const { title, description } = getErrorDisplay(error);
+export function AuthError({ status, onRetry }: { status: number | undefined; onRetry: () => void }) {
+  const { title, description } = getErrorDisplay(status);
 
   return (
     <div
@@ -195,7 +194,7 @@ export function AuthGate({ children }: AuthGateProps) {
 
   // Show error screen for non-401/403 errors (server errors, network issues)
   if (error) {
-    return <AuthError error={error} onRetry={refetch} />;
+    return <AuthError status={error instanceof ApiError ? error.status : undefined} onRetry={refetch} />;
   }
 
   // If not authenticated and no error, redirect is in progress (handled by middleware)
