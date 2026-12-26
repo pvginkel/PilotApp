@@ -142,6 +142,7 @@ test.describe("Chat's tab's dot", () => {
     const marked = chatScreen.chat.acted('read');
     await shell.chatTab.click();
     await marked;
+    await expect(chatScreen.chat.texts.last()).toHaveText('The red one.');
     await expect(shell.chatDot).toHaveCount(0);
     await expect(there.chatDot).toHaveCount(0);
     await device.close();
