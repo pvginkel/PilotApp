@@ -23,9 +23,8 @@ import { AskPop } from '@/components/shared/ask';
 import { BusyIcon } from '@/components/shared/busy-icon';
 import { focusLost } from '@/components/shared/pop-sheet';
 import { useAsk } from '@/hooks/use-ask';
-import { useEnvCheck, useEnvWrite, type EnvCheck, type EnvWrite, type Send } from '@/hooks/use-env-acts';
+import { useEnvWrite, type EnvActs, type EnvCheck, type EnvWrite } from '@/hooks/use-env-acts';
 import type { StartVerb } from '@/hooks/use-env-starts';
-import { usePostEnvironmentsKillByEnvId, usePostEnvironmentsStopByEnvId } from '@/lib/api/generated/hooks';
 import { LIFECYCLE_SLOT, VERB_WORDS, type LifecycleVerb } from '@/lib/env-actions';
 import { labelOf, type FleetEnvironment } from '@/lib/fleet';
 import { cn } from '@/lib/utils';
@@ -82,6 +81,8 @@ interface MoreProps {
 
 interface RowActsProps {
   environment: FleetEnvironment;
+  /** What its buttons read, and Stop and Kill write. */
+  acts: EnvActs;
   /** A Start or a Retry of it waits on KubeCoder's answer. */
   starting: boolean;
   /** Start's and Retry's press, on the environment as the fleet holds it now. */
@@ -92,18 +93,12 @@ interface RowActsProps {
   testId: string;
 }
 
-export function RowActs({ environment, starting, onStart, more, testId }: RowActsProps) {
-  const check = useEnvCheck();
-  const acts = useEnvWrite();
-  const stop = usePostEnvironmentsStopByEnvId();
-  const kill = usePostEnvironmentsKillByEnvId();
+export function RowActs({ environment, acts, starting, onStart, more, testId }: RowActsProps) {
+  const { check } = acts;
+  const press = useEnvWrite(acts);
   const row = useRef<HTMLSpanElement>(null);
-  const { keep, held } = useKeptFocus(row, acts.held !== null || acts.reading !== null);
+  const { keep, held } = useKeptFocus(row, press.held !== null || press.reading !== null);
   const name = labelOf(environment);
-  const sends: Record<AskedVerb, Send> = {
-    stop: (env_id) => stop.mutateAsync({ path: { env_id } }),
-    kill: (env_id) => kill.mutateAsync({ path: { env_id } }),
-  };
 
   // KubeCoder's list marks Start alone: a Retry waiting keeps Retry offered.
   const verbs = LIFECYCLE_SLOT[environment.status].filter((verb) => !(starting && verb === 'start'));
@@ -118,8 +113,7 @@ export function RowActs({ environment, starting, onStart, more, testId }: RowAct
               environment={environment}
               name={name}
               check={check}
-              acts={acts}
-              send={sends[verb]}
+              press={press}
               keep={keep}
               held={held}
               testId={testId}
@@ -171,8 +165,7 @@ interface AskedProps {
   environment: FleetEnvironment;
   name: string;
   check: EnvCheck;
-  acts: EnvWrite;
-  send: Send;
+  press: EnvWrite;
   keep: (button: HTMLElement) => void;
   held: Held;
   testId: string;
@@ -182,7 +175,7 @@ interface AskedProps {
  * Stop or Kill, which reads Pilot's warnings as it is pressed and asks first, Stop under a warning
  * alone: its press reads the fleet before it reads them, and again as the act is pressed.
  */
-function Asked({ verb, environment, name, check, acts, send, keep, held, testId }: AskedProps) {
+function Asked({ verb, environment, name, check, press, keep, held, testId }: AskedProps) {
   const ask = useAsk();
   const { anchor } = ask;
   const [lines, setLines] = useState<readonly string[]>([]);
@@ -195,7 +188,7 @@ function Asked({ verb, environment, name, check, acts, send, keep, held, testId 
   );
   const { icon: Glyph, title } = BUTTONS[verb];
   const word = VERB_WORDS[verb];
-  const busy = acts.reading === verb;
+  const busy = press.reading === verb;
   return (
     <>
       <button
@@ -214,15 +207,10 @@ function Asked({ verb, environment, name, check, acts, send, keep, held, testId 
           const now = check(environment, verb);
           if (now === null) return;
           if (document.activeElement === event.currentTarget) keep(event.currentTarget);
-          acts.ask(
-            verb,
-            now,
-            (read) => {
-              setLines(read);
-              ask.trigger.onClick();
-            },
-            send,
-          );
+          press.ask(verb, now, (read) => {
+            setLines(read);
+            ask.trigger.onClick();
+          });
         }}
         data-verb={verb}
         data-testid={`${testId}.${verb}`}
@@ -239,11 +227,11 @@ function Asked({ verb, environment, name, check, acts, send, keep, held, testId 
         title={`${word} ${name}`}
         head={`${word} ${name}?`}
         lines={lines}
-        pending={acts.held === verb}
+        pending={press.held === verb}
         onAct={() => {
           const now = check(environment, verb);
           if (now === null) return;
-          void acts.write(verb, now, send)?.then((done) => {
+          void press.write(verb, now)?.then((done) => {
             if (done) ask.drop();
           });
         }}

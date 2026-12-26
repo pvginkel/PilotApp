@@ -30,8 +30,7 @@ import { AskPop } from '@/components/shared/ask';
 import { BusyIcon } from '@/components/shared/busy-icon';
 import { MenuPop } from '@/components/shared/menu';
 import { useAsk } from '@/hooks/use-ask';
-import { useEnvCheck, useEnvWrite, type EnvCheck, type EnvWrite, type Send } from '@/hooks/use-env-acts';
-import { useDeleteEnvironmentsByEnvId, usePostEnvironmentsResetByEnvId, usePostEnvironmentsRestartByEnvId } from '@/lib/api/generated/hooks';
+import { useEnvWrite, type EnvActs, type EnvCheck, type EnvWrite } from '@/hooks/use-env-acts';
 import { CONTEXT_MENU, VERB_WORDS, type ContextMenuVerb } from '@/lib/env-actions';
 import { labelOf, type FleetEnvironment } from '@/lib/fleet';
 import { useEscape } from '@/lib/keys';
@@ -63,6 +62,8 @@ const kept = (event: SyntheticEvent) => event.stopPropagation();
 
 interface RowMenuProps {
   environment: FleetEnvironment;
+  /** What its verbs read and write. */
+  acts: EnvActs;
   at: MenuAt;
   phone: boolean;
   onClose: () => void;
@@ -74,12 +75,9 @@ interface RowMenuProps {
   testId: string;
 }
 
-export function RowMenu({ environment, at, phone, onClose, onRename, fallback, testId }: RowMenuProps) {
-  const check = useEnvCheck();
-  const acts = useEnvWrite();
-  const restart = usePostEnvironmentsRestartByEnvId();
-  const reset = usePostEnvironmentsResetByEnvId();
-  const remove = useDeleteEnvironmentsByEnvId();
+export function RowMenu({ environment, acts, at, phone, onClose, onRename, fallback, testId }: RowMenuProps) {
+  const { check } = acts;
+  const press = useEnvWrite(acts);
   const holder = useRef<HTMLDivElement>(null);
   const closing = useRef(onClose);
   useLayoutEffect(() => {
@@ -88,18 +86,12 @@ export function RowMenu({ environment, at, phone, onClose, onRename, fallback, t
   useEscape('menu', true, onClose);
   useLayoutEffect(() => place(holder.current!, at), [at]);
   useEffect(() => {
-    const press = (event: PointerEvent) => {
+    const pressAway = (event: PointerEvent) => {
       if (!leaves(event.target as Element, phone)) closing.current();
     };
-    document.addEventListener('pointerdown', press);
-    return () => document.removeEventListener('pointerdown', press);
+    document.addEventListener('pointerdown', pressAway);
+    return () => document.removeEventListener('pointerdown', pressAway);
   }, [phone]);
-
-  const sends: Record<AskedVerb, Send> = {
-    restart: (env_id) => restart.mutateAsync({ path: { env_id } }),
-    reset: (env_id) => reset.mutateAsync({ path: { env_id } }),
-    delete: (env_id) => remove.mutateAsync({ path: { env_id } }),
-  };
   const name = labelOf(environment);
   return createPortal(
     <div
@@ -136,8 +128,7 @@ export function RowMenu({ environment, at, phone, onClose, onRename, fallback, t
               environment={environment}
               name={name}
               check={check}
-              acts={acts}
-              send={sends[verb]}
+              press={press}
               onClose={onClose}
               testId={`${testId}.menu`}
             />
@@ -154,8 +145,7 @@ interface VerbProps {
   environment: FleetEnvironment;
   name: string;
   check: EnvCheck;
-  acts: EnvWrite;
-  send: Send;
+  press: EnvWrite;
   onClose: () => void;
   testId: string;
 }
@@ -164,12 +154,12 @@ interface VerbProps {
  * A verb of the menu, which reads Pilot's warnings as it is pressed and asks first: its press reads
  * the fleet before it reads them, and again as the act is pressed.
  */
-function Verb({ verb, environment, name, check, acts, send, onClose, testId }: VerbProps) {
+function Verb({ verb, environment, name, check, press, onClose, testId }: VerbProps) {
   const ask = useAsk();
   const { anchor } = ask;
   const [lines, setLines] = useState<readonly string[]>([]);
   const word = VERB_WORDS[verb];
-  const busy = acts.reading === verb;
+  const busy = press.reading === verb;
   return (
     <>
       <button
@@ -186,15 +176,10 @@ function Verb({ verb, environment, name, check, acts, send, onClose, testId }: V
           }
           const now = check(environment, verb);
           if (now === null) return;
-          acts.ask(
-            verb,
-            now,
-            (read) => {
-              setLines(read);
-              ask.trigger.onClick();
-            },
-            send,
-          );
+          press.ask(verb, now, (read) => {
+            setLines(read);
+            ask.trigger.onClick();
+          });
         }}
         data-verb={verb}
         data-testid={`${testId}.${verb}`}
@@ -210,11 +195,11 @@ function Verb({ verb, environment, name, check, acts, send, onClose, testId }: V
         title={`${word} ${name}`}
         head={`${word} ${name}?`}
         lines={lines}
-        pending={acts.held === verb}
+        pending={press.held === verb}
         onAct={() => {
           const now = check(environment, verb);
           if (now === null) return;
-          void acts.write(verb, now, send)?.then((done) => {
+          void press.write(verb, now)?.then((done) => {
             if (done) onClose();
           });
         }}

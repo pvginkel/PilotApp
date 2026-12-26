@@ -52,6 +52,7 @@ import { EnvStateIcon } from '@/components/environments/env-icons';
 import { RowMenu, type MenuAt } from '@/components/environments/env-menu';
 import { RenameField } from '@/components/environments/env-rename';
 import { focusLost, PopSheet } from '@/components/shared/pop-sheet';
+import { useEnvActs, type EnvActs } from '@/hooks/use-env-acts';
 import { useEnvStarts, type StartVerb } from '@/hooks/use-env-starts';
 import { useFleet } from '@/hooks/use-fleet';
 import { usePhone } from '@/hooks/use-phone';
@@ -85,6 +86,7 @@ export function EnvPopup({ onClose, opener, testId }: EnvPopupProps) {
   const phone = usePhone();
   const fleet = useFleet();
   const starts = useEnvStarts();
+  const acts = useEnvActs();
   const [hiddenShown, setHiddenShown] = useState(false);
   const [creating, setCreating] = useState(false);
   const body = useRef<HTMLDivElement>(null);
@@ -218,6 +220,7 @@ export function EnvPopup({ onClose, opener, testId }: EnvPopupProps) {
               <Row
                 key={environment.env_id}
                 environment={environment}
+                acts={acts}
                 phone={phone}
                 starting={starts.starting(environment.env_id)}
                 onStart={start}
@@ -254,6 +257,8 @@ export function EnvPopup({ onClose, opener, testId }: EnvPopupProps) {
 
 interface RowProps {
   environment: FleetEnvironment;
+  /** What its buttons and its menu read and write. */
+  acts: EnvActs;
   phone: boolean;
   starting: boolean;
   onStart: (environment: FleetEnvironment, verb: StartVerb) => void;
@@ -283,8 +288,9 @@ const keyed = (row: Element): MenuAt => {
   return { x: cssPx(box.left) + 40, y: cssPx(box.bottom) };
 };
 
-function Row({
+export function Row({
   environment,
+  acts,
   phone,
   starting,
   onStart,
@@ -357,6 +363,7 @@ function Row({
         {!renaming && (
           <RowActs
             environment={environment}
+            acts={acts}
             starting={starting}
             onStart={onStart}
             more={phone || !offered ? null : { open: menu !== null, onToggle: onToggleMenu }}
@@ -367,6 +374,7 @@ function Row({
       {menu !== null && (
         <RowMenu
           environment={environment}
+          acts={acts}
           at={menu}
           phone={phone}
           onClose={onCloseMenu}
