@@ -7,25 +7,12 @@ import type { Block } from '@/hooks/use-timeline';
 import { textsOf } from '@/testing/boxes';
 import { mount } from '@/testing/mount';
 import { ADA, OnTimeline } from '@/testing/on-timeline';
-import { block, option } from '@/testing/timeline';
+import { block, option, pilotsNote } from '@/testing/timeline';
 import { writes } from '@/testing/writes';
 
 const WIND = 'The forecast for the weekend gives gusts of 60 km/h on the lake.';
 const STAKES = 'Take the long stakes.';
 const FUEL = 'Find the cheapest station on the way';
-
-const noteOf = (over: Partial<PilotsNoteData>): PilotsNoteData => ({
-  id: 1,
-  at: '2026-10-20T09:00:00Z',
-  text: null,
-  suggested_answer: null,
-  suggested_note: null,
-  offer: null,
-  offer_taken: false,
-  differs: false,
-  late: false,
-  ...over,
-});
 
 const answered = { by: ADA, at: '2026-10-20T09:10:00Z' };
 
@@ -78,7 +65,7 @@ async function drawn(asked: Block, note: PilotsNoteData) {
 
 test('Pilot’s note once its block is answered is one line: the triangle and what Pilot suggested, opened whole by the line itself', async () => {
   const tent = block({ section: { heading: 'Which tent?' }, options: [option('Dome', { recommended: true }), option('Tunnel')] });
-  const at = await drawn(tent, noteOf({ text: WIND, suggested_answer: 'Tunnel', suggested_note: STAKES }));
+  const at = await drawn(tent, pilotsNote({ text: WIND, suggested_answer: 'Tunnel', suggested_note: STAKES }));
   await expect.element(at.root).toHaveAttribute('data-line', 'false');
 
   await at.redraw({ ...tent, ...answered, answer: 'Dome' });
@@ -95,7 +82,7 @@ test('Pilot’s note once its block is answered is one line: the triangle and wh
 test('Pilot’s note with no answer suggested is the start of its text once its block is answered, and a chevron that opens it whole, a long note whole, and folds it to its line again; nothing else puts it away', async () => {
   const long = `${WIND}\n\n${'The campsite closes its gate at ten and opens it at seven. '.repeat(12)}\n\n- The north field is flat.\n- The south field floods.`;
   const pitch = block({ id: 'Q1', kind: 'question', section: { heading: 'Where do we pitch?' }, ...answered, answer: 'Lake Como' });
-  const at = await drawn(pitch, noteOf({ text: long }));
+  const at = await drawn(pitch, pilotsNote({ text: long }));
 
   expect(at.parts()).toEqual(['block-head', 'pilot-note one', 'block-controls']);
   await expect.element(at.line).toHaveTextContent(WIND);
@@ -114,7 +101,7 @@ test('Pilot’s note with no answer suggested is the start of its text once its 
 
 test('Pilot’s offer on an action done before it was taken is one line naming the work, with no button that starts it', async () => {
   const van = block({ id: 'A1', kind: 'action', section: { heading: 'Book the van' }, ...answered, done: '2026-10-20T09:10:00Z' });
-  const at = await drawn(van, noteOf({ offer: FUEL }));
+  const at = await drawn(van, pilotsNote({ offer: FUEL }));
 
   await expect.element(at.line).toHaveTextContent(`Work Pilot would do: ${FUEL}`);
   await at.toggle.click();
