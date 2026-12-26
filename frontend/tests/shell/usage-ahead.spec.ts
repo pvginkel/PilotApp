@@ -3,9 +3,9 @@
  * (F196.5, F135.11): the week's next extension and running the quota out, in the words of the gold
  * bar's overrule, under a heading that names the halt. The one given is drawn as given, a press on
  * it takes it back, and a press on the other gives that one in its place; nothing moves at a press,
- * the popover stays open and no toast shows; and there is no section where nothing may be given. How
- * a press's wait is drawn, and running it out alone at the second limit, are
- * usage-ahead.browser.test.tsx's. A press asks for what its button shows, and is refused once that
+ * the popover stays open and no toast shows. How a press's wait is drawn, and running it out alone at
+ * the second limit, are usage-ahead.browser.test.tsx's, that there is no section where nothing may be
+ * given usage-popover.browser.test.tsx's, and where that is the backend's suite's. A press asks for what its button shows, and is refused once that
  * came or moved. At its halt the one given takes hold in the halt's place, the gold bar silent. The
  * readings are the fake controller's, on the backend's fleet stream.
  */
@@ -18,7 +18,6 @@ import { slowNetwork } from '../support/network';
 import { ShellPage } from '../support/page-objects/shell-page';
 import { UsagePage } from '../support/page-objects/usage-page';
 import { People } from '../support/people';
-import { fromNow } from '../support/usage-answer';
 
 const PHONE = { width: 390, height: 844 };
 
@@ -136,34 +135,6 @@ test.describe('The week’s next halt, pre-approved from the usage ring', () => 
     await restore();
     await expect(usage.extension).toBeEnabled();
     await expectGiven(usage.extension, true);
-  });
-
-  test('has no section while the week’s halt holds, while the quota is being run out, and once a stale reading’s week counts as reset', async ({ page, people, controller, shell, usage }) => {
-    await people.signIn();
-    await controller.usage({ seven_day: 0.89, five_hour: 0.1 });
-    await opened(page, '/profile');
-    await expect(usage.aheadSection).toBeVisible();
-
-    // The halt comes, with nothing given: the gold bar's overrule is the one there.
-    await controller.usage({ seven_day: 0.98, five_hour: 0.1 });
-    await expect(usage.aheadSection).toHaveCount(0);
-    await expect(usage.limits).not.toHaveCount(0);
-    await page.keyboard.press('Escape');
-    await shell.goldBadge('week_halt').click();
-    await expect(shell.goldOverrule(shell.goldPopover)).toHaveText('Run it out');
-    await shell.goldOverrule(shell.goldPopover).click();
-    await expect(shell.goldBadge('week_halt')).toHaveCount(0);
-    await usage.ring.click();
-    await expect(usage.notch).toHaveCount(0);
-    await expect(usage.limits).not.toHaveCount(0);
-    await expect(usage.aheadSection).toHaveCount(0);
-
-    // The new week, its figures fresh and then stale, its reset well behind it.
-    await controller.usage({ seven_day: 0.3, five_hour: 0.1 }, { weekResetsAt: fromNow(-8 * 24 * 60 * 60_000) });
-    await expect(usage.aheadHeading).toHaveText('When the week reaches 90%');
-    await controller.usageStale();
-    await expect(usage.limitsHeading).toContainText('as of');
-    await expect(usage.aheadSection).toHaveCount(0);
   });
 
   test('refuses a press whose halt came first, and one that takes back a pre-approval somebody else has replaced, with the reason, and then shows what is so', async ({

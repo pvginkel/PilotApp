@@ -30,7 +30,7 @@ import { expect, type APIRequestContext, type APIResponse, type Page, type Playw
 import type { components } from '@/lib/api/generated/types';
 import { FAKE_CONTROLLER_TOKEN } from './backend-env-extensions';
 import { makeUnique } from './helpers';
-import { fromNow, usageAnswer, type Shares, type UsageAnswer } from './usage-answer';
+import { usageAnswer, type Shares, type UsageAnswer } from './usage-answer';
 
 type Usage = components['schemas']['UsageSchema.221d78e'];
 type Condition = components['schemas']['ConditionsSchema.6c014b4.ConditionSchema'];
@@ -41,8 +41,6 @@ const WEEK_LIMIT = 0.9;
 const FIVE_HOUR_LIMIT = 0.75;
 
 const UNDER_THE_LIMITS: Shares = { five_hour: 0.1, seven_day: 0.1 };
-
-const WEEK_MS = 7 * 24 * 60 * 60_000;
 
 /** The fake's refusal at admission on a node with no limit configured (`noLimit()`), KubeCoder's words: its title and its detail. */
 export const NO_LIMIT = {
@@ -160,8 +158,6 @@ export class Controller {
   private heldSearches = new Set<string>();
   private heldFolders = new Set<string>();
   private usageMoved = false;
-  /** The week's reset the fake served before a spec moved it, once one has. */
-  private weekReset: string | null = null;
 
   constructor(
     private readonly page: Page,
@@ -397,18 +393,14 @@ export class Controller {
 
   /**
    * The controller's poll answers with `shares`, taken now, and the usage endpoint's `answer`, by
-   * default an invented one with the week at its share, or none for null: its usage frame reaches
-   * the backend, which records it. The week resets at `weekResetsAt`, or where it did. Returns once
-   * the backend's halts are the ones the shares make, the week's none where an overrule lifts it
-   * (`weekLifted`), and its week's usage has the week's share.
+   * default an invented one with the week at its share: its usage frame reaches the backend, which
+   * records it. The week resets where it did. Returns once the backend's halts are the ones the
+   * shares make, the week's none where an overrule lifts it (`weekLifted`), and its week's usage has
+   * the week's share.
    */
-  async usage(
-    shares: Shares,
-    { answer = usageAnswer(shares), weekResetsAt, weekLifted = false }: { answer?: UsageAnswer | null; weekResetsAt?: Date; weekLifted?: boolean } = {},
-  ): Promise<void> {
+  async usage(shares: Shares, { answer = usageAnswer(shares), weekLifted = false }: { answer?: UsageAnswer; weekLifted?: boolean } = {}): Promise<void> {
     this.usageMoved = true;
-    if (weekResetsAt !== undefined) this.weekReset ??= (await this.servedWeekReset()) ?? fromNow(WEEK_MS).toISOString();
-    await this.poll(shares, answer, weekResetsAt?.toISOString(), haltsOf(shares).filter((code) => !(weekLifted && code === 'week_halt')));
+    await this.poll(shares, answer, haltsOf(shares).filter((code) => !(weekLifted && code === 'week_halt')));
   }
 
   /**
@@ -442,13 +434,12 @@ export class Controller {
       await expect.poll(() => this.preApproved()).toBe(false);
     }
     this.usageMoved = false;
-    this.weekReset = null;
   }
 
-  /** The usage every spec starts with, or the week at `seven_day`, the week's reset where it was. */
+  /** The usage every spec starts with, or the week at `seven_day`. */
   private async underTheLimits(seven_day = UNDER_THE_LIMITS.seven_day): Promise<void> {
     const shares = { ...UNDER_THE_LIMITS, seven_day };
-    await this.poll(shares, usageAnswer(shares), this.weekReset ?? undefined);
+    await this.poll(shares, usageAnswer(shares));
   }
 
   /** Whether an overrule given ahead of the week's next halt waits for it (F135.11). */
@@ -456,8 +447,8 @@ export class Controller {
     return ((await this.conditions.usage()).ahead?.given ?? null) !== null;
   }
 
-  private async poll(shares: Shares, answer: UsageAnswer | null, weekResetsAt?: string, halts = haltsOf(shares)): Promise<void> {
-    await this.verb('usage', { ...shares, answer, seven_day_resets_at: weekResetsAt ?? null });
+  private async poll(shares: Shares, answer: UsageAnswer, halts = haltsOf(shares)): Promise<void> {
+    await this.verb('usage', { ...shares, answer });
     await this.conditions.halts(halts);
     await expect
       .poll(async () => {
@@ -465,16 +456,6 @@ export class Controller {
         return { share, as_of };
       })
       .toEqual({ share: shares.seven_day ?? null, as_of: null });
-  }
-
-  /** When the week of the reading the fake serves resets; null where it shows none. */
-  private async servedWeekReset(): Promise<string | null> {
-    const response = await this.page.request.get(`${this.backendUrl}/api/testing/controller/usage`, {
-      headers: { Authorization: `Bearer ${FAKE_CONTROLLER_TOKEN}` },
-    });
-    expect(response.status(), await response.text()).toBe(200);
-    const { windows } = (await response.json()) as { windows: { window: string; resetsAt: string }[] };
-    return windows.find(({ window }) => window === 'seven_day')?.resetsAt ?? null;
   }
 
   /** A verb of the fake's, which answers `204`, or `200` with what it returns. */

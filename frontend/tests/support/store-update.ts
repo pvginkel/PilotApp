@@ -2,8 +2,8 @@
  * The store's update for a spec (F144.5): `make()` sets the hold on the store's work across the
  * worker's backend, as `update-store` does, and `lift()` asks its lift, as its `--lift` does, both
  * through POST /api/testing/store-update. The server takes the update up at its timer's next tick:
- * it stops the store's jobs and chats by Pilot, resets the store in the fake, which clears its tree
- * (`reset()`), and then waits for a manifest from the store's sidecar, which no sidecar posts under
+ * it stops the store's jobs and chats by Pilot, resets the store in the fake, which clears its tree,
+ * and then waits for a manifest from the store's sidecar, which no sidecar posts under
  * Playwright, so the hold stands until its lift. Every spec of the worker shares its backend: the
  * fixture asks the lift of an update a spec left standing, and waits for it.
  */
@@ -16,7 +16,7 @@ import type { Conditions } from './controller';
 type Update = components['schemas']['InventedStoreUpdateSchema.6d6b324'];
 
 /** Two of the backend's scheduler ticks (SCHEDULER_TICK_SECONDS, 10 s): its timer takes an update up and tells the browsers of it. */
-export const TICKS_MS = 20_000;
+const TICKS_MS = 20_000;
 
 export class StoreUpdate {
   private standing = false;
@@ -34,11 +34,6 @@ export class StoreUpdate {
     const update = await this.post(false, 201);
     this.standing = true;
     return update;
-  }
-
-  /** Returns once the update's reset has cleared the store's tree. */
-  async reset(): Promise<void> {
-    await expect.poll(() => this.chats.stocked(), { timeout: TICKS_MS }).toBe(false);
   }
 
   /** Its lift asked: returns once the update is lifted, the hold gone. */

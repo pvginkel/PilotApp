@@ -88,7 +88,7 @@ function outline(share: number): string {
   return `M${at(OUTER, 0)} A${OUTER} ${OUTER} 0 ${large} 1 ${at(OUTER, end)} L${at(INNER, end)} A${INNER} ${INNER} 0 ${large} 0 ${at(INNER, 0)} Z`;
 }
 
-export function Ring({ share, stopsAt }: { share: number | null; stopsAt: number | null }) {
+function Ring({ share, stopsAt }: { share: number | null; stopsAt: number | null }) {
   return (
     <svg className={cn('usage', share !== null && levelOf(share))} viewBox="0 0 36 36" aria-hidden="true">
       <g transform="rotate(-90 18 18)">
@@ -112,7 +112,7 @@ interface FiguresProps {
   takenAt: string | null;
 }
 
-export function Figures({ limits, products, takenAt }: FiguresProps) {
+function Figures({ limits, products, takenAt }: FiguresProps) {
   const today = useToday();
   return (
     <>

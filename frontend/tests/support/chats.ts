@@ -151,11 +151,6 @@ export class Chats {
     await this.controller.putFile(this.store, STORE_ROOT, '# The store\n');
   }
 
-  /** Whether the store's tree holds the store repo, which a reset of the store clears. */
-  async stocked(): Promise<boolean> {
-    return (await this.controller.fileText(this.store, STORE_ROOT)) !== null;
-  }
-
   /** A message of the signed-in person's to the project's chat. */
   async send(projectId: string, words: string): Promise<Sent> {
     const response = await this.page.request.post(`${this.backendUrl}/api/projects/${projectId}/chat/messages`, { data: { words } });
