@@ -1,4 +1,4 @@
-/** Colours as the browser computes them, WCAG's contrast between them, and a colour's hue: tests/support/contrast.ts's, read in the page itself. */
+/** Colours as the browser computes them and WCAG's contrast between them, tests/support/contrast.ts's read in the page itself, and a colour's hue and lightness. */
 
 type Rgb = [number, number, number];
 
