@@ -217,11 +217,11 @@ pipeline {
                     }
                 }
 
-                // The frontend's unit tests, in Node and in headless Chromium, on the config's four
-                // workers, at a peak of 2.8 GiB. They have no backend and no database, so the Job has no
-                // service. It runs beside Playwright and gives way to it, the longer of the two: at a
-                // tenth of Playwright's request it takes the cores Playwright leaves, and the limit
-                // keeps it off the five of the node's eight that Playwright uses at most.
+                // The frontend's unit tests, in Node and in headless Chromium. They have no backend and
+                // no database, so the Job has no service. It runs beside Playwright and gives way to it,
+                // the longer of the two: at a tenth of Playwright's request it takes the cores Playwright
+                // leaves, and the limit keeps it off the five of the node's eight that Playwright uses at
+                // most.
                 stage('Test frontend-unit') {
                     steps {
                         script {
@@ -235,6 +235,11 @@ pipeline {
                                 services: [],
                                 env: [
                                     BUILD_CACHE: 'true',
+                                    // Two, at a peak of 2.0 GiB. Playwright can leave the Job little more
+                                    // than a core, on which each test of the config's four workers takes
+                                    // so long that some run into their 15 s. Vitest reads the variable
+                                    // itself.
+                                    VITEST_MAX_WORKERS: '2',
                                 ],
                                 secrets: [],
                             )

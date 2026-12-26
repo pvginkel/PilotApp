@@ -72,7 +72,7 @@ dev until all of it is green. Its stages, in order:
    - `Test frontend`, the Playwright suite, once on a test-mode build under `vite preview`
      ([`ui.md`](ui.md#testing-it)), at four workers;
    - `Test frontend-unit`, the frontend's unit suite ([`unit-tests.md`](unit-tests.md)), with no build
-     of the app, on four workers;
+     of the app, on two workers;
    - `Test backend (1 of 2)` and `Test backend (2 of 2)`, a half of the backend's suite each
      ([`suites.md`](suites.md#the-halves-ci-runs)), on three processes each;
    - `Test sidecar`, `go vet` and `go test -race` of `sidecar/` in a `golang` container on the image
@@ -120,11 +120,13 @@ prefers srvk8s1, the node for Jenkins' pods (D366).
   half that finds a small node full takes the other, and where neither has room it runs beside
   Playwright on srvk8s1 and does not wait (D367, D412). Each pod is limited to 2.4 cores, which leaves
   production's pods a share of a small node's three, and requests `100m`, since those pods request
-  none and a larger request would outweigh them. `run-suite` stops pytest after 45 minutes, so that a
-  busy node makes a build slow and not red (D372).
+  none and a larger request would outweigh them. `run-suite` stops pytest after 45 minutes, and the
+  unit suite too, so that a busy node makes a build slow and not red (D372).
 - **The unit suite's**, `pilot-frontend-unit-validation-<n>`, goes where Playwright's does and gives
   way to it, since Playwright is the longer of the two: it requests `100m`, a tenth of Playwright's,
-  and is limited to three of srvk8s1's eight cores, where Playwright uses five at most (D411).
+  and is limited to three of srvk8s1's eight cores, where Playwright uses five at most (D411). It
+  runs on two workers, since Playwright can leave it little more than a core, on which the tests of
+  four take so long that some run into their time limit.
 
 None of the four tolerates srvk8s4's taint, and none states a memory request: the cluster sets it,
 from what a Job of the same name used before, so one under a new name has none on its first day.
