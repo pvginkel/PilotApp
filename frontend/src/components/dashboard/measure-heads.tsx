@@ -20,16 +20,19 @@
  * there as a built-in one does, with neither: no one changes or removes it. The pencil and New
  * ratio… open the ratio's form in the list's place, a new one joining the view's columns as it is
  * saved; the × asks in a dialog, and the ratio removed leaves every open tab. Where the By refuses a
- * measure, the card says which, and the one that stands in for it where one does (F163.5).
+ * measure, the card says which, and the one that stands in for it where one does (F163.5). `AddMeasure`,
+ * `MeasureMenu` and `HeadPanel` read and write; what stands is `AddMeasureBody`'s, `MeasureMenuBody`'s
+ * and `HeadPanelBody`'s.
  */
 
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type ComponentType, type RefObject } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Ellipsis, Filter, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { ConfirmDialog } from '@/components/shared/dialog';
 import { Popover } from '@/components/shared/popover';
 import { useDismiss } from '@/hooks/use-dismiss';
 import type { Heads } from '@/hooks/use-measure-heads';
+import { useWordsAgain } from '@/hooks/use-view-words';
 import { useRatioWrites } from '@/hooks/use-view-writes';
 import { measureWords, type Words } from '@/lib/dashboard/describe';
 import { added, aggregatesOf, grainOf, grainsOf, measureMenu, overGrain, RATIOS } from '@/lib/dashboard/measures';
@@ -37,9 +40,9 @@ import { catalogueQuery, type CustomRatio } from '@/lib/dashboard/queries';
 import { measureKey, readState, scopeKey, type ViewState } from '@/lib/dashboard/state';
 import { cn } from '@/lib/utils';
 import { cssPx } from '@/lib/zoom';
-import { RatioForm } from './ratio-form';
+import { RatioForm, type RatioFormProps } from './ratio-form';
 import { Segmented } from './segmented';
-import { ThresholdPane } from './threshold-pane';
+import { ThresholdPane, type ThresholdPaneProps } from './threshold-pane';
 
 /** The view moved to `state`, a new entry, or the entry in place where `replace`. */
 type Place = (state: ViewState, replace?: boolean) => void;
@@ -111,7 +114,7 @@ export function MeasureHead({ heads, words, j, cut }: MeasureHeadProps) {
           <X className="icon" aria-hidden="true" />
         </button>
       )}
-      {open && heads.state.measures[j] !== undefined && <HeadPanel heads={heads} words={words} j={j} anchor={anchor} />}
+      {open && heads.state.measures[j] !== undefined && <heads.panel heads={heads} words={words} j={j} anchor={anchor} />}
     </div>
   );
 }
@@ -121,11 +124,11 @@ const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1
 /** A measure as a state writes it, in its words. */
 const writtenWords = (written: string, words: Words) => measureWords(readState(`m=${written}`).measures[0], words);
 
-/** A person's ratio stored under `key`, which its form changes; none for another ratio. */
-function usePersonsRatio(key: string | null): CustomRatio | undefined {
-  const stored = useQuery(catalogueQuery('stored')).data;
-  return key === null ? undefined : stored?.custom_ratios?.find((ratio) => ratio.key === key && ratio.origin === 'person');
-}
+/** The custom ratios stored, a person's and those of the workflow's file; none until read. */
+const useStoredRatios = (): readonly CustomRatio[] => useQuery(catalogueQuery('stored')).data?.custom_ratios ?? [];
+
+/** The person's ratio among `stored` under `key`, which its form changes; none for another ratio. */
+const personsRatio = (stored: readonly CustomRatio[], key: string) => stored.find((ratio) => ratio.key === key && ratio.origin === 'person');
 
 /** A box placed under its heading, `anchor`, at each draw, the heading moving with the answer, and as anything scrolls. */
 function usePlacedUnder(anchor: RefObject<HTMLDivElement | null>): RefObject<HTMLDivElement | null> {
@@ -149,26 +152,50 @@ function usePlacedUnder(anchor: RefObject<HTMLDivElement | null>): RefObject<HTM
   return box;
 }
 
+export interface HeadPanelProps {
+  heads: Heads;
+  words: Words;
+  /** The measure's place among the state's. */
+  j: number;
+  /** The heading it stands under. */
+  anchor: RefObject<HTMLDivElement | null>;
+}
+
+/** A heading's panel on the ratios stored, the panes in it ones that read and write. */
+export function HeadPanel(props: HeadPanelProps) {
+  useWordsAgain();
+  return <HeadPanelBody {...props} stored={useStoredRatios()} threshold={ThresholdPane} form={RatioForm} />;
+}
+
+interface HeadPanelBodyProps extends HeadPanelProps {
+  /** The custom ratios stored, a person's of which has Edit…. */
+  stored: readonly CustomRatio[];
+  /** What Filter… opens. */
+  threshold: ComponentType<ThresholdPaneProps>;
+  /** What Edit… opens. */
+  form: ComponentType<RatioFormProps>;
+}
+
 /**
  * A heading's panel, under it, held in the window so that a table's scroll does not cut it: the
  * measure's aggregate and grain, or a ratio's sides; Filter…, and a person's ratio's Edit…, each
  * opening in the panel's place.
  */
-function HeadPanel({ heads, words, j, anchor }: { heads: Heads; words: Words; j: number; anchor: RefObject<HTMLDivElement | null> }) {
+export function HeadPanelBody({ heads, words, j, anchor, stored, threshold: Threshold, form: Form }: HeadPanelBodyProps) {
   const measure = heads.state.measures[j];
   const [shows, setShows] = useState<'measure' | 'filter' | 'ratio'>('measure');
   const box = usePlacedUnder(anchor);
   const name = measureWords(measure, words);
   const figure = measure.kind === 'simple' ? words.measures?.figures?.find((each) => each.key === measure.figure) : undefined;
   const ratio = measure.kind === 'ratio' ? words.measures?.ratios?.find((each) => each.key === measure.key) : undefined;
-  const persons = usePersonsRatio(measure.kind === 'ratio' ? measure.key : null);
+  const persons = measure.kind === 'ratio' ? personsRatio(stored, measure.key) : undefined;
   const back = () => setShows('measure');
   return (
     <div ref={box} className="popover dash-headpane" role="dialog" aria-label={`The measure ${name}`} data-testid="dashboard.measure-pane">
       {shows === 'filter' ? (
-        <ThresholdPane measure={measure} chip={null} words={words} onDone={heads.filter} onClose={heads.close} onBack={back} />
+        <Threshold measure={measure} chip={null} words={words} onDone={heads.filter} onClose={heads.close} onBack={back} />
       ) : shows === 'ratio' && persons !== undefined ? (
-        <RatioForm ratio={persons} scope={scopeKey(heads.state)} words={words} onSaved={back} onBack={back} />
+        <Form ratio={persons} scope={scopeKey(heads.state)} words={words} onSaved={back} onBack={back} />
       ) : (
         <div className="dash-valuepane">
           <div className="panehead">
@@ -252,9 +279,29 @@ export function DragLayer({ layer }: { layer: Heads['layer'] }) {
   return <div ref={layer} className="dash-draglayer" />;
 }
 
-/** + Measure, which leads the card head's right group: the catalogue's measures in their groups, one picked joining the columns at their end. */
-export function AddMeasure({ state, words, onState }: { state: ViewState; words: Words; onState: Place }) {
+interface AddMeasureProps {
+  state: ViewState;
+  words: Words;
+  onState: Place;
+}
+
+/** + Measure, which leads the card head's right group, and the write that removes a ratio. */
+export function AddMeasure(props: AddMeasureProps) {
   const { remove } = useRatioWrites();
+  return <AddMeasureBody {...props} pending={remove.isPending} onRemove={(ratio, over) => remove.mutate(ratio, { onSettled: over })} menu={MeasureMenu} />;
+}
+
+interface AddMeasureBodyProps extends AddMeasureProps {
+  /** A remove is under way. */
+  pending: boolean;
+  /** Removes a person's ratio for everyone, `over` called once the write has ended, well or not. */
+  onRemove: (ratio: CustomRatio, over: () => void) => void;
+  /** The list the button opens. */
+  menu: ComponentType<MeasureMenuProps>;
+}
+
+/** The button and the list it opens, the catalogue's measures in their groups, one picked joining the columns at their end; and the dialog a ratio's × asks in. */
+export function AddMeasureBody({ state, words, onState, pending, onRemove, menu: Menu }: AddMeasureBodyProps) {
   const [removing, setRemoving] = useState<CustomRatio | null>(null);
   return (
     <>
@@ -270,7 +317,7 @@ export function AddMeasure({ state, words, onState }: { state: ViewState; words:
         )}
       >
         {(close) => (
-          <MeasureMenu
+          <Menu
             state={state}
             words={words}
             onPick={(measure) => {
@@ -290,8 +337,8 @@ export function AddMeasure({ state, words, onState }: { state: ViewState; words:
           lines={['It is removed for everyone.']}
           note="A view that shows it, here or saved, shows without it."
           act={{ label: 'Remove ratio', icon: Trash2 }}
-          pending={remove.isPending}
-          onConfirm={() => remove.mutate(removing, { onSettled: () => setRemoving(null) })}
+          pending={pending}
+          onConfirm={() => onRemove(removing, () => setRemoving(null))}
           onCancel={() => setRemoving(null)}
           testId="dashboard.ratio.remove-dialog"
         />
@@ -307,14 +354,19 @@ interface MeasureMenuProps {
   onRemove: (ratio: CustomRatio) => void;
 }
 
+/** + Measure's list on the ratios stored, their form one that writes. */
+function MeasureMenu(props: MeasureMenuProps) {
+  useWordsAgain();
+  return <MeasureMenuBody {...props} stored={useStoredRatios()} form={RatioForm} />;
+}
+
 /** + Measure's list, or a ratio's form in its place: a new ratio's, or a person's ratio's to change. */
-function MeasureMenu({ state, words, onPick, onRemove }: MeasureMenuProps) {
-  const stored = useQuery(catalogueQuery('stored')).data;
+export function MeasureMenuBody({ state, words, onPick, onRemove, stored, form: Form }: MeasureMenuProps & Pick<HeadPanelBodyProps, 'stored' | 'form'>) {
   const [form, setForm] = useState<{ ratio: CustomRatio | null } | null>(null);
   if (words.measures === undefined) return <p className="empty dash-pane-wait">Loading the measures…</p>;
   if (form !== null) {
     return (
-      <RatioForm
+      <Form
         ratio={form.ratio}
         scope={scopeKey(state)}
         words={words}
@@ -324,7 +376,6 @@ function MeasureMenu({ state, words, onPick, onRemove }: MeasureMenuProps) {
     );
   }
   const shown = new Set(state.measures.map(measureKey));
-  const persons = (key: string) => stored?.custom_ratios?.find((ratio) => ratio.key === key && ratio.origin === 'person');
   return (
     <div className="dash-dimlist" data-testid="dashboard.add-measure.list">
       {measureMenu(words.measures).map((group) => (
@@ -333,7 +384,7 @@ function MeasureMenu({ state, words, onPick, onRemove }: MeasureMenuProps) {
           {group.entries.map((entry) => {
             const key = measureKey(entry.measure);
             const on = shown.has(key);
-            const ratio = entry.measure.kind === 'ratio' ? persons(entry.measure.key) : undefined;
+            const ratio = entry.measure.kind === 'ratio' ? personsRatio(stored, entry.measure.key) : undefined;
             return (
               <div key={key} className={cn('dash-dimrow', on && 'on')} data-key={key} data-testid="dashboard.add-measure.entry">
                 <button type="button" className="menu-item" title={entry.line ?? undefined} aria-current={on || undefined} onClick={() => onPick(entry.measure)} data-testid="dashboard.add-measure.entry.pick">

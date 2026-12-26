@@ -19,7 +19,8 @@
  * one. Each of these moves replaces the entry (F160.4), the mockup's.
  */
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+import { HeadPanel, type HeadPanelProps } from '@/components/dashboard/measure-heads';
 import type { Words } from '@/lib/dashboard/describe';
 import { changed, measureNames, moved, removed } from '@/lib/dashboard/measures';
 import { stateOf, type Answer } from '@/lib/dashboard/queries';
@@ -48,6 +49,8 @@ export interface Heads {
   titles: readonly string[];
   /** The heading whose panel is open, by its measure's place. */
   open: number | null;
+  /** The panel itself, which reads and writes for the measure it is on. */
+  panel: ComponentType<HeadPanelProps>;
   toggle: (j: number) => void;
   close: () => void;
   /** The heading lifted and dragged, by its measure's place. */
@@ -282,6 +285,7 @@ export function useMeasureHeads(state: ViewState | null, answer: Answer | undefi
     names,
     titles,
     open,
+    panel: HeadPanel,
     toggle: (j) => setOpen((was) => (was === j ? null : j)),
     close,
     dragged,

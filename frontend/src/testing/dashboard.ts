@@ -109,6 +109,7 @@ export function headsOf(rows: Rows, over: Partial<Heads> = {}): Heads {
     names,
     titles: names,
     open: null,
+    panel: () => null,
     toggle: vi.fn(),
     close: vi.fn(),
     dragged: null,
