@@ -67,7 +67,7 @@
  * what a new chat holds up to its first Send `use-new-chat.ts`'s.
  */
 
-import { useCallback } from 'react';
+import { useCallback, type ReactNode } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
 import { ChatConversation, ChatTitles } from '@/components/chats/chat-conversation';
@@ -91,7 +91,7 @@ import { useFleet } from '@/hooks/use-fleet';
 import { useNewChat } from '@/hooks/use-new-chat';
 import { usePhone } from '@/hooks/use-phone';
 import { usePostEnvironmentsStartByEnvId } from '@/lib/api/generated/hooks';
-import { whereText } from '@/lib/fleet';
+import { whereText, type Fleet } from '@/lib/fleet';
 import { chatHref } from '@/lib/screens';
 import './chats.css';
 
@@ -155,22 +155,37 @@ function useEnvironmentStart(): (environmentId: string) => void {
   return useCallback((environmentId) => mutate({ path: { env_id: environmentId } }), [mutate]);
 }
 
-interface ConversationHeadProps {
-  phone: boolean;
+interface ConversationHeadProps extends Omit<ConversationHeadFrameProps, 'children'> {
   /** The chat open, null for a new chat. */
   open: string | null;
   /** A new chat's pick. */
   picked: Pick | null;
+}
+
+/** The conversation's head: a new chat's titles, or the open chat's. */
+function ConversationHead({ open, picked, ...frame }: ConversationHeadProps) {
+  return (
+    <ConversationHeadFrame {...frame}>
+      {open === null ? (
+        <NewChatTitles line={picked === null ? null : <PickLine picked={picked} />} />
+      ) : (
+        <ChatTitles chatId={open} marked={frame.phone} />
+      )}
+    </ConversationHeadFrame>
+  );
+}
+
+interface ConversationHeadFrameProps {
+  phone: boolean;
   /** Under the gone environment's picker's view, out of sight. */
   covered: boolean;
   onBack: () => void;
+  /** The titles. */
+  children: ReactNode;
 }
 
-/**
- * The conversation's head: on a phone the arrow back; a new chat's "New chat" over the line a pick
- * puts under it, or the chat's titles.
- */
-function ConversationHead({ phone, open, picked, covered, onBack }: ConversationHeadProps) {
+/** The head itself around its titles: on a phone the arrow back before them. */
+export function ConversationHeadFrame({ phone, covered, onBack, children }: ConversationHeadFrameProps) {
   return (
     <header className="cv-head" inert={covered} data-testid="chats.head">
       {phone && (
@@ -185,25 +200,32 @@ function ConversationHead({ phone, open, picked, covered, onBack }: Conversation
           <ArrowLeft className="icon" aria-hidden="true" />
         </button>
       )}
-      {open === null ? (
-        <div className="cv-titles">
-          <div className="cv-title-row">
-            <h1 className="cv-title" data-testid="chats.title">
-              New chat
-            </h1>
-          </div>
-          {picked === null ? <div className="cv-line" data-testid="chats.line" /> : <PickLine picked={picked} />}
-        </div>
-      ) : (
-        <ChatTitles chatId={open} marked={phone} />
-      )}
+      {children}
     </header>
+  );
+}
+
+/** A new chat's titles: "New chat" over the `line` a pick puts under it, null before one, its height kept. */
+export function NewChatTitles({ line }: { line: ReactNode }) {
+  return (
+    <div className="cv-titles">
+      <div className="cv-title-row">
+        <h1 className="cv-title" data-testid="chats.title">
+          New chat
+        </h1>
+      </div>
+      {line ?? <div className="cv-line" data-testid="chats.line" />}
+    </div>
   );
 }
 
 /** The line under "New chat" once a pick put something there, the environment's name followed live. */
 function PickLine({ picked }: { picked: Pick }) {
-  const fleet = useFleet();
+  return <PickedLine picked={picked} fleet={useFleet()} />;
+}
+
+/** That line itself, the environment's name the `fleet`'s, or the pick's own where the fleet has it no longer. */
+export function PickedLine({ picked, fleet }: { picked: Pick; fleet: Fleet | undefined }) {
   if ('pilot' in picked) {
     return (
       <div className="cv-line" title="Pilot" data-testid="chats.line">

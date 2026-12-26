@@ -52,6 +52,7 @@ import { useStandIns, type StandIn } from '@/hooks/use-stand-ins';
 import { useStickyBottom } from '@/hooks/use-sticky-bottom';
 import { dayKey } from '@/lib/chat/format';
 import type { ChatRecord } from '@/lib/chat/records';
+import type { Fleet } from '@/lib/fleet';
 import { useUiStateInstrumentation } from '@/lib/test/ui-state';
 import { cn } from '@/lib/utils';
 
@@ -59,6 +60,18 @@ import { cn } from '@/lib/utils';
 export function ChatTitles({ chatId, marked }: { chatId: string; marked: boolean }) {
   const { chat } = useOpenChat(chatId);
   const fleet = useFleet();
+  return <ChatTitleLines chat={chat} fleet={fleet} marked={marked} />;
+}
+
+interface ChatTitleLinesProps {
+  /** The chat as read, undefined until then. */
+  chat: OpenChat | undefined;
+  fleet: Fleet | undefined;
+  marked: boolean;
+}
+
+/** Those titles themselves: the chat's title over its row's second line, both empty until it is read. */
+export function ChatTitleLines({ chat, fleet, marked }: ChatTitleLinesProps) {
   const line = cn('cv-line cv-where', marked && 'marked');
   return (
     <div className="cv-titles">
