@@ -41,7 +41,7 @@ const marks = (quote: QuoteRef) => ({ 'data-testid': 'chat.quote', 'data-quote':
 /** A quote as a button that goes to what it quotes, in the project shown; the quote alone where none is. */
 function Quote(props: QuoteProps) {
   const { quote, className, children } = props;
-  if (useContext(ShownProjectContext) !== null) return <QuoteButton {...props} />;
+  if (useContext(ShownProjectContext) !== null) return <OpeningQuote {...props} />;
   return (
     <span {...marks(quote)} className={className}>
       <QuoteIcon quote={quote} />
@@ -50,10 +50,19 @@ function Quote(props: QuoteProps) {
   );
 }
 
-function QuoteButton({ quote, className, pressed, children }: QuoteProps) {
-  const openQuote = useOpenQuote();
+/** The quote as a button on the project's timeline, which says where what it quotes stands. */
+function OpeningQuote(props: QuoteProps) {
+  return <QuoteButton {...props} onOpen={useOpenQuote()} />;
+}
+
+interface QuoteButtonProps extends QuoteProps {
+  /** Goes to what the quote names. */
+  onOpen: (quote: QuoteRef) => void;
+}
+
+export function QuoteButton({ quote, className, pressed, children, onOpen }: QuoteButtonProps) {
   return (
-    <button type="button" onClick={() => openQuote(quote)} {...marks(quote)} title="Show it" className={cn(className, pressed)}>
+    <button type="button" onClick={() => onOpen(quote)} {...marks(quote)} title="Show it" className={cn(className, pressed)}>
       <QuoteIcon quote={quote} />
       {children}
     </button>
