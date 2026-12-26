@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { api } from '@/lib/api/generated/client';
 import { isTestMode } from '@/lib/config/test-mode';
+import { retryDelay } from '@/lib/sse-retry';
 import { emitTestEvent } from '@/lib/test/event-emitter';
 import type { SseTestEvent } from '@/lib/test/test-events';
 import { makeUniqueToken } from '@/lib/utils/random';
@@ -13,9 +14,6 @@ import '@/lib/config/sse-request-id';
 interface SseContextProviderProps {
   children: ReactNode;
 }
-
-// The longest wait before a stream that failed is opened again.
-const MAX_RETRY_MS = 5000;
 
 // The stream counts as gone after this many of its heartbeat's cadences with
 // no frame.
@@ -172,12 +170,12 @@ function useConnectionState() {
     }
   }, []);
 
-  /** Run `open` after the backoff, which doubles from 1 s to MAX_RETRY_MS. */
+  /** Run `open` after the backoff (`sse-retry.ts`). */
   const scheduleRetry = useCallback((open: () => void) => {
     clearRetry();
     const retry = retryRef.current;
     retry.count++;
-    const delay = Math.min(1000 * 2 ** (retry.count - 1), MAX_RETRY_MS);
+    const delay = retryDelay(retry.count);
     console.debug(`SSE: retrying in ${delay}ms (attempt ${retry.count})`);
     retry.timer = setTimeout(() => {
       retry.timer = null;
@@ -533,7 +531,7 @@ function useForceReconnectBridge(reopen: () => void) {
  * valid again, or, where the check failed, after a backoff.
  *
  * A stream that fails is opened again after a backoff that grows to at most
- * MAX_RETRY_MS, and at once when the browser comes back online; it is retried
+ * 5 s, and at once when the browser comes back online; it is retried
  * for as long as it takes. `retrying` says that an attempt has failed since it
  * last stood. The page says the connection is down; nothing asks for a reload.
  *

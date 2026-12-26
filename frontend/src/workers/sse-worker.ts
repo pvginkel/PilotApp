@@ -23,6 +23,7 @@
  * When the last tab disconnects, the worker closes the SSE connection.
  */
 
+import { retryDelay } from '@/lib/sse-retry';
 import { makeUniqueToken } from '@/lib/utils/random';
 
 // Type definitions for worker messages
@@ -54,7 +55,6 @@ let eventSource: EventSource | null = null;
 let currentRequestId: string | null = null;
 let retryCount = 0;
 let retryTimeout: ReturnType<typeof setTimeout> | null = null;
-const maxRetryDelay = 5000;
 
 // The stream counts as gone after this many of its heartbeat's cadences with
 // no frame.
@@ -186,7 +186,7 @@ function scheduleReconnect(): void {
   }
 
   retryCount++;
-  const delay = Math.min(1000 * Math.pow(2, retryCount - 1), maxRetryDelay);
+  const delay = retryDelay(retryCount);
 
   console.debug(`SSE worker: Scheduling reconnection in ${delay}ms (attempt ${retryCount})`);
 
