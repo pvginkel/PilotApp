@@ -106,6 +106,7 @@ test.describe('The handle step', () => {
     await expect(handleStep.root).toHaveCount(0);
     await expect(shell.app).toBeVisible();
     await expect(profile.handle).toHaveText(handle);
+    await expect(shell.avatar).toHaveText('AL');
     await expect(shell.avatar).toHaveAttribute('data-colour', /^[1-6]$/);
     await expect(usage.ring).toBeVisible();
     await expect(shell.offer).toBeVisible();
@@ -132,7 +133,7 @@ test.describe('The handle step', () => {
     await expect(shell.avatar).toHaveAttribute('title', handle);
   });
 
-  test('refuses a handle off the pattern, Pilot’s and a taken one, with the reason, and stays', async ({ page, people, shell, handleStep }) => {
+  test('refuses a handle off the pattern, Pilot’s and a taken one, with the reason, and stays', async ({ page, people, shell, handleStep, usage }) => {
     const taken = makeUnique('taken', 8);
     await people.other(taken);
     await people.firstSignIn({ name: 'Ada Lovelace' });
@@ -153,5 +154,12 @@ test.describe('The handle step', () => {
     }
     await expect(shell.app).toHaveCount(0);
     expect((await people.self()).handle).toBeNull();
+
+    // On a phone it stands under the home's head, which has no usage ring before the app is open.
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(shell.homeHead).toBeVisible();
+    await expect(handleStep.heading).toHaveText('Choose your handle');
+    await expect(shell.home).toHaveCount(0);
+    await expect(usage.ring).toHaveCount(0);
   });
 });
