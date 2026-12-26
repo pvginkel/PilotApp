@@ -1,14 +1,16 @@
 /**
  * An invented series as the API answers one: a panel, a point over time or in order, an item's dot, a
- * band, a color, a marker, the answer of them and that of its events; and that answer laid out, on a
- * text measured at 5 px a letter.
+ * band, a color, a marker, the answer of them, or that of a view's state, and that of its events; the
+ * catalogue's words it is read with; and an answer laid out, on a text measured at 5 px a letter.
  */
 
-import type { Words } from '@/lib/dashboard/describe';
+import { measureWords, type Words } from '@/lib/dashboard/describe';
+import { asked } from '@/lib/dashboard/scope';
 import { drawsOf } from '@/lib/dashboard/series-draws';
 import type { SeriesEvents, Strip } from '@/lib/dashboard/series-events';
 import { layOutSeries, type Series } from '@/lib/dashboard/series-layout';
-import type { ViewState } from '@/lib/dashboard/state';
+import { answerKey, measureKey, type ViewState } from '@/lib/dashboard/state';
+import { dimension, DIMENSIONS, MEASURES, TIME } from './dashboard';
 
 type Point = Series['points'][number];
 export type Panel = Series['measures'][number];
@@ -79,10 +81,18 @@ export const day = (of: number, values: (number | null)[], more: Partial<Point> 
 /** A point in order, at `at`. */
 export const ordered = (at: string, values: (number | null)[], more: Partial<Point> = {}) => point(at, values, { axis: at, ...more });
 
-export const GRAINS = { qweek: 'Quota week', day: 'Day', weekday: 'Weekday', hod: 'Hour of day' };
+/** What a series stands along, a grain of time's or an order of a part's, by its label. */
+const AXES = {
+  qweek: 'Quota week',
+  day: 'Day',
+  weekday: 'Weekday',
+  hod: 'Hour of day',
+  session_start: 'Pilot session, in the order created',
+  turn_seq: 'Pilot turn, in the order sent',
+};
 
-export function series(by: keyof typeof GRAINS | 'session_start', measures: Panel[], points: Point[], more: Partial<Series> = {}): Series {
-  const order = by === 'session_start';
+export function series(by: keyof typeof AXES, measures: Panel[], points: Point[], more: Partial<Series> = {}): Series {
+  const order = by === 'session_start' || by === 'turn_seq';
   return {
     address: '#dash/t=all',
     look: [],
@@ -90,7 +100,7 @@ export function series(by: keyof typeof GRAINS | 'session_start', measures: Pane
     zone: 'Europe/Amsterdam',
     window: null,
     presentation: order ? 'order' : 'time',
-    by: { key: by, label: order ? 'Pilot session, in the order created' : GRAINS[by], group: order ? 'order' : 'time' },
+    by: { key: by, label: AXES[by], group: order ? 'order' : 'time' },
     roll: { read: 10, before: 15 },
     measures,
     color: null,
@@ -102,6 +112,30 @@ export function series(by: keyof typeof GRAINS | 'session_start', measures: Pane
     markers: [],
     ...more,
   };
+}
+
+/** A series of the measures of `state` under its address, on what the view stands along: `points`, their figures the ones `figures` has by the measures' keys, one a point; a sum and a count in columns, which a color splits, any other a point each, and All the sum of them. */
+export function seriesAt(state: ViewState, points: readonly Point[], figures: Record<string, readonly (number | null)[]>, more: Partial<Series> = {}): Series {
+  const keys = state.measures.map(measureKey);
+  const measures = state.measures.map((measure, j) => {
+    const label = measureWords(measure, WORDS);
+    if (measure.kind !== 'simple') return ratio(keys[j], { label });
+    const { aggregate } = measure;
+    const sums = aggregate === 'sum' || aggregate === 'count';
+    return panel(keys[j], { label, aggregate, format: aggregate === 'count' ? 'count' : 'usd', kind: sums ? 'column' : 'point', stacks: sums });
+  });
+  const of = (key: string, index: number) => figures[key]?.[index] ?? null;
+  return series(
+    asked(state, WORDS.dimensions) as keyof typeof AXES,
+    measures,
+    points.map((at, index) => ({ ...at, values: keys.map((key) => of(key, index)), n: keys.map(() => 1) })),
+    {
+      address: `#dash/${answerKey(state)}`,
+      roll: state.roll,
+      all: { values: keys.map((key) => points.reduce((sum, _, index) => sum + (of(key, index) ?? 0), 0)), n: keys.map(() => points.length), split: null, marks: null },
+      ...more,
+    },
+  );
 }
 
 /** Where a version of the oven, `value`, was first seen, after the one before it. */
@@ -124,26 +158,28 @@ export const strip = (buckets: readonly (readonly [Point['key'], readonly [numbe
   ...more,
 });
 
-/** Three kinds of marker; and quota weeks 45 to 47 of the catalogue's, and one cut short that has no number; the 47th is running. */
-export const WORDS = {
+/** The catalogue's words for a series: those a view's parts have, with the grains it stands over, what Pilot's sessions and turns stand in order by, three kinds of marker, and its time, quota weeks 45 to 47 and before them one that has no number; the 47th is running. */
+export const WORDS: Words = {
   dimensions: {
-    part: 'dimensions',
+    ...DIMENSIONS,
+    dimensions: [
+      ...DIMENSIONS.dimensions!,
+      dimension('qweek', 'time', { label: AXES.qweek, unit: 'quota_week', next: 'day' }),
+      dimension('day', 'time', { label: AXES.day, unit: 'day', next: 'hod' }),
+      dimension('weekday', 'time', { label: AXES.weekday }),
+      dimension('hod', 'time', { label: AXES.hod }),
+      dimension('session_start', 'order', { label: AXES.session_start, base: 'psession', next: 'pturn' }),
+      dimension('turn_seq', 'order', { label: AXES.turn_seq, base: 'pturn', next: 'conversation' }),
+    ],
     markers: [
       { key: 'oven_version', label: 'Oven version', line: 'Where a version of the oven was first seen', dimension: 'oven_version' },
       { key: 'pan_version', label: 'Pan version', line: 'Where a version of the pan was first seen', dimension: 'pan_version' },
       { key: 'model', label: 'Model and effort', line: 'Where the model or the effort a role ran with changed', dimension: null },
     ],
   },
-  time: {
-    part: 'time',
-    quota_weeks: [
-      { starts_at: '2026-11-19T10:00:00Z', ends_at: '2026-11-26T10:00:00Z', year: 2026, week: 47, starts_on: null, running: true },
-      { starts_at: '2026-11-12T10:00:00Z', ends_at: '2026-11-19T10:00:00Z', year: 2026, week: 46, starts_on: null, running: false },
-      { starts_at: '2026-11-05T10:00:00Z', ends_at: '2026-11-12T10:00:00Z', year: 2026, week: 45, starts_on: null, running: false },
-      { starts_at: '2026-10-29T10:00:00Z', ends_at: '2026-11-05T10:00:00Z', year: null, week: null, starts_on: '2026-10-29', running: false },
-    ],
-  },
-} as unknown as Pick<Words, 'dimensions' | 'time'>;
+  measures: MEASURES,
+  time: { ...TIME, quota_weeks: [...TIME.quota_weeks!.slice(0, 3), { starts_at: '2026-10-29T10:00:00Z', ends_at: '2026-11-05T10:00:00Z', week: null, year: null, starts_on: '2026-10-29', running: false }] },
+};
 
 /** What `more` picks of a series is drawn, the rest as a state with no `dw=` has it. */
 export const drawing = (answer: Series, more: Partial<Draw> = {}) => drawsOf(answer, { dots: null, cols: true, med: true, band: true, ...more });

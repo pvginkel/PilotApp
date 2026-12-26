@@ -25,11 +25,11 @@ export function dimension(key: string, group: Dimension['group'], over: Partial<
 export const DIMENSIONS: Catalogue = {
   part: 'dimensions',
   dimensions: [
-    dimension('project', 'part', { label: 'Project', facts: ['call', 'turn'], next: 'psession' }),
-    dimension('psession', 'part', { label: 'Pilot session', facts: ['call', 'turn'], next: 'pturn' }),
-    dimension('pturn', 'part', { label: 'Pilot turn', facts: ['call', 'turn'], next: 'conversation' }),
-    dimension('conversation', 'part', { label: 'Conversation', next: 'call' }),
-    dimension('call', 'part', { label: 'Call' }),
+    dimension('project', 'part', { label: 'Project', one: 'project', many: 'projects', facts: ['call', 'turn'], next: 'psession' }),
+    dimension('psession', 'part', { label: 'Pilot session', one: 'Pilot session', many: 'Pilot sessions', facts: ['call', 'turn'], next: 'pturn' }),
+    dimension('pturn', 'part', { label: 'Pilot turn', one: 'Pilot turn', many: 'Pilot turns', facts: ['call', 'turn'], next: 'conversation' }),
+    dimension('conversation', 'part', { label: 'Conversation', one: 'conversation', many: 'conversations', next: 'call' }),
+    dimension('call', 'part', { label: 'Call', one: 'call', many: 'calls' }),
     dimension('source', 'attribute', { label: 'Source', facts: ['call', 'turn'] }),
   ],
 };
