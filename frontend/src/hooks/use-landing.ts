@@ -157,7 +157,15 @@ function nothingAt(route: string, blockId: string | undefined): Omit<Landing, 'p
 export function useLanding(projectId: string, address: string, route: string, path: string, params: Params, shown: string | undefined): Landing {
   const named = THINGS.has(route);
   const { data, isError } = useQuery({ ...landingQuery(projectId, address, path), enabled: named });
-  const read = named ? data : undefined;
+  return landingAt(route, params, shown, named ? data : undefined, isError);
+}
+
+/**
+ * Where an address at the route `route` with its params lands, `shown` as `useLanding` has it: by
+ * what the server read of it, `read`, none until it has and for an address that names no thing, and
+ * whether that read failed.
+ */
+export function landingAt(route: string, params: Params, shown: string | undefined, read: Permalink | undefined, failed: boolean): Landing {
   const { itemId, blockId, attachmentId, documentId, _splat: splat } = params;
   // An item's document shows at once, at its box too, its read telling only the item's link.
   if (route === DOCUMENT || route === CLARIFICATION) return { document: documentId, pending: false, read };
@@ -165,8 +173,8 @@ export function useLanding(projectId: string, address: string, route: string, pa
   // An address by id, a link's alias (F97).
   if (itemId !== undefined && isId(itemId)) return { itemId, blockId, attachmentId, pending: false, read };
   if (route === ATTACHMENT && isId(splat!)) return { attachmentId: splat, pending: false, read };
-  if (!named) return { itemId, blockId, attachmentId, pending: false, read };
-  if (read === undefined) return { pending: !isError, read };
+  if (!THINGS.has(route)) return { itemId, blockId, attachmentId, pending: false, read };
+  if (read === undefined) return { pending: !failed, read };
   const thing = read.thing;
   if (thing === null) return { ...nothingAt(route, blockId), pending: false, read };
   switch (thing.kind) {
