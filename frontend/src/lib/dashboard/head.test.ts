@@ -2,7 +2,9 @@
  * The card's head's rules on the page (F163.2, F163.3). By's list: the parts and the attributes in
  * the catalogue's order, each its count once it has come, those with one value or none hidden behind
  * "n hidden" and shown muted where the list is unfolded or searched, the By at hand and a favorite
- * never hidden, the favorites rising to Favorites in the list's own order. Color's: By's with no
+ * never hidden, the favorites rising to Favorites in the list's own order. The presentation's control:
+ * in order offered where the By has an order, over time by the catalogue's grains under their short
+ * names. Color's: By's with no
  * counts and none hidden, None and Token kind under a rule after it, None taking no star. A By picked
  * lets go of the sort and the drawer's row, its item and its call, a series in order or lanes the By
  * cannot have falling back to rows; a presentation picked keeps the sort between rows and a table and
@@ -11,7 +13,7 @@
  */
 
 import { describe, expect, test } from 'vitest';
-import { byList, byPicked, colored, colorList, grained, presented, type Group } from '@/lib/dashboard/head';
+import { byList, byPicked, colored, colorList, grained, grainsOverTime, presentations, presented, type Group } from '@/lib/dashboard/head';
 import type { Catalogue } from '@/lib/dashboard/queries';
 import { readState, writeState } from '@/lib/dashboard/state';
 import { dimension } from '@/testing/dashboard';
@@ -124,6 +126,26 @@ describe('Color’s list', () => {
 });
 
 const written = (state: string) => readState(state);
+
+describe('The presentation’s control', () => {
+  const offers = (state: string) => presentations(written(state), DIMENSIONS).map((choice) => choice.label);
+
+  test('offers rows, in order where the By has an order, over time and a table, over time once the catalogue has come', () => {
+    expect(offers('by=psession')).toEqual(['Rows', 'In order', 'Over time', 'Table']);
+    expect(offers('by=project')).toEqual(['Rows', 'Over time', 'Table']);
+    expect(offers('by=source&p=lanes')).toEqual(['Rows', 'Over time', 'Table']);
+    expect(presentations(written('by=psession'), undefined).map((choice) => choice.label)).toEqual(['Rows', 'Table']);
+    expect(presentations(written('by=psession'), DIMENSIONS)[1].title).toBe('The Pilot sessions as points in order, with the rolling median and its band');
+  });
+
+  test('has over time the catalogue’s time dimensions, in its order, by their short names, one with none by its own', () => {
+    expect(grainsOverTime(DIMENSIONS).map(({ value, label, title }) => [value, label, title])).toEqual([
+      ['qweek', 'Week', "qweek's line"],
+      ['hod', 'Hour', "hod's line"],
+      ['sitting_part', 'Part of a sitting', "sitting_part's line"],
+    ]);
+  });
+});
 
 describe('A pick in the head', () => {
   test('of a By lets go of the sort and the drawer’s row, its item and its call, keeping rows, a table and a series over time', () => {

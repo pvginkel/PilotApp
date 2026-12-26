@@ -2,11 +2,13 @@
  * What a view draws, in the catalogue's words (F161.4), its time as the time picker shows it
  * collapsed (F162.2); and a measure's name, which its heading reads (F163.4): a figure's label, its
  * aggregate where it is not the figure's own, "per" the part its items are, a count of a part's items
- * the part's noun, its own filters after it; a ratio's name.
+ * the part's noun, its own filters after it; a ratio's name. A value of the By's or the color's reads
+ * its label (F160.11), a sitting's the moment it began, a kind of token's its code in words, any
+ * other its key.
  */
 
 import { beforeEach, describe, expect, test } from 'vitest';
-import { describe as describeView, measureWords, timeWords, type Words } from '@/lib/dashboard/describe';
+import { describe as describeView, measureWords, timeWords, valueName, type Words } from '@/lib/dashboard/describe';
 import { readState } from '@/lib/dashboard/state';
 import { stopClock } from '@/testing/clock';
 import { dimension, DIMENSIONS, figure, MEASURES } from '@/testing/dashboard';
@@ -107,5 +109,14 @@ describe.each([
     // The running week cut short, with no Thursday in it.
     const cut: Words = { ...WORDS, time: { ...WORDS.time!, quota_weeks: WORDS.time!.quota_weeks!.slice(2) } };
     expect(timeWords(readState('t=qw&by=project').time, cut)).toBe(`Quota week of ${of('1 Nov')}`);
+  });
+
+  test('a value reads its label, a sitting, which has none, the moment it began in the zone, a kind of token, which has none, its code in words, and any other its key', () => {
+    const named = (dimension: string, key: string | number | null, label: string | null = null) => valueName(dimension, { key, label }, 'Europe/Amsterdam');
+    expect(named('sitting', '2026-10-30T09:46:10Z')).toBe(`${of('30 Oct')} 10:46`);
+    expect(named('sitting', null, '(No sitting)')).toBe('(No sitting)');
+    expect(['input', 'cache_write', 'cache_read', 'output'].map((kind) => named('token_kind', kind))).toEqual(['Input', 'Cache write', 'Cache read', 'Output']);
+    expect(named('model', 'opus')).toBe('opus');
+    expect(named('model', 'opus', 'Opus')).toBe('Opus');
   });
 });

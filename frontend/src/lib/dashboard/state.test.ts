@@ -2,8 +2,9 @@
  * A view's state on the page (F159), held to the forms of the file of states (F154.2,
  * `backend/dashboard-states/states.json`), which the backend's suite reads whole: the page reads
  * each normal form there and writes it back as it is, tells its look-only parts as the server does,
- * none of which any read of the page's is keyed by, and writes its parts in the server's order and
- * its lists in the server's, whatever order it read them in; every other state the file holds it reads
+ * none of which any read of the page's is keyed by, a row selected, its grain, an item and a call
+ * asking the drawer's list alone, and writes its parts in the server's order and its lists in the
+ * server's, whatever order it read them in; each read is keyed by the parts it is read of; every other state the file holds it reads
  * or throws its own `StateFormError`, the server's normal form and its refusals being the server's.
  */
 
@@ -69,6 +70,47 @@ test('a change of each look-only part, on its own, asks nothing', () => {
       expect([...keysOf(changed), itemsKey(changed)], about).toEqual([...keysOf(state), itemsKey(state)]);
     }
   }
+});
+
+test('a row selected, its grain picked, an item opened and a call selected, each on its own, ask nothing but the drawer’s list, which a call selected does not', () => {
+  for (const { about, normal } of READING) {
+    const state = readState(normal);
+    const changes = [
+      { ...state, selected: state.selected === null ? { value: 'p1' } : null },
+      { ...state, itemGrain: state.itemGrain === null ? 'conversation' : null },
+      { ...state, item: { grain: 'conversation', key: 'another' } },
+      { ...state, item: { grain: 'conversation', key: '7' }, call: (state.call ?? 0) + 1 },
+    ];
+    for (const changed of changes) {
+      expect(writeState(changed), about).not.toBe(normal);
+      expect(keysOf(changed), about).toEqual(keysOf(state));
+    }
+    const [row, grain, item] = changes.map(itemsKey);
+    expect(new Set([itemsKey(state), row, grain, item]).size, about).toBe(4);
+    expect(itemsKey({ ...changes[3], call: 99 }), about).toBe(itemsKey(changes[3]));
+  }
+});
+
+test('each read is keyed by the parts it is read of, a state of its own', () => {
+  const rest = 'dr=project:p1@project&c=source:chat&b=misses';
+  const figures = 'm=cost.sum&m=calls.count';
+  const whole = (presentation: string) => readState(`t=all&by=psession${presentation}&${figures}&${rest}&col=model&o=asc,cost.sum&d=items&sel=s1&ig=conversation&it=conversation,7&call=3&f=project:p1&rel=1&roll=5,5&lit=opus&z=1,2`);
+
+  expect(answerKey(whole(''))).toBe(`t=all&by=psession&${figures}&${rest}&col=model&o=asc,cost.sum&f=project:p1`);
+  for (const presentation of ['&p=table', '&p=lanes']) expect(answerKey(whole(presentation))).toBe(answerKey(whole('')));
+  for (const presentation of ['&p=order', '&p=time,day']) {
+    expect(answerKey(whole(presentation))).toBe(`t=all&by=psession${presentation}&${figures}&${rest}&col=model&f=project:p1&roll=5,5`);
+    expect(countsKey(whole(presentation))).toBe(`t=all&by=psession&${figures}&${rest}`);
+    expect(scopeKey(whole(presentation))).toBe(`t=all&${rest}`);
+  }
+  // The drawer's list takes its grain from the first measure alone, and its row from a series' points.
+  const listed = 'sel=s1&ig=conversation&it=conversation,7&f=project:p1';
+  for (const presentation of ['', '&p=table', '&p=lanes']) expect(itemsKey(whole(presentation))).toBe(`t=all&by=psession&m=cost.sum&${rest}&${listed}`);
+  for (const presentation of ['&p=order', '&p=time,day']) expect(itemsKey(whole(presentation))).toBe(`t=all&by=psession${presentation}&m=cost.sum&${rest}&${listed}`);
+  // The band's length is the page's to write: a series is asked again, the server for no form.
+  const longer = { ...whole('&p=order'), roll: { read: 20, before: 30 } };
+  expect(answerKey(longer)).not.toBe(answerKey(whole('&p=order')));
+  expect(formKey(longer)).toBe(formKey(whole('&p=order')));
 });
 
 test("a normal form's parts read in another order are written in the server's", () => {
