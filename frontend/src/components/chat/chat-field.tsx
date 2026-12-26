@@ -11,13 +11,24 @@
  * name nothing, or what is gone, is its words again. One line at rest, growing to five, then
  * scrolling, its window whole lines; Enter breaks the line and Ctrl+Enter (Cmd+Enter) sends
  * (F110). While it has the focus, its parent, the composer's box that holds Send, is kept in view.
+ * A chip draws from what its link reads as (`ThingChip`), which the composer reads (read-chip.tsx).
  */
 
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type Ref } from 'react';
+import {
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type ComponentType,
+  type KeyboardEvent,
+  type Ref,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { ThingIcon } from '@/components/shared/thing-icon';
-import { usePermalink } from '@/hooks/use-permalink';
+import type { Permalink } from '@/hooks/use-permalink';
 import { CHIP_NAME, cutName, ownLinksIn } from '@/lib/permalinks';
 
 const CHIP = 'chip-ref';
@@ -52,7 +63,7 @@ function endsLine(pieces: readonly Piece[]): boolean {
 }
 
 /** The pieces as text, each link set apart from the words by white space. */
-function textOf(pieces: readonly Piece[]): string {
+export function textOf(pieces: readonly Piece[]): string {
   let text = '';
   pieces.forEach((piece, index) => {
     if (typeof piece === 'string') {
@@ -125,11 +136,13 @@ interface ChatFieldProps {
   disabled?: boolean;
   /** It takes no typing for now and keeps the focus: the chat's message on its way. */
   readOnly?: boolean;
+  /** Draws what stands in a chip, from what its link reads as (`ThingChip`). */
+  chip: ComponentType<ChipProps>;
   testId: string;
   ref?: Ref<HTMLDivElement>;
 }
 
-export function ChatField({ value, onChange, onSend, label, placeholder, disabled = false, readOnly = false, testId, ref }: ChatFieldProps) {
+export function ChatField({ value, onChange, onSend, label, placeholder, disabled = false, readOnly = false, chip: Chip, testId, ref }: ChatFieldProps) {
   const field = useRef<HTMLDivElement>(null);
   useImperativeHandle(ref, () => field.current!, []);
   const [chips, setChips] = useState<readonly HTMLElement[]>([]);
@@ -241,7 +254,7 @@ export function ChatField({ value, onChange, onSend, label, placeholder, disable
       />
       {chips.map((chip) =>
         createPortal(
-          <ChipBody link={chip.dataset.link!} onLeaveOut={() => leaveOut(chip)} onUnnamed={() => unchip(chip)} disabled={blocked} />,
+          <Chip link={chip.dataset.link!} onLeaveOut={() => leaveOut(chip)} onUnnamed={() => unchip(chip)} disabled={blocked} />,
           chip,
           keyOf(chip),
         ),
@@ -250,7 +263,7 @@ export function ChatField({ value, onChange, onSend, label, placeholder, disable
   );
 }
 
-interface ChipBodyProps {
+export interface ChipProps {
   link: string;
   onLeaveOut: () => void;
   /** Its link names nothing, or what is gone. */
@@ -258,9 +271,8 @@ interface ChipBodyProps {
   disabled: boolean;
 }
 
-/** A chip's icon, name and cross; while its link is read, its link stands for the name. */
-function ChipBody({ link, onLeaveOut, onUnnamed, disabled }: ChipBodyProps) {
-  const read = usePermalink(link);
+/** A chip's icon, name and cross, on what its link reads as; while that is under way, its link stands for the name. */
+export function ThingChip({ link, read, onLeaveOut, onUnnamed, disabled }: ChipProps & { read: Permalink | undefined }) {
   const named = read?.thing && !read.thing.gone ? read.thing : null;
   const unnamed = read !== undefined && named === null;
   useEffect(() => {

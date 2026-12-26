@@ -31,6 +31,7 @@ import { cn } from '@/lib/utils';
 import type { ChatHome } from './chat-empty-state';
 import { ChatField, focusField } from './chat-field';
 import type { Party } from './party';
+import { ReadChip } from './read-chip';
 
 /** The field's placeholder, drawn with Pilot's salute over the empty field, whoever answers. */
 const HINT = 'At your service';
@@ -179,6 +180,7 @@ export function ComposerBox({
             placeholder={HINT}
             disabled={disabled || nowhere}
             readOnly={waiting}
+            chip={ReadChip}
             testId="chat.composer.field"
           />
           <div className="composer-hint" aria-hidden="true" data-testid="chat.composer.hint">
