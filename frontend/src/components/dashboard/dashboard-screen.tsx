@@ -58,7 +58,7 @@ import { ScreenInView } from '@/hooks/use-screens';
 import { useSeriesEvents } from '@/hooks/use-series-events';
 import { useViewTabMoves, useViewTabs, useViewTabsAt, type ViewTab } from '@/hooks/use-view-tabs';
 import { useValueLabels } from '@/hooks/use-value-labels';
-import { useViewWords } from '@/hooks/use-view-words';
+import { useViewWords, useWordsAgain } from '@/hooks/use-view-words';
 import { WriteFailures } from '@/hooks/use-view-writes';
 import { useWalkReads } from '@/hooks/use-walk-reads';
 import { byCountsQuery, type ByCountTasks, type Count } from '@/lib/dashboard/by-counts';
@@ -182,9 +182,9 @@ function NewTab({ tab, moves, wrote }: Pick<ViewProps, 'tab' | 'moves' | 'wrote'
   return <ViewsPanel tab={tab} moves={moves} words={useViewWords()} wrote={wrote} />;
 }
 
-/** Reads again each part of the catalogue whose read was refused, as what it words comes to be drawn; nothing for one that has come. */
+/** The catalogue read again where it was refused, as what it stands beside comes to be drawn, which takes its words from its props. */
 function WordsAgain() {
-  useViewWords();
+  useWordsAgain();
   return null;
 }
 
@@ -327,7 +327,14 @@ function View(props: ViewProps) {
                 rows={rows}
                 words={words}
                 tools={line !== null && <WindowTools window={windowing.chartWindow} whole={line.wholeWords} steps={windowing.zooms} onUndo={windowing.undo} />}
-                options={isSeries(state) && series !== undefined ? <SeriesOptions state={state} series={series} zoom={view.zoom} events={events} words={words} onState={(next) => place(next, true)} /> : null}
+                options={
+                  isSeries(state) && series !== undefined ? (
+                    <>
+                      <WordsAgain />
+                      <SeriesOptions state={state} series={series} zoom={view.zoom} events={events} words={words} onState={(next) => place(next, true)} />
+                    </>
+                  ) : null
+                }
                 onItems={drawer!.toggle}
                 onState={place}
               />
@@ -362,6 +369,8 @@ function View(props: ViewProps) {
       {heads !== null && <DragLayer layer={heads.layer} />}
       {state !== null && <WordsAgain />}
       {heads !== null && <WordsAgain />}
+      {state?.presentation === 'table' && rows !== undefined && <WordsAgain />}
+      {heads !== null && series !== undefined && <WordsAgain />}
     </>
   );
 }

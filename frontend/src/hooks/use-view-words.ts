@@ -15,3 +15,16 @@ export function useViewWords(): Words {
     time: useQuery(catalogueQuery('time')).data,
   };
 }
+
+/**
+ * Reads again each part of the catalogue whose read was refused, as what calls it comes to be drawn;
+ * nothing for one that has come. What opens within the view, a pane, a list, a chart, calls it.
+ */
+export function useWordsAgain(): void {
+  useViewWords();
+}
+
+/** The same of the dimensions alone, for a list of them. */
+export function useDimensionsAgain(): void {
+  useQuery({ ...catalogueQuery('dimensions'), notifyOnChangeProps: [] });
+}

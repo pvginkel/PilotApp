@@ -26,6 +26,7 @@ import { CopyButton } from '@/components/shared/copy-button';
 import { Popover } from '@/components/shared/popover';
 import { useByCounts } from '@/hooks/use-by-counts';
 import { useFailureShown } from '@/hooks/use-dashboard-view';
+import { useDimensionsAgain } from '@/hooks/use-view-words';
 import { useFavouriteWrites } from '@/hooks/use-view-writes';
 import { dimensionLabel, type Words } from '@/lib/dashboard/describe';
 import { whole } from '@/lib/dashboard/figures';
@@ -193,6 +194,7 @@ interface PanelProps {
 }
 
 function ByPanel({ state, words: { dimensions }, onPick, onClose }: PanelProps) {
+  useDimensionsAgain();
   const favourites = useQuery(favouritesQuery());
   useFailureShown(favourites);
   const counts = useByCounts(state);
@@ -222,6 +224,7 @@ function ByPanel({ state, words: { dimensions }, onPick, onClose }: PanelProps) 
 }
 
 function ColorPanel({ state, words: { dimensions }, onPick, onClose }: PanelProps) {
+  useDimensionsAgain();
   const favourites = useQuery(favouritesQuery());
   useFailureShown(favourites);
   const [search, setSearch] = useState('');

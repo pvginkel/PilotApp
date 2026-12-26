@@ -24,6 +24,7 @@ import type { CallSelection } from '@/hooks/use-call-selection';
 import type { DrawerMoves } from '@/hooks/use-drawer';
 import type { FocusMoves } from '@/hooks/use-focus';
 import type { KeptBox } from '@/hooks/use-kept-scroll';
+import { useWordsAgain } from '@/hooks/use-view-words';
 import { dimensionLabel, type Words } from '@/lib/dashboard/describe';
 import { DROPS, opensOn, ringOf } from '@/lib/dashboard/focus';
 import {
@@ -96,6 +97,7 @@ export function ItemsDrawer({ tab, body, selection, kept, ...list }: ItemsDrawer
 }
 
 function ItemsList({ state, moves, focus, label, words, sorts, onSorts, scrollRef }: Omit<ItemsDrawerProps, 'tab' | 'body' | 'selection' | 'kept'> & { scrollRef: Ref<HTMLDivElement> }) {
+  useWordsAgain();
   const key = itemsKey(state);
   const query = useQuery(itemsQuery(key));
   useFailureShown(query);
