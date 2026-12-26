@@ -169,6 +169,7 @@ test.describe('The strip under a series', () => {
     dashboard,
     dashboardBounds,
   }) => {
+    await page.clock.install();
     await setDesktopViewport(page, TALL);
     const { project, chip } = await load(people, projects, collection, 'weeks');
     const state = `t=all&by=project&p=time,day&m=cost.sum&${chip}&col=none`;
@@ -186,6 +187,8 @@ test.describe('The strip under a series', () => {
     const { height } = await box(dashboard.series);
     const { y } = await box(dashboard.seriesCaption);
 
+    // Under way for longer than any other request may be: no tint of a slow connection takes the presses.
+    await page.clock.fastForward('00:09');
     await dashboard.options.click();
     await expect(dashboard.optionGroup('Events')).toHaveText(/The events are on their way…$/);
     await page.keyboard.press('Escape');

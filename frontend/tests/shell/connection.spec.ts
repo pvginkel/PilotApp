@@ -4,12 +4,13 @@
  * with a badge in its middle: the loader before "Connecting…", or "Retrying…" once an attempt to
  * open the stream has failed. It lifts at once when the connection is back, and the stream's
  * return reads everything again. Down is the live stream gone for more than 3 s after it stood, or
- * the browser offline; slow, a request but the analysis dashboard's under way for more than 8 s, the
- * dashboard's reads running up to its engine's timeout. The stream is opened again for
- * as long as it takes, at most 5 s apart and at once when the browser is back online, and no toast
- * asks for a reload (F112). The server's heartbeat, every 5 s, is an event the page times: a
- * stream that has heard nothing for two beats died without saying so, and is opened again, so that
- * a connection that died silently tints at most 13 s after its last frame.
+ * the browser offline; slow, a request under way for more than 8 s, but the analysis dashboard's
+ * (src/lib/late-request.test.ts; tests/dashboard/events.spec.ts). The stream is opened again for
+ * as long as it takes, the waits src/lib/sse-retry.test.ts's, and at once when the browser is back
+ * online, and no toast asks for a reload (F112). The tint over an open dialog and an open menu is
+ * src/components/shell/connection-tint.browser.test.tsx's. The server's heartbeat, every 5 s, is an
+ * event the page times: a stream that has heard nothing for two beats died without saying so, and is
+ * opened again, so that a connection that died silently tints at most 13 s after its last frame.
  *
  * The drop and the silence run on both of the stream's paths: the direct EventSource in every run,
  * and the SharedWorker, which production's browsers take, in preview mode only, since the dev
@@ -21,9 +22,7 @@ import { test, expect } from '../support/fixtures';
 import { firstMoment, pageNow, pressLandsOn, stream, watchConnection } from '../support/connection';
 import { expectConsoleError, makeUnique } from '../support/helpers';
 import { getTestEventBuffer, waitForSseEvent } from '../support/helpers/test-events';
-import { PageFetches, slowNetwork } from '../support/network';
-import { dashboardAddress } from '../support/page-objects/dashboard-page';
-import { projectAddress } from '../support/projects';
+import { slowNetwork } from '../support/network';
 
 const NOTICE = 'The site opens in May.\n';
 
@@ -120,71 +119,6 @@ for (const path of PATHS) {
 }
 
 test.describe('A dropped connection', () => {
-  test('opens the stream again for as long as it takes, the attempts at most 5 s apart', async ({
-    page,
-    people,
-    shell,
-    outage,
-    deploymentSse,
-  }) => {
-    test.setTimeout(90_000);
-    await people.signIn();
-    await shell.open('/profile');
-    await deploymentSse.ensureConnected();
-    const attempts: number[] = [];
-    page.on('request', (request: Request) => {
-      if (stream(new URL(request.url()))) attempts.push(performance.now());
-    });
-
-    await outage.drop();
-    await expect.poll(() => attempts.length, { timeout: 30_000 }).toBeGreaterThanOrEqual(6);
-    // 1, 2 and 4 s, then 5 s where a minute's backoff would wait 8, 16, ….
-    const gaps = attempts.slice(1, 6).map((at, index) => at - attempts[index]);
-    expect(gaps[2]).toBeGreaterThan(3_500);
-    for (const gap of gaps.slice(3)) {
-      expect(gap).toBeGreaterThan(4_500);
-      expect(gap).toBeLessThan(6_000);
-    }
-    await expect(shell.connectionBadge).toHaveText('Retrying…');
-
-    await outage.end();
-    await expect(shell.connection).toHaveCount(0, { timeout: 10_000 });
-  });
-
-  test('takes every press over an open dialog and an open menu, which stand as they stood', async ({ page, people, shell, outage, deploymentSse }) => {
-    await people.signIn();
-    await shell.open('/profile');
-    await deploymentSse.ensureConnected();
-
-    // The keys list is a modal dialog, which turns the body's pointer events off while it is open.
-    await page.keyboard.press('?');
-    await expect(shell.keys).toBeVisible();
-    await outage.drop();
-    await expect(shell.connectionBadge).toHaveText('Retrying…');
-    const keys = (await shell.keys.boundingBox())!;
-    const inDialog = { x: keys.x + 4, y: keys.y + 4, width: 0, height: 0 };
-    const beside = { x: 4, y: 4, width: 0, height: 0 };
-    for (const box of [inDialog, beside]) {
-      expect(await pressLandsOn(page, box)).toBe('shell.connection');
-      await page.mouse.click(box.x, box.y);
-    }
-    await expect(shell.keys).toBeVisible();
-    await outage.end();
-    await expect(shell.connection).toHaveCount(0, { timeout: 10_000 });
-    await page.keyboard.press('Escape');
-    await expect(shell.keys).toHaveCount(0);
-
-    // A menu closes on a press outside it.
-    await shell.user.click();
-    await expect(shell.profileMenu).toBeVisible();
-    await outage.drop();
-    await expect(shell.connectionBadge).toHaveText('Retrying…');
-    await page.mouse.click(beside.x, beside.y);
-    await expect(shell.profileMenu).toBeVisible();
-    await outage.end();
-    await expect(shell.connection).toHaveCount(0, { timeout: 10_000 });
-  });
-
   test('tints at once while the browser is offline, and opens the stream at once when it is back online', async ({
     page,
     context,
@@ -279,32 +213,5 @@ test.describe('A dropped connection', () => {
     await restore();
     await expect(shell.connection).toHaveCount(0);
     await expect(notice.root).toHaveAttribute('data-state', 'done');
-  });
-
-  test('leaves the page untinted while a read of the analysis dashboard has been under way for more than 8 s', async ({ page, people, projects, shell, dashboard }) => {
-    const me = await people.signIn();
-    const project = await projects.make({ name: makeUnique('Slow'), members: [me.handle!] });
-    const fetches = new PageFetches(page);
-    await shell.open(`${projectAddress(project)}${dashboardAddress('t=all&by=project&m=cost.sum')}`);
-    await expect(dashboard.card).toHaveAttribute('aria-busy', 'false');
-    // The page's first input sends its beat at once, the next 30 s later (`use-app-page.ts`): a
-    // request of its own, timed as every request but the dashboard's.
-    const beat = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/people/self/app-pages');
-    await page.mouse.move(1, 1);
-    await beat;
-    await fetches.landed();
-    const moments = await watchConnection(page);
-
-    // The pane's values take 12 s, until the network is restored.
-    const restore = await slowNetwork(page, 12_000);
-    const answered = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/dashboard/values');
-    const pressedAt = await pageNow(page);
-    await dashboard.addFilter.click();
-    await dashboard.filterGroup('Parts').getByText('Pilot session', { exact: true }).click();
-    await answered;
-
-    expect((await pageNow(page)) - pressedAt).toBeGreaterThanOrEqual(8_000);
-    expect((await moments()).filter((moment) => moment.at >= pressedAt && moment.badge !== null)).toEqual([]);
-    await restore();
   });
 });
