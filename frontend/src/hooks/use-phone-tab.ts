@@ -112,7 +112,8 @@ interface Shown {
   over: number;
 }
 
-function shownAt(location: ParsedLocation, overlaid: boolean | null, below: Shown | null): Shown {
+/** What the entry at `location` shows, `below` the entry the screen showed before it. */
+export function shownAt(location: ParsedLocation, overlaid: boolean | null, below: Shown | null): Shown {
   const { state } = location;
   const shown = { location, overlaid, kept: state.phoneTab, unsaid: null };
   const pushed = below !== null && below.location.state.__TSR_index === state.__TSR_index - 1;
@@ -130,6 +131,10 @@ function shownAt(location: ParsedLocation, overlaid: boolean | null, below: Show
   if (pushed) return { ...shown, kept: below.kept, views: [...below.views, pathWithin(location.pathname)], unsaid: 'pushed', over: below.over + 1 };
   return { ...shown, kept: undefined, views: [pathWithin(location.pathname)], unsaid: 'cold', over: 1 };
 }
+
+/** The tab shown where an entry keeps `kept`: one the project has not, a draft's Draft past Create, shows the Timeline. */
+export const tabKept = (kept: PhoneTab | undefined, draft: boolean): PhoneTab =>
+  kept !== undefined && (draft ? DRAFT_TABS : PROJECT_TABS).includes(kept) ? kept : 'timeline';
 
 /** The entry the screen shows, and the one it showed before. */
 interface Screen {
@@ -182,8 +187,7 @@ export function usePhoneTab(draft: boolean, overlaid: boolean | null): PhoneScre
   if (current !== screen) setScreen(current);
   const { shown } = current;
   const { kept, views } = shown;
-  // A tab the project has not, a draft's Draft past Create, shows the Timeline.
-  const tab = kept !== undefined && (draft ? DRAFT_TABS : PROJECT_TABS).includes(kept) ? kept : 'timeline';
+  const tab = tabKept(kept, draft);
 
   // The tab to show once Back has taken the views off.
   const afterViews = useRef<PhoneTab | null>(null);

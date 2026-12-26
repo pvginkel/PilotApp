@@ -172,7 +172,7 @@ function load(): BrowserState {
   };
 }
 
-function loadPanels(saved: unknown): Record<string, Panel> {
+export function loadPanels(saved: unknown): Record<string, Panel> {
   if (typeof saved !== 'object' || saved === null) return {};
   const panels: Record<string, Panel> = {};
   for (const [projectId, panel] of Object.entries(saved as Record<string, unknown>)) {
@@ -191,7 +191,7 @@ function loadPanelWidths(saved: unknown): PanelWidths {
   };
 }
 
-function loadLines(saved: unknown): Record<string, KeptLine> {
+export function loadLines(saved: unknown): Record<string, KeptLine> {
   if (typeof saved !== 'object' || saved === null) return {};
   const lines: Record<string, KeptLine> = {};
   for (const [projectId, line] of Object.entries(saved as Record<string, unknown>)) {
