@@ -9,7 +9,7 @@
 import { test, expect } from '../../support/fixtures'
 
 test.describe('Toast diagnostics', () => {
-  test('an exception toast copies its diagnostics', async ({ page, context, backendUrl }) => {
+  test('an exception toast copies its diagnostics', async ({ page, context, backendUrl, testEvents }) => {
     const response = await page.request.get(`${backendUrl}/api/ui-setup`)
     expect(response.ok()).toBe(true)
     const { expose_internals: exposeInternals } = (await response.json()) as { expose_internals: boolean }
@@ -29,6 +29,8 @@ test.describe('Toast diagnostics', () => {
     const toast = page.getByTestId('app-shell.toast.item').filter({ hasText: 'toast diagnostics integration' })
     const copyButton = toast.getByTestId('app-shell.toast.copy-button')
     await expect(copyButton).toBeVisible()
+    // In test mode Playwright hears of the toast, too.
+    await testEvents.waitForEvent(event => event.kind === 'toast' && event.message === 'toast diagnostics integration')
 
     await copyButton.click()
     await expect(copyButton).toHaveAttribute('data-copy-state', 'success')
