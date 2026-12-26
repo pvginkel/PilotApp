@@ -70,8 +70,11 @@ test.each([
   await expect.element(link('the guide')).toHaveAttribute('target', '_blank');
   for (const name of ['P-12', 'the guide']) expect(getComputedStyle(link(name).element()).textDecorationLine).toBe('underline');
 
-  const [bubble, wrapped] = [boxOf(message), boxOf(link(LONG))];
-  expect(bubble.right).toBeLessThanOrEqual(viewport?.[0] ?? 420);
+  const [column, bubble, wrapped] = [screen.getByTestId('chat.body'), message, link(LONG)].map(boxOf);
+  expect(column.width).toBeCloseTo(viewport?.[0] ?? 420, 0);
+  // A bubble a word made wider than its column would stick out at its left.
+  expect(bubble.left).toBeGreaterThanOrEqual(column.left);
+  expect(bubble.right).toBeLessThanOrEqual(column.right);
   expect(wrapped.right).toBeLessThanOrEqual(bubble.right);
 });
 
