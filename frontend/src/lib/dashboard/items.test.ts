@@ -1,13 +1,13 @@
 /**
- * The items' list (F165.1), held with no page, the modules being pure: its columns, the answer's figures
- * and what is shown with an item that is one row of the record, a call's conversation before them and its
- * tokens by their kinds; what an item has none of left blank; its name and its time; the order it stands
- * in, the answer's until a heading sorts it, the lists of calls apart from the others; how many items it
- * says there are; which of its rows list the calls of their item; and the drawer's moves of the state,
- * with what its head names. No browser, no backend.
+ * The items' list (F165.1): its columns, the answer's figures and what is shown with an item that is one
+ * row of the record, a call's conversation before them and its tokens by their kinds; what an item has
+ * none of left blank; its name and its time; the order it stands in, the answer's until a heading sorts
+ * it, the lists of calls apart from the others; how many items it says there are; which of its rows list
+ * the calls of their item; and the drawer's moves of the state. What the drawer's head names is
+ * scope-drawer.test.ts's.
  */
 
-import { expect, test } from '@playwright/test';
+import { describe, expect, test } from 'vitest';
 import {
   countWords,
   inOrder,
@@ -28,10 +28,10 @@ import {
   type Items,
 } from '@/lib/dashboard/items';
 import type { Catalogue } from '@/lib/dashboard/queries';
-import { drawerNamed } from '@/lib/dashboard/scope';
 import { readState, writeState } from '@/lib/dashboard/state';
 
 type Shown = Item['shown'][number];
+type Figure = Items['figures'][number];
 
 const item = (key: Item['key'], more: Partial<Item> = {}): Item => ({
   key,
@@ -50,22 +50,28 @@ const item = (key: Item['key'], more: Partial<Item> = {}): Item => ({
   ...more,
 });
 
-const COST = { key: 'cost', label: 'Cost', format: 'usd', kinds: null } as const;
-const TOKENS = { key: 'tokens', label: 'Tokens', format: 'tokens', kinds: ['input', 'cache_write'] };
+const COST: Figure = { key: 'cost', label: 'Cost', format: 'usd', kinds: null };
+const TOKENS: Figure = { key: 'tokens', label: 'Tokens', format: 'tokens', kinds: ['input', 'cache_write'] };
 const CONVERSATION = { key: 'conversation', label: 'Conversation', group: 'part' } as const;
 const MODEL = { key: 'model', label: 'Model', group: 'attribute' } as const;
 const MISS = { key: 'miss', label: 'Cache miss', group: 'attribute' } as const;
 
-const list = (grain: string, items: Item[], more: Partial<Items> = {}): Items =>
-  ({
-    grain: { key: grain, one: grain, many: `${grain}s`, figures: [], shows: grain === 'call' ? ['conversation', 'model', 'miss'] : grain === 'event' ? ['event_kind'] : [] },
-    figures: [COST, TOKENS],
-    shows: [],
-    items,
-    total: items.length,
-    zone: 'Europe/Amsterdam',
-    ...more,
-  }) as Items;
+const list = (grain: string, items: Item[], more: Partial<Items> = {}): Items => ({
+  address: '',
+  look: [],
+  notes: [],
+  by: { key: 'project', label: 'Project', group: 'part' },
+  grain: { key: grain, one: grain, many: `${grain}s`, figures: [], shows: grain === 'call' ? ['conversation', 'model', 'miss'] : grain === 'event' ? ['event_kind'] : [] },
+  figures: [COST, TOKENS],
+  shows: [],
+  items,
+  opened: null,
+  selected: null,
+  total: items.length,
+  window: null,
+  zone: 'Europe/Amsterdam',
+  ...more,
+});
 
 /** What the list says under each heading, by the heading, of each item. */
 const said = (items: Items) => itemColumns(items).map(({ label, words }) => [label, ...items.items.map(words)]);
@@ -74,7 +80,7 @@ const SPICES: Shown = { key: 'c1', label: 'Sort the spices' };
 const CHAT: Shown = { key: 'c2', label: 'Project chat' };
 const OPUS: Shown = { key: 'opus', label: 'claude-opus' };
 
-test.describe('The columns', () => {
+describe('The columns', () => {
   test('of a list of calls are the conversation, the figures with the tokens by their kinds, then the attributes; a flag it does not have and what has no value are blank', () => {
     const calls = list(
       'call',
@@ -107,7 +113,7 @@ test.describe('The columns', () => {
   });
 });
 
-test.describe('An item’s name', () => {
+describe('An item’s name', () => {
   test('is the server’s, else its key; an event and a sitting are named by their time alone', () => {
     const detail = { characters: null, command: null, denial: null, model: null, qualifier: null, tool: null, trigger: null };
     expect(nameOf(item(12, { label: 'Call 12' }))).toBe('Call 12');
@@ -127,7 +133,7 @@ test.describe('An item’s name', () => {
   });
 });
 
-test.describe('The order', () => {
+describe('The order', () => {
   const sessions = list('session', [
     item('a', { label: 'Turn 10', first: '2026-11-12T08:00:00Z', values: [1, 5] }),
     item('b', { label: 'Turn 2', first: '2026-11-12T09:00:00Z', values: [null, 5] }),
@@ -148,7 +154,7 @@ test.describe('The order', () => {
 
   test('is turned by a second press on a heading, largest first at the first; one held for the calls, another for every other list, and none for a list without the column', () => {
     const calls = list('call', [item(1, { shown: [SPICES] })], { shows: [CONVERSATION] });
-    const projects = list('project', [item('p')], { figures: [TOKENS] as unknown as Items['figures'] });
+    const projects = list('project', [item('p')], { figures: [TOKENS] });
     const once = sortPressed(sessions, UNSORTED, 'cost');
     expect(once).toEqual({ calls: null, others: { column: 'cost', direction: 'desc' } });
     const twice = sortPressed(sessions, once, 'cost');
@@ -181,7 +187,13 @@ test('An item’s row lists its calls, but a call’s and a conversation’s; th
 });
 
 test('The grains a list can be of are the catalogue’s, each by its noun of several', () => {
-  const measures = { grains: [{ key: 'psession', one: 'Pilot session', many: 'Pilot sessions' }, { key: 'call', one: 'call', many: 'calls' }] } as unknown as Catalogue;
+  const measures: Catalogue = {
+    part: 'measures',
+    grains: [
+      { key: 'psession', one: 'Pilot session', many: 'Pilot sessions', figures: [], shows: [] },
+      { key: 'call', one: 'call', many: 'calls', figures: [], shows: [] },
+    ],
+  };
   expect(itemGrains(measures)).toEqual([
     { key: 'psession', label: 'Pilot sessions' },
     { key: 'call', label: 'Calls' },
@@ -189,7 +201,7 @@ test('The grains a list can be of are the catalogue’s, each by its noun of sev
   expect(itemGrains(undefined)).toEqual([]);
 });
 
-test.describe('The drawer’s moves', () => {
+describe('The drawer’s moves', () => {
   const view = 't=all&by=project&m=cost.sum&col=none';
 
   test('open it on a row, on the row of none and on all, letting the item and its call go and keeping the grain; an item opened lists its calls, and the way back lets it go', () => {
@@ -201,19 +213,5 @@ test.describe('The drawer’s moves', () => {
     expect(moved(itemOpened(reading, 'pturn', '36'))).toBe(`${view}&d=items&sel=p1&ig=pturn&it=pturn,36`);
     expect(moved(itemOpened(reading, 'project', null))).toBe(`${view}&d=items&sel=p1&ig=pturn&it=project,~`);
     expect(moved(itemLeft(reading))).toBe(`${view}&d=items&sel=p1&ig=pturn`);
-  });
-
-  test('have its head name the row, a value of the By or over time of the grain, and the item, an event by its kind, looked up in the view’s time; nothing while it is closed', () => {
-    const named = (state: string) => drawerNamed(readState(state)).map(({ dimension, value }) => [dimension, value]);
-    expect(named(`${view}&d=items&sel=p1&it=psession,s1`)).toEqual([
-      ['project', 'p1'],
-      ['psession', 's1'],
-    ]);
-    expect(named('t=all&by=project&p=time,day&m=cost.sum&col=none&d=items&sel=2026-11-12')).toEqual([['day', '2026-11-12']]);
-    expect(named('t=all&by=psession&p=order&m=cost.sum&col=none&d=items&sel=s1')).toEqual([['psession', 's1']]);
-    expect(named(`${view}&d=items&it=event,api_error%3A5`)).toEqual([['event_kind', 'api_error']]);
-    expect(named(`${view}&d=items`)).toEqual([]);
-    expect(named(`${view}&sel=p1&it=psession,s1`)).toEqual([]);
-    expect(drawerNamed(readState(`${view}&dr=errand:e1@errand&d=items&sel=p1`))[0].scope).toBe(view);
   });
 });
