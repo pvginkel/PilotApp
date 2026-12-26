@@ -2,9 +2,9 @@
  * The events under a series on a line (F164.6), a read of their own beside the series': on the real
  * answer, the strip marks the days that hold an error, the pointer counts a day's events by kind, and
  * Options has a switch per kind with its count, each change in place of the entry and asking nothing. The
- * read is asked once the series stands, which works while it is on its way, and is cancelled as the view
- * goes elsewhere; one that fails leaves the strip out, says so under the chart and in the banner, and
- * comes by its Retry. It is of the points in view with nothing asked again but for another axis, a walk
+ * read is asked once the series stands, which works while it is on its way, the page untinted however long
+ * that is (F149), and is cancelled as the view goes elsewhere; one that fails leaves the strip out, says so
+ * under the chart and in the banner, and comes by its Retry. It is of the points in view with nothing asked again but for another axis, a walk
  * reads it again in place, and it is kept as long as its tab (F160.6). How the strip, the pointer's lines
  * and the switches are drawn is the unit suite's, series-chart-events.browser.test.tsx and
  * event-options.browser.test.tsx beside the components. The figures are the weeks', six errors on five of
@@ -140,7 +140,7 @@ test.describe('The strip under a series', () => {
     await expect.poll(() => stateOf(page)).toBe(state);
   });
 
-  test('is a read of its own, which the series never waits for: until it comes its room is kept, Options says it is on its way, and the chart is read and zoomed', async ({
+  test('is a read of its own, which the series never waits for: until it comes its room is kept, Options says it is on its way, the chart is read and zoomed, and the page is not tinted past the 8 s any other request may take', async ({
     page,
     people,
     projects,
@@ -169,6 +169,7 @@ test.describe('The strip under a series', () => {
 
     // Under way for longer than any other request may be: no tint of a slow connection takes the presses.
     await page.clock.fastForward('00:09');
+    await expect(shell.connection).toHaveCount(0);
     await dashboard.options.click();
     await expect(dashboard.optionGroup('Events')).toHaveText(/The events are on their way…$/);
     await page.keyboard.press('Escape');
@@ -178,6 +179,8 @@ test.describe('The strip under a series', () => {
     // Over the strip's room, at the second week's Monday, which holds an error.
     await page.mouse.move(surface.x + 2.5 * (surface.width / 10), surface.y + surface.height - 5);
     await expect(dashboard.tipHeads).toHaveText([/^Mon /]);
+    // Counted while it is held: a page that has heard nothing for 10 s opens its stream again, and reads the events again once this read has landed.
+    expect(reads().filter(([path]) => path === EVENTS)).toHaveLength(1);
 
     await dashboardBounds.set({});
 
@@ -188,7 +191,6 @@ test.describe('The strip under a series', () => {
     expect(await placesOf(dashboard, dashboard.errorCells, 10)).toEqual([2, 4, 7]);
     expect((await box(dashboard.series)).height).toBe(height);
     expect((await box(dashboard.seriesCaption)).y).toBe(y);
-    expect(reads().filter(([path]) => path === EVENTS)).toHaveLength(1);
   });
 
   test('still on its way as the view goes to other points is cancelled, before their series has come', async ({ page, people, projects, collection, shell, dashboard, dashboardBounds }) => {
