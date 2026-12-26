@@ -139,7 +139,7 @@
   .attachment-file .sub { font-size: var(--text-sm); color: hsl(var(--muted-foreground)); }
   .attachment-file .btn { flex: none; align-self: center; }
 
-  /* A work item's session log (session-log-overlay.tsx; the mockup's `.log-tail`): its turns, each
+  /* A work item's session log (session-log-body.tsx; the mockup's `.log-tail`): its turns, each
      ended one closing on its time, then the cue or how it ended. */
   .log-turn + .log-turn { margin-top: 12px; }
   /* What the server sent a turn, as Pilot's message: on the right in the primary's tint, framed,
