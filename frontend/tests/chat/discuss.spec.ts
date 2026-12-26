@@ -76,7 +76,7 @@ test.describe('Discuss', () => {
     await expect(chat.chips).toHaveAttribute('data-link', link);
     await expect(chat.chipLabels).toHaveText('Which tent?');
     await expect(chat.field).toBeFocused();
-    await chat.expectWords(`${link} Dome or tunnel?`);
+    await chat.expectWords('Which tent? Dome or tunnel?');
 
     await chat.chipRemoves.click();
     await expect(chat.chips).toHaveCount(0);
@@ -98,12 +98,12 @@ test.describe('Discuss', () => {
     await chat.field.press('ControlOrMeta+V');
     await expect(chat.chipLabels).toHaveText(['Which tent?', 'Which tent?']);
     await chat.field.pressSequentially(' Thanks.');
-    const words = `${link} Dome or tunnel?${pasted} Thanks.`;
-    await chat.expectWords(words);
+    const shown = `Which tent? Dome or tunnel? Is Which tent?, or ${nothing}, settled? See https://example.com/tents. Thanks.`;
+    await chat.expectWords(shown);
 
     await page.reload();
     await expect(chat.chipLabels).toHaveText(['Which tent?', 'Which tent?']);
-    await chat.expectWords(words);
+    await chat.expectWords(shown);
 
     const opened = await chats.opening(project);
     const sent = chat.acted('send');
@@ -116,7 +116,7 @@ test.describe('Discuss', () => {
     await expect(references.first()).toHaveAttribute('data-ref', link);
     const [started] = (await chats.list(project)).chats;
     const send = (await projects.records(started!.id)).records.find((record) => record.kind === 'send')!;
-    expect(send).toMatchObject({ message: words });
+    expect(send).toMatchObject({ message: `${link} Dome or tunnel?${pasted} Thanks.` });
     await controller.finish(chats.store, session, 'success', 'The dome.');
   });
 

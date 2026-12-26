@@ -132,45 +132,11 @@ export class ChatPage {
   }
 
   /**
-   * The field's text as Send writes it (chat-field.tsx's `textOf`): its words, a line break a
-   * newline, a chip its link, a space before it but after white space or `(`, and one after it
-   * unless what follows ends the link; one line break at its end dropped.
+   * The field's text as it stands there: its words, a line break a newline, and each chip by its
+   * name. What Send writes of it, a chip's link in the name's place, is the record's to say.
    */
-  words(): Promise<string> {
-    return this.field.evaluate((field) => {
-      const pieces: (string | { link: string })[] = [];
-      const endsLine = () => {
-        const last = pieces.at(-1);
-        return last === undefined || (typeof last === 'string' && last.endsWith('\n'));
-      };
-      const walk = (parent: Node) => {
-        for (const child of Array.from(parent.childNodes)) {
-          if (child instanceof Text) pieces.push(child.data.replace(/\u00a0/g, ' '));
-          else if (child instanceof HTMLElement && child.dataset.link !== undefined) pieces.push({ link: child.dataset.link });
-          else if (child.nodeName === 'BR') pieces.push('\n');
-          else {
-            if (/^(DIV|P)$/.test(child.nodeName) && !endsLine()) pieces.push('\n');
-            walk(child);
-          }
-        }
-      };
-      walk(field);
-      let text = '';
-      pieces.forEach((piece, index) => {
-        if (typeof piece === 'string') {
-          text += piece;
-          return;
-        }
-        if (text !== '' && !/[\s(]$/.test(text)) text += ' ';
-        text += piece.link;
-        const after = pieces
-          .slice(index + 1)
-          .map((each) => (typeof each === 'string' ? each : ' '))
-          .join('');
-        if (!/^[.,;:!?)]*(?:\s|$)/.test(after)) text += ' ';
-      });
-      return text.endsWith('\n') ? text.slice(0, -1) : text;
-    });
+  words(): Promise<string | null> {
+    return this.field.textContent();
   }
 
   /** That the field's text comes to be `words`. */
