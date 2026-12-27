@@ -29,6 +29,26 @@ projects:
     # this verb: the components below run those same suites, once each.
     test: cexec modern-app uv run pytest
 
+  core:backend:
+    description: >-
+      Core, the app that Pilot's other apps stand on — Flask backend, with a
+      health check and nothing else yet.
+    cwd: apps/core/backend
+    setup:
+      - cexec modern-app uv sync --locked
+      - "test -f .env || printf 'DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/pilot_core\\n' > .env"
+      - cexec modern-app uv run python scripts/init-dev-database.py
+      - cexec modern-app uv run cli upgrade-db
+    # Whole, whatever the driver says changed: it is over in seconds. On one
+    # process, so without the test suite lock, and with none of the driver's
+    # variables read.
+    test: cexec modern-app uv run pytest
+    lint:
+      - cexec modern-app uv run ruff check .
+      - cexec modern-app uv run ruff format --check .
+      - cexec modern-app uv run mypy .
+      - cexec modern-app uv run vulture app/ vulture_whitelist.py --min-confidence 80
+
   projects:backend:
     description: >-
       The project manager that runs multi-step work across the KubeCoder fleet — Flask backend.

@@ -1,0 +1,109 @@
+"""The OpenAPI cache made again (`scripts/regenerate-openapi.py`), over a tree of
+two apps of the test's own, whose backends are a file server on the document each
+would answer."""
+
+import shlex
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from scripts.tests.support import ROOT, Command
+
+BACKEND = f'cd served && exec {shlex.quote(sys.executable)} -m http.server "$PORT"'
+
+
+@pytest.fixture
+def tree(tmp_path: Path) -> Path:
+    """The script's repository, with an app `core` and an app `projects`."""
+    root = tmp_path / "PilotApp"
+    (root / "scripts").mkdir(parents=True)
+    shutil.copy(ROOT / "scripts" / "regenerate-openapi.py", root / "scripts")
+    for app in ("core", "projects"):
+        served = root / "apps" / app / "backend" / "served" / "api" / "docs"
+        served.mkdir(parents=True)
+        (served / "openapi.json").write_text(
+            f'{{"info":{{"title":"{app} – é"}},"least":1.0,"step":1e-9}}'
+        )
+        (root / "apps" / app / "frontend").mkdir()
+    return root
+
+
+@pytest.fixture
+def uv(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Command:
+    command = Command(tmp_path, "uv", monkeypatch)
+    command.answers("run dev", BACKEND)
+    return command
+
+
+@pytest.fixture
+def pnpm(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Command:
+    command = Command(tmp_path, "pnpm", monkeypatch)
+    command.answers("generate:api:build", "pwd > generated; exit 0")
+    return command
+
+
+def _regenerate(tree: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(tree / "scripts" / "regenerate-openapi.py"), *arguments],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+
+
+def _caches(tree: Path) -> dict[str, str]:
+    """Each app's cache, by the app, of those that have one."""
+    return {
+        cache.parents[2].name: cache.read_text()
+        for cache in tree.glob("apps/*/backend/openapi-cache/openapi.json")
+    }
+
+
+def _written(app: str) -> str:
+    """The app's document as `JSON.stringify(…, null, 2)` writes it."""
+    return f"""{{
+  "info": {{
+    "title": "{app} – é"
+  }},
+  "least": 1,
+  "step": 1e-9
+}}"""
+
+
+def test_the_app_named_has_its_cache_written_and_no_other(
+    tree: Path, uv: Command, pnpm: Command
+) -> None:
+    ended = _regenerate(tree, "--app", "core")
+
+    assert ended.returncode == 0, ended.stderr
+    assert _caches(tree) == {"core": _written("core")}
+    assert pnpm.calls() == []
+
+
+def test_with_the_frontend_todays_app_has_its_client_made_from_the_cache(
+    tree: Path, uv: Command, pnpm: Command
+) -> None:
+    ended = _regenerate(tree, "--frontend")
+
+    assert ended.returncode == 0, ended.stderr
+    assert _caches(tree) == {"projects": _written("projects")}
+    assert pnpm.calls() == ["generate:api:build"]
+    frontend = tree / "apps" / "projects" / "frontend"
+    assert (frontend / "generated").read_text().strip() == str(frontend)
+
+
+def test_a_backend_that_does_not_start_leaves_the_cache_as_it_was(
+    tree: Path, uv: Command, pnpm: Command
+) -> None:
+    uv.answers("run dev", "exit 3")
+
+    ended = _regenerate(tree, "--app", "core", "--frontend")
+
+    assert ended.returncode != 0
+    assert "Backend exited before becoming ready (exit code 3)" in ended.stderr
+    assert _caches(tree) == {}
+    assert pnpm.calls() == []

@@ -1,32 +1,23 @@
 #!/usr/bin/env python3
-"""Regenerate the OpenAPI cache for one or more frontend subprojects.
+"""Regenerate an app's OpenAPI cache, and its frontend's API client.
 
-Picks a free port, starts the backend, waits for the OpenAPI spec
-endpoint to be reachable, runs `pnpm generate:api` in the requested
-subproject(s), and stops the backend cleanly on exit.
+Picks a free port, starts the app's backend, waits for the OpenAPI document,
+writes it to the backend's `openapi-cache/openapi.json` and stops the backend.
+With `--frontend` it then runs `pnpm generate:api:build` in the app's frontend,
+which generates the client from the cache.
 
 We poll `/api/docs/openapi.json` directly rather than `/health/readyz`:
 the readiness probe can sit at HTTP 503 indefinitely when a non-critical
 dependency is degraded in the local dev environment, even though the
-OpenAPI endpoint itself is perfectly usable. What we actually care
-about is whether the downstream `generate:api` fetch will succeed, so
-that's what we poll.
+OpenAPI endpoint itself is perfectly usable, and the document is all we need.
 
-## Customize for your project
-
-The defaults below assume:
-- An `apps/projects/backend/` subproject started with `uv run dev` (long-running server).
-  The backend's database must already be migrated (`kc project setup` does
-  that); this script adds no one-shot prepare step.
-- The OpenAPI spec lives at `/api/docs/openapi.json`.
-- An `apps/projects/frontend/` subproject with a `pnpm generate:api` script in its
-  `package.json`.
-
-If your stack differs, edit the constants and the `start_backend` helper.
-The flow (start backend → wait → generate → stop) is the load-bearing part.
+An app is a folder of `apps/` with a `backend/`, started with `uv run dev`. Its
+database must already be migrated (`kc project setup` does that); this script
+adds no one-shot prepare step.
 
 Usage:
-    scripts/regenerate-openapi.py --frontend
+    scripts/regenerate-openapi.py --frontend     # today's app, apps/projects/
+    scripts/regenerate-openapi.py --app core
 """
 
 from __future__ import annotations
@@ -43,12 +34,16 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-APP_DIR = ROOT / "apps" / "projects"
-BACKEND_DIR = APP_DIR / "backend"
+APPS_DIR = ROOT / "apps"
 LOG_DIR = ROOT / "logs"
 
 OPENAPI_PATH = "/api/docs/openapi.json"
 READY_TIMEOUT_S = 120
+
+STRINGIFY = """
+const document = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+process.stdout.write(JSON.stringify(document, null, 2));
+"""
 
 
 def pick_free_port() -> int:
@@ -57,8 +52,9 @@ def pick_free_port() -> int:
         return s.getsockname()[1]
 
 
-def wait_for_ready(port: int, dev_proc: subprocess.Popen[bytes], timeout_s: int) -> None:
-    """Poll the OpenAPI spec endpoint until it returns 200 or the deadline expires.
+def wait_for_document(port: int, dev_proc: subprocess.Popen[bytes], timeout_s: int) -> bytes:
+    """Poll the OpenAPI spec endpoint until it returns 200 or the deadline expires,
+    and return what it answered.
 
     Fails fast if the backend process has exited.
     """
@@ -74,7 +70,7 @@ def wait_for_ready(port: int, dev_proc: subprocess.Popen[bytes], timeout_s: int)
         try:
             with urllib.request.urlopen(url, timeout=2) as resp:
                 if 200 <= resp.status < 300:
-                    return
+                    return resp.read()
         except (urllib.error.URLError, ConnectionError, TimeoutError):
             pass
         time.sleep(1)
@@ -101,13 +97,13 @@ def stop_backend(dev_proc: subprocess.Popen[bytes]) -> None:
         dev_proc.wait(timeout=5)
 
 
-def start_backend(port: int, log_path: Path) -> subprocess.Popen[bytes]:
+def start_backend(backend_dir: Path, port: int, log_path: Path) -> subprocess.Popen[bytes]:
     env = {**os.environ, "PORT": str(port)}
     log_file = open(log_path, "wb")
     try:
         return subprocess.Popen(
             ["uv", "run", "dev"],
-            cwd=BACKEND_DIR,
+            cwd=backend_dir,
             env=env,
             stdout=log_file,
             stderr=subprocess.STDOUT,
@@ -118,21 +114,29 @@ def start_backend(port: int, log_path: Path) -> subprocess.Popen[bytes]:
         raise
 
 
-def regenerate(project: str, port: int) -> int:
-    project_dir = APP_DIR / project
-    env = {**os.environ, "PORT": str(port)}
-    print(f"[{project}] pnpm generate:api", flush=True)
-    result = subprocess.run(
-        ["pnpm", "generate:api"],
-        cwd=project_dir,
-        env=env,
-    )
-    return result.returncode
+def write_cache(document: bytes, cache_file: Path) -> None:
+    """Write the document as the frontends' own fetch (`scripts/fetch-openapi.js`)
+    writes it, by JSON.stringify, so that neither rewrites the other's file."""
+    text = subprocess.run(
+        ["node", "-e", STRINGIFY], input=document, stdout=subprocess.PIPE, check=True
+    ).stdout
+    cache_file.parent.mkdir(exist_ok=True)
+    cache_file.write_bytes(text)
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--frontend", action="store_true", help="Regenerate frontend OpenAPI client")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--app",
+        choices=sorted(backend.parent.name for backend in APPS_DIR.glob("*/backend")),
+        default="projects",
+        help="The app, by its folder in apps/ (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--frontend", action="store_true", help="Regenerate the frontend's API client too"
+    )
     parser.add_argument(
         "--timeout",
         type=int,
@@ -141,30 +145,26 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    targets: list[str] = []
-    if args.frontend:
-        targets.append("frontend")
-    if not targets:
-        parser.error("Specify --frontend")
-
+    app_dir = APPS_DIR / args.app
+    cache_file = app_dir / "backend" / "openapi-cache" / "openapi.json"
     LOG_DIR.mkdir(exist_ok=True)
     backend_log = LOG_DIR / "regenerate-openapi-backend.log"
 
     port = pick_free_port()
-    print(f"Starting backend on port {port} (log: {backend_log})", flush=True)
-    dev_proc = start_backend(port, backend_log)
-
+    print(f"Starting the backend of {args.app} on port {port} (log: {backend_log})", flush=True)
+    dev_proc = start_backend(app_dir / "backend", port, backend_log)
     try:
-        wait_for_ready(port, dev_proc, args.timeout)
-        print(f"Backend ready on port {port}", flush=True)
-        for target in targets:
-            rc = regenerate(target, port)
-            if rc != 0:
-                print(f"generate:api failed for {target}", file=sys.stderr)
-                return rc
+        document = wait_for_document(port, dev_proc, args.timeout)
     finally:
         stop_backend(dev_proc)
+    write_cache(document, cache_file)
+    print(f"Wrote {cache_file.relative_to(ROOT)}", flush=True)
 
+    if args.frontend:
+        print("pnpm generate:api:build", flush=True)
+        return subprocess.run(
+            ["pnpm", "generate:api:build"], cwd=app_dir / "frontend"
+        ).returncode
     return 0
 
 

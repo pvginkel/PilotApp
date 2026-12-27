@@ -1,12 +1,9 @@
-"""The frontend's committed OpenAPI cache matches the backend's document.
+"""The committed OpenAPI cache matches the backend's document.
 
-The frontend generates its API client from frontend/openapi-cache/openapi.json,
-a committed copy of this backend's /api/docs/openapi.json. An API change that
-is committed without refreshing the cache leaves the client describing the old
-API, and nothing else fails. This test does.
-
-It runs where the backend sits beside a frontend, as in the app's monorepo
-(the suite runner's backend suite and CI's included), and skips elsewhere.
+openapi-cache/openapi.json is a committed copy of this backend's
+/api/docs/openapi.json, which a frontend generates its API client from. An API
+change that is committed without refreshing the cache leaves the client
+describing the old API, and nothing else fails. This test does.
 
 The document comes from an app built in a process of its own, from the
 environment and ``.env`` alone: the suite's fixtures (``test_settings``,
@@ -26,7 +23,7 @@ from typing import Any
 import pytest
 
 _BACKEND_DIR = Path(__file__).resolve().parent.parent
-_CACHE_FILE = _BACKEND_DIR.parent / "frontend" / "openapi-cache" / "openapi.json"
+_CACHE_FILE = _BACKEND_DIR / "openapi-cache" / "openapi.json"
 
 # Spectree documents only the first app a process creates, and the suite
 # creates many, so the document comes from an app built in a fresh process.
@@ -64,10 +61,7 @@ def _differences(cached: dict[str, Any], current: dict[str, Any]) -> list[str]:
     return lines
 
 
-def test_frontend_openapi_cache_matches_the_backend(tmp_path: Path) -> None:
-    if not _CACHE_FILE.exists():
-        pytest.skip(f"no frontend OpenAPI cache beside the backend ({_CACHE_FILE})")
-
+def test_the_openapi_cache_matches_the_backend(tmp_path: Path) -> None:
     document_file = tmp_path / "openapi.json"
     result = subprocess.run(
         [sys.executable, "-c", _DUMP_DOCUMENT, str(document_file)],
@@ -88,9 +82,9 @@ def test_frontend_openapi_cache_matches_the_backend(tmp_path: Path) -> None:
 
     if cached != current:
         pytest.fail(
-            "frontend/openapi-cache/openapi.json does not match the backend's OpenAPI "
-            "document. Run scripts/regenerate-openapi.py --frontend from the repository "
-            "root, and commit the cache with the regenerated client.\n"
+            "apps/core/backend/openapi-cache/openapi.json does not match the backend's "
+            "OpenAPI document. Run scripts/regenerate-openapi.py --app core from the "
+            "repository root, and commit the cache.\n"
             + "\n".join(_differences(cached, current)),
             pytrace=False,
         )
