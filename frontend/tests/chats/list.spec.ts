@@ -3,9 +3,9 @@
  * their replies played on the fake: the rows newest first, twenty at a time, "<n> more", the server's
  * find over every chat, its line of no match and Esc; the list following, with no reload, a chat
  * another person starts, a message, a reply's end, a title and a rename; "The chats did not load."
- * while a read fails, with "The chat did not load." in the chat open beside it, and both read again as
- * the window regains the focus. The list as it is drawn is chat-list.browser.test.tsx's, a row
- * chat-row.browser.test.tsx's.
+ * while a read fails, and not while the first is under way, with "The chat did not load." in the chat
+ * open beside it, and both read again as the window regains the focus. The list as it is drawn is
+ * chat-list.browser.test.tsx's, a row chat-row.browser.test.tsx's.
  *
  * The worker's backend holds every chat its earlier specs made, everyone's, so a spec names its
  * chats uniquely and reads the rows it made, which stand first, being the newest.
@@ -24,8 +24,15 @@ test.describe("Chat's list", () => {
     chats,
     chatScreen,
     standaloneChats,
+    page,
   }) => {
     await people.signIn();
+    // Marks the page once "The chats did not load." stands, for however short a while.
+    await page.addInitScript(() => {
+      new MutationObserver(() => {
+        if (document.querySelector('[data-testid="chats.list.failed"]') !== null) document.documentElement.dataset.saidFailed = '';
+      }).observe(document, { childList: true, subtree: true });
+    });
     const token = makeUnique('Page');
     const env = stem();
     const repo = makeUnique('Repo');
@@ -41,6 +48,8 @@ test.describe("Chat's list", () => {
     await expect(list.rows).toHaveCount(20);
     expect(await list.ids()).toEqual(newest.slice(0, 20));
     await expect(list.more).toHaveText(/^\d+ more$/);
+    // Not said while the first read was under way.
+    await expect(page.locator('html[data-said-failed]')).toHaveCount(0);
 
     // The find, paged alike.
     await list.find.fill(token.toLowerCase());
