@@ -258,6 +258,7 @@ def test_every_suite_of_the_build_is_one_it_lists_the_tests_of(
     script = load("follow-delivery", monkeypatch)
     suite = (
         r"stage\('([^']+)'\) \{\n +steps \{\n +script \{\n"
+        r"(?:(?!.*stage\().*\n)*?"  # What the stage does before the call.
         r" +(?:testBackend\(|modernApp\.testSuites\(\n +job: )'([^']+)'"
     )
 

@@ -339,10 +339,10 @@ database, so it starts at once, whatever else runs on the node. A gate runs it w
 phase changed ([`suites.md`](suites.md#the-tests-a-gate-selects)): that takes about a minute and a
 half on the four workers.
 
-**In CI it is a stage and a Job of its own**, `Test frontend-unit`
-([`deployment.md`](deployment.md#the-build)): `run-suite --suite frontend-unit` installs the packages
-and the browser, generates the API client and runs the tests, its report `frontend-unit.xml`, with no
-build of the app, no backend and no database. A test that needs one of those passes here, where the
+**In CI it is a stage and a Job of its own**, `Test frontend-unit`, whose Job starts once Playwright's
+is over ([`deployment.md`](deployment.md#the-build)): `run-suite --suite frontend-unit` installs the
+packages and the browser, generates the API client and runs the tests, its report `frontend-unit.xml`,
+with no build of the app, no backend and no database. A test that needs one of those passes here, where the
 checkout has them, and fails there.
 
 **The browser has five minutes to start**, `START` in the config, where Vitest gives it one. On a

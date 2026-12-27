@@ -67,12 +67,13 @@ dev until all of it is green. Its stages, in order:
    (`codeproxy/scripts/build.sh`, in the `golang` container). Every worker of the browser suite runs
    both, and the suite's Job has no Go to build them with, so they go to it with the tree
    ([`codeproxy.md`](codeproxy.md#the-fake-editor)).
-3. **`Test and build images`** starts eight stages at once. A red one stops no other, so a build's
-   page names every failure:
+3. **`Test and build images`** starts eight stages at once, of which the unit suite's waits for
+   Playwright's to end. A red one stops no other, so a build's page names every failure:
    - `Test frontend`, the Playwright suite, once on a test-mode build under `vite preview`
      ([`ui.md`](ui.md#testing-it)), at four workers;
    - `Test frontend-unit`, the frontend's unit suite ([`unit-tests.md`](unit-tests.md)), with no build
-     of the app, on two workers;
+     of the app, on the config's four workers. It starts its Job once `Test frontend` is over, green or
+     red, so the time a build's page gives the stage has that wait in it;
    - `Test backend (1 of 2)` and `Test backend (2 of 2)`, a half of the backend's suite each
      ([`suites.md`](suites.md#the-halves-ci-runs)), on three processes each;
    - `Test sidecar`, `go vet` and `go test -race` of `sidecar/` in a `golang` container on the image
@@ -114,7 +115,7 @@ prefers srvk8s1, the node for Jenkins' pods (D366).
 
 - **Playwright's**, `pilot-frontend-validation-<n>`, prefers srvk8s1 too, for the cores
   Playwright's four workers keep busy, and requests one CPU, which holds its share against the agent
-  pod's work and the unit suite's Job.
+  pod's work.
 - **The backend's two**, `pilot-backend-validation-<n>` and `pilot-backend-2-validation-<n>`, go to
   srvk8s2 or srvk8s3, so that they take no CPU from Playwright, and neither is tied to one of them: a
   half that finds a small node full takes the other, and where neither has room it runs beside
@@ -122,17 +123,18 @@ prefers srvk8s1, the node for Jenkins' pods (D366).
   production's pods a share of a small node's three, and requests `100m`, since those pods request
   none and a larger request would outweigh them. `run-suite` stops pytest after 45 minutes, and the
   unit suite too, so that a busy node makes a build slow and not red (D372).
-- **The unit suite's**, `pilot-frontend-unit-validation-<n>`, goes where Playwright's does and gives
-  way to it, since Playwright is the longer of the two: it requests `100m`, a tenth of Playwright's,
-  and is limited to three of srvk8s1's eight cores, where Playwright uses five at most (D411). It
-  runs on two workers, since Playwright can leave it little more than a core, on which the tests of
-  four take so long that some run into their time limit.
+- **The unit suite's**, `pilot-frontend-unit-validation-<n>`, goes where Playwright's does, once
+  Playwright's is over. Beside it, on a host that a dev environment's suites kept busy, it was left so
+  little CPU that some of its tests ran into their time limit. It requests one CPU, as Playwright's
+  does, and is limited to six of srvk8s1's eight cores, which leaves two to production's pods there.
+  The `Jenkinsfile` has it wait inside its own stage, in place of a stage after Playwright's, which a
+  red Playwright would skip.
 
 None of the four tolerates srvk8s4's taint, and none states a memory request: the cluster sets it,
 from what a Job of the same name used before, so one under a new name has none on its first day.
-The build's description has a part for each Job, in the order they ended, `exit=0; frontend-unit … |
-exit=0; backend … | exit=0; frontend … | exit=0; backend …`; its test report counts all four, and its
-archive has each one's logs, in the folder of its Job's name without the number.
+The build's description has a part for each Job, in the order they ended, `exit=0; frontend … |
+exit=0; backend … | exit=0; backend … | exit=0; frontend-unit …`; its test report counts all four,
+and its archive has each one's logs, in the folder of its Job's name without the number.
 
 #### A push of docs alone
 
