@@ -173,7 +173,7 @@ it was read. It does so:
 - in a page of Pilot, by the read above (`useNotificationClosing`,
   `frontend/src/hooks/use-notification-closing.ts`, which the shell runs): when the page loads,
   when it comes back to the foreground, and when it hears `project_changed`, its own write's
-  among them ([`projects.md`](projects.md)), or `conditions_changed` ([`ui.md`](ui.md)). Only a person with a handle reads, where
+  among them ([`projects-screen.md`](projects-screen.md)), or `conditions_changed` ([`ui.md`](ui.md)). Only a person with a handle reads, where
   the browser has granted Pilot the notifications permission and the service worker is registered.
   One closing runs at a time, and one asked for while it is under way runs once after it, however
   often it was asked; a closing the network lost is missed, the next load, return, change or push
@@ -193,7 +193,7 @@ a wheel in the last two minutes (`keydown`, `pointerdown`, `pointermove`, `touch
 heard in the capture phase; not `scroll`, which the app's own scrolling fires too): at once as the
 page goes active, every thirty seconds after, and at once when the project the route shows changes.
 The project it beats with is the route's, by the id its address resolves to, whichever of the
-project's addresses the route is at ([`projects.md`](projects.md)), while the Projects screen
+project's addresses the route is at ([`projects-screen.md`](projects-screen.md)), while the Projects screen
 shows: behind the dashboard or Chat, whose addresses keep the project's path, a page shows none and
 beats with none ([`ui.md`](ui.md#the-shell)). Hidden, or two minutes without input, it sends its away by
 beacon, at once, or once a beat in flight is answered, so that it gets out as the page hides. A beat

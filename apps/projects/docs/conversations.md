@@ -238,7 +238,7 @@ project's route opens the conversation's transcript where a work item's session 
 (`ConversationOverlay`, `frontend/src/components/overlay/conversation-overlay.tsx`;
 [`work.md`](work.md#the-session-log)): off a phone in the session log's popover, over the tab the
 project's tab line showed last, and on a phone as a view pushed over the tabs
-([`projects.md`](projects.md#a-project-on-a-phone)). The box's title and the line's title and Open
+([`projects-screen.md`](projects-screen.md#a-project-on-a-phone)). The box's title and the line's title and Open
 go there, and on a phone a tap on the line ([`timeline.md`](timeline.md#the-timeline)). It reads the
 conversation from the timeline's read, so it moves as the timeline does, and an address that names
 no conversation of the project, or a read that failed, reads "The conversation did not load."

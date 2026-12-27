@@ -146,7 +146,7 @@ lands on the timeline at the item, the document's tab kept in the tab line; an a
 from its document keeps its address by id (D344, [`documents.md`](documents.md#addresses)). On a
 phone a link followed inside the project goes back to the Timeline's entry and takes its place,
 and lands once it has, and only an address reached cold has the home put under it
-([`projects.md`](projects.md)).
+([`projects-screen.md`](projects-screen.md)).
 
 **A press lands again.** A press on a reference, on a quote, or on a link to the work item that does
 something, a claimed action's, the Pilots button and the Pilot strip's, marks the history entry it

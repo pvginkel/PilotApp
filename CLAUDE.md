@@ -232,7 +232,8 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 - [`docs/deployment.md`](docs/deployment.md): the dev and prd stages and how a change reaches each.
 - [`apps/projects/docs/sign-in.md`](apps/projects/docs/sign-in.md): who can use Pilot and how they sign in.
 - [`apps/projects/docs/ui.md`](apps/projects/docs/ui.md): the UI's shell, tokens, motion and shared pieces.
-- [`apps/projects/docs/projects.md`](apps/projects/docs/projects.md): the projects, their list, head and screens.
+- [`apps/projects/docs/projects.md`](apps/projects/docs/projects.md): the projects' API: their reads, transitions and members, and the record's testing endpoints.
+- [`apps/projects/docs/projects-screen.md`](apps/projects/docs/projects-screen.md): the Projects screen: the project list, a project's head, Create project, a project on a phone and the menu.
 - [`apps/projects/docs/timeline.md`](apps/projects/docs/timeline.md): a project's timeline.
 - [`apps/projects/docs/documents.md`](apps/projects/docs/documents.md): a project's documents, its tabs and the side panel.
 - [`apps/projects/docs/permalinks.md`](apps/projects/docs/permalinks.md): a thing's link, its landing and the link drawn as the thing's name.

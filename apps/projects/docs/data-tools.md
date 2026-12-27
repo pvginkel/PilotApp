@@ -246,7 +246,7 @@ its `address`, its time fixed.
   runs a Work and has not ended, a project's running work items and jobs alike, the earliest begun
   first, with its `steps` `{done, of, in_progress, since}`, its `open` and its `eta`, the badge in
   the app's words, as `get_project`'s running work carries it
-  ([`projects.md`](projects.md#the-time-its-work-still-takes)), none where the badge shows none:
+  ([`projects-screen.md`](projects-screen.md#the-time-its-work-still-takes)), none where the badge shows none:
   no tool estimates. `last_call`; and for a thing that ended `ended_at` and `outcome`, its part's to
   say (`Thing.ended_at`, `Thing.outcome`): a project's latest finish, with no outcome; a Pilot
   session's item's done, else its Session's end, with the item's done cause, else the Session's

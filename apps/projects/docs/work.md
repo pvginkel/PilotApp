@@ -506,7 +506,7 @@ it, until it is retried.
 ## The session log
 
 At `/projects/<project>/sessions/<session>`, under the project's address
-([`projects.md`](projects.md)), the item's id, the project's route opens the session
+([`projects-screen.md`](projects-screen.md)), the item's id, the project's route opens the session
 log (`SessionLogOverlay`, `frontend/src/components/overlay/session-log-overlay.tsx`, on
 [`documents.md`](documents.md)'s `Overlay`). An open item's Session log, a done work line's Open and
 its title, and a job's button or mark go there, on a phone a tap on the done line

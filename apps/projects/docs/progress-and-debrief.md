@@ -36,7 +36,7 @@ session's agent made one; no notification shows it, so a change of it sends noth
 item whose list is not empty, whatever its state, an `idle` one whose nudge is owed included, its
 line what the nudge waits for ([`work.md`](work.md#on-the-timeline)) (D122); never on the done line.
 It goes once the list is emptied. It is the plan's step button over the run's steps
-(`StepsButton`, [`ui.md`](ui.md); [`projects.md`](projects.md)): the donut of the steps `done`,
+(`StepsButton`, [`ui.md`](ui.md); [`projects-screen.md`](projects-screen.md)): the donut of the steps `done`,
 `active` and the rest, drawn as the plan's done, in progress and the rest, and beside it the first
 active step's label, ", …" after it while more are active, or with none active "Not started", "N of
 M done" or "All steps done"; its tooltip is "N of M steps done", then " · in progress: a; b" while
@@ -150,7 +150,7 @@ press. The done line shows none.
 step's move, a kind and a mark reach its badge with no read of its own. A step of its kind timed or
 seeded elsewhere moves it with no event: while any badge shows, the page reads the project's
 estimates each minute and writes them over the work items' and the head's
-([`projects.md`](projects.md#the-time-its-work-still-takes)), a work item the read does not list
+([`projects-screen.md`](projects-screen.md#the-time-its-work-still-takes)), a work item the read does not list
 losing its badge.
 
 ### Its figures
@@ -188,7 +188,7 @@ hour and to the nearest five minutes from one, not by the badge's rounding; the 
 "18 min", "1 h", "2 h 10 min" (`minutesWords()`, `status-labels.ts`).
 
 **Opened** (`EtaBadge`, [`ui.md`](ui.md)), the badge's pop has on the alert its sentence first;
-else, in a project's head, the work item's title ([`projects.md`](projects.md)), and on the work
+else, in a project's head, the work item's title ([`projects-screen.md`](projects-screen.md)), and on the work
 item nothing; then the table, naming no kind: the running step's row *This step*, or where the
 server gives several, each by its label, and the run's row last as *The run*; then, muted, a line
 under it per running step's row, "Red past 52 min: none of the last 60 such steps ran longer."

@@ -3,7 +3,7 @@
 The React app is the mockup converted ([`change-discipline.md`](../../../docs/change-discipline.md)). This page
 is its frame as built: the shell every screen sits in, the tokens and the shared pieces, the keys,
 what the browser remembers, links in text and the PWA. The screens have their own pages:
-[`projects.md`](projects.md) for the project list and the head, [`timeline.md`](timeline.md) for a
+[`projects-screen.md`](projects-screen.md) for the project list and the head, [`timeline.md`](timeline.md) for a
 project's timeline and its items, [`work.md`](work.md) for a work item's line and its session log,
 [`documents.md`](documents.md) for a document's tab, the tab line and the side panel, and [`sign-in.md`](sign-in.md)
 for the handle step and the profile page.
@@ -40,7 +40,7 @@ side column is the drawer over the centre instead (below), the rest as on a wide
 while it shows, the gold bar across the page's top, and under it the centre, which holds the home at
 the bare address or a screen opened from it (below). A screen whose phone
 use differs draws a phone component of its own under the same address, as a project's does
-([`projects.md`](projects.md)). The shell reads the signed-in person through `useSelf()` (`GET
+([`projects-screen.md`](projects-screen.md)). The shell reads the signed-in person through `useSelf()` (`GET
 /api/people/self`), and runs `useAppPage`, the page's beat, and `useNotificationClosing`, its
 closing of the device's notifications ([`notifications.md`](notifications.md)); the phone's frame
 draws nothing until the
@@ -211,7 +211,7 @@ both in the screens' box, the centre `.away` and inert under it.
   the top bar's block of colour at a project head's height, Pilot's icon on its white tile and its
   name, white on the primary, the usage ring (above), and the avatar with the profile menu; under it
   the project list as
-  the side column has it, on the page's colour ([`projects.md`](projects.md)), and at its foot the
+  the side column has it, on the page's colour ([`projects-screen.md`](projects-screen.md)), and at its foot the
   home's tab line, Projects and Chat ([`chat-screen.md`](chat-screen.md#on-a-phone)). Every other screen a
   phone shows lies over the home's entry in the browser's history (`hooks/use-phone-home.ts`), and
   the arrow to the home, "All projects" (`HomeButton`, test id `shell.home-button`), is the first
@@ -220,7 +220,7 @@ both in the screens' box, the centre `.away` and inert under it.
   ([`documents.md`](documents.md)).
 - **The amber dot** on the way back to the list: on the arrow to the home and on the drawer's
   button, at its icon's corner (`.list-dot`, `shell.home-button.dot` and `shell.drawer-toggle.dot`),
-  while any unarchived project's badge is tinted ([`projects.md`](projects.md#the-project-list)), in
+  while any unarchived project's badge is tinted ([`projects-screen.md`](projects-screen.md#the-project-list)), in
   the badge's urgent colour, ringed in the top bar's blue there. It reads the list's own query,
   `GET /api/projects` (`useListTinted()`, `src/hooks/use-projects.ts`), from any screen; a badge
   that is a ring is not tinted, and brings none. It is drawn, not announced: the buttons keep their
@@ -383,7 +383,7 @@ bar's stretch keep moving: no rule names them. The dropped connection's tint com
 drawn scrollbar's thumb widens with no transition.
 
 **The loading bar** (`components/shell/loading-bar.tsx`, `shell.loading`) shows while the router
-keeps a screen showing for what its successor reads ([`projects.md`](projects.md)), once the wait
+keeps a screen showing for what its successor reads ([`projects-screen.md`](projects-screen.md)), once the wait
 has lasted 200 ms: a thin line at the top of what lies under the top bar, on a phone at the page's
 top, a stretch of the primary running along its track.
 
@@ -396,7 +396,7 @@ In `src/components/shared/`:
   `PilotIcon` (`pilot-icon.tsx`) draws it as an icon, a job's mark and the picker's Pilot row
   ([`environments.md`](environments.md)), and `AutopilotIcon` (`autopilot-icon.tsx`) as auto pilot's,
   a filled bolt cut out at its foot: the timeline's auto pilot mark ([`timeline.md`](timeline.md))
-  and its row in a phone's project menu ([`projects.md`](projects.md#the-projects-menu)).
+  and its row in a phone's project menu ([`projects-screen.md`](projects-screen.md#the-projects-menu)).
 - `Menu` and `MenuItem`, and `Popover`: each closes on a press outside it and on Esc
   (`src/hooks/use-dismiss.ts`). The press that closes it does nothing else (D202): the click that ends it
   is taken before anything hears it, a button, a link or a tab under it alike, so that a press on
@@ -426,7 +426,7 @@ In `src/components/shared/`:
   height.
 - `StepsButton({steps, name, anchorClassName, testId, popoverTestId})` (`steps-button.tsx`): a list
   of steps behind a button, the plan's step button and a work item's progress button alike
-  ([`projects.md`](projects.md), [`progress-and-debrief.md`](progress-and-debrief.md#its-progress)), each step `{id, title, mark, notes?, why?, link?}`, its
+  ([`projects-screen.md`](projects-screen.md), [`progress-and-debrief.md`](progress-and-debrief.md#its-progress)), each step `{id, title, mark, notes?, why?, link?}`, its
   mark `done`, `now` or `pending` (`planStepMark()` and `progressStepMark()`,
   `src/lib/utils/status-labels.ts`). The button is the donut of the steps done, in progress and the
   rest, counts and not places, and the step reading (`stepReading()`), its name giving way down to
@@ -440,14 +440,14 @@ In `src/components/shared/`:
   are its anchor's to say: the plan's 400px and 5px above and below a step, a run's progress 320px
   and 4px (D391). `notes`, which the plan's steps alone have, is a step's open notes with whether
   they show and the press that turns it: the step's whole row is then their button
-  ([`projects.md`](projects.md#the-head)). Opened (D201), the
+  ([`projects-screen.md`](projects-screen.md#the-head)). Opened (D201), the
   list scrolls its first step `now`, or with none its first `pending`, to the middle of the box it
   scrolls in (`showCurrentStep()`), once, after the popover has its height; the browser's own clamp
   keeps a step near an end of the list at that end, and a list with neither stays at its top. The
   phone's Plan tab places its list the same way.
 - `EtaBadge({estimate, title?, testId})` (`eta-badge.tsx`): the badge of the time a running work
   item still takes, after a project's name and after a running work item's time (D248;
-  [`projects.md`](projects.md), [`progress-and-debrief.md`](progress-and-debrief.md#the-time-it-still-takes)), from the estimate
+  [`projects-screen.md`](projects-screen.md), [`progress-and-debrief.md`](progress-and-debrief.md#the-time-it-still-takes)), from the estimate
   as the server gives it, the page computing none of it: Lucide's clock and the time left, "25 min",
   "1 h", "3 h", with no tilde (D249), on `--primary-muted` in `--primary-muted-foreground`, 22px high, its
   corners 6px, its text semibold in the size of what it stands in (`estimateBadge()`,
@@ -587,7 +587,7 @@ In `src/components/shared/`:
   phone's page, each tab its icon over its name, the one showing in the primary's tint, its icon on
   a pill, a tab's dot and its count on the icon's corner; a use gives its tabs, each a key, a name,
   an icon, a dot and a count, the one showing and what a press does: a project's tabs
-  ([`projects.md`](projects.md)) and the home's ([`chat-screen.md`](chat-screen.md#on-a-phone)).
+  ([`projects-screen.md`](projects-screen.md)) and the home's ([`chat-screen.md`](chat-screen.md#on-a-phone)).
   While a phone's keyboard is up the line is not drawn, the page taking its room
   ([above](#the-shell)).
 - **A drag line** (`.drag-line` in `shared.css`, `useDragLine`, `src/hooks/use-drag-line.ts`): the
@@ -600,14 +600,14 @@ In `src/components/shared/`:
   ([`dashboard-reader.md`](dashboard-reader.md#the-drawer)), both on `useSideWidth`
   (`src/hooks/use-side-width.ts`), a pane at a box's right with its least and what it leaves beside
   it, and the lists' are its uses: `ListDivider` (`list-divider.tsx`), one piece drawn at the
-  project list's right edge and at Chat's list's ([`projects.md`](projects.md#the-project-list),
+  project list's right edge and at Chat's list's ([`projects-screen.md`](projects-screen.md#the-project-list),
   [`chat-screen.md`](chat-screen.md#the-list)).
 - `FindField({value, onChange, placeholder, label?, onKeyDown?, testId, ref?})` (`find-field.tsx`):
   the find field, one line, the search icon inside its left edge, its look `.find` in `shared.css`,
   named by its placeholder unless `label` names it. Every list that filters as it is typed draws it:
   Chat's list ([`chat-screen.md`](chat-screen.md#the-list)), the environment picker and the
   Environments popup's Create ([`environments.md`](environments.md)), the project list's head and
-  its Finished and Archived views ([`projects.md`](projects.md#the-project-list)), and the side
+  its Finished and Archived views ([`projects-screen.md`](projects-screen.md#the-project-list)), and the side
   panel's Documents tab ([`documents.md`](documents.md#the-documents-tab)). Each use keeps its own
   filtering and its own keys; a field whose Esc clears it takes `escapeClears(text, clear)`
   ([below](#the-keys)).
@@ -688,11 +688,11 @@ An act that asks first in a popover asks in the app's one question (D326), `AskP
 `useAsk()` (`ask.tsx`, `src/hooks/use-ask.ts`): a running work item's Stop, a stopped one's Close
 for good and a waiting run's Close on its done line ([`work.md`](work.md)); Stop and take over and
 the run document's Cancel ([`documents.md`](documents.md)); Create project, and the status icon's
-pause and resume ([`projects.md`](projects.md)); Retry on a failed or stopped job, on its item and
+pause and resume ([`projects-screen.md`](projects-screen.md)); Retry on a failed or stopped job, on its item and
 on the setup's tile ([`timeline.md`](timeline.md)); and the Environments popup's Kill, Restart,
 Reset, Delete, Create and Stop under a warning ([`environments.md`](environments.md)). A modal
 dialog (`ConfirmDialog`, above) stays where an act asks in one: Finish, Archive and the others of
-[`projects.md`](projects.md), and the auto pilot's.
+[`projects-screen.md`](projects-screen.md), and the auto pilot's.
 
 - **The trigger.** `const ask = useAsk()`; the button that asks takes `ref={anchor}`,
   `{...ask.trigger}` (its press opens the question, and drops it while it stands; `aria-haspopup`
@@ -763,7 +763,7 @@ pixels and every draft's as a share of the window; and each project's tab line, 
 seen}` by the project's id, its tabs in the order they opened, each by its path within the project,
 and their keys in the order they showed, while it has a tab open. A phone neither reads nor writes
 the panel's or the line's: its tab and its views are the history entry's
-([`projects.md`](projects.md)). Nothing of it is on the server. A component reads it with
+([`projects-screen.md`](projects-screen.md)). Nothing of it is on the server. A component reads it with
 `useBrowserState()` and changes it with `rememberInBrowser(change)`, a panel's tab with
 `rememberPanel(projectId, panel)`, a width with `rememberPanelWidth(kind, width)` and a line with
 `rememberLine(projectId, line)`, each keeping what another tab of the browser keeps for the rest.
@@ -838,7 +838,7 @@ the mouse. With `nested`, for text inside a link or a button, where a link canno
 is a `span role="link"` that opens on a click or on Enter and keeps the link or button around it
 from acting. With `tickets={false}` a ticket id is plain text, repos and environments linking as
 ever: a project's tab and a step button's name, where a tap meant for what is around it would open
-the tracker (D182, [`projects.md`](projects.md)).
+the tracker (D182, [`projects-screen.md`](projects-screen.md)).
 
 A work item's env chip, on the timeline and its session log's head, and a conversation's link
 nowhere (`EnvironmentChip`, above; D168, D320, D312): an environment's name links only where it

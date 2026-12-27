@@ -7,7 +7,7 @@ the live event, and the screen under the project's head. The read is `GET
 `ItemService`, which calls the engine's `RecordService` ([`engine.md`](engine.md)); the screen is
 `frontend/src/components/timeline/`. The texts are written in the block DSL
 ([`block-dsl.md`](block-dsl.md)), and the project's head and list are
-[`projects.md`](projects.md)'s. A document read on its own, the tab or the view it opens in, the
+[`projects-screen.md`](projects-screen.md)'s. A document read on its own, the tab or the view it opens in, the
 attachments and the side panel are [`documents.md`](documents.md)'s.
 
 ## Reading it
@@ -250,7 +250,7 @@ the stream's `isConnected`, the first included, every one of those reads, which 
 from a process that does not hold the browser's stream. A read the event finds under way, which may
 predate it, is left to land, and its query is read again once it has: a read made over it would
 cancel it, and events closer together than a read takes would then let none land, nor end what
-awaits the query's read, as Create project's success does ([`projects.md`](projects.md)). A
+awaits the query's read, as Create project's success does ([`projects-screen.md`](projects-screen.md)). A
 page's own write reads every query again once it is answered, but those whose `meta` holds
 `WRITES_PASS_OVER`: the dashboard's figures, which the walk's event keeps current, and its values'
 labels, kept once found ([`dashboard-screen.md`](dashboard-screen.md#kept-current)). The filter
@@ -420,7 +420,7 @@ timeline's place ([`chats.md`](chats.md)).
   will handle these for you" (or "this" for one). It goes once the block is answered or auto pilot
   turns on, and comes back when it turns off; the handbook's, the journal's, the project document's
   and a draft's blocks never carry it. Turning auto pilot on while any stands asks first
-  ([`projects.md`](projects.md)).
+  ([`projects-screen.md`](projects-screen.md)).
 - **Pilot writing.** While a session's turn saves an item's text (`writing`), Pilot's avatar and
   three dots, one at a time brightening, end the open item, every kind but the opening. The save
   that makes the turn the text's writer and the turn's end each raise `project_changed`, so the
@@ -444,7 +444,7 @@ timeline's place ([`chats.md`](chats.md)).
   counts too while the job it shows is failed or stopped with its Retry offered (`offersRetry`),
   as the badge counts it. Work that runs, starts, is held or is idle, and a done line or a wait with
   no Retry on it never count. Its click scrolls the nearest of them to the top. While the project's
-  badge is a ring, the only item it counts folded ([`projects.md`](projects.md#the-project-list)),
+  badge is a ring, the only item it counts folded ([`projects-screen.md`](projects-screen.md#the-project-list)),
   the chip is a plain button in the muted colour (`useBadgeRing()`, `data-muted`), whatever it
   counts besides. The chip counts
   what anyone could act on; the project's badge, its status and the notifications count what waits
@@ -757,7 +757,7 @@ an idle project, and an Undo before then withdraws that job ([`work.md`](work.md
   no Discuss and no mark of an ended job, the Debrief and its attachments' indicator staying, and a job not ended takes a row
   under its title. A tap on the line, anywhere but on a link, a button or a menu of its own, goes where its
   title goes, the document's address or the session log's, which opens it as a view whose head
-  carries Discuss ([`projects.md`](projects.md)); the title is the line's way in from the keyboard
+  carries Discuss ([`projects-screen.md`](projects-screen.md)); the title is the line's way in from the keyboard
   and a screen reader. A wait's line or a debrief's notice's, with nothing behind it, opens instead
   the menu of its actions in a row under it (`MenuLine`), Pilot's job on it where one shows, then
   *Copy link*, which keeps the menu open for its check, then Discuss, which a tap elsewhere, Esc or
@@ -786,7 +786,7 @@ kind no button; Bring back gives every close, Undo and the fold back.
 
 An item's address is its link, `/projects/<project>/items/<number>-<slug>`, or `inbox/…` for an
 item whose document is filed there, a block's `…/blocks/<local id>-<slug>` under its item's, under
-the project's address ([`projects.md`](projects.md)); the ids decide and the slug is read for
+the project's address ([`projects-screen.md`](projects-screen.md)); the ids decide and the slug is read for
 nothing, and the addresses by the item's id, `items/<item id>` and its blocks, land too
 ([`permalinks.md`](permalinks.md)). Once landed, the bar holds the item's or the block's full,
 current link. The project's route (`routes/_shell/projects/$address.tsx`) draws the timeline at
@@ -821,7 +821,7 @@ project document's are
 and flashing as off a phone, a folded item staying folded. Followed inside the project, from any
 tab or view, it goes back to the Timeline's entry and takes its place; reached cold, a
 notification's tap among them, its entry lies on the home's, so that Back shows the home
-([`projects.md`](projects.md)). A block's address waits for the read of its
+([`projects-screen.md`](projects-screen.md)). A block's address waits for the read of its
 item: where the block's document is a card it opens the document at the block, a view over the
 Timeline, as at every width, and otherwise the Timeline goes to the block. There an open item's
 option rows are at least 48px high, a thumb's height (`.feed .option`, on a phone), and

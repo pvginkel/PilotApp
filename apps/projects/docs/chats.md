@@ -531,7 +531,7 @@ window regains the focus and on `project_changed` ([`timeline.md`](timeline.md))
 says it is a draft. It is the same chat: the chats before it, *In the chat*'s place, the seen mark
 and Stop. Only where it stands changes: its transcript is in the timeline's column, and its composer
 lies over its foot in that column, its glass the column's width. Once the project can be created, Create
-project stands after its last message, scrolling with it ([`projects.md`](projects.md)). Beside it,
+project stands after its last message, scrolling with it ([`projects-screen.md`](projects-screen.md)). Beside it,
 the side panel holds the Draft and Documents tabs ([`documents.md`](documents.md)), on a phone among
 the tabs at the bottom, where the definition chat is the Chat tab. Under a document's tab it takes no
 focus, as the timeline does. Once Create project reads the head open, the route draws the timeline
@@ -601,7 +601,7 @@ closed.
   end stays there as the composer grows.
 
 On a phone it is the Chat tab among the tabs at the bottom, the same column between the project's
-head and the tabs ([`projects.md`](projects.md)).
+head and the tabs ([`projects-screen.md`](projects-screen.md)).
 
 **The composer** (`ProjectComposer`, `project-composer.tsx`) is the shared one (`Composer`,
 `composer.tsx`) with the project chat's own part over it, the archived line:
@@ -649,7 +649,7 @@ Meanwhile the field takes the next words, and Send waits until the server has an
 server refuses takes the stand-in away and puts the words back in the field, what was typed since
 under them on a new line, the chips with them, the refusal the query client's toast in the API's
 words. Stand-ins are kept in the page by their composer's key, the project's `chat/<project id>`, a new
-project's `new` until its draft is made and its draft's from then on ([`projects.md`](projects.md)),
+project's `new` until its draft is made and its draft's from then on ([`projects-screen.md`](projects-screen.md)),
 and only the project's latest chat draws them.
 While Pilot answers in the latest chat (`answering`), Stop stands in Send's place, in every member's
 composer whoever sent the message, and the field stays open for the next message. Neither button
@@ -667,7 +667,7 @@ item's, and the head of an ask in a draft's Draft tab; stands last among a done 
 a phone, shown with them, and on a settled section's line ([`timeline.md`](timeline.md)); stands in
 the head of an opened document (the item), an attachment, the handbook, the journal, the project
 document, and on a phone a session log's view (its work item), the popover having none; and on a
-plan task's row and a plan note ([`projects.md`](projects.md)). A click puts the thing's full link
+plan task's row and a plan note ([`projects-screen.md`](projects-screen.md)). A click puts the thing's full link
 at the start of the project's composer's field, drawn there as a chip, a second Discuss putting its
 own before the first (`hooks/use-discuss.ts`), and shows the panel's Chat tab; in a draft it goes
 to the definition chat, the first tab of the tab line, showing it where a document's tab shows. On

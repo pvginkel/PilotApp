@@ -94,7 +94,7 @@ text is no move.
 px until set, drawn from 240 px to half the window, in the page's pixels at the UI's size
 ([`ui.md`](ui.md#the-uis-size)), a width held in for want of room staying kept
 as it was. The frame puts it on the page as `--tabs` (`usePageListWidth`), which the side column, its drawer at the
-narrow width and Chat's list read ([`projects.md`](projects.md#the-project-list)). Either list's
+narrow width and Chat's list read ([`projects-screen.md`](projects-screen.md#the-project-list)). Either list's
 divider sets it, one piece (`ListDivider`, `shared/list-divider.tsx`, "The list’s width"), Chat's
 at its list's right edge (`chats.list.divider`) and the project list's over the side column's
 (`shell.side.divider`): a drag

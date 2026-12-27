@@ -141,7 +141,7 @@ the tab showing, the timeline or a document's, which its cross, Esc and a press 
 in a taller one (`tall`), at most 640px high, its head's arrow back to the debrief (`back`); a
 conversation's transcript opens in it too ([`conversations.md`](conversations.md#its-transcript)).
 
-**On a phone, a view** pushed over the tabs ([`projects.md`](projects.md) has the views and Back):
+**On a phone, a view** pushed over the tabs ([`projects-screen.md`](projects-screen.md) has the views and Back):
 the whole screen under the gold bar, over the project's head and the tabs, with no backdrop,
 maximize or cross. Its head starts with the arrow back ("Back"), where the head's arrow to the home
 stands, 8px from the left and the top. The arrow, Esc and the browser's Back take the view off,
@@ -354,7 +354,7 @@ width reads.
 **A phone** ([`ui.md`](ui.md#the-shell)) has no panel beside the timeline: its Chat, Documents and Draft
 tabs are among the tabs at the bottom, each between the head and the tabs, drawn without the panel's head
 (`PhonePanel`), and neither the tab kept per project nor the width is read or written there
-([`projects.md`](projects.md)).
+([`projects-screen.md`](projects-screen.md)).
 
 ### The Draft tab
 
@@ -419,7 +419,7 @@ across the first message.
 ## Addresses
 
 `<project>` is the project's address, its slug or a draft's `draft-<number>`, its id opening it
-too ([`projects.md`](projects.md)).
+too ([`projects-screen.md`](projects-screen.md)).
 
 | Address | Opens |
 |---|---|
