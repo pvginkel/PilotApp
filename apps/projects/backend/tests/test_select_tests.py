@@ -517,6 +517,22 @@ class TestSelection:
             "repository's own files 4."
         ) in result.outlines
 
+    def test_a_change_of_the_apps_takes_the_tests_of_one_outside_every_app_too(
+        self, tmp_path: Path
+    ) -> None:
+        write(
+            tmp_path,
+            {
+                "tests/api/test_items.py": "",
+                "tests/api/test_waiting.py": 'SCRIPT = "scripts/wait.py"',
+            },
+        )
+        changed = ["apps/projects/frontend/src/lone.tsx", "scripts/wait.py"]
+
+        selection = Selection(TestTree(tmp_path), changed, [])
+
+        assert selection.files() == ["tests/api/test_waiting.py"]
+
     @pytest.mark.parametrize(
         "file", [_NAMED_FILE, "packages/invented/tests/test_named.py"]
     )

@@ -217,6 +217,12 @@ describe('A selection', () => {
     });
   }
 
+  test('takes a spec that reads a changed file outside every app, where another change is the app’s', (context) => {
+    const tree = new InventedTree(context, { 'tests/shell/reads.spec.ts': READS });
+
+    expect(partsOf([...APPS_OWN, 'states/states.json'], [], tree.dir).readers).toEqual(['tests/shell/reads.spec.ts']);
+  });
+
   test('takes the suite’s own spec that imports a value from a changed module', () => {
     expect(partsOf(['apps/projects/frontend/src/lib/dashboard/figures.ts'], [], FRONTEND).readers).toContain('tests/dashboard/series.spec.ts');
   });
