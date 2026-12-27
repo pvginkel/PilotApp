@@ -1,0 +1,11 @@
+# What the image of Core's backend takes of its build context, the repository's
+# root: everything is left out but what the Dockerfile beside this file copies.
+# The builder goes by this file, by its name, and not by the root's .dockerignore.
+*
+!apps/core/backend/pyproject.toml
+!apps/core/backend/uv.lock
+!apps/core/backend/run.py
+!apps/core/backend/alembic.ini
+!apps/core/backend/alembic
+!apps/core/backend/app
+**/__pycache__
