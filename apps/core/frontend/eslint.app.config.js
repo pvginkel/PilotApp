@@ -1,18 +1,15 @@
-// The app's own ESLint config blocks. The template's eslint.config.js
+// This app's own ESLint blocks, flat config objects: eslint.config.js
 // (template-owned) spreads this array after its own blocks, so a block here
 // can add an app's rules or override the template's. This file is app-owned:
 // copier writes it once and never updates it.
-//
-// For example, a local rule in scripts/eslint-rules/:
-//
-//   import myRule from './scripts/eslint-rules/my-rule.js'
-//
-//   export default [
-//     {
-//       files: ['src/**/*.{ts,tsx}'],
-//       plugins: { app: { rules: { 'my-rule': myRule } } },
-//       rules: { 'app/my-rule': 'error' },
-//     },
-//   ]
 
-export default []
+import reasonTag from './eslint.app.reason-tag.js'
+
+export default [
+  {
+    // Playwright's tests, and those a helper of theirs declares.
+    files: ['tests/**/*.ts'],
+    plugins: { app: { rules: { 'reason-tag': reasonTag } } },
+    rules: { 'app/reason-tag': 'error' },
+  },
+]

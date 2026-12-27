@@ -13,7 +13,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,
-  workers: 2,
+  // One worker, for the whole suite too: it is over in seconds.
+  workers: 1,
   // Exclude @slow tests by default unless INCLUDE_SLOW_TESTS=true
   grep: process.env.INCLUDE_SLOW_TESTS ? undefined : /^(?!.*@slow)/,
   reporter: [
@@ -35,6 +36,10 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
 
+  // A whole test's budget, each of its waits on its own below: a node loaded by other
+  // environments slows a test past Playwright's default of 30 s.
+  timeout: 60_000,
+
   expect: {
     timeout: 10000,
   },
@@ -47,6 +52,9 @@ export default defineConfig({
   ],
 
   outputDir: 'test-results/',
+  // A passing test's folder is removed: the log a failed test keeps there is its worker's whole
+  // log so far.
+  preserveOutput: 'failures-only',
 
   globalSetup: './tests/support/global-setup.ts',
   globalTeardown: './tests/support/global-teardown.ts',

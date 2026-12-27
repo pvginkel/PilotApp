@@ -80,6 +80,43 @@ interface SearchableSelectProps<
   onPopoverWheelCapture?: (event: React.WheelEvent<HTMLDivElement>) => void;
 }
 
+/**
+ * Scroll the popover's content by the wheel natively, handing each wheel event on to
+ * `onPopoverWheelCapture`; returns the ref for the content.
+ */
+function usePopoverWheel(
+  onPopoverWheelCapture: SearchableSelectProps['onPopoverWheelCapture'],
+  open: boolean,
+) {
+  const contentRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const content = contentRef.current;
+    if (!content) {
+      return undefined;
+    }
+
+    const handleNativeWheel = (nativeEvent: WheelEvent) => {
+      try {
+        nativeEvent.preventDefault();
+      } catch {
+        /* noop - some browsers treat wheel listeners as passive */
+      }
+      content.scrollTop += nativeEvent.deltaY;
+      if (onPopoverWheelCapture) {
+        onPopoverWheelCapture(nativeEvent as unknown as React.WheelEvent<HTMLDivElement>);
+      }
+    };
+
+    content.addEventListener('wheel', handleNativeWheel, { passive: false });
+    return () => {
+      content.removeEventListener('wheel', handleNativeWheel);
+    };
+  }, [onPopoverWheelCapture, open]);
+
+  return contentRef;
+}
+
 function SearchableSelectComponent<
   IdType extends string | number = number,
   Option extends SearchableSelectOption<IdType> = SearchableSelectOption<IdType>
@@ -106,7 +143,7 @@ function SearchableSelectComponent<
   const [open, setOpen] = useState(false);
   const [isUserEditing, setIsUserEditing] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const contentRef = useRef<HTMLDivElement | null>(null);
+  const contentRef = usePopoverWheel(onPopoverWheelCapture, open);
 
   // Merge refs
   React.useImperativeHandle(ref, () => inputRef.current!);
@@ -201,30 +238,6 @@ function SearchableSelectComponent<
   const handleWheelCapture = (event: React.WheelEvent<HTMLDivElement>) => {
     onPopoverWheelCapture?.(event);
   };
-
-  useEffect(() => {
-    const content = contentRef.current;
-    if (!content) {
-      return undefined;
-    }
-
-    const handleNativeWheel = (nativeEvent: WheelEvent) => {
-      try {
-        nativeEvent.preventDefault();
-      } catch {
-        /* noop - some browsers treat wheel listeners as passive */
-      }
-      content.scrollTop += nativeEvent.deltaY;
-      if (onPopoverWheelCapture) {
-        onPopoverWheelCapture(nativeEvent as unknown as React.WheelEvent<HTMLDivElement>);
-      }
-    };
-
-    content.addEventListener('wheel', handleNativeWheel, { passive: false });
-    return () => {
-      content.removeEventListener('wheel', handleNativeWheel);
-    };
-  }, [onPopoverWheelCapture, open]);
 
   // Check for exact match and create option
   const exactMatch = options.find(option =>

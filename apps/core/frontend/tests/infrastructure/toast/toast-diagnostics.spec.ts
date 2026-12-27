@@ -9,7 +9,7 @@
 import { test, expect } from '../../support/fixtures'
 
 test.describe('Toast diagnostics', () => {
-  test('an exception toast copies its diagnostics', async ({ page, context, backendUrl }) => {
+  test('an exception toast copies its diagnostics', { tag: '@wire' }, async ({ page, context, backendUrl }) => {
     const response = await page.request.get(`${backendUrl}/api/ui-setup`)
     expect(response.ok()).toBe(true)
     const { expose_internals: exposeInternals } = (await response.json()) as { expose_internals: boolean }

@@ -2,9 +2,11 @@ import { spawn } from 'node:child_process';
 import { access } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { databaseUrl, openRun, RUN_PREFIX_VARIABLE } from './helpers/pg-admin';
+import type { FullConfig } from '@playwright/test';
+import { loadAppGlobalSetup } from './global-setup-extensions';
+import { analyzeSeed, databaseUrl, openRun, RUN_PREFIX_VARIABLE } from './helpers/pg-admin';
 
-async function globalSetup() {
+async function globalSetup(config: FullConfig) {
   // External services mode has been removed. All tests now use per-worker managed services.
   if (process.env.PLAYWRIGHT_MANAGED_SERVICES === 'false') {
     throw new Error(
@@ -18,6 +20,9 @@ async function globalSetup() {
   console.log('🔧 Setting up Playwright tests...');
   console.log('Service management: Per-worker (Playwright managed)');
 
+  // Before the seed, so that a run the app's setup ends has created nothing. The run's resolved
+  // config, its --workers included, which only the runner's setup is given.
+  await loadAppGlobalSetup(config);
   await initializeSeedDatabase();
   console.log('⏭️  Worker fixtures will boot backend and frontend on demand');
 }
@@ -54,6 +59,8 @@ async function initializeSeedDatabase(): Promise<void> {
     cwd: backendRoot,
     env: { DATABASE_URL: databaseUrl(seed) },
   });
+  // Before any clone, which takes the seed's statistics along.
+  await analyzeSeed(prefix);
 
   console.log(`🗃️  Seeded Playwright database: ${seed}`);
 }

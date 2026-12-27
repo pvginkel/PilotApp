@@ -7,6 +7,7 @@ import {
   useState,
   type KeyboardEvent,
   type MouseEvent,
+  type RefObject,
 } from 'react';
 import { cn } from '@/lib/utils';
 
@@ -35,49 +36,16 @@ interface SegmentedTabsProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 
 }
 
 /**
- * SegmentedTabs renders an accessible `role="tablist"` surface with animated highlighting.
- * The component is controlled so the parent can persist selection or sync query params.
+ * The highlight under the active tab, measured against the container and kept aligned as the
+ * layout resizes or scrolls; null until the active tab is drawn.
  */
-export function SegmentedTabs({
-  items,
-  value,
-  onValueChange,
-  ariaLabel,
-  ariaLabelledBy,
-  className,
-  uppercase = false,
-  scrollable = true,
-  ...props
-}: SegmentedTabsProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const tabRefs = useRef(new Map<string, TabElement>());
+function useTabIndicator(
+  containerRef: RefObject<HTMLDivElement | null>,
+  tabRefs: RefObject<Map<string, TabElement>>,
+  items: SegmentedTabItem[],
+  value: string,
+) {
   const [indicatorStyle, setIndicatorStyle] = useState<{ width: number; left: number } | null>(null);
-
-  const activeIndex = useMemo(
-    () => items.findIndex((item) => item.id === value && !item.disabled),
-    [items, value],
-  );
-
-  const enabledIndices = useMemo(() => {
-    const enabled: number[] = [];
-    items.forEach((item, index) => {
-      if (!item.disabled) {
-        enabled.push(index);
-      }
-    });
-    return enabled;
-  }, [items]);
-
-  const setTabRef = useCallback(
-    (id: string) => (node: TabElement | null) => {
-      if (node) {
-        tabRefs.current.set(id, node);
-      } else {
-        tabRefs.current.delete(id);
-      }
-    },
-    [],
-  );
 
   const updateIndicator = useCallback(() => {
     const container = containerRef.current;
@@ -100,7 +68,7 @@ export function SegmentedTabs({
       width: activeRect.width,
       left,
     });
-  }, [value]);
+  }, [containerRef, tabRefs, value]);
 
   // Keep the indicator aligned as the layout resizes or scrolls.
   useIsomorphicLayoutEffect(() => {
@@ -116,7 +84,7 @@ export function SegmentedTabs({
     tabRefs.current.forEach((node) => observer.observe(node));
 
     return () => observer.disconnect();
-  }, [items, updateIndicator]);
+  }, [items, tabRefs, updateIndicator]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -130,7 +98,7 @@ export function SegmentedTabs({
     return () => {
       container.removeEventListener('scroll', handleScroll);
     };
-  }, [updateIndicator]);
+  }, [containerRef, updateIndicator]);
 
   useEffect(() => {
     const handleResize = () => updateIndicator();
@@ -138,6 +106,20 @@ export function SegmentedTabs({
     return () => window.removeEventListener('resize', handleResize);
   }, [updateIndicator]);
 
+  return indicatorStyle;
+}
+
+/**
+ * The tablist's keys: the arrows move the focus to the next or previous enabled tab, wrapping
+ * around, Home and End to the first and last, and Enter or Space selects the focused tab.
+ */
+function useTabKeys(
+  items: SegmentedTabItem[],
+  enabledIndices: number[],
+  tabRefs: RefObject<Map<string, TabElement>>,
+  scrollable: boolean,
+  onValueChange: (value: string) => void,
+) {
   const focusTabAtIndex = useCallback(
     (targetIndex: number) => {
       const item = items[targetIndex];
@@ -159,7 +141,7 @@ export function SegmentedTabs({
         });
       }
     },
-    [items, scrollable],
+    [items, scrollable, tabRefs],
   );
 
   const cycleIndex = useCallback(
@@ -230,6 +212,56 @@ export function SegmentedTabs({
     },
     [cycleIndex, enabledIndices, focusTabAtIndex, items, onValueChange],
   );
+
+  return handleKeyDown;
+}
+
+/**
+ * SegmentedTabs renders an accessible `role="tablist"` surface with animated highlighting.
+ * The component is controlled so the parent can persist selection or sync query params.
+ */
+export function SegmentedTabs({
+  items,
+  value,
+  onValueChange,
+  ariaLabel,
+  ariaLabelledBy,
+  className,
+  uppercase = false,
+  scrollable = true,
+  ...props
+}: SegmentedTabsProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const tabRefs = useRef(new Map<string, TabElement>());
+  const indicatorStyle = useTabIndicator(containerRef, tabRefs, items, value);
+
+  const activeIndex = useMemo(
+    () => items.findIndex((item) => item.id === value && !item.disabled),
+    [items, value],
+  );
+
+  const enabledIndices = useMemo(() => {
+    const enabled: number[] = [];
+    items.forEach((item, index) => {
+      if (!item.disabled) {
+        enabled.push(index);
+      }
+    });
+    return enabled;
+  }, [items]);
+
+  const setTabRef = useCallback(
+    (id: string) => (node: TabElement | null) => {
+      if (node) {
+        tabRefs.current.set(id, node);
+      } else {
+        tabRefs.current.delete(id);
+      }
+    },
+    [],
+  );
+
+  const handleKeyDown = useTabKeys(items, enabledIndices, tabRefs, scrollable, onValueChange);
 
   const handleClick = useCallback(
     (event: MouseEvent<TabElement>, item: SegmentedTabItem) => {
