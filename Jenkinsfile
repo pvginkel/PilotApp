@@ -1,9 +1,9 @@
-// Tests PilotApp and builds its images side by side: Playwright's suite, the frontend's unit suite and
-// each half of the backend's in a Kubernetes Job of its own, and in the pod the pilot-sync sidecar's, the
-// editors' proxy's and the collector's tests and the pilot, pilot-ui, pilot-sync, pilot-collector and
-// pilot-codeproxy images, each pushed as dev-<n>. Once all of it is green, it moves the images'
-// dev-latest to dev-<n> and pins all but pilot-sync into PilotDeploy's main, which Argo CD syncs to
-// pilot-dev.
+// Tests PilotApp and builds its images side by side: Playwright's suite, the frontend's unit suite once
+// Playwright's is over, and each half of the backend's, every one in a Kubernetes Job of its own, and in
+// the pod the pilot-sync sidecar's, the editors' proxy's and the collector's tests and the pilot,
+// pilot-ui, pilot-sync, pilot-collector and pilot-codeproxy images, each pushed as dev-<n>. Once all of
+// it is green, it moves the images' dev-latest to dev-<n> and pins all but pilot-sync into PilotDeploy's
+// main, which Argo CD syncs to pilot-dev.
 //
 // A push that changed only docs or environment configuration since the last green build has none of
 // that to do: its build skips all of it and ends green, and its page says since which build.
@@ -80,6 +80,9 @@ void testBackend(String job, String half) {
 // Set by the Checkout stage, read by the `when` of the stages after it.
 boolean skipped = false
 boolean ofMain = false
+
+// Set as the Playwright stage ends, green or red, for the unit suite's, which waits for it.
+boolean playwrightOver = false
 
 pipeline {
     agent {
@@ -160,8 +163,9 @@ pipeline {
             }
         }
 
-        // None of these stages needs another's result, so they all start at once. A red one stops no
-        // other (no failFast), so that a build's page names the failures of them all.
+        // None of these stages needs another's result, so they all start at once, and the unit suite's
+        // then waits for Playwright's to end. A red one stops no other (no failFast), so that a build's
+        // page names the failures of them all.
         //
         // Nothing writes into the tree from here on, since modernApp.testSuites tars it as it starts
         // and tar fails on a directory that changes while it reads it. Where a stage goes:
@@ -178,68 +182,69 @@ pipeline {
             }
             parallel {
                 // Playwright, on the Jenkins nodes, for the cores its four workers keep busy. Its CPU
-                // request holds its share of them against the unit suite's Job and the pod's own tests
-                // and image builds.
+                // request holds its share of them against the pod's own tests and image builds.
                 stage('Test frontend') {
                     steps {
                         script {
-                            modernApp.testSuites(
-                                job: 'pilot-frontend-validation',
-                                nodes: 'jenkins',
-                                cpu: [request: '1', limit: null],
-                                install: 'uv sync --locked --no-dev',
-                                run: 'uv run --no-sync',
-                                suites: ['frontend'],
-                                // This Job and the backend's two have a PostgreSQL each to create and
-                                // drop their databases on, at the default TEST_DATABASE_ADMIN_URL,
-                                // Playwright's for the backend it boots per worker. It starts with
-                                // the suite, so the suite runner waits for it
-                                // (backend/scripts/wait-for-services.py). Its major version is
-                                // production's, in all three.
-                                services: [
-                                    [name: 'postgres', image: 'postgres:18-trixie', env: [
-                                        POSTGRES_PASSWORD: 'postgres',
-                                    ]],
-                                ],
-                                env: [
-                                    // CI is the tst tier; under testing STAGE would default to
-                                    // local-tst.
-                                    STAGE: 'tst',
-                                    // The library fixes run-suite's flags, so what they leave out goes
-                                    // in here: the suite runner's pnpm store cache (--build-cache) and
-                                    // Playwright's workers (--workers), four as `kc project test` has.
-                                    BUILD_CACHE: 'true',
-                                    PLAYWRIGHT_WORKERS: '4',
-                                ],
-                                secrets: [],
-                            )
+                            try {
+                                modernApp.testSuites(
+                                    job: 'pilot-frontend-validation',
+                                    nodes: 'jenkins',
+                                    cpu: [request: '1', limit: null],
+                                    install: 'uv sync --locked --no-dev',
+                                    run: 'uv run --no-sync',
+                                    suites: ['frontend'],
+                                    // This Job and the backend's two have a PostgreSQL each to create and
+                                    // drop their databases on, at the default TEST_DATABASE_ADMIN_URL,
+                                    // Playwright's for the backend it boots per worker. It starts with
+                                    // the suite, so the suite runner waits for it
+                                    // (backend/scripts/wait-for-services.py). Its major version is
+                                    // production's, in all three.
+                                    services: [
+                                        [name: 'postgres', image: 'postgres:18-trixie', env: [
+                                            POSTGRES_PASSWORD: 'postgres',
+                                        ]],
+                                    ],
+                                    env: [
+                                        // CI is the tst tier; under testing STAGE would default to
+                                        // local-tst.
+                                        STAGE: 'tst',
+                                        // The library fixes run-suite's flags, so what they leave out goes
+                                        // in here: the suite runner's pnpm store cache (--build-cache) and
+                                        // Playwright's workers (--workers), four as `kc project test` has.
+                                        BUILD_CACHE: 'true',
+                                        PLAYWRIGHT_WORKERS: '4',
+                                    ],
+                                    secrets: [],
+                                )
+                            } finally {
+                                playwrightOver = true
+                            }
                         }
                     }
                 }
 
-                // The frontend's unit tests, in Node and in headless Chromium. They have no backend and
-                // no database, so the Job has no service. It runs beside Playwright and gives way to it,
-                // the longer of the two: at a tenth of Playwright's request it takes the cores Playwright
-                // leaves, and the limit keeps it off the five of the node's eight that Playwright uses at
-                // most.
+                // The frontend's unit tests, in Node and in headless Chromium, on the config's four
+                // workers. They have no backend and no database, so the Job has no service. It starts once
+                // Playwright's stage is over, green or red, and has the node nearly to itself: beside
+                // Playwright on a busy host its tests got so little CPU that some ran into their 15 s. The
+                // wait is in this stage, since a stage after Playwright's in a `stages` of the two would be
+                // skipped by a red one. So the stage's time has the wait in it. The limit leaves two of the
+                // node's eight cores to production's pods there.
                 stage('Test frontend-unit') {
                     steps {
                         script {
+                            waitUntil(quiet: true) { playwrightOver }
                             modernApp.testSuites(
                                 job: 'pilot-frontend-unit-validation',
                                 nodes: 'jenkins',
-                                cpu: [request: '100m', limit: '3'],
+                                cpu: [request: '1', limit: '6'],
                                 install: 'uv sync --locked --no-dev',
                                 run: 'uv run --no-sync',
                                 suites: ['frontend-unit'],
                                 services: [],
                                 env: [
                                     BUILD_CACHE: 'true',
-                                    // Two, at a peak of 2.0 GiB. Playwright can leave the Job little more
-                                    // than a core, on which each test of the config's four workers takes
-                                    // so long that some run into their 15 s. Vitest reads the variable
-                                    // itself.
-                                    VITEST_MAX_WORKERS: '2',
                                 ],
                                 secrets: [],
                             )
