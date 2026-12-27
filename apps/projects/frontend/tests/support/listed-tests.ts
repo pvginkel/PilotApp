@@ -34,8 +34,11 @@ const RERUN_TESTS_VARIABLE = 'DEV_RERUN_TESTS';
 /** How many times each listed test runs. rerun_tests.py's REPEATS. */
 export const REPEATS = 5;
 
+/** The app's folder, from the repository's root. */
+export const APP = 'apps/projects/';
+
 /** The frontend, which the run is started in, from the repository's root: what a name begins with in a list. */
-export const FRONTEND = 'apps/projects/frontend/';
+export const FRONTEND = `${APP}frontend/`;
 
 /** The config's testDir, which the output prints a path with and a grep sees it without. */
 export const TEST_DIR = 'tests/';

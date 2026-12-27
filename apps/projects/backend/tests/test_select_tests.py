@@ -1,8 +1,10 @@
 """The selection a gate runs in place of the suite
 (tests/support/select_tests.py): which test files rest on a path, on an invented
-tree; what a run of a selection executes, lists and says, on nested runs of one;
-and, on the suite's own tree, that the fixed set is there and that the paths a
-move would cut off in silence still select their tests."""
+tree; what a run of a selection executes, lists and says, on nested runs of one,
+for a change of the app's, of the repository's own and of another app's; and, on
+the suite's own tree, that the fixed set and the tests on the repository's own
+files are there and that the paths a move would cut off in silence still select
+their tests."""
 
 import ast
 import sys
@@ -19,6 +21,8 @@ from tests.support.select_tests import (
     IMPORTERS_LIMIT,
     NAMED_TESTS_VARIABLE,
     NOT_IN_FIXED_SET,
+    ON_THE_REPOSITORY,
+    Selection,
     TestTree,
 )
 
@@ -304,6 +308,21 @@ _OTHER_SUITES = [
     f"apps/core/backend/{_NAMED_FILE}::TestNamedToo::test_one_more[a]",
 ]
 
+# Another app's changes, of which this one has the like.
+_ANOTHER_APPS = [
+    "apps/core/backend/app/services/job_service.py",
+    "apps/core/backend/tests/test_halves.py",
+    "apps/core/docs/ui.md",
+]
+
+# What a change of the app's would run.
+_OF_NO_CHANGE = {
+    "tests/models/test_models.py": _FAILS,
+    "tests/test_fixed.py": _FAILS,
+    "tests/test_halves.py": _FAILS,
+    "tests/services/job/test_job_service.py": _FAILS,
+}
+
 
 @pytest.fixture
 def failed_tests(pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch) -> Path:
@@ -425,7 +444,8 @@ class TestSelection:
             "itself",
             # The models' test is a changed one and one of the fixed set.
             "🎯 15 of the backend's tests selected: changed test files 3, changed "
-            "modules 2, other changed files 1, named tests 7, fixed set 3.",
+            "modules 2, other changed files 1, named tests 7, fixed set 3, the "
+            "repository's own files 0.",
         ]
 
     def test_a_green_run_has_its_counts_in_the_last_lines(
@@ -444,8 +464,107 @@ class TestSelection:
         # `kc project test` prints five of a green statement.
         assert (
             "🎯 2 of the backend's tests selected: changed test files 0, changed "
-            "modules 0, other changed files 0, named tests 0, fixed set 2."
+            "modules 0, other changed files 0, named tests 0, fixed set 2, the "
+            "repository's own files 0."
         ) in result.outlines[-5:]
+
+    def test_a_change_outside_every_app_runs_the_tests_on_the_repositorys_own_files(
+        self,
+        pytester: pytest.Pytester,
+        monkeypatch: pytest.MonkeyPatch,
+        select: Callable[[Iterable[str], Iterable[str]], pytest.RunResult],
+        failed_tests: Path,
+    ) -> None:
+        plant(
+            pytester.path,
+            monkeypatch,
+            {
+                **_OF_NO_CHANGE,
+                "tests/scripts/test_a_script.py": _PASSES,
+                "tests/scripts/deeper/test_another.py": _FAILS,
+                "tests/test_halves.py": _PASSES,
+                "tests/test_no_transcript_file.py": _PASSES,
+                # It names a changed file.
+                "tests/test_readiness.py": f'SCRIPT = "scripts/wait.py"\n{_FAILS}',
+                _NAMED_FILE: _NAMED,
+            },
+        )
+
+        result = select(
+            [
+                ".aiworkflowrc",
+                "apps/README.md",
+                "apps/core/backend/tests/models/test_models.py",
+                "scripts/wait.py",
+            ],
+            [f"{_NAMED_FILE}::TestNamed::test_one", *_OTHER_SUITES],
+        )
+
+        assert result.ret == pytest.ExitCode.TESTS_FAILED
+        fails = "tests/scripts/deeper/test_another.py::test_fails"
+        assert outcomes_of(result) == {
+            ("tests/scripts/test_a_script.py::test_passes", "PASSED"): 1,
+            ("tests/test_halves.py::test_passes", "PASSED"): 1,
+            ("tests/test_no_transcript_file.py::test_passes", "PASSED"): 1,
+            (f"{_NAMED_FILE}::TestNamed::test_one", "PASSED"): 1,
+            (fails, "RERUN"): 2,
+            (fails, "FAILED"): 1,
+        }
+        assert listed_in(failed_tests) == [f"apps/projects/backend/{fails}"]
+        assert (
+            "🎯 5 of the backend's tests selected: changed test files 0, changed "
+            "modules 0, other changed files 0, named tests 1, fixed set 0, the "
+            "repository's own files 4."
+        ) in result.outlines
+
+    @pytest.mark.parametrize(
+        "file", [_NAMED_FILE, "packages/invented/tests/test_named.py"]
+    )
+    def test_a_change_of_another_apps_runs_the_named_tests_alone(
+        self,
+        pytester: pytest.Pytester,
+        monkeypatch: pytest.MonkeyPatch,
+        select: Callable[[Iterable[str], Iterable[str]], pytest.RunResult],
+        failed_tests: Path,
+        file: str,
+    ) -> None:
+        plant(pytester.path, monkeypatch, {**_OF_NO_CHANGE, file: _PASSES + _FAILS})
+
+        result = select(_ANOTHER_APPS, [f"{file}::test_fails"])
+
+        assert result.ret == pytest.ExitCode.TESTS_FAILED
+        # In the suite's own run, a package's tests too: by the backend's names, in
+        # the detect-flakes mode and with its reds listed.
+        assert outcomes_of(result) == {
+            (f"{file}::test_fails", "RERUN"): 2,
+            (f"{file}::test_fails", "FAILED"): 1,
+        }
+        assert listed_in(failed_tests) == [f"apps/projects/backend/{file}::test_fails"]
+        assert (
+            "🎯 1 of the backend's tests selected: changed test files 0, changed "
+            "modules 0, other changed files 0, named tests 1, fixed set 0, the "
+            "repository's own files 0."
+        ) in result.outlines
+
+    def test_a_change_of_another_apps_selects_nothing_and_passes(
+        self,
+        pytester: pytest.Pytester,
+        monkeypatch: pytest.MonkeyPatch,
+        select: Callable[[Iterable[str], Iterable[str]], pytest.RunResult],
+        failed_tests: Path,
+    ) -> None:
+        plant(pytester.path, monkeypatch, _OF_NO_CHANGE)
+
+        result = select(_ANOTHER_APPS, _OTHER_SUITES)
+
+        assert result.ret == pytest.ExitCode.OK
+        assert outcomes_of(result) == {}
+        assert listed_in(failed_tests) == []
+        assert result.outlines == [
+            "🎯 0 of the backend's tests selected: changed test files 0, changed "
+            "modules 0, other changed files 0, named tests 0, fixed set 0, the "
+            "repository's own files 0."
+        ]
 
     @pytest.mark.parametrize(
         "named",
@@ -511,3 +630,24 @@ class TestTheSuitesOwnTree:
 
     def test_what_the_fixed_set_leaves_out_is_there(self) -> None:
         assert TestTree(_BACKEND_DIR).test_files.issuperset(NOT_IN_FIXED_SET)
+
+    @pytest.mark.parametrize("entry", ON_THE_REPOSITORY)
+    def test_every_entry_of_the_tests_on_the_repositorys_own_files_has_some(
+        self, entry: str
+    ) -> None:
+        assert any(_BACKEND_DIR.glob(entry))
+
+    @pytest.mark.parametrize(
+        ("path", "test"),
+        [
+            (".aiworkflowrc", "tests/scripts/test_migrations_check.py"),
+            # That this suite's folder of its app is its components' too.
+            (".kubecoder/project.yaml", "tests/scripts/test_test_verbs.py"),
+            ("Jenkinsfile", "tests/test_halves.py"),
+            ("scripts/push-delivery.py", "tests/scripts/test_push_delivery.py"),
+        ],
+    )
+    def test_a_change_of_a_repositorys_own_file_alone_runs_its_test(
+        self, path: str, test: str
+    ) -> None:
+        assert test in Selection(TestTree(_BACKEND_DIR), [path], []).files()

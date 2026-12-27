@@ -1,13 +1,13 @@
 /**
  * The selection a gate runs (selected-tests.ts): where DEV_CHANGED_FILES names the changed paths, a run
- * executes the changed specs, the specs that read a changed file or import a value from a changed
- * module, the tests DEV_NAMED_TESTS names and the core, and no other. Which tests a change or a name
- * takes, and what is said of them, is called with invented tests (invented-suite.ts), a grep and a
- * reporter being all that Playwright is given. What it makes of them is pinned on nested runs
- * (nested-runs.ts), the form in which it prints a name among it.
+ * executes the tests DEV_NAMED_TESTS names, and for a change of the app's the changed specs, the specs
+ * that read a changed file or import a value from a changed module and the core, and no other. Which
+ * tests a change or a name takes, and what is said of them, is called with invented tests
+ * (invented-suite.ts), a grep and a reporter being all that Playwright is given. What it makes of them
+ * is pinned on nested runs (nested-runs.ts), the form in which it prints a name among it.
  */
 
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi, type TestContext } from 'vitest';
 import { begun, inventedTest, type InventedTest } from './invented-suite';
@@ -155,6 +155,12 @@ const OTHER_SUITES = [
   `  ✘  12 [invented] › apps/core/frontend/${NAMES_SPEC}:13:8 › Naming › copied on [x] (2) (1.2s)`,
 ];
 
+// A change of the app's that takes the core alone, and changes that are none of its own: another app's,
+// of a spec, a module and a file that this one has too, and the repository's.
+const APPS_OWN = ['apps/projects/frontend/tests/support/helper.ts'];
+const ANOTHER_APPS = [`apps/core/frontend/${NAMES_SPEC}`, 'apps/core/frontend/src/lib/rules.ts', 'apps/core/backend/states/states.json'];
+const REPOSITORYS = ['.aiworkflowrc', 'apps/README.md', 'scripts/states.json'];
+
 describe('A selection', () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -173,8 +179,8 @@ describe('A selection', () => {
   }
 
   /** The line a selection ends on, where nothing that it was given is gone. */
-  const counted = (tests: number, named: number): string =>
-    `\n  🎯 ${tests} of Playwright's tests selected: changed specs 0, specs that read a changed file 0, named tests ${named}, core 1.\n`;
+  const counted = (tests: number, named: number, core = 1): string =>
+    `\n  🎯 ${tests} of Playwright's tests selected: changed specs 0, specs that read a changed file 0, named tests ${named}, core ${core}.\n`;
 
   const IMPORTS = {
     'by-alias': "import {\n  RULE,\n  type Rule,\n} from '@/lib/rules';",
@@ -207,7 +213,7 @@ describe('A selection', () => {
 
       const parts = partsOf([changed], [], tree.dir);
 
-      expect({ ...parts, readers: parts.readers.sort() }).toEqual({ changedSpecs: [], readers, named: [] });
+      expect({ ...parts, readers: parts.readers.sort() }).toEqual({ changedSpecs: [], readers, named: [], core: true });
     });
   }
 
@@ -216,15 +222,44 @@ describe('A selection', () => {
   });
 
   test('is the core alone where nothing else is taken, less what is slow', async () => {
-    expect(await select(['apps/projects/frontend/tests/support/helper.ts', 'apps/projects/frontend/playwright.config.ts'], [])).toEqual({
+    expect(await select([...APPS_OWN, 'apps/projects/frontend/playwright.config.ts'], [])).toEqual({
       executed: [THE_CORE.name],
       printed: counted(1, 0),
     });
   });
 
+  for (const { whose, changed } of [
+    { whose: 'another app’s', changed: ANOTHER_APPS },
+    { whose: 'the repository’s own', changed: REPOSITORYS },
+    { whose: 'both', changed: [...ANOTHER_APPS, ...REPOSITORYS] },
+  ]) {
+    test(`is empty where no change is the app’s: ${whose}`, async (context) => {
+      const tree = new InventedTree(context, { 'tests/shell/reads.spec.ts': READS, 'tests/shell/by-alias.spec.ts': IMPORTS['by-alias'] });
+
+      expect(partsOf(changed, [], tree.dir)).toEqual({ changedSpecs: [], readers: [], named: [], core: false });
+      expect(await select(changed, [])).toEqual({ executed: [], printed: counted(0, 0, 0) });
+    });
+
+    test(`has the named tests alone where no change is the app’s: ${whose}`, async () => {
+      expect(await select(changed, [THE_CORE.name, COPIED[1].name, ...OTHER_SUITES])).toEqual({
+        executed: [COPIED[1].name, THE_CORE.name],
+        printed: counted(2, 2, 0),
+      });
+    });
+  }
+
+  test('goes by the folder that the components of the suite’s app have', () => {
+    const components = readFileSync(join(FRONTEND, '../../../.kubecoder/project.yaml'), 'utf8');
+
+    const folders = [...components.matchAll(/^ {2}projects:\S+:\n(?:(?: {4}.*)?\n)*? {4}cwd: (.+)$/gm)].map(([, folder]) => folder);
+
+    expect(folders).toHaveLength(components.match(/^ {2}projects:/gm)!.length);
+    expect(folders.filter((folder) => !partsOf([`${folder}/a-changed-file`], [], FRONTEND).core)).toEqual([]);
+  });
+
   for (const [printed, asPrinted] of Object.entries(PRINTED)) {
     test(`finds a name as ${printed} has it`, async () => {
-      expect(await select([], COPIED.map(asPrinted))).toEqual({
+      expect(await select(APPS_OWN, COPIED.map(asPrinted))).toEqual({
         executed: [...namesOf(COPIED), THE_CORE.name],
         printed: counted(5, 4),
       });
@@ -240,7 +275,7 @@ describe('A selection', () => {
     { name: '[invented] › tests/shell/names.spec.ts:13:8 › Naming › a part @outer', tests: 2 },
   ]) {
     test(`takes every test under ${name}`, async () => {
-      const { executed, printed } = await select([], [name]);
+      const { executed, printed } = await select(APPS_OWN, [name]);
 
       expect(executed).toHaveLength(tests + 1);
       expect(printed).toBe(counted(tests + 1, tests));
@@ -354,21 +389,24 @@ describe.concurrent('A selection in a run of Playwright’s', () => {
     expect(tree.listed()).toBeNull();
   });
 
-  test('passes with nothing to execute', async (context) => {
-    const tree = invented(context, { [SCREEN_SPEC]: SCREEN.replaceAll(CORE, '@preview') });
+  test('passes with nothing to execute, and says so last', async (context) => {
+    const tree = invented(context);
 
-    const nested = await select(tree, [], []);
+    const nested = await select(tree, REPOSITORYS, []);
 
     expect(nested.status, nested.output).toBe(0);
     expect(nested.executed).toEqual({});
     expect(tree.listed()).toEqual([]);
+    expect(nested.output).toMatch(
+      /\n {2}🎯 0 of Playwright's tests selected: changed specs 0, specs that read a changed file 0, named tests 0, core 0\.\n$/,
+    );
   });
 
   test('has a core of one test a spec, with one of every folder of screens and none of infrastructure', async (context) => {
     const tree = invented(context);
 
     // The suite's own, by a run that only names what it would execute.
-    const { status, output } = await playwright(FRONTEND, ['--list'], { ...variables(tree, [], []), ...tree.reportInTree });
+    const { status, output } = await playwright(FRONTEND, ['--list'], { ...variables(tree, APPS_OWN, []), ...tree.reportInTree });
 
     expect(status, output).toBe(0);
     expect(output).toContain("of Playwright's tests selected: ");

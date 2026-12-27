@@ -7,12 +7,14 @@
  * full test run: a name as the lists have it (listed-tests.ts), or as the output prints it, without
  * the frontend's folder.
  *
- * A selection is the union of four parts: the changed specs, the specs that read a changed file or
- * import a value from a changed module of src/, the named tests and the core, the tests that carry
- * the CORE tag. Any other changed module, a helper, a page object or a setting adds nothing, since
- * most of the suite runs through each. So a red that a selection does not hold shows in the whole
- * suite, which the run loop runs once a slice. The core is one test a spec, its main path, over
- * about two in three of the specs of the screens: not the tag of a test that is slow or flakes.
+ * A selection is the named tests, whatever changed, and where a changed path is in the app's folder
+ * three parts more: the changed specs, the specs that read a changed file or import a value from a
+ * changed module of src/, and the core, the tests that carry the CORE tag. A change of another app's
+ * or of the repository's own files selects nothing. In the app any other changed module, a helper, a
+ * page object or a setting adds nothing to the core, since most of the suite runs through each. So a
+ * red that a selection does not hold shows in the whole suite, which the run loop runs once a slice.
+ * The core is one test a spec, its main path, over about two in three of the specs of the screens:
+ * not the tag of a test that is slow or flakes.
  *
  * The run is else one like any other: on the test verb's four workers, so it takes the test suite lock
  * (D384), the detect-flakes mode on, `@slow` tests out, and the reds listed (listed-tests.ts). The
@@ -27,7 +29,7 @@ import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ReporterDescription } from '@playwright/test';
 import type { FullConfig, Reporter, Suite, TestCase } from '@playwright/test/reporter';
-import { escaped, FRONTEND, isAnotherSuites, isUnderAnApp, linesOf, nameOf, patternOf, SEPARATOR, TEST_DIR } from './listed-tests';
+import { APP, escaped, FRONTEND, isAnotherSuites, isUnderAnApp, linesOf, nameOf, patternOf, SEPARATOR, TEST_DIR } from './listed-tests';
 
 const CHANGED_FILES_VARIABLE = 'DEV_CHANGED_FILES';
 const NAMED_TESTS_VARIABLE = 'DEV_NAMED_TESTS';
@@ -53,6 +55,8 @@ interface ReporterOptions {
   readers: string[];
   /** The named tests of this suite, as they were given. */
   named: string[];
+  /** Whether the core is in it: where a changed path is the app's. */
+  core: boolean;
 }
 
 /** The settings by the two variables: Playwright's own where the run is no selection. */
@@ -65,12 +69,15 @@ export function selectedTests(): SelectedTests {
   return { grep: grepOf(options), reporters: [[fileURLToPath(import.meta.url), options]] };
 }
 
-/** What a selection has beside the core, by the changed paths and the named tests, `folder` being the frontend. */
+/** What a selection has, by the changed paths and the named tests, `folder` being the frontend. */
 export function partsOf(changed: string[], named: string[], folder: string = '.'): ReporterOptions {
+  const isTheApps = changed.some(path => path.startsWith(APP));
+  const paths = isTheApps ? changed : [];
   return {
-    changedSpecs: changed.filter(isSpec).map(path => path.slice(FRONTEND.length)),
-    readers: readersOf(changed.filter(path => !isSpec(path) && !isShared(path)), folder),
+    changedSpecs: paths.filter(isSpec).map(path => path.slice(FRONTEND.length)),
+    readers: readersOf(paths.filter(path => !isSpec(path) && !isShared(path)), folder),
     named: named.filter(name => !isAnotherSuites(name) && !isUnderAnotherFolder(name)),
+    core: isTheApps,
   };
 }
 
@@ -157,16 +164,16 @@ function plain(name: string): string {
 }
 
 /**
- * What finds the selection, `@slow` tests aside. A name that stops at a file or a describe stands for
- * every test under it. The grep sees one space where a name has a separator, so it takes a test whose
- * title only begins with the words of a named one's too.
+ * What finds the selection, `@slow` tests aside, and no test where it is empty. A name that stops at a
+ * file or a describe stands for every test under it. The grep sees one space where a name has a
+ * separator, so it takes a test whose title only begins with the words of a named one's too.
  */
-export function grepOf({ changedSpecs, readers, named }: ReporterOptions): RegExp {
+export function grepOf({ changedSpecs, readers, named, core }: ReporterOptions): RegExp {
   const beginnings = [...changedSpecs, ...readers, ...named.map(plain)]
     .filter(name => name.startsWith(TEST_DIR))
     .map(patternOf);
-  const patterns = [...(beginnings.length > 0 ? [`\\S* (?:${beginnings.join('|')})`] : []), `.* ${CORE}`];
-  return new RegExp(`^(?!.*@slow)(?:${patterns.join('|')})(?= |$)`);
+  const patterns = [...(beginnings.length > 0 ? [`\\S* (?:${beginnings.join('|')})`] : []), ...(core ? [`.* ${CORE}`] : [])];
+  return patterns.length > 0 ? new RegExp(`^(?!.*@slow)(?:${patterns.join('|')})(?= |$)`) : /(?!)/;
 }
 
 /** Says what a selection took by each of its parts, and what it did not find. */
@@ -193,7 +200,7 @@ export default class SelectedTestsReporter implements Reporter {
     if (this.broke && this.tests.length === 0) {
       return;
     }
-    const { changedSpecs, readers, named } = this.options;
+    const { changedSpecs, readers, named, core } = this.options;
     const names = this.tests.map(test => plain(nameOf(test)));
     const under = (beginnings: string[]) =>
       names.filter(name => beginnings.some(each => `${name}${SEPARATOR}`.startsWith(`${each}${SEPARATOR}`))).length;
@@ -207,7 +214,7 @@ export default class SelectedTestsReporter implements Reporter {
     console.log(
       `  🎯 ${names.length} of Playwright's tests selected: changed specs ${under(changedSpecs)}, ` +
         `specs that read a changed file ${under(readers)}, named tests ${under(named.map(plain))}, ` +
-        `core ${this.tests.filter(test => test.tags.includes(CORE)).length}.`
+        `core ${core ? this.tests.filter(test => test.tags.includes(CORE)).length : 0}.`
     );
   }
 

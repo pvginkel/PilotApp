@@ -6,17 +6,22 @@ at every gate after the full test run, and beside it ``DEV_NAMED_TESTS``, a file
 of the tests the phase named, one a line: as failed_tests.py lists them, or as
 the suite prints them, without the backend's folder.
 
-A selection is the union of five parts: the changed test files, the tests of each
-changed module, the tests that rest on another changed file, the named tests and
-a fixed set. ``TestTree`` has the map from a path to its tests. It goes by path
-and by name, since most of the tests import what most of the app does. So a red
-it does not find shows in the whole suite, which the run loop runs once a slice.
+A selection is the named tests, whatever changed, and what the changed paths
+select, by whose they are:
+
+- With one in the app's folder, the changed test files, the tests of each changed
+  module, the tests that rest on another changed file and a fixed set.
+  ``TestTree`` has the map from a path to its tests. It goes by path and by name,
+  since most of the tests import what most of the app does. So a red it does not
+  find shows in the whole suite, which the run loop runs once a slice.
+- With none there and one outside every app's folder, the tests on the
+  repository's own files, which are in this suite.
+- With all of them in other apps' folders, nothing.
 
 The run is on as many of xdist's workers as its one argument says, the whole
 suite's count, and so takes the test suite lock (D384): there is no selection on
-one process. It is else a run like any other. The fixed set has tests in tests/,
-so the run has the suite's settings and names, and by tests/conftest.py it is in
-the detect-flakes mode and lists its reds.
+one process. It is else a run like any other: by tests/conftest.py it is in the
+detect-flakes mode and lists its reds.
 
 Each worker collects the selection's files for itself, and keeps the selected
 tests of them (``SelectedTests``). The controller collects none: it hands each
@@ -40,6 +45,7 @@ from typing import Any
 import pytest
 
 from tests.support.failed_tests import (
+    APP,
     BACKEND,
     add_failed_tests,
     take_failed_tests_file,
@@ -69,6 +75,15 @@ FIXED_SET = (
 # The slow ones of the first pattern, which a change of what they test selects.
 NOT_IN_FIXED_SET = ("tests/test_startup.py", "tests/test_suite_lock.py")
 
+# The tests on the repository's own files: its scripts and settings, its pipeline
+# and its whole tree. No other suite has them, so they run here for a change
+# outside every app's folder too.
+ON_THE_REPOSITORY = (
+    "tests/scripts/**/test_*.py",
+    "tests/test_halves.py",
+    "tests/test_no_transcript_file.py",
+)
+
 # The most test files that import a module for them to be its tests.
 IMPORTERS_LIMIT = 10
 
@@ -78,7 +93,8 @@ MODULES = "changed modules"
 OTHER_FILES = "other changed files"
 NAMED_TESTS = "named tests"
 FIXED = "fixed set"
-PARTS = (CHANGED_TESTS, MODULES, OTHER_FILES, NAMED_TESTS, FIXED)
+REPOSITORY = "the repository's own files"
+PARTS = (CHANGED_TESTS, MODULES, OTHER_FILES, NAMED_TESTS, FIXED, REPOSITORY)
 
 # The key under which a worker is handed the selection: its whole files and the
 # named tests.
@@ -146,29 +162,34 @@ class TestTree:
     def fixed_set(self) -> set[str]:
         return self._files(*FIXED_SET) - set(NOT_IN_FIXED_SET)
 
+    def on_the_repository(self) -> set[str]:
+        return self._files(*ON_THE_REPOSITORY)
+
     def resting_on(self, path: str) -> tuple[str, set[str]]:
         """The test files that rest on ``path``, any but a test file's own, and
         the part of a selection they are. The path itself need not be there: a
         test of a module that is gone may be left, and go red."""
-        match PurePosixPath(path).parts:
-            case ("apps", "projects", "collector", *_):
+        # The path in the app, empty for one outside it.
+        in_app = path.removeprefix(APP) if path.startswith(APP) else ""
+        match PurePosixPath(in_app).parts:
+            case ("collector", *_):
                 return MODULES, self._below("tests/collector")
-            case ("apps", "projects", "backend", "packages", package, *_):
+            case ("backend", "packages", package, *_):
                 return MODULES, self._below(f"packages/{package}/tests")
-            case ("apps", "projects", "backend", "alembic", *_):
+            case ("backend", "alembic", *_):
                 return MODULES, self._below("tests/migrations")
-            case ("apps", "projects", "backend", "tests", "conftest.py"):
+            case ("backend", "tests", "conftest.py"):
                 # Its folder is the whole suite.
                 return OTHER_FILES, set()
-            case ("apps", "projects", "backend", *folder, "conftest.py"):
+            case ("backend", *folder, "conftest.py"):
                 return OTHER_FILES, self._below("/".join(folder))
-            case ("apps", "projects", "backend", *folder, file) if (
+            case ("backend", *folder, file) if (
                 file.endswith(".py") and file.removesuffix(".py").isidentifier()
             ):
                 module = (*folder, file.removesuffix(".py"))
                 return MODULES, self._named_after(module) or self._importers(module)
-            case parts:
-                return OTHER_FILES, self._readers(parts)
+            case _:
+                return OTHER_FILES, self._readers(PurePosixPath(path).parts)
 
     def _files(self, *patterns: str) -> set[str]:
         return {
@@ -313,24 +334,31 @@ class Selection:
         self._tree = tree
         # The test files each part takes whole, which the named tests do not.
         self._by_part: dict[str, set[str]] = {part: set() for part in PARTS}
-        self._by_part[FIXED] |= tree.fixed_set()
         self._gone: list[str] = []
         self._without_tests: list[str] = []
-        for path in changed:
-            if _TEST_FILE.fullmatch(path):
-                file = path.removeprefix(BACKEND)
-                if file in tree.test_files:
-                    self._by_part[CHANGED_TESTS].add(file)
-                else:
-                    self._gone.append(path)
-                continue
-            part, files = tree.resting_on(path)
-            self._by_part[part] |= files
-            if not files and path.startswith(BACKEND):
-                self._without_tests.append(path)
+        paths = list(changed)
+        if any(path.startswith(APP) for path in paths):
+            self._by_part[FIXED] |= tree.fixed_set()
+            for path in paths:
+                self._take_the_tests_of(path)
+        elif not all(is_under_an_app(path) for path in paths):
+            self._by_part[REPOSITORY] |= tree.on_the_repository()
         self._named = list(dict.fromkeys(named))
         # The selected tests, by name, once the workers collected them.
         self._tests: Sequence[str] = ()
+
+    def _take_the_tests_of(self, path: str) -> None:
+        if _TEST_FILE.fullmatch(path):
+            file = path.removeprefix(BACKEND)
+            if file in self._tree.test_files:
+                self._by_part[CHANGED_TESTS].add(file)
+            else:
+                self._gone.append(path)
+            return
+        part, files = self._tree.resting_on(path)
+        self._by_part[part] |= files
+        if not files and path.startswith(BACKEND):
+            self._without_tests.append(path)
 
     def files(self) -> list[str]:
         """The files that hold the selection."""
@@ -405,7 +433,12 @@ def main(workers: str) -> int:
             add_failed_tests(failed_tests_file, [])
         return 0
 
-    ended = pytest.main(["-n", workers, *files], plugins=[selection])
+    # The conftest has no test. Given first, it makes the run the suite's own, with
+    # its settings, names and plugins, where every selected file is a package's,
+    # which has a pytest table of its own.
+    ended = pytest.main(
+        ["-n", workers, "tests/conftest.py", *files], plugins=[selection]
+    )
     return 0 if ended == pytest.ExitCode.NO_TESTS_COLLECTED else int(ended)
 
 

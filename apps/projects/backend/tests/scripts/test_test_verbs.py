@@ -2,7 +2,8 @@
 variables: a gate's selection is on as many workers as the whole suite, and so
 takes the test suite lock, and a list of tests alone is on one process and takes
 none. The frontend's unit suite never takes it, and runs whole. And the folders
-of the components, which the names in such a list begin with."""
+of the components: the names in such a list begin with them, and a selection goes
+by the folder of its app."""
 
 import re
 import subprocess
@@ -15,6 +16,7 @@ import yaml
 
 from tests.scripts.support import ROOT, load
 from tests.support.failed_tests import BACKEND
+from tests.support.select_tests import Selection, TestTree
 
 
 def _components() -> dict[str, Any]:
@@ -114,6 +116,27 @@ def test_a_failed_tests_name_begins_with_its_components_folder(
     assert follow.BACKEND == folders["projects:backend"]
     assert follow.FRONTEND == folders["projects:frontend"]
     assert follow.FRONTEND == folders["projects:frontend-unit"]
+
+
+def test_a_selection_goes_by_the_folder_that_the_apps_components_have() -> None:
+    tree = TestTree(ROOT / BACKEND)
+    folders = {
+        name: made["cwd"]
+        for name, made in _components().items()
+        if name.startswith("projects:")
+    }
+    # `selected-tests.test.ts` holds Playwright's to it.
+    selected = {
+        name: set(Selection(tree, [f"{folder}/a-changed-file"], []).files())
+        for name, folder in folders.items()
+    }
+
+    fixed_set = tree.fixed_set()
+    assert fixed_set
+    assert [name for name, files in selected.items() if not files >= fixed_set] == []
+    assert any(
+        file.startswith("tests/collector/") for file in selected["projects:collector"]
+    )
 
 
 def test_a_component_of_an_app_has_its_app_before_the_colon() -> None:

@@ -22,9 +22,10 @@ import pytest
 
 FAILED_TESTS_VARIABLE = "DEV_FAILED_TESTS"
 
-# The backend, from the repository's root: what each of its names in a list
-# begins with.
-BACKEND = "apps/projects/backend/"
+# The app's folder, from the repository's root, and the backend's in it: what each
+# of the backend's names in a list begins with.
+APP = "apps/projects/"
+BACKEND = f"{APP}backend/"
 
 # How a run ends that ran every test it had to, by pytest's own exit code. Any
 # other is a run that broke: 2 where a file does not collect on one process.
