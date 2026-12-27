@@ -78,6 +78,8 @@ def load(name: str, monkeypatch: pytest.MonkeyPatch) -> ModuleType:
             monkeypatch.delenv(variable)
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
     monkeypatch.setenv("GIT_CONFIG_SYSTEM", os.devnull)
+    # Where a script that is run finds the modules beside it.
+    monkeypatch.syspath_prepend(ROOT / "scripts")
     module_name = name.replace("-", "_")
     spec = importlib.util.spec_from_file_location(
         module_name, ROOT / "scripts" / f"{name}.py"
