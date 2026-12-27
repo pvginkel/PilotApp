@@ -49,6 +49,31 @@ projects:
       - cexec modern-app uv run mypy .
       - cexec modern-app uv run vulture app/ vulture_whitelist.py --min-confidence 80
 
+  core:frontend:
+    description: >-
+      Core's React SPA, one page yet, with a generated OpenAPI client; Playwright
+      E2E suite that boots Core's backend per worker.
+    cwd: apps/core/frontend
+    setup:
+      - cexec modern-app pnpm install --frozen-lockfile --config.confirmModulesPurge=false
+      - cexec modern-app pnpm playwright install chromium
+      # The API client and the route tree, which git ignores: tsc and eslint
+      # read both.
+      - cexec modern-app sh -c 'pnpm generate:api:build && pnpm generate:routes'
+    # `pnpm build` also runs `pnpm check`; the lint verb below repeats it so the
+    # gate stands on its own.
+    build: cexec modern-app pnpm build
+    # Whole, whatever the driver says changed: it is over in seconds. On one
+    # worker, its config's own count, so without the test suite lock, and with
+    # none of the driver's variables read. On a production build in test mode,
+    # which `vite preview` serves under PLAYWRIGHT_PREVIEW_MODE, the build and
+    # the run in one statement, so that a failed build runs no test on the dist/
+    # an earlier build left.
+    test: cexec modern-app sh -c 'VITE_TEST_MODE=true pnpm build-fast && PLAYWRIGHT_PREVIEW_MODE=true pnpm playwright test'
+    # Both generated again first, so that a pulled or rebased checkout is not
+    # checked against a client or a route tree of the commit before.
+    lint: cexec modern-app sh -c 'pnpm generate:api:build && pnpm generate:routes && pnpm check'
+
   projects:backend:
     description: >-
       The project manager that runs multi-step work across the KubeCoder fleet — Flask backend.

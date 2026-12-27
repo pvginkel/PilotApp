@@ -1,9 +1,9 @@
 """What the `test:` verbs of `.kubecoder/project.yaml` run by the driver's
 variables: a gate's selection is on as many workers as the whole suite, and so
 takes the test suite lock, and a list of tests alone is on one process and takes
-none. The frontend's unit suite and the root's own never take it, and run whole.
-And the folders of the components: the names in such a list begin with them, and a
-selection goes by the folder of its app."""
+none. The frontend's unit suite, Core's two and the root's own never take it, and run
+whole. And the folders of the components: the names in such a list begin with them,
+and a selection goes by the folder of its app."""
 
 import re
 import subprocess
@@ -110,6 +110,23 @@ def test_the_roots_own_suite_is_one_command_whatever_the_driver_says_and_waits_f
     run_verb: Callable[..., str], variables: dict[str, str]
 ) -> None:
     assert run_verb("root", waits="", **variables) == "uv run pytest"
+
+
+@pytest.mark.parametrize(
+    ("component", "command"),
+    [("core:backend", "uv run pytest"), ("core:frontend", "pnpm playwright test")],
+)
+@pytest.mark.parametrize(
+    "variables", [{}, {"DEV_CHANGED_FILES": "/changed"}, {"DEV_RERUN_TESTS": "/red"}]
+)
+def test_cores_suites_are_one_command_each_whatever_the_driver_says_and_wait_for_no_lock(
+    run_verb: Callable[..., str],
+    component: str,
+    command: str,
+    variables: dict[str, str],
+) -> None:
+    # On one process: pytest's own, and Playwright's by its config's count of workers.
+    assert run_verb(component, waits="", **variables) == command
 
 
 def test_a_failed_tests_name_begins_with_its_components_folder(
