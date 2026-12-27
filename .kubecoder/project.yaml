@@ -16,6 +16,12 @@ projects:
       # The links of every doc, here and in the apps: each leads to a file and a
       # heading that are there.
       - cexec modern-app uv run python scripts/check-doc-links.py
+      # What each app takes from outside its folder: libraries alone, those it may
+      # take by apps/dependencies.toml and names in its own files. Each component
+      # below runs the same check on its own folder, so that the lint of the one that
+      # breaks it is red. Here it is on the whole repository, for a change of that
+      # list.
+      - cexec modern-app uv run python scripts/check-app-imports.py
       # The architecture-as-code producer CI validates in AaC/PilotApp.
       # Exit 0 valid, 1 invalid, 2 transport — a 2 is the validation service,
       # not this repository.
@@ -48,6 +54,7 @@ projects:
       - cexec modern-app uv run ruff format --check .
       - cexec modern-app uv run mypy .
       - cexec modern-app uv run vulture app/ vulture_whitelist.py --min-confidence 80
+      - cexec modern-app uv run --project ../../.. python ../../../scripts/check-app-imports.py .
 
   core:frontend:
     description: >-
@@ -72,7 +79,9 @@ projects:
     test: cexec modern-app sh -c 'VITE_TEST_MODE=true pnpm build-fast && PLAYWRIGHT_PREVIEW_MODE=true pnpm playwright test'
     # Both generated again first, so that a pulled or rebased checkout is not
     # checked against a client or a route tree of the commit before.
-    lint: cexec modern-app sh -c 'pnpm generate:api:build && pnpm generate:routes && pnpm check'
+    lint:
+      - cexec modern-app sh -c 'pnpm generate:api:build && pnpm generate:routes && pnpm check'
+      - cexec modern-app uv run --project ../../.. python ../../../scripts/check-app-imports.py .
 
   projects:backend:
     description: >-
@@ -96,15 +105,16 @@ projects:
     # so behind the lock (tests/support/select_tests.py). With DEV_FAILED_TESTS
     # set, each of the three lists its reds there (tests/support/failed_tests.py).
     test: TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'if [ -n "$DEV_RERUN_TESTS" ]; then uv run python -m tests.support.rerun_tests; elif [ -n "$DEV_CHANGED_FILES" ]; then uv run python -m tests.support.select_tests 8; else uv run pytest -n 8; fi'
-    # The same three checks scripts/check.py runs, the formatter's check,
-    # and the app's own that the dashboard's code and the main app's do not import
-    # each other (crossings.toml).
+    # The same three checks scripts/check.py runs, the formatter's check, the
+    # app's own that the dashboard's code and the main app's do not import each
+    # other (crossings.toml), and the one on what an app takes from outside.
     lint:
       - cexec modern-app uv run ruff check .
       - cexec modern-app uv run ruff format --check .
       - cexec modern-app uv run mypy .
       - cexec modern-app uv run vulture app/ vulture_whitelist.py --min-confidence 80
       - cexec modern-app uv run python -m tools.crossings
+      - cexec modern-app uv run --project ../../.. python ../../../scripts/check-app-imports.py .
 
   projects:collector:
     description: >-
@@ -118,6 +128,7 @@ projects:
       - cexec modern-app uv run ruff format --check .
       - cexec modern-app uv run mypy .
       - cexec modern-app uv run vulture src/ --min-confidence 80
+      - cexec modern-app uv run --project ../../.. python ../../../scripts/check-app-imports.py .
 
   projects:frontend:
     description: >-
@@ -159,7 +170,9 @@ projects:
       - TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'part=$DEV_RERUN_TESTS$DEV_CHANGED_FILES; VITE_TEST_MODE=true pnpm build-fast && PLAYWRIGHT_PREVIEW_MODE=true pnpm playwright test --workers=4 ${DEV_RERUN_TESTS:+--workers=1} ${part:+--pass-with-no-tests}'
     # Both generated again first, so that a pulled or rebased checkout is not
     # checked against a client or a route tree of the commit before.
-    lint: cexec modern-app sh -c 'pnpm generate:api:build && pnpm generate:routes && pnpm check'
+    lint:
+      - cexec modern-app sh -c 'pnpm generate:api:build && pnpm generate:routes && pnpm check'
+      - cexec modern-app uv run --project ../../.. python ../../../scripts/check-app-imports.py .
 
   # The frontend's other suite, a component of its own so that a gate and the full
   # test run give it a row beside Playwright's: a changed file of the frontend's is that of
@@ -189,6 +202,7 @@ projects:
       - cexec go sh -c 'test -z "$(gofmt -l . | tee /dev/stderr)"'
       - cexec go go vet ./...
       - cexec go golangci-lint run ./...
+      - cexec modern-app uv run --project ../../.. python ../../../scripts/check-app-imports.py .
 
   projects:codeproxy:
     description: >-
@@ -204,3 +218,4 @@ projects:
       - cexec go sh -c 'test -z "$(gofmt -l . | tee /dev/stderr)"'
       - cexec go go vet ./...
       - cexec go golangci-lint run ./...
+      - cexec modern-app uv run --project ../../.. python ../../../scripts/check-app-imports.py .

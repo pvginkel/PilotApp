@@ -14,14 +14,17 @@ run-suite = "tools.suite_runner.local:cli"
 
 # The root's own suite, scripts/tests/, runs on this group: alembic for the
 # migrations' check of .aiworkflowrc, PyYAML for .kubecoder/project.yaml and
-# Werkzeug for the servers that stand in for Jenkins and the stage. The Jobs of
-# CI's suites install the root without it.
+# Werkzeug for the servers that stand in for Jenkins and the stage. So does the
+# lint's check of what the apps import, scripts/check-app-imports.py, which reads
+# TypeScript with tree-sitter. The Jobs of CI's suites install the root without it.
 [dependency-groups]
 dev = [
     "alembic>=1.13.0,<2",
     "pytest>=9.0.0,<10",
     "pyyaml>=6.0.2,<7",
     "ruff==0.15.22",
+    "tree-sitter>=0.27.0,<0.28",
+    "tree-sitter-typescript>=0.23.2,<0.24",
     "werkzeug>=3.1.0,<4",
 ]
 

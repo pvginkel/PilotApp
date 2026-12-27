@@ -1,0 +1,9 @@
+# The apps that each app depends on. Each app of apps/ has a line here.
+#
+# From an app that it depends on, an app takes the libraries of its libs/ and
+# nothing else. From the top-level libs/ every app may take, and needs no line for
+# it. No app depends on itself through others. `scripts/check-app-imports.py` holds
+# the code to it, in the lint of every component.
+
+core = []
+projects = []
