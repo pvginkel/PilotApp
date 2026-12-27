@@ -277,17 +277,17 @@ test.describe('Send on a new chat', () => {
     await expect(page.getByTestId('chats.list.rows')).toBeAttached();
     const rows = await list.ids();
 
-    // While Pilot updates its store the server refuses a chat with Pilot, a second after the Send.
+    // While Pilot updates its store the server refuses a chat with Pilot. The refusal is held on its way until the page has been read and typed in.
     await storeUpdate.make();
     await view.field.pressSequentially('Which pan?');
     const refused = view.refused('start');
-    const restore = await slowNetwork(page, 1_000);
+    const restore = await slowNetwork(page, 600_000);
     await view.send.click();
     await expect(view.standInTexts).toHaveText(['Which pan?']);
     await view.expectWords('');
     await view.field.pressSequentially('And the lid?');
-    await refused;
     await restore();
+    await refused;
     await toastHelper.expectErrorToast('Cannot send a message to Pilot because Pilot is updating');
     await expect(view.standIns).toHaveCount(0);
     await view.expectWords('Which pan?\nAnd the lid?');
@@ -304,18 +304,18 @@ test.describe('Send on a new chat', () => {
     await list.row(chat.id).click();
     await expect(view.messageTexts).toHaveText([chat.title]);
     await view.field.fill('And the lighter?');
-    const again = await slowNetwork(page, 1_000);
+    const again = await slowNetwork(page, 600_000);
     await view.send.click();
     await expect(view.standInTexts).toHaveText(['And the lighter?']);
     await view.expectWords('');
     expect((await kept(page))[`chats/${chat.id}`]).toBe('And the lighter?');
     await view.field.pressSequentially('And the fuel?');
+    await again();
     await toastHelper.expectErrorToast('Cannot send a message to Pilot because Pilot is updating');
     await expect(view.standIns).toHaveCount(0);
     await expect(view.messageTexts).toHaveText([chat.title]);
     await view.expectWords('And the lighter?\nAnd the fuel?');
     expect((await kept(page))[`chats/${chat.id}`]).toBe('And the lighter?\nAnd the fuel?');
-    await again();
   });
 
   test("a pick the page form completes while New chat's modal stands lands as the modal closes, its start asked then; after that start fails, nothing of it shows; the Send starts the environment again, a failure then ending the turn with its reason, the chat made and stopped", async ({
