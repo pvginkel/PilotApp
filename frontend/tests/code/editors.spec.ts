@@ -2,15 +2,14 @@
  * An environment's VS Code at `/code/<environment id>` of Pilot's origin (F194), through the
  * worker's own editors' proxy to a fake editor: its page and its WebSocket; Pilot's cookies and the
  * gate's token, which go only where they must; a script of the editor's page, which calls Pilot's
- * API as Pilot's own does; and the one line of Pilot's that answers where an editor cannot. The
- * workers' proxies check no sign-in, as their backends do not, so the line for whoever is not signed
- * in comes from one more proxy, whose check is on.
+ * API as Pilot's own does; and the one line of Pilot's for whoever is not signed in. The workers'
+ * proxies check no sign-in, as their backends do not, so that line comes from one more proxy, whose
+ * check is on. The lines where an editor cannot answer are codeproxy/internal/proxy/refusal_test.go's.
  */
 
 import type { BrowserContext, Page, Response } from '@playwright/test';
 import { startCodeProxy, FAKE_EDITOR_TOKEN } from '../support/code-proxy';
 import { expect, test } from '../support/fixtures';
-import { expectConsoleError } from '../support/helpers';
 import { startFrontend } from '../support/process/servers';
 
 /** Pilot's sign-in, the cookie every request to its origin carries (docs/sign-in.md). */
@@ -42,7 +41,7 @@ function call(page: Page, method: string, path: string, body?: unknown): Promise
 }
 
 test.describe("An environment's editor", () => {
-  test('opens at /code/<environment id>, its page and its WebSocket', { tag: '@core' }, async ({ editors, page }) => {
+  test('opens at /code/<environment id>, its page and its WebSocket', { tag: ['@core', '@wire'] }, async ({ editors, page }) => {
     const { id, path } = await editors.running();
 
     const response = await page.goto(path);
@@ -56,7 +55,7 @@ test.describe("An environment's editor", () => {
     await expect(editors.echoes).toHaveText(['Hello over the WebSocket']);
   });
 
-  test('gets none of Pilot’s cookies and none of another editor’s, and no token reaches the browser', async ({ context, editors, page, people }) => {
+  test('gets none of Pilot’s cookies and none of another editor’s, and no token reaches the browser', { tag: '@wire' }, async ({ context, editors, page, people }) => {
     await people.signIn();
     const signIn = (await context.cookies()).find(({ name }) => name === SIGN_IN)!;
     const first = await editors.running();
@@ -94,7 +93,7 @@ test.describe("An environment's editor", () => {
     expect(JSON.stringify(await context.storageState())).not.toContain(FAKE_EDITOR_TOKEN);
   });
 
-  test('runs its scripts as Pilot’s page does: they call Pilot’s API with the person’s sign-in', async ({ editors, page, people, shell }) => {
+  test('runs its scripts as Pilot’s page does: they call Pilot’s API with the person’s sign-in', { tag: '@auth' }, async ({ editors, page, people, shell }) => {
     const person = await people.signIn();
     await shell.open('/profile');
     const pilots = await call(page, 'GET', '/api/people/self');
@@ -111,30 +110,8 @@ test.describe("An environment's editor", () => {
   });
 });
 
-test.describe('An editor that cannot answer', () => {
-  test('is one line where no environment of the fleet has the id', async ({ page }) => {
-    const response = await page.goto('/code/example-nowhere');
-
-    expect(response!.status()).toBe(404);
-    await expect(page.locator('body')).toHaveText('example-nowhere is not in the fleet.');
-  });
-
-  test('is one line where it does not run, and where its environment is stopped', async ({ controller, editors, page }) => {
-    const none = await editors.none();
-    const stopped = await editors.running();
-    await controller.setStatus(stopped.id, 'stopped');
-    await expectConsoleError(page, /status of 504/);
-
-    for (const { name, path } of [none, stopped]) {
-      const response = await page.goto(path);
-      expect(response!.status()).toBe(504);
-      await expect(page.locator('body')).toHaveText(`VS Code in ${name} does not answer.`);
-    }
-  });
-});
-
 test.describe('An editor for someone not signed in', () => {
-  test('is the sign-in line, whose Open Pilot opens the home in the whole window, out of a frame', async ({ appLogs, backendUrl, frontendLogs, page, people, shell }) => {
+  test('is the sign-in line, whose Open Pilot opens the home in the whole window, out of a frame', { tag: '@auth' }, async ({ appLogs, backendUrl, frontendLogs, page, people, shell }) => {
     // Nothing answers as Keycloak, so this proxy has no key to check a sign-in by and refuses everyone.
     const { workerIndex } = test.info();
     const signIn = { issuerUrl: 'http://127.0.0.1:9/realms/example', siteUrl: 'http://127.0.0.1' };

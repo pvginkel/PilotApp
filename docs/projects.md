@@ -961,10 +961,10 @@ dragged with `drag(by, drop)`, `projectList.statusIcon(name)` reads a tab's icon
 glyphs, `projectList.pauseAsk` its question, and `projectList.written(id, kind)` waits for its pause
 or resume to be written; `projectHead.autopilot` is the head's switch and `autopilotRow` the phone's
 menu's, `autopilotWarning` the triangle, `unattended` the unattended icon, `autopilotDialog` the
-switch's dialog (`root`, `lines`, `yes`), `controls()` gives the head's controls' test ids in order,
-`memberAvatars` and `membersMore` the members and their count, and on a phone `donut` the donut
-alone; the definition chat's page object reads Create project (`definitionChat.createReady`,
-`createButton` and `createAsk`, its question), and its `create()` presses it and its question's act
+switch's dialog (`root`, `lines`, `yes`), `controls()` gives the head's controls' test ids in
+order, `memberAvatars` the members, and on a phone `donut` the donut alone; the definition chat's
+page object reads Create project (`definitionChat.createReady`, `createButton` and `createAsk`, its
+question), and its `create()` presses it and its question's act
 and waits for its success ([`chats.md`](chats.md)); `phoneTabs` (`phone-tabs-page.ts`) reads a
 phone's tabs (`tab(key)`, a draft's Chat keyed `timeline`), the Chat tab's dot, the Documents tab's
 count, the page over them and the Plan tab's page.
@@ -974,10 +974,10 @@ write to it, what comes live, an address and the way back: the list as the serve
 chevron kept and the bare address in `project-list.spec.ts`, Finished's and Archived's views in
 `list-views.spec.ts`, the status and the pause in `project-status.spec.ts`, the badge's count, and its
 ring as an item is folded, in `badge.spec.ts`; in `project-head/`, the head read again and the auto
-pilot switch with its refusals (`project-head.spec.ts`), the head on its page beside the side panel and
-a phone's (`tight-head.spec.ts`), and the plan's steps left open (`plan-steps.spec.ts`); what the
-switch's Yes answers in `autopilot.spec.ts`, its row in a phone's menu in `phone-autopilot.spec.ts`,
-and what each act of the menu writes, Take the project over's among them, in `project-menu.spec.ts`;
+pilot switch with its refusals (`project-head.spec.ts`), a phone's head (`tight-head.spec.ts`), and
+the plan's steps left open (`plan-steps.spec.ts`); what the switch's Yes answers in
+`autopilot.spec.ts`, its row in a phone's menu in `phone-autopilot.spec.ts`, and what each act of
+the menu writes, Take the project over's among them, in `project-menu.spec.ts`;
 New project in `new-project.spec.ts`, Create project, the setup's Retry and the pause at Create in
 `create-project.spec.ts`; the addresses in `project-address.spec.ts`, where a link lands in
 `landing.spec.ts` ([`permalinks.md`](permalinks.md#testing-it)), a switch that keeps the screen in

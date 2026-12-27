@@ -44,7 +44,6 @@ export class ProjectHeadPage {
   readonly planSteps: Locator;
   readonly members: Locator;
   readonly memberAvatars: Locator;
-  readonly membersMore: Locator;
   readonly notesButton: Locator;
   readonly notes: Locator;
   readonly menuButton: Locator;
@@ -79,7 +78,6 @@ export class ProjectHeadPage {
     this.planHeading = page.getByTestId('project.plan.heading');
     this.planSteps = page.getByTestId('project.plan.step');
     this.members = page.getByTestId('project.members');
-    this.membersMore = page.getByTestId('project.members.more');
     this.memberAvatars = this.members.locator('.avatar:not([data-testid="project.members.more"])');
     this.notesButton = page.getByTestId('project.notes.button');
     this.notes = page.getByTestId('project.notes');

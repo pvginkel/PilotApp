@@ -5,8 +5,8 @@
  * it or not, and in one again as its parts let it. The rest keeps its size, the step button no wider
  * than 350 px, each part clear of the next and the menu inside the head. Each head is as wide as the
  * app's is beside the project list and the side panel, in a window of the size told; that the page
- * leaves it that width, tests/projects/project-head/tight-head.spec.ts's, a phone's head
- * tight-phone-head.browser.test.tsx's.
+ * leaves it what they do not take is src/components/panel/panel-divider-share.browser.test.tsx's, a
+ * phone's head tight-phone-head.browser.test.tsx's.
  */
 
 import type { ReactNode } from 'react';
@@ -364,7 +364,7 @@ describe('A tight head in its two rows', () => {
     clear(head);
   });
 
-  // A window 1490 px wide. In the default font tight-head.spec.ts has it on the real page too.
+  // A window 1490 px wide.
   test.each(FONTS)('an archived head in $font stands in its two rows once its parts at their floors run past it in one, and in one again once brought back', async ({ letterSpacing }) => {
     spaced(letterSpacing);
     const head = await headOf(
