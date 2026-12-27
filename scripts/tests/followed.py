@@ -108,13 +108,14 @@ class Build:
             "Test frontend": self.frontend,
             "Test frontend-unit": self.unit,
         }
-        stages = ["Checkout", *reports, "Test sidecar"]
+        stages = ["Checkout", *reports, "Test core", "Test sidecar"]
         files = ["test-results/junit.xml", "validation-summary.log", "validation.log"]
         suites = [
             "pilot-backend-validation",
             "pilot-backend-2-validation",
             "pilot-frontend-validation",
             "pilot-frontend-unit-validation",
+            "pilot-core-validation",
         ]
         return {
             "api/json": {

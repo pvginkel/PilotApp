@@ -129,17 +129,22 @@ class TestTheList:
         [
             pytest.param(
                 {"red": _red("Test backend (1 of 2)", "Test sidecar")},
-                "red beside a suite: Test sidecar",
+                "Test sidecar is red and lists no tests",
                 id="a red stage that is no suite",
             ),
             pytest.param(
+                {"red": _red("Test backend (1 of 2)", "Test core")},
+                "Test core is red and lists no tests",
+                id="Core's suites beside another",
+            ),
+            pytest.param(
                 {"console": ""},
-                "red beside a suite: Write image pins",
+                "Write image pins is red and lists no tests",
                 id="a last stage red by itself",
             ),
             pytest.param(
                 {"console": f"It printed: {LEFT_OUT}"},
-                "red beside a suite: Write image pins",
+                "Write image pins is red and lists no tests",
                 id="one that another's output calls left out",
             ),
             pytest.param(
@@ -255,19 +260,25 @@ class TestTheList:
         assert "no list of #342's failed tests: HTTP Error 503" in followed.printed
 
 
-def test_a_red_suites_output_is_kept(followed: Followed) -> None:
-    followed.is_red()
+@pytest.mark.parametrize(
+    ("stage", "job"),
+    [
+        ("Test backend (1 of 2)", "pilot-backend-validation"),
+        # It lists no tests, so its output alone says what failed.
+        ("Test core", "pilot-core-validation"),
+    ],
+)
+def test_a_red_suites_output_is_kept(followed: Followed, stage: str, job: str) -> None:
+    followed.is_red(red=_red(stage))
 
     followed.follow()
 
-    assert [file.name for file in followed.out.iterdir()] == [
-        "pilot-backend-validation.log"
-    ]
-    said = (followed.out / "pilot-backend-validation.log").read_text()
-    assert said == "What pilot-backend-validation said.\n1 failed\n"
+    assert [file.name for file in followed.out.iterdir()] == [f"{job}.log"]
+    said = (followed.out / f"{job}.log").read_text()
+    assert said == f"What {job} said.\n1 failed\n"
 
 
-def test_every_suite_of_the_build_is_one_it_lists_the_tests_of(
+def test_every_suite_of_the_build_is_one_it_keeps_the_output_of(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     script = load("follow-delivery", monkeypatch)
@@ -280,4 +291,5 @@ def test_every_suite_of_the_build_is_one_it_lists_the_tests_of(
     suites = re.findall(suite, (ROOT / "Jenkinsfile").read_text())
 
     assert dict(suites) == script.SUITES
-    assert script.NAMES.keys() == script.SUITES.keys()
+    # Core's suites take no list of tests, so a red one of theirs gives none.
+    assert script.SUITES.keys() - script.NAMES.keys() == {"Test core"}

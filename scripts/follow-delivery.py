@@ -43,11 +43,12 @@ into Argo CD and the diagnosis.
 The tests that failed in a red PilotApp/Build-Main go into the file
 DEV_FAILED_TESTS names, one a line, by the names `kc project test` takes in
 DEV_RERUN_TESTS (docs/suites.md § A test's name). They are the whole of what is
-red or there is no list: none is written where a stage that is no suite is red,
-where a red suite reported no failed test, as one that was killed or never
-started, where Playwright or the unit suite met an error that belongs to no test,
-or where AaC/PilotApp is known to be red too. Then the logs say what failed, which are in
-DEV_DELIVERY_DIR, a red suite's own among them.
+red or there is no list: none is written where a stage that is no suite is red, or
+Core's, whose suites `kc project test` runs whole alone, where a red suite reported
+no failed test, as one that was killed or never started, where Playwright or the
+unit suite met an error that belongs to no test, or where AaC/PilotApp is known to
+be red too. Then the logs say what failed, which are in DEV_DELIVERY_DIR, a red
+suite's own among them.
 
 Exit status:
     0  delivered: every build green and the stage rolled, or nothing to roll
@@ -147,10 +148,11 @@ SUITES = {
     "Test backend (2 of 2)": "pilot-backend-2-validation",
     "Test frontend": "pilot-frontend-validation",
     "Test frontend-unit": "pilot-frontend-unit-validation",
+    "Test core": "pilot-core-validation",
 }
 """The stages of the Jenkinsfile whose suites report to Jenkins, each with the
-Job that names its artifacts' folder. The sidecar's, the collector's and the
-editors' proxy's do not."""
+Job that names its artifacts' folder. The root's, the sidecar's, the collector's
+and the editors' proxy's do not."""
 
 SKIPPED_STAGE = re.compile(
     r'^(?:\[\S+\] )?Stage "(.+)" skipped due to earlier failure', re.MULTILINE
@@ -521,6 +523,8 @@ NAMES = {
     "Test frontend": _frontend_name,
     "Test frontend-unit": _unit_name,
 }
+"""How a failed test is named, by the stage of its suite, where `kc project test`
+runs such a test alone. Core's suites it runs whole."""
 
 
 def _red_stages(build: str) -> set[str]:
@@ -553,8 +557,8 @@ def _failed_tests(build: Build, repo: Path, beside: str | None) -> list[str]:
     logs = _keep_logs(path, red)
     if beside:
         raise Failed(f"{beside} is red too")
-    if others := red - set(SUITES):
-        raise Failed(f"red beside a suite: {', '.join(sorted(others))}")
+    if others := red - set(NAMES):
+        raise Failed(f"{', '.join(sorted(others))} is red and lists no tests")
     if not red:
         raise Failed("no stage of it is red")
     if OF_NO_TEST.search(logs):

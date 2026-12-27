@@ -1,9 +1,10 @@
 // Tests PilotApp and builds its images side by side: Playwright's suite, the frontend's unit suite once
-// Playwright's is over, and each half of the backend's, every one in a Kubernetes Job of its own, and in
-// the pod the tests of the repository's own scripts, the pilot-sync sidecar's, the editors' proxy's and
-// the collector's, and the pilot, pilot-ui, pilot-sync, pilot-collector and pilot-codeproxy images, each
-// pushed as dev-<n>. Once all of it is green, it moves the images' dev-latest to dev-<n> and pins all but
-// pilot-sync into PilotDeploy's main, which Argo CD syncs to pilot-dev.
+// Playwright's is over, each half of the backend's, and Core's two together, every one in a Kubernetes
+// Job of its own, and in the pod the tests of the repository's own scripts, the pilot-sync sidecar's, the
+// editors' proxy's and the collector's, and the pilot, pilot-ui, pilot-sync, pilot-collector,
+// pilot-codeproxy, pilot-core and pilot-core-ui images, each pushed as dev-<n>. Once all of it is green,
+// it moves the images' dev-latest to dev-<n> and pins all but pilot-sync into PilotDeploy's main, which
+// Argo CD syncs to pilot-dev.
 //
 // A push that changed only docs or environment configuration since the last green build has none of
 // that to do: its build skips all of it and ends green, and its page says since which build.
@@ -13,7 +14,7 @@
 //
 // Unless every test and every image is green, no dev-latest moves and no pin is written, so nothing
 // of the build reaches a stage. One that fails later, as it writes its pins, has moved dev-latest.
-// The prd pins take effect when PilotApp/Promote-PRD retags the five images prd-<n> and advances prd.
+// The prd pins take effect when PilotApp/Promote-PRD retags the seven images prd-<n> and advances prd.
 // pilot-sync, the store environment's sync sidecar, runs in no pod of PilotDeploy's: the dev store
 // runs registry:5000/pilot-sync:dev-latest.
 //
@@ -135,10 +136,13 @@ pipeline {
                         }
                     }
                 }
-                // The frontend shows the commit it was built from, and neither the suite's tree
+                // Each frontend's build names the commit it was made from, and neither the suite's tree
                 // (modernApp.testSuites leaves out .git) nor the image's build context holds .git to
-                // read it from (vite-build-commit.ts).
-                sh 'git rev-parse HEAD > apps/projects/frontend/git-rev'
+                // read it from (vite-build-commit.ts of today's app, vite.config.ts of Core's).
+                sh '''
+                    git rev-parse HEAD > apps/projects/frontend/git-rev
+                    cp apps/projects/frontend/git-rev apps/core/frontend/git-rev
+                '''
                 // apps/projects/frontend/openapi-cache links to ../backend/openapi-cache, outside the pilot-ui
                 // image's build context, where the link would dangle in the image. The copy is made
                 // here and not in that image's stage, beside which the suites take the tree.
@@ -194,12 +198,12 @@ pipeline {
                                     install: 'uv sync --locked --no-dev',
                                     run: 'uv run --no-sync',
                                     suites: ['frontend'],
-                                    // This Job and the backend's two have a PostgreSQL each to create and
-                                    // drop their databases on, at the default TEST_DATABASE_ADMIN_URL,
-                                    // Playwright's for the backend it boots per worker. It starts with
-                                    // the suite, so the suite runner waits for it
-                                    // (apps/projects/backend/scripts/wait-for-services.py). Its major version is
-                                    // production's, in all three.
+                                    // This Job, the backend's two and Core's have a PostgreSQL each to
+                                    // create and drop their databases on, at the default
+                                    // TEST_DATABASE_ADMIN_URL, Playwright's for the backend it boots per
+                                    // worker. It starts with the suite, so the suite runner waits for it
+                                    // (the backend's scripts/wait-for-services.py). Its major version is
+                                    // production's, in all four.
                                     services: [
                                         [name: 'postgres', image: 'postgres:18-trixie', env: [
                                             POSTGRES_PASSWORD: 'postgres',
@@ -270,6 +274,35 @@ pipeline {
                     }
                 }
 
+                // Core's backend's suite and its frontend's, in one Job, since they are over in a minute
+                // or two. It goes off the Jenkins nodes for the reason the backend's halves do. Beside one
+                // of them on a node of three vCPUs it takes from the share that production's pods have
+                // there, so its limit is one core, which is enough for it.
+                stage('Test core') {
+                    steps {
+                        script {
+                            modernApp.testSuites(
+                                job: 'pilot-core-validation',
+                                nodes: 'other',
+                                cpu: [request: '100m', limit: '1'],
+                                install: 'uv sync --locked --no-dev',
+                                run: 'uv run --no-sync',
+                                suites: ['core-backend', 'core-frontend'],
+                                services: [
+                                    [name: 'postgres', image: 'postgres:18-trixie', env: [
+                                        POSTGRES_PASSWORD: 'postgres',
+                                    ]],
+                                ],
+                                env: [
+                                    STAGE: 'tst',
+                                    BUILD_CACHE: 'true',
+                                ],
+                                secrets: [],
+                            )
+                        }
+                    }
+                }
+
                 // The sidecar's tests are no suite of a validation Job, whose image has no Go.
                 stage('Test sidecar') {
                     steps {
@@ -297,8 +330,8 @@ pipeline {
                     }
                 }
 
-                // The collector's tests are no suite of a validation Job either: run-suite runs the
-                // backend's and the frontend's two alone. They need no service. The walk's proof against
+                // The collector's tests are no suite of a validation Job either: run-suite runs those of
+                // the apps' backends and frontends alone. They need no service. The walk's proof against
                 // Pilot's routes is the backend suite's (apps/projects/backend/tests/collector). The environment is
                 // made outside the tree, and pytest writes no bytecode and no cache into it.
                 stage('Test collector') {
@@ -416,6 +449,40 @@ pipeline {
                                 }
                             }
                         }
+
+                        // The context of Core's two is the repository's root, so that each can take a
+                        // library of the top-level libs/. Its Dockerfile.dockerignore, beside its
+                        // Dockerfile, keeps the context to what it copies: kaniko takes that before the
+                        // root's.
+                        stage('Build pilot-core image') {
+                            steps {
+                                container('kaniko') {
+                                    script {
+                                        helmCharts.kaniko2(
+                                            dockerfile: 'apps/core/backend/Dockerfile',
+                                            context: '.',
+                                            destinations: ["registry:5000/pilot-core:dev-${currentBuild.number}"],
+                                            trackingTag: 'dev-latest',
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        stage('Build pilot-core-ui image') {
+                            steps {
+                                container('kaniko') {
+                                    script {
+                                        helmCharts.kaniko2(
+                                            dockerfile: 'apps/core/frontend/Dockerfile',
+                                            context: '.',
+                                            destinations: ["registry:5000/pilot-core-ui:dev-${currentBuild.number}"],
+                                            trackingTag: 'dev-latest',
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -431,7 +498,7 @@ pipeline {
                 container('k8s') {
                     sh """
                         set -eu
-                        for image in pilot pilot-ui pilot-sync pilot-collector pilot-codeproxy; do
+                        for image in pilot pilot-ui pilot-sync pilot-collector pilot-codeproxy pilot-core pilot-core-ui; do
                             crane --insecure tag "registry:5000/\$image:dev-${currentBuild.number}" dev-latest
                         done
                     """
@@ -456,12 +523,16 @@ pipeline {
                                 'images.pilotUI': ":dev-${n}",
                                 'images.collector': ":dev-${n}",
                                 'images.codeproxy': ":dev-${n}",
+                                'images.core': ":dev-${n}",
+                                'images.coreUI': ":dev-${n}",
                             ],
                             'config/prd/values.yaml': [
                                 'images.pilot': ":prd-${n}",
                                 'images.pilotUI': ":prd-${n}",
                                 'images.collector': ":prd-${n}",
                                 'images.codeproxy': ":prd-${n}",
+                                'images.core': ":prd-${n}",
+                                'images.coreUI': ":prd-${n}",
                             ],
                         ])
                     }
