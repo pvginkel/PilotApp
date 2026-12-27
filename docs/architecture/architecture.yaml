@@ -55,6 +55,20 @@ applicationComponents:
     stats:
       image: registry:5000/pilot-codeproxy
 
+  # Core, the second app: one entry for the app, whichever of its two images a container runs. It
+  # publishes no service yet: nothing leads to it.
+  - id: app:pilot-core,b39a2247-ece4-4e7f-9939-bf70f00232da
+    label: Pilot Core
+    summary: The app that Pilot's other apps stand on, empty yet — a Flask backend on a PostgreSQL database of its own that answers a health check, and a React single-page web app served as static assets by NGINX.
+    introduced: 2026-12-27
+    lifecycle: active
+    stereotype: SoftwareProduct
+    sourceRepository: git:pvginkel/PilotApp
+    logo: pilot
+    stats:
+      image: registry:5000/pilot-core
+      uiImage: registry:5000/pilot-core-ui
+
 applicationServices:
   - id: svc:pilot-api,1a12e768-b197-4e77-a095-f981982bbb8c
     label: Pilot API
@@ -148,3 +162,11 @@ relations:
     target: cap:iam
     type: Association
     boundBy: "env:OIDC_ISSUER_URL"
+
+  # --- What Core consumes: a recipe the deployer resolves ---
+  # Its backend's, on a database of Core's own. The page server's container sets no DATABASE_URL.
+  - id: rel:pilot-core-consumes-relational-database
+    source: app:pilot-core,b39a2247-ece4-4e7f-9939-bf70f00232da
+    target: cap:relational-database
+    type: Association
+    boundBy: "env:DATABASE_URL"
