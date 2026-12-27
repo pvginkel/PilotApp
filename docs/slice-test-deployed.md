@@ -18,24 +18,28 @@ read Secrets, exec, port-forward or proxy; step 6 signs in, and step 7 may write
 
 Once the slice is delivered and [the roll check](slice-delivery.md#the-roll-check) has ended, the
 old pod is gone and the new one ready, so the label names one running pod, the one the push produced.
-A pod that an eviction ended stays listed beside it, and the selector leaves it out:
+A pod that an eviction ended stays listed beside it, and the selector leaves it out. Core, the second
+app, has a pod and a label of its own, and the Application is `Healthy` (step 1) only with both pods
+ready:
 
 ```bash
 POD=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot --field-selector=status.phase=Running -o name | cut -d/ -f2)
+CORE=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot-core --field-selector=status.phase=Running -o name | cut -d/ -f2)
 ```
 
 ### After a rollout that failed
 
-Steps 1 to 3 come first, and say what the stage runs and why: the Application's sync and health, the
-pod with its images, its events and `migrate`'s log, and the backend's readiness, beside the
-diagnosis the follow left in its folder. No result they expect is taken for granted then.
+Steps 1 to 3 come first, and say what the stage runs and why: the Application's sync and health,
+Pilot's pod and Core's, each with its images, its events and `migrate`'s log, and each one's backend's
+readiness, beside the diagnosis the follow left in its folder. No result they expect is taken for
+granted then.
 
-- **The pod does not run the slice's images or its chart, or is not ready**: steps 4 to 7 show
+- **Pilot's pod does not run the slice's images or its chart, or is not ready**: steps 4 to 7 show
   nothing of the slice, and are not run. What the operator has to read of it is the cause, what the
   stage runs meanwhile, and what mends it, as [a sync run
   again](slice-delivery.md#a-sync-run-again).
-- **The pod runs the slice's images and its chart, and is ready**, as after a sync that failed on
-  another resource or ended late: every step is made.
+- **Pilot's pod runs the slice's images and its chart, and is ready**, as after a sync that failed on
+  another resource, Core's pod among them, or ended late: every step is made.
 
 What either makes of a criterion, and how the cause reaches the operator, the dispatch says.
 
@@ -81,15 +85,15 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    `pilot-ui` and `pilot-codeproxy` at the tag `origin/main`'s `config/dev/values.yaml` pins,
    `:dev-<n>`, `<n>` the latest green `PilotApp/Build-Main` build that did not skip its work, which
    the third command prints, and each `imageID` the digest the registry holds for that tag. The
-   build pushed `pilot-sync` and `pilot-collector` too, and each image's `dev-latest` is its
-   `dev-<n>`:
+   build pushed `pilot-sync`, `pilot-collector`, `pilot-core` and `pilot-core-ui` too, and each
+   image's `dev-latest` is its `dev-<n>`:
 
    ```bash
    cexec iac kubectl -n pilot-dev get pod $POD -o wide
    cexec iac kubectl -n pilot-dev get pod $POD -o jsonpath='{range .status.initContainerStatuses[*]}{.name} {.state.terminated.reason}{"\n"}{end}{range .status.containerStatuses[*]}{.name} {.ready} {.restartCount} {.image} {.imageID}{"\n"}{end}'
    curl -fsSg -u "$JENKINS_USER:$JENKINS_TOKEN" "$JENKINS_URL/job/PilotApp/job/Build-Main/api/json?tree=builds[number,result,description]" |
      python3 -c 'import json, sys; print(next(b["number"] for b in json.load(sys.stdin)["builds"] if b["result"] == "SUCCESS" and not (b["description"] or "").startswith("Skipped:")))'
-   for img in pilot pilot-ui pilot-sync pilot-collector pilot-codeproxy; do for tag in dev-<n> dev-latest; do
+   for img in pilot pilot-ui pilot-sync pilot-collector pilot-codeproxy pilot-core pilot-core-ui; do for tag in dev-<n> dev-latest; do
      echo "$img:$tag $(curl -sI -H 'Accept: application/vnd.oci.image.manifest.v1+json' http://registry:5000/v2/$img/manifests/$tag | grep -i docker-content-digest)"
    done; done
    cexec iac kubectl -n pilot-dev logs $POD -c migrate    # the migrations, run before the backend served
@@ -112,6 +116,17 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot-collector -o wide
    cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot-collector -o jsonpath='{range .items[*]}{.spec.containers[*].image}{"\n"}{end}'
    cexec iac kubectl -n pilot-dev logs deploy/pilot-collector | grep -E 'served on port|A walk over|ended early|set aside' | tail -n 20
+   ```
+
+   Core: one pod, `2/2 Running`; `migrate` terminated `Completed`; `backend` and `ui` ready with no
+   restarts, `pilot-core` and `pilot-core-ui` at the tag dev's values pin, each `imageID` the digest
+   the loop above printed for it. The first line of `migrate`'s log names the database it migrated,
+   which is Core's own, `pilot_dev_core_db`:
+
+   ```bash
+   cexec iac kubectl -n pilot-dev get pod $CORE -o wide
+   cexec iac kubectl -n pilot-dev get pod $CORE -o jsonpath='{range .status.initContainerStatuses[*]}{.name} {.state.terminated.reason}{"\n"}{end}{range .status.containerStatuses[*]}{.name} {.ready} {.restartCount} {.image} {.imageID}{"\n"}{end}'
+   cexec iac kubectl -n pilot-dev logs $CORE -c migrate
    ```
 
 3. **The backend's readiness, on the pod's IP, its controller and its fleet stream.** `200` with
@@ -147,14 +162,24 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    cexec iac kubectl -n pilot-dev logs $POD -c backend | grep -E 'Fleet stream connected|Loop fleet'
    ```
 
-4. **The secrets.** Eight ExternalSecrets, each `SecretSynced` and ready: `pilot-kubecoder`,
+   Core's backend answers on its own pod's IP, at port 3521: `200` with `"status": "ok"` and
+   `checks.database` `ok`, the one check it has, which says that no migration is pending on its
+   database. Neither its Service nor its page server leads to it:
+
+   ```bash
+   CORE_IP=$(cexec iac kubectl -n pilot-dev get pod $CORE -o jsonpath='{.status.podIP}')
+   curl -s -m 10 -w '\n%{http_code}\n' "http://$CORE_IP:3521/health/readyz"
+   ```
+
+4. **The secrets.** Ten ExternalSecrets, each `SecretSynced` and ready: `pilot-kubecoder`,
    `pilot-sync` and `pilot-vapid` (from `openbao-prd`, `eso/prd/pilot/dev/kubecoder`,
    `eso/prd/pilot/dev/sync` and `eso/prd/pilot/dev/vapid`), `pilot-projects-token` (the shared
    `eso/prd/pilot/projects-token`), and the generated `pilot-secret-key`, `pilot-drain-auth`,
-   `pilot-collector-token` and `pilot-extensions-key`. The two Keycloak clients' ids and secrets,
-   the sign-in client's and the MCP server's service user's, are no ExternalSecret: the stage's
-   Terraform writes them to the Secrets `keycloak-client` and `keycloak-client-service` (PilotDeploy
-   `terraform/keycloak.tf`):
+   `pilot-collector-token` and `pilot-extensions-key`, and Core's, `pilot-core-secret-key` and
+   `pilot-core-drain-auth`. The two Keycloak clients' ids and secrets, the sign-in client's and the
+   MCP server's service user's, are no ExternalSecret: the stage's Terraform writes them to the
+   Secrets `keycloak-client` and `keycloak-client-service` (PilotDeploy `terraform/keycloak.tf`), and
+   each database's credentials to `pilot-db` and `pilot-core-db` (`terraform/main.tf`):
 
    ```bash
    cexec iac kubectl -n pilot-dev get externalsecrets
@@ -163,7 +188,7 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
 
    The Secrets themselves are unreadable here: the running backend (step 3's database connection and
    fleet stream, step 6's sign-in, the store's sync calls answered with no `401`, a public key from
-   `GET /api/web-push`) is what shows they reached it.
+   `GET /api/web-push`) is what shows they reached it, and Core's own its readiness (step 3).
 
 5. **The site and its certificate.** `200`, curl exit `0`, against the homelab root alone; the
    certificate the homelab CA's (issuer `homelab-ca Intermediate CA`), for `pilot-dev.home`; the
@@ -207,6 +232,19 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none -o /dev/null -w '%{http_code} %{content_type}\n' -X POST -H 'Content-Type: application/json' -d '{}' https://pilot-dev.home/tools/pilot-work/documents
    curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none -o /dev/null -w '%{http_code}\n' https://pilot-dev.home/code/no-such-environment
    cexec iac kubectl -n pilot-dev get service pilot-mcp -o jsonpath='{.metadata.annotations}{"\n"}'
+   ```
+
+   Core's page has no name at the front door: its Service, `pilot-core`, carries no annotation of
+   `nginx.webathome.org/`. Inside the cluster, where this pod is too, the Service answers with the
+   page, `200` `text/html`, whose heading, `Core`, its script draws. `/version.json` names the commit
+   its image was built from, never `unknown`, and `/api/ui-setup` is its backend's answer through the
+   page server, `"stage": "dev"` in it:
+
+   ```bash
+   cexec iac kubectl -n pilot-dev get service pilot-core -o jsonpath='{.metadata.annotations}{"\n"}'
+   for path in / /version.json /api/ui-setup; do
+     curl -s -m 10 -w '\n%{http_code} %{content_type}\n' "http://pilot-core.pilot-dev.svc.cluster.local$path"
+   done
    ```
 
 6. **Sign-in, as the test account.** `scripts/dev-sign-in.py` walks the app's sign-in as a browser
