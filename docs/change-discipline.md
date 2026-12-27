@@ -92,6 +92,30 @@ backwards compatible, in its own commit that says so, so that a `copier update` 
 knowingly, and an agent merges it into ModernAppTemplate. The template family itself is not edited
 from here.
 
+## The dashboard and the main app import nothing of each other
+
+The dashboard is to become an app of its own, so its code and the main app's do not import each
+other, in the backend and in the frontend. `kc project lint` holds it, with a list in each half that
+says whose each module is and names the crossings there are:
+
+| Half | The list | The check | What it judges |
+|---|---|---|---|
+| The backend | `backend/crossings.toml` | `backend/tools/crossings.py` | `backend/app/`, every import, in a function or under `TYPE_CHECKING` too, a name a package hands on by the module it comes from |
+| The frontend | `frontend/eslint.app.crossings-list.js` | `frontend/eslint.app.crossings.js`, two ESLint rules | `frontend/src/`, the unit tests and `src/testing/` with it, every import, a type's too |
+
+- **A module is the dashboard's, shared by both, or the main app's**, which it is where the list names
+  it nowhere. The transcripts' collection is the dashboard's. A new module of the dashboard's outside
+  its folders, or one that both use, is named there in the same change. Shared is what is neither's
+  by its nature: a module does not become shared because an import of it is refused.
+- **The list of exceptions only gets shorter.** It holds the crossings from before the rule, one by
+  one. A change that needs something of the other side's does without the import, and adds no line. An
+  exception whose import is gone fails lint until its line is taken out.
+- **Shared code does not import the dashboard's.** That it imports the main app's, as
+  `frontend/src/components/shared/` does, lint does not refuse.
+
+The tests in `backend/tests/` and `frontend/tests/` are not judged, and neither are the backend's
+tools.
+
 ## No tombstones
 
 Delete replaced code completely: no "moved to X" comments, forwarding stubs, deprecated aliases,

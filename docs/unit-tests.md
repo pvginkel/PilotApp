@@ -68,7 +68,7 @@ holds on both stands in `every-page.tsx`.
 | `unit` | `src/**/*.test.ts` | Node | logic, called with its arguments |
 | `browser` | `src/**/*.browser.test.tsx` | headless Chromium, the build Playwright's suite runs on, on a page with a mouse | a component, drawn with its props, or a hook in one |
 | `touch` | `src/**/*.touch.test.tsx` | the same Chromium, on a page with a touch screen | what a component does under a finger, or with no hover |
-| `tooling` | `tests/**/*.test.ts` | Node | Playwright's own tooling: the test suite lock, the lists of reds, a gate's selection, a worker's servers, the lint rule on its tests' reasons |
+| `tooling` | `tests/**/*.test.ts` | Node | the app's own lint rules, and Playwright's tooling: the test suite lock, the lists of reds, a gate's selection, a worker's servers |
 
 `--project chromium` names the two of the browser together. They share a server and its bundled
 packages, the setup and the guards.
