@@ -140,7 +140,7 @@ const shapesIn = (output: string, words: string): string[] =>
   [...new Set(output.split('\n').filter((line) => line.includes('[invented] › ') && line.includes(words)).map(shapeOf))].sort();
 
 // The backend's and the unit suite's, as the runs print one and as the lists have it, one of the
-// tooling's too. And another app's of tests that this one has too.
+// tooling's too. And another app's of tests that this one has too, and the root's.
 const OTHER_SUITES = [
   'tests/api/test_items.py::TestList::test_shows[names.spec.ts › b]',
   ' FAIL  |browser| src/components/names.browser.test.tsx > Naming > shows names.spec.ts › b',
@@ -153,6 +153,8 @@ const OTHER_SUITES = [
   `apps/core/frontend/${NAMES_SPEC}`,
   `apps/core/frontend/${NAMES_SPEC} › Naming › copied on [x] (2)`,
   `  ✘  12 [invented] › apps/core/frontend/${NAMES_SPEC}:13:8 › Naming › copied on [x] (2) (1.2s)`,
+  'scripts/tests/test_a_script.py',
+  'scripts/tests/test_a_script.py::test_shows[names.spec.ts › b]',
 ];
 
 // A change of the app's that takes the core alone, and changes that are none of its own: another app's,

@@ -12,9 +12,17 @@ dependencies = [
 [project.scripts]
 run-suite = "tools.suite_runner.local:cli"
 
+# The root's own suite, scripts/tests/, runs on this group: alembic for the
+# migrations' check of .aiworkflowrc, PyYAML for .kubecoder/project.yaml and
+# Werkzeug for the servers that stand in for Jenkins and the stage. The Jobs of
+# CI's suites install the root without it.
 [dependency-groups]
 dev = [
+    "alembic>=1.13.0,<2",
+    "pytest>=9.0.0,<10",
+    "pyyaml>=6.0.2,<7",
     "ruff==0.15.22",
+    "werkzeug>=3.1.0,<4",
 ]
 
 [build-system]
@@ -47,3 +55,14 @@ ignore = [
     "B008", # do not perform function calls in argument defaults
     "W191", # indentation contains tabs
 ]
+
+# The tests of the repository's own scripts, settings and pipeline.
+[tool.pytest.ini_options]
+testpaths = ["scripts/tests"]
+# They import each other as scripts.tests, and scripts/ is no package.
+pythonpath = ["."]
+consider_namespace_packages = true
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = "-v"

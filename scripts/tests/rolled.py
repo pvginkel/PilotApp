@@ -10,7 +10,7 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from tests.scripts.support import git
+from scripts.tests.support import git
 
 SERVING = "pilot-old   Running   true,true,true   True   <none>   <none>   5d8f\n"
 LEAVES = ("<none>   <none>", "2026-12-23T11:51:19Z   70")

@@ -12,10 +12,10 @@ does, a repeat under the test's own name.
 
 The backend's names are those that begin with its folder. One that the tree does
 not have is skipped and named in the output, since the driver runs the same list
-on the commit before the phase. A name under another folder of an app's is
-another suite's, and is skipped without a word. One under no app's folder is no
-suite's, and is named too: passed over in silence, it would make a green run of
-nothing. With nothing left to execute, the run passes.
+on the commit before the phase. A name under another folder of an app's, or under
+that of the root's own suite, is another suite's, and is skipped without a word.
+Any other is no suite's, and is named too: passed over in silence, it would make a
+green run of nothing. With nothing left to execute, the run passes.
 """
 
 import os
@@ -45,9 +45,10 @@ def lines_of(file: Path) -> list[str]:
     return [line for line in file.read_text().split("\n") if line]
 
 
-def is_under_an_app(name: str) -> bool:
-    """Whether ``name`` begins with a folder of an app's."""
-    return re.match(r"apps/[^/]+/", name) is not None
+def is_under_a_suites_folder(name: str) -> bool:
+    """Whether ``name`` begins with a folder that a suite is in: an app's, or that
+    of the root's own suite."""
+    return re.match(r"(?:apps/[^/]+|scripts/tests)/", name) is not None
 
 
 class ListedTests:
@@ -60,7 +61,9 @@ class ListedTests:
         self._names = [
             name.removeprefix(BACKEND) for name in listed if name.startswith(BACKEND)
         ]
-        self._of_no_app = [name for name in listed if not is_under_an_app(name)]
+        self._of_no_suite = [
+            name for name in listed if not is_under_a_suites_folder(name)
+        ]
         self._found: set[str] = set()
 
     def pytest_collection_modifyitems(
@@ -85,7 +88,10 @@ class ListedTests:
         gone = [name for name in self._names if name not in self._found]
         return [
             *(f"SKIPPED {BACKEND}{name} - not in this tree" for name in gone),
-            *(f"SKIPPED {name} - under no app's folder" for name in self._of_no_app),
+            *(
+                f"SKIPPED {name} - under no suite's folder"
+                for name in self._of_no_suite
+            ),
             f"🔂 {len(self._found)} of the backend's {len(self._names)} listed tests "
             f"ran, {REPEATS} times each and never rerun.",
         ]

@@ -2,16 +2,15 @@
 generated when the suite runs. The six stream fixtures of
 `tests/fixtures/raw/` stay: a turn's events as the controller relays them.
 
-The suite's tree holds no `.git`, so the check reads the tree's files: all
-but the folders the tree's `.gitignore` files keep out of a commit.
+The check reads the tree's files, so it finds one before it is committed: all
+but those in the folders that the tree's `.gitignore` files keep out of a commit.
 """
 
 import json
 import os
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[4]
-"""The repository's root, which holds `apps/`."""
+from scripts.tests.support import ROOT
 
 STREAMS = {
     Path("apps/projects/backend/tests/fixtures/raw") / name

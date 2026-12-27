@@ -6,17 +6,13 @@ at every gate after the full test run, and beside it ``DEV_NAMED_TESTS``, a file
 of the tests the phase named, one a line: as failed_tests.py lists them, or as
 the suite prints them, without the backend's folder.
 
-A selection is the named tests, whatever changed, and what the changed paths
-select, by whose they are:
-
-- With one in the app's folder, the changed test files, the tests of each changed
-  module, the tests that rest on another changed file and a fixed set.
-  ``TestTree`` has the map from a path to its tests. It goes by path and by name,
-  since most of the tests import what most of the app does. So a red it does not
-  find shows in the whole suite, which the run loop runs once a slice.
-- With none there and one outside every app's folder, the tests on the
-  repository's own files, which are in this suite.
-- With all of them in other apps' folders, nothing.
+A selection is the named tests, whatever changed, and where a changed path is in
+the app's folder, the changed test files, the tests of each changed module, the
+tests that rest on another changed file and a fixed set. ``TestTree`` has the map
+from a path to its tests. It goes by path and by name, since most of the tests
+import what most of the app does. So a red it does not find shows in the whole
+suite, which the run loop runs once a slice. A change of another app's or of the
+repository's own files selects nothing.
 
 The run is on as many of xdist's workers as its one argument says, the whole
 suite's count, and so takes the test suite lock (D384): there is no selection on
@@ -50,7 +46,7 @@ from tests.support.failed_tests import (
     add_failed_tests,
     take_failed_tests_file,
 )
-from tests.support.rerun_tests import is_under_an_app, lines_of
+from tests.support.rerun_tests import is_under_a_suites_folder, lines_of
 
 CHANGED_FILES_VARIABLE = "DEV_CHANGED_FILES"
 NAMED_TESTS_VARIABLE = "DEV_NAMED_TESTS"
@@ -65,8 +61,6 @@ FIXED_SET = (
     "tests/migrations/**/test_*.py",
     "tests/utils/**/test_*.py",
     "packages/pilot-dsl/tests/**/test_*.py",
-    # The build's judgment and the roll check, the repository's scripts.
-    "tests/scripts/**/test_*.py",
     # Both read the app's source.
     "tests/services/test_session_record_service.py",
     "tests/services/environment_service/test_environment_service.py",
@@ -74,15 +68,6 @@ FIXED_SET = (
 
 # The slow ones of the first pattern, which a change of what they test selects.
 NOT_IN_FIXED_SET = ("tests/test_startup.py", "tests/test_suite_lock.py")
-
-# The tests on the repository's own files: its scripts and settings, its pipeline
-# and its whole tree. No other suite has them, so they run here for a change
-# outside every app's folder too.
-ON_THE_REPOSITORY = (
-    "tests/scripts/**/test_*.py",
-    "tests/test_halves.py",
-    "tests/test_no_transcript_file.py",
-)
 
 # The most test files that import a module for them to be its tests.
 IMPORTERS_LIMIT = 10
@@ -93,8 +78,7 @@ MODULES = "changed modules"
 OTHER_FILES = "other changed files"
 NAMED_TESTS = "named tests"
 FIXED = "fixed set"
-REPOSITORY = "the repository's own files"
-PARTS = (CHANGED_TESTS, MODULES, OTHER_FILES, NAMED_TESTS, FIXED, REPOSITORY)
+PARTS = (CHANGED_TESTS, MODULES, OTHER_FILES, NAMED_TESTS, FIXED)
 
 # The key under which a worker is handed the selection: its whole files and the
 # named tests.
@@ -161,9 +145,6 @@ class TestTree:
 
     def fixed_set(self) -> set[str]:
         return self._files(*FIXED_SET) - set(NOT_IN_FIXED_SET)
-
-    def on_the_repository(self) -> set[str]:
-        return self._files(*ON_THE_REPOSITORY)
 
     def resting_on(self, path: str) -> tuple[str, set[str]]:
         """The test files that rest on ``path``, any but a test file's own, and
@@ -282,10 +263,10 @@ class TestTree:
 
 def _is_another_suites(name: str) -> bool:
     """Whether a named test, ``name``, is one of another suite: by its folder, or,
-    where it has none of an app's, one of the frontend's two by its path,
+    where it has none of a suite's, one of the frontend's two by its path,
     ``tests/shell/ask.spec.ts › <describe> › <title>`` or
     ``src/lib/links.test.ts > <describe> > <title>``."""
-    if is_under_an_app(name):
+    if is_under_a_suites_folder(name):
         return not name.startswith(BACKEND)
     path = name.partition("::")[0]
     return ".spec.ts" in path or ".test.ts" in path
@@ -341,8 +322,6 @@ class Selection:
             self._by_part[FIXED] |= tree.fixed_set()
             for path in paths:
                 self._take_the_tests_of(path)
-        elif not all(is_under_an_app(path) for path in paths):
-            self._by_part[REPOSITORY] |= tree.on_the_repository()
         self._named = list(dict.fromkeys(named))
         # The selected tests, by name, once the workers collected them.
         self._tests: Sequence[str] = ()

@@ -1,9 +1,9 @@
 """What the `test:` verbs of `.kubecoder/project.yaml` run by the driver's
 variables: a gate's selection is on as many workers as the whole suite, and so
 takes the test suite lock, and a list of tests alone is on one process and takes
-none. The frontend's unit suite never takes it, and runs whole. And the folders
-of the components: the names in such a list begin with them, and a selection goes
-by the folder of its app."""
+none. The frontend's unit suite and the root's own never take it, and run whole.
+And the folders of the components: the names in such a list begin with them, and a
+selection goes by the folder of its app."""
 
 import re
 import subprocess
@@ -14,9 +14,7 @@ from typing import Any
 import pytest
 import yaml
 
-from tests.scripts.support import ROOT, load
-from tests.support.failed_tests import BACKEND
-from tests.support.select_tests import Selection, TestTree
+from scripts.tests.support import ROOT, load
 
 
 def _components() -> dict[str, Any]:
@@ -105,38 +103,26 @@ def test_the_unit_suite_is_one_command_whatever_the_driver_says_and_waits_for_no
     assert command == "pnpm test:unit"
 
 
+@pytest.mark.parametrize(
+    "variables", [{}, {"DEV_CHANGED_FILES": "/changed"}, {"DEV_RERUN_TESTS": "/red"}]
+)
+def test_the_roots_own_suite_is_one_command_whatever_the_driver_says_and_waits_for_none(
+    run_verb: Callable[..., str], variables: dict[str, str]
+) -> None:
+    assert run_verb("root", waits="", **variables) == "uv run pytest"
+
+
 def test_a_failed_tests_name_begins_with_its_components_folder(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     follow = load("follow-delivery", monkeypatch)
     folders = {name: made.get("cwd") for name, made in _components().items()}
 
-    # The frontend's two suites hold theirs to it in their own `listed-tests.test.ts`.
-    assert BACKEND == f"{folders['projects:backend']}/"
+    # Each suite holds its own list to it: the backend's in its `test_select_tests.py`,
+    # and the frontend's two in their `listed-tests.test.ts`.
     assert follow.BACKEND == folders["projects:backend"]
     assert follow.FRONTEND == folders["projects:frontend"]
     assert follow.FRONTEND == folders["projects:frontend-unit"]
-
-
-def test_a_selection_goes_by_the_folder_that_the_apps_components_have() -> None:
-    tree = TestTree(ROOT / BACKEND)
-    folders = {
-        name: made["cwd"]
-        for name, made in _components().items()
-        if name.startswith("projects:")
-    }
-    # `selected-tests.test.ts` holds Playwright's to it.
-    selected = {
-        name: set(Selection(tree, [f"{folder}/a-changed-file"], []).files())
-        for name, folder in folders.items()
-    }
-
-    fixed_set = tree.fixed_set()
-    assert fixed_set
-    assert [name for name, files in selected.items() if not files >= fixed_set] == []
-    assert any(
-        file.startswith("tests/collector/") for file in selected["projects:collector"]
-    )
 
 
 def test_a_component_of_an_app_has_its_app_before_the_colon() -> None:
@@ -146,3 +132,12 @@ def test_a_component_of_an_app_has_its_app_before_the_colon() -> None:
     assert {name: name.partition(":")[0] for name in components} == {
         name: Path(made["cwd"]).parts[1] for name, made in components.items()
     }
+
+
+def test_a_component_of_an_app_is_in_the_folder_of_its_name() -> None:
+    # The selections of its suites go by these folders.
+    folders = {name: made["cwd"] for name, made in _components().items() if ":" in name}
+
+    # A second suite in the frontend's folder.
+    assert folders.pop("projects:frontend-unit") == folders["projects:frontend"]
+    assert folders == {name: f"apps/{name.replace(':', '/')}" for name in folders}

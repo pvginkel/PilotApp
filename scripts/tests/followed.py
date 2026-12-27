@@ -20,8 +20,8 @@ from urllib.parse import parse_qs
 
 import pytest
 
-from tests.scripts.support import Command, Repo, git, load, run, says
-from tests.support.serving import Serving
+from scripts.tests.serving import Serving
+from scripts.tests.support import Command, Repo, git, load, run, says
 
 MAIN = "PilotApp/Build-Main"
 MODEL = "AaC/PilotApp"

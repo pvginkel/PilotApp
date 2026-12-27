@@ -169,9 +169,10 @@ _PLAYWRIGHTS = (
 _UNIT_TESTS = (
     "apps/projects/frontend/src/lib/links.test.ts > Links in text > shows a.py::test_b"
 )
-# Another app's, of a test that this one has too.
+# Another app's, and the root's, of a test that this one has too.
 _ANOTHER_APPS = f"apps/core/backend/{_PASSES}"
-_OTHER_SUITES = [_PLAYWRIGHTS, _UNIT_TESTS, _ANOTHER_APPS]
+_ROOTS = f"scripts/{_PASSES}"
+_OTHER_SUITES = [_PLAYWRIGHTS, _UNIT_TESTS, _ANOTHER_APPS, _ROOTS]
 
 # On the run's one process, and on xdist's workers.
 _PROCESSES = pytest.mark.parametrize(
@@ -359,7 +360,7 @@ class TestRerunTests:
         assert outcomes_of(result) == {(_PACKAGES, "FAILED"): REPEATS}
         assert listed_in(failed_tests) == _in_list([_PACKAGES])
 
-    def test_skips_and_names_what_the_tree_does_not_have_and_what_no_app_has(
+    def test_skips_and_names_what_the_tree_does_not_have_and_what_no_suite_has(
         self,
         rerun: Callable[[Iterable[str]], pytest.RunResult],
         failed_tests: Path,
@@ -371,12 +372,12 @@ class TestRerunTests:
                 "tests/test_gone.py::test_passes",
             ]
         )
-        # One as the suite prints it, which a list does not have, and one with
-        # half a folder.
-        of_no_app = [_FLAKY, f"backend/{_PASSES}"]
+        # One as the suite prints it, which a list does not have, one with half a
+        # folder, and one beside the root's suite.
+        of_no_suite = [_FLAKY, f"backend/{_PASSES}", "scripts/test_a.py::test_passes"]
 
         result = rerun(
-            [gone[0], *_in_list([_PASSES]), *of_no_app, *gone[1:], *_OTHER_SUITES]
+            [gone[0], *_in_list([_PASSES]), *of_no_suite, *gone[1:], *_OTHER_SUITES]
         )
 
         assert result.ret == pytest.ExitCode.OK
@@ -384,7 +385,7 @@ class TestRerunTests:
         assert listed_in(failed_tests) == []
         assert [line for line in result.outlines if line.startswith("SKIPPED")] == [
             *(f"SKIPPED {name} - not in this tree" for name in gone),
-            *(f"SKIPPED {name} - under no app's folder" for name in of_no_app),
+            *(f"SKIPPED {name} - under no suite's folder" for name in of_no_suite),
         ]
         for name in _OTHER_SUITES:
             assert name not in result.stdout.str()
@@ -404,7 +405,8 @@ class TestRerunTests:
             "Playwright's",
             "the unit suite's",
             "another app's",
-            "no app's",
+            "the root's",
+            "no suite's",
         ],
     )
     def test_passes_with_nothing_left_to_execute(

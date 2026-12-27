@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from tests.scripts.support import GIT_ALONE, ROOT, git
+from scripts.tests.support import GIT_ALONE, ROOT, git
 
 PUSH = "com.cloudbees.jenkins.GitHubPushCause"
 PERSON = "hudson.model.Cause$UserIdCause"

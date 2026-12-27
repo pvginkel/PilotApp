@@ -11,7 +11,7 @@ from types import ModuleType
 
 import pytest
 
-from tests.scripts.support import Repo, git, load, run
+from scripts.tests.support import Repo, git, load, run
 
 MIXED = "Ab1"
 """Letters and digits, repeated to the length a kind of token has."""

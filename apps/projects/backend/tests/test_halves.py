@@ -1,14 +1,12 @@
 """The two halves CI runs the suite in (tests/support/halves.py): together they are
 the whole suite, and no test is in both. On nested runs of an invented tree of the
-suite's shape, and, of the build, that it runs both."""
+suite's shape. That the build runs both is the root's own suite's to hold
+(scripts/tests/test_halves.py, from the repository's root)."""
 
-import re
 from collections import Counter
-from pathlib import Path
 
 import pytest
 
-from tests.support.halves import HALVES
 from tests.support.nested_runs import outcomes_of, plant
 
 pytest_plugins = ["pytester"]
@@ -57,7 +55,8 @@ def test_the_two_halves_are_the_whole_suite_and_share_no_test(
         return outcomes_of(pytester.runpytest_subprocess(*processes, *half))
 
     whole = run()
-    first, second = (run("--half", half) for half in HALVES)
+    # By the names that the Jenkinsfile has for them.
+    first, second = (run("--half", half) for half in ("1/2", "2/2"))
 
     assert len(whole) == whole.total() == 3 * 25
     assert first and second
@@ -76,11 +75,3 @@ def test_a_half_there_is_none_of_ends_the_run(
     ended = pytester.runpytest_subprocess("--half", "2/3")
 
     assert ended.ret == pytest.ExitCode.USAGE_ERROR
-
-
-def test_the_build_runs_each_half_in_a_job_of_its_own() -> None:
-    pipeline = Path(__file__).resolve().parents[4] / "Jenkinsfile"
-
-    jobs = dict(re.findall(r" testBackend\('(.+)', '(.+)'\)", pipeline.read_text()))
-
-    assert sorted(jobs.values()) == list(HALVES)

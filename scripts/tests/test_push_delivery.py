@@ -17,7 +17,7 @@ from types import ModuleType
 
 import pytest
 
-from tests.scripts.support import ROOT, Command, Repo, ends, git, load, run, says
+from scripts.tests.support import ROOT, Command, Repo, ends, git, load, run, says
 
 SERVING = "pilot-old   Running   true,true,true   True   <none>   <none>   5d8f\n"
 LEAVING = SERVING.replace("<none>   <none>", "2026-12-23T11:51:19Z   70")

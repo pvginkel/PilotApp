@@ -3,13 +3,16 @@ projects:
   # apps/. `root` is the repository's own.
   root:
     description: >-
-      PilotApp monorepo — orchestration tooling (the suite runner), the
-      shared Procfile.dev dev stack, and CI.
+      PilotApp monorepo — the repository's scripts and their tests, the suite
+      runner, the shared Procfile.dev dev stack, and CI.
     setup: cexec modern-app uv sync --locked
     # The root's own Python only; the components in apps/ lint themselves. The
     # rule set and the Ruff version are pinned in the root pyproject.toml.
     lint:
       - cexec modern-app uv run ruff check scripts tools
+      # The formatter's check is on the tests alone: some of the scripts are not
+      # laid out by it.
+      - cexec modern-app uv run ruff format --check scripts/tests
       # The links of every doc, here and in the apps: each leads to a file and a
       # heading that are there.
       - cexec modern-app uv run python scripts/check-doc-links.py
@@ -17,13 +20,14 @@ projects:
       # Exit 0 valid, 1 invalid, 2 transport — a 2 is the validation service,
       # not this repository.
       - cexec aac-tools arch-validate docs/architecture/*.yaml
-    # No `test:` here on purpose. The root project owns `run-suite`
-    # (tools/suite_runner), which is CI's single entry point and runs the
-    # backend's suite and the frontend's two itself — declaring it here would make
-    # `kc project test` run the suites two extra times. The per-component
-    # verbs below are those same suites, once each. CI keeps using
-    # `uv run run-suite` because it also needs the JUnit XML, the retries
-    # and the ===SUITE_RESULT:=== markers the Jenkinsfile parses.
+    # The tests of the repository's own scripts, settings and pipeline
+    # (scripts/tests/), whole, whatever the driver says changed: on one process,
+    # so without the test suite lock, and with none of the driver's variables read.
+    # The root also has `run-suite` (tools/suite_runner), CI's entry point to the
+    # backend's suite and the frontend's two, which adds the JUnit XML, the retries
+    # and the ===SUITE_RESULT:=== markers that the build reads. It is no part of
+    # this verb: the components below run those same suites, once each.
+    test: cexec modern-app uv run pytest
 
   projects:backend:
     description: >-

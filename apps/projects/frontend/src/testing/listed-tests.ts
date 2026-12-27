@@ -9,8 +9,8 @@
  *   is red.
  * - `DEV_RERUN_TESTS` names such a list. The run executes each listed test REPEATS times, one at a
  *   time, and no other. A listed test the tree does not have is skipped and named in the output, and
- *   a name of another suite is skipped without a word. One under no app's folder is no suite's, and
- *   is named too: passed over in silence, it would make a green run of nothing.
+ *   a name of another suite, the root's own among them, is skipped without a word. One under no
+ *   suite's folder is named too: passed over in silence, it would make a green run of nothing.
  *
  * A selection's two, `DEV_CHANGED_FILES` and `DEV_NAMED_TESTS`, change nothing here: the suite runs
  * whole at every gate. No run retries a test, so one that fails at all is red.
@@ -47,11 +47,11 @@ export function listedTests(): ListedTests {
   const names = list ? [...new Set(readFileSync(list, 'utf8').split('\n').filter(Boolean))] : [];
   const own = names.filter((name) => name.startsWith(FRONTEND)).map((name) => name.slice(FRONTEND.length));
   const listed = list ? own.filter(isUnitTest) : undefined;
-  const ofNoApp = names.filter((name) => !/^apps\/[^/]+\//.test(name));
+  const ofNoSuite = names.filter((name) => !/^(?:apps\/[^/]+|scripts\/tests)\//.test(name));
   return {
     files: listed && [...new Set(listed.map((name) => name.split(SEPARATOR, 1)[0]))],
     settings: {
-      ...((failedTests || listed) && { reporters: [...configDefaults.reporters, listing(failedTests, listed, ofNoApp)] }),
+      ...((failedTests || listed) && { reporters: [...configDefaults.reporters, listing(failedTests, listed, ofNoSuite)] }),
       ...(listed && { testNamePattern: patternOf(listed), repeats: REPEATS - 1, maxWorkers: 1, passWithNoTests: true }),
     },
   };
@@ -79,9 +79,9 @@ const broke = (module: TestModule): boolean =>
 
 /**
  * Lists the run's reds in the file `failedTests`, and says which of the `listed` tests the tree does not
- * have, and which names are no suite's, `ofNoApp`.
+ * have, and which names are no suite's, `ofNoSuite`.
  */
-function listing(failedTests: string | undefined, listed: string[] | undefined, ofNoApp: string[]): Reporter {
+function listing(failedTests: string | undefined, listed: string[] | undefined, ofNoSuite: string[]): Reporter {
   return {
     onTestRunEnd(modules, unhandledErrors, reason) {
       const tests = modules.flatMap((module) => [...module.children.allTests()]);
@@ -93,7 +93,7 @@ function listing(failedTests: string | undefined, listed: string[] | undefined, 
       for (const name of listed ?? []) {
         if (!found.has(name)) console.log(`SKIPPED ${FRONTEND}${name} - not in this tree`);
       }
-      for (const name of ofNoApp) console.log(`SKIPPED ${name} - under no app's folder`);
+      for (const name of ofNoSuite) console.log(`SKIPPED ${name} - under no suite's folder`);
     },
   };
 }

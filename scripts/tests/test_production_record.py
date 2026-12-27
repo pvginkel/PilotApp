@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.scripts.support import Command, Repo, ends, git, load, run, says
+from scripts.tests.support import Command, Repo, ends, git, load, run, says
 
 NEVER = 30
 """Seconds a wait may take where the test expects it to end by itself, and that a

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.scripts.support import ROOT, ends
+from scripts.tests.support import ROOT, ends
 
 HARBOUR = {
     "CLAUDE.md": "# The harbour\n\nStart at [its page](docs/harbour.md).\n",

@@ -11,11 +11,12 @@
  * - `DEV_RERUN_TESTS` names such a list. The run executes each listed test REPEATS times and no
  *   other. No test is retried, so that no red is hidden: the detect-flakes mode is off
  *   (detect-flakes.ts). A listed test the tree does not have is skipped and named in the output,
- *   since the driver runs the same list on the commit before the phase, and a name of the unit suite
- *   or under another folder of an app's is skipped without a word. One under no app's folder is no
- *   suite's, and is named too: passed over in silence, it would make a green run of nothing. The two
- *   settings that only the command line has are the test verb's (.kubecoder/project.yaml): one worker
- *   over its four, which takes no test suite lock, and `--pass-with-no-tests`.
+ *   since the driver runs the same list on the commit before the phase, and a name of the unit suite,
+ *   under another folder of an app's or under that of the root's own suite is skipped without a word.
+ *   Any other is no suite's, and is named too: passed over in silence, it would make a green run of
+ *   nothing. The two settings that only the command line has are the test verb's
+ *   (.kubecoder/project.yaml): one worker over its four, which takes no test suite lock, and
+ *   `--pass-with-no-tests`.
  *
  * A test's name is what the output prints, less what moves: the path, every describe and the title,
  * `tests/shell/ask.spec.ts › <describe> › <title>`, with no project, line, column or tag. In a list
@@ -60,7 +61,7 @@ interface ReporterOptions {
   /** This suite's tests of the list the run executes. */
   listed?: string[];
   /** The names of that list that are no suite's. */
-  ofNoApp?: string[];
+  ofNoSuite?: string[];
 }
 
 /** Whether the run executes a list of tests alone. */
@@ -75,7 +76,7 @@ export function listedTests(): ListedTests {
   const names = list ? linesOf(list) : [];
   const own = names.filter(name => name.startsWith(FRONTEND)).map(name => name.slice(FRONTEND.length));
   const listed = list ? own.filter(name => !isAnotherSuites(name)) : undefined;
-  const options: ReporterOptions = { failedTests, listed, ofNoApp: names.filter(name => !isUnderAnApp(name)) };
+  const options: ReporterOptions = { failedTests, listed, ofNoSuite: names.filter(name => !isUnderASuitesFolder(name)) };
   return {
     grep: listed && grepOf(listed),
     repeatEach: listed ? REPEATS : 1,
@@ -90,9 +91,9 @@ export function linesOf(file: string): string[] {
     .filter(line => line !== '');
 }
 
-/** Whether a path, or a name that begins with one, is in a folder of an app's. */
-export function isUnderAnApp(path: string): boolean {
-  return /^apps\/[^/]+\//.test(path);
+/** Whether a name begins with a folder that a suite is in: an app's, or that of the root's own suite. */
+export function isUnderASuitesFolder(name: string): boolean {
+  return /^(?:apps\/[^/]+|scripts\/tests)\//.test(name);
 }
 
 /**
@@ -139,14 +140,14 @@ function grepOf(names: string[]): RegExp {
 export default class ListedTestsReporter implements Reporter {
   private readonly failedTests: string | undefined;
   private readonly listed: string[] | undefined;
-  private readonly ofNoApp: string[];
+  private readonly ofNoSuite: string[];
   private tests: TestCase[] = [];
   private broke = false;
 
   constructor(options: ReporterOptions = {}) {
     this.failedTests = options.failedTests;
     this.listed = options.listed && [...new Set(options.listed)];
-    this.ofNoApp = [...new Set(options.ofNoApp)];
+    this.ofNoSuite = [...new Set(options.ofNoSuite)];
   }
 
   onBegin(_config: FullConfig, suite: Suite): void {
@@ -179,8 +180,8 @@ export default class ListedTestsReporter implements Reporter {
     for (const name of gone) {
       console.log(`  SKIPPED ${FRONTEND}${name} - not in this tree`);
     }
-    for (const name of this.ofNoApp) {
-      console.log(`  SKIPPED ${name} - under no app's folder`);
+    for (const name of this.ofNoSuite) {
+      console.log(`  SKIPPED ${name} - under no suite's folder`);
     }
     console.log(
       `  🔂 ${this.listed.length - gone.length} of Playwright's ${this.listed.length} listed tests ran, ` +

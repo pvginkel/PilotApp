@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.scripts.scanned import KEY, MIXED, Pushed, key, merge, pushed_to
-from tests.scripts.support import git
+from scripts.tests.scanned import KEY, MIXED, Pushed, key, merge, pushed_to
+from scripts.tests.support import git
 
 
 @pytest.fixture

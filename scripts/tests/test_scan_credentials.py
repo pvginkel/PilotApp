@@ -16,7 +16,7 @@ from urllib.parse import quote, quote_plus
 
 import pytest
 
-from tests.scripts.scanned import (
+from scripts.tests.scanned import (
     GENERATED,
     GITHUB,
     JENKINS,
@@ -27,7 +27,7 @@ from tests.scripts.scanned import (
     merge,
     pushed_to,
 )
-from tests.scripts.support import Repo, git
+from scripts.tests.support import Repo, git
 
 LITERAL = "a literal password, token or key"
 

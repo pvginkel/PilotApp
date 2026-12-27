@@ -29,7 +29,7 @@ import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ReporterDescription } from '@playwright/test';
 import type { FullConfig, Reporter, Suite, TestCase } from '@playwright/test/reporter';
-import { APP, escaped, FRONTEND, isAnotherSuites, isUnderAnApp, linesOf, nameOf, patternOf, SEPARATOR, TEST_DIR } from './listed-tests';
+import { APP, escaped, FRONTEND, isAnotherSuites, isUnderASuitesFolder, linesOf, nameOf, patternOf, SEPARATOR, TEST_DIR } from './listed-tests';
 
 const CHANGED_FILES_VARIABLE = 'DEV_CHANGED_FILES';
 const NAMED_TESTS_VARIABLE = 'DEV_NAMED_TESTS';
@@ -152,10 +152,10 @@ function namesPath(source: string, path: string): boolean {
 const COPIED = new RegExp(`^(?:.*? )??(?:(?:${FRONTEND})?${TEST_DIR})?(\\S+\\.spec\\.ts)(?::\\d+)*(?= |$)(.*)$`);
 const BEHIND = /(?: @\S+| \(retry #\d+\)| \([\d.]+[a-z]+\)| ─+)+$/;
 
-/** Whether a name's path is in a folder of an app's that is not this suite's: a spec of another app's, for one. */
+/** Whether a name's path is in the folder of a suite that is not this one: a spec of another app's, for one. */
 function isUnderAnotherFolder(name: string): boolean {
   const path = /^(?:.*? )??(\S+\.spec\.ts)/.exec(name)?.[1] ?? name;
-  return isUnderAnApp(path) && !path.startsWith(FRONTEND);
+  return isUnderASuitesFolder(path) && !path.startsWith(FRONTEND);
 }
 
 /** A name as the tests are found by: a path and what is behind it, or as it is where it has no path. */

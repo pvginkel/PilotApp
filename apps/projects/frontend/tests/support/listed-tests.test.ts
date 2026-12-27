@@ -81,11 +81,11 @@ const GONE = inList([
   'tests/shell/gone.spec.ts › passes',
   'tests/shell/greens.spec.ts › pass',
 ]);
-// One as the output prints it, which a list does not have, and one with half a folder.
-const OF_NO_APP = [PASSES, `frontend/${PASSES}`];
+// One as the output prints it, which a list does not have, one with half a folder, and one beside the root's suite.
+const OF_NO_SUITE = [PASSES, `frontend/${PASSES}`, 'scripts/test_a.py::test_passes'];
 const SKIPPED = [
   ...GONE.map((name) => `  SKIPPED ${name} - not in this tree\n`),
-  ...OF_NO_APP.map((name) => `  SKIPPED ${name} - under no app's folder\n`),
+  ...OF_NO_SUITE.map((name) => `  SKIPPED ${name} - under no suite's folder\n`),
 ].join('');
 
 // The backend's suite's, and the unit suite's two: one beside the app's code, and one of the tooling's.
@@ -94,6 +94,8 @@ const UNIT_TESTS = 'apps/projects/frontend/src/lib/links.test.ts > Links in text
 const TOOLING_TESTS = 'apps/projects/frontend/tests/support/links.test.ts > Links in text > shows a.spec.ts › b';
 // Another app's, of a test that this one has too.
 const ANOTHER_APPS = `apps/core/frontend/${PASSES}`;
+// The root's.
+const ROOTS = 'scripts/tests/test_a_script.py::test_shows[a.spec.ts › b]';
 
 describe('The tests that went red', () => {
   let dir: string;
@@ -162,7 +164,8 @@ describe('The tests that went red', () => {
     { left: 'one of the unit suite', name: UNIT_TESTS },
     { left: 'one of the unit suite’s tooling', name: TOOLING_TESTS },
     { left: 'another app’s', name: ANOTHER_APPS },
-    { left: 'one of no app’s', name: PASSES },
+    { left: 'the root’s', name: ROOTS },
+    { left: 'one of no suite’s', name: PASSES },
   ]) {
     test(`leave nothing to execute: ${left}`, () => {
       const list = join(dir, 'rerun-tests.txt');
@@ -260,7 +263,7 @@ test('passes', () => {});
   test('run again alone, five times each on one worker, and none is retried', async (context) => {
     const tree = invented(context);
 
-    const nested = await rerun(tree, [...inList([FLAKY, ...PASS_FIXED]), ...GONE, ...OF_NO_APP]);
+    const nested = await rerun(tree, [...inList([FLAKY, ...PASS_FIXED]), ...GONE, ...OF_NO_SUITE]);
 
     expect(nested.status, nested.output).toBe(1);
     expect(nested.workers).toBe(1);
@@ -288,10 +291,10 @@ test('passes', () => {});
     expect(tree.listed()).toEqual(listed);
   });
 
-  test('pass with nothing to execute: what the tree does not have or no app has is skipped and named, the other suites’ without a word', async (context) => {
+  test('pass with nothing to execute: what the tree does not have or no suite has is skipped and named, the other suites’ without a word', async (context) => {
     const tree = invented(context);
 
-    const nested = await rerun(tree, [GONE[0], PYTESTS, GONE[1], UNIT_TESTS, TOOLING_TESTS, ANOTHER_APPS, GONE[2], ...OF_NO_APP]);
+    const nested = await rerun(tree, [GONE[0], PYTESTS, GONE[1], UNIT_TESTS, TOOLING_TESTS, ANOTHER_APPS, ROOTS, GONE[2], ...OF_NO_SUITE]);
 
     expect(nested.status, nested.output).toBe(0);
     expect(nested.executed).toEqual({});
@@ -300,6 +303,7 @@ test('passes', () => {});
     expect(nested.output).not.toContain('test_items.py');
     expect(nested.output).not.toContain('links.test.ts');
     expect(nested.output).not.toContain('apps/core/');
+    expect(nested.output).not.toContain('test_a_script.py');
   });
 
   test('are the suite’s own by its config, which lists the reds and takes a list', async (context) => {

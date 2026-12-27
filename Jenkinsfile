@@ -1,9 +1,9 @@
 // Tests PilotApp and builds its images side by side: Playwright's suite, the frontend's unit suite once
 // Playwright's is over, and each half of the backend's, every one in a Kubernetes Job of its own, and in
-// the pod the pilot-sync sidecar's, the editors' proxy's and the collector's tests and the pilot,
-// pilot-ui, pilot-sync, pilot-collector and pilot-codeproxy images, each pushed as dev-<n>. Once all of
-// it is green, it moves the images' dev-latest to dev-<n> and pins all but pilot-sync into PilotDeploy's
-// main, which Argo CD syncs to pilot-dev.
+// the pod the tests of the repository's own scripts, the pilot-sync sidecar's, the editors' proxy's and
+// the collector's, and the pilot, pilot-ui, pilot-sync, pilot-collector and pilot-codeproxy images, each
+// pushed as dev-<n>. Once all of it is green, it moves the images' dev-latest to dev-<n> and pins all but
+// pilot-sync into PilotDeploy's main, which Argo CD syncs to pilot-dev.
 //
 // A push that changed only docs or environment configuration since the last green build has none of
 // that to do: its build skips all of it and ends green, and its page says since which build.
@@ -91,7 +91,7 @@ pipeline {
             yamlMergeStrategy merge()
             // golang runs the image this environment's `go` tool runs (.kubecoder/config.yaml), so a
             // failure of the sidecar's or the editors' proxy's tests here is one there too.
-            // modern-app-toolchain, the validation Jobs' image, runs the collector's.
+            // modern-app-toolchain, the validation Jobs' image, runs the collector's and the root's.
             yaml podYaml(templates: ['k8s', 'modern-app-toolchain'], images: [
                 [image: 'registry:5000/kube-coder-go-toolchain:latest', name: 'golang'],
             ])
@@ -125,7 +125,7 @@ pipeline {
                     String lastGreen = checkedOut.GIT_PREVIOUS_SUCCESSFUL_COMMIT
                     String builds = "${env.WORKSPACE_TMP}/builds.json"
                     writeFile file: builds, text: judged(lastGreen, currentBuild), encoding: 'UTF-8'
-                    // The judgment is a script so that the backend's suite tests it.
+                    // The judgment is a script so that the root's suite tests it.
                     container('modern-app-toolchain') {
                         String skip = sh(script: "scripts/skip-build.py '${builds}'", returnStdout: true).trim()
                         if (skip) {
@@ -307,6 +307,23 @@ pipeline {
                             withEnv(['UV_PROJECT_ENVIRONMENT=/tmp/collector-venv', 'PYTHONDONTWRITEBYTECODE=1']) {
                                 sh '''
                                     cd apps/projects/collector
+                                    uv sync --locked
+                                    uv run --no-sync pytest -p no:cacheprovider
+                                '''
+                            }
+                        }
+                    }
+                }
+
+                // The tests of the repository's own scripts, settings and pipeline (scripts/tests). They
+                // are no suite of a validation Job: those install the root without its dev group, which
+                // these run on, and have a tree without .git. They need no service, and leave the tree
+                // as the collector's do.
+                stage('Test root') {
+                    steps {
+                        container('modern-app-toolchain') {
+                            withEnv(['UV_PROJECT_ENVIRONMENT=/tmp/root-venv', 'PYTHONDONTWRITEBYTECODE=1']) {
+                                sh '''
                                     uv sync --locked
                                     uv run --no-sync pytest -p no:cacheprovider
                                 '''

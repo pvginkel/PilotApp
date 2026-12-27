@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.scripts.support import ROOT, git
+from scripts.tests.support import ROOT, git
 
 _APPS = ("core", "projects")
 

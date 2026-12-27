@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.scripts.scanned import GITHUB
-from tests.scripts.support import Repo, ends, git, load
+from scripts.tests.scanned import GITHUB
+from scripts.tests.support import Repo, ends, git, load
 
 EXCERPT = "Ada wrote that the lamp goes out at nine."
 

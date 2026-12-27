@@ -23,7 +23,7 @@ from typing import Any
 
 import pytest
 
-from tests.scripts.rolled import (
+from scripts.tests.rolled import (
     AGAIN,
     AGAIN_STARTING,
     COMPLETED,
@@ -47,8 +47,8 @@ from tests.scripts.rolled import (
     Stage,
     Step,
 )
-from tests.scripts.support import ROOT, Command, ends, git, load, run, says
-from tests.support.serving import Serving
+from scripts.tests.serving import Serving
+from scripts.tests.support import ROOT, Command, ends, git, load, run, says
 
 NEVER = 30
 """Seconds the check may watch where the test expects it to end by itself, and

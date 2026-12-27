@@ -34,8 +34,8 @@ full test run before the slice review reads the code. Every other run is on [a s
 tests](#the-tests-a-gate-selects), whose green is never taken for a full run's. The build of the
 push, `PilotApp/Build-Main`, is the second full run. A session that reads a count reads it off the log
 of the driver's run, which the row it is given names, so that a suite that collected nothing is not
-taken for a green one. A test log ends on its suite's count: the backend's and the collector's
-`N passed in …`, Playwright's `N skipped` and `N passed (…)`, the frontend's unit suite's
+taken for a green one. A test log ends on its suite's count: the backend's, the collector's and the
+root's `N passed in …`, Playwright's `N skipped` and `N passed (…)`, the frontend's unit suite's
 ([`unit-tests.md`](../apps/projects/docs/unit-tests.md)) `Test Files  N passed (N)` and `Tests  N passed (N)`, its start
 and its duration after them, and the sidecar's and the editors' proxy's a line per package, `ok`, or
 `?` for one with no tests, as each program's `cmd/` is. No gate is known red, so a red is the work's
@@ -48,6 +48,25 @@ from the root, has built the two programs its worker runs ([`ui.md`](../apps/pro
 lock and starts at once. A run expected to take more than about 5 minutes is no targeted check
 ([the lock](#the-test-suite-lock)). The frontend's unit suite, which never takes the lock, is given
 the files, or one test ([`unit-tests.md`](../apps/projects/docs/unit-tests.md#running-it)).
+
+## The root's own suite
+
+**The tests of the repository's own scripts, settings and pipeline are a suite of the root's**, in
+`scripts/tests/`: those of the scripts in `scripts/`, of the commands in `.aiworkflowrc` and
+`.kubecoder/project.yaml`, of what the `Jenkinsfile` runs and pins, and the look through the whole
+tree for a committed transcript. It is the component `root`'s `test`, a plain pytest on one process,
+on the dev group of the root's `pyproject.toml`. It needs no service, takes no lock and is over in
+about two minutes:
+
+```bash
+kc project test --project root
+cexec modern-app uv run pytest scripts/tests/test_skip_build.py   # a targeted check, from the root
+```
+
+It imports nothing from `apps/`, and no app's suite imports from it: where the two hold two sides of
+one thing, as the names of [the backend's halves](#the-halves-ci-runs), each holds its own side. It
+reads none of the driver's variables, so it runs whole at every gate it is in and lists no reds.
+The build runs it in its own pod, in the stage `Test root`.
 
 ## The tests a gate selects
 
@@ -63,19 +82,17 @@ The driver sets two variables on the `kc project test` of a phase's gate, each t
 `DEV_CHANGED_FILES`, the paths the phase changed, and `DEV_NAMED_TESTS`, the tests its code-writers
 named in their verdicts, one a line. The backend's and the frontend's `test` verbs then run their
 selection in place of the suite. The frontend's unit suite, the collector's, the sidecar's and the
-editors' proxy's run whole.
+editors' proxy's run whole, and so does [the root's own](#the-roots-own-suite). A gate on the
+repository's own files alone, as `scripts/`, `docs/` or `.aiworkflowrc`, runs the root's suite and no
+other.
 
 **What the changed paths select goes by the app they are in**, by its folder:
 
 - **With one under `apps/projects/`**, whichever part of the app it is in, the backend and Playwright
   each select what is listed for them below, and by the changed files outside the app too. A change to
   `codeproxy/` alone selects no spec, but the core opens an editor through the proxy.
-- **With none there and one outside every app's folder**, as `scripts/`, `docs/` or `.aiworkflowrc`,
-  the backend's is the tests on the repository's own files and no other (D432), and Playwright's is
-  empty. Those tests are in the backend's suite, and its script lists them as `ON_THE_REPOSITORY`:
-  `backend/tests/scripts/`, on the scripts and the settings, `backend/tests/test_halves.py`, on the
-  pipeline, and `backend/tests/test_no_transcript_file.py`, on the whole tree.
-- **With all of them in other apps' folders**, both are empty.
+- **With none there**, both are empty: a change of another app's or of the repository's own files is
+  none of today's app's.
 
 The named tests are in a selection whatever changed. An empty one passes: the backend's at once, with
 no lock, and Playwright's once it has made its build and taken the lock.
@@ -101,8 +118,8 @@ build run the whole suites.
   does; for a folder's `conftest.py`, the folder's tests. `backend/tests/conftest.py` selects
   nothing;
 - a fixed set, `FIXED_SET` there: the tests of the models, the schemas, the migrations, the
-  utilities, the block DSL and the repository's scripts, the files at the root of `backend/tests/`,
-  and two that read the app's source. A new file at that root is in it, and one that is slow goes
+  utilities and the block DSL, the files at the root of `backend/tests/`, and two that read the
+  app's source. A new file at that root is in it, and one that is slow goes
   into `NOT_IN_FIXED_SET`.
 
 **Playwright's selection** for a change of the app's (`frontend/tests/support/selected-tests.ts`), on
@@ -124,7 +141,7 @@ and in the backend each other changed file of `backend/` that selected nothing:
 ```
 NOT FOUND tests/services/test_gone.py::test_one - a named test, not in this tree
 NO TESTS apps/projects/backend/app/schemas/people.py - a changed file that selects none by itself
-🎯 2391 of the backend's tests selected: changed test files 56, changed modules 158, other changed files 146, named tests 7, fixed set 2176, the repository's own files 0.
+🎯 2391 of the backend's tests selected: changed test files 56, changed modules 158, other changed files 146, named tests 7, fixed set 2176.
 ```
 
 ## The halves CI runs
@@ -156,6 +173,8 @@ is what the suite prints, less what moves from run to run:
 - **The unit suite's** is the test file's path, every describe and the title, joined by ` > `:
   `apps/projects/frontend/src/lib/links.test.ts > Links in text > an environment name without a
   number links only as “the … environment”`.
+- **The root's** is pytest's node id as the suite prints it:
+  `scripts/tests/test_skip_build.py::test_every_stage_after_the_checkout_is_skipped`.
 
 **A name for a gate**, one a code-writer gives in its verdict's `tests`, may leave out the app's
 folder, up to and with `backend/` or `frontend/`: it is then the name as the suite prints it,
@@ -165,8 +184,8 @@ describe, or at a test without its parameters, and stands for every test under i
 name, nor is a title without its path. Playwright's may also be a line that a run prints for the
 test, an attempt's, its failure's heading or the summary's, or the one that `playwright test --list`
 prints. A name that finds nothing is a `NOT FOUND` in the gate's log and turns nothing red, so a
-wrong one is easily missed. Another suite's name, by its folder or its shape, is no `NOT FOUND`, and
-a unit test's selects nothing, since its suite runs whole.
+wrong one is easily missed. Another suite's name, by its folder or its shape, is no `NOT FOUND`. A
+unit test's and a test of the root's select nothing, since their suites run whole.
 
 ## The tests that went red, run again alone
 
@@ -186,8 +205,9 @@ build of the push lists it measures the same way, where they are few enough to r
   of the five keeps the run red and is listed. A name here is a test's whole name, its app's folder
   included. Each suite takes its own and passes over another suite's without a word. One that the
   tree does not have is skipped and named, `SKIPPED <name> - not in this tree`, and so is one that
-  begins with no app's folder, `SKIPPED <name> - under no app's folder`. A run with nothing left to
-  execute passes, so a green one is read by these lines and by its count.
+  begins with neither an app's folder nor `scripts/tests/`, `SKIPPED <name> - under no suite's
+  folder`. A run with nothing left to execute passes, so a green one is read by these lines and by
+  its count.
 
 A session tells a flaky test from a broken one the same way. The path is absolute, since each verb
 runs in its component's folder:
@@ -204,16 +224,17 @@ rebased ([`slice-delivery.md`](slice-delivery.md#where-the-session-delivers)): t
 verbs, and each suite once, directly, at its verb's settings, its counts read from that run (D279).
 The backend runs on eight processes, Playwright at four workers on the test-mode build
 ([`ui.md`](../apps/projects/docs/ui.md#testing-it)), once the editors' proxy and the fake editor that its workers run are
-built, and the frontend's unit suite, the collector, the sidecar and the editors' proxy as their
-verbs run them. A `kc project` verb prints its output only on failure, so read its exit code
-directly and never through a pipe; a direct run writes its output to a file under `tmp/` and has its
-exit code read beside it. `TEST_SUITE_LOCK_WAIT=1` has the backend's and Playwright's wait for the
-test suite lock ([below](#the-test-suite-lock)), as their verbs do:
+built, and the root's own suite, the frontend's unit suite, the collector, the sidecar and the
+editors' proxy as their verbs run them. A `kc project` verb prints its output only on failure, so
+read its exit code directly and never through a pipe; a direct run writes its output to a file under
+`tmp/` and has its exit code read beside it. `TEST_SUITE_LOCK_WAIT=1` has the backend's and
+Playwright's wait for the test suite lock ([below](#the-test-suite-lock)), as their verbs do:
 
 ```bash
 kc project build
 kc project lint
 mkdir -p tmp/suites
+cexec modern-app uv run pytest > tmp/suites/root.log 2>&1; echo "exit $?"; tail -1 tmp/suites/root.log
 TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'cd apps/projects/backend && uv run pytest -n 8' > tmp/suites/backend.log 2>&1; echo "exit $?"; tail -1 tmp/suites/backend.log
 cexec modern-app sh -c 'cd apps/projects/collector && uv run pytest' > tmp/suites/collector.log 2>&1; echo "exit $?"; tail -1 tmp/suites/collector.log
 cexec go apps/projects/codeproxy/scripts/build.sh; echo "exit $?"

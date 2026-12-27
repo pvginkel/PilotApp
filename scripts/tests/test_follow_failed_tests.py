@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from tests.scripts.followed import (
+from scripts.tests.followed import (
     LAMP,
     LAMPS_NAME,
     LEFT_OUT,
@@ -18,7 +18,7 @@ from tests.scripts.followed import (
     case,
     following,
 )
-from tests.scripts.support import ROOT, git, load
+from scripts.tests.support import ROOT, git, load
 
 
 @pytest.fixture

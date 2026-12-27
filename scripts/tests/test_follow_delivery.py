@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from tests.scripts.followed import (
+from scripts.tests.followed import (
     DEPLOY_MODEL,
     LAMPS_NAME,
     MAIN,
@@ -28,7 +28,7 @@ from tests.scripts.followed import (
     report,
     resets,
 )
-from tests.scripts.support import GIT_ALONE, ROOT, Repo, ends, git, load, says
+from scripts.tests.support import GIT_ALONE, ROOT, Repo, ends, git, load, says
 
 
 @pytest.fixture

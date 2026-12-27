@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.scripts.scanned import GENERATED, GITHUB, JENKINS, Pushed, pushed_to
-from tests.scripts.support import ROOT, Repo, ends, git
+from scripts.tests.scanned import GENERATED, GITHUB, JENKINS, Pushed, pushed_to
+from scripts.tests.support import ROOT, Repo, ends, git
 
 
 @pytest.fixture
