@@ -1,7 +1,7 @@
 # This file is the collector's (apps/projects/collector/Dockerfile), whose image
 # is built with the repository's root as its context: everything is left out but
-# what that file copies. The image of Core's backend is built from it too, with a
-# list of its own beside its Dockerfile, which the builder takes before this one.
+# what that file copies. Core's two images are built from it too, each with a list
+# of its own beside its Dockerfile, which the builder takes before this one.
 # The other images' contexts are their own directories in apps/projects/:
 # backend/, frontend/ and codeproxy/, each with a .dockerignore of its own, and
 # sidecar/, with none.
