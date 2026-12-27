@@ -155,6 +155,8 @@ describe('A step back up the drill path', () => {
     expect(up('t=l8&by=pturn&m=cost.sum&dr=project:p1@project&dr=psession:s1@qweek&col=none', 0)).toBe('t=l8&by=psession&p=time,qweek&m=cost.sum&dr=project:p1@project&col=none');
     expect(up('t=qw&by=pturn&m=cost.sum&dr=project:p1&dr=psession:s1&col=none', 0)).toBe('t=qw&by=psession&m=cost.sum&dr=project:p1&col=none');
     expect(up('t=qw&by=pturn&m=cost.sum&dr=project:p1&dr=psession:s1&col=none', -1)).toBe('t=qw&by=project&m=cost.sum&col=none');
+    // Not what the project opens, its Pilot sessions.
+    expect(up('t=qw&by=conversation&m=cost.sum&dr=project:p1&dr=pturn:36&col=none', 0)).toBe('t=qw&by=pturn&m=cost.sum&dr=project:p1&col=none');
   });
 });
 

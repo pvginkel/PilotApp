@@ -155,11 +155,11 @@ test('The choice of the dots is automatic until picked, its circled i saying wha
 test('The band’s length is two numbers, live though the band draws nothing: a shorter one brings it back; each is taken as its field ends on it, and what is no number gives way', async () => {
   const onState = moves();
   const TURNS = turns(6);
-  /** Six turns, whose band is drawn from the first past both numbers on. */
-  const rolled = (state: ViewState) => {
-    const from = Math.max(state.roll.read - 1, state.roll.before);
-    return series('turn_seq', [panel('cost.sum', { label: 'Cost', stacks: true, band: TURNS.map((_, at) => (at < from ? null : quartiles([at - 1, at, at + 1]))) })], TURNS, { address: `#dash/${answerKey(state)}`, roll: state.roll });
-  };
+  /** Six turns too few for a band at the numbers the view opens on, and with one from the third on once 2 are drawn before it. */
+  const NONE = TURNS.map(() => null);
+  const BAND = [null, null, ...[2, 3, 4, 5].map((at) => quartiles([at - 1, at, at + 1]))];
+  const rolled = (state: ViewState) =>
+    series('turn_seq', [panel('cost.sum', { label: 'Cost', stacks: true, band: state.roll.before === 2 ? BAND : NONE })], TURNS, { address: `#dash/${answerKey(state)}`, roll: state.roll });
   const screen = await mount(<HeadedView cardHead from={IN_ORDER} answer={rolled} onState={onState} />);
   const { band } = panelOf(screen, 0);
   const said = screen.getByTestId('dashboard.series.said');

@@ -100,13 +100,14 @@ test.each([
 });
 
 test.each([
-  { which: 'handbook', title: null, reads: 'Handbook' },
-  { which: 'journal', title: null, reads: 'Journal' },
+  { which: 'handbook', title: null, reads: 'Handbook', icon: 'lucide-notebook-text' },
+  { which: 'journal', title: null, reads: 'Journal', icon: 'lucide-book-text' },
   // The project document is born with its project's name for its title.
-  { which: 'project', title: 'Recipes', reads: 'Recipes' },
-] as const)('the $which reads Empty before its first save, titled $reads', async ({ which, title, reads }) => {
+  { which: 'project', title: 'Recipes', reads: 'Recipes', icon: 'lucide-file-text' },
+] as const)('the $which reads Empty before its first save, titled $reads under its icon', async ({ which, title, reads, icon }) => {
   const at = await opened(which, { title });
   await expect.element(at.head).toHaveTextContent(reads);
+  await expect.element(at.title.css('svg')).toHaveClass(icon);
   await expect.element(at.empty).toHaveTextContent('Empty');
   for (const absent of [at.document, at.foot, at.writing]) expect(absent.query()).toBeNull();
 });
