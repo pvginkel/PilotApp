@@ -127,7 +127,14 @@ paths = [
 ]
 
 # The files held to the line limit, here and in the spec repo's three split
-# design pages, and the source held to qlty's two bars (the refactor check).
+# design pages, and the source held to one of qlty's two bars, a function's
+# complexity (the refactor check).
+#
+# The other bar, identical code, is off: two apps from one template hold the same
+# files on purpose, and the check takes each such pair for a copy, for the run
+# loop to merge into one that both use, where no app may use another's code. It
+# comes back on, by this line taken out, once the check looks within one app
+# (AIWF-429).
 [refactor]
 max_lines = 1000
 paths = ["**/*.py", "**/*.ts", "**/*.tsx", "**/*.go", "**/*.md"]
@@ -138,3 +145,4 @@ spec_paths = [
     "design/ui-conventions.md", "design/ui-conventions/**/*.md",
 ]
 qlty = true
+identical_code = false
