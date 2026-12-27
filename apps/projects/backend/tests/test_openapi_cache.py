@@ -91,7 +91,6 @@ def test_frontend_openapi_cache_matches_the_backend(tmp_path: Path) -> None:
             "apps/projects/frontend/openapi-cache/openapi.json does not match the "
             "backend's OpenAPI document. Run scripts/regenerate-openapi.py --frontend "
             "from the repository root, and commit the cache with the regenerated "
-            "client.\n"
-            + "\n".join(_differences(cached, current)),
+            "client.\n" + "\n".join(_differences(cached, current)),
             pytrace=False,
         )
