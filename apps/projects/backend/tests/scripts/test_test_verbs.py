@@ -1,17 +1,27 @@
 """What the `test:` verbs of `.kubecoder/project.yaml` run by the driver's
 variables: a gate's selection is on as many workers as the whole suite, and so
 takes the test suite lock, and a list of tests alone is on one process and takes
-none. The frontend's unit suite never takes it, and runs whole."""
+none. The frontend's unit suite never takes it, and runs whole. And the folders
+of the components, which the names in such a list begin with."""
 
 import re
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
 
-_PROJECT = Path(__file__).resolve().parents[5] / ".kubecoder" / "project.yaml"
+from tests.scripts.support import ROOT, load
+from tests.support.failed_tests import BACKEND
+
+
+def _components() -> dict[str, Any]:
+    text = (ROOT / ".kubecoder" / "project.yaml").read_text()
+    components: dict[str, Any] = yaml.safe_load(text)["projects"]
+    return components
+
 
 _STUBS = {
     # The tool container's name off, and the command run here.
@@ -31,7 +41,7 @@ def run_verb(tmp_path: Path) -> Callable[..., str]:
         stub.chmod(0o755)
 
     def run(component: str, *, waits: str = "1", **variables: str) -> str:
-        verb = yaml.safe_load(_PROJECT.read_text())["projects"][component]["test"]
+        verb = _components()[component]["test"]
         if isinstance(verb, list):
             # The statements before the last build what the tests run; they
             # run no test and read none of the variables.
@@ -53,14 +63,14 @@ def run_verb(tmp_path: Path) -> Callable[..., str]:
 def test_the_backends_selection_is_on_the_suites_processes_and_its_list_on_one(
     run_verb: Callable[..., str],
 ) -> None:
-    whole = re.fullmatch(r"uv run pytest -n (\d+)", run_verb("backend"))
+    whole = re.fullmatch(r"uv run pytest -n (\d+)", run_verb("projects:backend"))
     assert whole is not None
 
     assert int(whole[1]) > 1
-    assert run_verb("backend", DEV_CHANGED_FILES="/changed") == (
+    assert run_verb("projects:backend", DEV_CHANGED_FILES="/changed") == (
         f"uv run python -m tests.support.select_tests {whole[1]}"
     )
-    assert run_verb("backend", DEV_RERUN_TESTS="/red") == (
+    assert run_verb("projects:backend", DEV_RERUN_TESTS="/red") == (
         "uv run python -m tests.support.rerun_tests"
     )
 
@@ -68,16 +78,16 @@ def test_the_backends_selection_is_on_the_suites_processes_and_its_list_on_one(
 def test_playwrights_selection_is_on_the_suites_workers_and_its_list_on_one(
     run_verb: Callable[..., str],
 ) -> None:
-    whole = run_verb("frontend")
+    whole = run_verb("projects:frontend")
     workers = re.fullmatch(r"pnpm playwright test --workers=(\d+)", whole)
     assert workers is not None
 
     assert int(workers[1]) > 1
-    assert run_verb("frontend", DEV_CHANGED_FILES="/changed") == (
+    assert run_verb("projects:frontend", DEV_CHANGED_FILES="/changed") == (
         f"{whole} --pass-with-no-tests"
     )
     # The later count wins.
-    assert run_verb("frontend", DEV_RERUN_TESTS="/red") == (
+    assert run_verb("projects:frontend", DEV_RERUN_TESTS="/red") == (
         f"{whole} --workers=1 --pass-with-no-tests"
     )
 
@@ -89,4 +99,27 @@ def test_the_unit_suite_is_one_command_whatever_the_driver_says_and_waits_for_no
     run_verb: Callable[..., str], variables: dict[str, str]
 ) -> None:
     # Its config takes the list of tests (frontend/src/testing/listed-tests.ts).
-    assert run_verb("frontend-unit", waits="", **variables) == "pnpm test:unit"
+    command = run_verb("projects:frontend-unit", waits="", **variables)
+    assert command == "pnpm test:unit"
+
+
+def test_a_failed_tests_name_begins_with_its_components_folder(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    follow = load("follow-delivery", monkeypatch)
+    folders = {name: made.get("cwd") for name, made in _components().items()}
+
+    # The frontend's two suites hold theirs to it in their own `listed-tests.test.ts`.
+    assert BACKEND == f"{folders['projects:backend']}/"
+    assert follow.BACKEND == folders["projects:backend"]
+    assert follow.FRONTEND == folders["projects:frontend"]
+    assert follow.FRONTEND == folders["projects:frontend-unit"]
+
+
+def test_a_component_of_an_app_has_its_app_before_the_colon() -> None:
+    components = _components()
+    del components["root"]
+
+    assert {name: name.partition(":")[0] for name in components} == {
+        name: Path(made["cwd"]).parts[1] for name, made in components.items()
+    }

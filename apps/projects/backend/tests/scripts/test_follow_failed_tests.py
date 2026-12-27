@@ -71,14 +71,24 @@ class TestTheList:
         assert followed.follow() == 1
 
         assert followed.list.read_text().splitlines() == [
-            "packages/pilot-dsl/tests/test_reader.py::TestRead::test_a_page",
-            "src/lib/lamp.test.ts > A lamp > “On > off” > is read, dim",
-            "tests/services/test_lamp.py::TestLamp::TestWick"
-            "::test_burns[a/b.c::d › e-[1]]",
-            "tests/services/test_lamp.py::test_is_dim",
-            "tests/services/test_lamp.py::test_is_lit",
-            "tests/shell/lamp.spec.ts › A lamp › “On › off” › is read, live",
-            "tests/support/lamps.test.ts > every lamp is counted",
+            *(
+                f"apps/projects/backend/{name}"
+                for name in [
+                    "packages/pilot-dsl/tests/test_reader.py::TestRead::test_a_page",
+                    "tests/services/test_lamp.py::TestLamp::TestWick"
+                    "::test_burns[a/b.c::d › e-[1]]",
+                    "tests/services/test_lamp.py::test_is_dim",
+                    "tests/services/test_lamp.py::test_is_lit",
+                ]
+            ),
+            *(
+                f"apps/projects/frontend/{name}"
+                for name in [
+                    "src/lib/lamp.test.ts > A lamp > “On > off” > is read, dim",
+                    "tests/shell/lamp.spec.ts › A lamp › “On › off” › is read, live",
+                    "tests/support/lamps.test.ts > every lamp is counted",
+                ]
+            ),
         ]
 
     def test_goes_by_the_files_of_the_commit_that_was_built(

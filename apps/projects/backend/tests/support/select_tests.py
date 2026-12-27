@@ -3,7 +3,8 @@ on eight processes. The backend's ``test:`` statement (.kubecoder/project.yaml)
 is this run where ``DEV_CHANGED_FILES`` names a file of changed paths, one a line
 from the repository's root. The run loop's driver sets it at a phase's gate and
 at every gate after the full test run, and beside it ``DEV_NAMED_TESTS``, a file
-of the tests the phase named, one a line, as failed_tests.py lists them.
+of the tests the phase named, one a line: as failed_tests.py lists them, or as
+the suite prints them, without the backend's folder.
 
 A selection is the union of five parts: the changed test files, the tests of each
 changed module, the tests that rest on another changed file, the named tests and
@@ -38,8 +39,12 @@ from typing import Any
 
 import pytest
 
-from tests.support.failed_tests import add_failed_tests, take_failed_tests_file
-from tests.support.rerun_tests import is_frontends, lines_of
+from tests.support.failed_tests import (
+    BACKEND,
+    add_failed_tests,
+    take_failed_tests_file,
+)
+from tests.support.rerun_tests import is_under_an_app, lines_of
 
 CHANGED_FILES_VARIABLE = "DEV_CHANGED_FILES"
 NAMED_TESTS_VARIABLE = "DEV_NAMED_TESTS"
@@ -78,9 +83,6 @@ PARTS = (CHANGED_TESTS, MODULES, OTHER_FILES, NAMED_TESTS, FIXED)
 # The key under which a worker is handed the selection: its whole files and the
 # named tests.
 _SELECTED = "selected_tests"
-
-# The backend, from the repository's root.
-BACKEND = "apps/projects/backend/"
 
 _TEST_FILE = re.compile(
     BACKEND + r"(?:tests|packages/[^/]+/tests)/(?:.+/)?test_[^/]+\.py"
@@ -257,11 +259,23 @@ class TestTree:
         return tests
 
 
+def _is_another_suites(name: str) -> bool:
+    """Whether a named test, ``name``, is one of another suite: by its folder, or,
+    where it has none of an app's, one of the frontend's two by its path,
+    ``tests/shell/ask.spec.ts › <describe> › <title>`` or
+    ``src/lib/links.test.ts > <describe> > <title>``."""
+    if is_under_an_app(name):
+        return not name.startswith(BACKEND)
+    path = name.partition("::")[0]
+    return ".spec.ts" in path or ".test.ts" in path
+
+
 def _names(name: str, test: str) -> bool:
     """Whether a named test, ``name``, stands for ``test``: one that stops at a
     file, a class or a test without its parameters does for every test under
     it."""
-    return test == name or test.startswith((f"{name}::", f"{name}["))
+    own = name.removeprefix(BACKEND)
+    return test == own or test.startswith((f"{own}::", f"{own}["))
 
 
 class SelectedTests:
@@ -320,7 +334,7 @@ class Selection:
 
     def files(self) -> list[str]:
         """The files that hold the selection."""
-        named = {name.partition("::")[0] for name in self._named}
+        named = {name.partition("::")[0].removeprefix(BACKEND) for name in self._named}
         return sorted(
             set[str]().union(*self._by_part.values(), named & self._tree.test_files)
         )
@@ -379,7 +393,9 @@ def main(workers: str) -> int:
     named = lines_of(Path(os.environ.pop(NAMED_TESTS_VARIABLE)))
 
     selection = Selection(
-        TestTree(Path()), changed, (name for name in named if not is_frontends(name))
+        TestTree(Path()),
+        changed,
+        (name for name in named if not _is_another_suites(name)),
     )
     files = selection.files()
     if not files:

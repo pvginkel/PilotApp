@@ -12,7 +12,7 @@ import type { FullResult } from '@playwright/test/reporter';
 import { afterEach, beforeEach, describe, expect, test, vi, type TestContext } from 'vitest';
 import { detectFlakes } from './detect-flakes';
 import { begun, inventedTest, type InventedTest } from './invented-suite';
-import ListedTestsReporter, { listedTests, REPEATS } from './listed-tests';
+import ListedTestsReporter, { FRONTEND as LISTED_UNDER, listedTests, REPEATS } from './listed-tests';
 import { FRONTEND, InventedTree, LISTS_ARGS, playwright, PLAYWRIGHT_MODULE } from './nested-runs';
 
 // Two are red, and with INVENTED_FIX set one alone, in the first of its repeats: a red test costs a worker.
@@ -57,6 +57,9 @@ test.describe('Asking', () => {
 });
 `;
 
+/** These names of this suite's as a list has them. */
+const inList = (names: string[]): string[] => names.map((name) => `apps/projects/frontend/${name}`);
+
 const FLAKY = 'tests/reds.spec.ts › passes after its first attempt';
 const FAILS = 'tests/reds.spec.ts › Asking › a question › shows a › b';
 const PASSES = 'tests/shell/greens.spec.ts › passes';
@@ -73,17 +76,24 @@ const PASS_FIXED = [
   PASSES,
 ];
 
-const GONE = [
+const GONE = inList([
   'tests/shell/greens.spec.ts › Asking › passes too',
   'tests/shell/gone.spec.ts › passes',
   'tests/shell/greens.spec.ts › pass',
-];
-const SKIPPED = GONE.map((name) => `  SKIPPED ${name} - not in this tree\n`).join('');
+]);
+// One as the output prints it, which a list does not have, and one with half a folder.
+const OF_NO_APP = [PASSES, `frontend/${PASSES}`];
+const SKIPPED = [
+  ...GONE.map((name) => `  SKIPPED ${name} - not in this tree\n`),
+  ...OF_NO_APP.map((name) => `  SKIPPED ${name} - under no app's folder\n`),
+].join('');
 
 // The backend's suite's, and the unit suite's two: one beside the app's code, and one of the tooling's.
-const PYTESTS = 'tests/api/test_items.py::TestList::test_shows[a.spec.ts › b]';
-const UNIT_TESTS = 'src/lib/links.test.ts > Links in text > shows a.spec.ts › b';
-const TOOLING_TESTS = 'tests/support/links.test.ts > Links in text > shows a.spec.ts › b';
+const PYTESTS = 'apps/projects/backend/tests/api/test_items.py::TestList::test_shows[a.spec.ts › b]';
+const UNIT_TESTS = 'apps/projects/frontend/src/lib/links.test.ts > Links in text > shows a.spec.ts › b';
+const TOOLING_TESTS = 'apps/projects/frontend/tests/support/links.test.ts > Links in text > shows a.spec.ts › b';
+// Another app's, of a test that this one has too.
+const ANOTHER_APPS = `apps/core/frontend/${PASSES}`;
 
 describe('The tests that went red', () => {
   let dir: string;
@@ -120,10 +130,18 @@ describe('The tests that went red', () => {
     );
 
     expect(readFileSync(failedTests, 'utf8')).toBe(
-      'tests/shell/ask.spec.ts › opens\n' +
-        'tests/shell/ask.spec.ts › Asking › a question › shows a › b\n' +
-        'tests/shell/ask.spec.ts › passes on a retry\n',
+      'apps/projects/frontend/tests/shell/ask.spec.ts › opens\n' +
+        'apps/projects/frontend/tests/shell/ask.spec.ts › Asking › a question › shows a › b\n' +
+        'apps/projects/frontend/tests/shell/ask.spec.ts › passes on a retry\n',
     );
+  });
+
+  test('begin with the folder that the suite’s component has', () => {
+    const components = readFileSync(join(FRONTEND, '../../../.kubecoder/project.yaml'), 'utf8');
+
+    const [, folder] = /^ {2}projects:frontend:\n(?:(?: {4}.*)?\n)*? {4}cwd: (.+)$/m.exec(components)!;
+
+    expect(LISTED_UNDER).toBe(`${folder}/`);
   });
 
   test('leave an empty file where there are none', () => {
@@ -143,6 +161,8 @@ describe('The tests that went red', () => {
     { left: 'one of the backend’s suite', name: PYTESTS },
     { left: 'one of the unit suite', name: UNIT_TESTS },
     { left: 'one of the unit suite’s tooling', name: TOOLING_TESTS },
+    { left: 'another app’s', name: ANOTHER_APPS },
+    { left: 'one of no app’s', name: PASSES },
   ]) {
     test(`leave nothing to execute: ${left}`, () => {
       const list = join(dir, 'rerun-tests.txt');
@@ -185,7 +205,7 @@ describe.concurrent('The tests that went red in a run of Playwright’s', () => 
     expect(nested.executed[FLAKY], nested.output).toEqual(['failed', 'passed']);
     const [first, ...added] = tree.listed() ?? [];
     expect(first).toBe(PYTESTS);
-    expect(added.sort()).toEqual([FAILS, FLAKY]);
+    expect(added.sort()).toEqual(inList([FAILS, FLAKY]));
   });
 
   const BREAKS = [
@@ -228,7 +248,7 @@ test('passes', () => {});
   test('leave no file after a spec that does not load, and are not said to be gone', async (context) => {
     const tree = invented(context, { 'tests/shell/broken.spec.ts': "import './no-such-module';\n" });
 
-    const nested = await rerun(tree, [PASSES]);
+    const nested = await rerun(tree, inList([PASSES]));
 
     expect(nested.status, nested.output).toBe(1);
     expect(nested.output).toContain('no-such-module');
@@ -240,7 +260,7 @@ test('passes', () => {});
   test('run again alone, five times each on one worker, and none is retried', async (context) => {
     const tree = invented(context);
 
-    const nested = await rerun(tree, [FLAKY, ...PASS_FIXED, ...GONE]);
+    const nested = await rerun(tree, [...inList([FLAKY, ...PASS_FIXED]), ...GONE, ...OF_NO_APP]);
 
     expect(nested.status, nested.output).toBe(1);
     expect(nested.workers).toBe(1);
@@ -249,15 +269,29 @@ test('passes', () => {});
       [FLAKY]: ['failed', ...passed.slice(1)],
       ...Object.fromEntries(PASS_FIXED.map((name) => [name, passed])),
     });
-    expect(tree.listed()).toEqual([FLAKY]);
+    expect(tree.listed()).toEqual(inList([FLAKY]));
     expect(REPEATS).toBe(5);
     expect(nested.output).toContain(`${SKIPPED}  🔂 9 of Playwright's 12 listed tests ran, 5 times each and never retried.`);
   });
 
-  test('pass with nothing to execute: those the tree does not have are skipped and named, the other suites’ without a word', async (context) => {
+  test('run again by the very list that a run left', async (context) => {
+    const tree = invented(context);
+    await tree.run(['--grep=shows a › b']);
+    const listed = tree.listed()!;
+    expect(listed).toEqual(inList([FAILS]));
+    rmSync(tree.failedTests);
+
+    // Without INVENTED_FIX, so that it is as red as it was.
+    const nested = await tree.run(LISTS_ARGS, { DEV_RERUN_TESTS: tree.writeLines('rerun-tests.txt', listed) });
+
+    expect(nested.executed, nested.output).toEqual({ [FAILS]: Array<string>(REPEATS).fill('failed') });
+    expect(tree.listed()).toEqual(listed);
+  });
+
+  test('pass with nothing to execute: what the tree does not have or no app has is skipped and named, the other suites’ without a word', async (context) => {
     const tree = invented(context);
 
-    const nested = await rerun(tree, [GONE[0], PYTESTS, GONE[1], UNIT_TESTS, TOOLING_TESTS, GONE[2]]);
+    const nested = await rerun(tree, [GONE[0], PYTESTS, GONE[1], UNIT_TESTS, TOOLING_TESTS, ANOTHER_APPS, GONE[2], ...OF_NO_APP]);
 
     expect(nested.status, nested.output).toBe(0);
     expect(nested.executed).toEqual({});
@@ -265,15 +299,19 @@ test('passes', () => {});
     expect(nested.output).toContain(`${SKIPPED}  🔂 0 of Playwright's 3 listed tests ran, 5 times each and never retried.`);
     expect(nested.output).not.toContain('test_items.py');
     expect(nested.output).not.toContain('links.test.ts');
+    expect(nested.output).not.toContain('apps/core/');
   });
 
   test('are the suite’s own by its config, which lists the reds and takes a list', async (context) => {
     const tree = invented(context);
-    const list = tree.writeLines('rerun-tests.txt', [
-      // Any test of the suite's.
-      'tests/infrastructure/test-suite-lock.spec.ts › The test suite lock › is held by this run, taken in its runner',
-      'tests/shell/gone.spec.ts › passes',
-    ]);
+    const list = tree.writeLines(
+      'rerun-tests.txt',
+      inList([
+        // Any test of the suite's.
+        'tests/infrastructure/test-suite-lock.spec.ts › The test suite lock › is held by this run, taken in its runner',
+        'tests/shell/gone.spec.ts › passes',
+      ]),
+    );
 
     // Names the tests the run would execute, and executes none.
     const nested = await playwright(FRONTEND, ['--list', '--pass-with-no-tests'], {

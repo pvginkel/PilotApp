@@ -139,14 +139,20 @@ const shapeOf = (line: string): string =>
 const shapesIn = (output: string, words: string): string[] =>
   [...new Set(output.split('\n').filter((line) => line.includes('[invented] › ') && line.includes(words)).map(shapeOf))].sort();
 
-// The unit suite's as its own runs print one, and as its lists have it, one of the tooling's too.
+// The backend's and the unit suite's, as the runs print one and as the lists have it, one of the
+// tooling's too. And another app's of tests that this one has too.
 const OTHER_SUITES = [
   'tests/api/test_items.py::TestList::test_shows[names.spec.ts › b]',
   ' FAIL  |browser| src/components/names.browser.test.tsx > Naming > shows names.spec.ts › b',
   ' FAIL  |tooling| tests/shell/names.test.ts > Naming > copied a › b',
+  'apps/projects/backend/tests/api/test_items.py::TestList::test_shows[names.spec.ts › b]',
+  'apps/projects/frontend/src/lib/names.test.ts > Naming',
   'src/lib/names.test.ts > Naming',
   'src/lib/names.test.ts',
   'tests/shell/names.test.ts',
+  `apps/core/frontend/${NAMES_SPEC}`,
+  `apps/core/frontend/${NAMES_SPEC} › Naming › copied on [x] (2)`,
+  `  ✘  12 [invented] › apps/core/frontend/${NAMES_SPEC}:13:8 › Naming › copied on [x] (2) (1.2s)`,
 ];
 
 describe('A selection', () => {
@@ -229,6 +235,8 @@ describe('A selection', () => {
     { name: 'tests/shell/names.spec.ts', tests: 10 },
     { name: 'apps/projects/frontend/tests/shell/names.spec.ts:7', tests: 10 },
     { name: 'tests/shell/names.spec.ts › Naming', tests: 10 },
+    { name: 'apps/projects/frontend/tests/shell/names.spec.ts › Naming › a part › one', tests: 1 },
+    { name: 'tests/shell/names.spec.ts › Naming › copied by reads.spec.ts', tests: 1 },
     { name: '[invented] › tests/shell/names.spec.ts:13:8 › Naming › a part @outer', tests: 2 },
   ]) {
     test(`takes every test under ${name}`, async () => {
@@ -243,6 +251,8 @@ describe('A selection', () => {
     const gone = [
       'tests/shell/gone.spec.ts › Naming',
       'tests/shell/names.spec.ts › Naming › a pa',
+      'apps/projects/frontend/tests/shell/names.spec.ts › Naming › a pa',
+      'frontend/tests/shell/names.spec.ts › Naming',
       'Naming › copied on [x] (2)',
     ];
 
@@ -290,7 +300,7 @@ describe.concurrent('A selection in a run of Playwright’s', () => {
         'apps/projects/frontend/src/components/shell/names.tsx',
       ],
       [
-        COPIED[0].name,
+        `apps/projects/frontend/${COPIED[0].name}`,
         PRINTED['a retry'](COPIED[1]),
         PRINTED['the summary’s line'](COPIED[2]),
         PRINTED['a run that only names them'](COPIED[3]),
@@ -310,7 +320,7 @@ describe.concurrent('A selection in a run of Playwright’s', () => {
       ...Object.fromEntries(namesOf(COPIED).map((name) => [name, ['passed']])),
       [THE_CORE.name]: ['passed'],
     });
-    expect(tree.listed()?.sort()).toEqual([FAILS.name, FLAKY]);
+    expect(tree.listed()?.sort()).toEqual([`apps/projects/frontend/${FAILS.name}`, `apps/projects/frontend/${FLAKY}`]);
     expect(nested.output).toMatch(
       /\n {2}🎯 9 of Playwright's tests selected: changed specs 2, specs that read a changed file 2, named tests 4, core 1\.\n$/,
     );

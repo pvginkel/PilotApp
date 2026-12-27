@@ -324,7 +324,7 @@ Some things have no counterpart here, and a test of them is a spec:
 ## Running it
 
 ```bash
-kc project test --project frontend-unit                                            # whole, as a gate runs it
+kc project test --project projects:frontend-unit                                   # whole, as a gate runs it
 cexec modern-app sh -c 'cd apps/projects/frontend && pnpm test:unit --project unit'              # one project: unit, browser, touch or tooling
 cexec modern-app sh -c 'cd apps/projects/frontend && pnpm test:unit src/lib/links.test.ts'       # one file
 cexec modern-app sh -c 'cd apps/projects/frontend && pnpm test:unit src/testing/capabilities.browser.test.tsx -t "The pointer > a link underlines"'   # one test

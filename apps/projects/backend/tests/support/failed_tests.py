@@ -1,9 +1,11 @@
 """The list of the tests that went red, the backend's side
 (frontend/tests/support/listed-tests.ts). The run loop's driver names a file in
 ``DEV_FAILED_TESTS`` on a gate's ``kc project test``, and a run that completes
-adds each test that went red in it to that file, one node id a line, as the
-whole suite prints it: a test that passed only on a rerun too. It adds nothing
-where none did, and leaves the file there. A run that broke leaves the file as
+adds each test that went red in it to that file, one name a line: a test that
+passed only on a rerun too. A name is the node id as the whole suite prints it,
+with the backend's folder from the repository's root before it, since one list
+may hold the tests of every suite of every app. The run adds nothing where none
+went red, and leaves the file there. A run that broke leaves the file as
 it found it, none where there was none, since what it could list is less than
 what is red. The driver measures a red gate on the listed tests alone
 (rerun_tests.py), and by full runs where it has no list.
@@ -19,6 +21,10 @@ from pathlib import Path
 import pytest
 
 FAILED_TESTS_VARIABLE = "DEV_FAILED_TESTS"
+
+# The backend, from the repository's root: what each of its names in a list
+# begins with.
+BACKEND = "apps/projects/backend/"
 
 # How a run ends that ran every test it had to, by pytest's own exit code. Any
 # other is a run that broke: 2 where a file does not collect on one process.
@@ -75,4 +81,4 @@ class FailedTests:
 
     def pytest_sessionfinish(self, exitstatus: int) -> None:
         if not self._broke and exitstatus in _COMPLETED:
-            add_failed_tests(self._file, self._red)
+            add_failed_tests(self._file, (f"{BACKEND}{test}" for test in self._red))

@@ -103,7 +103,7 @@ and in the backend each other changed file of `backend/` that selected nothing:
 
 ```
 NOT FOUND tests/services/test_gone.py::test_one - a named test, not in this tree
-NO TESTS backend/app/schemas/people.py - a changed file that selects none by itself
+NO TESTS apps/projects/backend/app/schemas/people.py - a changed file that selects none by itself
 🎯 2391 of the backend's tests selected: changed test files 56, changed modules 158, other changed files 146, named tests 7, fixed set 2176.
 ```
 
@@ -122,27 +122,31 @@ cexec modern-app sh -c 'cd apps/projects/backend && uv run pytest -n 3 --half 2/
 
 ## A test's name
 
-A test has one name wherever tests are listed or named, the one its suite prints less what moves from
-run to run:
+A test has one name in every list of tests. It begins with its test file's path from the root of the
+repository, so it says its app and its suite, and one list can hold the tests of them all. The rest
+is what the suite prints, less what moves from run to run:
 
-- **The backend's** is pytest's node id from `backend/`:
-  `tests/services/test_price_service.py::TestPriceAsFamily::test_only_the_models_named_are_given_one`,
-  its parameters in brackets behind it, or `packages/pilot-dsl/tests/test_reader.py::…` for a
-  package's.
-- **Playwright's** is the spec's path from `frontend/`, every describe and the title, joined by ` › `:
-  `tests/shell/beat.spec.ts › A page's beat › beats at once when the project it shows changes`. It has
-  no project, line, column or tag.
-- **The unit suite's** is the test file's path from `frontend/`, every describe and the title,
-  joined by ` > `: `src/lib/links.test.ts > Links in text > an environment name without a number
-  links only as “the … environment”`.
+- **The backend's** is pytest's node id behind `apps/projects/backend/`:
+  `apps/projects/backend/tests/services/test_price_service.py::TestPriceAsFamily::test_only_the_models_named_are_given_one`,
+  its parameters in brackets behind it, or
+  `apps/projects/backend/packages/pilot-dsl/tests/test_reader.py::…` for a package's.
+- **Playwright's** is the spec's path, every describe and the title, joined by ` › `:
+  `apps/projects/frontend/tests/shell/beat.spec.ts › A page's beat › beats at once when the project
+  it shows changes`. It has no project, line, column or tag.
+- **The unit suite's** is the test file's path, every describe and the title, joined by ` > `:
+  `apps/projects/frontend/src/lib/links.test.ts > Links in text > an environment name without a
+  number links only as “the … environment”`.
 
-**A name for a gate**, one a code-writer gives in its verdict's `tests`, may stop at the file, at a
-class or a describe, or at a test without its parameters, and stands for every test under it. A
-folder is no name, nor is a title without its path. Playwright's may also be a line that a run
-prints for the test, an attempt's, its failure's heading or the summary's, or the one that
-`playwright test --list` prints. A name that finds nothing is a `NOT FOUND` in the gate's log and
-turns nothing red, so a wrong one is easily missed. A unit test's name selects nothing and is no
-`NOT FOUND`, since its suite runs whole.
+**A name for a gate**, one a code-writer gives in its verdict's `tests`, may leave out the app's
+folder, up to and with `backend/` or `frontend/`: it is then the name as the suite prints it,
+`tests/services/test_price_service.py::…`. With another app's folder it finds no test here, and with
+a part of the folder, as `frontend/tests/…`, none anywhere. It may stop at the file, at a class or a
+describe, or at a test without its parameters, and stands for every test under it. A folder is no
+name, nor is a title without its path. Playwright's may also be a line that a run prints for the
+test, an attempt's, its failure's heading or the summary's, or the one that `playwright test --list`
+prints. A name that finds nothing is a `NOT FOUND` in the gate's log and turns nothing red, so a
+wrong one is easily missed. Another suite's name, by its folder or its shape, is no `NOT FOUND`, and
+a unit test's selects nothing, since its suite runs whole.
 
 ## The tests that went red, run again alone
 
@@ -159,16 +163,18 @@ build of the push lists it measures the same way, where they are few enough to r
   than what is red.
 - **`DEV_RERUN_TESTS=<file>`**: the run executes the tests this file lists and no other, each five
   times on one process, and reruns none (D375), so that no red is hidden: a test that fails in any
-  of the five keeps the run red and is listed. A name here is a test's whole name. One that the tree
-  does not have is skipped and named, `SKIPPED <name> - not in this tree`, and a run with nothing
-  left to execute passes.
+  of the five keeps the run red and is listed. A name here is a test's whole name, its app's folder
+  included. Each suite takes its own and passes over another suite's without a word. One that the
+  tree does not have is skipped and named, `SKIPPED <name> - not in this tree`, and so is one that
+  begins with no app's folder, `SKIPPED <name> - under no app's folder`. A run with nothing left to
+  execute passes, so a green one is read by these lines and by its count.
 
 A session tells a flaky test from a broken one the same way. The path is absolute, since each verb
 runs in its component's folder:
 
 ```bash
-mkdir -p tmp && echo 'tests/services/test_price_service.py::TestPriceAsFamily::test_only_the_models_named_are_given_one' > tmp/red-tests
-DEV_RERUN_TESTS="$PWD/tmp/red-tests" kc project test --project backend   # --project frontend for a spec's, which builds first, frontend-unit for a unit test's
+mkdir -p tmp && echo 'apps/projects/backend/tests/services/test_price_service.py::TestPriceAsFamily::test_only_the_models_named_are_given_one' > tmp/red-tests
+DEV_RERUN_TESTS="$PWD/tmp/red-tests" kc project test --project projects:backend   # projects:frontend for a spec's, which builds first, projects:frontend-unit for a unit test's
 ```
 
 ## A full run by hand

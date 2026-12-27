@@ -62,7 +62,9 @@ def case(file: str, name: str, status: str = "FAILED") -> dict[str, Any]:
 LAMP = case("tests.services.test_lamp.TestLamp", "test_it_burns")
 """A failed test of the backend's."""
 
-LAMPS_NAME = "tests/services/test_lamp.py::TestLamp::test_it_burns"
+LAMPS_NAME = (
+    "apps/projects/backend/tests/services/test_lamp.py::TestLamp::test_it_burns"
+)
 
 
 @dataclass

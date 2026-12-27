@@ -294,6 +294,15 @@ def test_fails():
 _NAMED_FILE = "tests/engine/test_named.py"
 _PLAYWRIGHTS = "tests/shell/ask.spec.ts › Asking › shows a.py::test_b"
 _UNIT_TESTS = "src/lib/links.test.ts > Links in text > shows a.py::test_b"
+_OTHER_SUITES = [
+    _PLAYWRIGHTS,
+    _UNIT_TESTS,
+    f"apps/projects/frontend/{_PLAYWRIGHTS}",
+    f"apps/projects/frontend/{_UNIT_TESTS}",
+    # Another app's, of tests that this one has too.
+    f"apps/core/backend/{_NAMED_FILE}",
+    f"apps/core/backend/{_NAMED_FILE}::TestNamedToo::test_one_more[a]",
+]
 
 
 @pytest.fixture
@@ -361,14 +370,14 @@ class TestSelection:
                 "apps/projects/frontend/src/lone.tsx",
             ],
             [
-                "tests/engine/test_named_whole.py",
+                # In either form: as the suite prints a test, and as a list has it.
+                "apps/projects/backend/tests/engine/test_named_whole.py",
                 f"{_NAMED_FILE}::TestNamed",
-                f"{_NAMED_FILE}::TestNamedToo::test_one",
+                f"apps/projects/backend/{_NAMED_FILE}::TestNamedToo::test_one",
                 f"{_NAMED_FILE}::TestNamedToo::test_one_more[b]",
                 f"{_NAMED_FILE}::TestNamed::test_gone",
-                "tests/engine/test_gone.py::test_one",
-                _PLAYWRIGHTS,
-                _UNIT_TESTS,
+                "apps/projects/backend/tests/engine/test_gone.py::test_one",
+                *_OTHER_SUITES,
             ],
         )
 
@@ -397,7 +406,9 @@ class TestSelection:
             **{(name, "RERUN"): 2 for name in [fails, packages]},
             **{(name, "FAILED"): 1 for name in [fails, packages]},
         }
-        assert sorted(listed_in(failed_tests)) == sorted([fails, flaky, packages])
+        assert sorted(listed_in(failed_tests)) == [
+            f"apps/projects/backend/{name}" for name in [packages, fails, flaky]
+        ]
         said = [
             line
             for line in result.outlines
@@ -408,8 +419,8 @@ class TestSelection:
             "this tree",
             f"NOT FOUND {_NAMED_FILE}::TestNamed::test_gone - a named test, not in "
             "this tree",
-            "NOT FOUND tests/engine/test_gone.py::test_one - a named test, not in "
-            "this tree",
+            "NOT FOUND apps/projects/backend/tests/engine/test_gone.py::test_one - a "
+            "named test, not in this tree",
             "NO TESTS apps/projects/backend/app/api/lone.py - a changed file that selects none by "
             "itself",
             # The models' test is a changed one and one of the fixed set.

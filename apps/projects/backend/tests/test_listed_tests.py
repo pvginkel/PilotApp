@@ -136,6 +136,12 @@ def pytest_runtest_logfinish():
         raise RuntimeError("The worker broke")
 """
 
+
+def _in_list(names: Iterable[str]) -> list[str]:
+    """These names of the backend's as a list has them."""
+    return [f"apps/projects/backend/{name}" for name in names]
+
+
 # The names as the whole suite prints them.
 _FLAKY = "tests/test_reds.py::test_passes_after_its_first_attempt"
 _ERRORS = "tests/test_reds.py::test_errors"
@@ -157,8 +163,15 @@ _ALL_REDS = [*_REDS_BUT_ONE, "tests/test_reds.py::test_fails_too"]
 
 _PASSES = "tests/test_greens.py::test_passes"
 
-_PLAYWRIGHTS = "tests/shell/ask.spec.ts › Asking › shows a.py::test_b"
-_UNIT_TESTS = "src/lib/links.test.ts > Links in text > shows a.py::test_b"
+_PLAYWRIGHTS = (
+    "apps/projects/frontend/tests/shell/ask.spec.ts › Asking › shows a.py::test_b"
+)
+_UNIT_TESTS = (
+    "apps/projects/frontend/src/lib/links.test.ts > Links in text > shows a.py::test_b"
+)
+# Another app's, of a test that this one has too.
+_ANOTHER_APPS = f"apps/core/backend/{_PASSES}"
+_OTHER_SUITES = [_PLAYWRIGHTS, _UNIT_TESTS, _ANOTHER_APPS]
 
 # On the run's one process, and on xdist's workers.
 _PROCESSES = pytest.mark.parametrize(
@@ -200,7 +213,7 @@ class TestFailedTests:
         assert result.ret == pytest.ExitCode.TESTS_FAILED
         first, *listed = listed_in(failed_tests)
         assert first == _PLAYWRIGHTS
-        assert sorted(listed) == sorted(_ALL_REDS)
+        assert sorted(listed) == sorted(_in_list(_ALL_REDS))
         # The flaky one is listed as one that passed only on a rerun.
         result.stdout.fnmatch_lines([f"FLAKY {_FLAKY} - passed only on a rerun"])
 
@@ -304,7 +317,7 @@ class TestRerunTests:
     ) -> None:
         variables_gone = "tests/test_greens.py::test_the_variables_are_gone"
 
-        result = rerun([*_REDS_BUT_ONE, variables_gone])
+        result = rerun(_in_list([*_REDS_BUT_ONE, variables_gone]))
 
         assert result.ret == pytest.ExitCode.TESTS_FAILED
         assert outcomes_of(result) == {
@@ -317,50 +330,82 @@ class TestRerunTests:
             (_ERRORS_AT_ITS_END, "ERROR"): REPEATS,
             (variables_gone, "PASSED"): REPEATS,
         }
-        assert sorted(listed_in(failed_tests)) == sorted(_REDS_BUT_ONE)
+        assert sorted(listed_in(failed_tests)) == sorted(_in_list(_REDS_BUT_ONE))
+
+    def test_takes_the_very_list_that_a_run_left(
+        self,
+        pytester: pytest.Pytester,
+        rerun: Callable[[Iterable[str]], pytest.RunResult],
+        failed_tests: Path,
+    ) -> None:
+        pytester.runpytest_subprocess()
+        listed = listed_in(failed_tests)
+        failed_tests.unlink()
+
+        result = rerun(listed)
+
+        assert {test for test, _ in outcomes_of(result)} == set(_ALL_REDS)
+        # The flaky one passes from its second attempt on, which was the run's.
+        assert set(listed) - set(listed_in(failed_tests)) == set(_in_list([_FLAKY]))
 
     def test_a_packages_test_alone_keeps_the_name_the_whole_suite_gives_it(
         self,
         rerun: Callable[[Iterable[str]], pytest.RunResult],
         failed_tests: Path,
     ) -> None:
-        result = rerun([_PACKAGES])
+        result = rerun(_in_list([_PACKAGES]))
 
         assert result.ret == pytest.ExitCode.TESTS_FAILED
         assert outcomes_of(result) == {(_PACKAGES, "FAILED"): REPEATS}
-        assert listed_in(failed_tests) == [_PACKAGES]
+        assert listed_in(failed_tests) == _in_list([_PACKAGES])
 
-    def test_skips_what_the_tree_does_not_have_and_names_it(
+    def test_skips_and_names_what_the_tree_does_not_have_and_what_no_app_has(
         self,
         rerun: Callable[[Iterable[str]], pytest.RunResult],
         failed_tests: Path,
     ) -> None:
-        gone = [
-            "tests/test_greens.py::test_gone",
-            f"{_FAILS_ON}[gone]",
-            "tests/test_gone.py::test_passes",
-        ]
+        gone = _in_list(
+            [
+                "tests/test_greens.py::test_gone",
+                f"{_FAILS_ON}[gone]",
+                "tests/test_gone.py::test_passes",
+            ]
+        )
+        # One as the suite prints it, which a list does not have, and one with
+        # half a folder.
+        of_no_app = [_FLAKY, f"backend/{_PASSES}"]
 
-        result = rerun([gone[0], _PASSES, *gone[1:], _PLAYWRIGHTS, _UNIT_TESTS])
+        result = rerun(
+            [gone[0], *_in_list([_PASSES]), *of_no_app, *gone[1:], *_OTHER_SUITES]
+        )
 
         assert result.ret == pytest.ExitCode.OK
         assert outcomes_of(result) == {(_PASSES, "PASSED"): REPEATS}
         assert listed_in(failed_tests) == []
         assert [line for line in result.outlines if line.startswith("SKIPPED")] == [
-            f"SKIPPED {name} - not in this tree" for name in gone
+            *(f"SKIPPED {name} - not in this tree" for name in gone),
+            *(f"SKIPPED {name} - under no app's folder" for name in of_no_app),
         ]
-        assert "ask.spec.ts" not in result.stdout.str()
-        assert "links.test.ts" not in result.stdout.str()
+        for name in _OTHER_SUITES:
+            assert name not in result.stdout.str()
 
     @pytest.mark.parametrize(
         "name",
         [
-            "tests/test_greens.py::test_gone",
-            "tests/test_gone.py::test_passes",
-            _PLAYWRIGHTS,
-            _UNIT_TESTS,
+            *_in_list(
+                ["tests/test_greens.py::test_gone", "tests/test_gone.py::test_a"]
+            ),
+            *_OTHER_SUITES,
+            _PASSES,
         ],
-        ids=["no such test", "no such file", "Playwright's", "the unit suite's"],
+        ids=[
+            "no such test",
+            "no such file",
+            "Playwright's",
+            "the unit suite's",
+            "another app's",
+            "no app's",
+        ],
     )
     def test_passes_with_nothing_left_to_execute(
         self,

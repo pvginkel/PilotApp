@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, test, type TestContext } from 'vitest';
+import { FRONTEND as LISTED_UNDER } from './listed-tests';
 
 const FRONTEND = join(import.meta.dirname, '../..');
 
@@ -107,8 +108,18 @@ const RED_NAMES = [
 ];
 const PASSES = 'src/shell/greens.test.ts > passes';
 
-const PYTESTS = 'tests/api/test_items.py::TestList::test_shows[src/a.test.ts > b]';
-const PLAYWRIGHTS = 'tests/shell/ask.spec.ts › Asking › reads tests/support/a.test.ts > b';
+/** These names of this suite's as a list has them. */
+const inList = (names: string[]): string[] => names.map((name) => `apps/projects/frontend/${name}`);
+
+const PYTESTS = 'apps/projects/backend/tests/api/test_items.py::TestList::test_shows[src/a.test.ts > b]';
+// Playwright's, and another app's of a test that this one has too.
+const OTHER_SUITES = [
+  PYTESTS,
+  'apps/projects/frontend/tests/shell/ask.spec.ts › Asking › reads tests/support/a.test.ts > b',
+  `apps/core/frontend/${PASSES}`,
+];
+// One as the output prints it, which a list does not have, and one with half a folder.
+const OF_NO_APP = ['src/shell/greens.test.ts > passes too', 'frontend/src/shell/greens.test.ts > passes'];
 
 /** The test's own tree of invented tests, whose runs list their reds in `failed-tests.txt`. */
 function invented({ onTestFinished }: TestContext, more: Record<string, string> = {}) {
@@ -165,7 +176,15 @@ describe.concurrent('The tests that went red', { timeout: 60_000 }, () => {
 
     expect(nested.status, nested.output).toBe(1);
     expect(nested.listed?.[0]).toBe(PYTESTS);
-    expect(nested.listed?.slice(1).sort()).toEqual([...RED_NAMES].sort());
+    expect(nested.listed?.slice(1).sort()).toEqual(inList(RED_NAMES).sort());
+  });
+
+  test('begin with the folder that the suite’s component has', () => {
+    const components = readFileSync(join(FRONTEND, '../../../.kubecoder/project.yaml'), 'utf8');
+
+    const [, folder] = /^ {2}projects:frontend-unit:\n(?:(?: {4}.*)?\n)*? {4}cwd: (.+)$/m.exec(components)!;
+
+    expect(LISTED_UNDER).toBe(`${folder}/`);
   });
 
   test('leave an empty file where there are none', async (context) => {
@@ -188,22 +207,43 @@ describe.concurrent('The tests that went red', { timeout: 60_000 }, () => {
     });
   }
 
-  test('run again alone, five times each, and what the tree does not have is named, the other suites’ without a word', async (context) => {
-    const gone = ['src/shell/greens.test.ts > Asking > passes too', 'src/gone.test.ts > passes', 'src/shell/greens.test.ts > pass'];
+  test('run again alone, five times each, and what the tree does not have or no app has is named, the other suites’ without a word', async (context) => {
+    const gone = inList(['src/shell/greens.test.ts > Asking > passes too', 'src/gone.test.ts > passes', 'src/shell/greens.test.ts > pass']);
 
-    const nested = await invented(context).rerun([...RED_NAMES, PYTESTS, PASSES, PLAYWRIGHTS, ...gone]);
+    const nested = await invented(context).rerun([...inList([...RED_NAMES, PASSES]), ...OTHER_SUITES, ...OF_NO_APP, ...gone]);
 
     expect(nested.status, nested.output).toBe(1);
     expect(nested.ran.sort()).toEqual([...RED_NAMES, PASSES].sort().flatMap((name) => Array<string>(5).fill(name)));
-    expect(nested.listed?.sort()).toEqual([...RED_NAMES].sort());
-    expect(nested.output.match(/^SKIPPED .*$/gm)).toEqual(gone.map((name) => `SKIPPED ${name} - not in this tree`));
+    expect(nested.listed?.sort()).toEqual(inList(RED_NAMES).sort());
+    expect(nested.output.match(/^SKIPPED .*$/gm)).toEqual([
+      ...gone.map((name) => `SKIPPED ${name} - not in this tree`),
+      ...OF_NO_APP.map((name) => `SKIPPED ${name} - under no app's folder`),
+    ]);
   });
 
-  test('pass with nothing to execute', async (context) => {
-    const nested = await invented(context).rerun([PYTESTS, 'src/gone.test.ts > passes', PLAYWRIGHTS]);
+  test('run again by the very list that a run left', async (context) => {
+    const tree = invented(context);
+    const { listed } = await tree.run([]);
+    rmSync(tree.failedTests);
 
-    expect(nested.status, nested.output).toBe(0);
-    expect(nested.ran).toEqual([]);
-    expect(nested.listed).toEqual([]);
+    const nested = await tree.rerun(listed!);
+
+    expect(nested.listed?.sort(), nested.output).toEqual(listed!.sort());
+    expect(nested.output).not.toContain('SKIPPED');
   });
+
+  for (const { left, names, skipped } of [
+    { left: 'the other suites’, without a word', names: OTHER_SUITES, skipped: null },
+    { left: 'one the tree does not have', names: inList(['src/gone.test.ts > passes']), skipped: 'not in this tree' },
+    { left: 'one of no app’s', names: OF_NO_APP.slice(0, 1), skipped: "under no app's folder" },
+  ]) {
+    test(`pass with nothing to execute: ${left}`, async (context) => {
+      const nested = await invented(context).rerun(names);
+
+      expect(nested.status, nested.output).toBe(0);
+      expect(nested.ran).toEqual([]);
+      expect(nested.listed).toEqual([]);
+      expect(nested.output.match(/^SKIPPED .*$/gm)).toEqual(skipped && [`SKIPPED ${names[0]} - ${skipped}`]);
+    });
+  }
 });

@@ -485,6 +485,7 @@ def _name_the_lost(job: str, push: Push) -> None:
 
 BACKEND = "apps/projects/backend"
 FRONTEND = "apps/projects/frontend"
+"""The folder that each suite's names begin with."""
 
 
 def _backend_name(files: set[str], case: dict[str, Any]) -> str:
@@ -492,24 +493,24 @@ def _backend_name(files: set[str], case: dict[str, Any]) -> str:
     between, and the module is the longest part that is a file."""
     parts = case["className"].split(".")
     for end in range(len(parts), 0, -1):
-        module = "/".join(parts[:end]) + ".py"
-        if f"{BACKEND}/{module}" in files:
+        module = "/".join([BACKEND, *parts[:end]]) + ".py"
+        if module in files:
             return "::".join([module, *parts[end:], case["name"]])
     raise Failed(f"no test file of the backend's has the case {case['name']!r}")
 
 
 def _frontend_name(files: set[str], case: dict[str, Any]) -> str:
     """The spec's path, its describes and its title."""
-    spec = f"tests/{case['className']}"
-    if f"{FRONTEND}/{spec}" not in files:
+    spec = f"{FRONTEND}/tests/{case['className']}"
+    if spec not in files:
         raise Failed(f"no spec has the case {case['name']!r}")
     return f"{spec} › {case['name']}"
 
 
 def _unit_name(files: set[str], case: dict[str, Any]) -> str:
     """The test file's path, its describes and its title, as Vitest reports them."""
-    file = case["className"]
-    if f"{FRONTEND}/{file}" not in files:
+    file = f"{FRONTEND}/{case['className']}"
+    if file not in files:
         raise Failed(f"no test file of the unit suite's has the case {case['name']!r}")
     return f"{file} > {case['name']}"
 

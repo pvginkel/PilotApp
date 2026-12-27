@@ -8,13 +8,18 @@ phase's, or older?
 The run is on one process, so it takes no test suite lock, and executes each
 listed test REPEATS times and no other. No test is rerun, so that no red is
 hidden: the detect-flakes mode stays off. It lists its own reds as any run
-does, a repeat under the test's own name. A listed test the tree does not have
-is skipped and named in the output, since the driver runs the same list on the
-commit before the phase, and a name of a suite of the frontend's is skipped
-without a word. With nothing left to execute, the run passes.
+does, a repeat under the test's own name.
+
+The backend's names are those that begin with its folder. One that the tree does
+not have is skipped and named in the output, since the driver runs the same list
+on the commit before the phase. A name under another folder of an app's is
+another suite's, and is skipped without a word. One under no app's folder is no
+suite's, and is named too: passed over in silence, it would make a green run of
+nothing. With nothing left to execute, the run passes.
 """
 
 import os
+import re
 import sys
 from collections.abc import Iterable
 from pathlib import Path
@@ -23,6 +28,7 @@ from typing import Any
 import pytest
 
 from tests.support.failed_tests import (
+    BACKEND,
     FailedTests,
     add_failed_tests,
     take_failed_tests_file,
@@ -39,20 +45,22 @@ def lines_of(file: Path) -> list[str]:
     return [line for line in file.read_text().split("\n") if line]
 
 
-def is_frontends(name: str) -> bool:
-    """Whether ``name`` is a test of a suite of the frontend's: Playwright's,
-    ``tests/shell/ask.spec.ts › <describe> › <title>``, or the unit suite's,
-    ``src/lib/links.test.ts > <describe> > <title>``."""
-    path = name.partition("::")[0]
-    return ".spec.ts" in path or ".test.ts" in path
+def is_under_an_app(name: str) -> bool:
+    """Whether ``name`` begins with a folder of an app's."""
+    return re.match(r"apps/[^/]+/", name) is not None
 
 
 class ListedTests:
-    """Keeps the listed tests of the collected ones, and says which of them the
-    tree does not have."""
+    """Keeps the backend's tests of a list's ``names`` of the collected ones, and
+    says which of them the tree does not have, and which names are no suite's."""
 
     def __init__(self, names: Iterable[str]) -> None:
-        self._names = dict.fromkeys(names)
+        listed = list(dict.fromkeys(names))
+        # By node id.
+        self._names = [
+            name.removeprefix(BACKEND) for name in listed if name.startswith(BACKEND)
+        ]
+        self._of_no_app = [name for name in listed if not is_under_an_app(name)]
         self._found: set[str] = set()
 
     def pytest_collection_modifyitems(
@@ -76,7 +84,8 @@ class ListedTests:
     def summary(self) -> list[str]:
         gone = [name for name in self._names if name not in self._found]
         return [
-            *(f"SKIPPED {name} - not in this tree" for name in gone),
+            *(f"SKIPPED {BACKEND}{name} - not in this tree" for name in gone),
+            *(f"SKIPPED {name} - under no app's folder" for name in self._of_no_app),
             f"🔂 {len(self._found)} of the backend's {len(self._names)} listed tests "
             f"ran, {REPEATS} times each and never rerun.",
         ]
@@ -87,7 +96,7 @@ def main() -> int:
     list_file = Path(os.environ.pop(RERUN_TESTS_VARIABLE))
     failed_tests_file = take_failed_tests_file()
 
-    listed = ListedTests(name for name in lines_of(list_file) if not is_frontends(name))
+    listed = ListedTests(lines_of(list_file))
     files = listed.files()
     if not files:
         # A pytest given no file would run the whole suite.

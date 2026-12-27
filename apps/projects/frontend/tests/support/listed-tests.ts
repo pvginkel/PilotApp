@@ -11,14 +11,16 @@
  * - `DEV_RERUN_TESTS` names such a list. The run executes each listed test REPEATS times and no
  *   other. No test is retried, so that no red is hidden: the detect-flakes mode is off
  *   (detect-flakes.ts). A listed test the tree does not have is skipped and named in the output,
- *   since the driver runs the same list on the commit before the phase, and a name of the backend's
- *   suite or of the unit suite is skipped without a word. The two settings that only the command line
- *   has are the test verb's (.kubecoder/project.yaml): one worker over its four, which takes no test
- *   suite lock, and `--pass-with-no-tests`.
+ *   since the driver runs the same list on the commit before the phase, and a name of the unit suite
+ *   or under another folder of an app's is skipped without a word. One under no app's folder is no
+ *   suite's, and is named too: passed over in silence, it would make a green run of nothing. The two
+ *   settings that only the command line has are the test verb's (.kubecoder/project.yaml): one worker
+ *   over its four, which takes no test suite lock, and `--pass-with-no-tests`.
  *
  * A test's name is what the output prints, less what moves: the path, every describe and the title,
- * `tests/shell/ask.spec.ts › <describe> › <title>`, with no project, line, column or tag.
- * listed-tests.test.ts pins both.
+ * `tests/shell/ask.spec.ts › <describe> › <title>`, with no project, line, column or tag. In a list
+ * it has the frontend's folder from the repository's root before it, since one list may hold the
+ * tests of every suite of every app. listed-tests.test.ts pins both.
  */
 
 import { appendFileSync, readFileSync } from 'node:fs';
@@ -31,6 +33,9 @@ const RERUN_TESTS_VARIABLE = 'DEV_RERUN_TESTS';
 
 /** How many times each listed test runs. rerun_tests.py's REPEATS. */
 export const REPEATS = 5;
+
+/** The frontend, which the run is started in, from the repository's root: what a name begins with in a list. */
+export const FRONTEND = 'apps/projects/frontend/';
 
 /** The config's testDir, which the output prints a path with and a grep sees it without. */
 export const TEST_DIR = 'tests/';
@@ -51,6 +56,8 @@ interface ReporterOptions {
   failedTests?: string;
   /** This suite's tests of the list the run executes. */
   listed?: string[];
+  /** The names of that list that are no suite's. */
+  ofNoApp?: string[];
 }
 
 /** Whether the run executes a list of tests alone. */
@@ -62,8 +69,10 @@ export function rerunsListedTests(): boolean {
 export function listedTests(): ListedTests {
   const failedTests = process.env[FAILED_TESTS_VARIABLE] || undefined;
   const list = process.env[RERUN_TESTS_VARIABLE];
-  const listed = list ? linesOf(list).filter(name => !isAnotherSuites(name)) : undefined;
-  const options: ReporterOptions = { failedTests, listed };
+  const names = list ? linesOf(list) : [];
+  const own = names.filter(name => name.startsWith(FRONTEND)).map(name => name.slice(FRONTEND.length));
+  const listed = list ? own.filter(name => !isAnotherSuites(name)) : undefined;
+  const options: ReporterOptions = { failedTests, listed, ofNoApp: names.filter(name => !isUnderAnApp(name)) };
   return {
     grep: listed && grepOf(listed),
     repeatEach: listed ? REPEATS : 1,
@@ -78,6 +87,11 @@ export function linesOf(file: string): string[] {
     .filter(line => line !== '');
 }
 
+/** Whether a path, or a name that begins with one, is in a folder of an app's. */
+export function isUnderAnApp(path: string): boolean {
+  return /^apps\/[^/]+\//.test(path);
+}
+
 /**
  * Whether a name is a test of the backend's suite, `tests/api/test_items.py::TestList::test_one[a]`,
  * or of the unit suite, `src/lib/links.test.ts > <describe> > <title>`: by its path, which stands
@@ -87,7 +101,7 @@ export function isAnotherSuites(name: string): boolean {
   return /^[^›]*\.(?:py(?:::|$)|test\.tsx?(?:[\s:]|$))/.test(name);
 }
 
-/** A test's name, as the lists have it. */
+/** A test's name, which a list has behind the frontend's folder. */
 export function nameOf(test: TestCase): string {
   // The root's empty title and the project's come first. The file is the spec's, where the test's
   // own location is a helper's for a test that one declares.
@@ -118,16 +132,18 @@ function grepOf(names: string[]): RegExp {
   return patterns.length > 0 ? new RegExp(`^\\S* (?:${patterns.join('|')})${TAGS}$`) : /(?!)/;
 }
 
-/** Lists the run's reds, and says which of the listed tests it was given the tree does not have. */
+/** Lists the run's reds, and says which of the listed tests it was given the tree does not have, and which are no suite's. */
 export default class ListedTestsReporter implements Reporter {
   private readonly failedTests: string | undefined;
   private readonly listed: string[] | undefined;
+  private readonly ofNoApp: string[];
   private tests: TestCase[] = [];
   private broke = false;
 
   constructor(options: ReporterOptions = {}) {
     this.failedTests = options.failedTests;
     this.listed = options.listed && [...new Set(options.listed)];
+    this.ofNoApp = [...new Set(options.ofNoApp)];
   }
 
   onBegin(_config: FullConfig, suite: Suite): void {
@@ -145,7 +161,7 @@ export default class ListedTestsReporter implements Reporter {
       return;
     }
     const red = this.tests.filter(test => ['unexpected', 'flaky'].includes(test.outcome()));
-    appendFileSync(this.failedTests, [...new Set(red.map(nameOf))].map(name => `${name}\n`).join(''));
+    appendFileSync(this.failedTests, [...new Set(red.map(nameOf))].map(name => `${FRONTEND}${name}\n`).join(''));
   }
 
   // After every reporter's onEnd, so that the lines follow the list reporter's summary.
@@ -158,7 +174,10 @@ export default class ListedTestsReporter implements Reporter {
     const gone = this.listed.filter(name => !found.has(name));
     console.log('');
     for (const name of gone) {
-      console.log(`  SKIPPED ${name} - not in this tree`);
+      console.log(`  SKIPPED ${FRONTEND}${name} - not in this tree`);
+    }
+    for (const name of this.ofNoApp) {
+      console.log(`  SKIPPED ${name} - under no app's folder`);
     }
     console.log(
       `  🔂 ${this.listed.length - gone.length} of Playwright's ${this.listed.length} listed tests ran, ` +

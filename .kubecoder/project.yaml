@@ -1,11 +1,13 @@
 projects:
+  # A component of an app's is named <app>:<component>, <app> being its folder in
+  # apps/. `root` is the repository's own.
   root:
     description: >-
       PilotApp monorepo — orchestration tooling (the suite runner), the
       shared Procfile.dev dev stack, and CI.
     setup: cexec modern-app uv sync --locked
-    # The root's own Python only; the components in apps/projects/ lint
-    # themselves. The rule set and the Ruff version are pinned in the root pyproject.toml.
+    # The root's own Python only; the components in apps/ lint themselves. The
+    # rule set and the Ruff version are pinned in the root pyproject.toml.
     lint:
       - cexec modern-app uv run ruff check scripts tools
       # The links of every doc, here and in the apps: each leads to a file and a
@@ -23,7 +25,7 @@ projects:
     # `uv run run-suite` because it also needs the JUnit XML, the retries
     # and the ===SUITE_RESULT:=== markers the Jenkinsfile parses.
 
-  backend:
+  projects:backend:
     description: >-
       The project manager that runs multi-step work across the KubeCoder fleet — Flask backend.
     cwd: apps/projects/backend
@@ -55,7 +57,7 @@ projects:
       - cexec modern-app uv run vulture app/ vulture_whitelist.py --min-confidence 80
       - cexec modern-app uv run python -m tools.crossings
 
-  collector:
+  projects:collector:
     description: >-
       The collector: it reads the Claude Code transcripts on a fleet's home and
       publishes their facts into Pilot's record — Python, a uv project of its own.
@@ -68,7 +70,7 @@ projects:
       - cexec modern-app uv run mypy .
       - cexec modern-app uv run vulture src/ --min-confidence 80
 
-  frontend:
+  projects:frontend:
     description: >-
       React SPA with a generated OpenAPI client; Playwright E2E suite that boots
       the backend per worker.
@@ -113,7 +115,7 @@ projects:
   # The frontend's other suite, a component of its own so that a gate and the full
   # test run give it a row beside Playwright's: a changed file of the frontend's is that of
   # every component there. The frontend's own verbs set it up, build it and lint it.
-  frontend-unit:
+  projects:frontend-unit:
     description: >-
       The frontend's unit suite: Vitest, in Node and in headless Chromium, with
       no backend.
@@ -125,7 +127,7 @@ projects:
     # the components import.
     test: cexec modern-app sh -c 'pnpm generate:api:build && pnpm test:unit'
 
-  sidecar:
+  projects:sidecar:
     description: >-
       pilot-sync, the store environment's sync sidecar: a Go module that keeps
       the store's tree a live projection of the record.
@@ -139,7 +141,7 @@ projects:
       - cexec go go vet ./...
       - cexec go golangci-lint run ./...
 
-  codeproxy:
+  projects:codeproxy:
     description: >-
       pilot-codeproxy, the editors' proxy: a Go module that publishes each
       environment's VS Code under /code/<environment id> of Pilot's origin, and

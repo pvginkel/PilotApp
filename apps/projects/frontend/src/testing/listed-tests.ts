@@ -9,14 +9,17 @@
  *   is red.
  * - `DEV_RERUN_TESTS` names such a list. The run executes each listed test REPEATS times, one at a
  *   time, and no other. A listed test the tree does not have is skipped and named in the output, and
- *   a name of another suite is skipped without a word.
+ *   a name of another suite is skipped without a word. One under no app's folder is no suite's, and
+ *   is named too: passed over in silence, it would make a green run of nothing.
  *
  * A selection's two, `DEV_CHANGED_FILES` and `DEV_NAMED_TESTS`, change nothing here: the suite runs
  * whole at every gate. No run retries a test, so one that fails at all is red.
  *
  * A test's name is what the output prints: the path, every describe and the title,
  * `src/lib/links.test.ts > <describe> > <title>`, or `tests/support/listed-tests.test.ts > …` for one
- * of Playwright's tooling. listed-tests.test.ts pins it all on nested runs.
+ * of Playwright's tooling. In a list it has the frontend's folder from the repository's root before
+ * it, since one list may hold the tests of every suite of every app. listed-tests.test.ts pins it all
+ * on nested runs.
  */
 
 import { appendFileSync, readFileSync } from 'node:fs';
@@ -25,6 +28,9 @@ import type { Reporter, TestCase, TestModule, TestUserConfig } from 'vitest/node
 
 /** How many times each listed test runs. Playwright's REPEATS, and the backend's. */
 const REPEATS = 5;
+
+/** The frontend, which the run is started in, from the repository's root: what a name begins with in a list. */
+export const FRONTEND = 'apps/projects/frontend/';
 
 const SEPARATOR = ' > ';
 
@@ -38,20 +44,22 @@ interface ListedTests {
 /** The settings by the two variables: Vitest's own where neither is set. */
 export function listedTests(): ListedTests {
   const { DEV_FAILED_TESTS: failedTests, DEV_RERUN_TESTS: list } = process.env;
-  const listed = list ? [...new Set(readFileSync(list, 'utf8').split('\n').filter(isUnitTest))] : undefined;
+  const names = list ? [...new Set(readFileSync(list, 'utf8').split('\n').filter(Boolean))] : [];
+  const own = names.filter((name) => name.startsWith(FRONTEND)).map((name) => name.slice(FRONTEND.length));
+  const listed = list ? own.filter(isUnitTest) : undefined;
+  const ofNoApp = names.filter((name) => !/^apps\/[^/]+\//.test(name));
   return {
     files: listed && [...new Set(listed.map((name) => name.split(SEPARATOR, 1)[0]))],
     settings: {
-      ...((failedTests || listed) && { reporters: [...configDefaults.reporters, listing(failedTests, listed)] }),
+      ...((failedTests || listed) && { reporters: [...configDefaults.reporters, listing(failedTests, listed, ofNoApp)] }),
       ...(listed && { testNamePattern: patternOf(listed), repeats: REPEATS - 1, maxWorkers: 1, passWithNoTests: true }),
     },
   };
 }
 
 /**
- * Whether a name is a test of this suite: one beside the app's code, or one of Playwright's tooling's.
- * Those stand under `tests/` as the specs do and the backend's tests, whose parameters may hold anything
- * behind the `::`.
+ * Whether a name of the frontend's is a test of this suite: one beside the app's code, or one of
+ * Playwright's tooling's, which stand under `tests/` as the specs do.
  */
 function isUnitTest(name: string): boolean {
   return /^(?:src\/[^\s:]+\.(?:test|spec)|tests\/[^\s:]+\.test)\.tsx? > /.test(name);
@@ -69,19 +77,23 @@ const nameOf = (test: TestCase): string => [test.module.relativeModuleId, test.f
 const broke = (module: TestModule): boolean =>
   [module, ...module.children.allSuites()].some((suite) => suite.errors().length > 0);
 
-/** Lists the run's reds in the file `failedTests`, and says which of the `listed` tests the tree does not have. */
-function listing(failedTests: string | undefined, listed: string[] | undefined): Reporter {
+/**
+ * Lists the run's reds in the file `failedTests`, and says which of the `listed` tests the tree does not
+ * have, and which names are no suite's, `ofNoApp`.
+ */
+function listing(failedTests: string | undefined, listed: string[] | undefined, ofNoApp: string[]): Reporter {
   return {
     onTestRunEnd(modules, unhandledErrors, reason) {
       const tests = modules.flatMap((module) => [...module.children.allTests()]);
       if (failedTests && reason !== 'interrupted' && unhandledErrors.length === 0 && !modules.some(broke)) {
         const red = tests.filter((test) => test.result().state === 'failed');
-        appendFileSync(failedTests, red.map((test) => `${nameOf(test)}\n`).join(''));
+        appendFileSync(failedTests, red.map((test) => `${FRONTEND}${nameOf(test)}\n`).join(''));
       }
       const found = new Set(tests.map(nameOf));
       for (const name of listed ?? []) {
-        if (!found.has(name)) console.log(`SKIPPED ${name} - not in this tree`);
+        if (!found.has(name)) console.log(`SKIPPED ${FRONTEND}${name} - not in this tree`);
       }
+      for (const name of ofNoApp) console.log(`SKIPPED ${name} - under no app's folder`);
     },
   };
 }

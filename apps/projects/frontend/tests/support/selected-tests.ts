@@ -4,7 +4,8 @@
  * tests/support/select_tests.py). `DEV_CHANGED_FILES` names a file of the paths that changed, one a
  * line from the repository's root: the phase's, or those since the suite's last full green.
  * `DEV_NAMED_TESTS`, always set beside it, names one of the tests the phase named, empty after the
- * full test run.
+ * full test run: a name as the lists have it (listed-tests.ts), or as the output prints it, without
+ * the frontend's folder.
  *
  * A selection is the union of four parts: the changed specs, the specs that read a changed file or
  * import a value from a changed module of src/, the named tests and the core, the tests that carry
@@ -26,16 +27,13 @@ import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ReporterDescription } from '@playwright/test';
 import type { FullConfig, Reporter, Suite, TestCase } from '@playwright/test/reporter';
-import { escaped, isAnotherSuites, linesOf, nameOf, patternOf, SEPARATOR, TEST_DIR } from './listed-tests';
+import { escaped, FRONTEND, isAnotherSuites, isUnderAnApp, linesOf, nameOf, patternOf, SEPARATOR, TEST_DIR } from './listed-tests';
 
 const CHANGED_FILES_VARIABLE = 'DEV_CHANGED_FILES';
 const NAMED_TESTS_VARIABLE = 'DEV_NAMED_TESTS';
 
 /** The tag of the tests that every selection runs. */
 export const CORE = '@core';
-
-// The frontend, which the run is started in, from the repository's root.
-const FRONTEND = 'apps/projects/frontend/';
 
 // The app's modules, which the specs import by the alias `@/` too.
 const SOURCE_DIR = 'src/';
@@ -72,7 +70,7 @@ export function partsOf(changed: string[], named: string[], folder: string = '.'
   return {
     changedSpecs: changed.filter(isSpec).map(path => path.slice(FRONTEND.length)),
     readers: readersOf(changed.filter(path => !isSpec(path) && !isShared(path)), folder),
-    named: named.filter(name => !isAnotherSuites(name)),
+    named: named.filter(name => !isAnotherSuites(name) && !isUnderAnotherFolder(name)),
   };
 }
 
@@ -139,12 +137,19 @@ function namesPath(source: string, path: string): boolean {
   return new RegExp(`(['"\`])(?:\\.{1,2}/)*(?:${ends.join('|')})\\1`).test(source);
 }
 
-// What a name may have on it besides, as the output prints a test: before its path a mark, the
-// project and folders, behind the path the line and the column, and at its end the tags, the retry
-// and the time, or the rule that fills up the heading of a failure and a line of the summary.
-// `playwright test --list` prints the path without its TEST_DIR.
-const COPIED = /^(?:.*? )??(?:(?:\S*\/)?tests\/)?(\S+\.spec\.ts)(?::\d+)*(?= |$)(.*)$/;
+// What a name may have on it besides, as the output prints a test: before its path a mark and the
+// project, behind the path the line and the column, and at its end the tags, the retry and the time,
+// or the rule that fills up the heading of a failure and a line of the summary. The path is as the
+// output prints it or as the lists have it, and `playwright test --list` prints it without its
+// TEST_DIR.
+const COPIED = new RegExp(`^(?:.*? )??(?:(?:${FRONTEND})?${TEST_DIR})?(\\S+\\.spec\\.ts)(?::\\d+)*(?= |$)(.*)$`);
 const BEHIND = /(?: @\S+| \(retry #\d+\)| \([\d.]+[a-z]+\)| ─+)+$/;
+
+/** Whether a name's path is in a folder of an app's that is not this suite's: a spec of another app's, for one. */
+function isUnderAnotherFolder(name: string): boolean {
+  const path = /^(?:.*? )??(\S+\.spec\.ts)/.exec(name)?.[1] ?? name;
+  return isUnderAnApp(path) && !path.startsWith(FRONTEND);
+}
 
 /** A name as the tests are found by: a path and what is behind it, or as it is where it has no path. */
 function plain(name: string): string {
