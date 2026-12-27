@@ -1,0 +1,13 @@
+# Changes here will be overwritten by Copier; NEVER EDIT MANUALLY
+_commit: v0.23.0
+_src_path: ../../../../ModernAppTemplate/frontend
+author_email: pvginkel@gmail.com
+author_name: Pieter van Ginkel
+backend_port: 3521
+frontend_port: 3520
+project_description: The app that the other apps of Pilot stand on
+project_name: pilot-core
+project_title: Core
+use_app_shell: false
+use_oidc: false
+use_sse: false
