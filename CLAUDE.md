@@ -226,11 +226,13 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 ## Key documentation
 
 - [`docs/change-discipline.md`](docs/change-discipline.md): the rules every change obeys, which layer a test belongs in among them.
+- [`apps/projects/docs/change-rules.md`](apps/projects/docs/change-rules.md): the app's own rules for a change beside those: its server's jobs, its projection, engine and ids, its surfaces, and the dashboard kept apart.
 - [`apps/projects/docs/unit-tests.md`](apps/projects/docs/unit-tests.md): the frontend's unit suite and how a test is written for it.
 - [`docs/suites.md`](docs/suites.md): the gate and the suites: what a phase's gate runs, how a test is named, a run by hand, the lock, flaky tests.
 - [`docs/slice-delivery.md`](docs/slice-delivery.md): how a slice is pushed, its build and its rollout on `pilot-dev`.
 - [`docs/slice-test-plan.md`](docs/slice-test-plan.md): how a delivered slice is accepted.
 - [`docs/slice-test-deployed.md`](docs/slice-test-deployed.md): the checks on `pilot-dev`.
+- [`apps/projects/docs/live-checks.md`](apps/projects/docs/live-checks.md): the app's live checks in a slice's acceptance, the sync's and the fleet's.
 - [`docs/slice-doc-plan.md`](docs/slice-doc-plan.md): which doc surfaces a shipped slice updates.
 - [`docs/deployment.md`](docs/deployment.md): the dev and prd stages and how a change reaches each.
 - [`apps/projects/docs/sign-in.md`](apps/projects/docs/sign-in.md): who can use Pilot and how they sign in.

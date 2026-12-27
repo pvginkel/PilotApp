@@ -384,7 +384,7 @@ production's store.
   directory, and serve the hooks' endpoint on a free port. `retrying(sidecar)` (`server_test.go`)
   makes the waits before a retry the test's.
 - **Live.** `scripts/sync-live-proof.py` runs the binary against the dev stack
-  ([`slice-test-plan.md`](../../../docs/slice-test-plan.md) §2). Two testing endpoints set off there what only
+  ([`live-checks.md`](live-checks.md#the-syncs-live-proof)). Two testing endpoints set off there what only
   the record can, and answer `400` `ROUTE_NOT_AVAILABLE` unless the server runs with
   `FLASK_ENV=testing` on a `STAGE` other than `prd`: `POST /api/testing/sync/answer`, `{"path",
   "block", "answer", "user"}`, a person's answer to a block (`user` a handle), answered `{"path",

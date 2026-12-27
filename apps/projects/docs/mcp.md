@@ -808,7 +808,8 @@ the engine's a data tool passes on, a definition, a note or a refusal (`TestTheP
 `test_the_data_tools_answers_and_refusals_keep_the_outsides_words`). What the tools do not say,
 the map of a project's folder, which file or data tool answers which question, a thing's token
 and how a view's state is written, is the skill `kubecoder:pilot-usage` in KubeCoderConfig's
-`kubecoder` plugin, kept as the tree and the tools are ([`slice-doc-plan.md`](../../../docs/slice-doc-plan.md)).
+`kubecoder` plugin, kept as the tree and the tools are
+([`change-rules.md`](change-rules.md#the-usage-skill-and-the-views-tutorial)).
 
 **Reaching it.** The surface is at `https://<mcp.host>/mcp/projects`, `pilot-mcp.home` on production
 and `pilot-dev-mcp.home` on dev ([`deployment.md`](../../../docs/deployment.md)). A session reaches it through

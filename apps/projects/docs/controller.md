@@ -716,7 +716,7 @@ client (`backend/tests/api/test_repositories.py`'s `configured`, and the OIDC ap
 
 Each deployed stage's are in [`deployment.md`](../../../docs/deployment.md). The dev stack runs with no controller
 unless `backend/.env` sets one, as the fleet's live check does against KubeCoder's dev stage
-([`slice-test-plan.md`](../../../docs/slice-test-plan.md) §2).
+([`live-checks.md`](live-checks.md#the-fleets-live-check)).
 
 ## The fake
 

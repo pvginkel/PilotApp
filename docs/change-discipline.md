@@ -6,7 +6,14 @@ The rules every code change in this repo obeys. This is the doc `.aiworkflowrc` 
 
 The design is not here. It is the design record in the spec repo, `../PilotAppSpecs/design/`, which
 is private; start at its README. As the code that builds it lands, the design as built goes into
-topic docs, the app's in `apps/projects/docs/` and those on the whole repository beside this one.
+topic docs, an app's in its own `docs/`, `apps/projects/docs/` for today's app, and those on the
+whole repository beside this one.
+
+**These rules are every app's. An app has rules of its own beside them, on a page of its own, and they
+bind as these do.** Today's app's are in [`change-rules.md`](../apps/projects/docs/change-rules.md):
+the jobs its server has, its projection, its engine and its ids, its surfaces and who is written
+against them, and that the dashboard's code and the main app's import nothing of each other. Whoever
+plans, writes or reviews a change under `apps/projects/` reads that page with this one.
 
 ## The design record is binding
 
@@ -46,33 +53,22 @@ the two. How the mockup's code builds a screen is a technical choice, a suggesti
 
 The judgment, which is how to route a finding, what counts as impact and where work runs, is the
 brain's: a headless Claude Code session in the store environment, whose skills live in
-`pvginkel/PilotProjects`. The server's own jobs are deterministic: the record, ingest and
-projection, the turn and response streams, the usage limits, push checks, the resume recipe, the
-block DSL's parser and renderer, starting environments on demand, and the waits — matching a
-tracker's posted card transitions, the timer, the batching — which the server fires and only the
-brain judges. A change that moves judgment into the server is the wrong change, however convenient.
+`pvginkel/PilotProjects`. A server's own jobs are deterministic: today's app's are listed in
+[`change-rules.md`](../apps/projects/docs/change-rules.md#the-servers-own-jobs). A change that moves
+judgment into a server is the wrong change, however convenient.
 
 ## PostgreSQL is the one record
 
-Everything Pilot owns, the content of every document included, lives in PostgreSQL. The store
-environment's tree of Markdown and JSON files is a projection of the record, kept live in both
-directions by the sync sidecar, and is disposable: deleting it must cost a re-materialisation and
-nothing else. No data lives in Git, and no state that matters lives only in a process's memory. The
-engine (parsing, ownership, splicing, the projection, the sidecar protocol) is a module of the
-server, not a separate app; of it only the sidecar is Go.
-
-Ids are minted by the server: an item's and an attachment's are GUIDs, and a block's is composed
-from its item's id and its local id, a draft's from its file's path, `project.md`, which has no
-item. Every surface addresses by them.
+Everything Pilot owns, the content of every document included, lives in PostgreSQL. No data lives in
+Git, and no state that matters lives only in a process's memory. Today's app has rules of its own on
+the record's projection in the store environment, on the engine that keeps it and on the record's ids
+([`change-rules.md`](../apps/projects/docs/change-rules.md#the-projection-the-engine-and-the-ids)).
 
 ## The surfaces are contracts
 
-Pilot's MCP tools, the sidecar protocol, the collector's protocol and its reading, the REST
-endpoints and the block DSL's package, `pilot-dsl`, are what other code is written against: the
-brain's skills and scripts in `pvginkel/PilotProjects`, the sessions Pilot injects its tools into,
-the Go sidecar, the collector and the UI. A
-running session keeps the tool definitions it loaded when it started. So a change to any of them is
-deliberate:
+An app's surfaces are what other code is written against: today's app's, and who is written against
+them, are in [`change-rules.md`](../apps/projects/docs/change-rules.md#the-surfaces). So a change to
+any of them is deliberate:
 
 - A test pins each surface, so a change to it is a visible diff in the slice that makes it, never a
   side effect.
@@ -94,30 +90,6 @@ from here.
 
 The root follows no template (D425). Its files, the `Jenkinsfile`, the dev stack and the test runner
 among them, are PilotApp's own and are changed as any other.
-
-## The dashboard and the main app import nothing of each other
-
-The dashboard is to become an app of its own, so its code and the main app's do not import each
-other, in the backend and in the frontend. `kc project lint` holds it, with a list in each half that
-says whose each module is and names the crossings there are:
-
-| Half | The list | The check | What it judges |
-|---|---|---|---|
-| The backend | `apps/projects/backend/crossings.toml` | `apps/projects/backend/tools/crossings.py` | `apps/projects/backend/app/`, every import, in a function or under `TYPE_CHECKING` too, a name a package hands on by the module it comes from |
-| The frontend | `apps/projects/frontend/eslint.app.crossings-list.js` | `apps/projects/frontend/eslint.app.crossings.js`, two ESLint rules | `apps/projects/frontend/src/`, the unit tests and `src/testing/` with it, every import, a type's too |
-
-- **A module is the dashboard's, shared by both, or the main app's**, which it is where the list names
-  it nowhere. The transcripts' collection is the dashboard's. A new module of the dashboard's outside
-  its folders, or one that both use, is named there in the same change. Shared is what is neither's
-  by its nature: a module does not become shared because an import of it is refused.
-- **The list of exceptions only gets shorter.** It holds the crossings from before the rule, one by
-  one. A change that needs something of the other side's does without the import, and adds no line. An
-  exception whose import is gone fails lint until its line is taken out.
-- **Shared code does not import the dashboard's.** That it imports the main app's, as
-  `apps/projects/frontend/src/components/shared/` does, lint does not refuse.
-
-The tests in `apps/projects/backend/tests/` and `apps/projects/frontend/tests/` are not judged, and neither are the backend's
-tools.
 
 ## No tombstones
 

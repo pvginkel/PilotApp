@@ -378,7 +378,7 @@ an archived project.
 **The testing route.** The record's `POST /api/testing/projects/<id>/work`, open on every stage but
 `prd`, places a work item through `start_work`, or by name through `start_work_in`
 ([`projects.md`](projects.md)), and the fleet's live check drives it
-([`slice-test-plan.md`](../../../docs/slice-test-plan.md) §2).
+([`live-checks.md`](live-checks.md#the-fleets-live-check)).
 
 ## The send
 

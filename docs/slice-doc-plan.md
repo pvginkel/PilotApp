@@ -20,18 +20,22 @@ actually reached it.
 
 ### 1. `apps/projects/docs/` and `docs/`
 
-Small topic docs, one subject each: one on the app sits in `apps/projects/docs/`, and one on the
-whole repository in `docs/`, beside this plan. The design record in `../PilotAppSpecs/design/` is
-the input the application is built from, not its documentation: as slices build what it describes,
-the design *as built* lands in topic docs here (the record and its schema, the block DSL, the MCP
-tools, the sidecar protocol, the server's jobs, the deployment), and a topic doc never points a
-reader at the design record for how something works. This repo is public and the spec repo is not, so
-a doc here has to stand on its own.
+Small topic docs, one subject each: one on an app sits in that app's own `docs/`, today's app's in
+`apps/projects/docs/`, and one on the whole repository in `docs/`, beside this plan. The design
+record in `../PilotAppSpecs/design/` is the input the application is built from, not its
+documentation: as slices build what it describes, the design *as built* lands in topic docs here (the
+record and its schema, the block DSL, the MCP tools, the sidecar protocol, the server's jobs, the
+deployment), and a topic doc never points a reader at the design record for how something works. This
+repo is public and the spec repo is not, so a doc here has to stand on its own.
 
 The change discipline, this plan, the suites, the delivery and the slice testing strategy live in
 `docs/`. A slice that changes what they describe (a service that is now runnable, a live check that is
 now written, a deployment that now exists) updates them. Acceptance works from them right after this
-phase, so a check the slice's own acceptance needs is on the page by then.
+phase, so a check the slice's own acceptance needs is on the page by then. They hold what is the same
+for every app. What is one app's alone stands in that app's own `docs/`, binds as they do and is
+updated by the same rule. Of today's app these are its rules for a change,
+[`change-rules.md`](../apps/projects/docs/change-rules.md), and its live checks,
+[`live-checks.md`](../apps/projects/docs/live-checks.md).
 
 ### 2. The decisions and the design record
 
@@ -78,28 +82,12 @@ and reconciles them, by the same rules. This phase edits none of the repos the s
 a slice that changed a surface they depend on, or anything a deployment has to follow, names it in
 the close-out report so the operator can file the change against its owner.
 
-One surface there this phase checks whatever the slice's phases touched: the skill
-`kubecoder:pilot-usage`, in KubeCoderConfig's `kubecoder` plugin
-(`kubecoder/skills/pilot-usage/SKILL.md`), which a session loads before it uses `pilot-projects`
-([`mcp.md`](../apps/projects/docs/mcp.md#the-projects-surface)). It carries what the tools and the files do not say: what
-a project and its items are, each path of a project's folder with what it holds, the meanings no
-file gives, the done causes' among them, recipes by question, which data tool answers which
-question and a thing's token, the tutorial of a view's state, and when `start_project` is the call.
-A slice that changes any of it — a new path of a project's folder, a meaning a file does not carry,
-a new tool or a field a recipe would use — owes the skill the change, repeating none of the tools'
-parameters, caps or errors, which their descriptions carry, nor a file's fields or codes, which a
-session reads off the file. Where a phase of the slice changed KubeCoderConfig, this phase makes the
-edit there and bumps the plugin's version with it, as that repo's `CLAUDE.md` asks. Where none did,
-which is the rule, it edits nothing there: the close-out report gets an entry with the file, the
-passage and the new text whole, so that whoever takes it has only to make it.
-
-The tutorial of a view's state, the dashboard's query language the data tools read
-([`dashboard.md`](../apps/projects/docs/dashboard.md#a-views-state), [`data-tools.md`](../apps/projects/docs/data-tools.md)), is held twice
-and taught the same: in that skill, for a session outside Pilot's store, and in PilotProjects'
-`rules/views.md`, for Pilot's own sessions. A slice that changes the state's grammar, a part, its
-form or its normal form, or how a data tool's answer hands a view back, owes both the change, each
-made here or entered in the report by the rule above. Neither lists a dimension, a measure, a value
-or a time range, which `describe_data` hands back at the call.
+**Two texts there are on today's app, and this phase checks them whatever the slice's phases
+touched**: the skill `kubecoder:pilot-usage`, in KubeCoderConfig, and the tutorial of a view's state,
+which that skill and PilotProjects' `rules/views.md` both hold. What they carry, which change owes
+them an update and where the edit is made is in the app's own rules, which bind as this page does:
+[The usage skill and the view's
+tutorial](../apps/projects/docs/change-rules.md#the-usage-skill-and-the-views-tutorial).
 
 ### 6. The feature ledger
 

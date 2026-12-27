@@ -1,0 +1,87 @@
+# The app's own rules for a change
+
+What a change to this app obeys beside the rules of every app, which are the root's, in
+[`change-discipline.md`](../../../docs/change-discipline.md). They bind as those do, and a change is
+planned, written and reviewed under both pages. The last section is for the doc phase, which the root's
+[`slice-doc-plan.md`](../../../docs/slice-doc-plan.md) sends here.
+
+## The server's own jobs
+
+The server's own jobs are deterministic: the record, ingest and projection, the turn and response
+streams, the usage limits, push checks, the resume recipe, the block DSL's parser and renderer,
+starting environments on demand, and the waits — matching a tracker's posted card transitions, the
+timer, the batching — which the server fires and only the brain judges. That a change never moves
+judgment into the server is [every app's
+rule](../../../docs/change-discipline.md#the-server-decides-when-the-brain-decides-what).
+
+## The projection, the engine and the ids
+
+The record is in PostgreSQL alone, [as every app's
+is](../../../docs/change-discipline.md#postgresql-is-the-one-record). The store environment's tree of
+Markdown and JSON files is a projection of the record, kept live in both directions by the sync
+sidecar, and is disposable: deleting it must cost a re-materialisation and nothing else. The engine
+(parsing, ownership, splicing, the projection, the sidecar protocol) is a module of the server, not a
+separate app; of it only the sidecar is Go.
+
+Ids are minted by the server: an item's and an attachment's are GUIDs, and a block's is composed
+from its item's id and its local id, a draft's from its file's path, `project.md`, which has no
+item. Every surface addresses by them.
+
+## The surfaces
+
+Pilot's MCP tools, the sidecar protocol, the collector's protocol and its reading, the REST
+endpoints and the block DSL's package, `pilot-dsl`, are what other code is written against: the
+brain's skills and scripts in `pvginkel/PilotProjects`, the sessions Pilot injects its tools into,
+the Go sidecar, the collector and the UI. A running session keeps the tool definitions it loaded when
+it started. So a change to any of them is deliberate, pinned by a test and said in the slice's
+close-out report, [as every app's rule has
+it](../../../docs/change-discipline.md#the-surfaces-are-contracts).
+
+## The dashboard and the main app import nothing of each other
+
+The dashboard is to become an app of its own, so its code and the main app's do not import each
+other, in the backend and in the frontend. `kc project lint` holds it, with a list in each half that
+says whose each module is and names the crossings there are:
+
+| Half | The list | The check | What it judges |
+|---|---|---|---|
+| The backend | `apps/projects/backend/crossings.toml` | `apps/projects/backend/tools/crossings.py` | `apps/projects/backend/app/`, every import, in a function or under `TYPE_CHECKING` too, a name a package hands on by the module it comes from |
+| The frontend | `apps/projects/frontend/eslint.app.crossings-list.js` | `apps/projects/frontend/eslint.app.crossings.js`, two ESLint rules | `apps/projects/frontend/src/`, the unit tests and `src/testing/` with it, every import, a type's too |
+
+- **A module is the dashboard's, shared by both, or the main app's**, which it is where the list names
+  it nowhere. The transcripts' collection is the dashboard's. A new module of the dashboard's outside
+  its folders, or one that both use, is named there in the same change. Shared is what is neither's
+  by its nature: a module does not become shared because an import of it is refused.
+- **The list of exceptions only gets shorter.** It holds the crossings from before the rule, one by
+  one. A change that needs something of the other side's does without the import, and adds no line. An
+  exception whose import is gone fails lint until its line is taken out.
+- **Shared code does not import the dashboard's.** That it imports the main app's, as
+  `apps/projects/frontend/src/components/shared/` does, lint does not refuse.
+
+The tests in `apps/projects/backend/tests/` and `apps/projects/frontend/tests/` are not judged, and neither are the backend's
+tools.
+
+## The usage skill and the view's tutorial
+
+One surface in another repo the doc phase checks whatever the slice's phases touched: the skill
+`kubecoder:pilot-usage`, in KubeCoderConfig's `kubecoder` plugin
+(`kubecoder/skills/pilot-usage/SKILL.md`), which a session loads before it uses `pilot-projects`
+([`mcp.md`](mcp.md#the-projects-surface)). It carries what the tools and the files do not say: what
+a project and its items are, each path of a project's folder with what it holds, the meanings no
+file gives, the done causes' among them, recipes by question, which data tool answers which
+question and a thing's token, the tutorial of a view's state, and when `start_project` is the call.
+A slice that changes any of it — a new path of a project's folder, a meaning a file does not carry,
+a new tool or a field a recipe would use — owes the skill the change, repeating none of the tools'
+parameters, caps or errors, which their descriptions carry, nor a file's fields or codes, which a
+session reads off the file. Where a phase of the slice changed KubeCoderConfig, the doc phase makes the
+edit there and bumps the plugin's version with it, as that repo's `CLAUDE.md` asks. Where none did,
+which is the rule, it edits nothing there: the close-out report gets an entry with the file, the
+passage and the new text whole, so that whoever takes it has only to make it.
+
+The tutorial of a view's state, the dashboard's query language the data tools read
+([`dashboard.md`](dashboard.md#a-views-state), [`data-tools.md`](data-tools.md)), is held twice
+and taught the same: in that skill, for a session outside Pilot's store, and in PilotProjects'
+`rules/views.md`, for Pilot's own sessions. A slice that changes the state's grammar, a part, its
+form or its normal form, or how a data tool's answer hands a view back, owes both the change, each
+made by the doc phase or entered in the report, by the rule above. Neither lists a dimension, a
+measure, a value or a time range, which `describe_data` hands back at the call.
