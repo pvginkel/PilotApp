@@ -34,7 +34,7 @@ const historyLength = (page: Page) => page.evaluate(() => history.length);
 const drawn = (marks: Locator) => marks.evaluateAll((paths) => paths.reduce((sum, path) => sum + path.getAttribute('d')!.split('M').length - 1, 0));
 
 test.describe('Options', () => {
-  test('opens over a series and stays open over each change, which takes the entry in place, keeps the focus and asks nothing, but the band’s length, which asks the series; a reload brings what was chosen back', { tag: '@core' }, async ({
+  test('opens over a series and stays open over each change, which takes the entry in place, keeps the focus and asks nothing, but the band’s length, which asks the series; a reload brings what was chosen back', { tag: ['@core', '@persist'] }, async ({
     page,
     people,
     projects,

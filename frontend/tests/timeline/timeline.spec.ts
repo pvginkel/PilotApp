@@ -28,7 +28,7 @@ function days(items: TimelineItem[]): string[] {
 }
 
 test.describe('The rows', () => {
-  test('are the items in their order, the opening first, under a divider for the day they were placed', { tag: '@core' }, async ({
+  test('are the items in their order, the opening first, under a divider for the day they were placed', { tag: ['@core', '@wire'] }, async ({
     people,
     projects,
     timeline,
@@ -67,7 +67,7 @@ test.describe('Anchored to its end', () => {
     return id;
   }
 
-  test('stands at its end on every project it switches to', async ({ page, people, projects, projectList, timeline }) => {
+  test('stands at its end on every project it switches to', { tag: '@flow' }, async ({ page, people, projects, projectList, timeline }) => {
     const me = await people.signIn();
     const first = makeUnique('First');
     const second = makeUnique('Second');

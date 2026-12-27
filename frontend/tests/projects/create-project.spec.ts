@@ -85,7 +85,7 @@ async function drafted({ page, projects, projectHead, controller, chats, definit
 }
 
 test.describe('Create project', () => {
-  test('stands nowhere while the definition chat’s read is on its way, and shows once it lands', async ({
+  test('stands nowhere while the definition chat’s read is on its way, and shows once it lands', { tag: '@live' }, async ({
     page,
     people,
     projects,
@@ -118,7 +118,7 @@ test.describe('Create project', () => {
     await expect(definitionChat.createReady).toBeVisible();
   });
 
-  test('opens the timeline at once with the opening first: the person’s words, the draft’s copy and the material attached on it; the head is the open project’s, the panel’s tabs Chat and Documents, the project document first', async ({
+  test('opens the timeline at once with the opening first: the person’s words, the draft’s copy and the material attached on it; the head is the open project’s, the panel’s tabs Chat and Documents, the project document first', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -165,7 +165,7 @@ test.describe('Create project', () => {
     await expect(page).toHaveURL(`/projects/${slug}/project`);
   });
 
-  test('moves the page to the project’s slug, the project remembered as before, its tab line and its words not sent kept, a tab opened while drafting showing at the slug with no lookup; its draft’s name still opens it there, the rest of the address kept', async ({
+  test('moves the page to the project’s slug, the project remembered as before, its tab line and its words not sent kept, a tab opened while drafting showing at the slug with no lookup; its draft’s name still opens it there, the rest of the address kept', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -221,7 +221,7 @@ test.describe('Create project', () => {
     expect(await remembered()).toBe(id);
   });
 
-  test('leaves the definition chat in the Chat tab above its line, with no label, and the next message opens a new chat below it', async ({
+  test('leaves the definition chat in the Chat tab above its line, with no label, and the next message opens a new chat below it', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -268,7 +268,7 @@ test.describe('Create project', () => {
 test.describe('Create project on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('stands at the chat’s end, and none in the head; pressed, the timeline opens', { tag: '@core' }, async ({
+  test('stands at the chat’s end, and none in the head; pressed, the timeline opens', { tag: ['@core', '@wire'] }, async ({
     page,
     people,
     projects,
@@ -292,7 +292,7 @@ test.describe('Create project on a phone', () => {
 });
 
 test.describe('The setup', () => {
-  test('failed, it offers Retry; pressed, a fresh setup at the next place takes it on, the failed one its line, its log saying it was retried and opening the retry’s', async ({
+  test('failed, it offers Retry; pressed, a fresh setup at the next place takes it on, the failed one its line, its log saying it was retried and opening the retry’s', { tag: '@wire' }, async ({
     page,
     people,
     projects,
@@ -350,7 +350,7 @@ test.describe('The setup', () => {
 });
 
 test.describe('The pause at Create', () => {
-  test('pausing while the setup runs, a work item placed meanwhile held; paused once its turn ends, the ready box at the timeline’s foot, gone at its Resume, which lets the work item go on; a person’s pause shows none', async ({
+  test('pausing while the setup runs, a work item placed meanwhile held; paused once its turn ends, the ready box at the timeline’s foot, gone at its Resume, which lets the work item go on; a person’s pause shows none', { tag: '@wire' }, async ({
     page,
     people,
     projects,

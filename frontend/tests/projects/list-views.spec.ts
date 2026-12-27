@@ -11,7 +11,7 @@ import { makeUnique } from '../support/helpers';
 import { projectAddress } from '../support/projects';
 
 test.describe('Finished and Archived', () => {
-  test('Finished opens the column’s own view in the list’s place under a back arrow, its finished projects drawn as tabs; the browser keeps neither view', { tag: '@core' }, async ({
+  test('Finished opens the column’s own view in the list’s place under a back arrow, its finished projects drawn as tabs; the browser keeps neither view', { tag: ['@core', '@flow'] }, async ({
     page,
     people,
     projects,

@@ -29,7 +29,7 @@ const delta = (words: string) =>
   line({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: words } }, parent_tool_use_id: null });
 
 test.describe('A work item’s session log', () => {
-  test('opened from a running item shows its head, then streams its records as the chat renders a reply — the cue, a run of calls, a sub-agent’s card, the phantom — to the turn’s end', { tag: '@core' }, async ({
+  test('opened from a running item shows its head, then streams its records as the chat renders a reply — the cue, a run of calls, a sub-agent’s card, the phantom — to the turn’s end', { tag: ['@core', '@live'] }, async ({
     people,
     projects,
     controller,
@@ -84,7 +84,7 @@ test.describe('A work item’s session log', () => {
     await expect(sessionLog.sentTexts).not.toBeInViewport();
   });
 
-  test('shows the message of a turn the gate holds before it is sent, a Resume made elsewhere while the project is paused: in a log open through it, and in one opened again onto the Turns it read before', async ({
+  test('shows the message of a turn the gate holds before it is sent, a Resume made elsewhere while the project is paused: in a log open through it, and in one opened again onto the Turns it read before', { tag: '@cache' }, async ({
     people,
     projects,
     controller,
@@ -130,7 +130,7 @@ test.describe('A work item’s session log', () => {
     await expect(sessionLog.sentTexts).toHaveText(['Survey the stylesheets.', 'continue', 'continue']);
   });
 
-  test('opened from a done item shows its records as they streamed and "The turn ended · <time>"; Esc closes it', async ({
+  test('opened from a done item shows its records as they streamed and "The turn ended · <time>"; Esc closes it', { tag: '@persist' }, async ({
     page,
     people,
     projects,
@@ -157,7 +157,7 @@ test.describe('A work item’s session log', () => {
     await expect(page).toHaveURL(projectAddress(project));
   });
 
-  test('stopped by you reads "Stopped by you · <time>", and a Resume carries it on under the stopped turn', async ({
+  test('stopped by you reads "Stopped by you · <time>", and a Resume carries it on under the stopped turn', { tag: '@live' }, async ({
     people,
     projects,
     controller,

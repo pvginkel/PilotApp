@@ -13,7 +13,7 @@ import { AuthPage } from './AuthPage'
 
 test.describe('Authentication', () => {
   test.describe('Login Redirect on 401', () => {
-    test('preserves full path including query params in redirect', async ({ page, auth }) => {
+    test('preserves full path including query params in redirect', { tag: '@auth' }, async ({ page, auth }) => {
       await auth.clearSession()
       await auth.forceError(401)
 
@@ -36,7 +36,7 @@ test.describe('Authentication', () => {
   })
 
   test.describe('Auth Error and Retry', () => {
-    test('shows error screen when auth returns 500', async ({ page, auth }) => {
+    test('shows error screen when auth returns 500', { tag: '@auth' }, async ({ page, auth }) => {
       await auth.forceError(500)
 
       await page.goto('/')
@@ -49,7 +49,7 @@ test.describe('Authentication', () => {
       await expect(authPage.retryButton).toBeVisible()
     })
 
-    test('retry button triggers new auth check', async ({ page, auth }) => {
+    test('retry button triggers new auth check', { tag: '@wire' }, async ({ page, auth }) => {
       await auth.forceError(500)
       await auth.createSession({ name: 'Retry User', roles: ['editor'] })
 
@@ -68,7 +68,7 @@ test.describe('Authentication', () => {
   })
 
   test.describe('Logout Flow', () => {
-    test('clicking logout navigates to logout endpoint', async ({ page, auth }) => {
+    test('clicking logout navigates to logout endpoint', { tag: '@auth' }, async ({ page, auth }) => {
       await auth.createSession({ name: 'Logout User', roles: ['editor'] })
 
       await page.goto('/')

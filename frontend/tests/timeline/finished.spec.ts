@@ -11,7 +11,7 @@ import { makeUnique } from '../support/helpers';
 const QUESTION = '```question id=Q1\n```\n';
 
 test.describe('A finished project’s timeline', () => {
-  test('reaches an open timeline when the project is finished elsewhere, its tab moving to Finished, which opens by itself no more than the list marks it', { tag: '@core' }, async ({
+  test('reaches an open timeline when the project is finished elsewhere, its tab moving to Finished, which opens by itself no more than the list marks it', { tag: ['@core', '@live'] }, async ({
     people,
     projects,
     projectHead,

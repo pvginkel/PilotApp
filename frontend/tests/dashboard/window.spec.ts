@@ -105,7 +105,7 @@ async function open(shell: { open: (to: string) => Promise<unknown> }, dashboard
 }
 
 test.describe('The window', () => {
-  test('is moved by a drag, a right-button drag, the wheel and the tools, each written once, as it ends, in place of the entry, and asks nothing; Undo goes back over the zooms, and a click goes into the day in view, the window gone', { tag: '@core' }, async ({
+  test('is moved by a drag, a right-button drag, the wheel and the tools, each written once, as it ends, in place of the entry, and asks nothing; Undo goes back over the zooms, and a click goes into the day in view, the window gone', { tag: ['@core', '@flow'] }, async ({
     page,
     backendUrl,
     people,
@@ -172,7 +172,7 @@ test.describe('The window', () => {
     await expect(dashboard.windowTools).toHaveCount(0);
   });
 
-  test('stays with the tab: another tab and back brings it with its Undo, a reload brings it with none; a tab closed and opened again by Back has none', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
+  test('stays with the tab: another tab and back brings it with its Undo, a reload brings it with none; a tab closed and opened again by Back has none', { tag: '@persist' }, async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
     await setDesktopViewport(page, TALL);
     const { project, state, answer } = await byDay(page, backendUrl, { people, projects, collection });
     await open(shell, dashboard, project, state);
@@ -202,7 +202,7 @@ test.describe('The window', () => {
     await expect(dashboard.undoZoom).toHaveCount(0);
   });
 
-  test('goes with the place it lies in, at a new time, chip or grain, and stays at a new color or measure; Back brings it again', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
+  test('goes with the place it lies in, at a new time, chip or grain, and stays at a new color or measure; Back brings it again', { tag: '@flow' }, async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
     await setDesktopViewport(page, TALL);
     const { project, state, answer } = await byDay(page, backendUrl, { people, projects, collection });
     await open(shell, dashboard, project, state);
@@ -237,7 +237,7 @@ test.describe('The window', () => {
     await expect.poll(() => stateOf(page)).toBe(plain.replace('&col', '&b=misses&col'));
   });
 
-  test('stands in its place on the axis as the walk’s event brings more to it, the address as it was; a gesture under way is left alone, the new figures drawn as it ends', async ({ page, people, projects, collection, shell, dashboard, deploymentSse }) => {
+  test('stands in its place on the axis as the walk’s event brings more to it, the address as it was; a gesture under way is left alone, the new figures drawn as it ends', { tag: '@live' }, async ({ page, people, projects, collection, shell, dashboard, deploymentSse }) => {
     await setDesktopViewport(page, TALL);
     const { project, four, more } = await load(people, projects, collection, 'tally');
     await open(shell, dashboard, project, `t=all&by=pturn&p=order&m=calls.count&${four}&col=none`, 1);

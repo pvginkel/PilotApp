@@ -41,7 +41,7 @@ async function blockOf(projects: Projects, project: string, item: string, block:
 }
 
 test.describe('A short document', () => {
-  test('takes each answer in place and keeps it open to change until sent; its segment fills, and the document reads Unsent', { tag: '@core' }, async ({
+  test('takes each answer in place and keeps it open to change until sent; its segment fills, and the document reads Unsent', { tag: ['@core', '@wire'] }, async ({
     people,
     projects,
     timeline,
@@ -84,7 +84,7 @@ test.describe('A short document', () => {
     await expect(item.root).toHaveAttribute('data-state', 'open');
   });
 
-  test('sends at once when every block is answered, and is its done line', async ({ people, projects, timeline }) => {
+  test('sends at once when every block is answered, and is its done line', { tag: '@wire' }, async ({ people, projects, timeline }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Sent'), members: [me.handle!] });
     const trip = await projects.place(id, { kind: 'document', title: 'The trip', text: TRIP });
@@ -104,7 +104,7 @@ test.describe('A short document', () => {
     expect(await blockOf(projects, id, trip, 'D1')).toMatchObject({ answer: 'Tunnel', via: 'app' });
   });
 
-  test('sent with recommended blocks unanswered, takes each recommendation as the person’s answer on its dialog’s Confirm, and is done', async ({
+  test('sent with recommended blocks unanswered, takes each recommendation as the person’s answer on its dialog’s Confirm, and is done', { tag: '@wire' }, async ({
     people,
     projects,
     timeline,

@@ -48,7 +48,7 @@ const parts = (lines: Locator) => lines.evaluateAll((each) => each.map((part) =>
 const hashOf = (page: Page) => page.evaluate(() => window.location.hash);
 
 test.describe("A conversation of Chat's", () => {
-  test("a row opens its chat at its address, a new entry, its row selected, the head its title over where it runs; Back shows the new chat it was opened from", async ({
+  test("a row opens its chat at its address, a new entry, its row selected, the head its title over where it runs; Back shows the new chat it was opened from", { tag: '@flow' }, async ({
     people,
     controller,
     chatScreen,
@@ -88,7 +88,7 @@ test.describe("A conversation of Chat's", () => {
     await expect(chatScreen.chat.messages.getByRole('button')).toHaveCount(0);
   });
 
-  test("an environment chat's reply streams from the start's line in the cue to its end, closed on Claude's mark and its time; a later one that fails, on its reason and “· Failed”", { tag: '@core' }, async ({
+  test("an environment chat's reply streams from the start's line in the cue to its end, closed on Claude's mark and its time; a later one that fails, on its reason and “· Failed”", { tag: ['@core', '@live'] }, async ({
     people,
     controller,
     chatScreen,
@@ -129,7 +129,7 @@ test.describe("A conversation of Chat's", () => {
     await expect(view.replyEnds.last()).toContainText('· Failed');
   });
 
-  test('its whole history across its runs: the Stopped divider as it closes, the Resumed divider under the message that resumes it, the resumed run\'s reply streaming as it comes, and the same opened afresh', async ({
+  test('its whole history across its runs: the Stopped divider as it closes, the Resumed divider under the message that resumes it, the resumed run\'s reply streaming as it comes, and the same opened afresh', { tag: '@live' }, async ({
     people,
     controller,
     chatScreen,
@@ -175,7 +175,7 @@ test.describe("A conversation of Chat's", () => {
     expect(await parts(view.lines)).toEqual(['chat.day', 'chat.person', 'chat.answer', 'chat.closed', 'chat.person', 'chat.resumed', 'chat.answer']);
   });
 
-  test("another person's message and the reply to it stream to every viewer as to the sender; the column sticks to its end while the reply grows", async ({
+  test("another person's message and the reply to it stream to every viewer as to the sender; the column sticks to its end while the reply grows", { tag: '@live' }, async ({
     people,
     controller,
     chats,

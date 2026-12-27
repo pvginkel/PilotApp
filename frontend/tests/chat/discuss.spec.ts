@@ -43,7 +43,7 @@ const PACKING =
 const CONFIRM = 'The tag is cut.\n\n```decision id=C1\ntype: confirmation\nproposal: Push the release\nbecause: auto-pilot-off\n```\n';
 
 test.describe('Discuss', () => {
-  test('on an item’s head shows the Chat tab, the item’s link a chip at the field’s start, the focus in it; its cross leaves it out; a link pasted after the words is a chip too, a reload keeps them all, and the message sent carries the links, drawn as the item’s name', async ({
+  test('on an item’s head shows the Chat tab, the item’s link a chip at the field’s start, the focus in it; its cross leaves it out; a link pasted after the words is a chip too, a reload keeps them all, and the message sent carries the links, drawn as the item’s name', { tag: '@wire' }, async ({
     page,
     context,
     people,
@@ -120,7 +120,7 @@ test.describe('Discuss', () => {
     await controller.finish(chats.store, session, 'success', 'The dome.');
   });
 
-  test('on a document’s block, a done line, a confirmation card and a work item puts in each one’s link, a second Discuss’s chip before the first, a block’s under its item’s', { tag: '@core' }, async ({
+  test('on a document’s block, a done line, a confirmation card and a work item puts in each one’s link, a second Discuss’s chip before the first, a block’s under its item’s', { tag: ['@core', '@flow'] }, async ({
     people,
     projects,
     timeline,
@@ -161,7 +161,7 @@ test.describe('Discuss', () => {
     await expect(chat.field).toBeFocused();
   });
 
-  test('on the head of each of the project’s own documents puts in what it shows, by its name: the handbook, the journal and the project document', async ({
+  test('on the head of each of the project’s own documents puts in what it shows, by its name: the handbook, the journal and the project document', { tag: '@wire' }, async ({
     people,
     projects,
     timeline,
@@ -198,7 +198,7 @@ test.describe('Discuss', () => {
 test.describe('Discuss at the narrow width', () => {
   test.use({ viewport: { width: 1100, height: 800 } });
 
-  test('in an overlay shows the Chat tab beside it, the overlay still open and nothing over either, the focus in the field', async ({
+  test('in an overlay shows the Chat tab beside it, the overlay still open and nothing over either, the focus in the field', { tag: '@flow' }, async ({
     people,
     projects,
     overlay,
@@ -223,7 +223,7 @@ test.describe('Discuss at the narrow width', () => {
 });
 
 test.describe('The unread dot', () => {
-  test('stands on the Chat tab once a reply came while the chat was not in view; the chat seen to its end takes it away, and another device drops it at its next read', async ({
+  test('stands on the Chat tab once a reply came while the chat was not in view; the chat seen to its end takes it away, and another device drops it at its next read', { tag: '@live' }, async ({
     page,
     people,
     projects,

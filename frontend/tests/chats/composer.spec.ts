@@ -37,7 +37,7 @@ async function working(controller: Controller, envId: string): Promise<string> {
 }
 
 test.describe("Writing in a chat of Chat's", () => {
-  test("Send's message stands at the column's end from the press, its record then in its place; Stop in Send's place ends the answer, what was typed meanwhile kept; a stopped chat takes a message, which resumes it", async ({
+  test("Send's message stands at the column's end from the press, its record then in its place; Stop in Send's place ends the answer, what was typed meanwhile kept; a stopped chat takes a message, which resumes it", { tag: '@cache' }, async ({
     people,
     controller,
     chatScreen,
@@ -109,7 +109,7 @@ test.describe("Writing in a chat of Chat's", () => {
 });
 
 test.describe("Reading a chat of Chat's", () => {
-  test("a reply puts the dot on its row while its chat is not shown at its end; shown there, the chat is seen, its dot gone here and at once on the person's other device; a reply watched as it lands leaves none, one that ends below where the reader scrolled its dot until they are back at the end", async ({
+  test("a reply puts the dot on its row while its chat is not shown at its end; shown there, the chat is seen, its dot gone here and at once on the person's other device; a reply watched as it lands leaves none, one that ends below where the reader scrolled its dot until they are back at the end", { tag: '@live' }, async ({
     page,
     people,
     controller,

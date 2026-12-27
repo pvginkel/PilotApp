@@ -65,7 +65,7 @@ async function goldSeen(page: Page): Promise<() => Promise<string[]>> {
 }
 
 test.describe('The week’s next halt, pre-approved from the usage ring', () => {
-  test('gives the next extension or running the quota out, each in the other’s place, and takes it back, on every person’s page, with no toast; its press still waits in the popover closed and opened again', { tag: '@core' }, async ({
+  test('gives the next extension or running the quota out, each in the other’s place, and takes it back, on every person’s page, with no toast; its press still waits in the popover closed and opened again', { tag: ['@core', '@live'] }, async ({
     page,
     browser,
     frontendUrl,
@@ -113,7 +113,7 @@ test.describe('The week’s next halt, pre-approved from the usage ring', () => 
     await expectGiven(usage.extension, true);
   });
 
-  test('refuses a press whose halt came first, and one that takes back a pre-approval somebody else has replaced, with the reason, and then shows what is so', async ({
+  test('refuses a press whose halt came first, and one that takes back a pre-approval somebody else has replaced, with the reason, and then shows what is so', { tag: '@wire' }, async ({
     page,
     browser,
     frontendUrl,
@@ -170,7 +170,7 @@ test.describe('The week’s next halt, pre-approved from the usage ring', () => 
     expect((await conditions.read()).map((condition) => condition.code)).toContain('week_halt');
   });
 
-  test('takes hold in the halt’s place as the week reaches it, with no gold badge and no line on a phone, and the next halt’s is offered in its turn', async ({ page, people, controller, conditions, usage }) => {
+  test('takes hold in the halt’s place as the week reaches it, with no gold badge and no line on a phone, and the next halt’s is offered in its turn', { tag: '@live' }, async ({ page, people, controller, conditions, usage }) => {
     await people.signIn();
     await controller.usage({ seven_day: 0.89, five_hour: 0.1 });
     await opened(page, '/profile');

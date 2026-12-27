@@ -39,7 +39,7 @@ function projectReads(page: Page, project: string): () => string[] {
 }
 
 test.describe('The Projects screen behind the dashboard', () => {
-  test('has nothing Esc closes while the dashboard shows, where the shell’s own keys still act; Esc closes it again once Projects shows', { tag: '@core' }, async ({
+  test('has nothing Esc closes while the dashboard shows, where the shell’s own keys still act; Esc closes it again once Projects shows', { tag: ['@core', '@flow'] }, async ({
     page,
     people,
     projects,
@@ -76,7 +76,7 @@ test.describe('The Projects screen behind the dashboard', () => {
     await expect(projectHead.menu).toHaveCount(0);
   });
 
-  test('marks no reply seen at its chat’s end; Projects shows the chat at its end, the reply marked seen there', async ({
+  test('marks no reply seen at its chat’s end; Projects shows the chat at its end, the reply marked seen there', { tag: '@flow' }, async ({
     people,
     projects,
     controller,
@@ -116,7 +116,7 @@ test.describe('The Projects screen behind the dashboard', () => {
     expect((await chats.list(project)).unread).toBe(false);
   });
 
-  test('hears its events and stays current: what came while the dashboard showed is there as Projects shows, nothing read again', async ({
+  test('hears its events and stays current: what came while the dashboard showed is there as Projects shows, nothing read again', { tag: '@live' }, async ({
     page,
     people,
     projects,

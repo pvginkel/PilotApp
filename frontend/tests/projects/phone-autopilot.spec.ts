@@ -12,7 +12,7 @@ import { makeUnique } from '../support/helpers';
 test.describe('Auto pilot on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('a press on its row of the menu turns it on and off on the record, the menu staying open', { tag: '@core' }, async ({ people, projects, projectHead }) => {
+  test('a press on its row of the menu turns it on and off on the record, the menu staying open', { tag: ['@core', '@wire'] }, async ({ people, projects, projectHead }) => {
     const me = await people.signIn();
     const id = await projects.make({ name: makeUnique('Row'), members: [me.handle!] });
     await projectHead.open(id);

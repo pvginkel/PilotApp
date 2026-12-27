@@ -34,7 +34,7 @@ const text = (id: string, words: string) =>
 const UNSENT_KEY = 'pilot.unsent';
 
 test.describe('The Chat tab’s composer', () => {
-  test('sends with Ctrl+Enter and with Send: the first message starts the chat in the tab, on the page once from its Send until its record takes its place, its words out of the field and as typed in the record, the next ones written meanwhile left there; Stop stands in Send’s place while Pilot answers', { tag: '@core' }, async ({
+  test('sends with Ctrl+Enter and with Send: the first message starts the chat in the tab, on the page once from its Send until its record takes its place, its words out of the field and as typed in the record, the next ones written meanwhile left there; Stop stands in Send’s place while Pilot answers', { tag: ['@core', '@cache'] }, async ({
     page,
     people,
     projects,
@@ -100,7 +100,7 @@ test.describe('The Chat tab’s composer', () => {
     await expect(chat.send).toBeVisible();
   });
 
-  test('puts Stop in Send’s place in every member’s composer while Pilot answers, whoever sent the message, and Stop ends the turn where it is, the words written meanwhile still in the field and the next message of the chat', async ({
+  test('puts Stop in Send’s place in every member’s composer while Pilot answers, whoever sent the message, and Stop ends the turn where it is, the words written meanwhile still in the field and the next message of the chat', { tag: '@live' }, async ({
     people,
     projects,
     controller,
@@ -140,7 +140,7 @@ test.describe('The Chat tab’s composer', () => {
     await expect(chat.replyEnds).toHaveCount(2);
   });
 
-  test('keeps the words not sent in the browser, keyed by the project, after a reload too, one while their send is on its way among them, until the server takes them; a new version does not reload the page while the field has the focus', async ({
+  test('keeps the words not sent in the browser, keyed by the project, after a reload too, one while their send is on its way among them, until the server takes them; a new version does not reload the page while the field has the focus', { tag: '@persist' }, async ({
     page,
     backendUrl,
     people,
@@ -210,7 +210,7 @@ test.describe('The Chat tab’s composer', () => {
     await controller.finish(chats.store, session, 'success', 'The gas one.');
   });
 
-  test('takes no message while Pilot updates its store: the refusal toasted, the message that stood in the chat gone from it and its words back in the field, over what was typed since, and kept; after the update’s lift the message starts the chat', async ({
+  test('takes no message while Pilot updates its store: the refusal toasted, the message that stood in the chat gone from it and its words back in the field, over what was typed since, and kept; after the update’s lift the message starts the chat', { tag: '@wire' }, async ({
     page,
     people,
     projects,

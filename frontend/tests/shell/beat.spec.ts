@@ -56,7 +56,7 @@ async function idOf(response: Response): Promise<string> {
 }
 
 test.describe("A page's beat", () => {
-  test('beats at once when the project it shows changes', { tag: '@core' }, async ({ page, people, projects, projectList, shell }) => {
+  test('beats at once when the project it shows changes', { tag: ['@core', '@wire'] }, async ({ page, people, projects, projectList, shell }) => {
     const me = await people.signIn();
     const here = await projects.make({ name: makeUnique('Here'), members: [me.handle!] });
     const thereName = makeUnique('There');
@@ -87,7 +87,7 @@ test.describe("A page's beat", () => {
     expect((await behind).status()).toBe(204);
   });
 
-  test('sends its away as it hides, and beats afresh as it comes back', async ({ page, people, shell, device }) => {
+  test('sends its away as it hides, and beats afresh as it comes back', { tag: '@wire' }, async ({ page, people, shell, device }) => {
     await people.signIn();
     await shell.open('/profile');
     const first = firstBeat(page);
@@ -104,7 +104,7 @@ test.describe("A page's beat", () => {
     expect(await idOf(await again)).not.toBe(id);
   });
 
-  test('beats afresh once the server has ended its page', async ({ page, people, shell, backendUrl }) => {
+  test('beats afresh once the server has ended its page', { tag: '@wire' }, async ({ page, people, shell, backendUrl }) => {
     await people.signIn();
     await page.clock.install();
     await shell.open('/profile');

@@ -47,7 +47,7 @@ async function spotOf(dashboard: DashboardPage, index: number, count: number) {
   return [x + ((index + 0.5) * width) / count, y + height - 10] as const;
 }
 
-test('a week sets the time to itself by the day, a day by the hour, an hour is kept on rows, each a new entry', { tag: '@core' }, async ({
+test('a week sets the time to itself by the day, a day by the hour, an hour is kept on rows, each a new entry', { tag: ['@core', '@flow'] }, async ({
   page,
   backendUrl,
   people,
@@ -100,7 +100,7 @@ test('a week sets the time to itself by the day, a day by the hour, an hour is k
   await expect(dashboard.chipWords(dashboard.chips.last())).toHaveText(`Hour of day: ${String(hour).padStart(2, '0')}:00`);
 });
 
-test('a point in order drills into its value as its row does, and an item’s dot into the item, whatever the view is by, on rows, the path naming it; a step back up brings the series back as it was', async ({
+test('a point in order drills into its value as its row does, and an item’s dot into the item, whatever the view is by, on rows, the path naming it; a step back up brings the series back as it was', { tag: '@flow' }, async ({
   page,
   backendUrl,
   people,

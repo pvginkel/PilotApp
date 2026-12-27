@@ -17,7 +17,7 @@ const TENT = '```decision id=D1\noptions:\n  - Dome: up in five minutes\n  - Tun
 const TRIP = `---\nsummary: Where we go.\n---\n\nWe leave on **Friday**.\n\n## Which tent?\n\n${TENT}\n\nWe pack on Thursday.\n`;
 
 test.describe('A document’s head', () => {
-  test('copies its text as written, its front matter, prose and blocks, and, from the link icon beside, its full link', async ({
+  test('copies its text as written, its front matter, prose and blocks, and, from the link icon beside, its full link', { tag: '@wire' }, async ({
     context,
     page,
     people,

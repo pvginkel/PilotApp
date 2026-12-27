@@ -139,7 +139,7 @@ async function pressable(projects: Projects, handle: string) {
 }
 
 test.describe('A link of Pilot’s', () => {
-  test('to an item, full or short, its words wrong or under inbox/, lands at the item, flashed, the bar then its full link in the entry’s place; another project’s lands in that project', async ({
+  test('to an item, full or short, its words wrong or under inbox/, lands at the item, flashed, the bar then its full link in the entry’s place; another project’s lands in that project', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -163,7 +163,7 @@ test.describe('A link of Pilot’s', () => {
     }
   });
 
-  test('replaces the browser’s entry: Back from the item leaves for where its link was reached from', { tag: '@core' }, async ({ page, people, projects, timeline }) => {
+  test('replaces the browser’s entry: Back from the item leaves for where its link was reached from', { tag: ['@core', '@flow'] }, async ({ page, people, projects, timeline }) => {
     const me = await people.signIn();
     const before = await projects.makeWithSession({ name: makeUnique('Before'), members: [me.handle!] });
     const id = await projects.makeWithSession({ name: makeUnique('Shelter'), members: [me.handle!] });
@@ -178,7 +178,7 @@ test.describe('A link of Pilot’s', () => {
     await expect(page).toHaveURL(projectAddress(before));
   });
 
-  test('of an item by its id lands as it did, the bar then its full link; a block’s link lands at the block, and a card’s block’s in its document at the block', async ({
+  test('of an item by its id lands as it did, the bar then its full link; a block’s link lands at the block, and a card’s block’s in its document at the block', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -213,7 +213,7 @@ test.describe('A link of Pilot’s', () => {
     await expect(page).toHaveURL(`${projectAddress(id)}/items/${card}-the-trip/blocks/A1-book-the-van`);
   });
 
-  test('to the project document lands as project-document did, the bar then its link; an attachment’s, by its path, opens its tab, and its address by id leaves its link in the bar', async ({
+  test('to the project document lands as project-document did, the bar then its link; an attachment’s, by its path, opens its tab, and its address by id leaves its link in the bar', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -248,7 +248,7 @@ test.describe('A link of Pilot’s', () => {
     expect(await docTabs.keys()).toEqual(['project-document', `attachment ${notes}`]);
   });
 
-  test('to an attachment opened from its item keeps its tab as the bar takes it: its body at its scroll, the focus in it', async ({
+  test('to an attachment opened from its item keeps its tab as the bar takes it: its body at its scroll, the focus in it', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -265,7 +265,7 @@ test.describe('A link of Pilot’s', () => {
     await expect(docTabs.tabs).toHaveCount(1);
   });
 
-  test('to an ask of the draft opens the Draft tab at it; past Create, the project document', async ({ page, people, projects, panel, overlay }) => {
+  test('to an ask of the draft opens the Draft tab at it; past Create, the project document', { tag: '@flow' }, async ({ page, people, projects, panel, overlay }) => {
     const me = await people.signIn();
     const { id, folder } = await projects.makeDraft({ members: [me.handle!] });
     await projects.saveProjectDocument(id, 'draft', SLEEP);
@@ -284,7 +284,7 @@ test.describe('A link of Pilot’s', () => {
 });
 
 test.describe('A link of Pilot’s into the plan', () => {
-  test('to a plan task opens the plan’s popover at its step, flashed; to a step’s note, under its step, opened, at the middle; to the plan’s own note, the head’s notes at it; the bar then each’s full link', async ({
+  test('to a plan task opens the plan’s popover at its step, flashed; to a step’s note, under its step, opened, at the middle; to the plan’s own note, the head’s notes at it; the bar then each’s full link', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -317,7 +317,7 @@ test.describe('A link of Pilot’s into the plan', () => {
     await expect(page).toHaveURL(`${projectAddress(id)}/plan/notes/n2-weather`);
   });
 
-  test('to a removed task opens the plan with a toast in the destructive colour that it is gone, and an address by an id no item has says so; each left in the bar', async ({
+  test('to a removed task opens the plan with a toast in the destructive colour that it is gone, and an address by an id no item has says so; each left in the bar', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -349,7 +349,7 @@ test.describe('A link of Pilot’s into the plan', () => {
     await expect(page).toHaveURL(nowhere);
   });
 
-  test('followed again once the task it names is removed opens the plan with the toast that it is gone, as its reference is drawn as a broken link by its title', async ({
+  test('followed again once the task it names is removed opens the plan with the toast that it is gone, as its reference is drawn as a broken link by its title', { tag: '@cache' }, async ({
     page,
     people,
     projects,
@@ -394,7 +394,7 @@ test.describe('A link of Pilot’s into the plan', () => {
 });
 
 test.describe('A press on a link of Pilot’s', () => {
-  test('pressed again lands again: the timeline at the item, flashed, and so a quote’s chip, the bar’s rewrite to the link landing nothing again; the plan at its step; the toast that a task is gone', async ({
+  test('pressed again lands again: the timeline at the item, flashed, and so a quote’s chip, the bar’s rewrite to the link landing nothing again; the plan at its step; the toast that a task is gone', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -456,7 +456,7 @@ test.describe('A press on a link of Pilot’s', () => {
     }
   });
 
-  test('pressed again lands again on a block of a document shown in its tab, and on an ask of the draft in the Draft tab', async ({
+  test('pressed again lands again on a block of a document shown in its tab, and on an ask of the draft in the Draft tab', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -497,7 +497,7 @@ test.describe('A press on a link of Pilot’s', () => {
 test.describe('A link of Pilot’s on a phone', () => {
   test.use({ viewport: PHONE, hasTouch: true });
 
-  test('to an item opens the Timeline tab at the item, the bar then its full link; an attachment’s opens its view', async ({
+  test('to an item opens the Timeline tab at the item, the bar then its full link; an attachment’s opens its view', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -528,7 +528,7 @@ test.describe('A link of Pilot’s on a phone', () => {
     expect(notes).toBe(attachments[0]!.id);
   });
 
-  test('to an attachment opened from its item keeps its view as the bar takes it: its body at its scroll, the focus in it', async ({
+  test('to an attachment opened from its item keeps its view as the bar takes it: its body at its scroll, the focus in it', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -542,7 +542,7 @@ test.describe('A link of Pilot’s on a phone', () => {
     await keptAsTheBarTakesItsLink({ page, projects, timeline, overlay, linkReads }, id);
   });
 
-  test('to a plan task opens the Plan tab at its step, flashed; to a step’s note, under its step, opened, at the middle; to the plan’s own note, the head’s notes; to a removed task, the Plan tab with the toast', async ({
+  test('to a plan task opens the Plan tab at its step, flashed; to a step’s note, under its step, opened, at the middle; to the plan’s own note, the head’s notes; to a removed task, the Plan tab with the toast', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -575,7 +575,7 @@ test.describe('A link of Pilot’s on a phone', () => {
     await expect(page.getByTestId('app-shell.toast.item')).toHaveText(/That task is no longer in the plan/);
     await expect(page).toHaveURL(`${projectAddress(id)}/plan/t1`);
   });
-  test('pressed again lands again: the Timeline at the item, the Plan tab at its step, a block of a document in its view', async ({
+  test('pressed again lands again: the Timeline at the item, the Plan tab at its step, a block of a document in its view', { tag: '@flow' }, async ({
     page,
     people,
     projects,

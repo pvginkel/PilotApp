@@ -28,7 +28,7 @@ const historyLength = (page: Page) => page.evaluate(() => history.length);
 /** The state the address names, its tab's id read off. */
 const stateOf = (page: Page) => decodeURIComponent(new URL(page.url()).hash.replace(/^#dash\/[^/=]+\//, ''));
 
-test('A press on a label lights its value and mutes the rest, in place of the entry, asking nothing; what is lit comes back with a reload, stays over another By and goes with the color, and a second press takes it off', { tag: '@core' }, async ({
+test('A press on a label lights its value and mutes the rest, in place of the entry, asking nothing; what is lit comes back with a reload, stays over another By and goes with the color, and a second press takes it off', { tag: ['@core', '@persist'] }, async ({
   page,
   people,
   projects,

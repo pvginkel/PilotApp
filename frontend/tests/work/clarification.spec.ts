@@ -81,7 +81,7 @@ async function written({ people, projects, controller, chats }: Fixtures, files:
 }
 
 test.describe('Pilot asking the writer', () => {
-  test('marks the asked block’s head, live, and the mark opens the document at the box of its question, flashed, the bar then holding the item’s link', async ({
+  test('marks the asked block’s head, live, and the mark opens the document at the box of its question, flashed, the bar then holding the item’s link', { tag: '@flow' }, async ({
     people,
     projects,
     controller,
@@ -111,7 +111,7 @@ test.describe('Pilot asking the writer', () => {
     await expect(overlay.blockAt('D1').writerAsked).toHaveText('Pilot asked the writer');
   });
 
-  test('opened cold at the box’s address goes to the box, flashed, and the bar then holds the item’s link, its entry keeping the document: Forward finds it shown, a reload the timeline at the item', async ({
+  test('opened cold at the box’s address goes to the box, flashed, and the bar then holds the item’s link, its entry keeping the document: Forward finds it shown, a reload the timeline at the item', { tag: '@flow' }, async ({
     people,
     projects,
     controller,
@@ -150,7 +150,7 @@ test.describe('Pilot asking the writer', () => {
     await expect(overlay.root).toHaveCount(0);
   });
 
-  test('holds the question, the reply awaited, until the clarification run’s turn ends, the reply joining it live, the document Pilot’s meanwhile; the run’s continuation, placed meanwhile through the chat, reads “Waiting for the run before it” and starts after it', async ({
+  test('holds the question, the reply awaited, until the clarification run’s turn ends, the reply joining it live, the document Pilot’s meanwhile; the run’s continuation, placed meanwhile through the chat, reads “Waiting for the run before it” and starts after it', { tag: '@live' }, async ({
     people,
     projects,
     controller,

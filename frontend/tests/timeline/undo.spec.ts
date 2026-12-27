@@ -14,7 +14,7 @@ const QUESTION = '```question id=Q1\n```\n';
 const ACTION = '```action id=A1\n```\n';
 
 test.describe('Undo', () => {
-  test('stands in the line of an answer and opens the item again, its answer gone, to be answered anew', { tag: '@core' }, async ({
+  test('stands in the line of an answer and opens the item again, its answer gone, to be answered anew', { tag: ['@core', '@wire'] }, async ({
     people,
     projects,
     timeline,
@@ -43,7 +43,7 @@ test.describe('Undo', () => {
     await expect(item.said).toHaveText('Lake Garda');
   });
 
-  test('takes back a mark too: an action’s Done and a notice’s Read', async ({ people, projects, timeline }) => {
+  test('takes back a mark too: an action’s Done and a notice’s Read', { tag: '@wire' }, async ({ people, projects, timeline }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Marks'), members: [me.handle!] });
     const action = await projects.place(id, { kind: 'action', title: 'Plug it in', text: ACTION });
@@ -63,7 +63,7 @@ test.describe('Undo', () => {
     expect(await projects.block(id, action)).toMatchObject({ done: null, note: null, by: null });
   });
 
-  test('on an item of Pilot’s own withdraws the job its close placed while the pause holds it, the job on its line until then and no mark of it after, never a line of its own', async ({
+  test('on an item of Pilot’s own withdraws the job its close placed while the pause holds it, the job on its line until then and no mark of it after, never a line of its own', { tag: '@wire' }, async ({
     people,
     projects,
     timeline,

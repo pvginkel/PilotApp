@@ -29,7 +29,7 @@ const blockStart = () =>
   line({ type: 'stream_event', event: { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }, parent_tool_use_id: null });
 
 test.describe('An open work item', () => {
-  test('comes up with the server’s words under its head’s pulse, then runs under its env chip and its running time, “0m”, its line the call it runs alone, Thinking and Writing alone, the agent it waits for and its description, live; its Session log opens the log, with no entry in the history', { tag: '@core' }, async ({
+  test('comes up with the server’s words under its head’s pulse, then runs under its env chip and its running time, “0m”, its line the call it runs alone, Thinking and Writing alone, the agent it waits for and its description, live; its Session log opens the log, with no entry in the history', { tag: ['@core', '@live'] }, async ({
     people,
     projects,
     controller,

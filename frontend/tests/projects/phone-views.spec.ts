@@ -40,7 +40,7 @@ const LIST: AttachedFile = { title: 'Packing list', filename: 'packing-list.md',
 test.describe('Views on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('a document opened from the Documents tab is a view over the head and the tabs, drawn once, and its arrow back shows the tab again as it was, adding no entry', async ({
+  test('a document opened from the Documents tab is a view over the head and the tabs, drawn once, and its arrow back shows the tab again as it was, adding no entry', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -82,7 +82,7 @@ test.describe('Views on a phone', () => {
     await expect(page).toHaveURL(projectAddress(id));
   });
 
-  test('an attachment opened from its document’s view lies on top of it: its arrow, Back and Esc each show the document again, as its document’s link does; Done in the document’s view closes it', async ({
+  test('an attachment opened from its document’s view lies on top of it: its arrow, Back and Esc each show the document again, as its document’s link does; Done in the document’s view closes it', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -141,7 +141,7 @@ test.describe('Views on a phone', () => {
     await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, sent)));
   });
 
-  test('a view keeps its scroll while another lies over it: Back from an attachment shows its document where it was read; one opened afresh, after a reload too, starts at its top', async ({
+  test('a view keeps its scroll while another lies over it: Back from an attachment shows its document where it was read; one opened afresh, after a reload too, starts at its top', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -195,7 +195,7 @@ test.describe('Views on a phone', () => {
     expect(await overlay.scrollTop()).toBe(0);
   });
 
-  test('a view’s address reached cold lies over the Timeline over the home, so that Back lands there and then on the home, never on the project before; its attachment’s document link opens the document’s view, which lies under nothing', async ({
+  test('a view’s address reached cold lies over the Timeline over the home, so that Back lands there and then on the home, never on the project before; its attachment’s document link opens the document’s view, which lies under nothing', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -226,7 +226,7 @@ test.describe('Views on a phone', () => {
     await expect(page).toHaveURL('/');
   });
 
-  test('a view’s address reached cold at the project’s id gives way to the project’s own, still a view over the Timeline over the home, so that Back lands there and then on the home', async ({
+  test('a view’s address reached cold at the project’s id gives way to the project’s own, still a view over the Timeline over the home, so that Back lands there and then on the home', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -252,7 +252,7 @@ test.describe('Views on a phone', () => {
     await expect(page).toHaveURL('/');
   });
 
-  test('a document’s view stands at its item’s link, which Back and Forward find it at; a reload of it lands on the Timeline tab at the item, flashed, the home under it', async ({
+  test('a document’s view stands at its item’s link, which Back and Forward find it at; a reload of it lands on the Timeline tab at the item, flashed, the home under it', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -290,7 +290,7 @@ test.describe('Views on a phone', () => {
     await expect(shell.home).toBeVisible();
   });
 
-  test('a reload keeps the tab and the views, Back taking them off one by one down to the tab they were opened from', async ({
+  test('a reload keeps the tab and the views, Back taking them off one by one down to the tab they were opened from', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -324,7 +324,7 @@ test.describe('Views on a phone', () => {
     await expect(page).toHaveURL('/');
   });
 
-  test('Discuss in a view over a view takes every view off and shows the Chat tab, the quote in its composer; Back from it shows the Timeline', async ({
+  test('Discuss in a view over a view takes every view off and shows the Chat tab, the quote in its composer; Back from it shows the Timeline', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -355,7 +355,7 @@ test.describe('Views on a phone', () => {
     await expect(overlay.root).toHaveCount(0);
   });
 
-  test('a work item’s session log is a view over the Timeline, which its arrow back shows again, keeping its Discuss, which shows the Chat tab with the item quoted', async ({
+  test('a work item’s session log is a view over the Timeline, which its arrow back shows again, keeping its Discuss, which shows the Chat tab with the item quoted', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -389,7 +389,7 @@ test.describe('Views on a phone', () => {
     await expect(chat.chips).toHaveAttribute('data-link', (await projects.item(id, work)).link);
   });
 
-  test('the Documents tab’s project document, handbook and journal rows open as views over it, the arrow back showing the tab', async ({
+  test('the Documents tab’s project document, handbook and journal rows open as views over it, the arrow back showing the tab', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -426,7 +426,7 @@ test.describe('Views on a phone', () => {
     await expect(phoneTabs.tab('documents')).toHaveAttribute('aria-selected', 'true');
   });
 
-  test('a draft’s material hung on nothing opens from its Documents tab as a view over it', async ({ page, people, projects, projectHead, overlay, panel, phoneTabs }) => {
+  test('a draft’s material hung on nothing opens from its Documents tab as a view over it', { tag: '@flow' }, async ({ page, people, projects, projectHead, overlay, panel, phoneTabs }) => {
     const me = await people.signIn();
     const { id } = await projects.makeDraft({ members: [me.handle!] });
     const {

@@ -55,7 +55,7 @@ async function turnEnded(projects: Projects, work: string): Promise<void> {
 }
 
 test.describe('Stop', () => {
-  test('confirmed, stops the item where it is, “Stopped · <time>” waiting on you; Resume carries it on in the same item', { tag: '@core' }, async ({
+  test('confirmed, stops the item where it is, “Stopped · <time>” waiting on you; Resume carries it on in the same item', { tag: ['@core', '@wire'] }, async ({
     people,
     projects,
     timeline,
@@ -101,7 +101,7 @@ test.describe('Stop', () => {
 });
 
 test.describe('Resume', () => {
-  test('refused while the stopped turn is still ending, shows the API’s words and stays offered', async ({
+  test('refused while the stopped turn is still ending, shows the API’s words and stays offered', { tag: '@wire' }, async ({
     people,
     projects,
     controller,

@@ -38,7 +38,7 @@ async function openPanel(dashboard: DashboardPage, name: string): Promise<void> 
 const stateOf = (page: Page) => decodeURIComponent(new URL(page.url()).hash.replace(/^#dash\/[^/=]+\//, ''));
 
 test.describe('A filter on a measure', () => {
-  test('on a ratio, by Filter… in its heading’s panel, joins the chips, a new entry, the By’s rows that pass kept; its words open it to change it, to mark and to remove it', { tag: '@core' }, async ({
+  test('on a ratio, by Filter… in its heading’s panel, joins the chips, a new entry, the By’s rows that pass kept; its words open it to change it, to mark and to remove it', { tag: ['@core', '@wire'] }, async ({
     page,
     people,
     projects,

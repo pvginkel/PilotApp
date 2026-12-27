@@ -63,7 +63,7 @@ const box = async (locator: Locator) => (await locator.boundingBox())!;
 test.describe('An item’s address on a phone', () => {
   test.use({ viewport: PHONE, hasTouch: true });
 
-  test('a notification’s link reached cold opens the project’s Timeline tab at the item, its top at the top of the view, flashed, its option rows a thumb’s height; Back and the head’s arrow show the home, never the project before', async ({
+  test('a notification’s link reached cold opens the project’s Timeline tab at the item, its top at the top of the view, flashed, its option rows a thumb’s height; Back and the head’s arrow show the home, never the project before', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -105,7 +105,7 @@ test.describe('An item’s address on a phone', () => {
     await expect(shell.home).toBeVisible();
   });
 
-  test('answered on the Timeline tab as anywhere on the timeline, the item is its done line, whose tap opens its document as a view over the Timeline at the item', { tag: '@core' }, async ({
+  test('answered on the Timeline tab as anywhere on the timeline, the item is its done line, whose tap opens its document as a view over the Timeline at the item', { tag: ['@core', '@flow'] }, async ({
     page,
     people,
     projects,
@@ -137,7 +137,7 @@ test.describe('An item’s address on a phone', () => {
     await expect(item.said).toHaveText('Tunnel');
   });
 
-  test('a block’s address opens the Timeline tab at the block, its folded section opened, its section’s heading at the top of the view and the block flashed; a card’s opens its document at it; one naming no item leaves the Timeline at its end', async ({
+  test('a block’s address opens the Timeline tab at the block, its folded section opened, its section’s heading at the top of the view and the block flashed; a card’s opens its document at it; one naming no item leaves the Timeline at its end', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -172,7 +172,7 @@ test.describe('An item’s address on a phone', () => {
     await expect(timeline.root.locator('.fresh, .flash')).toHaveCount(0);
   });
 
-  test('an item’s address followed from the Chat tab, a quote’s chip, takes the place of the Timeline’s entry: Back shows the home, and Back past the home leaves the app, never showing the project again', async ({
+  test('an item’s address followed from the Chat tab, a quote’s chip, takes the place of the Timeline’s entry: Back shows the home, and Back past the home leaves the app, never showing the project again', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -206,7 +206,7 @@ test.describe('An item’s address on a phone', () => {
     await expect(page).toHaveURL(OUTSIDE);
   });
 
-  test('a claimed action’s link goes to the work item that does it on the Timeline, flashed, in the Timeline’s entry’s place', async ({
+  test('a claimed action’s link goes to the work item that does it on the Timeline, flashed, in the Timeline’s entry’s place', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -247,7 +247,7 @@ test.describe('An item’s address on a phone', () => {
 test.describe('A done line on a phone', () => {
   test.use({ viewport: PHONE, hasTouch: true });
 
-  test('a work item’s with a debrief keeps the Debrief, whose tap opens the debrief as a view over the whole screen; its session log’s view carries it in its head, pushing the debrief over the log, and Back takes each off', async ({
+  test('a work item’s with a debrief keeps the Debrief, whose tap opens the debrief as a view over the whole screen; its session log’s view carries it in its head, pushing the debrief over the log, and Back takes each off', { tag: '@flow' }, async ({
     page,
     people,
     projects,

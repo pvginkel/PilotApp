@@ -142,11 +142,26 @@ data is easiest to make (D388):
 A spec pays for a backend, a database and a whole page to show what the unit suite shows in a
 fraction of a second, and pays it again at every run.
 
-- **A Playwright test has a reason, and it is one of eight**: a round trip to the server; a live
-  update; a journey over screens or through the browser's history; sign-in and roles; state that
-  survives a reload; the platform, which is the service worker, a push and the page as it is served;
-  the query cache against the real API; the production build. A test with none of them is a unit
-  test.
+- **A Playwright test has a reason, and it is one of eight, which its tag names** (D408):
+
+  | The reason | The tag |
+  |---|---|
+  | a round trip to the server: what it then holds, answers or refuses | `@wire` |
+  | a live update, one that nobody on this page made | `@live` |
+  | a journey over screens or through the browser's history, a link's landing with it | `@flow` |
+  | sign-in and roles | `@auth` |
+  | state that survives a reload | `@persist` |
+  | the platform: the service worker, a push, the page as it is served | `@platform` |
+  | the query cache against the real API | `@cache` |
+  | the production build | `@build` |
+
+  **A test that none of them fits is a unit test.** Each has one, on the test itself and beside
+  `@core` or `@preview` where it has that too: `test('…', { tag: ['@core', '@wire'] }, async …)`.
+  Where two fit, it is the one without which the test would be a unit test. Lint refuses a test with
+  no reason, with two or with a tag it does not know (`frontend/eslint.app.config.js`). A ninth tag,
+  `@harness`, is for the suite's own tests, which need the run's database, backend, fixtures or
+  browser and prove nothing of the app: lint takes it in `tests/infrastructure/` and in
+  `tests/work/harness.spec.ts` alone.
 - **Every feature keeps one Playwright test that proves its wiring**: that the component's data
   comes from the API that feeds it, that a press reaches the server, and that the page shows the
   answer. What the component then draws, for each shape of its data, is the unit tests'. A spec that
@@ -162,7 +177,8 @@ fraction of a second, and pays it again at every run.
   fetches stays, a thin container; the part that draws takes data and callbacks, a read among them
   where it is the component's own ([`unit-tests.md`](unit-tests.md#what-a-component-may-be-handed)),
   and the test takes that part. Where the split is more than the change at hand can carry, the
-  behaviour is proven in Playwright and the split is carded: the test is not bent to do without it.
+  behaviour is proven in Playwright, under the tag of the reason that comes nearest, and the split is
+  carded: the test is not bent to do without it.
 - **Hand-built data is typed by the API's generated types**, through the shared builders, so that a
   changed schema fails the type check. A test states what the component does with an answer, never
   what the server would answer, which is pytest's.

@@ -112,7 +112,7 @@ async function expectRejected(page: Page, status: number): Promise<void> {
 for (const path of PATHS) {
   const tag = path.sharedWorker ? ['@preview'] : [];
   test.describe(`SSE refusal recovery (${path.name})`, { tag }, () => {
-    test('opens a new stream when the session is valid', async ({
+    test('opens a new stream when the session is valid', { tag: '@live' }, async ({
       page,
       frontendUrl,
       backendUrl,
@@ -157,7 +157,7 @@ for (const path of PATHS) {
       });
     });
 
-    test('sends the user to login when the session is gone', async ({
+    test('sends the user to login when the session is gone', { tag: '@auth' }, async ({
       page,
       frontendUrl,
       backendUrl,
@@ -178,7 +178,7 @@ for (const path of PATHS) {
       expect((await loginRequest).url()).toContain('redirect=');
     });
 
-    test('opens a new stream after the backoff when the session check fails, with no toast', async ({
+    test('opens a new stream after the backoff when the session check fails, with no toast', { tag: '@live' }, async ({
       page,
       frontendUrl,
       backendUrl,

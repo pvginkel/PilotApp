@@ -22,7 +22,7 @@ const historyLength = (page: Page) => page.evaluate(() => history.length);
 const timeOf = (page: Page) => new URL(page.url()).hash.match(/[/&]t=([^&]*)/)?.[1];
 
 test.describe('The view’s time', () => {
-  test('a range picked is a new entry, lets go of the row selected for the drawer and reads the view again, its title the time it reads; a quota week picked is written by its start, and Back goes back over the pick', { tag: '@core' }, async ({
+  test('a range picked is a new entry, lets go of the row selected for the drawer and reads the view again, its title the time it reads; a quota week picked is written by its start, and Back goes back over the pick', { tag: ['@core', '@flow'] }, async ({
     page,
     backendUrl,
     people,

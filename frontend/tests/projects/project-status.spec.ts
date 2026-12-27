@@ -36,7 +36,7 @@ async function running({ people, projects }: Fixtures) {
 }
 
 test.describe('A tab’s status icon', () => {
-  test('a click asks first; the act pauses, the question dropped and the focus back on the icon once the list is read again; a click asks Resume, its act resuming; the tab is not opened; an archived project’s is its status alone', { tag: '@core' }, async ({
+  test('a click asks first; the act pauses, the question dropped and the focus back on the icon once the list is read again; a click asks Resume, its act resuming; the tab is not opened; an archived project’s is its status alone', { tag: ['@core', '@wire'] }, async ({
     page,
     people,
     projects,
@@ -82,7 +82,7 @@ test.describe('A tab’s status icon', () => {
     await expect(own).toHaveAttribute('data-status', 'paused');
   });
 
-  test('running, the glyph pulses; a pause is pausing until the turn ends, then paused; a resume while pausing cancels it', async ({
+  test('running, the glyph pulses; a pause is pausing until the turn ends, then paused; a resume while pausing cancels it', { tag: '@live' }, async ({
     page,
     people,
     projects,
@@ -122,7 +122,7 @@ test.describe('A tab’s status icon', () => {
     await expect(icon.rest).toHaveAttribute('data-glyph', 'paused');
   });
 
-  test('a work item started while paused is held, its line saying so, and runs once the icon resumes the project', async ({
+  test('a work item started while paused is held, its line saying so, and runs once the icon resumes the project', { tag: '@live' }, async ({
     people,
     projects,
     projectList,

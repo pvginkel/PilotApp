@@ -42,7 +42,7 @@ const readsOf = (conversation: string) => ['calls', 'reading', 'reading/texts'].
 /** The route of a read, as `dashboard.dashboardReads()` records it. */
 const pathOf = (read: string) => read.split(' ')[0];
 
-test('A selection asks the drawer’s own reads alone, over rows, a table, a series in order and one over time: its list for a row selected and its grain picked, the conversation once for one opened, a call selected and another', async ({ page, people, projects, collection, shell, dashboard }) => {
+test('A selection asks the drawer’s own reads alone, over rows, a table, a series in order and one over time: its list for a row selected and its grain picked, the conversation once for one opened, a call selected and another', { tag: '@cache' }, async ({ page, people, projects, collection, shell, dashboard }) => {
   const { project, chip, conversation } = await tally(people, projects, collection);
   const drawer = [
     '&d=items&sel=~',
@@ -89,7 +89,7 @@ test('A selection asks the drawer’s own reads alone, over rows, a table, a ser
 });
 
 test.describe('A change of the view', () => {
-  test('to a table and back draws the rows it holds, asking none again; a color and a sort ask the rows, and no count', async ({ page, people, projects, collection, shell, dashboard }) => {
+  test('to a table and back draws the rows it holds, asking none again; a color and a sort ask the rows, and no count', { tag: '@cache' }, async ({ page, people, projects, collection, shell, dashboard }) => {
     const { project, chip } = await tally(people, projects, collection);
     const state = `t=all&by=call&m=cost.sum&m=calls.count&${chip}&col=none`;
     const fetches = new PageFetches(page);
@@ -117,7 +117,7 @@ test.describe('A change of the view', () => {
     expect(figures()).toEqual([`${ROWS} ${state.replace('col=none', 'col=model')}`, `${ROWS} ${state.replace('col=none', 'col=model')}&o=desc,calls.count`]);
   });
 
-  test('from a call read in the drawer lets the call go with its item, and is refused nowhere: a drill, a step back up, another By, another presentation, another grain, a chip removed; the drawer’s list follows the view', async ({
+  test('from a call read in the drawer lets the call go with its item, and is refused nowhere: a drill, a step back up, another By, another presentation, another grain, a chip removed; the drawer’s list follows the view', { tag: '@wire' }, async ({
     page,
     people,
     projects,

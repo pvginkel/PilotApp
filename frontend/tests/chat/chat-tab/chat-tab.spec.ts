@@ -25,7 +25,7 @@ const delta = (words: string) =>
   line({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: words } }, parent_tool_use_id: null });
 
 test.describe('The Chat tab', () => {
-  test('streams a chat that opens while it shows: the person’s message over their avatar, the server’s lines in the cue alone, the phantom, then the reply over Pilot’s avatar', { tag: '@core' }, async ({
+  test('streams a chat that opens while it shows: the person’s message over their avatar, the server’s lines in the cue alone, the phantom, then the reply over Pilot’s avatar', { tag: ['@core', '@live'] }, async ({
     people,
     projects,
     controller,
@@ -62,7 +62,7 @@ test.describe('The Chat tab', () => {
     await expect(chat.cue).toHaveCount(0);
   });
 
-  test('streams another person’s turn to the viewer as to them, their name under their message; a link of Pilot’s own in the reply is its thing’s name while it streams in, and the full one in the reply’s copy; the viewer’s own message counts Thinking from its Send by this page’s clock, and a failed turn says why', async ({
+  test('streams another person’s turn to the viewer as to them, their name under their message; a link of Pilot’s own in the reply is its thing’s name while it streams in, and the full one in the reply’s copy; the viewer’s own message counts Thinking from its Send by this page’s clock, and a failed turn says why', { tag: '@live' }, async ({
     context,
     page,
     people,

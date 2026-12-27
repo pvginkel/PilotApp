@@ -75,7 +75,7 @@ async function running({
 }
 
 test.describe("A run halted at its turn’s end", () => {
-  test("stays open under the week’s halt, its line saying so, waiting on nobody, and its nudge carries it on once a reading lifts the halt", { tag: '@core' }, async ({
+  test("stays open under the week’s halt, its line saying so, waiting on nobody, and its nudge carries it on once a reading lifts the halt", { tag: ['@core', '@live'] }, async ({
     people,
     projects,
     controller,
@@ -135,7 +135,7 @@ test.describe("A run halted at its turn’s end", () => {
 });
 
 test.describe("A run that a usage limit cut off while no halt held", () => {
-  test("waits for the reset its line names, its line and its session log saying so with the time", async ({
+  test("waits for the reset its line names, its line and its session log saying so with the time", { tag: '@live' }, async ({
     people,
     projects,
     controller,

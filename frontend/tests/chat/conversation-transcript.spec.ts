@@ -38,7 +38,7 @@ const delta = (words: string) =>
 const LONG = ['Clean, file by file:', '', ...Array.from({ length: 80 }, (_, index) => `${index + 1}. File ${index + 1}, no finding.`)].join('\n');
 
 test.describe('A conversation’s transcript', () => {
-  test('opens at its address in a popover over the timeline, its head the caller’s environment, its session and Open, with no field; its cross closes it with no entry in the history', async ({
+  test('opens at its address in a popover over the timeline, its head the caller’s environment, its session and Open, with no field; its cross closes it with no entry in the history', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -67,7 +67,7 @@ test.describe('A conversation’s transcript', () => {
     expect(await page.evaluate(() => history.length)).toBe(entries);
   });
 
-  test('streams the conversation as a chat’s — the caller’s messages under the environment’s name, Pilot’s reply with its cue, its phantom and its end — and ends on “Conversation closed · <time>” once its caller ends it, its head Closed', async ({
+  test('streams the conversation as a chat’s — the caller’s messages under the environment’s name, Pilot’s reply with its cue, its phantom and its end — and ends on “Conversation closed · <time>” once its caller ends it, its head Closed', { tag: '@live' }, async ({
     people,
     projects,
     controller,
@@ -118,7 +118,7 @@ test.describe('A conversation’s transcript', () => {
     await expect(conversation.stop).toHaveCount(0);
   });
 
-  test('carries Stop while Pilot answers, taken at once with no question first: the turn ends where it is and the conversation stays open, and the caller’s next message brings Stop back', async ({
+  test('carries Stop while Pilot answers, taken at once with no question first: the turn ends where it is and the conversation stays open, and the caller’s next message brings Stop back', { tag: '@wire' }, async ({
     page,
     people,
     projects,
@@ -160,7 +160,7 @@ test.describe('A conversation’s transcript', () => {
     await expect(conversation.stop).toHaveCount(0);
   });
 
-  test('says “The conversation did not load.” at an address that names no conversation of the project, and where the timeline’s read fails under it, drawing the transcript again once a later read lands', async ({
+  test('says “The conversation did not load.” at an address that names no conversation of the project, and where the timeline’s read fails under it, drawing the transcript again once a later read lands', { tag: '@wire' }, async ({
     page,
     people,
     projects,

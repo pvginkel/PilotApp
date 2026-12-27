@@ -97,7 +97,7 @@ async function expectAsked(page: Page, verb: keyof typeof ASKS, name: string, li
 }
 
 test.describe("Pilot's warnings in the popup's questions", () => {
-  test("the record is read as each question opens: Stop asks with a running work item's line, Delete with one bound there between its turns, and Stop then asks nothing", async ({
+  test("the record is read as each question opens: Stop asks with a running work item's line, Delete with one bound there between its turns, and Stop then asks nothing", { tag: '@wire' }, async ({
     people,
     projects,
     chatScreen,

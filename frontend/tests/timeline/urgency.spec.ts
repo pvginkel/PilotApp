@@ -12,7 +12,7 @@ const QUESTION = '```question id=Q1\n```\n';
 const URGENT_QUESTION = `---\nurgent: true\n---\n\n${QUESTION}`;
 
 test.describe('An urgent item', () => {
-  test('is tinted where it was placed, one banner pinned to the top for the first one open, “+n” on it for the others', { tag: '@core' }, async ({
+  test('is tinted where it was placed, one banner pinned to the top for the first one open, “+n” on it for the others', { tag: ['@core', '@live'] }, async ({
     people,
     projects,
     timeline,

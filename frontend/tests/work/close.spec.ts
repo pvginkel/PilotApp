@@ -58,7 +58,7 @@ async function stoppedIn(projects: Projects, project: string): Promise<string> {
 }
 
 test.describe('Close', () => {
-  test('confirmed, closes the item for good: its line under the cancelled mark, the focus on its title, the badge without it; the server refuses its Resume', { tag: '@core' }, async ({
+  test('confirmed, closes the item for good: its line under the cancelled mark, the focus on its title, the badge without it; the server refuses its Resume', { tag: ['@core', '@wire'] }, async ({
     people,
     projects,
     timeline,
@@ -100,7 +100,7 @@ test.describe('Close', () => {
 });
 
 test.describe('A work item Pilot closed', () => {
-  test('is stopped where it ran and closed in the same act, live: its line under the cancelled mark with Pilot’s reason under its title, the call’s line in the chat its effect', async ({
+  test('is stopped where it ran and closed in the same act, live: its line under the cancelled mark with Pilot’s reason under its title, the call’s line in the chat its effect', { tag: '@live' }, async ({
     people,
     projects,
     controller,

@@ -14,7 +14,7 @@ const BLOCK = '```decision id=C1\ntype: confirmation\nproposal: Push the release
 const CONFIRMATION = `${BEFORE}\n\n${BLOCK}\n${AFTER}\n`;
 
 test.describe('A confirmation', () => {
-  test('chooses Yes on its button and saves it on Send, its line leading with it', { tag: '@core' }, async ({ people, projects, timeline }) => {
+  test('chooses Yes on its button and saves it on Send, its line leading with it', { tag: ['@core', '@wire'] }, async ({ people, projects, timeline }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Yes'), members: [me.handle!] });
     const confirmation = await projects.place(id, { kind: 'confirmation', title: 'Ship 1.2?', text: CONFIRMATION });
@@ -36,7 +36,7 @@ test.describe('A confirmation', () => {
     expect(await projects.block(id, confirmation)).toMatchObject({ answer: 'Yes', note: null, via: 'app', by: { handle: me.handle } });
   });
 
-  test('sends No with its reason as the note, its line break kept, the line leading with it over the reason', async ({ people, projects, timeline }) => {
+  test('sends No with its reason as the note, its line break kept, the line leading with it over the reason', { tag: '@wire' }, async ({ people, projects, timeline }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('No'), members: [me.handle!] });
     const confirmation = await projects.place(id, { kind: 'confirmation', title: 'Ship 1.2?', text: CONFIRMATION });

@@ -87,7 +87,7 @@ async function plannedAndRun(fixtures: Fixtures) {
 }
 
 test.describe('The debrief’s notice', () => {
-  test('is placed once the pass after the run’s turn has ended, never at the run’s done: the page shows it then, with no reload, the lines the pass wrote in it', { tag: '@core' }, async ({
+  test('is placed once the pass after the run’s turn has ended, never at the run’s done: the page shows it then, with no reload, the lines the pass wrote in it', { tag: ['@core', '@live'] }, async ({
     people,
     projects,
     controller,
@@ -125,7 +125,7 @@ test.describe('The debrief’s notice', () => {
     expect(await timeline.items.last().getAttribute('data-item-id')).toBe(notice);
   });
 
-  test('under Details, Full debrief opens the work item’s full debrief and Session log its session log, where its Debrief and its line open them; Esc gives the focus back, Details open as it was', async ({
+  test('under Details, Full debrief opens the work item’s full debrief and Session log its session log, where its Debrief and its line open them; Esc gives the focus back, Details open as it was', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -158,7 +158,7 @@ test.describe('The debrief’s notice', () => {
     await expect(item.carried(planning).sessionLog).toBeFocused();
   });
 
-  test('Read closes it to its line, with the time it was read, and Undo reopens it', async ({ people, projects, controller, chats, timeline }) => {
+  test('Read closes it to its line, with the time it was read, and Undo reopens it', { tag: '@wire' }, async ({ people, projects, controller, chats, timeline }) => {
     const { project, notice } = await plannedAndRun({ people, projects, controller, chats });
     await timeline.open(project);
     const item = timeline.item(notice);
@@ -180,7 +180,7 @@ test.describe('The debrief’s notice', () => {
 test.describe('The debrief’s notice on a phone', () => {
   test.use({ viewport: PHONE, hasTouch: true });
 
-  test('under Details, Full debrief and Session log push their views over the tabs, and Back takes each off', async ({
+  test('under Details, Full debrief and Session log push their views over the tabs, and Back takes each off', { tag: '@flow' }, async ({
     page,
     people,
     projects,

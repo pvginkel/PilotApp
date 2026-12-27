@@ -45,7 +45,7 @@ function readsOf(page: Page): Map<string, number> {
 }
 
 test.describe('Live updates', () => {
-  test('an answer and an item from elsewhere reach the open timeline and the tab’s badge without a reload', { tag: '@core' }, async ({
+  test('an answer and an item from elsewhere reach the open timeline and the tab’s badge without a reload', { tag: ['@core', '@live'] }, async ({
     people,
     projects,
     projectList,
@@ -71,7 +71,7 @@ test.describe('Live updates', () => {
     await expect(projectList.badge(name)).toHaveAttribute('data-urgent', 'true');
   });
 
-  test('a change made while the timeline is being read leaves that read to land, and the timeline is read again after it', async ({
+  test('a change made while the timeline is being read leaves that read to land, and the timeline is read again after it', { tag: '@cache' }, async ({
     page,
     people,
     projects,
@@ -107,7 +107,7 @@ test.describe('Live updates', () => {
   });
 
   for (const write of WRITES) {
-    test(`${write.what} reads each query the page shows once, the timeline built once`, async ({
+    test(`${write.what} reads each query the page shows once, the timeline built once`, { tag: '@cache' }, async ({
       page,
       people,
       projects,
@@ -141,7 +141,7 @@ test.describe('Live updates', () => {
     });
   }
 
-  test('A pause by a tab’s icon, a write that stays pending until its read ends, reads each query the page shows once, the list read by the time it has succeeded', async ({
+  test('A pause by a tab’s icon, a write that stays pending until its read ends, reads each query the page shows once, the list read by the time it has succeeded', { tag: '@cache' }, async ({
     page,
     people,
     projects,
@@ -178,7 +178,7 @@ test.describe('Live updates', () => {
     expect([...reads].filter(([, count]) => count > 1)).toEqual([]);
   });
 
-  test('a timeline left while an item of it is done is read again on the switch back, a work item’s move written into it after the change notwithstanding', async ({
+  test('a timeline left while an item of it is done is read again on the switch back, a work item’s move written into it after the change notwithstanding', { tag: '@cache' }, async ({
     page,
     people,
     projects,
@@ -222,7 +222,7 @@ test.describe('Live updates', () => {
     await expect(timeline.item(route).root).toHaveAttribute('data-state', 'done');
   });
 
-  test('a second tab follows the head the first one changes', async ({ context, people, projects, projectHead }) => {
+  test('a second tab follows the head the first one changes', { tag: '@live' }, async ({ context, people, projects, projectHead }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Tabs'), members: [me.handle!] });
     const other = await context.newPage();
@@ -237,7 +237,7 @@ test.describe('Live updates', () => {
     await expect(otherHead.autopilot).toHaveAttribute('aria-checked', 'true');
   });
 
-  test('a stream that comes back up reads again what it missed while it was down', async ({
+  test('a stream that comes back up reads again what it missed while it was down', { tag: '@live' }, async ({
     people,
     projects,
     timeline,

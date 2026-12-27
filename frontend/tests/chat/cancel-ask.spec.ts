@@ -23,7 +23,7 @@ const STOVE = 'Buy the gas';
 const ACTION = 'Two canisters, before Friday.\n\n```action id=A1\n```\n';
 
 test.describe('An ask the chat called off', () => {
-  test('is done as cancelled, live, a folded one out of its fold, the call’s line in the chat its effect; the ask beside it stays open', async ({
+  test('is done as cancelled, live, a folded one out of its fold, the call’s line in the chat its effect; the ask beside it stays open', { tag: '@live' }, async ({
     people,
     projects,
     controller,

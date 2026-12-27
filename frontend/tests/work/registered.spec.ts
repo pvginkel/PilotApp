@@ -112,7 +112,7 @@ async function continued(projects: Projects, project: string, continuation: stri
 }
 
 test.describe('A registered document', () => {
-  test('is Pilot’s line until its run’s end reads it and the pass after it ends, live: its file’s name, “Awaiting the run”; then its text’s title, “Pre-ruling” opening the pass’s session log, the pass no line of its own and no job’s button beside it; then a published card, the ended pass’s mark in its head', { tag: '@core' }, async ({
+  test('is Pilot’s line until its run’s end reads it and the pass after it ends, live: its file’s name, “Awaiting the run”; then its text’s title, “Pre-ruling” opening the pass’s session log, the pass no line of its own and no job’s button beside it; then a published card, the ended pass’s mark in its head', { tag: ['@core', '@live'] }, async ({
     people,
     projects,
     controller,
@@ -151,7 +151,7 @@ test.describe('A registered document', () => {
     await expect(item.job.root).toHaveAttribute('href', sessionLogAddress(project, job));
   });
 
-  test('opened while its pass pre-rules it reads only; Stop and take over stops the pass, shown stopped with Retry in the head of every document the pass covers, each of them the person’s, live', async ({
+  test('opened while its pass pre-rules it reads only; Stop and take over stops the pass, shown stopped with Retry in the head of every document the pass covers, each of them the person’s, live', { tag: '@wire' }, async ({
     people,
     projects,
     controller,
@@ -196,7 +196,7 @@ test.describe('A registered document', () => {
     await expect(overlay.blockAt('D1').answered).toBeVisible();
   });
 
-  test('whose read at its run’s end fails keeps its file’s name, “Did not load” beside it, and closes with Reviewed, which continues the conversation; its work item’s session log, open meanwhile, says why under the line of its registration, which goes to the document’s item', async ({
+  test('whose read at its run’s end fails keeps its file’s name, “Did not load” beside it, and closes with Reviewed, which continues the conversation; its work item’s session log, open meanwhile, says why under the line of its registration, which goes to the document’s item', { tag: '@wire' }, async ({
     people,
     projects,
     controller,
@@ -230,7 +230,7 @@ test.describe('A registered document', () => {
     await continued(projects, project, await continuationOf(projects, project, work));
   });
 
-  test('closed is written back to its file, and the last of its run’s to close continues the conversation as a new work item after them, Undo gone from every one of them', async ({
+  test('closed is written back to its file, and the last of its run’s to close continues the conversation as a new work item after them, Undo gone from every one of them', { tag: '@wire' }, async ({
     people,
     projects,
     controller,

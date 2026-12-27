@@ -10,7 +10,7 @@
 import { expect, test } from '@playwright/test';
 import { cloneSeed, dropDatabase, queryDatabase, RUN_PREFIX_VARIABLE } from '../support/helpers/pg-admin';
 
-test('a clone of the seed has the statistics of a table too small for PostgreSQL to analyse by itself', async () => {
+test('a clone of the seed has the statistics of a table too small for PostgreSQL to analyse by itself', { tag: '@harness' }, async () => {
   const database = await cloneSeed(process.env[RUN_PREFIX_VARIABLE]!, `statistics${test.info().parallelIndex}`);
 
   try {

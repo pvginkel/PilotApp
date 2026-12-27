@@ -18,7 +18,7 @@ const FIVE_HOUR_DOES = /\. Pilot has stopped every running work item, and none s
 const clock = (at: string) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: ZONE }).format(new Date(at));
 
 test.describe('The hard stop', () => {
-  test('stops a running work item by Pilot, its line naming the halt that holds, its tail Pilot at the usage limit, waiting on nobody, until its nudge', async ({
+  test('stops a running work item by Pilot, its line naming the halt that holds, its tail Pilot at the usage limit, waiting on nobody, until its nudge', { tag: '@live' }, async ({
     people,
     projects,
     controller,

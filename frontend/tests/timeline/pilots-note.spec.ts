@@ -25,7 +25,7 @@ const OFFERED = 'Starting the work offered on A1';
 const SITE = 'The campsite has moved its gate to the east road since the writer last went.';
 
 test.describe('Taking Pilot’s note', () => {
-  test('in a document answers the block as the person’s own, its note with it', { tag: '@core' }, async ({ people, projects, timeline }) => {
+  test('in a document answers the block as the person’s own, its note with it', { tag: ['@core', '@wire'] }, async ({ people, projects, timeline }) => {
     const me = await people.signIn();
     const project = await projects.makeWithSession({ name: makeUnique('Noted'), members: [me.handle!] });
     const trip = await projects.place(project, { kind: 'document', title: 'The trip', text: TRIP });
@@ -46,7 +46,7 @@ test.describe('Taking Pilot’s note', () => {
     expect(answered).toMatchObject({ answer: 'Tunnel', note: STAKES, by: { kind: 'person', handle: me.handle } });
   });
 
-  test('in a one-ask decision chooses the answer and its note, which stand after a reload and which its Send carries', async ({
+  test('in a one-ask decision chooses the answer and its note, which stand after a reload and which its Send carries', { tag: '@persist' }, async ({
     people,
     projects,
     timeline,
@@ -73,7 +73,7 @@ test.describe('Taking Pilot’s note', () => {
 });
 
 test.describe('Pilot’s offer on an action', () => {
-  test('starts the work it offers: Pilot’s job stands on the document, the note says the work started, and the action stays the person’s, unheld, with its Done', async ({
+  test('starts the work it offers: Pilot’s job stands on the document, the note says the work started, and the action stays the person’s, unheld, with its Done', { tag: '@wire' }, async ({
     people,
     projects,
     timeline,

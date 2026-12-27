@@ -16,7 +16,7 @@ const PHONE = { width: 390, height: 844 };
 test.describe("A new chat's page on a phone", () => {
   test.use({ viewport: PHONE, hasTouch: true });
 
-  test("a reload forgets a new chat's pick and keeps its typed text: the picker on its page, the composer disabled whole; its arrow is back to Chat's list, and Back from there the home", async ({
+  test("a reload forgets a new chat's pick and keeps its typed text: the picker on its page, the composer disabled whole; its arrow is back to Chat's list, and Back from there the home", { tag: '@persist' }, async ({
     people,
     chatScreen,
     page,
@@ -52,7 +52,7 @@ test.describe("A new chat's page on a phone", () => {
     await expect(chatScreen.root).toBeHidden();
   });
 
-  test("New chat in the list's head opens the picker as a view of its own, which Back takes off; a pick opens the new chat's view over the list", { tag: '@core' }, async ({
+  test("New chat in the list's head opens the picker as a view of its own, which Back takes off; a pick opens the new chat's view over the list", { tag: ['@core', '@flow'] }, async ({
     people,
     chatScreen,
     page,
@@ -82,7 +82,7 @@ test.describe("A new chat's page on a phone", () => {
     await expect(page.getByTestId('home')).toBeVisible();
   });
 
-  test("New chat's view closes as the window leaves a phone's width", async ({ people, chatScreen, page }) => {
+  test("New chat's view closes as the window leaves a phone's width", { tag: '@flow' }, async ({ people, chatScreen, page }) => {
     await people.signIn();
     await chatScreen.open();
 

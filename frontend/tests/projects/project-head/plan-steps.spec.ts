@@ -20,7 +20,7 @@ const TASKS = [
 ];
 
 test.describe('A step with open notes', () => {
-  test('shows the notes the record has under it at a press on it, never the plan’s own, and a second press hides them; its Discuss quotes it into the chat', { tag: '@core' }, async ({
+  test('shows the notes the record has under it at a press on it, never the plan’s own, and a second press hides them; its Discuss quotes it into the chat', { tag: ['@core', '@wire'] }, async ({
     people,
     projects,
     projectHead,
@@ -43,7 +43,7 @@ test.describe('A step with open notes', () => {
     await expect(chat.chips).toHaveCount(1);
   });
 
-  test('left open stays open as the popover closes and another screen shows, until another project opens', async ({
+  test('left open stays open as the popover closes and another screen shows, until another project opens', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -93,7 +93,7 @@ test.describe('A step with open notes', () => {
 test.describe('On a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('a step left open in the Plan tab stays open as the tab is left, until another project opens', async ({
+  test('a step left open in the Plan tab stays open as the tab is left, until another project opens', { tag: '@flow' }, async ({
     people,
     projects,
     projectHead,

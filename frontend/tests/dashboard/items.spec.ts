@@ -52,7 +52,7 @@ const RIDES = 'Tidy the ride notes';
 const COSTS = ['$0.85', '$0.01', '$0.25', '$1.18'];
 
 test.describe('The items’ drawer', () => {
-  test('opens from a row’s sign on the items behind the row, and from All on them all, the chart narrowed beside it; the toggle, the cross and Esc close it, each in place of the entry, asking the list alone; a table’s row opens it too, the row of none on its own', { tag: '@core' }, async ({
+  test('opens from a row’s sign on the items behind the row, and from All on them all, the chart narrowed beside it; the toggle, the cross and Esc close it, each in place of the entry, asking the list alone; a table’s row opens it too, the row of none on its own', { tag: ['@core', '@wire'] }, async ({
     page,
     people,
     projects,
@@ -118,7 +118,7 @@ test.describe('The items’ drawer', () => {
 });
 
 test.describe('The list', () => {
-  test('is at the grain picked; an item opened lists its calls, and the way back leads to the list where it was, asking nothing again; an event’s row leads to the call that holds it, and opened by a link the row and the event are named by what the server calls them', async ({
+  test('is at the grain picked; an item opened lists its calls, and the way back leads to the list where it was, asking nothing again; an event’s row leads to the call that holds it, and opened by a link the row and the event are named by what the server calls them', { tag: '@wire' }, async ({
     page,
     people,
     projects,
@@ -172,7 +172,7 @@ test.describe('The list', () => {
     await expect(dashboard.drawerNames).toHaveText(['Call 4']);
   });
 
-  test('is sorted by a heading, asking nothing, for the page alone: held over another tab, gone after a reload', async ({ page, people, projects, collection, shell, dashboard }) => {
+  test('is sorted by a heading, asking nothing, for the page alone: held over another tab, gone after a reload', { tag: '@persist' }, async ({ page, people, projects, collection, shell, dashboard }) => {
     const { recipes, chip } = await tally(people, projects, collection);
     const state = `t=all&by=project&m=cost.sum&${chip}&col=none&d=items`;
     const fetches = new PageFetches(page);
@@ -194,7 +194,7 @@ test.describe('The list', () => {
     await expect(dashboard.drawerNames).toHaveText([SPICES, JARS, CHAT, RIDES]);
   });
 
-  test('that is refused stands in the banner with its Retry, the view drawn and the drawer saying so', async ({ page, people, projects, collection, shell, dashboard, dashboardBounds }) => {
+  test('that is refused stands in the banner with its Retry, the view drawn and the drawer saying so', { tag: '@wire' }, async ({ page, people, projects, collection, shell, dashboard, dashboardBounds }) => {
     const { recipes, names, chip } = await tally(people, projects, collection);
     await shell.open(`${projectAddress(recipes)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&col=none`)}`);
     await dashboard.settled();
@@ -211,7 +211,7 @@ test.describe('The list', () => {
     await expect(dashboard.banner).toHaveCount(0);
   });
 
-  test('comes back where it was scrolled to after another tab and, at the width the drawer was dragged to, after a reload, another list at its top; the walk’s event reads it again in place', async ({
+  test('comes back where it was scrolled to after another tab and, at the width the drawer was dragged to, after a reload, another list at its top; the walk’s event reads it again in place', { tag: '@persist' }, async ({
     page,
     people,
     projects,

@@ -30,7 +30,7 @@ async function reply(controller: Controller, envId: string, session: string, wor
 const typeHash = (page: Page, hash: string) => page.evaluate((typed) => (location.hash = typed), hash);
 
 test.describe("Chat's addresses", () => {
-  test('`#chat/` opens the chat last open in this browser, else a new chat, its entry replaced; Chat’s tab enters there, after a reload too; a new chat’s page is the chat last open in its turn', async ({
+  test('`#chat/` opens the chat last open in this browser, else a new chat, its entry replaced; Chat’s tab enters there, after a reload too; a new chat’s page is the chat last open in its turn', { tag: '@flow' }, async ({
     page,
     people,
     controller,
@@ -80,7 +80,7 @@ test.describe("Chat's addresses", () => {
     await expect(chatScreen.title).toHaveText('New chat');
   });
 
-  test('the chat last open is each browser’s own', async ({ page, browser, frontendUrl, people, controller, chats, chatScreen, standaloneChats }) => {
+  test('the chat last open is each browser’s own', { tag: '@persist' }, async ({ page, browser, frontendUrl, people, controller, chats, chatScreen, standaloneChats }) => {
     await people.signIn();
     const { chat, session } = await standaloneChats.pilot(makeUnique('Which lake?'));
     await reply(controller, chats.store, session, 'The blue one.');
@@ -98,7 +98,7 @@ test.describe("Chat's addresses", () => {
     await other.close();
   });
 
-  test('an address naming a chat Pilot does not hold reads as `#chat/`, its entry replaced, with no message', async ({
+  test('an address naming a chat Pilot does not hold reads as `#chat/`, its entry replaced, with no message', { tag: '@wire' }, async ({
     page,
     people,
     controller,
@@ -141,7 +141,7 @@ test.describe("Chat's addresses", () => {
     expect(await toastHelper.getAllToastTexts()).toEqual([]);
   });
 
-  test('a Chat address opened cold loads Chat with the Projects screen behind it, the project the browser remembers at the bare address; a reload keeps the address', { tag: '@core' }, async ({
+  test('a Chat address opened cold loads Chat with the Projects screen behind it, the project the browser remembers at the bare address; a reload keeps the address', { tag: ['@core', '@flow'] }, async ({
     page,
     people,
     projects,

@@ -35,7 +35,7 @@ async function notices(projects: Projects, id: string): Promise<void> {
 }
 
 test.describe('An item’s address', () => {
-  test('opens its project’s timeline at the item, flashed, the tab current, and the timeline stays there as items arrive', { tag: '@core' }, async ({
+  test('opens its project’s timeline at the item, flashed, the tab current, and the timeline stays there as items arrive', { tag: ['@core', '@flow'] }, async ({
     page,
     people,
     projectList,
@@ -67,7 +67,7 @@ test.describe('An item’s address', () => {
     expect(await timeline.fromEnd()).toBeGreaterThan(100);
   });
 
-  test('is left by its project’s own row in its entry’s place, the timeline where it stands, so that Back leaves the project; opened again with the timeline on screen, from a chat’s quote chip, it goes to the item again', async ({
+  test('is left by its project’s own row in its entry’s place, the timeline where it stands, so that Back leaves the project; opened again with the timeline on screen, from a chat’s quote chip, it goes to the item again', { tag: '@flow' }, async ({
     page,
     people,
     projectList,
@@ -116,7 +116,7 @@ test.describe('An item’s address', () => {
     await expect(page).toHaveURL('/profile');
   });
 
-  test('opened from a chat’s quote chip on a timeline read before the item came, waits for the read that draws it, then goes to it', async ({
+  test('opened from a chat’s quote chip on a timeline read before the item came, waits for the read that draws it, then goes to it', { tag: '@cache' }, async ({
     page,
     people,
     projects,

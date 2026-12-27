@@ -39,7 +39,7 @@ async function aProject(people: People, projects: Projects) {
 }
 
 test.describe('The dashboard’s history', () => {
-  test('Back and Forward move a tab’s state alone and stay in their tab, its name and what Reset goes back to staying', { tag: '@core' }, async ({
+  test('Back and Forward move a tab’s state alone and stay in their tab, its name and what Reset goes back to staying', { tag: ['@core', '@flow'] }, async ({
     page,
     people,
     projects,
@@ -77,7 +77,7 @@ test.describe('The dashboard’s history', () => {
     await expect(dashboard.reset).toBeEnabled();
   });
 
-  test('a tab’s close adds no entry; Back into a closed tab opens it again, its saved view’s name and what Reset goes back to with it', async ({
+  test('a tab’s close adds no entry; Back into a closed tab opens it again, its saved view’s name and what Reset goes back to with it', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -121,7 +121,7 @@ test.describe('The dashboard’s history', () => {
 });
 
 test.describe('A dashboard link', () => {
-  test('shows the tab already showing its state, read in the server’s normal form, the address written back in place to name it; else opens a tab of its own, never another state in a tab that is open', async ({
+  test('shows the tab already showing its state, read in the server’s normal form, the address written back in place to name it; else opens a tab of its own, never another state in a tab that is open', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -156,7 +156,7 @@ test.describe('A dashboard link', () => {
     await expect(page).toHaveURL(`${projectAddress(project)}#dash/${tabs[1].id}/${BY_MODEL}`);
   });
 
-  test('in a reply of Pilot’s opens on the page it is read on, a new entry in a tab of its own, the project kept behind', async ({
+  test('in a reply of Pilot’s opens on the page it is read on, a new entry in a tab of its own, the project kept behind', { tag: '@flow' }, async ({
     page,
     people,
     projects,

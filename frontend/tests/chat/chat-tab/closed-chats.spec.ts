@@ -51,7 +51,7 @@ function chatsDrawn(page: Page): () => string[] {
 }
 
 test.describe('The Chat tab’s closed chats', () => {
-  test('shows a closed chat above “Chat closed · <time>” and the next message’s chat below it; opened again, the latest alone, “Load previous” loading the chat before', { tag: '@core' }, async ({
+  test('shows a closed chat above “Chat closed · <time>” and the next message’s chat below it; opened again, the latest alone, “Load previous” loading the chat before', { tag: ['@core', '@live'] }, async ({
     people,
     projects,
     controller,
@@ -93,7 +93,7 @@ test.describe('The Chat tab’s closed chats', () => {
     await expect(chat.before).toHaveCount(0);
   });
 
-  test('opened again after a chat opened while it did not show shows that chat alone: from another project, on the list as the page last read it, and from the Documents tab, on the list read meanwhile', async ({
+  test('opened again after a chat opened while it did not show shows that chat alone: from another project, on the list as the page last read it, and from the Documents tab, on the list read meanwhile', { tag: '@cache' }, async ({
     page,
     people,
     projects,
@@ -170,7 +170,7 @@ test.describe('The Chat tab’s closed chats', () => {
 });
 
 test.describe('The Chat tab’s read', () => {
-  test('says “The chat did not load.” where it fails, and draws the chat once a later read lands', async ({
+  test('says “The chat did not load.” where it fails, and draws the chat once a later read lands', { tag: '@wire' }, async ({
     page,
     people,
     projects,

@@ -22,7 +22,7 @@ const PHONE = { width: 390, height: 844 };
 test.describe('The phone’s home', () => {
   test.use({ viewport: PHONE, hasTouch: true });
 
-  test('a row opens its project’s Timeline over the home, never the tab it was left on; Back and the head’s arrow show the home, never the project before', { tag: '@core' }, async ({
+  test('a row opens its project’s Timeline over the home, never the tab it was left on; Back and the head’s arrow show the home, never the project before', { tag: ['@core', '@flow'] }, async ({
     page,
     people,
     projects,
@@ -72,7 +72,7 @@ test.describe('The phone’s home', () => {
     await expect(page).toHaveURL('/');
   });
 
-  test('a project’s address reached cold lies over the home, the home’s entry put under it, and so does the profile page, opened from the home’s avatar or reached cold', async ({
+  test('a project’s address reached cold lies over the home, the home’s entry put under it, and so does the profile page, opened from the home’s avatar or reached cold', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -107,7 +107,7 @@ test.describe('The phone’s home', () => {
   });
 
   for (const [kind, name] of [['finished', 'Finished'], ['archived', 'Archived']] as const) {
-    test(`${name} opens from its row at the list’s foot as a view over the home and its head, a reload keeping it; its arrow, Esc and Back take it off, and its row opens the project over it, Back returning to it`, async ({
+    test(`${name} opens from its row at the list’s foot as a view over the home and its head, a reload keeping it; its arrow, Esc and Back take it off, and its row opens the project over it, Back returning to it`, { tag: '@flow' }, async ({
       page,
       people,
       projects,
@@ -165,7 +165,7 @@ test.describe('The phone’s home', () => {
 });
 
 test.describe('The bare address off a phone', () => {
-  test('opens the project the browser remembers; narrowed to a phone’s width, the project lies over the home', async ({
+  test('opens the project the browser remembers; narrowed to a phone’s width, the project lies over the home', { tag: '@flow' }, async ({
     page,
     people,
     projects,

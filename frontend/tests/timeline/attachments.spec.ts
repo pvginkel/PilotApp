@@ -40,7 +40,7 @@ const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQ
 const PAGE = `<p>${'x'.repeat(2041)}</p>`;
 
 test.describe('Attachments', () => {
-  test('open from the timeline in a tab of their own, a Markdown file’s text read from its stream; closing returns to the project', { tag: '@core' }, async ({
+  test('open from the timeline in a tab of their own, a Markdown file’s text read from its stream; closing returns to the project', { tag: ['@core', '@flow'] }, async ({
     page,
     people,
     projects,
@@ -67,7 +67,7 @@ test.describe('Attachments', () => {
     await expect(timeline.item(decision).block.root).toBeVisible();
   });
 
-  test('open from a document’s tab as a tab of their own, the chips between the lead and the text, the document a link in its head that shows its tab; Esc closes neither', async ({
+  test('open from a document’s tab as a tab of their own, the chips between the lead and the text, the document a link in its head that shows its tab; Esc closes neither', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -112,7 +112,7 @@ test.describe('Attachments', () => {
     await expect(overlay.title).toHaveText('Tent notes');
   });
 
-  test('show an image inline from its stream', async ({ page, people, projects, overlay }) => {
+  test('show an image inline from its stream', { tag: '@wire' }, async ({ page, people, projects, overlay }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Attached'), members: [me.handle!] });
     const notice = await projects.place(id, { kind: 'notice', title: 'The camp', text: 'What we saw.\n' });
@@ -125,7 +125,7 @@ test.describe('Attachments', () => {
     await expect.poll(() => overlay.attachment.image.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1);
   });
 
-  test('show anything else as its title, its file’s name and size, and Download, which downloads it from its stream', async ({
+  test('show anything else as its title, its file’s name and size, and Download, which downloads it from its stream', { tag: '@wire' }, async ({
     page,
     people,
     projects,
@@ -153,7 +153,7 @@ test.describe('Attachments', () => {
     await (await opened).close();
   });
 
-  test('that an address names under another item opens at its own link, its id deciding; one a document’s address names and no item has reads “The document did not load”', async ({
+  test('that an address names under another item opens at its own link, its id deciding; one a document’s address names and no item has reads “The document did not load”', { tag: '@flow' }, async ({
     page,
     people,
     projects,

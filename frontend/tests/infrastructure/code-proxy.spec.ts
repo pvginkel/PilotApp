@@ -13,7 +13,7 @@ import { startCodeProxy, startFakeEditor } from '../support/code-proxy';
 import { createServiceLogCollector } from '../support/process/backend-logs';
 
 test.describe('The editors’ proxy and the fake editor', () => {
-  test('start on another port where theirs is taken, the answer of what holds it no readiness of theirs', async () => {
+  test('start on another port where theirs is taken, the answer of what holds it no readiness of theirs', { tag: '@harness' }, async () => {
     const { workerIndex } = test.info();
     // Another worker's on the port: it answers every request.
     const holder = createServer((_, response) => response.end('held'));

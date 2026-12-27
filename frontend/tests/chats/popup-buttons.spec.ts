@@ -48,7 +48,7 @@ const formEvent = (page: Page, verb: string, id: string, phase: 'success' | 'err
   );
 
 test.describe("The popup's row buttons", () => {
-  test('Start on one of yours on the hidden list starts it and takes the view back to the default list; a managed one stays hidden', { tag: '@core' }, async ({
+  test('Start on one of yours on the hidden list starts it and takes the view back to the default list; a managed one stays hidden', { tag: ['@core', '@wire'] }, async ({
     people,
     controller,
     chatScreen,
@@ -83,7 +83,7 @@ test.describe("The popup's row buttons", () => {
     await expect.poll(() => popup.verbs(mine)).toEqual(['kill']);
   });
 
-  test('Stop stops it, the row following the state, the focus going on to the row\'s button', async ({ people, controller, chatScreen, page }) => {
+  test('Stop stops it, the row following the state, the focus going on to the row\'s button', { tag: '@wire' }, async ({ people, controller, chatScreen, page }) => {
     await people.signIn();
     const id = await add(controller, envId(), 'running', { warned: true });
     await chatScreen.open();
@@ -102,7 +102,7 @@ test.describe("The popup's row buttons", () => {
     await expect(popup.button(id, 'start')).toBeFocused();
   });
 
-  test('Kill, once asked, kills it, the row following the state', async ({ people, controller, chatScreen, page }) => {
+  test('Kill, once asked, kills it, the row following the state', { tag: '@wire' }, async ({ people, controller, chatScreen, page }) => {
     await people.signIn();
     const id = await add(controller, envId(), 'starting', { warned: true });
     await chatScreen.open();
@@ -125,7 +125,7 @@ test.describe("The popup's row buttons", () => {
     await expect(popup.root).toBeVisible();
   });
 
-  test("a refusal is a toast in KubeCoder's words, Kill's question standing, a Rename's name as it was", async ({ people, controller, chatScreen, toastHelper, page }) => {
+  test("a refusal is a toast in KubeCoder's words, Kill's question standing, a Rename's name as it was", { tag: '@wire' }, async ({ people, controller, chatScreen, toastHelper, page }) => {
     await people.signIn();
     const starting = await add(controller, envId(), 'starting', { warned: true });
     const stopped = await add(controller, envId(), 'stopped', { warned: true });

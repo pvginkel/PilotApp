@@ -14,7 +14,7 @@ import { makeUnique } from '../support/helpers';
 import { projectAddress } from '../support/projects';
 
 test.describe('Links in text', () => {
-  test('a repo and an environment of the record’s link in a tab by the deployment’s settings, and a click opens the environment, not the tab', { tag: '@core' }, async ({
+  test('a repo and an environment of the record’s link in a tab by the deployment’s settings, and a click opens the environment, not the tab', { tag: ['@core', '@wire'] }, async ({
     page,
     backendUrl,
     people,

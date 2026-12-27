@@ -81,7 +81,7 @@ async function environment(controller: Controller, name: string): Promise<string
 }
 
 test.describe('New chat', () => {
-  test('over an open chat opens the modal, its cross and Esc leaving everything as it was; a pick opens a new chat at #chat/new, a new entry, the text typed for a new chat before cleared and the focus in its field', async ({
+  test('over an open chat opens the modal, its cross and Esc leaving everything as it was; a pick opens a new chat at #chat/new, a new entry, the text typed for a new chat before cleared and the focus in its field', { tag: '@flow' }, async ({
     people,
     controller,
     chatScreen,
@@ -146,7 +146,7 @@ test.describe('New chat', () => {
     await expect(view.field).toHaveAccessibleName('Message Claude');
   });
 
-  test('the … menu offers the server\'s models and efforts, its defaults checked; the first Send makes the chat on the model and effort picked, the menu gone', async ({
+  test('the … menu offers the server\'s models and efforts, its defaults checked; the first Send makes the chat on the model and effort picked, the menu gone', { tag: '@wire' }, async ({
     people,
     chats,
     chatScreen,
@@ -182,7 +182,7 @@ test.describe('New chat', () => {
 });
 
 test.describe('Send on a new chat', () => {
-  test("makes the chat: the message at the column's end from the press, the chat the list's first row, running, its title the message, its address in the new chat's entry; the cue the environment's start, then the session's, then the reply", { tag: '@core' }, async ({
+  test("makes the chat: the message at the column's end from the press, the chat the list's first row, running, its title the message, its address in the new chat's entry; the cue the environment's start, then the session's, then the reply", { tag: ['@core', '@wire'] }, async ({
     people,
     controller,
     chatScreen,
@@ -257,7 +257,7 @@ test.describe('Send on a new chat', () => {
     expect(await hashOf(page)).toBe(`#chat/${before.id}`);
   });
 
-  test('refused by the server, takes the message away and puts its words back over what was typed since, a toast in the API\'s words; nothing is made and the pick stays; a message refused in a chat that exists gives its words back too', async ({
+  test('refused by the server, takes the message away and puts its words back over what was typed since, a toast in the API\'s words; nothing is made and the pick stays; a message refused in a chat that exists gives its words back too', { tag: '@wire' }, async ({
     people,
     controller,
     chats,
@@ -318,7 +318,7 @@ test.describe('Send on a new chat', () => {
     expect((await kept(page))[`chats/${chat.id}`]).toBe('And the lighter?\nAnd the fuel?');
   });
 
-  test("a pick the page form completes while New chat's modal stands lands as the modal closes, its start asked then; after that start fails, nothing of it shows; the Send starts the environment again, a failure then ending the turn with its reason, the chat made and stopped", async ({
+  test("a pick the page form completes while New chat's modal stands lands as the modal closes, its start asked then; after that start fails, nothing of it shows; the Send starts the environment again, a failure then ending the turn with its reason, the chat made and stopped", { tag: '@wire' }, async ({
     people,
     controller,
     chatScreen,

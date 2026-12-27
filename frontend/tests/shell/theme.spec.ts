@@ -8,7 +8,7 @@
 import { test, expect } from '../support/fixtures';
 
 test.describe('The theme', () => {
-  test('Light chosen in the profile menu holds where the OS is dark, and is remembered', { tag: '@core' }, async ({ page, people, shell }) => {
+  test('Light chosen in the profile menu holds where the OS is dark, and is remembered', { tag: ['@core', '@persist'] }, async ({ page, people, shell }) => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await people.signIn();
     await shell.open();

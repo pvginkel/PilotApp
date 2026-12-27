@@ -39,7 +39,7 @@ const seenOf = (page: Page, projectId: string) =>
   page.evaluate((id) => (JSON.parse(localStorage.getItem('pilot')!) as { lines: Record<string, { seen: string[] }> }).lines[id]?.seen, projectId);
 
 test.describe('Documents in tabs', () => {
-  test('a document opened from its card is a tab in the timeline’s place, at its item’s link, with the focus; the timeline’s tab shows the timeline again at the project’s address, and the tab’s cross gives the focus back to the card', async ({
+  test('a document opened from its card is a tab in the timeline’s place, at its item’s link, with the focus; the timeline’s tab shows the timeline again at the project’s address, and the tab’s cross gives the focus back to the card', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -79,7 +79,7 @@ test.describe('Documents in tabs', () => {
     await expect(open).toBeFocused();
   });
 
-  test('the address follows the tab showing, each change replacing the browser’s entry, so that Back leaves the project, an item’s document’s tab at the item’s link; a document’s address reached cold opens its tab, the bar then holding the link', async ({
+  test('the address follows the tab showing, each change replacing the browser’s entry, so that Back leaves the project, an item’s document’s tab at the item’s link; a document’s address reached cold opens its tab, the bar then holding the link', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -117,7 +117,7 @@ test.describe('Documents in tabs', () => {
     await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, route)));
   });
 
-  test('an attachment’s tab keeps its scroll while another shows for longer than what its body reads is kept unread, at its item’s address and at its document’s', async ({
+  test('an attachment’s tab keeps its scroll while another shows for longer than what its body reads is kept unread, at its item’s address and at its document’s', { tag: '@cache' }, async ({
     page,
     people,
     projects,
@@ -164,7 +164,7 @@ test.describe('Documents in tabs', () => {
     expect(await overlay.scrollTop()).toBe(200);
   });
 
-  test('the handbook, the journal, the project document, an item’s document and an attachment each open from the Documents tab as a tab of their own, by its title', async ({
+  test('the handbook, the journal, the project document, an item’s document and an attachment each open from the Documents tab as a tab of their own, by its title', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -208,7 +208,7 @@ test.describe('Documents in tabs', () => {
     expect(await docTabs.keys()).toEqual(['handbook', 'journal', 'project-document', `document ${trip}`, `attachment ${notes}`]);
   });
 
-  test('a draft’s first tab is its definition chat, which its material’s tab lies over', async ({ page, people, projects, docTabs, definitionChat, panel }) => {
+  test('a draft’s first tab is its definition chat, which its material’s tab lies over', { tag: '@flow' }, async ({ page, people, projects, docTabs, definitionChat, panel }) => {
     const me = await people.signIn();
     const { id } = await projects.makeDraft({ members: [me.handle!] });
     const { ids } = await projects.attachToDraft(id, [NOTES]);
@@ -223,7 +223,7 @@ test.describe('Documents in tabs', () => {
 });
 
 test.describe('Each project’s line kept in the browser', () => {
-  test('after a reload the line is as it was left and the order the tabs showed in with it, a document’s reload landing on the timeline at its item, its tab one press away; the project’s own address in a fresh page shows its timeline, the line beside it', async ({
+  test('after a reload the line is as it was left and the order the tabs showed in with it, a document’s reload landing on the timeline at its item, its tab one press away; the project’s own address in a fresh page shows its timeline, the line beside it', { tag: '@persist' }, async ({
     page,
     people,
     projects,
@@ -282,7 +282,7 @@ test.describe('Each project’s line kept in the browser', () => {
     await expect(docTabs.root).toHaveCount(0);
   });
 
-  test('reached from its row in the list, a project shows the tab it was left on, its address the tab’s in the entry’s place; each project’s line is its own', async ({
+  test('reached from its row in the list, a project shows the tab it was left on, its address the tab’s in the entry’s place; each project’s line is its own', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -339,7 +339,7 @@ test.describe('Each project’s line kept in the browser', () => {
     await expect(overlay.title).toHaveText('Alpha');
   });
 
-  test('the row of the project on screen, a document’s tab showing, goes to the project’s own address in the entry’s place, its timeline showing, so that Back leaves the project', async ({
+  test('the row of the project on screen, a document’s tab showing, goes to the project’s own address in the entry’s place, its timeline showing, so that Back leaves the project', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -369,7 +369,7 @@ test.describe('Each project’s line kept in the browser', () => {
     await expect(page).toHaveURL('/profile');
   });
 
-  test('on a phone, a project’s row opens it on its Timeline tab, whatever tab the desktop left it on', async ({
+  test('on a phone, a project’s row opens it on its Timeline tab, whatever tab the desktop left it on', { tag: '@flow' }, async ({
     page,
     people,
     projects,

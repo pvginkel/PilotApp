@@ -37,7 +37,7 @@ async function reply(controller: Controller, envId: string, session: string, wor
 test.use({ viewport: PHONE, hasTouch: true });
 
 test.describe("The home's tab line", () => {
-  test("Chat's tab on the home is a new entry over it, Projects' tab on Chat's list Back to the home; Back from the list shows the home, and Back there leaves the app", { tag: '@core' }, async ({
+  test("Chat's tab on the home is a new entry over it, Projects' tab on Chat's list Back to the home; Back from the list shows the home, and Back there leaves the app", { tag: ['@core', '@flow'] }, async ({
     people,
     shell,
     chatScreen,
@@ -74,7 +74,7 @@ test.describe("The home's tab line", () => {
 });
 
 test.describe("Chat's list on a phone", () => {
-  test('a row opens its chat as a view over the list, which Back takes off', async ({ people, chats, controller, shell, chatScreen, standaloneChats, page }) => {
+  test('a row opens its chat as a view over the list, which Back takes off', { tag: '@flow' }, async ({ people, chats, controller, shell, chatScreen, standaloneChats, page }) => {
     await people.signIn();
     const { chat, session } = await standaloneChats.pilot(makeUnique('Which lake?'));
     await reply(controller, chats.store, session, 'The blue one.');
@@ -99,7 +99,7 @@ test.describe("Chat's list on a phone", () => {
     expect(await historyLength(page)).toBe(length + 1);
   });
 
-  test("keeps its scroll while a view lies over it: a chat's, the picker's, a new chat's and the popup's screen", async ({
+  test("keeps its scroll while a view lies over it: a chat's, the picker's, a new chat's and the popup's screen", { tag: '@flow' }, async ({
     people,
     chats,
     chatScreen,
@@ -155,7 +155,7 @@ test.describe("Chat's list on a phone", () => {
 });
 
 test.describe("Chat's history on a phone", () => {
-  test('a Chat address opened cold lies on the home, Back from it the home and Back there leaving the app', async ({ people, chatScreen, shell, page }) => {
+  test('a Chat address opened cold lies on the home, Back from it the home and Back there leaving the app', { tag: '@flow' }, async ({ people, chatScreen, shell, page }) => {
     await people.signIn();
     await page.goto(OUTSIDE);
     await page.goto('/#chat/');
@@ -168,7 +168,7 @@ test.describe("Chat's history on a phone", () => {
     await expect(page).toHaveURL(OUTSIDE);
   });
 
-  test("a chat's address opened cold lies on the home, its arrow showing the list in its place", async ({ people, chats, controller, chatScreen, shell, standaloneChats, page }) => {
+  test("a chat's address opened cold lies on the home, its arrow showing the list in its place", { tag: '@flow' }, async ({ people, chats, controller, chatScreen, shell, standaloneChats, page }) => {
     await people.signIn();
     const { chat, session } = await standaloneChats.pilot(makeUnique('Which tent?'));
     await reply(controller, chats.store, session, 'The green one.');
@@ -185,7 +185,7 @@ test.describe("Chat's history on a phone", () => {
     await expect(page).toHaveURL(OUTSIDE);
   });
 
-  test('a Chat address typed into a page already open lies on that page, Back from it showing the page that was open', async ({
+  test('a Chat address typed into a page already open lies on that page, Back from it showing the page that was open', { tag: '@flow' }, async ({
     people,
     projects,
     timeline,
@@ -207,7 +207,7 @@ test.describe("Chat's history on a phone", () => {
 });
 
 test.describe('The dot on a phone', () => {
-  test('a reply that lands while the list shows marks its row and the tab; one that ends while a view shows marks nothing in sight until the list shows again', async ({
+  test('a reply that lands while the list shows marks its row and the tab; one that ends while a view shows marks nothing in sight until the list shows again', { tag: '@live' }, async ({
     people,
     controller,
     chats,

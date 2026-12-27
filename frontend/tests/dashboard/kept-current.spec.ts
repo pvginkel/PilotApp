@@ -41,7 +41,7 @@ const isRows = (request: Request) => new URL(request.url()).pathname === '/api/d
 const walkHeard = (page: Page) => waitForSseEvent(page, { streamId: 'collection_changed', phase: 'message', event: 'collection_changed' });
 
 test.describe('The dashboard kept current', () => {
-  test('on the walk’s event reads the view in view again in place: its figures drawn until the new arrive, its scroll left alone', async ({
+  test('on the walk’s event reads the view in view again in place: its figures drawn until the new arrive, its scroll left alone', { tag: '@live' }, async ({
     page,
     people,
     projects,
@@ -79,7 +79,7 @@ test.describe('The dashboard kept current', () => {
     await expect(heading).toHaveAttribute('data-drawn', 'before');
   });
 
-  test('reads it again while the Projects screen shows, and Dashboard shows the new figures with nothing read again', { tag: '@core' }, async ({
+  test('reads it again while the Projects screen shows, and Dashboard shows the new figures with nothing read again', { tag: ['@core', '@live'] }, async ({
     page,
     people,
     projects,
@@ -108,7 +108,7 @@ test.describe('The dashboard kept current', () => {
     expect(reads()).toHaveLength(1);
   });
 
-  test('lets a read under way as a walk ends land, and reads again after it', async ({ page, people, projects, collection, shell, dashboard, deploymentSse }) => {
+  test('lets a read under way as a walk ends land, and reads again after it', { tag: '@live' }, async ({ page, people, projects, collection, shell, dashboard, deploymentSse }) => {
     const { first, chip, more } = await fourProjects(people, projects, collection);
     await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`)}`);
     await deploymentSse.ensureConnected();
@@ -138,7 +138,7 @@ test.describe('The dashboard kept current', () => {
     await expect(dashboard.rows).toHaveCount(4);
   });
 
-  test('reads a figure never answered, its read refused, not again as the page shows: it waits for its Retry', async ({
+  test('reads a figure never answered, its read refused, not again as the page shows: it waits for its Retry', { tag: '@cache' }, async ({
     page,
     people,
     projects,
@@ -168,7 +168,7 @@ test.describe('The dashboard kept current', () => {
     expect(reads()).toHaveLength(2);
   });
 
-  test('asks the rows of the state without its look-only parts, so that a change of look asks nothing', async ({ page, people, projects, collection, shell, dashboard }) => {
+  test('asks the rows of the state without its look-only parts, so that a change of look asks nothing', { tag: '@cache' }, async ({ page, people, projects, collection, shell, dashboard }) => {
     const { first, chip } = await fourProjects(people, projects, collection);
     const state = `t=all&by=project&m=cost.sum&${chip}`;
     const reads = dashboard.rowsReads();
@@ -184,7 +184,7 @@ test.describe('The dashboard kept current', () => {
     expect(reads()).toHaveLength(1);
   });
 
-  test('opened cold at a link reads the link’s state through the server’s normal form first', async ({ people, projects, collection, shell, dashboard }) => {
+  test('opened cold at a link reads the link’s state through the server’s normal form first', { tag: '@wire' }, async ({ people, projects, collection, shell, dashboard }) => {
     const { first, chip } = await fourProjects(people, projects, collection);
     const addressReads = dashboard.addressReads();
     const reads = dashboard.rowsReads();
@@ -199,7 +199,7 @@ test.describe('The dashboard kept current', () => {
     expect(reads()[0]).toContain('m=cost.sum');
   });
 
-  test('cancels a read a change of state supersedes, the view drawn from what it had', async ({ page, people, projects, collection, shell, dashboard }) => {
+  test('cancels a read a change of state supersedes, the view drawn from what it had', { tag: '@cache' }, async ({ page, people, projects, collection, shell, dashboard }) => {
     const { first, chip } = await fourProjects(people, projects, collection);
     const state = `t=all&by=project&m=cost.sum&${chip}`;
     await shell.open(`${projectAddress(first)}${dashboardAddress(state)}`);

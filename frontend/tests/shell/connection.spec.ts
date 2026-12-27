@@ -43,7 +43,7 @@ for (const path of PATHS) {
   test.describe(`A dropped connection (${path.name})`, { tag: path.sharedWorker ? ['@preview'] : [] }, () => {
     test.skip(path.sharedWorker && process.env.PLAYWRIGHT_PREVIEW_MODE !== 'true', PREVIEW_ONLY_REASON);
 
-    test('tints the whole page 3 s after the stream went, Retrying once an attempt failed, taking every click; it lifts at once when the stream is back, which reads everything again', async ({
+    test('tints the whole page 3 s after the stream went, Retrying once an attempt failed, taking every click; it lifts at once when the stream is back, which reads everything again', { tag: '@live' }, async ({
       page,
       people,
       projects,
@@ -98,7 +98,7 @@ for (const path of PATHS) {
       await expect(projectList.tab(later)).toBeVisible();
     });
 
-    test('a connection that died silently is gone two beats after its last frame, and tints the page at most 13 s after it', async ({
+    test('a connection that died silently is gone two beats after its last frame, and tints the page at most 13 s after it', { tag: '@live' }, async ({
       page,
       people,
       shell,
@@ -136,7 +136,7 @@ for (const path of PATHS) {
 }
 
 test.describe('A dropped connection', () => {
-  test('tints at once while the browser is offline, and opens the stream at once when it is back online', async ({
+  test('tints at once while the browser is offline, and opens the stream at once when it is back online', { tag: '@platform' }, async ({
     page,
     context,
     people,
@@ -181,7 +181,7 @@ test.describe('A dropped connection', () => {
     }
   });
 
-  test('a quiet stream stands on its heartbeat, every 5 s, an event the page hears', async ({ page, people, shell, deploymentSse }) => {
+  test('a quiet stream stands on its heartbeat, every 5 s, an event the page hears', { tag: '@live' }, async ({ page, people, shell, deploymentSse }) => {
     await people.signIn();
     await page.clock.install();
     await shell.open('/profile');
@@ -212,7 +212,7 @@ test.describe('A dropped connection', () => {
     expect(await deploymentSse.getStatus()).toEqual(standing);
   });
 
-  test('tints the page while a request has been under way for more than 8 s, Connecting, and lifts when it is answered', async ({
+  test('tints the page while a request has been under way for more than 8 s, Connecting, and lifts when it is answered', { tag: '@platform' }, async ({
     page,
     people,
     projects,

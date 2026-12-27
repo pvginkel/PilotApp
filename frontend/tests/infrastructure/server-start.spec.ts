@@ -38,7 +38,7 @@ function cloneOwn(): Promise<string> {
 }
 
 test.describe('A backend refused its port', () => {
-  test('fails, the answer of the server that holds it no readiness of its own', async () => {
+  test('fails, the answer of the server that holds it no readiness of its own', { tag: '@harness' }, async () => {
     const taken = holder();
     const port = await listen(taken);
     const database = await cloneOwn();
@@ -60,7 +60,7 @@ test.describe('A backend refused its port', () => {
     }
   });
 
-  test('starts again on another, its frontend and the app’s services with it, proxying to it', async () => {
+  test('starts again on another, its frontend and the app’s services with it, proxying to it', { tag: '@harness' }, async () => {
     const taken = holder();
     const port = await listen(taken);
     const database = await cloneOwn();

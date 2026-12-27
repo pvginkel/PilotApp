@@ -15,7 +15,7 @@ import { projectAddress } from '../support/projects';
 const DECISION = 'Which tent do we take?\n\n```decision id=D1\noptions:\n  - Dome\n  - Tunnel\n```\n';
 
 test.describe('A done line’s title', () => {
-  test('opens its document in a tab, from the mouse or the keyboard, a link named by the title', async ({ page, people, projects, timeline, docTabs }) => {
+  test('opens its document in a tab, from the mouse or the keyboard, a link named by the title', { tag: '@flow' }, async ({ page, people, projects, timeline, docTabs }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Title'), members: [me.handle!] });
     const decision = await projects.place(id, { kind: 'decision', title: 'Which tent?', text: DECISION });

@@ -29,7 +29,7 @@ async function tally(people: People, projects: Projects, collection: Collection)
 }
 
 test.describe('A view', () => {
-  test('is drawn as rows: the All row and a row per project, each figure in its format, the headings the By, n and each measure; its tab at the toolbar’s left, with no Refresh', { tag: '@core' }, async ({
+  test('is drawn as rows: the All row and a row per project, each figure in its format, the headings the By, n and each measure; its tab at the toolbar’s left, with no Refresh', { tag: ['@core', '@wire'] }, async ({
     people,
     projects,
     collection,
@@ -56,7 +56,7 @@ test.describe('A view', () => {
     await expect(dashboard.toolbar.getByRole('button', { name: /refresh/i })).toHaveCount(0);
   });
 
-  test('opened at a state whose chip value holds an escaped & and %, reads the value whole, as the address writes it', async ({ people, projects, collection, shell, dashboard }) => {
+  test('opened at a state whose chip value holds an escaped & and %, reads the value whole, as the address writes it', { tag: '@wire' }, async ({ people, projects, collection, shell, dashboard }) => {
     const { recipeBox, chip } = await tally(people, projects, collection);
     const state = `t=all&by=project&m=cost.sum&${chip}&c=effort:x%26y%25z`;
     const reads = dashboard.addressReads();
@@ -68,7 +68,7 @@ test.describe('A view', () => {
     expect(reads()).toContain(state);
   });
 
-  test('keeps its card’s scroll through Projects and back, nothing read again', async ({ page, people, projects, collection, shell, dashboard }) => {
+  test('keeps its card’s scroll through Projects and back, nothing read again', { tag: '@flow' }, async ({ page, people, projects, collection, shell, dashboard }) => {
     await setDesktopViewport(page, { width: 1280, height: 500 });
     const { recipeBox, chip } = await tally(people, projects, collection);
     await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`)}`);

@@ -42,7 +42,7 @@ const rowsAnswered = (page: Page) =>
   page.waitForResponse((response: Response) => new URL(response.url()).pathname === '/api/dashboard/rows' && response.ok());
 
 test.describe('The dashboard’s banner', () => {
-  test('shows a refusal’s reason under the toolbar, the previous answer staying drawn; Retry asks again, and the banner closes', { tag: '@core' }, async ({
+  test('shows a refusal’s reason under the toolbar, the previous answer staying drawn; Retry asks again, and the banner closes', { tag: ['@core', '@wire'] }, async ({
     page,
     people,
     projects,
@@ -79,7 +79,7 @@ test.describe('The dashboard’s banner', () => {
     await expect(dashboard.rows).toHaveCount(2);
   });
 
-  test('shows the engine’s refusal of the rows read again on the walk’s event, the figures drawn staying; Retry reads them again', async ({
+  test('shows the engine’s refusal of the rows read again on the walk’s event, the figures drawn staying; Retry reads them again', { tag: '@cache' }, async ({
     page,
     people,
     projects,
@@ -119,7 +119,7 @@ test.describe('The dashboard’s banner', () => {
     await expect(dashboard.allValues).toHaveText(['$2.29']);
   });
 
-  test('shows the engine’s refusal of the quick filters’ counts read again on the walk’s event, read once, the counts drawn staying; Retry reads them again', async ({
+  test('shows the engine’s refusal of the quick filters’ counts read again on the walk’s event, read once, the counts drawn staying; Retry reads them again', { tag: '@cache' }, async ({
     page,
     people,
     projects,
@@ -156,7 +156,7 @@ test.describe('The dashboard’s banner', () => {
     await expect(misses).toHaveText('2');
   });
 
-  test('shows the engine’s refusal of a new state’s rows, the answer drawn before staying until Retry draws the new', async ({
+  test('shows the engine’s refusal of a new state’s rows, the answer drawn before staying until Retry draws the new', { tag: '@cache' }, async ({
     page,
     people,
     projects,
@@ -186,7 +186,7 @@ test.describe('The dashboard’s banner', () => {
     await expect(dashboard.banner).toHaveCount(0);
   });
 
-  test('one Retry asks again every value’s lookup refused, a link opened cold naming two values the page has no label for; a pane’s refusal stands there while the pane is open', async ({
+  test('one Retry asks again every value’s lookup refused, a link opened cold naming two values the page has no label for; a pane’s refusal stands there while the pane is open', { tag: '@cache' }, async ({
     page,
     people,
     projects,

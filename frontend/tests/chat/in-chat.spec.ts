@@ -39,7 +39,7 @@ async function reply(controller: Controller, chats: Chats, session: string, id: 
 test.describe('In the chat', () => {
   test.use({ viewport: { width: 1280, height: 600 } });
 
-  test('in an earlier chat loads the chats before until the one holding it, and goes to the message there', { tag: '@core' }, async ({
+  test('in an earlier chat loads the chats before until the one holding it, and goes to the message there', { tag: ['@core', '@flow'] }, async ({
     people,
     projects,
     controller,
@@ -85,7 +85,7 @@ test.describe('In the chat', () => {
 test.describe('In the chat on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('comes into a block’s head as the answer is recorded, and shows the Chat tab at the message, the chat’s end not taken as seen', async ({
+  test('comes into a block’s head as the answer is recorded, and shows the Chat tab at the message, the chat’s end not taken as seen', { tag: '@flow' }, async ({
     people,
     projects,
     controller,

@@ -58,7 +58,7 @@ const historyLength = (page: Page) => page.evaluate(() => history.length);
 const stateOf = (page: Page) => decodeURIComponent(new URL(page.url()).hash.replace(/^#dash\/[^/=]+\//, ''));
 
 test.describe('The drill path', () => {
-  test('a row drills into its value, the path naming each level and the tab the last; a parent’s press goes back to it with its By, All’s clears the drill, each a new entry', { tag: '@core' }, async ({
+  test('a row drills into its value, the path naming each level and the tab the last; a parent’s press goes back to it with its By, All’s clears the drill, each a new entry', { tag: ['@core', '@flow'] }, async ({
     page,
     people,
     projects,
@@ -117,7 +117,7 @@ test.describe('The drill path', () => {
     await expect(dashboard.labels).toHaveText(['Sort the spices', '(No Errand)']);
   });
 
-  test('a row of the last answer drills into nothing while the answer for the time shown has not come', async ({
+  test('a row of the last answer drills into nothing while the answer for the time shown has not come', { tag: '@cache' }, async ({
     page,
     backendUrl,
     people,
@@ -147,7 +147,7 @@ test.describe('The drill path', () => {
     await expect(dashboard.labels).toHaveText(['Project chat']);
   });
 
-  test('a level opened cold is named by a lookup, in the path and on the tab', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
+  test('a level opened cold is named by a lookup, in the path and on the tab', { tag: '@wire' }, async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
     const { recipeBox, recipes, chip } = await tally(people, projects, collection);
     const session = (await keysOf(page, backendUrl, 'psession', chip)).find((row) => row.label === '#2 Sort the spices')!.key;
     await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=pturn&m=cost.sum&dr=project:${recipeBox}@project&dr=psession:${session}@psession&${chip}`)}`);
@@ -157,7 +157,7 @@ test.describe('The drill path', () => {
     await expect(dashboard.tab).toHaveText('#2 Sort the spices');
   });
 
-  test('a sitting is named by the moment it began, in words: its row, the drawer on it, the drill path and the tab', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
+  test('a sitting is named by the moment it began, in words: its row, the drawer on it, the drill path and the tab', { tag: '@wire' }, async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
     const { recipeBox } = await tally(people, projects, collection);
     const response = await page.request.get(`${backendUrl}/api/dashboard/rows`, { params: { state: 't=all&by=sitting&m=cost.sum' } });
     expect(response.status(), await response.text()).toBe(200);
@@ -179,7 +179,7 @@ test.describe('The drill path', () => {
 });
 
 test.describe('A filter’s chip', () => {
-  test('a dimension’s pane lists its values in scope, searched, and adds a chip of those picked', async ({ page, people, projects, collection, shell, dashboard }) => {
+  test('a dimension’s pane lists its values in scope, searched, and adds a chip of those picked', { tag: '@wire' }, async ({ page, people, projects, collection, shell, dashboard }) => {
     const { recipeBox, recipes, chip } = await tally(people, projects, collection);
     await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`)}`);
     await expect(dashboard.rows).toHaveCount(2);

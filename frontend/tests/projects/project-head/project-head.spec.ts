@@ -38,7 +38,7 @@ async function behind(page: Page, backendUrl: string, id: string, kind: string, 
 }
 
 test.describe('The head', () => {
-  test('reads the record again when the window comes back into focus', async ({
+  test('reads the record again when the window comes back into focus', { tag: '@cache' }, async ({
     page,
     backendUrl,
     people,
@@ -73,7 +73,7 @@ test.describe('The head', () => {
 });
 
 test.describe('Auto pilot', () => {
-  test('the switch flips auto pilot on the record, each way', { tag: '@core' }, async ({ people, projects, projectHead }) => {
+  test('the switch flips auto pilot on the record, each way', { tag: ['@core', '@wire'] }, async ({ people, projects, projectHead }) => {
     const me = await people.signIn();
     const id = await projects.make({ name: makeUnique('Switch'), members: [me.handle!] });
     await projectHead.open(id);
@@ -89,7 +89,7 @@ test.describe('Auto pilot', () => {
     expect((await projects.head(id)).autopilot).toBe(false);
   });
 
-  test('a page left stale behind its back reads the project again on the refusal, and where it stands as asked toasts nothing', async ({
+  test('a page left stale behind its back reads the project again on the refusal, and where it stands as asked toasts nothing', { tag: '@wire' }, async ({
     page,
     backendUrl,
     people,
@@ -116,7 +116,7 @@ test.describe('Auto pilot', () => {
     }
   });
 
-  test('a refusal after which the project does not stand as asked toasts the server’s words once, the head read again', async ({
+  test('a refusal after which the project does not stand as asked toasts the server’s words once, the head read again', { tag: '@wire' }, async ({
     page,
     backendUrl,
     people,
@@ -144,7 +144,7 @@ test.describe('Auto pilot', () => {
 });
 
 test.describe('Switching projects', () => {
-  test('closes the plan and the plan’s notes', async ({ page, people, projects, projectHead, projectList }) => {
+  test('closes the plan and the plan’s notes', { tag: '@flow' }, async ({ page, people, projects, projectHead, projectList }) => {
     const me = await people.signIn();
     const spec = { members: [me.handle!], tasks: [step('a', 'in_progress')], notes: [note('one')] };
     const a = await projects.make({ name: makeUnique('A'), ...spec });

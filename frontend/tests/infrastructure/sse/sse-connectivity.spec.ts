@@ -17,7 +17,7 @@ const SHARED_WORKER_SKIP_REASON =
 const sharedWorkerUnavailable = process.env.PLAYWRIGHT_PREVIEW_MODE !== 'true';
 
 test.describe('SSE connectivity', () => {
-  test('delivers version events via SharedWorker', { tag: '@preview' }, async ({
+  test('delivers version events via SharedWorker', { tag: ['@preview', '@build'] }, async ({
     page,
     frontendUrl,
     backendUrl,

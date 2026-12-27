@@ -55,7 +55,7 @@ const formEvent = (page: Page, verb: string, id: string, phase: 'success' | 'err
   );
 
 test.describe("The popup's row menu", () => {
-  test('Restart, Reset and Delete do it once asked, the question and the menu going, a Delete with no toast', { tag: '@core' }, async ({
+  test('Restart, Reset and Delete do it once asked, the question and the menu going, a Delete with no toast', { tag: ['@core', '@wire'] }, async ({
     people,
     controller,
     chatScreen,

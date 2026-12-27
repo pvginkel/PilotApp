@@ -13,7 +13,7 @@ import { TimelinePage } from '../support/page-objects/timeline-page';
 import { projectAddress } from '../support/projects';
 
 test.describe('An open item’s fold', () => {
-  test('is the record’s: the kind in its head folds it and a press on it unfolds it, live on another page and back, and folded it stays over a reload', { tag: '@core' }, async ({
+  test('is the record’s: the kind in its head folds it and a press on it unfolds it, live on another page and back, and folded it stays over a reload', { tag: ['@core', '@live'] }, async ({
     context,
     people,
     projects,

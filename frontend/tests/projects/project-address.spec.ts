@@ -17,7 +17,7 @@ const WORDS = Array.from({ length: 160 }, (_, index) => `word${index}`).join(' '
 const TRIP = `---\ntitle: The trip\n---\n\n${WORDS}\n\n## Which tent?\n\n\`\`\`question id=Q1\n\`\`\`\n\n## Which stove?\n\n\`\`\`question id=Q2\n\`\`\`\n`;
 
 test.describe("A project's address", () => {
-  test('a created project is at its slug, which its row links; at its id it gives way to the slug, the rest of the path kept', async ({
+  test('a created project is at its slug, which its row links; at its id it gives way to the slug, the rest of the path kept', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -42,7 +42,7 @@ test.describe("A project's address", () => {
     await expect(projectHead.name).toHaveText(name);
   });
 
-  test('at its id, a project no list holds gives way to its slug on the same screen, drawn once', async ({ page, people, projects, projectHead }) => {
+  test('at its id, a project no list holds gives way to its slug on the same screen, drawn once', { tag: '@flow' }, async ({ page, people, projects, projectHead }) => {
     const me = await people.signIn();
     const name = makeUnique('Shelved');
     const id = await projects.make({ name, archived: true, members: [me.handle!] });
@@ -63,7 +63,7 @@ test.describe("A project's address", () => {
     await expect(page.locator('html')).not.toHaveAttribute('data-head-removed');
   });
 
-  test('a draft is at its draft’s name, which its row links; at its id it gives way to the name', async ({ page, people, projects, projectHead, projectList }) => {
+  test('a draft is at its draft’s name, which its row links; at its id it gives way to the name', { tag: '@flow' }, async ({ page, people, projects, projectHead, projectList }) => {
     const me = await people.signIn();
     const { id, folder } = await projects.makeDraft({ members: [me.handle!] });
     expect(folder).toMatch(/^draft-\d+$/);
@@ -78,7 +78,7 @@ test.describe("A project's address", () => {
     await expect(projectHead.draft).toHaveText('Draft');
   });
 
-  test('what the browser keeps of a project is the same at each of its addresses, kept once, by its id: its tab line and its words not sent', async ({
+  test('what the browser keeps of a project is the same at each of its addresses, kept once, by its id: its tab line and its words not sent', { tag: '@persist' }, async ({
     page,
     people,
     projects,

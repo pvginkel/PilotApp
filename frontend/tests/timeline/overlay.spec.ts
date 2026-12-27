@@ -48,7 +48,7 @@ async function itemOf(projects: Projects, project: string, item: string): Promis
 }
 
 test.describe('A document’s address', () => {
-  test('opens it in its tab in its project’s timeline’s place, under the tab line and left of the side panel, its title, its step and its summary as written', async ({
+  test('opens it in its tab in its project’s timeline’s place, under the tab line and left of the side panel, its title, its step and its summary as written', { tag: '@flow' }, async ({
     page,
     people,
     projectList,
@@ -88,7 +88,7 @@ test.describe('A document’s address', () => {
     expect(box.y + box.height).toBe(app.y + app.height);
   });
 
-  test('reads “The document did not load” for an address that names no document of the project', async ({
+  test('reads “The document did not load” for an address that names no document of the project', { tag: '@wire' }, async ({
     page,
     people,
     projects,
@@ -113,7 +113,7 @@ test.describe('A document’s address', () => {
 });
 
 test.describe('A document in its tab', () => {
-  test('takes each answer in place, and Send answers sends them and closes its tab', { tag: '@core' }, async ({
+  test('takes each answer in place, and Send answers sends them and closes its tab', { tag: ['@core', '@wire'] }, async ({
     page,
     people,
     projects,
@@ -143,7 +143,7 @@ test.describe('A document in its tab', () => {
     expect((await itemOf(projects, id, trip)).done).toMatchObject({ cause: 'marked', by: { kind: 'person', handle: me.handle } });
   });
 
-  test('a review’s Reviewed in its foot marks it and leaves it open, Done', async ({ people, projects, overlay }) => {
+  test('a review’s Reviewed in its foot marks it and leaves it open, Done', { tag: '@wire' }, async ({ people, projects, overlay }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Review'), members: [me.handle!] });
     const review = await projects.place(id, { kind: 'review', title: 'The plan', text: 'Read the plan through.\n' });
@@ -156,7 +156,7 @@ test.describe('A document in its tab', () => {
     await expect(overlay.root).toBeVisible();
   });
 
-  test('stays live and keeps its scroll: Pilot’s save shows with its dots, and read again after the turn, Edited <time>', async ({
+  test('stays live and keeps its scroll: Pilot’s save shows with its dots, and read again after the turn, Edited <time>', { tag: '@live' }, async ({
     page,
     people,
     projects,

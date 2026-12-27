@@ -12,7 +12,7 @@ import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 
 test.describe('The archive question', () => {
-  test('Archive, chosen and then sent, takes the project out of Finished for Archived, as the menu’s Archive does', { tag: '@core' }, async ({
+  test('Archive, chosen and then sent, takes the project out of Finished for Archived, as the menu’s Archive does', { tag: ['@core', '@wire'] }, async ({
     people,
     projects,
     projectHead,

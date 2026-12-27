@@ -121,7 +121,7 @@ async function waiting(fixtures: Fixtures) {
 }
 
 test.describe('A claimed action', () => {
-  test('is its section’s held line inline, “Doing it” going to the work item that does it; with the other block answered the document is Pilot’s line, and opened it reads only under the strip, which links that work item', { tag: '@core' }, async ({
+  test('is its section’s held line inline, “Doing it” going to the work item that does it; with the other block answered the document is Pilot’s line, and opened it reads only under the strip, which links that work item', { tag: ['@core', '@flow'] }, async ({
     people,
     projects,
     controller,
@@ -159,7 +159,7 @@ test.describe('A claimed action', () => {
     await expect(page).toHaveURL(await projects.linkAt(addressOf(project, rotating)));
   });
 
-  test('once the turn of the work doing it fails, it unfolds, live, with its controls, its head saying Pilot’s work left it undone, and the person’s Done closes it', async ({
+  test('once the turn of the work doing it fails, it unfolds, live, with its controls, its head saying Pilot’s work left it undone, and the person’s Done closes it', { tag: '@live' }, async ({
     people,
     projects,
     controller,
@@ -187,7 +187,7 @@ test.describe('A claimed action', () => {
     await expect(action.claim).toHaveCount(0);
   });
 
-  test('opened while the work doing it runs, Stop and take over on its strip stops that work, and the action is the person’s, live, its head saying Pilot’s work left it undone, a note Pilot writes then saying so, its Done marking it done', async ({
+  test('opened while the work doing it runs, Stop and take over on its strip stops that work, and the action is the person’s, live, its head saying Pilot’s work left it undone, a note Pilot writes then saying so, its Done marking it done', { tag: '@wire' }, async ({
     people,
     projects,
     controller,
@@ -220,7 +220,7 @@ test.describe('A claimed action', () => {
     await expect(overlay.send).toBeEnabled();
   });
 
-  test('while the run doing it waits on the person’s answer to a document it registered, its document opened links that document on the strip, which opens in a tab beside it; that document’s Cancel, naming the action, ends that work: it closes the document for good, and the action is the person’s, its head saying Pilot’s work left it undone', async ({
+  test('while the run doing it waits on the person’s answer to a document it registered, its document opened links that document on the strip, which opens in a tab beside it; that document’s Cancel, naming the action, ends that work: it closes the document for good, and the action is the person’s, its head saying Pilot’s work left it undone', { tag: '@wire' }, async ({
     people,
     projects,
     controller,
@@ -259,7 +259,7 @@ test.describe('A claimed action', () => {
     await expect(action.done).toBeEnabled();
   });
 
-  test('once the work doing it is stopped, it unfolds with its controls, its head saying Pilot’s work left it undone, and a person’s Done marks it done as any action’s, the claim gone, and the document’s answers can be sent', async ({
+  test('once the work doing it is stopped, it unfolds with its controls, its head saying Pilot’s work left it undone, and a person’s Done marks it done as any action’s, the claim gone, and the document’s answers can be sent', { tag: '@wire' }, async ({
     people,
     projects,
     controller,

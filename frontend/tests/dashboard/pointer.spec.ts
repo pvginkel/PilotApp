@@ -62,7 +62,7 @@ function viewReads(dashboard: DashboardPage): () => string[] {
 const TALL = { width: 1280, height: 1100 };
 
 test.describe('Over a series', () => {
-  test('the crosshair stands at the point under the pointer, and the panel beside it has the point’s figures and its events, and what a click there does; a move renders and asks nothing', { tag: '@core' }, async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
+  test('the crosshair stands at the point under the pointer, and the panel beside it has the point’s figures and its events, and what a click there does; a move renders and asks nothing', { tag: ['@core', '@wire'] }, async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
     await setDesktopViewport(page, TALL);
     const { project, chip } = await load(people, projects, collection, 'weeks');
     const state = `t=all&by=project&p=time,day&m=r:overhead&m=cost.median.pturn&${chip}&col=source&dw=dots:all`;
@@ -93,7 +93,7 @@ test.describe('Over a series', () => {
     expect(reads()).toEqual([]);
   });
 
-  test('says the new figures under a pointer that stands still as the walk’s event reads the series again', async ({ page, people, projects, collection, shell, dashboard, deploymentSse }) => {
+  test('says the new figures under a pointer that stands still as the walk’s event reads the series again', { tag: '@live' }, async ({ page, people, projects, collection, shell, dashboard, deploymentSse }) => {
     const { project, four, more } = await load(people, projects, collection, 'tally');
     await shell.open(`${projectAddress(project)}${dashboardAddress(`t=all&by=project&p=time,qweek&m=calls.count&${four}&col=none`)}`);
     await dashboard.settled();

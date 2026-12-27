@@ -24,7 +24,7 @@ const tag = (kind: 'item' | 'block', id: string, title: string) => `<quoted_${ki
 const pathTag = (path: string, title: string) => `<quoted_path path="${path}">${title}</quoted_path path="${path}">`;
 
 test.describe('A quote', () => {
-  test('on a timeline item is a chip: an item’s goes to the item, a block’s to the block, opening the overlay where its document is a card', async ({
+  test('on a timeline item is a chip: an item’s goes to the item, a block’s to the block, opening the overlay where its document is a card', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -55,7 +55,7 @@ test.describe('A quote', () => {
     await expect(overlay.blockAt('D1').root).toBeVisible();
   });
 
-  test('by a path is a chip opening the handbook’s, the journal’s, the project document’s or an attachment’s tab', async ({
+  test('by a path is a chip opening the handbook’s, the journal’s, the project document’s or an attachment’s tab', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -113,7 +113,7 @@ test.describe('A quote', () => {
     await expect(overlay.attachment.prose).toContainText('The dome is lighter.');
   });
 
-  test('goes where it quotes from every screen that renders Markdown: a confirmation’s details, a document’s overlay, the handbook, the project document and a Markdown attachment', async ({
+  test('goes where it quotes from every screen that renders Markdown: a confirmation’s details, a document’s overlay, the handbook, the project document and a Markdown attachment', { tag: '@flow' }, async ({
     page,
     people,
     projects,

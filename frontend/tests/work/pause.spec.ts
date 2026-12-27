@@ -56,7 +56,7 @@ async function running({ people, projects, controller }: Fixtures) {
 }
 
 test.describe('A document a run leaves during its project’s pause', () => {
-  test('is read by Pilot under the pause, the project pausing, and comes to the person with its notification while the project stays paused; their answer is taken, and the work it continues is “Paused” until the resume', async ({
+  test('is read by Pilot under the pause, the project pausing, and comes to the person with its notification while the project stays paused; their answer is taken, and the work it continues is “Paused” until the resume', { tag: '@live' }, async ({
     people,
     projects,
     controller,

@@ -51,7 +51,7 @@ async function statusOf(request: APIRequestContext, backendUrl: string, envId: s
 }
 
 test.describe('A chat whose environment is gone', () => {
-  test("has the bar over its composer, its row and head naming the environment it ran in; the bar's picker holds the chat's repository's environments alone; a pick of a stopped one binds the chat at once with no start, the composer enabled with the focus; the next message resumes the conversation there through its start", { tag: '@core' }, async ({
+  test("has the bar over its composer, its row and head naming the environment it ran in; the bar's picker holds the chat's repository's environments alone; a pick of a stopped one binds the chat at once with no start, the composer enabled with the focus; the next message resumes the conversation there through its start", { tag: ['@core', '@wire'] }, async ({
     people,
     controller,
     chatScreen,
@@ -132,7 +132,7 @@ test.describe('A chat whose environment is gone', () => {
     await expect(chatScreen.gone).toHaveCount(0);
   });
 
-  test("bound by another person's pick, loses its bar here at once, the picker that stood with it, and names the environment picked; the bar back only where that environment goes in its turn", async ({
+  test("bound by another person's pick, loses its bar here at once, the picker that stood with it, and names the environment picked; the bar back only where that environment goes in its turn", { tag: '@live' }, async ({
     people,
     controller,
     chats,

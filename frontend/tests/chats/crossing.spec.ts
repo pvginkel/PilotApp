@@ -29,7 +29,7 @@ async function reply(controller: Controller, envId: string, session: string, wor
 }
 
 test.describe("A window that crosses a phone's width", () => {
-  test("keeps a new chat's pick, its model and effort and its typed text, both ways", async ({ people, chatScreen, page }) => {
+  test("keeps a new chat's pick, its model and effort and its typed text, both ways", { tag: '@flow' }, async ({ people, chatScreen, page }) => {
     await people.signIn();
     await chatScreen.open();
     const view = chatScreen.chat;
@@ -63,7 +63,7 @@ test.describe("A window that crosses a phone's width", () => {
     await expect(view.box).not.toHaveClass(/\boff\b/);
   });
 
-  test("keeps the chat open and the list's find text; off a phone `#chat/` opens the chat last open", async ({ people, controller, chats, chatScreen, standaloneChats, page }) => {
+  test("keeps the chat open and the list's find text; off a phone `#chat/` opens the chat last open", { tag: '@flow' }, async ({ people, controller, chats, chatScreen, standaloneChats, page }) => {
     await people.signIn();
     const { chat, session } = await standaloneChats.pilot(makeUnique('Which trail?'));
     await reply(controller, chats.store, session, 'The north one.');

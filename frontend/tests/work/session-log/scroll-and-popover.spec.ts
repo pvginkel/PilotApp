@@ -21,7 +21,7 @@ import { ZONE, TITLE, clock, started, startIn } from './support';
 test.use({ timezoneId: ZONE });
 
 test.describe('A work item’s session log', () => {
-  test('a debrief’s address of a done work item whose session gave none, or of no work item of the project, reads "The debrief did not load"', async ({
+  test('a debrief’s address of a done work item whose session gave none, or of no work item of the project, reads "The debrief did not load"', { tag: '@wire' }, async ({
     page,
     people,
     projects,
@@ -52,7 +52,7 @@ test.describe('Off a phone, the session log’s popover', () => {
   // Tall enough that the timeline's last lines stand clear of the popover over it.
   test.use({ viewport: { width: 1280, height: 1200 } });
 
-  test('gives way to a done work item’s debrief at its Debrief, in its place and of its frame, with no entry in the history, its own head carrying no Debrief; the Debrief again closes it, the item’s Open shows the log in its place again, and Esc gives the focus back to the Debrief', async ({
+  test('gives way to a done work item’s debrief at its Debrief, in its place and of its frame, with no entry in the history, its own head carrying no Debrief; the Debrief again closes it, the item’s Open shows the log in its place again, and Esc gives the focus back to the Debrief', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -123,7 +123,7 @@ test.describe('Off a phone, the session log’s popover', () => {
     expect(await page.evaluate(() => history.length)).toBe(entries);
   });
 
-  test('lies over the tab showing, which keeps its place in the line, in the same place as over the timeline; closing it shows the tab again at its address; another project closes it, and the row brings back the tab under it', async ({
+  test('lies over the tab showing, which keeps its place in the line, in the same place as over the timeline; closing it shows the tab again at its address; another project closes it, and the row brings back the tab under it', { tag: '@flow' }, async ({
     page,
     people,
     projects,

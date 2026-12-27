@@ -16,7 +16,7 @@ type State = 'pending' | 'active' | 'done';
 const step = (code: string, state?: State, why?: string) => ({ code, label: `Step ${code}`, state, ...(why === undefined ? {} : { why }) });
 
 test.describe('The progress button', () => {
-  test('shows once the run publishes its steps and moves, its open popover with it, through the live event alone; goes once the list is emptied, and stays on the item once it is stopped', { tag: '@core' }, async ({
+  test('shows once the run publishes its steps and moves, its open popover with it, through the live event alone; goes once the list is emptied, and stays on the item once it is stopped', { tag: ['@core', '@live'] }, async ({
     page,
     people,
     projects,

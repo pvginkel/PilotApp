@@ -19,7 +19,7 @@ const RELEASE = [
 ].join('\n');
 
 test.describe('Auto pilot turning on', () => {
-  test('asks first; Yes answers each it would take as the person’s Yes through auto pilot, in a document too', { tag: '@core' }, async ({
+  test('asks first; Yes answers each it would take as the person’s Yes through auto pilot, in a document too', { tag: ['@core', '@wire'] }, async ({
     people,
     projects,
     projectHead,

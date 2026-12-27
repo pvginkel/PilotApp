@@ -21,7 +21,7 @@ const words = Array.from({ length: 160 }, (_, index) => `word${index}`).join(' '
 const long = (...becauses: string[]) => `${words}\n\n${document(...becauses)}`;
 
 test.describe('The auto pilot mark', () => {
-  test('goes once the confirmation is answered or auto pilot is on, and stands again once it is off', async ({
+  test('goes once the confirmation is answered or auto pilot is on, and stands again once it is off', { tag: '@live' }, async ({
     people,
     projects,
     projectHead,

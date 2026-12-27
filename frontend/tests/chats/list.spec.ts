@@ -18,7 +18,7 @@ import { expectConsoleError, makeUnique } from '../support/helpers';
 const stem = () => makeUnique('env').toLowerCase();
 
 test.describe("Chat's list", () => {
-  test('newest first, twenty at a time, "<n> more" showing the next twenty; the find over every chat, paged alike; no match; Esc clears it', async ({
+  test('newest first, twenty at a time, "<n> more" showing the next twenty; the find over every chat, paged alike; no match; Esc clears it', { tag: '@wire' }, async ({
     people,
     controller,
     chats,
@@ -83,7 +83,7 @@ test.describe("Chat's list", () => {
     await expect(list.rows).toHaveCount(20);
   });
 
-  test('follows with no reload a chat another person starts, a message, a reply’s end, a title and a rename', { tag: '@core' }, async ({
+  test('follows with no reload a chat another person starts, a message, a reply’s end, a title and a rename', { tag: ['@core', '@live'] }, async ({
     people,
     controller,
     chats,
@@ -141,7 +141,7 @@ test.describe("Chat's list", () => {
     await expect(list.part(mine.chat.id, 'where')).toHaveAttribute('title', `${env}-renamed · Camp`);
   });
 
-  test('says “The chats did not load.” while a read fails, and “The chat did not load.” in the chat open, and reads both again as the window regains the focus', async ({
+  test('says “The chats did not load.” while a read fails, and “The chat did not load.” in the chat open, and reads both again as the window regains the focus', { tag: '@cache' }, async ({
     people,
     standaloneChats,
     chatScreen,

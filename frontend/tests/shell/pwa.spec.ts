@@ -40,7 +40,7 @@ test.describe('The PWA shell', () => {
     await shell.open('/profile');
   });
 
-  test('serves the manifest the page head names, with its icons and no colour for the browser’s bar', async ({ page }) => {
+  test('serves the manifest the page head names, with its icons and no colour for the browser’s bar', { tag: '@platform' }, async ({ page }) => {
     const href = await page.locator('link[rel="manifest"]').getAttribute('href');
     const manifestUrl = new URL(href!, page.url());
     const response = await page.request.get(manifestUrl.href);
@@ -64,7 +64,7 @@ test.describe('The PWA shell', () => {
     }
   });
 
-  test('serves the favicon the page head names', async ({ page }) => {
+  test('serves the favicon the page head names', { tag: '@platform' }, async ({ page }) => {
     const href = await page.locator('link[rel="icon"]').getAttribute('href');
     const image = await page.request.get(new URL(href!, page.url()).href);
     expect(image.headers()['content-type']).toBe('image/png');
@@ -73,14 +73,14 @@ test.describe('The PWA shell', () => {
 
   // Chrome's own installability check is not witnessed: headless Chromium's
   // Page.getInstallabilityErrors answers no error for a page that names no manifest at all.
-  test('names a manifest Chrome reads without an error', async ({ page }) => {
+  test('names a manifest Chrome reads without an error', { tag: '@platform' }, async ({ page }) => {
     const cdp = await page.context().newCDPSession(page);
     const { url, errors } = await cdp.send('Page.getAppManifest');
     expect(url).toBe(new URL('/manifest.json', page.url()).href);
     expect(errors).toEqual([]);
   });
 
-  test('controls the whole app from the root and caches nothing', async ({ page, shell }) => {
+  test('controls the whole app from the root and caches nothing', { tag: '@platform' }, async ({ page, shell }) => {
     await controlled(page);
     const registration = await page.evaluate(async () => {
       const ready = await navigator.serviceWorker.ready;
@@ -97,7 +97,7 @@ test.describe('The PWA shell', () => {
     expect(await page.evaluate(() => caches.keys())).toEqual([]);
   });
 
-  test('answers a navigation with one line while the network is down', async ({ context, page, shell }) => {
+  test('answers a navigation with one line while the network is down', { tag: '@platform' }, async ({ context, page, shell }) => {
     await controlled(page);
 
     await goOffline(page, context);
@@ -110,7 +110,7 @@ test.describe('The PWA shell', () => {
     await expect(shell.topBar).toBeVisible();
   });
 
-  test('never answers a request under /api/', async ({ context, page }) => {
+  test('never answers a request under /api/', { tag: '@platform' }, async ({ context, page }) => {
     await controlled(page);
 
     expect((await page.goto('/profile'))!.fromServiceWorker()).toBe(true);
@@ -120,7 +120,7 @@ test.describe('The PWA shell', () => {
     await expect(page.goto('/api/people/self')).rejects.toThrow('net::ERR_INTERNET_DISCONNECTED');
   });
 
-  test('never answers a request under /code/, an editor’s page load or its frame’s', async ({ context, editors, page }) => {
+  test('never answers a request under /code/, an editor’s page load or its frame’s', { tag: '@platform' }, async ({ context, editors, page }) => {
     await controlled(page);
     const { path } = await editors.running();
 

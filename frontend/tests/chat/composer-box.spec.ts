@@ -31,7 +31,7 @@ async function expectHint(page: Page, chat: ChatPage) {
 }
 
 test.describe('The composer’s box', () => {
-  test('is a draft’s definition chat’s and a new project’s too: the hint over the empty field, the brain’s model and effort at the foot’s right', async ({
+  test('is a draft’s definition chat’s and a new project’s too: the hint over the empty field, the brain’s model and effort at the foot’s right', { tag: '@wire' }, async ({
     page,
     people,
     projects,

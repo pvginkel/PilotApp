@@ -40,7 +40,7 @@ async function fillsTheWindow(page: Page, frame: Locator): Promise<void> {
 }
 
 test.describe('The UI’s size', () => {
-  test('a step picked in the profile menu zooms the page at once and stands after a reload, the app filling the window at it, off a phone and on one, and the sign-in gate too', { tag: '@core' }, async ({
+  test('a step picked in the profile menu zooms the page at once and stands after a reload, the app filling the window at it, off a phone and on one, and the sign-in gate too', { tag: ['@core', '@persist'] }, async ({
     page,
     auth,
     people,

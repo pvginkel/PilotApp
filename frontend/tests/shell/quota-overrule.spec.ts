@@ -37,7 +37,7 @@ async function openAnother(page: Page, path: string): Promise<ShellPage> {
 }
 
 test.describe('The week’s overrule', () => {
-  test('from the halt’s badge lets the held work go on to the allowance’s target, where the halt holds again; at the second limit, on a phone, runs the quota out from the flyout of the halt’s line', { tag: '@core' }, async ({
+  test('from the halt’s badge lets the held work go on to the allowance’s target, where the halt holds again; at the second limit, on a phone, runs the quota out from the flyout of the halt’s line', { tag: ['@core', '@live'] }, async ({
     page,
     people,
     projects,
@@ -89,7 +89,7 @@ test.describe('The week’s overrule', () => {
     await expect(other.goldBadge('week_halt')).toHaveCount(0);
   });
 
-  test('is refused, with the reason, where the browser missed the reading that changed the offer', async ({
+  test('is refused, with the reason, where the browser missed the reading that changed the offer', { tag: '@wire' }, async ({
     people,
     controller,
     conditions,

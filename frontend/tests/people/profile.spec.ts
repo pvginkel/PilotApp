@@ -19,7 +19,7 @@ function subscriptionWrite(page: Page, method: 'POST' | 'DELETE'): Promise<Reque
 }
 
 test.describe('The profile page', () => {
-  test('opens from Profile in the profile menu, with the handle of who is signed in; Sign out, in a browser whose notifications were never on, leaves through the sign-out endpoint', { tag: '@core' }, async ({ page, people, shell, profile }) => {
+  test('opens from Profile in the profile menu, with the handle of who is signed in; Sign out, in a browser whose notifications were never on, leaves through the sign-out endpoint', { tag: ['@core', '@flow'] }, async ({ page, people, shell, profile }) => {
     const me = await people.signIn();
     await shell.open();
 
@@ -39,7 +39,7 @@ test.describe('The profile page', () => {
 });
 
 test.describe("The profile page's notifications switch", () => {
-  test("starts off in a browser that has not answered the permission, and on asks it from the tap and writes the browser's subscription", async ({ page, people, shell, profile, browserPush }) => {
+  test("starts off in a browser that has not answered the permission, and on asks it from the tap and writes the browser's subscription", { tag: '@platform' }, async ({ page, people, shell, profile, browserPush }) => {
     await browserPush.install();
     await people.signIn();
     await shell.open('/profile');
@@ -69,7 +69,7 @@ test.describe("The profile page's notifications switch", () => {
     await expect(profile.device).toHaveAttribute('aria-checked', 'true');
   });
 
-  test('off deletes the subscription and leaves the permission granted, so on again asks nothing', async ({ page, people, shell, profile, browserPush }) => {
+  test('off deletes the subscription and leaves the permission granted, so on again asks nothing', { tag: '@platform' }, async ({ page, people, shell, profile, browserPush }) => {
     await browserPush.install();
     await people.signIn();
     await shell.open('/profile');
@@ -100,7 +100,7 @@ test.describe("The profile page's notifications switch", () => {
     expect(await browserPush.prompts()).toBe(1);
   });
 
-  test('refused at its prompt it stays off, writes nothing, and says the site settings undo it', async ({ page, people, shell, profile, browserPush }) => {
+  test('refused at its prompt it stays off, writes nothing, and says the site settings undo it', { tag: '@platform' }, async ({ page, people, shell, profile, browserPush }) => {
     await browserPush.install({ answer: 'denied' });
     await people.signIn();
     await shell.open('/profile');
@@ -123,7 +123,7 @@ test.describe("The profile page's notifications switch", () => {
     await expect(shell.offer).toHaveCount(0);
   });
 
-  test("reads off for a person signing in where the browser's subscription is another's, and on makes it theirs", async ({ page, people, shell, profile, browserPush }) => {
+  test("reads off for a person signing in where the browser's subscription is another's, and on makes it theirs", { tag: '@platform' }, async ({ page, people, shell, profile, browserPush }) => {
     await browserPush.install();
     await people.signIn();
     await shell.open('/profile');
@@ -143,7 +143,7 @@ test.describe("The profile page's notifications switch", () => {
     expect((await written).postDataJSON()).toMatchObject({ endpoint });
   });
 
-  test("Sign out deletes the browser's subscription and unsubscribes it before the session ends", async ({ page, people, shell, profile, browserPush }) => {
+  test("Sign out deletes the browser's subscription and unsubscribes it before the session ends", { tag: '@platform' }, async ({ page, people, shell, profile, browserPush }) => {
     await browserPush.install();
     await people.signIn();
     await shell.open('/profile');
@@ -171,7 +171,7 @@ test.describe("The profile page's notifications switch", () => {
 });
 
 test.describe("The profile page's alarms switch", () => {
-  test('turns off and on again, and stays as turned', async ({ page, people, shell, profile }) => {
+  test('turns off and on again, and stays as turned', { tag: '@persist' }, async ({ page, people, shell, profile }) => {
     await people.signIn();
     await shell.open('/profile');
 
@@ -188,7 +188,7 @@ test.describe("The profile page's alarms switch", () => {
 });
 
 test.describe("The profile page's switch Join projects started on my behalf", () => {
-  test('turns off and on again, stays as turned, and leaves the alarms switch as it stood', async ({ page, people, shell, profile }) => {
+  test('turns off and on again, stays as turned, and leaves the alarms switch as it stood', { tag: '@persist' }, async ({ page, people, shell, profile }) => {
     await people.signIn();
     await shell.open('/profile');
 

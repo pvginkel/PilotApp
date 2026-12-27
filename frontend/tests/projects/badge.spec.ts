@@ -17,7 +17,7 @@ const QUESTION = '```question id=Q1\n```\n';
 const DECISION = '```decision id=D1\noptions:\n  - Dome\n  - Tunnel\n```\n';
 
 test.describe('A tab’s badge', () => {
-  test('counts the items waiting on you: not a notice, nor an item for the other person', { tag: '@core' }, async ({
+  test('counts the items waiting on you: not a notice, nor an item for the other person', { tag: ['@core', '@wire'] }, async ({
     people,
     projects,
     projectList,
@@ -40,7 +40,7 @@ test.describe('A tab’s badge', () => {
     expect((await projects.list()).find((tab) => tab.id === id)!.badge).toEqual({ count: 2, urgent: false, folded: 0 });
   });
 
-  test('is a blue ring while the only item it counts is folded, urgent or not, and the timeline’s “N open above” muted, live on another page; an unfold or a second item fills it again', async ({
+  test('is a blue ring while the only item it counts is folded, urgent or not, and the timeline’s “N open above” muted, live on another page; an unfold or a second item fills it again', { tag: '@live' }, async ({
     context,
     people,
     projects,

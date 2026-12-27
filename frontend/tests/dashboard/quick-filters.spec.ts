@@ -72,7 +72,7 @@ test.describe('The quick filters', () => {
     }
   });
 
-  test('a press turns one on, filtering as it was made with no chip added, narrowing the others’ counts; a second press turns it off, each a new entry', async ({
+  test('a press turns one on, filtering as it was made with no chip added, narrowing the others’ counts; a second press turns it off, each a new entry', { tag: '@wire' }, async ({
     page,
     people,
     projects,
@@ -111,7 +111,7 @@ test.describe('The quick filters', () => {
     expect(await historyLength(page)).toBe(entries + 2);
   });
 
-  test('“Add as quick filter” in a dimension’s pane makes one of its chip under a name, for everyone, its amount the cost, with no chip added; it marks as it was made, and its × removes it after a dialog; a threshold’s pane on each item makes one too', async ({
+  test('“Add as quick filter” in a dimension’s pane makes one of its chip under a name, for everyone, its amount the cost, with no chip added; it marks as it was made, and its × removes it after a dialog; a threshold’s pane on each item makes one too', { tag: '@wire' }, async ({
     page,
     people,
     projects,
@@ -179,7 +179,7 @@ test.describe('The quick filters', () => {
     await expect(dashboard.quickFilter(cheap).amount).toHaveText('$1.23');
   });
 
-  test('are everyone’s: one another person made meanwhile shows as the line shows again, its count asked again', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
+  test('are everyone’s: one another person made meanwhile shows as the line shows again, its count asked again', { tag: '@cache' }, async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
     const { first, chip } = await tally(people, projects, collection);
     await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`)}`);
     await expectSeeded(dashboard);
@@ -204,7 +204,7 @@ test.describe('The quick filters', () => {
     await expect(dashboard.panel).toHaveCount(0);
   });
 
-  test('asks a count again as the stream comes back up where its answer came while the stream was down', async ({
+  test('asks a count again as the stream comes back up where its answer came while the stream was down', { tag: '@live' }, async ({
     page,
     people,
     projects,
@@ -235,7 +235,7 @@ test.describe('The quick filters', () => {
     expect(counts()[1]).toBe(counts()[0]);
   });
 
-  test('reads the counts as the stream first stands where the dashboard opened with none, their answer then lost', async ({
+  test('reads the counts as the stream first stands where the dashboard opened with none, their answer then lost', { tag: '@live' }, async ({
     page,
     people,
     projects,

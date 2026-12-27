@@ -17,7 +17,7 @@ const VIEW = '#dash/t1/t=qw&by=project&m=cost.sum&col=none';
 test.describe('On a phone', () => {
   test.use({ viewport: PHONE, hasTouch: true });
 
-  test('a dashboard address shows the app at its path, its hash taken off in place, with no screens’ tabs and no dashboard, its module never read', { tag: '@core' }, async ({
+  test('a dashboard address shows the app at its path, its hash taken off in place, with no screens’ tabs and no dashboard, its module never read', { tag: ['@core', '@flow'] }, async ({
     page,
     people,
     projects,
@@ -50,7 +50,7 @@ test.describe('On a phone', () => {
 });
 
 test.describe('A window narrowed to a phone’s width', () => {
-  test('shows the app on Back into a dashboard’s entry, its hash taken off there too', async ({ page, people, projects, shell, timeline, phoneTabs, dashboard }) => {
+  test('shows the app on Back into a dashboard’s entry, its hash taken off there too', { tag: '@flow' }, async ({ page, people, projects, shell, timeline, phoneTabs, dashboard }) => {
     const me = await people.signIn();
     const project = await projects.make({ name: makeUnique('Narrowed'), members: [me.handle!] });
     await timeline.open(project);

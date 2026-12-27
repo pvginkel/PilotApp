@@ -17,7 +17,7 @@ import { projectAddress } from '../support/projects';
 const step = (id: string, status: 'pending' | 'in_progress' | 'done') => ({ id, title: `Step ${id}`, status });
 
 test.describe('The project list', () => {
-  test('lists the person’s projects first, then Other projects with its count, open while it holds the project on screen, then Finished with its count, a tile’s plan its donut', { tag: '@core' }, async ({
+  test('lists the person’s projects first, then Other projects with its count, open while it holds the project on screen, then Finished with its count, a tile’s plan its donut', { tag: ['@core', '@wire'] }, async ({
     people,
     projects,
     projectList,
@@ -52,7 +52,7 @@ test.describe('The project list', () => {
 });
 
 test.describe('The groups’ chevrons', () => {
-  test('are remembered in the browser', async ({ page, people, projects, projectList }) => {
+  test('are remembered in the browser', { tag: '@persist' }, async ({ page, people, projects, projectList }) => {
     const me = await people.signIn();
     const mine = await projects.make({ name: makeUnique('Mine'), members: [me.handle!] });
     await projectList.open(mine);
@@ -71,7 +71,7 @@ test.describe('The groups’ chevrons', () => {
 });
 
 test.describe('A project’s address', () => {
-  test('the bare address opens the project the browser remembers', async ({ page, people, projects, projectList, projectHead, shell }) => {
+  test('the bare address opens the project the browser remembers', { tag: '@flow' }, async ({ page, people, projects, projectList, projectHead, shell }) => {
     const me = await people.signIn();
     const firstId = await projects.make({ name: makeUnique('First'), members: [me.handle!] });
     const second = makeUnique('Second');
@@ -91,7 +91,7 @@ test.describe('A project’s address', () => {
 });
 
 test.describe('The archived projects', () => {
-  test('open from the row at the list’s foot, drawn as tabs, with a back arrow to the list', async ({
+  test('open from the row at the list’s foot, drawn as tabs, with a back arrow to the list', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -125,7 +125,7 @@ test.describe('The archived projects', () => {
 });
 
 test.describe('Refetching', () => {
-  test('the list reads the record again when the window comes back into focus, the stream down', async ({
+  test('the list reads the record again when the window comes back into focus, the stream down', { tag: '@cache' }, async ({
     page,
     people,
     projects,
@@ -156,7 +156,7 @@ test.describe('Refetching', () => {
 });
 
 test.describe('With no project', () => {
-  test('the centre reads “No projects yet”', async ({ page, people, projects, projectList, shell }) => {
+  test('the centre reads “No projects yet”', { tag: '@flow' }, async ({ page, people, projects, projectList, shell }) => {
     await people.signIn();
     // The worker's database is never reset: every project it lists archived at once, brought back after.
     const archived = await projects.archiveListed();

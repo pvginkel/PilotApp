@@ -44,7 +44,7 @@ const toast = (page: Page) => page.getByTestId('app-shell.toast.item');
 const isWrite = (method: string) => (request: Request) => request.method() === method && new URL(request.url()).pathname.startsWith('/api/dashboard/custom-ratios');
 
 test.describe('A custom ratio', () => {
-  test('is made by New ratio… in + Measure, of two figures, one with a filter of its own, and the format picked, for everyone, and joins the view’s columns, the entry in place', { tag: '@core' }, async ({
+  test('is made by New ratio… in + Measure, of two figures, one with a filter of its own, and the format picked, for everyone, and joins the view’s columns, the entry in place', { tag: ['@core', '@wire'] }, async ({
     page,
     people,
     projects,
@@ -89,7 +89,7 @@ test.describe('A custom ratio', () => {
     expect(await historyLength(page)).toBe(entries);
   });
 
-  test('of a person’s is changed for everyone by its pencil in + Measure, its note kept, the view that shows it showing it changed; a name another has is said under the field; Edit… in its heading’s panel opens it as changed', async ({
+  test('of a person’s is changed for everyone by its pencil in + Measure, its note kept, the view that shows it showing it changed; a name another has is said under the field; Edit… in its heading’s panel opens it as changed', { tag: '@wire' }, async ({
     page,
     people,
     projects,
@@ -140,7 +140,7 @@ test.describe('A custom ratio', () => {
     await expect(dashboard.ratioSide('denominator').figure).toHaveValue('turns');
   });
 
-  test('of a person’s, removed after the dialog’s question, leaves every open tab, now and as it opened', async ({ page, people, projects, collection, customRatios, shell, dashboard }) => {
+  test('of a person’s, removed after the dialog’s question, leaves every open tab, now and as it opened', { tag: '@cache' }, async ({ page, people, projects, collection, customRatios, shell, dashboard }) => {
     const { recipeBox, chip } = await tally(people, projects, collection);
     const spend = await customRatios.make({ name: makeUnique('Spend a call'), numerator: 'cost.sum', denominator: 'calls.count', format: 'usd' });
     const ratio = `r:${spend.key}`;

@@ -22,7 +22,7 @@ async function add(controller: Controller, name: string) {
 }
 
 test.describe("The popup's Rename", () => {
-  test('the picker, the popup and the pick line take the new name', async ({ people, controller, chatScreen, page }) => {
+  test('the picker, the popup and the pick line take the new name', { tag: '@live' }, async ({ people, controller, chatScreen, page }) => {
     await people.signIn();
     const name = makeUnique('Named');
     const id = await add(controller, name);

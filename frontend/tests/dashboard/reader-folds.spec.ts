@@ -50,7 +50,7 @@ const log = (reader: DashboardReader): Locator => reader.results(reader.texts('C
 const FIRST_HIDDEN = 'Ride 7: 15 km along the canal';
 const CHAIN = 'the new chain went on after it';
 
-test('What was opened stands open as the person comes back to the conversation from its list and to its tab, where it was read, and is folded after a reload, which finds the same place', async ({ page, people, projects, collection, shell, dashboard }) => {
+test('What was opened stands open as the person comes back to the conversation from its list and to its tab, where it was read, and is folded after a reload, which finds the same place', { tag: '@persist' }, async ({ page, people, projects, collection, shell, dashboard }) => {
   await setDesktopViewport(page, { width: 1600, height: 420 });
   const { rides, at } = await tally(people, projects, collection);
   await shell.open(at(rides));
@@ -86,7 +86,7 @@ test('What was opened stands open as the person comes back to the conversation f
   await expect.poll(async () => Math.abs((await reader.fromTop(last)) - stood)).toBeLessThanOrEqual(1);
 });
 
-test('The full texts follow in one answer: the agent’s words are whole, and a long result opens to its last line', { tag: '@core' }, async ({ page, people, projects, collection, shell, dashboard }) => {
+test('The full texts follow in one answer: the agent’s words are whole, and a long result opens to its last line', { tag: ['@core', '@wire'] }, async ({ page, people, projects, collection, shell, dashboard }) => {
   await setDesktopViewport(page, { width: 1600, height: 420 });
   const { chat, rides, at } = await tally(people, projects, collection);
   const asked = wholes(page);
@@ -116,7 +116,7 @@ test('The full texts follow in one answer: the agent’s words are whole, and a 
 });
 
 test.describe('A conversation of more text than comes at once', () => {
-  test('says so under its head, and each long block asks for its rest as it opens, the agent’s words among them; a tab come back to has it whole', async ({ page, people, projects, collection, shell, dashboard }) => {
+  test('says so under its head, and each long block asks for its rest as it opens, the agent’s words among them; a tab come back to has it whole', { tag: '@wire' }, async ({ page, people, projects, collection, shell, dashboard }) => {
     await setDesktopViewport(page, { width: 1600, height: 420 });
     const { chat, rides, at } = await tally(people, projects, collection);
     await collection.goesOn(rides, 2_000_001);
@@ -154,7 +154,7 @@ test.describe('A conversation of more text than comes at once', () => {
     expect(asked).toEqual(['sent 0']);
   });
 
-  test('says that a block’s rest did not load, in the banner with its Retry, what it had standing', async ({ page, people, projects, collection, shell, dashboard, dashboardBounds }) => {
+  test('says that a block’s rest did not load, in the banner with its Retry, what it had standing', { tag: '@wire' }, async ({ page, people, projects, collection, shell, dashboard, dashboardBounds }) => {
     const { rides, at } = await tally(people, projects, collection);
     await collection.goesOn(rides, 2_000_001);
     await shell.open(at(rides));

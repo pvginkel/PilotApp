@@ -24,7 +24,7 @@ const toolResult = (id: string, content: string, isError = false) =>
   });
 
 test.describe('A reply’s step lines', () => {
-  test('stand for the calls Claude makes as its session streams: a run of them one line with its count of failures, which opens to each, and an agent’s its card', { tag: '@core' }, async ({
+  test('stand for the calls Claude makes as its session streams: a run of them one line with its count of failures, which opens to each, and an agent’s its card', { tag: ['@core', '@live'] }, async ({
     people,
     projects,
     controller,

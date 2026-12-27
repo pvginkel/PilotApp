@@ -22,7 +22,7 @@ const PILOT_LINE = 'Pilot starts nothing more, and auto pilot’s permissions en
 const ARCHIVE_LINE = 'It leaves the project list for Archived, at the list’s foot.';
 
 test.describe('Join and Leave', () => {
-  test('act at once, each with its toast, the project moving between the person’s projects and Other projects', async ({
+  test('act at once, each with its toast, the project moving between the person’s projects and Other projects', { tag: '@wire' }, async ({
     page,
     people,
     projects,
@@ -56,7 +56,7 @@ test.describe('Join and Leave', () => {
 });
 
 test.describe('Finish', () => {
-  test('confirmed, finishes the project with auto pilot off, its open items closed and its archive question put; it moves under Finished, no toast', { tag: '@core' }, async ({
+  test('confirmed, finishes the project with auto pilot off, its open items closed and its archive question put; it moves under Finished, no toast', { tag: ['@core', '@wire'] }, async ({
     page,
     people,
     projects,
@@ -93,7 +93,7 @@ test.describe('Finish', () => {
     await expect(page.getByTestId('app-shell.toast.item')).toHaveCount(0);
   });
 
-  test('refused, shows the reason and stays open', async ({ page, people, projects, projectHead }) => {
+  test('refused, shows the reason and stays open', { tag: '@wire' }, async ({ page, people, projects, projectHead }) => {
     const me = await people.signIn();
     const name = makeUnique('Raced');
     const id = await projects.make({ name, members: [me.handle!] });
@@ -112,7 +112,7 @@ test.describe('Finish', () => {
 });
 
 test.describe('Reopen', () => {
-  test('confirmed, the project is back in its group with auto pilot off, no toast', async ({
+  test('confirmed, the project is back in its group with auto pilot off, no toast', { tag: '@wire' }, async ({
     page,
     people,
     projects,
@@ -136,7 +136,7 @@ test.describe('Reopen', () => {
 });
 
 test.describe('Archive', () => {
-  test('names the held session it stops; confirmed, the project leaves the list for Archived, the session stopped, no toast', async ({
+  test('names the held session it stops; confirmed, the project leaves the list for Archived, the session stopped, no toast', { tag: '@wire' }, async ({
     page,
     people,
     projects,
@@ -172,7 +172,7 @@ test.describe('Archive', () => {
 });
 
 test.describe('Take the project over', () => {
-  test('confirmed, switches the flag off and nothing else: the icon goes, the option with it, the project where it stood, no toast', async ({
+  test('confirmed, switches the flag off and nothing else: the icon goes, the option with it, the project where it stood, no toast', { tag: '@wire' }, async ({
     page,
     people,
     projects,
@@ -207,7 +207,7 @@ test.describe('Take the project over', () => {
 });
 
 test.describe('Bring back', () => {
-  test('confirmed, the project returns to the list where it was, no toast', async ({
+  test('confirmed, the project returns to the list where it was, no toast', { tag: '@cache' }, async ({
     page,
     people,
     projects,
@@ -241,7 +241,7 @@ test.describe('Bring back', () => {
 });
 
 test.describe('Switching projects', () => {
-  test('closes the menu and the dialog', async ({ page, people, projects, projectHead, projectList }) => {
+  test('closes the menu and the dialog', { tag: '@flow' }, async ({ page, people, projects, projectHead, projectList }) => {
     const me = await people.signIn();
     const a = await projects.make({ name: makeUnique('A'), members: [me.handle!] });
     const b = makeUnique('B');

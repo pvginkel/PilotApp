@@ -38,7 +38,7 @@ async function hiddenCounts(popup: EnvPopupPage): Promise<{ stopped: number; man
 }
 
 test.describe("The popup's rows", () => {
-  test('the rows follow the fleet while the popup shows: a state, a name, an issue, one created and one deleted', async ({ people, controller, chatScreen }) => {
+  test('the rows follow the fleet while the popup shows: a state, a name, an issue, one created and one deleted', { tag: '@live' }, async ({ people, controller, chatScreen }) => {
     await people.signIn();
     const at = stem();
     await chatScreen.open();
@@ -70,7 +70,7 @@ test.describe("The popup's rows", () => {
 test.describe('The Environments popup on a phone', () => {
   test.use({ viewport: PHONE, hasTouch: true });
 
-  test("is a view over Chat's list, opened from its head, which Back takes off as its arrow and Esc do; Back from the list is the home", async ({
+  test("is a view over Chat's list, opened from its head, which Back takes off as its arrow and Esc do; Back from the list is the home", { tag: '@flow' }, async ({
     people,
     chatScreen,
     page,
@@ -103,7 +103,7 @@ test.describe('The Environments popup on a phone', () => {
     await expect(page.getByTestId('home')).toBeVisible();
   });
 
-  test("closes as the window leaves a phone's width", async ({ people, chatScreen, page }) => {
+  test("closes as the window leaves a phone's width", { tag: '@flow' }, async ({ people, chatScreen, page }) => {
     await people.signIn();
     await chatScreen.open();
     const popup = chatScreen.popup;

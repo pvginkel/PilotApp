@@ -24,7 +24,7 @@ const NOTE = 'The card read Done at 09:40; the rollout goes on';
 const keyOf = () => `W${makeUniqueToken(6).toUpperCase()}`;
 
 test.describe('A card wait', () => {
-  test('shows its cards and the states it waits for; a State change of one of its cards adds its firing live, Pilot’s turn, its run Pilot’s job in the head, then left open once its run’s turn ended; Pilot’s close makes it its line, with the note', { tag: '@core' }, async ({
+  test('shows its cards and the states it waits for; a State change of one of its cards adds its firing live, Pilot’s turn, its run Pilot’s job in the head, then left open once its run’s turn ended; Pilot’s close makes it its line, with the note', { tag: ['@core', '@live'] }, async ({
     people,
     projects,
     timeline,
@@ -71,7 +71,7 @@ test.describe('A card wait', () => {
 });
 
 test.describe('The request’s button', () => {
-  test('records the person’s request at a press, Pilot checking until the run it fired ends', async ({
+  test('records the person’s request at a press, Pilot checking until the run it fired ends', { tag: '@wire' }, async ({
     people,
     projects,
     timeline,

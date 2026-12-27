@@ -33,7 +33,7 @@ const NO_ATTACHMENTS = 'None yet. Pilot attaches here what you point it at in th
 const draftText = (title: string) => `# ${title}\n\nWhere we sleep.\n\n\`\`\`decision id=D1\noptions:\n  - Tent\n  - Cabin\n\`\`\`\n`;
 
 test.describe('New project', () => {
-  test('opens a new project’s definition chat with nothing behind it on the server: “New project” and “Draft” in its head, the empty chat in the timeline’s place, the focus in its field, and the panel’s empty Draft and Documents; leaving it makes no project, its words kept for the next and over a reload', async ({
+  test('opens a new project’s definition chat with nothing behind it on the server: “New project” and “Draft” in its head, the empty chat in the timeline’s place, the focus in its field, and the panel’s empty Draft and Documents; leaving it makes no project, its words kept for the next and over a reload', { tag: '@persist' }, async ({
     page,
     people,
     projects,
@@ -80,7 +80,7 @@ test.describe('New project', () => {
     expect((await projects.list()).filter((tab) => tab.member)).toEqual([]);
   });
 
-  test('makes the draft with its first message and shows it at its address in the entry’s place: “New project” and “Draft” in the person’s list, the message in its definition chat, Pilot answering, the focus in its field; the message stands in the chat from its Send, its words out of the field and kept in the browser until the draft is made, and shows through the switch until the draft’s chat has streamed it', { tag: '@core' }, async ({
+  test('makes the draft with its first message and shows it at its address in the entry’s place: “New project” and “Draft” in the person’s list, the message in its definition chat, Pilot answering, the focus in its field; the message stands in the chat from its Send, its words out of the field and kept in the browser until the draft is made, and shows through the switch until the draft’s chat has streamed it', { tag: ['@core', '@wire'] }, async ({
     page,
     people,
     projects,
@@ -160,7 +160,7 @@ test.describe('New project', () => {
     await controller.finish(chats.store, session, 'success', 'Noted.');
   });
 
-  test('pressed again while the page is on its way to the draft its first message made opens a new project afresh: nothing in its chat, the focus in its field, which takes words; the draft stands in the list', async ({
+  test('pressed again while the page is on its way to the draft its first message made opens a new project afresh: nothing in its chat, the focus in its field, which takes words; the draft stands in the list', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -204,7 +204,7 @@ test.describe('New project', () => {
     await controller.finish(chats.store, session, 'success', 'Noted.');
   });
 
-  test('makes no draft of a first message the server refuses: the refusal toasted, the message that stood in the chat gone from it, its words back in the field, the page where it was', async ({
+  test('makes no draft of a first message the server refuses: the refusal toasted, the message that stood in the chat gone from it, its words back in the field, the page where it was', { tag: '@wire' }, async ({
     page,
     people,
     projects,
@@ -240,7 +240,7 @@ test.describe('New project', () => {
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-    test('opens the new project’s chat under a draft’s tabs, Chat, Draft and Documents, the Draft empty; its first message makes the draft, at its Chat', async ({
+    test('opens the new project’s chat under a draft’s tabs, Chat, Draft and Documents, the Draft empty; its first message makes the draft, at its Chat', { tag: '@flow' }, async ({
       page,
       people,
       projects,
@@ -303,7 +303,7 @@ test.describe('New project', () => {
 });
 
 test.describe('A draft’s definition chat', () => {
-  test('stands in the timeline’s place: the person’s message sent from its composer, Pilot’s reply and the line of an answer it recorded, while the draft’s title names the project in the list and the head', async ({
+  test('stands in the timeline’s place: the person’s message sent from its composer, Pilot’s reply and the line of an answer it recorded, while the draft’s title names the project in the list and the head', { tag: '@live' }, async ({
     people,
     projects,
     projectList,

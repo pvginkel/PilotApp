@@ -43,7 +43,7 @@ async function ringNames(page: Page): Promise<() => Promise<string[]>> {
 }
 
 test.describe('The usage ring', () => {
-  test('moves with each poll and each overrule on every open page, with no reload', { tag: '@core' }, async ({ page, people, controller, shell, usage, deploymentSse }) => {
+  test('moves with each poll and each overrule on every open page, with no reload', { tag: ['@core', '@live'] }, async ({ page, people, controller, shell, usage, deploymentSse }) => {
     await people.signIn();
     await controller.usage({ seven_day: 0.74, five_hour: 0.1 });
     await shell.open('/profile');
@@ -70,7 +70,7 @@ test.describe('The usage ring', () => {
     }
   });
 
-  test('stands on a phone in the home’s head alone', async ({
+  test('stands on a phone in the home’s head alone', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -106,7 +106,7 @@ test.describe('The usage ring', () => {
     await expect(usage.ring).toBeHidden();
   });
 
-  test('hears the usage move on a phone while another screen shows, and stands at the new figure from the moment the home is back', async ({ page, people, controller, shell, usage, deploymentSse }) => {
+  test('hears the usage move on a phone while another screen shows, and stands at the new figure from the moment the home is back', { tag: '@live' }, async ({ page, people, controller, shell, usage, deploymentSse }) => {
     await page.setViewportSize(PHONE);
     await people.signIn();
     await controller.usage({ seven_day: 0.3, five_hour: 0.1 });
@@ -132,7 +132,7 @@ test.describe('The usage ring', () => {
     expect(await names()).toEqual([named(60)]);
   });
 
-  test('is read again when the stream comes back up, showing what moved while it was down', async ({ page, people, controller, shell, usage, outage, deploymentSse }) => {
+  test('is read again when the stream comes back up, showing what moved while it was down', { tag: '@live' }, async ({ page, people, controller, shell, usage, outage, deploymentSse }) => {
     await people.signIn();
     await controller.usage({ seven_day: 0.3, five_hour: 0.1 });
     await shell.open('/profile');

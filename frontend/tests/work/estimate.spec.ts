@@ -102,7 +102,7 @@ const cells = (row: Locator) => row.locator('th, td');
 const pageNow = (page: Page) => page.evaluate(() => Date.now());
 
 test.describe('The time a running work item still takes', () => {
-  test('comes with the run’s list on the work item and after the project’s name, never on the top bar, with the server’s figures; moves with the list through the live event alone, stands under the head where a narrower window cuts its row, and goes once the work item stops', { tag: '@core' }, async ({
+  test('comes with the run’s list on the work item and after the project’s name, never on the top bar, with the server’s figures; moves with the list through the live event alone, stands under the head where a narrower window cuts its row, and goes once the work item stops', { tag: ['@core', '@live'] }, async ({
     page,
     people,
     projects,
@@ -174,7 +174,7 @@ test.describe('The time a running work item still takes', () => {
     await expect(projectHead.eta).toHaveCount(0);
   });
 
-  test('is read again each minute while it shows, by the page’s clock, with no event and no read of the timeline or the head', async ({
+  test('is read again each minute while it shows, by the page’s clock, with no event and no read of the timeline or the head', { tag: '@cache' }, async ({
     page,
     people,
     projects,

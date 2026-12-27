@@ -54,7 +54,7 @@ async function watchDot(page: Page): Promise<() => Promise<boolean>> {
 }
 
 test.describe("Chat's tab", () => {
-  test('a press shows Chat as one new entry, where `#chat/` enters, and Back shows the screen before; a press with a key held or the middle button opens its address as a link', { tag: '@core' }, async ({
+  test('a press shows Chat as one new entry, where `#chat/` enters, and Back shows the screen before; a press with a key held or the middle button opens its address as a link', { tag: ['@core', '@flow'] }, async ({
     page,
     people,
     projects,
@@ -100,7 +100,7 @@ test.describe("Chat's tab", () => {
 });
 
 test.describe("Chat's tab's dot", () => {
-  test('is the same on every device of the person’s, gone on each at once as the chat is seen on one; each person’s own; a reply watched as it lands puts none', async ({
+  test('is the same on every device of the person’s, gone on each at once as the chat is seen on one; each person’s own; a reply watched as it lands puts none', { tag: '@live' }, async ({
     page,
     people,
     controller,
@@ -163,7 +163,7 @@ test.describe("Chat's tab's dot", () => {
     expect(await dotShown()).toBe(false);
   });
 
-  test('stands as last known while the page’s stream is down, and catches up as it comes back', async ({
+  test('stands as last known while the page’s stream is down, and catches up as it comes back', { tag: '@live' }, async ({
     people,
     controller,
     chats,
@@ -193,7 +193,7 @@ test.describe("Chat's tab's dot", () => {
     await expect(shell.chatDot).toHaveCount(0);
   });
 
-  test('is apart from the project chat’s dot both ways: a Chat reply marks no project, and a project’s reply, while Chat shows, marks its chat and not Chat’s tab; neither sends a push', async ({
+  test('is apart from the project chat’s dot both ways: a Chat reply marks no project, and a project’s reply, while Chat shows, marks its chat and not Chat’s tab; neither sends a push', { tag: '@live' }, async ({
     people,
     projects,
     controller,

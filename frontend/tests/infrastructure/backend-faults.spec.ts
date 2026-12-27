@@ -22,13 +22,13 @@ test.describe('The fixtures on the backend’s faults', () => {
     await request.dispose();
   });
 
-  test('fail a spec that leaves its backend’s statement over 2,000 characters', async () => {
+  test('fail a spec that leaves its backend’s statement over 2,000 characters', { tag: '@harness' }, async () => {
     test.fail();
     const response = await request.post('/api/testing/statement-cap/send', { data: { length: 2_001, ids: 1 } });
     expect(response.status(), await response.text()).toBe(204);
   });
 
-  test('fail a spec that leaves its backend’s nesting', async () => {
+  test('fail a spec that leaves its backend’s nesting', { tag: '@harness' }, async () => {
     test.fail();
     const response = await request.post('/api/testing/pool-guard/nest');
     expect(response.status(), await response.text()).toBe(204);

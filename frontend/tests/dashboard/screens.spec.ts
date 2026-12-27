@@ -46,7 +46,7 @@ const historyLength = (page: Page) => page.evaluate(() => history.length);
 const box = (locator: Locator) => locator.evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect);
 
 test.describe('The screens’ tabs', () => {
-  test('are not there at the handle step, where a dashboard address shows the handle step', async ({ page, people, shell, handleStep, dashboard }) => {
+  test('are not there at the handle step, where a dashboard address shows the handle step', { tag: '@flow' }, async ({ page, people, shell, handleStep, dashboard }) => {
     await people.firstSignIn();
     await shell.open('/#dash');
 
@@ -58,7 +58,7 @@ test.describe('The screens’ tabs', () => {
 });
 
 test.describe('The dashboard beside the Projects screen', () => {
-  test('Dashboard shows it as a new entry, the project out of sight in the same box; Projects shows the project as it was left, nothing read again, and the dashboard stays drawn, its module read once', { tag: '@core' }, async ({
+  test('Dashboard shows it as a new entry, the project out of sight in the same box; Projects shows the project as it was left, nothing read again, and the dashboard stays drawn, its module read once', { tag: ['@core', '@flow'] }, async ({
     page,
     people,
     projects,
@@ -124,7 +124,7 @@ test.describe('The dashboard beside the Projects screen', () => {
     await expect(shell.drawerToggle).toBeVisible();
   });
 
-  test('Back from it shows the project as it was left, and Forward it again', async ({ page, people, projects, shell, timeline, dashboard }) => {
+  test('Back from it shows the project as it was left, and Forward it again', { tag: '@flow' }, async ({ page, people, projects, shell, timeline, dashboard }) => {
     const me = await people.signIn();
     const project = await longProject(projects, me.handle!);
     await timeline.open(project);
@@ -145,7 +145,7 @@ test.describe('The dashboard beside the Projects screen', () => {
     await expect(shell.app).toBeHidden();
   });
 
-  test('opened cold at a dashboard address reads the project behind it, which Projects shows at once; Dashboard goes back to the address it was left on', async ({
+  test('opened cold at a dashboard address reads the project behind it, which Projects shows at once; Dashboard goes back to the address it was left on', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -173,7 +173,7 @@ test.describe('The dashboard beside the Projects screen', () => {
     expect(reads()).toEqual([]);
   });
 
-  test('at the bare address keeps its hash through the step to the remembered project', async ({ page, people, projects, shell, timeline, dashboard }) => {
+  test('at the bare address keeps its hash through the step to the remembered project', { tag: '@flow' }, async ({ page, people, projects, shell, timeline, dashboard }) => {
     const me = await people.signIn();
     const project = await longProject(projects, me.handle!);
     await timeline.open(project);
@@ -189,7 +189,7 @@ test.describe('The dashboard beside the Projects screen', () => {
 });
 
 test.describe('A dashboard address signed out', () => {
-  test('is the address sign-in comes back to, its hash with it', async ({ page, auth }) => {
+  test('is the address sign-in comes back to, its hash with it', { tag: '@auth' }, async ({ page, auth }) => {
     await auth.clearSession();
     await auth.forceError(401);
     const login = page.waitForRequest((request) => request.url().includes('/api/auth/login'));

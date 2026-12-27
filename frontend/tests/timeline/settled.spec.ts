@@ -20,7 +20,7 @@ const PARAGRAPHS = Array.from({ length: 30 }, (_, index) => `Paragraph ${index +
 const LONG_TRIP = [`${WORDS}\n`, '## Book the van\n', VAN, `${PARAGRAPHS}\n`, '## How many bikes?\n', BIKES, `${PARAGRAPHS}\n`].join('\n');
 
 test.describe('A settled section’s block address', () => {
-  test('of a card opens it in its tab at the block, its section open, and closing its tab returns to the project’s address, the timeline where it was', { tag: '@core' }, async ({
+  test('of a card opens it in its tab at the block, its section open, and closing its tab returns to the project’s address, the timeline where it was', { tag: ['@core', '@flow'] }, async ({
     page,
     people,
     projects,

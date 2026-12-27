@@ -59,7 +59,7 @@ test.describe('Off a phone, the full debrief', () => {
   // Tall enough that the full debrief's frame stands taller than the session log's.
   test.use({ viewport: { width: 1280, height: 1000 } });
 
-  test('is the debrief’s Full debrief; it shows in the same frame, taller, with no entry in the history, its arrow back to the debrief; Esc closes it and gives the focus back to the Debrief', { tag: '@core' }, async ({
+  test('is the debrief’s Full debrief; it shows in the same frame, taller, with no entry in the history, its arrow back to the debrief; Esc closes it and gives the focus back to the Debrief', { tag: ['@core', '@flow'] }, async ({
     page,
     people,
     projects,
@@ -104,7 +104,7 @@ test.describe('Off a phone, the full debrief', () => {
     expect(await page.evaluate(() => history.length)).toBe(entries);
   });
 
-  test('opens at its own address; a done work item’s whose session gave none, or no work item’s, reads “The debrief did not load”', async ({
+  test('opens at its own address; a done work item’s whose session gave none, or no work item’s, reads “The debrief did not load”', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -137,7 +137,7 @@ test.describe('On a phone, the full debrief', () => {
   const PHONE = { width: 390, height: 844 };
   test.use({ viewport: PHONE, hasTouch: true });
 
-  test('is a view pushed over the debrief’s at the debrief’s Full debrief, over the whole screen, its arrow back to the debrief and the debrief’s to the timeline', async ({
+  test('is a view pushed over the debrief’s at the debrief’s Full debrief, over the whole screen, its arrow back to the debrief and the debrief’s to the timeline', { tag: '@flow' }, async ({
     page,
     people,
     projects,

@@ -15,7 +15,7 @@ import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 
 test.describe('Chat out of sight', () => {
-  test('is hidden and never rebuilt: coming back finds the chat open, the list’s scroll, its find text and its pages, and a new chat’s pick and typed text; the Environments popup closes as it goes', async ({
+  test('is hidden and never rebuilt: coming back finds the chat open, the list’s scroll, its find text and its pages, and a new chat’s pick and typed text; the Environments popup closes as it goes', { tag: '@flow' }, async ({
     page,
     people,
     shell,

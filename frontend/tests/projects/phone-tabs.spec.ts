@@ -54,7 +54,7 @@ async function expectBetween(locator: Locator, projectHead: ProjectHeadPage, pho
 test.describe('The tabs at the bottom on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('Chat and Documents are the side panel’s tabs between the head and the tabs, without its head, the Timeline under them; a reply dots Chat until its tap reads it, Documents carries its count, and a row of it opens over the tabs', { tag: '@core' }, async ({
+  test('Chat and Documents are the side panel’s tabs between the head and the tabs, without its head, the Timeline under them; a reply dots Chat until its tap reads it, Documents carries its count, and a row of it opens over the tabs', { tag: ['@core', '@wire'] }, async ({
     people,
     projects,
     controller,
@@ -95,7 +95,7 @@ test.describe('The tabs at the bottom on a phone', () => {
     expect(await isOnTop(overlay.root)).toBe(true);
   });
 
-  test('Back from Chat, Plan or Documents shows the Timeline, leaving it the one entry, and Back there shows the home; a reload keeps the tab; the head’s arrow shows the home from any tab, whose row opens another project on its Timeline', async ({
+  test('Back from Chat, Plan or Documents shows the Timeline, leaving it the one entry, and Back there shows the home; a reload keeps the tab; the head’s arrow shows the home from any tab, whose row opens another project on its Timeline', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -159,7 +159,7 @@ test.describe('The tabs at the bottom on a phone', () => {
     await expect(shell.home).toBeVisible();
   });
 
-  test('every project opens on its Timeline, whatever panel the browser keeps for it, which the phone leaves as it is', async ({
+  test('every project opens on its Timeline, whatever panel the browser keeps for it, which the phone leaves as it is', { tag: '@persist' }, async ({
     page,
     people,
     projects,
@@ -183,7 +183,7 @@ test.describe('The tabs at the bottom on a phone', () => {
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pilot')!).panels)).toEqual(kept);
   });
 
-  test('Discuss on an item, and in a view, shows the Chat tab with the quote in its composer, the view taken off', async ({
+  test('Discuss on an item, and in a view, shows the Chat tab with the quote in its composer, the view taken off', { tag: '@flow' }, async ({
     people,
     projects,
     timeline,
@@ -215,7 +215,7 @@ test.describe('The tabs at the bottom on a phone', () => {
 test.describe('A draft’s tabs on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('are Chat, the definition chat in the timeline’s place with Create project at its end, Draft and Documents; it opens on its Chat, Discuss on an ask shows it, and the quote’s chip shows the Draft tab at the ask', async ({
+  test('are Chat, the definition chat in the timeline’s place with Create project at its end, Draft and Documents; it opens on its Chat, Discuss on an ask shows it, and the quote’s chip shows the Draft tab at the ask', { tag: '@flow' }, async ({
     page,
     people,
     projects,

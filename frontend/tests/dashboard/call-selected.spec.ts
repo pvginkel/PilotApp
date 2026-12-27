@@ -89,7 +89,7 @@ async function expectMarked(dashboard: DashboardPage, name: string, id: string):
   await expect.poll(() => dashboard.reader.selected()).toEqual({ lines: [name], bars: [name] });
 }
 
-test('A call selected on the rail, by its bar, by its row and from the drawer’s list is marked in all three and in sight, again at a press on the one selected already, in place of the entry and asking nothing; no row is marked as the drawer lists again or closes', { tag: '@core' }, async ({
+test('A call selected on the rail, by its bar, by its row and from the drawer’s list is marked in all three and in sight, again at a press on the one selected already, in place of the entry and asking nothing; no row is marked as the drawer lists again or closes', { tag: ['@core', '@flow'] }, async ({
   page,
   backendUrl,
   people,
@@ -164,7 +164,7 @@ test('A call selected on the rail, by its bar, by its row and from the drawer’
   expect(await dashboard.selectedRows()).toEqual([]);
 });
 
-test('A link, another tab and a reload find the call selected in all three, the reader and the rows where they were left, the link’s at the call and at their top; a view in another place opens at its top beside the list', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
+test('A link, another tab and a reload find the call selected in all three, the reader and the rows where they were left, the link’s at the call and at their top; a view in another place opens at its top beside the list', { tag: '@persist' }, async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
   const { view, reading, calls, open } = await loaded({ page, backendUrl, people, projects, collection, shell, dashboard });
   await open(`${reading}&call=${calls[4]}`);
   const { reader } = dashboard;
@@ -212,7 +212,7 @@ test('A link, another tab and a reload find the call selected in all three, the 
   await expect(dashboard.rows).toHaveCount(16);
 });
 
-test('A reload finds the rows where they were left also as the quick filters take another line over them', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
+test('A reload finds the rows where they were left also as the quick filters take another line over them', { tag: '@persist' }, async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
   const { reading, open } = await loaded({ page, backendUrl, people, projects, collection, shell, dashboard });
   await setDesktopViewport(page, { width: 1600, height: 420 });
   await open(reading);

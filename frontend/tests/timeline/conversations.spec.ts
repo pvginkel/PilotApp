@@ -27,7 +27,7 @@ const text = (id: string, words: string) =>
   });
 
 test.describe('A conversation on the timeline', () => {
-  test('comes in at the foot as a box, live, flashing, with no count in the badge; its Stop is taken, its title moves with each message, and closed it is its line', async ({
+  test('comes in at the foot as a box, live, flashing, with no count in the badge; its Stop is taken, its title moves with each message, and closed it is its line', { tag: '@live' }, async ({
     people,
     projects,
     projectList,
@@ -88,7 +88,7 @@ test.describe('A conversation on the timeline', () => {
 test.describe('A conversation on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('closed, its line has no Open, and a tap on it opens its transcript as a view', async ({
+  test('closed, its line has no Open, and a tap on it opens its transcript as a view', { tag: '@flow' }, async ({
     page,
     people,
     projects,

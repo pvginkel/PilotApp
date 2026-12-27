@@ -58,7 +58,7 @@ async function answered(page: Page, backendUrl: string, state: string): Promise<
 }
 
 test.describe('A view over time', () => {
-  test('is what Pilot’s own Where the week went opens as: the cost and the overhead by the week, colored by source, its series asked and no rows, drawn and said as it is answered', { tag: '@core' }, async ({
+  test('is what Pilot’s own Where the week went opens as: the cost and the overhead by the week, colored by source, its series asked and no rows, drawn and said as it is answered', { tag: ['@core', '@wire'] }, async ({
     page,
     backendUrl,
     people,
@@ -100,7 +100,7 @@ test.describe('A view over time', () => {
   });
 });
 
-test('The presentation’s control turns the view in order, over time, by the week, then by the grain picked, each a new entry, and back to rows in the sort they had', async ({
+test('The presentation’s control turns the view in order, over time, by the week, then by the grain picked, each a new entry, and back to rows in the sort they had', { tag: '@flow' }, async ({
   page,
   people,
   projects,
@@ -151,7 +151,7 @@ test('The presentation’s control turns the view in order, over time, by the we
 test.describe('A series’ read', () => {
   const isSeries = (path: string) => path === '/api/dashboard/series';
 
-  test('is its own, keyed without the look: a look asks nothing, the walk’s event reads it again in place, a tab out of sight holds it, and no rows are asked', async ({
+  test('is its own, keyed without the look: a look asks nothing, the walk’s event reads it again in place, a tab out of sight holds it, and no rows are asked', { tag: '@cache' }, async ({
     page,
     people,
     projects,
@@ -203,7 +203,7 @@ test.describe('A series’ read', () => {
     expect(rows()).toEqual([]);
   });
 
-  test('on its way leaves the table it follows drawn, as a table, until it has come', async ({ page, people, projects, collection, shell, dashboard }) => {
+  test('on its way leaves the table it follows drawn, as a table, until it has come', { tag: '@cache' }, async ({ page, people, projects, collection, shell, dashboard }) => {
     const { project, chip } = await load(people, projects, collection);
     const state = `t=all&by=pturn&p=table&m=cost.sum&${chip}&col=none`;
     await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);

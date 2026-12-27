@@ -50,7 +50,7 @@ const CHAT = 'Project chat';
 const RIDES = '#2 Tidy the ride notes';
 
 test.describe('A row’s ring', () => {
-  test('opens the view on its value, a new entry: the server’s entry on it with the tab’s columns, color, Relative and look, its rows read once; Back brings back the view with the values it lit', { tag: '@core' }, async ({
+  test('opens the view on its value, a new entry: the server’s entry on it with the tab’s columns, color, Relative and look, its rows read once; Back brings back the view with the values it lit', { tag: ['@core', '@flow'] }, async ({
     page,
     backendUrl,
     people,
@@ -90,7 +90,7 @@ test.describe('A row’s ring', () => {
     expect(stateOf(page)).toBe(state);
   });
 
-  test('at rest stands on the row that holds the focus, first whatever its figure, and on its item in the drawer, and its label in a series names it; each drops it, the drill and the chips staying, a new entry; an item’s ring opens the view on it, the drawer closed', async ({
+  test('at rest stands on the row that holds the focus, first whatever its figure, and on its item in the drawer, and its label in a series names it; each drops it, the drill and the chips staying, a new entry; an item’s ring opens the view on it, the drawer closed', { tag: '@flow' }, async ({
     page,
     backendUrl,
     people,
@@ -146,7 +146,7 @@ test.describe('A row’s ring', () => {
     await expect(dashboard.drawer).toHaveCount(0);
   });
 
-  test('where the entry’s By refuses every column the tab shows, opens on the entry’s own', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
+  test('where the entry’s By refuses every column the tab shows, opens on the entry’s own', { tag: '@wire' }, async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
     const { recipes, chip } = await tally(people, projects, collection);
     const errand = String((await answered(page, backendUrl, `t=all&by=errand&m=cost.sum&${chip}&col=none`)).find((row) => row.label!.startsWith('Sort the spices'))!.key);
     // No chip of a project keeps a unit of work by itself.
@@ -172,7 +172,7 @@ test.describe('A row’s ring', () => {
     expect(stateOf(page)).toContain('&by=conversation&m=units.count&m=calls.count&');
   });
 
-  test('an opening refused stands in the banner, the view staying, until its Retry; one a later move overtakes, or another screen, is let go', async ({
+  test('an opening refused stands in the banner, the view staying, until its Retry; one a later move overtakes, or another screen, is let go', { tag: '@cache' }, async ({
     page,
     people,
     projects,

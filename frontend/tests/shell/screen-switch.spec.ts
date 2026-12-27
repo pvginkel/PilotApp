@@ -82,7 +82,7 @@ const projectRead = (page: Page, id: string) =>
   );
 
 test.describe('A switch of screens', () => {
-  test('to a project not read yet keeps the screen it leaves, its head and timeline, until the project’s head and timeline are read', { tag: '@core' }, async ({
+  test('to a project not read yet keeps the screen it leaves, its head and timeline, until the project’s head and timeline are read', { tag: ['@core', '@flow'] }, async ({
     page,
     people,
     projects,
@@ -111,7 +111,7 @@ test.describe('A switch of screens', () => {
     ]);
   });
 
-  test('to a project whose tab was under the mouse waits for nothing: the tab read its head and timeline', async ({
+  test('to a project whose tab was under the mouse waits for nothing: the tab read its head and timeline', { tag: '@cache' }, async ({
     page,
     people,
     projects,
@@ -141,7 +141,7 @@ test.describe('A switch of screens', () => {
     expect(shown.find((each) => each.name === b)!.at - pressed).toBeLessThan(2000);
   });
 
-  test('to a document keeps the screen it leaves until the document is read: no tab stands without its document', async ({
+  test('to a document keeps the screen it leaves until the document is read: no tab stands without its document', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -167,7 +167,7 @@ test.describe('A switch of screens', () => {
     expect(shown.filter((each) => each.untitled)).toEqual([]);
   });
 
-  test('from a new project to its draft, at its first send, keeps the new project’s screen until the draft’s chats are read', async ({
+  test('from a new project to its draft, at its first send, keeps the new project’s screen until the draft’s chats are read', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -204,7 +204,7 @@ test.describe('A switch of screens', () => {
 test.describe('A switch of screens on a phone', () => {
   test.use({ viewport: PHONE, hasTouch: true });
 
-  test('from the home to a project whose row is touched reads its head and timeline from the touch', async ({ page, people, projects, projectList, shell }) => {
+  test('from the home to a project whose row is touched reads its head and timeline from the touch', { tag: '@cache' }, async ({ page, people, projects, projectList, shell }) => {
     const me = await people.signIn();
     const name = makeUnique('B');
     const id = await projects.makeWithSession({ name, members: [me.handle!] });

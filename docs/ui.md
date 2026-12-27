@@ -880,8 +880,8 @@ answers ([`codeproxy.md`](codeproxy.md#a-requests-way)). All of it is in the tem
 The frontend has two suites. A component's looks and states, and the logic under it, are the unit
 suite's, which has no backend ([`unit-tests.md`](unit-tests.md)). The test of either stands beside
 the component or the module, under its name, and is looked for there: a page here names the specs of
-its subject, and of its unit tests only some. What only the whole app shows is the Playwright suite's, which
-this section is on
+its subject, and of its unit tests only some. What only the whole app shows is the Playwright suite's,
+which this section is on, each of its tests under a tag that names why it is there
 ([`change-discipline.md`](change-discipline.md#a-behaviour-is-proven-at-the-lowest-layer-that-can-show-it)).
 `run-suite`, CI's entry point, has them as two suites too, each a Job of its own in CI
 ([`deployment.md`](deployment.md#the-build)): `frontend-unit`, the unit tests, and `frontend`,

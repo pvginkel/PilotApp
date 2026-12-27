@@ -39,7 +39,7 @@ function held(page: Page, hold: Hold): Promise<UiStateTestEvent> {
 }
 
 test.describe('A new version', () => {
-  test('reloads the page by itself, with no banner', { tag: '@core' }, async ({ page, backendUrl, people, shell, deploymentSse }) => {
+  test('reloads the page by itself, with no banner', { tag: ['@core', '@live'] }, async ({ page, backendUrl, people, shell, deploymentSse }) => {
     await people.signIn();
     await shell.open();
     const newer = await deployed(page, backendUrl, deploymentSse);
@@ -54,7 +54,7 @@ test.describe('A new version', () => {
     await expect(page.getByTestId('deployment.banner')).toHaveCount(0);
   });
 
-  test('waits while a console holds words, then while their answer is on its way, and reloads once it is saved', async ({
+  test('waits while a console holds words, then while their answer is on its way, and reloads once it is saved', { tag: '@wire' }, async ({
     page,
     backendUrl,
     people,

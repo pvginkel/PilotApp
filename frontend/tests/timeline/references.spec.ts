@@ -37,7 +37,7 @@ const linkTo = (id: string, path: string) => `${origin()}${projectAddress(id)}/$
 const references = (root: Locator) => root.getByTestId('reference');
 
 test.describe('A link of Pilot’s own', () => {
-  test('in an item’s text and title is the name of the thing the server reads in it, another project’s too, its popover from the same read; a removed task’s and a link to nothing are broken links; an address that names no thing stays as written, and so does a link too long for the read, which fails no other’s; a press lands', { tag: '@core' }, async ({
+  test('in an item’s text and title is the name of the thing the server reads in it, another project’s too, its popover from the same read; a removed task’s and a link to nothing are broken links; an address that names no thing stays as written, and so does a link too long for the read, which fails no other’s; a press lands', { tag: ['@core', '@wire'] }, async ({
     page,
     people,
     projects,
@@ -107,7 +107,7 @@ test.describe('A link of Pilot’s own', () => {
     await expect(page).toHaveURL(await projects.linkAt(`${projectAddress(other)}/items/${woodSeq}`));
   });
 
-  test('is the thing’s name wherever it stands: a done line’s title, the steps button’s name, where it is no link, a step of the plan and the plan’s own notes, a block’s option line and a proposal, a document’s prose, the handbook and the project document', async ({
+  test('is the thing’s name wherever it stands: a done line’s title, the steps button’s name, where it is no link, a step of the plan and the plan’s own notes, a block’s option line and a proposal, a document’s prose, the handbook and the project document', { tag: '@wire' }, async ({
     page,
     people,
     projects,
@@ -159,7 +159,7 @@ test.describe('A link of Pilot’s own', () => {
     await expect(references(overlay.root)).toHaveText(TENT_CUT);
   });
 
-  test('to a block of the same document, `[D2](#D2)`, is the block’s name where its words are its id, other words kept: on the timeline, in a document’s tab, the project document and the draft', async ({
+  test('to a block of the same document, `[D2](#D2)`, is the block’s name where its words are its id, other words kept: on the timeline, in a document’s tab, the project document and the draft', { tag: '@wire' }, async ({
     people,
     projects,
     timeline,
@@ -187,7 +187,7 @@ test.describe('A link of Pilot’s own', () => {
     await expect(references(panel.draft.root)).toHaveText(['Which font?', 'the font question']);
   });
 
-  test('to an item that comes later is a broken link by its words until it comes, then its name, the timeline kept live', async ({ people, projects, timeline }) => {
+  test('to an item that comes later is a broken link by its words until it comes, then its name, the timeline kept live', { tag: '@live' }, async ({ people, projects, timeline }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Later'), members: [me.handle!] });
     const said = await projects.place(id, { kind: 'notice', title: 'Ahead', text: NOTICE });

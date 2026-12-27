@@ -44,7 +44,7 @@ test.describe("A device's notifications", () => {
       await shell.open('/profile');
     });
 
-    test('shows a push under its tag, alerting, with Pilot’s logo and the tower’s badge, keeping when its list was read', { tag: '@core' }, async ({ page, device }) => {
+    test('shows a push under its tag, alerting, with Pilot’s logo and the tower’s badge, keeping when its list was read', { tag: ['@core', '@platform'] }, async ({ page, device }) => {
       const push = pushUnder(page, randomUUID());
 
       await device.deliver(push);
@@ -66,7 +66,7 @@ test.describe("A device's notifications", () => {
         ]);
     });
 
-    test('the badge a push names is served, 96 px square, the tower’s silhouette in its alpha', async ({ page, device }) => {
+    test('the badge a push names is served, 96 px square, the tower’s silhouette in its alpha', { tag: '@platform' }, async ({ page, device }) => {
       await device.deliver(pushUnder(page, randomUUID()));
       const [{ badge }] = await device.notifications();
 
@@ -87,7 +87,7 @@ test.describe("A device's notifications", () => {
       expect(drawn).toEqual({ type: 'image/png', size: [96, 96], tower: [255, 255, 255], ground: [0, 0, 0, 0, 0, 0] });
     });
 
-    test('a second push under its tag replaces the first, alerting', async ({ page, device }) => {
+    test('a second push under its tag replaces the first, alerting', { tag: '@platform' }, async ({ page, device }) => {
       const tag = randomUUID();
       await device.deliver(pushUnder(page, tag));
 
@@ -98,7 +98,7 @@ test.describe("A device's notifications", () => {
         .toEqual([expect.objectContaining({ tag, body: 'Which stove?', renotify: true, silent: false, read_at: LATER })]);
     });
 
-    test('a push with no list closes nothing: one under another tag stands beside the first', async ({ page, device }) => {
+    test('a push with no list closes nothing: one under another tag stands beside the first', { tag: '@platform' }, async ({ page, device }) => {
       const [first, second] = [randomUUID(), randomUUID()];
       await device.deliver(pushUnder(page, first));
       // Read after the first was pushed, so that only the missing list keeps the first standing.
@@ -107,7 +107,7 @@ test.describe("A device's notifications", () => {
       await expect.poll(() => device.tags()).toEqual([first, second].sort());
     });
 
-    test("a push's list closes every notification not on it pushed before the list was read, one from before decision 88 among them", async ({ page, device }) => {
+    test("a push's list closes every notification not on it pushed before the list was read, one from before decision 88 among them", { tag: '@platform' }, async ({ page, device }) => {
       const [listed, unlisted, later, pushed] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
       for (const push of [
         pushUnder(page, listed, { read_at: '2026-01-01T10:00:00.250000+00:00' }),
@@ -126,7 +126,7 @@ test.describe("A device's notifications", () => {
   });
 
   test.describe('the closing', () => {
-    test("a page's load closes what may no longer stand, read before it; a page of the project closes nothing for being shown", async ({
+    test("a page's load closes what may no longer stand, read before it; a page of the project closes nothing for being shown", { tag: '@platform' }, async ({
       page,
       people,
       projects,
@@ -154,7 +154,7 @@ test.describe("A device's notifications", () => {
       await expect.poll(() => device.tags()).toEqual([waits, later].sort());
     });
 
-    test('coming back to the foreground closes what may no longer stand', async ({ page, people, projects, shell, device }) => {
+    test('coming back to the foreground closes what may no longer stand', { tag: '@platform' }, async ({ page, people, projects, shell, device }) => {
       const me = await people.signIn();
       const project = await projects.makeWithSession({ name: makeUnique('Lake'), members: [me.handle!] });
       const waits = await projects.place(project, { kind: 'question', title: 'Which lake?', text: QUESTION });
@@ -169,7 +169,7 @@ test.describe("A device's notifications", () => {
       await expect.poll(() => device.tags()).toEqual([waits]);
     });
 
-    test("hearing that what waits on its person changed closes what no longer stands: an answered ask's", async ({
+    test("hearing that what waits on its person changed closes what no longer stands: an answered ask's", { tag: '@live' }, async ({
       page,
       people,
       projects,
@@ -191,7 +191,7 @@ test.describe("A device's notifications", () => {
       await expect.poll(() => device.tags()).toEqual([open]);
     });
 
-    test("a Quota Overrule closes the week's halt's as the conditions change; the outage's stands", async ({
+    test("a Quota Overrule closes the week's halt's as the conditions change; the outage's stands", { tag: '@live' }, async ({
       page,
       people,
       shell,

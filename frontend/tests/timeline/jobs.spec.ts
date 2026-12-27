@@ -47,7 +47,7 @@ const destructive = (page: Page) =>
   });
 
 test.describe('Pilot’s job on a line', () => {
-  test('comes onto the line of an answer given in the page, live, while it runs and once ended, each opening its session log, which opens at its address reached cold too; never a line of its own', { tag: '@core' }, async ({
+  test('comes onto the line of an answer given in the page, live, while it runs and once ended, each opening its session log, which opens at its address reached cold too; never a line of its own', { tag: ['@core', '@live'] }, async ({
     page,
     people,
     projects,
@@ -113,7 +113,7 @@ async function runningWork(projects: Projects, project: string): Promise<{ work:
 }
 
 test.describe('Pilot’s job in what opens', () => {
-  test('follows the job live in an opened document’s head: running, failed with Retry, its session log saying why over the document’s tab, a Retry’s job in its place, the focus on it from the keyboard, then its ended mark, opening its session log', async ({
+  test('follows the job live in an opened document’s head: running, failed with Retry, its session log saying why over the document’s tab, a Retry’s job in its place, the focus on it from the keyboard, then its ended mark, opening its session log', { tag: '@live' }, async ({
     page,
     people,
     projects,
@@ -170,7 +170,7 @@ test.describe('Pilot’s job in what opens', () => {
     await expect(sessionLog.tail).toHaveAttribute('data-mark', 'ended');
   });
 
-  test('stands in a worker’s run’s session log’s head after its turn, before the cross and level with the title, live; its own log, which carries none, takes the popover’s place', async ({
+  test('stands in a worker’s run’s session log’s head after its turn, before the cross and level with the title, live; its own log, which carries none, takes the popover’s place', { tag: '@live' }, async ({
     page,
     people,
     projects,
@@ -215,7 +215,7 @@ test.describe('Pilot’s job in what opens', () => {
 test.describe('Pilot’s job in what opens on a phone', () => {
   test.use({ viewport: PHONE, hasTouch: true });
 
-  test('running, opens its log from a document’s view as a view pushed over it, Back showing the document again; the head’s Undo withdraws the job', async ({
+  test('running, opens its log from a document’s view as a view pushed over it, Back showing the document again; the head’s Undo withdraws the job', { tag: '@flow' }, async ({
     page,
     people,
     projects,

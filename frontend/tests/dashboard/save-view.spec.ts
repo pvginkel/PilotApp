@@ -30,7 +30,7 @@ async function aProject(people: People, projects: Projects) {
 }
 
 test.describe('Save view and Reset', () => {
-  test('Reset compares the tab’s states by their normal forms: a tab a link opened with its parts in another order, moved to that state as the server writes it, has nothing to reset', async ({
+  test('Reset compares the tab’s states by their normal forms: a tab a link opened with its parts in another order, moved to that state as the server writes it, has nothing to reset', { tag: '@cache' }, async ({
     page,
     people,
     projects,
@@ -53,7 +53,7 @@ test.describe('Save view and Reset', () => {
     await expect(dashboard.reset).toBeEnabled();
   });
 
-  test('Save view asks a name, for everyone, and the tab takes it, the state kept whole, its drawer, Relative and zoom with it; Reset is there to press only where the tab differs from what it opened with, its press a new entry', { tag: '@core' }, async ({
+  test('Save view asks a name, for everyone, and the tab takes it, the state kept whole, its drawer, Relative and zoom with it; Reset is there to press only where the tab differs from what it opened with, its press a new entry', { tag: ['@core', '@wire'] }, async ({
     page,
     people,
     projects,
@@ -101,7 +101,7 @@ test.describe('Save view and Reset', () => {
     await expect(dashboard.reset).toBeEnabled();
   });
 
-  test('replaces the saved view of a name taken, the pane saying so; from a tab a system view opened it saves a view beside it under that name', async ({
+  test('replaces the saved view of a name taken, the pane saying so; from a tab a system view opened it saves a view beside it under that name', { tag: '@wire' }, async ({
     page,
     people,
     projects,
@@ -147,7 +147,7 @@ test.describe('Save view and Reset', () => {
     }
   });
 
-  test('fails a save into the banner alone, with no toast, the pane staying open', async ({ page, people, projects, shell, dashboard }) => {
+  test('fails a save into the banner alone, with no toast, the pane staying open', { tag: '@wire' }, async ({ page, people, projects, shell, dashboard }) => {
     const project = await aProject(people, projects);
     await expectConsoleError(page, /400/);
     await shell.open(`${projectAddress(project)}${dashboardAddress('t=qw&by=projekt&m=cost.sum&col=none')}`);

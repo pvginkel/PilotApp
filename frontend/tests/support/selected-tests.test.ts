@@ -80,7 +80,7 @@ const SCREEN = `
 import { test } from ${PLAYWRIGHT_MODULE};
 
 test.describe('A screen', () => {
-  test('opens', { tag: '${CORE}' }, () => {});
+  test('opens', { tag: ['${CORE}', '@wire'] }, () => {});
 
   test('shows a detail', () => {});
 
@@ -98,7 +98,7 @@ const naming = (kind: string): InventedTest[] => [
   inventedTest(NAMES_SPEC, [['Naming', '@outer'], `${kind} by reads.spec.ts`]),
 ];
 const COPIED = naming('copied');
-const THE_CORE = inventedTest(SCREEN_SPEC, ['A screen', ['opens', CORE]]);
+const THE_CORE = inventedTest(SCREEN_SPEC, ['A screen', ['opens', CORE, '@wire']]);
 
 /** The tests of NAMES and SCREEN. */
 const SUITE = [

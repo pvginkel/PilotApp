@@ -29,7 +29,7 @@ async function blockOf(projects: Projects, project: string, item: string): Promi
 }
 
 test.describe('A decision', () => {
-  test('saves the option chosen as given on its Send, then reads as its done line', { tag: '@core' }, async ({ people, projects, timeline }) => {
+  test('saves the option chosen as given on its Send, then reads as its done line', { tag: ['@core', '@wire'] }, async ({ people, projects, timeline }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Picked'), members: [me.handle!] });
     const decision = await projects.place(id, { kind: 'decision', title: 'Which tent?', text: DECISION });
@@ -48,7 +48,7 @@ test.describe('A decision', () => {
 });
 
 test.describe('A one-ask item’s Send', () => {
-  test('finds its choice again after a reload, an option’s and Other’s with its words, its console open without the focus; Other’s cross gives back the option chosen before it', async ({
+  test('finds its choice again after a reload, an option’s and Other’s with its words, its console open without the focus; Other’s cross gives back the option chosen before it', { tag: '@persist' }, async ({
     page,
     people,
     projects,
@@ -93,7 +93,7 @@ test.describe('A one-ask item’s Send', () => {
     expect(await kept()).not.toHaveProperty(`${decision}/D1/other`);
   });
 
-  test('is the block’s in the item’s tab too, which has no foot, and takes the choice made on the timeline', async ({
+  test('is the block’s in the item’s tab too, which has no foot, and takes the choice made on the timeline', { tag: '@wire' }, async ({
     page,
     people,
     projects,

@@ -51,7 +51,7 @@ async function dragOver(page: Page, heading: Locator, over: Locator): Promise<vo
 }
 
 test.describe('A measure’s heading', () => {
-  test('is the measure’s name, built on the page, and sorts by its column, the largest first, then the other way, the entry in place', { tag: '@core' }, async ({
+  test('is the measure’s name, built on the page, and sorts by its column, the largest first, then the other way, the entry in place', { tag: ['@core', '@wire'] }, async ({
     page,
     people,
     projects,
@@ -111,7 +111,7 @@ test.describe('A measure’s heading', () => {
 });
 
 test.describe('A By’s sort within a tab', () => {
-  test('is kept through a drill down and up, the link’s the first it remembers, in the browser too; Reset forgets the others', async ({
+  test('is kept through a drill down and up, the link’s the first it remembers, in the browser too; Reset forgets the others', { tag: '@persist' }, async ({
     page,
     people,
     projects,

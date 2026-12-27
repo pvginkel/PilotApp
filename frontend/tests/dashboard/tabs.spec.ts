@@ -55,7 +55,7 @@ const lineTab = (dashboard: DashboardPage, name: string) => dashboard.lineTab(na
 const open = (dashboard: DashboardPage, list: Locator, name: string) => dashboard.view(list, name).getByTestId('dashboard.panel.view.open').click();
 
 test.describe('The new tab’s panel', () => {
-  test('lists the starred first in the order starred, kept for the person; a view’s tooltip is in the catalogue’s words, its note after them', async ({ page, people, projects, shell, dashboard, savedViews }) => {
+  test('lists the starred first in the order starred, kept for the person; a view’s tooltip is in the catalogue’s words, its note after them', { tag: '@persist' }, async ({ page, people, projects, shell, dashboard, savedViews }) => {
     const project = await aProject(people, projects);
     const tag = makeUnique('Star');
     const [alpha, beta] = [`${tag} alpha`, `${tag} beta`];
@@ -87,7 +87,7 @@ test.describe('The new tab’s panel', () => {
     await expect(dashboard.viewNames(dashboard.savedViews).first()).toHaveText(alpha);
   });
 
-  test('renames a saved view in place, the tab that opened it taking the new name, a name taken said under the field; removes one behind a dialog, the tab that has it keeping what it shows', async ({
+  test('renames a saved view in place, the tab that opened it taking the new name, a name taken said under the field; removes one behind a dialog, the tab that has it keeping what it shows', { tag: '@wire' }, async ({
     page,
     people,
     projects,
@@ -128,7 +128,7 @@ test.describe('The new tab’s panel', () => {
     await expect(dashboard.byHeading).toHaveText('Project');
   });
 
-  test('fails a write into the banner alone, with no toast and no Retry, the list read again; a write reads again no view’s figures', async ({
+  test('fails a write into the banner alone, with no toast and no Retry, the list read again; a write reads again no view’s figures', { tag: '@wire' }, async ({
     page,
     people,
     projects,
@@ -174,7 +174,7 @@ test.describe('The new tab’s panel', () => {
 });
 
 test.describe('The view tabs', () => {
-  test('a view opened from the panel takes its tab, at the toolbar’s left with copy-plus at its end; its close, or the middle button’s, goes back to the panel, adding no entry', { tag: '@core' }, async ({
+  test('a view opened from the panel takes its tab, at the toolbar’s left with copy-plus at its end; its close, or the middle button’s, goes back to the panel, adding no entry', { tag: ['@core', '@flow'] }, async ({
     page,
     people,
     projects,
@@ -210,7 +210,7 @@ test.describe('The view tabs', () => {
     await expect(dashboard.panel).toBeVisible();
   });
 
-  test('a link opened cold opens one tab of its own, the address written back in place to name it, where it names no tab and where it names one the page cannot take', async ({
+  test('a link opened cold opens one tab of its own, the address written back in place to name it, where it names no tab and where it names one the page cannot take', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -235,7 +235,7 @@ test.describe('The view tabs', () => {
     await expect(page).toHaveURL(`${projectAddress(project)}#dash/${tabs[1].id}/${byModel}`);
   });
 
-  test('keep their answers while another shows, never reading them; after the walk’s event the tab in view is read again, another as it is brought into view', async ({
+  test('keep their answers while another shows, never reading them; after the walk’s event the tab in view is read again, another as it is brought into view', { tag: '@cache' }, async ({
     page,
     people,
     projects,
@@ -276,7 +276,7 @@ test.describe('The view tabs', () => {
     expect(answered()[1]).toContain('by=call');
   });
 
-  test('keep a tab’s answers out of sight for as long as the tab, its drawer’s list and the row that is of among them, past the five minutes a query no one reads is kept for: brought into view it draws them with every read refused', async ({
+  test('keep a tab’s answers out of sight for as long as the tab, its drawer’s list and the row that is of among them, past the five minutes a query no one reads is kept for: brought into view it draws them with every read refused', { tag: '@cache' }, async ({
     page,
     people,
     projects,
@@ -305,7 +305,7 @@ test.describe('The view tabs', () => {
     await expect(dashboard.drawerTitle).toHaveText(/^Items of Project Recipes/);
   });
 
-  test('come back after a reload, each one’s state, the tab at hand and its scroll; Dashboard opens on the tab the browser holds; a window beside it keeps its own', async ({
+  test('come back after a reload, each one’s state, the tab at hand and its scroll; Dashboard opens on the tab the browser holds; a window beside it keeps its own', { tag: '@persist' }, async ({
     page,
     people,
     projects,

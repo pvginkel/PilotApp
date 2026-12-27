@@ -11,7 +11,7 @@ import { makeUnique, waitTestEvent } from '../support/helpers';
 import type { FormTestEvent } from '@/lib/test/test-events';
 
 test.describe('The handle step', () => {
-  test('Enter chooses the handle, and the app opens on the address asked for', { tag: '@core' }, async ({
+  test('Enter chooses the handle, and the app opens on the address asked for', { tag: ['@core', '@wire'] }, async ({
     page,
     people,
     shell,
@@ -49,7 +49,7 @@ test.describe('The handle step', () => {
     expect((await people.self()).handle).toBe(handle);
   });
 
-  test('refuses a handle off the pattern, Pilot’s and a taken one, with the reason, and stays', async ({ page, people, shell, handleStep, usage }) => {
+  test('refuses a handle off the pattern, Pilot’s and a taken one, with the reason, and stays', { tag: '@wire' }, async ({ page, people, shell, handleStep, usage }) => {
     const taken = makeUnique('taken', 8);
     await people.other(taken);
     await people.firstSignIn({ name: 'Ada Lovelace' });

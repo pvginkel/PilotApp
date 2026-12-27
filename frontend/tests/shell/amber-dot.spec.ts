@@ -29,7 +29,7 @@ async function twoProjects(projects: Projects, member: string) {
 test.describe('The amber dot', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('comes to the head’s arrow to the home with the first tinted badge, in another project, live; stands on a new project’s arrow, the profile page’s and the drawer’s toggle while one is left; and goes with the last, live', async ({
+  test('comes to the head’s arrow to the home with the first tinted badge, in another project, live; stands on a new project’s arrow, the profile page’s and the drawer’s toggle while one is left; and goes with the last, live', { tag: '@live' }, async ({
     page,
     people,
     projects,

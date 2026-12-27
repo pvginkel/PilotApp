@@ -3,10 +3,19 @@
 // can add an app's rules or override the template's. This file is app-owned:
 // copier writes it once and never updates it.
 
+import reasonTag from './eslint.app.reason-tag.js'
+
 const NO_BACKEND =
   'A unit test has no backend and fakes none: give the presentational part its props and callbacks, or prove it in a Playwright spec.'
 
 export default [
+  {
+    // Playwright's tests, and those a helper of theirs declares: a `*.test.ts` there is the unit suite's.
+    files: ['tests/**/*.ts'],
+    ignores: ['tests/**/*.test.ts'],
+    plugins: { app: { rules: { 'reason-tag': reasonTag } } },
+    rules: { 'app/reason-tag': 'error' },
+  },
   {
     // The unit tests (vitest.config.ts) and what they share. setup.browser.ts holds the same line as
     // a test runs.

@@ -41,7 +41,7 @@ async function startAnswered(page: Page, id: string, act: () => Promise<void>): 
 }
 
 test.describe('The folder screen', () => {
-  test("a running environment's pick reads its folders by the cwd rule and starts nothing; a press picks one, which starts it", { tag: '@core' }, async ({
+  test("a running environment's pick reads its folders by the cwd rule and starts nothing; a press picks one, which starts it", { tag: ['@core', '@wire'] }, async ({
     people,
     controller,
     chatScreen,
@@ -69,7 +69,7 @@ test.describe('The folder screen', () => {
     expect(asked).toEqual([id]);
   });
 
-  test('a stream that comes up again while the screen shows, and the arrow back to the list, start nothing', async ({
+  test('a stream that comes up again while the screen shows, and the arrow back to the list, start nothing', { tag: '@live' }, async ({
     people,
     controller,
     chatScreen,
@@ -103,7 +103,7 @@ test.describe('The folder screen', () => {
     expect(await controller.status(id)).toBe('stopped');
   });
 
-  test('while the controller does not answer, a pick fails at once in those words', async ({ people, controller, chatScreen, deploymentSse }) => {
+  test('while the controller does not answer, a pick fails at once in those words', { tag: '@wire' }, async ({ people, controller, chatScreen, deploymentSse }) => {
     await people.signIn();
     const id = envId();
     await controller.addEnvironment(id, 'example/Example', { name: id });

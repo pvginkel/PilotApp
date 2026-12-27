@@ -62,7 +62,7 @@ function batches(page: Page, conversation: { id: string }): string[] {
   return read;
 }
 
-test('A call has what came in with it and what it put out under its bar: a brief says who sent it, a result stands on the call it came in with, a tool call and the harness’s entries are a line each, and the rail says what each call did', { tag: '@core' }, async ({
+test('A call has what came in with it and what it put out under its bar: a brief says who sent it, a result stands on the call it came in with, a tool call and the harness’s entries are a line each, and the rail says what each call did', { tag: ['@core', '@wire'] }, async ({
   people,
   projects,
   collection,
@@ -105,7 +105,7 @@ test('A call has what came in with it and what it put out under its bar: a brief
   await expect(dashboard.banner).toHaveCount(0);
 });
 
-test('A tool that failed is told on the call that asked for it, by a sign on the rail and in words on the bar, and one whose use was denied by the record’s event alone; what a tool gave stands as written, and a request that failed in Claude Code’s own words', async ({ people, projects, collection, shell, dashboard }) => {
+test('A tool that failed is told on the call that asked for it, by a sign on the rail and in words on the bar, and one whose use was denied by the record’s event alone; what a tool gave stands as written, and a request that failed in Claude Code’s own words', { tag: '@wire' }, async ({ people, projects, collection, shell, dashboard }) => {
   const { recipes, bikes } = await owned(people, projects);
   // An errand of each kind of the weeks' (`backend/packages/pilot-scenario/src/pilot_scenario/weeks.py`, `_HAPPENED`), by its place among them.
   const errands = await collection.loadScenario('weeks', { 'recipe-box': recipes, 'bike-log': bikes });
@@ -135,7 +135,7 @@ test('A tool that failed is told on the call that asked for it, by a sign on the
   await expect(reader.results(reader.texts('Call 4'))).toContainText('<persisted-output>');
 });
 
-test('A transcript’s text is data: HTML and a script stand as their text, an image as its name, a link that is not the web’s as its words, a terminal’s colours nowhere, and nothing in it is run or fetched', async ({ page, people, projects, collection, shell, dashboard }) => {
+test('A transcript’s text is data: HTML and a script stand as their text, an image as its name, a link that is not the web’s as its words, a terminal’s colours nowhere, and nothing in it is run or fetched', { tag: '@platform' }, async ({ page, people, projects, collection, shell, dashboard }) => {
   const { project, rides } = await tally(people, projects, collection);
   const elsewhere: string[] = [];
   page.on('request', (request) => {
@@ -170,7 +170,7 @@ test.describe('The batches of a conversation’s texts', () => {
   /** The id of the call named `name`. */
   const idOf = (dashboard: DashboardPage, name: string) => dashboard.reader.line(name).getAttribute('data-call');
 
-  test('come with the one that holds the call opened at first, then each of the others once; a step to a call of another batch asks nothing', async ({ page, backendUrl, people, projects, collection, shell, dashboard, dashboardBounds }) => {
+  test('come with the one that holds the call opened at first, then each of the others once; a step to a call of another batch asks nothing', { tag: '@wire' }, async ({ page, backendUrl, people, projects, collection, shell, dashboard, dashboardBounds }) => {
     await setDesktopViewport(page, { width: 1600, height: 420 });
     const { project, spices } = await tally(people, projects, collection);
     await dashboardBounds.set({ batch: 2 });
@@ -196,7 +196,7 @@ test.describe('The batches of a conversation’s texts', () => {
   /** The row of the drawer's list that reads the conversation, or the call, of the key `key`. */
   const item = (dashboard: DashboardPage, page: Page, key: string) => dashboard.drawerItems.and(page.locator(`[data-key="${key}"]`));
 
-  test('still on their way leave a conversation opened anew at another call there, not where it was left in the tab', async ({ page, people, projects, collection, shell, dashboard, dashboardBounds }) => {
+  test('still on their way leave a conversation opened anew at another call there, not where it was left in the tab', { tag: '@flow' }, async ({ page, people, projects, collection, shell, dashboard, dashboardBounds }) => {
     await setDesktopViewport(page, { width: 1600, height: 420 });
     const { project, spices } = await tally(people, projects, collection);
     await dashboardBounds.set({ batch: 2 });
@@ -223,7 +223,7 @@ test.describe('The batches of a conversation’s texts', () => {
     stands(await fromTop(dashboard, 'Call 3'), 0);
   });
 
-  test('are read again in place on the walk’s event, the same ones, what was opened standing open, the place read kept; and after a reload the tab come back to finds the place as they come', async ({
+  test('are read again in place on the walk’s event, the same ones, what was opened standing open, the place read kept; and after a reload the tab come back to finds the place as they come', { tag: '@live' }, async ({
     page,
     people,
     projects,
@@ -285,7 +285,7 @@ test.describe('The batches of a conversation’s texts', () => {
     stands(await fromTop(dashboard, 'Call 2'), place);
   });
 
-  test('that do not come say so under their calls, those that came standing, in the banner with its Retry; the rail says there what the labeller does', async ({ page, people, projects, collection, shell, dashboard, dashboardBounds }) => {
+  test('that do not come say so under their calls, those that came standing, in the banner with its Retry; the rail says there what the labeller does', { tag: '@wire' }, async ({ page, people, projects, collection, shell, dashboard, dashboardBounds }) => {
     const { project, spices } = await tally(people, projects, collection);
     await dashboardBounds.set({ batch: 4 });
     await shell.open(listed(project, 'conversation'));

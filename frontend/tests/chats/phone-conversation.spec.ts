@@ -49,7 +49,7 @@ async function reply(controller: Controller, envId: string, session: string, wor
 test.use({ viewport: PHONE, hasTouch: true });
 
 test.describe("A conversation's view on a phone", () => {
-  test("the bar's button on a chat whose environment is gone opens the picker as a view of its own, an entry over the chat's that Back and its arrow take off, the chat under it out of sight keeping its scroll; a pick closes it and binds the chat", { tag: '@core' }, async ({
+  test("the bar's button on a chat whose environment is gone opens the picker as a view of its own, an entry over the chat's that Back and its arrow take off, the chat under it out of sight keeping its scroll; a pick closes it and binds the chat", { tag: ['@core', '@flow'] }, async ({
     people,
     controller,
     chatScreen,
@@ -123,7 +123,7 @@ test.describe("A conversation's view on a phone", () => {
     await expect(chatScreen.list.root).toBeVisible();
   });
 
-  test("a reload of the gone environment's picker view finds it standing over the chat, while the chat is read again", async ({
+  test("a reload of the gone environment's picker view finds it standing over the chat, while the chat is read again", { tag: '@persist' }, async ({
     people,
     controller,
     chatScreen,

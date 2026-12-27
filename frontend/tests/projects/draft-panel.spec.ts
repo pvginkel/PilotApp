@@ -37,7 +37,7 @@ const draftText = (title: string, ...asks: string[]) => [`# ${title}\n`, 'A week
 const LAKE = `${Array.from({ length: 30 }, (_, index) => `Day ${index + 1} by the lake.`).join('\n\n')}\n`;
 
 test.describe('The Draft tab', () => {
-  test('a link to a document Pilot attached opens it in the overlay, whose Discuss quotes it into the definition chat; nothing else in it links, another link or a ticket id', async ({
+  test('a link to a document Pilot attached opens it in the overlay, whose Discuss quotes it into the definition chat; nothing else in it links, another link or a ticket id', { tag: '@flow' }, async ({
     page,
     backendUrl,
     people,
@@ -78,7 +78,7 @@ test.describe('The Draft tab', () => {
     await expect(definitionChat.field).toBeFocused();
   });
 
-  test('answers its asks in place, each as the timeline answers its kind, written into project.md; an ask Pilot changes or deletes is drawn as the draft now stands', { tag: '@core' }, async ({
+  test('answers its asks in place, each as the timeline answers its kind, written into project.md; an ask Pilot changes or deletes is drawn as the draft now stands', { tag: ['@core', '@wire'] }, async ({
     page,
     people,
     projects,
@@ -149,7 +149,7 @@ test.describe('The Draft tab', () => {
 });
 
 test.describe('A draft’s ask and its definition chat', () => {
-  test('Discuss puts the ask’s link into the definition chat’s composer as a chip, the focus in its field; sent, the link drawn as the ask’s name goes back to the ask in the Draft tab, its section’s heading at the top', async ({
+  test('Discuss puts the ask’s link into the definition chat’s composer as a chip, the focus in its field; sent, the link drawn as the ask’s name goes back to the ask in the Draft tab, its section’s heading at the top', { tag: '@flow' }, async ({
     people,
     projects,
     projectHead,
@@ -205,7 +205,7 @@ test.describe('A draft’s ask and its definition chat', () => {
     await expect.poll(() => panel.topOf(panel.draft.root.getByRole('heading', { name: 'Where do we sleep?' }))).toBe(BLOCK_MARGIN);
   });
 
-  test('answered in the chat, the ask shows In the chat, going to the message that gave it in the definition chat; the answer’s effect line goes back to the ask', async ({
+  test('answered in the chat, the ask shows In the chat, going to the message that gave it in the definition chat; the answer’s effect line goes back to the ask', { tag: '@flow' }, async ({
     people,
     projects,
     projectHead,

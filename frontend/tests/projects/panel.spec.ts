@@ -71,7 +71,7 @@ async function placed(people: People, projects: Projects): Promise<Placed> {
 }
 
 test.describe('The side panel on a wide window', () => {
-  test('a row opens in its tab at its address, to the panel’s left; its tab’s cross and Close all close the tabs, Esc neither a tab nor the panel', { tag: '@core' }, async ({
+  test('a row opens in its tab at its address, to the panel’s left; its tab’s cross and Close all close the tabs, Esc neither a tab nor the panel', { tag: ['@core', '@flow'] }, async ({
     page,
     people,
     projects,
@@ -151,7 +151,7 @@ test.describe('The side panel on a wide window', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(744);
   });
 
-  test('has no cross, and the head nothing that toggles it: it stands on every project, each on the tab it was left on, kept in the browser, one not opened before on its Chat tab', async ({
+  test('has no cross, and the head nothing that toggles it: it stands on every project, each on the tab it was left on, kept in the browser, one not opened before on its Chat tab', { tag: '@persist' }, async ({
     page,
     people,
     projects,
@@ -187,7 +187,7 @@ test.describe('The side panel on a wide window', () => {
     await expect(panel.documentsTab).toHaveAttribute('aria-selected', 'true');
   });
 
-  test('stands only once the project’s head is read: not at an address naming no project', async ({ page, people, panel }) => {
+  test('stands only once the project’s head is read: not at an address naming no project', { tag: '@wire' }, async ({ page, people, panel }) => {
     await people.signIn();
     await page.goto(`/projects/${randomUUID()}`);
     await waitForUiState(page, 'project.head', 'ready');
@@ -196,7 +196,7 @@ test.describe('The side panel on a wide window', () => {
 });
 
 test.describe('The Documents tab’s read', () => {
-  test('says “The documents did not load” in the lists’ place where a read fails, the rows above them as last read, and draws the lists once a later read lands', async ({
+  test('says “The documents did not load” in the lists’ place where a read fails, the rows above them as last read, and draws the lists once a later read lands', { tag: '@wire' }, async ({
     page,
     auth,
     people,
@@ -236,7 +236,7 @@ test.describe('The Documents tab’s read', () => {
 test.describe('The side panel’s width', () => {
   test.use({ viewport: { width: 1600, height: 800 } });
 
-  test('a project’s is dragged at its divider from 420 px and kept in pixels, every project’s, after a reload too; a draft’s apart from it, half the window', async ({
+  test('a project’s is dragged at its divider from 420 px and kept in pixels, every project’s, after a reload too; a draft’s apart from it, half the window', { tag: '@persist' }, async ({
     page,
     people,
     projects,

@@ -35,7 +35,7 @@ function colourOf(page: Page, colour: string): Promise<string> {
 test.describe('The frame at the narrow width', () => {
   test.use({ viewport: { width: 1100, height: 800 } });
 
-  test('switching projects from the drawer closes it, and Back finds it closed', { tag: '@core' }, async ({ page, people, projects, projectList, shell }) => {
+  test('switching projects from the drawer closes it, and Back finds it closed', { tag: ['@core', '@flow'] }, async ({ page, people, projects, projectList, shell }) => {
     const me = await people.signIn();
     const aId = await projects.make({ name: makeUnique('A'), members: [me.handle!] });
     const b = makeUnique('B');
@@ -68,7 +68,7 @@ test.describe('The frame at the narrow width', () => {
 test.describe('The frame on a phone', () => {
   test.use({ viewport: PHONE });
 
-  test('the page as served names the bar’s colours, before any script runs: the tabs’ tint of each scheme on a phone, the top bar’s off it', async ({
+  test('the page as served names the bar’s colours, before any script runs: the tabs’ tint of each scheme on a phone, the top bar’s off it', { tag: '@platform' }, async ({
     page,
     people,
     shell,

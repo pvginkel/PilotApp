@@ -55,7 +55,7 @@ const counted = (dashboard: DashboardPage, page: Page) =>
 const headings = (dashboard: DashboardPage) => dashboard.listGroups('by').locator('.menu-head').allTextContents();
 
 test.describe('By', () => {
-  test('lists the parts and the attributes, each its count of values in scope as it comes, asked once for the scope, and those with one value or none behind "n hidden"', async ({
+  test('lists the parts and the attributes, each its count of values in scope as it comes, asked once for the scope, and those with one value or none behind "n hidden"', { tag: '@live' }, async ({
     page,
     people,
     projects,
@@ -107,7 +107,7 @@ test.describe('By', () => {
     expect(asked()).toHaveLength(1);
   });
 
-  test('picked sets the view’s By, a new entry, letting go of its sort', { tag: '@core' }, async ({ page, people, projects, collection, shell, dashboard }) => {
+  test('picked sets the view’s By, a new entry, letting go of its sort', { tag: ['@core', '@flow'] }, async ({ page, people, projects, collection, shell, dashboard }) => {
     const { recipeBox, chip } = await tally(people, projects, collection);
     await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&col=none&o=asc,cost.sum`)}`);
     await expect(dashboard.rows).toHaveCount(2);
@@ -124,7 +124,7 @@ test.describe('By', () => {
     await expect(page.getByTestId('dashboard.by.pop')).toHaveCount(0);
   });
 
-  test('takes a star, as Color does in its own list: a favorite rises to Favorites, kept for the person, and a second press puts it back; a color picked colors the view', async ({
+  test('takes a star, as Color does in its own list: a favorite rises to Favorites, kept for the person, and a second press puts it back; a color picked colors the view', { tag: '@persist' }, async ({
     page,
     people,
     projects,
@@ -170,7 +170,7 @@ test.describe('By', () => {
     expect(stateOf(page)).toBe(`t=all&by=project&m=cost.sum&${chip}&col=psession`);
   });
 
-  test('’s counts are not asked again by a walk while the list is open; its next opening asks them again', async ({ page, people, projects, collection, shell, dashboard }) => {
+  test('’s counts are not asked again by a walk while the list is open; its next opening asks them again', { tag: '@cache' }, async ({ page, people, projects, collection, shell, dashboard }) => {
     const { recipeBox, chip, more } = await tally(people, projects, collection);
     await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`)}`);
     await expect(dashboard.rows).toHaveCount(2);
@@ -194,7 +194,7 @@ test.describe('By', () => {
     await expect(dashboard.entry('by', 'Call').count).toHaveText(String(TALLY.calls));
   });
 
-  test('’s list closed and opened again while its counts run takes the count under way, and a By picked asks nothing', async ({
+  test('’s list closed and opened again while its counts run takes the count under way, and a By picked asks nothing', { tag: '@cache' }, async ({
     page,
     people,
     projects,
@@ -228,7 +228,7 @@ test.describe('By', () => {
     expect(asked()).toHaveLength(1);
   });
 
-  test('’s counts stay with their tab after the list closes, past the five minutes a query no one reads is kept for', async ({
+  test('’s counts stay with their tab after the list closes, past the five minutes a query no one reads is kept for', { tag: '@cache' }, async ({
     page,
     people,
     projects,
@@ -256,7 +256,7 @@ test.describe('By', () => {
     await expect(dashboard.entry('by', 'Call').count).toHaveText(String(TALLY.calls));
   });
 
-  test('’s count under way is cancelled once no tab stands in its scope: the view moved out of it, or its tab closed', async ({
+  test('’s count under way is cancelled once no tab stands in its scope: the view moved out of it, or its tab closed', { tag: '@cache' }, async ({
     page,
     people,
     projects,
@@ -295,7 +295,7 @@ test.describe('By', () => {
     expect((await cancelled).status()).toBe(200);
   });
 
-  test('’s count under way is cancelled as the page goes away, whatever stream stands for the person’s other tabs', async ({
+  test('’s count under way is cancelled as the page goes away, whatever stream stands for the person’s other tabs', { tag: '@platform' }, async ({
     page,
     people,
     projects,
@@ -319,7 +319,7 @@ test.describe('By', () => {
     expect((await cancelled).method()).toBe('POST');
   });
 
-  test('’s count under way as the stream comes back up is asked again on it, the list drawing every count', async ({
+  test('’s count under way as the stream comes back up is asked again on it, the list drawing every count', { tag: '@live' }, async ({
     page,
     people,
     projects,
@@ -354,7 +354,7 @@ test.describe('By', () => {
 });
 
 test.describe('The table', () => {
-  test('is the presentation’s other choice, a new entry each way, its CSV a file of every row; Relative over the rows is a look, the entry in place, asking nothing', async ({
+  test('is the presentation’s other choice, a new entry each way, its CSV a file of every row; Relative over the rows is a look, the entry in place, asking nothing', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -398,7 +398,7 @@ test.describe('The table', () => {
     expect(await historyLength(page)).toBe(entries + 2);
   });
 
-  test('and Rows each keep their own scroll: neither takes the other’s as the presentation changes, nor after a reload', async ({ page, people, projects, collection, shell, dashboard }) => {
+  test('and Rows each keep their own scroll: neither takes the other’s as the presentation changes, nor after a reload', { tag: '@persist' }, async ({ page, people, projects, collection, shell, dashboard }) => {
     await setDesktopViewport(page, { width: 1000, height: 560 });
     const { recipeBox, chip } = await tally(people, projects, collection);
     const measures = 'm=cost.sum&m=tokens.sum&m=misses.sum&m=ctx.max&m=calls.count&m=cost.median.call&m=r:overhead';
@@ -428,7 +428,7 @@ test.describe('The table', () => {
     await expect.poll(() => dashboard.scrollTop()).toBe(40);
   });
 
-  test('and Rows start at their top in another place, and stand where they were left as Back leads to the one before; a sort moves neither', async ({ page, people, projects, collection, shell, dashboard }) => {
+  test('and Rows start at their top in another place, and stand where they were left as Back leads to the one before; a sort moves neither', { tag: '@flow' }, async ({ page, people, projects, collection, shell, dashboard }) => {
     await setDesktopViewport(page, { width: 1000, height: 420 });
     const { recipeBox, chip } = await tally(people, projects, collection);
     const view = `t=all&by=call&m=cost.sum&m=tokens.sum&${chip}&col=none`;

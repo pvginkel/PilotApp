@@ -13,7 +13,7 @@ import { makeUnique } from '../support/helpers';
 const QUESTION = 'Where do we pitch?\n\n```question id=Q1\n```\n';
 
 test.describe('A question', () => {
-  test('of Pilot’s own, whose Send has the job’s mark under the mouse, is sent by Ctrl+Enter as typed, over its lines', { tag: '@core' }, async ({
+  test('of Pilot’s own, whose Send has the job’s mark under the mouse, is sent by Ctrl+Enter as typed, over its lines', { tag: ['@core', '@wire'] }, async ({
     people,
     projects,
     timeline,

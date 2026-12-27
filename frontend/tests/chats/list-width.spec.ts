@@ -11,7 +11,7 @@ import { test, expect } from '../support/fixtures';
 test.describe('The lists’ width', () => {
   test.use({ viewport: { width: 1600, height: 800 } });
 
-  test('Chat’s divider sets the lists’ one width from 300 px, which the project list takes beside the centre, where its own divider sets it too, and in the narrow width’s drawer, which has none, and a reload keeps; a phone has none', async ({
+  test('Chat’s divider sets the lists’ one width from 300 px, which the project list takes beside the centre, where its own divider sets it too, and in the narrow width’s drawer, which has none, and a reload keeps; a phone has none', { tag: '@persist' }, async ({
     page,
     people,
     projectList,

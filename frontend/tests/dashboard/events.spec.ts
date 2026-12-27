@@ -76,7 +76,7 @@ function asked(page: Page): () => [string, string][] {
 const isEvents = (request: Request) => new URL(request.url()).pathname === EVENTS;
 
 test.describe('The strip under a series', () => {
-  test('marks the days that hold an error, and the pointer counts a day’s by kind as the API does; each kind has a switch in Options, with the API’s name and count, a change taking the entry in place and asking nothing, and a reload brings it back', { tag: '@core' }, async ({
+  test('marks the days that hold an error, and the pointer counts a day’s by kind as the API does; each kind has a switch in Options, with the API’s name and count, a change taking the entry in place and asking nothing, and a reload brings it back', { tag: ['@core', '@wire'] }, async ({
     page,
     backendUrl,
     people,
@@ -140,7 +140,7 @@ test.describe('The strip under a series', () => {
     await expect.poll(() => stateOf(page)).toBe(state);
   });
 
-  test('is a read of its own, which the series never waits for: until it comes its room is kept, Options says it is on its way, the chart is read and zoomed, and the page is not tinted past the 8 s any other request may take', async ({
+  test('is a read of its own, which the series never waits for: until it comes its room is kept, Options says it is on its way, the chart is read and zoomed, and the page is not tinted past the 8 s any other request may take', { tag: '@wire' }, async ({
     page,
     people,
     projects,
@@ -197,7 +197,7 @@ test.describe('The strip under a series', () => {
     expect(reads().filter(([path]) => path === EVENTS)).toHaveLength(1);
   });
 
-  test('still on its way as the view goes to other points is cancelled, before their series has come', async ({ page, people, projects, collection, shell, dashboard, dashboardBounds }) => {
+  test('still on its way as the view goes to other points is cancelled, before their series has come', { tag: '@cache' }, async ({ page, people, projects, collection, shell, dashboard, dashboardBounds }) => {
     const { project, chip } = await load(people, projects, collection, 'weeks');
     await dashboardBounds.set({ strip: 'held' });
     const underWay = page.waitForRequest(isEvents);
@@ -217,7 +217,7 @@ test.describe('The strip under a series', () => {
     await expect.poll(() => placesOf(dashboard, dashboard.errorCells, 4)).toEqual([0, 1, 2, 3]);
   });
 
-  test('that fails is left out, the chart drawn without it: a line under it and the banner say so, and Retry brings it', async ({ page, people, projects, collection, shell, dashboard, dashboardBounds }) => {
+  test('that fails is left out, the chart drawn without it: a line under it and the banner say so, and Retry brings it', { tag: '@wire' }, async ({ page, people, projects, collection, shell, dashboard, dashboardBounds }) => {
     await setDesktopViewport(page, TALL);
     const { project, chip } = await load(people, projects, collection, 'weeks');
     await expectConsoleError(page, /409/);
@@ -241,7 +241,7 @@ test.describe('The strip under a series', () => {
 });
 
 test.describe('The events of a series', () => {
-  test('are of the points in view, Options’ counts too; no change of a figure, of the color, of the band or of the window asks for them again, another axis does, and a weekday’s asks for none', async ({
+  test('are of the points in view, Options’ counts too; no change of a figure, of the color, of the band or of the window asks for them again, another axis does, and a weekday’s asks for none', { tag: '@cache' }, async ({
     page,
     people,
     projects,
@@ -297,7 +297,7 @@ test.describe('The events of a series', () => {
     expect(ofEvents()).toBe(before);
   });
 
-  test('are kept as long as their tab, past the five minutes a query no one reads is kept for: brought into view it draws them with every read refused', async ({ page, people, projects, collection, shell, dashboard, dashboardBounds }) => {
+  test('are kept as long as their tab, past the five minutes a query no one reads is kept for: brought into view it draws them with every read refused', { tag: '@cache' }, async ({ page, people, projects, collection, shell, dashboard, dashboardBounds }) => {
     await page.clock.install();
     const { project, chip } = await load(people, projects, collection, 'weeks');
     await shell.open(`${projectAddress(project)}${dashboardAddress(`t=all&by=project&p=time,day&m=cost.sum&${chip}&col=none`, 'bydays')}`);
@@ -315,7 +315,7 @@ test.describe('The events of a series', () => {
     await expect(dashboard.eventsFailed).toHaveCount(0);
   });
 
-  test('are read again in place on the walk’s event, the strip drawn until the new ones come', async ({ page, backendUrl, people, projects, collection, shell, dashboard, dashboardBounds, deploymentSse }) => {
+  test('are read again in place on the walk’s event, the strip drawn until the new ones come', { tag: '@live' }, async ({ page, backendUrl, people, projects, collection, shell, dashboard, dashboardBounds, deploymentSse }) => {
     await setDesktopViewport(page, TALL);
     const { project, four, more } = await load(people, projects, collection, 'tally');
     const state = `t=all&by=project&p=time,qweek&m=cost.sum&${four}&col=none`;

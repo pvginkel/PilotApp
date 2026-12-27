@@ -14,7 +14,7 @@ function isLocked(file: string): boolean {
 }
 
 test.describe('The test suite lock', () => {
-  test('is held by this run, taken in its runner', () => {
+  test('is held by this run, taken in its runner', { tag: '@harness' }, () => {
     const lockFile = testSuiteLockFile();
     test.skip(!lockFile, 'no lock outside KubeCoder');
     test.skip(test.info().config.workers <= 1, 'a run on one worker takes none');
@@ -26,7 +26,7 @@ test.describe('The test suite lock', () => {
     expect(note.pid).toBe(String(process.ppid));
   });
 
-  test('is not taken by this run on one worker', () => {
+  test('is not taken by this run on one worker', { tag: '@harness' }, () => {
     const lockFile = testSuiteLockFile();
     test.skip(!lockFile, 'no lock outside KubeCoder');
     test.skip(test.info().config.workers > 1, 'a run on more than one worker takes it');

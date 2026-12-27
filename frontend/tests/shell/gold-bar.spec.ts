@@ -31,7 +31,7 @@ async function openAnother(page: Page, path: string): Promise<ShellPage> {
 }
 
 test.describe('The gold bar', () => {
-  test('shows the controller unreachable in every open browser, a badge in the top bar off a phone and a line on one, and goes when it answers', { tag: '@core' }, async ({
+  test('shows the controller unreachable in every open browser, a badge in the top bar off a phone and a line on one, and goes when it answers', { tag: ['@core', '@live'] }, async ({
     page,
     people,
     shell,
@@ -66,7 +66,7 @@ test.describe('The gold bar', () => {
     for (const each of [other, late]) await expect(each.goldBadge('outage')).toHaveCount(0);
   });
 
-  test('is read again when the stream comes back up, showing an outage that began while it was down', async ({
+  test('is read again when the stream comes back up, showing an outage that began while it was down', { tag: '@live' }, async ({
     page,
     people,
     shell,

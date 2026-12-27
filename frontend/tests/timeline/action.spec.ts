@@ -11,7 +11,7 @@ import { makeUnique } from '../support/helpers';
 const ACTION = 'Plug the lamp in.\n\n```action id=A1\n```\n';
 
 test.describe('An action without options', () => {
-  test('Done saves what was pasted back, as typed, as its note', { tag: '@core' }, async ({ people, projects, timeline }) => {
+  test('Done saves what was pasted back, as typed, as its note', { tag: ['@core', '@wire'] }, async ({ people, projects, timeline }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Action'), members: [me.handle!] });
     const action = await projects.place(id, { kind: 'action', title: 'Plug it in', text: ACTION });

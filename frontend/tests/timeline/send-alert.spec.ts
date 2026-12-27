@@ -22,7 +22,7 @@ const FIRST = 'Answer Which field? first: sending this books the gear for the fi
 const ALERT = `Answer **Which field?** first: sending this books the gear for the field it names.\n\nThe rental closes its list on Thursday.`;
 
 test.describe('Pilot’s alert on a document', () => {
-  test('stands at an inline document’s top, its button going to the ask it names, and goes, live, once the item of that ask is done', async ({
+  test('stands at an inline document’s top, its button going to the ask it names, and goes, live, once the item of that ask is done', { tag: '@live' }, async ({
     page,
     people,
     projects,

@@ -54,7 +54,7 @@ const isAt = (path: string) => (request: Request) => new URL(request.url()).path
 const walkHeard = (page: Page) => waitForSseEvent(page, { streamId: 'collection_changed', phase: 'message', event: 'collection_changed' });
 
 test.describe('One walk', () => {
-  test('reads the tab in view’s rows and its quick filters’ counts again, once each, and nothing else; a write reads none of the engine’s; an open pane’s values are read with them', async ({
+  test('reads the tab in view’s rows and its quick filters’ counts again, once each, and nothing else; a write reads none of the engine’s; an open pane’s values are read with them', { tag: '@cache' }, async ({
     page,
     people,
     projects,
@@ -125,7 +125,7 @@ test.describe('One walk', () => {
     expect(withPane().find((read) => pathOf(read) === '/api/dashboard/values')).toMatch(/ project$/);
   });
 
-  test('reads nothing while the browser page is hidden, and as it shows the rows and the counts, once each', async ({ page, people, projects, collection, shell, dashboard, device, deploymentSse }) => {
+  test('reads nothing while the browser page is hidden, and as it shows the rows and the counts, once each', { tag: '@cache' }, async ({ page, people, projects, collection, shell, dashboard, device, deploymentSse }) => {
     const { first, chip, more } = await tally(people, projects, collection);
     await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`)}`);
     await deploymentSse.ensureConnected();
@@ -147,7 +147,7 @@ test.describe('One walk', () => {
     expect(reads().map(pathOf).sort()).toEqual([COUNTS, ROWS]);
   });
 
-  test('’s reads a change of state supersedes are cancelled, the rows’ and the counts’ task, and the new state’s read', async ({ page, people, projects, collection, shell, dashboard, deploymentSse }) => {
+  test('’s reads a change of state supersedes are cancelled, the rows’ and the counts’ task, and the new state’s read', { tag: '@cache' }, async ({ page, people, projects, collection, shell, dashboard, deploymentSse }) => {
     const { first, chip, more } = await tally(people, projects, collection);
     const state = `t=all&by=call&m=cost.sum&${chip}`;
     const other = `t=all&by=project&m=cost.sum&${chip}`;

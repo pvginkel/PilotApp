@@ -9,7 +9,7 @@ import { expect, test } from '../support/fixtures';
 import { fromNow, usageAnswer } from '../support/usage-answer';
 
 test.describe('The usage ring’s popover', () => {
-  test('holds the plan’s limits and the week by product off the endpoint’s answer, and follows the figures as they move and as they turn stale', { tag: '@core' }, async ({
+  test('holds the plan’s limits and the week by product off the endpoint’s answer, and follows the figures as they move and as they turn stale', { tag: ['@core', '@live'] }, async ({
     people,
     controller,
     shell,

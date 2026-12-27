@@ -34,7 +34,7 @@ const TRIP = [
 ].join('\n\n');
 
 test.describe('A larger document', () => {
-  test('Open opens it in its tab at its address, and closing its tab returns to the project’s', { tag: '@core' }, async ({
+  test('Open opens it in its tab at its address, and closing its tab returns to the project’s', { tag: ['@core', '@flow'] }, async ({
     page,
     people,
     projects,
@@ -64,7 +64,7 @@ test.describe('A larger document', () => {
     await expect(card.root).toBeVisible();
   });
 
-  test('a segment opens the overlay at its block’s address, the block flashing at the top of the view, its section’s heading there where it has one', async ({
+  test('a segment opens the overlay at its block’s address, the block flashing at the top of the view, its section’s heading there where it has one', { tag: '@flow' }, async ({
     page,
     people,
     projects,

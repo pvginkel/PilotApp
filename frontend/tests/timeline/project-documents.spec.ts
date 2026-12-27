@@ -44,7 +44,7 @@ async function batchOf(projects: Projects, projectId: string, attachmentId: stri
 }
 
 test.describe('The handbook', () => {
-  test('its row in the side panel’s Documents opens it at its address in its tab, as it was saved', { tag: '@core' }, async ({
+  test('its row in the side panel’s Documents opens it at its address in its tab, as it was saved', { tag: ['@core', '@flow'] }, async ({
     page,
     people,
     projects,
@@ -74,7 +74,7 @@ test.describe('The handbook', () => {
     await expect(page).toHaveURL(projectAddress(id));
   });
 
-  test('a draft has none: no row in its Documents, and the handbook’s address reads “The document did not load”', async ({
+  test('a draft has none: no row in its Documents, and the handbook’s address reads “The document did not load”', { tag: '@wire' }, async ({
     page,
     people,
     projects,
@@ -101,7 +101,7 @@ test.describe('The handbook', () => {
 });
 
 test.describe('The project document', () => {
-  test('reads a save that renames the project live, its title and the project’s name with it', async ({
+  test('reads a save that renames the project live, its title and the project’s name with it', { tag: '@live' }, async ({
     people,
     projects,
     projectHead,
@@ -121,7 +121,7 @@ test.describe('The project document', () => {
     await expect(overlay.document).toHaveText('The new name says what it is.');
   });
 
-  test('reads “The document did not load” where its read fails: an address naming no project', async ({ page, people, overlay }) => {
+  test('reads “The document did not load” where its read fails: an address naming no project', { tag: '@wire' }, async ({ page, people, overlay }) => {
     await people.signIn();
     await page.goto(`/projects/${randomUUID()}/project-document`);
     await expect(overlay.failed).toHaveText('The document did not load.');
@@ -131,7 +131,7 @@ test.describe('The project document', () => {
 
 test.describe('Live', () => {
   for (const { role, named, born, shows } of SAVED) {
-    test(`the ${named} open in the overlay shows a save as it lands, Pilot’s dots with it, gone when the turn ends`, async ({
+    test(`the ${named} open in the overlay shows a save as it lands, Pilot’s dots with it, gone when the turn ends`, { tag: '@live' }, async ({
       people,
       projects,
       overlay,
@@ -160,7 +160,7 @@ test.describe('Live', () => {
 
 test.describe('A stream that comes back up', () => {
   for (const { role, named, shows } of SAVED) {
-    test(`reads again the ${named} open in the overlay, saved while the stream was down`, async ({
+    test(`reads again the ${named} open in the overlay, saved while the stream was down`, { tag: '@live' }, async ({
       people,
       projects,
       overlay,
@@ -192,7 +192,7 @@ test.describe('A stream that comes back up', () => {
 });
 
 test.describe('A link to the project’s attached material', () => {
-  test('in the project document opens the attachment where it hangs in a tab of its own, adding no entry, closing it showing the project document’s', async ({
+  test('in the project document opens the attachment where it hangs in a tab of its own, adding no entry, closing it showing the project document’s', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -226,7 +226,7 @@ test.describe('A link to the project’s attached material', () => {
 test.describe('On a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('the handbook’s link to the project’s attached material opens the attachment as a view pushed over the handbook’s; Back shows the handbook where it was read, after the five minutes its read is kept unread too', async ({
+  test('the handbook’s link to the project’s attached material opens the attachment as a view pushed over the handbook’s; Back shows the handbook where it was read, after the five minutes its read is kept unread too', { tag: '@cache' }, async ({
     page,
     people,
     projects,

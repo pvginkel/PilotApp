@@ -13,7 +13,7 @@ import { makeUnique } from '../support/helpers';
 const WORK = { title: 'Surveying the stylesheets', brief: 'Survey the stylesheets.', cwd: '/work/Example' };
 
 test.describe('The switch’s warning triangle', () => {
-  test('a start held at the gate counts, and the triangle goes once it is stopped', async ({ people, projects, projectHead }) => {
+  test('a start held at the gate counts, and the triangle goes once it is stopped', { tag: '@live' }, async ({ people, projects, projectHead }) => {
     const me = await people.signIn();
     const project = await projects.make({ name: makeUnique('Held'), members: [me.handle!], autopilot: true, paused: true });
     const work = await projects.startWork(project, WORK);
@@ -33,7 +33,7 @@ test.describe('The switch’s warning triangle', () => {
 test.describe('The triangle on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('stands in the head as the menu’s switch turns, the menu staying open, and goes once the work is stopped', async ({ people, projects, projectHead }) => {
+  test('stands in the head as the menu’s switch turns, the menu staying open, and goes once the work is stopped', { tag: '@live' }, async ({ people, projects, projectHead }) => {
     const me = await people.signIn();
     const project = await projects.make({ name: makeUnique('Tapped'), members: [me.handle!], paused: true });
     const work = await projects.startWork(project, WORK);

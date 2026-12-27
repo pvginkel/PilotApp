@@ -45,7 +45,7 @@ const listed = (page: Page, phase: 'loading' | 'aborted', query: string) =>
   );
 
 test.describe("The popup's Create", () => {
-  test('Create makes an environment no client manages, the view back on the default list, where it arrives as KubeCoder reports it, its repository the latest; a press on a repository ends the search, and a refusal is a toast, the question standing', { tag: '@core' }, async ({
+  test('Create makes an environment no client manages, the view back on the default list, where it arrives as KubeCoder reports it, its repository the latest; a press on a repository ends the search, and a refusal is a toast, the question standing', { tag: ['@core', '@wire'] }, async ({
     people,
     controller,
     chatScreen,
