@@ -167,10 +167,10 @@ test.describe('A dropped connection', () => {
       // Well before the 3 s a stream that went waits.
       expect(firstMoment(await moments(), offAt, (moment) => moment.badge !== null).at - offAt).toBeLessThan(1_500);
 
-      // Each attempt fails, until the backoff has waited 4 s and waits 5 s for the next.
+      // Each attempt fails, and it goes on trying: the backoff has waited its longest, 5 s, twice, and waits it again.
       await page.evaluate(() => window.__sseForceReconnect!());
       await expect.poll(() => attempts).toBe(1);
-      for (const wait of [1_000, 2_000, 4_000]) expect(await nextAttempt()).toBeGreaterThan(wait - 500);
+      for (const wait of [1_000, 2_000, 4_000, 5_000, 5_000]) expect(await nextAttempt()).toBeGreaterThan(wait - 500);
 
       const onAt = await pageNow(page);
       await context.setOffline(false);
