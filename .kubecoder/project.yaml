@@ -30,9 +30,9 @@ projects:
     # (scripts/tests/), whole, whatever the driver says changed: on one process,
     # so without the test suite lock, and with none of the driver's variables read.
     # The root also has `run-suite` (tools/suite_runner), CI's entry point to the
-    # backend's suite and the frontend's two, which adds the JUnit XML, the retries
-    # and the ===SUITE_RESULT:=== markers that the build reads. It is no part of
-    # this verb: the components below run those same suites, once each.
+    # suites of each app's backend and frontend, which adds the JUnit XML, the
+    # retries and the ===SUITE_RESULT:=== markers that the build reads. It is no
+    # part of this verb: the components below run those same suites, once each.
     test: cexec modern-app uv run pytest
 
   core:backend:

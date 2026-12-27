@@ -1,0 +1,195 @@
+"""What `run-suite` runs (`tools/suite_runner/`), the command of the build's Jobs: the
+suites of each app, in the app's own folders. `uv` and `pnpm` stand in for the suites
+here, and leave a report as the suites do."""
+
+import os
+import re
+from pathlib import Path
+
+import pytest
+
+from scripts.tests.support import ROOT
+from tools.suite_runner import ALL_SUITES, local
+
+CORE = "core-backend,core-frontend"
+
+_STAND_IN = """\
+#!/bin/sh
+call="${{PWD#{root}/}}: $(basename "$0") $*"
+echo "$call${{VITE_TEST_MODE:+ in test mode}}${{PLAYWRIGHT_PREVIEW_MODE:+ on its preview}}" >> '{home}/calls'
+report=$PLAYWRIGHT_JUNIT_OUTPUT_NAME
+for argument; do
+    case $argument in --junitxml=* | --outputFile.junit=*) report=${{argument#*=}} ;; esac
+done
+failures=0
+while read -r red; do
+    case $call in *"$red"*) failures=1 ;; esac
+done < '{home}/red'
+if [ -n "$report" ]; then
+    echo "<testsuite tests='3' failures='$failures' errors='0' skipped='1'/>" > "$report"
+fi
+if [ $failures = 1 ]; then echo "FAILED tests/test_lamp.py::test_is_lit"; fi
+exit $failures
+"""
+
+
+class Runner:
+    def __init__(self, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.home = home
+        self.reports = home / "reports"
+        (home / "calls").touch()
+        (home / "red").touch()
+        found = home / "bin"
+        found.mkdir()
+        for name in ("uv", "pnpm"):
+            (found / name).write_text(_STAND_IN.format(root=ROOT, home=home))
+            (found / name).chmod(0o755)
+        monkeypatch.setenv("PATH", f"{found}:{os.environ['PATH']}")
+        for variable in ("PLAYWRIGHT_WORKERS", "BUILD_CACHE"):
+            monkeypatch.delenv(variable, raising=False)
+        monkeypatch.setattr(local, "HAS_PYTHON313", False)
+        monkeypatch.setattr(local, "RESULTS_FILE", home / "test_results.md")
+
+    def reds(self, call: str) -> None:
+        """Has each call fail that has the text in it, its folder's before it."""
+        (self.home / "red").write_text(f"{call}\n")
+
+    def ends(self, *arguments: str) -> object:
+        """Its exit, run as a Job runs it."""
+        return self.ends_at_a_desk(
+            *arguments, "--output-mode", "full", "--junitxml-dir", str(self.reports)
+        )
+
+    def ends_at_a_desk(self, *arguments: str) -> object:
+        with pytest.raises(SystemExit) as ended:
+            local.main(list(arguments))
+        return ended.value.code
+
+    def calls(self, kind: str = "") -> list[str]:
+        """Those that match, in their order, each behind the folder it ran in, with the
+        paths of the reports left out."""
+        text = (self.home / "calls").read_text().replace(f"{ROOT}/", "")
+        text = re.sub(r" --(?:junitxml|outputFile\.junit)=\S+", "", text)
+        return [call for call in text.splitlines() if re.search(kind, call)]
+
+
+A_SUITE = "uv run pytest|pnpm test:unit|pnpm playwright test"
+
+
+@pytest.fixture
+def runner(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Runner:
+    return Runner(tmp_path, monkeypatch)
+
+
+def test_by_default_it_runs_every_suite_each_in_its_apps_folder(
+    runner: Runner, capfd: pytest.CaptureFixture[str]
+) -> None:
+    assert runner.ends() == 0
+
+    assert [" ".join(call.split()[:4]) for call in runner.calls(A_SUITE)] == [
+        "apps/projects/backend: uv run pytest",
+        "apps/projects/frontend: pnpm test:unit --reporter=default",
+        "apps/projects/frontend: pnpm playwright test",
+        "apps/core/backend: uv run pytest",
+        "apps/core/frontend: pnpm playwright test",
+    ]
+    # What the pipeline library counts them by.
+    counted = re.findall(r"^===SUITE_RESULT:(.+)===$", capfd.readouterr().out, re.M)
+    assert sorted(counted) == sorted(f"{suite}:2:0:1" for suite in ALL_SUITES)
+
+
+def test_a_suite_has_a_name_of_the_pipelines_and_not_its_components() -> None:
+    assert ALL_SUITES == [
+        "backend",
+        "frontend-unit",
+        "frontend",
+        "core-backend",
+        "core-frontend",
+    ]
+
+
+def test_cores_two_are_run_with_what_they_need_and_nothing_of_todays_app(
+    runner: Runner,
+) -> None:
+    assert runner.ends("--suite", CORE, "--retries", "2") == 0
+
+    assert runner.calls() == [
+        "apps/core/backend: uv sync --locked",
+        "apps/core/backend: uv run python"
+        " apps/core/backend/scripts/wait-for-services.py",
+        "apps/core/backend: uv run pytest -v --tb=short",
+        "apps/core/frontend: pnpm install --frozen-lockfile"
+        " --config.confirmModulesPurge=false",
+        "apps/core/frontend: pnpm playwright install chromium",
+        "apps/core/frontend: pnpm build in test mode",
+        "apps/core/frontend: pnpm playwright test --reporter=list,junit --retries=2"
+        " on its preview",
+    ]
+
+
+@pytest.mark.parametrize(
+    "red",
+    [
+        "backend: uv sync",
+        "wait-for-services.py",
+        "backend: uv run pytest",
+        "frontend: pnpm install",
+        "frontend: pnpm build",
+        "frontend: pnpm playwright test",
+    ],
+)
+@pytest.mark.parametrize("app", ["core", "projects"])
+def test_a_step_that_fails_is_a_red_run_and_stops_no_other_app(
+    runner: Runner, app: str, red: str
+) -> None:
+    runner.reds(red if red.endswith(".py") else f"apps/{app}/{red}")
+
+    assert runner.ends() == 1
+
+    other = {"core": "projects", "projects": "core"}[app]
+    assert runner.calls(f"^apps/{other}/backend: uv run pytest")
+    assert runner.calls(f"^apps/{other}/frontend: pnpm playwright test")
+
+
+@pytest.mark.parametrize("workers", ["as an argument", "in the environment"])
+def test_what_is_asked_of_todays_suites_is_not_asked_of_cores(
+    runner: Runner, monkeypatch: pytest.MonkeyPatch, workers: str
+) -> None:
+    arguments = ["--backend-args", "-k lamp", "--frontend-args", "tests/lamp.spec.ts"]
+    if workers == "as an argument":
+        arguments += ["--workers", "4"]
+    else:
+        monkeypatch.setenv("PLAYWRIGHT_WORKERS", "4")
+
+    assert runner.ends(*arguments) == 0
+
+    assert runner.calls("uv run pytest|pnpm playwright test") == [
+        "apps/projects/backend: uv run pytest -v --tb=short -k lamp",
+        "apps/projects/frontend: pnpm playwright test --reporter=list,junit"
+        " --workers=4 tests/lamp.spec.ts on its preview",
+        "apps/core/backend: uv run pytest -v --tb=short",
+        "apps/core/frontend: pnpm playwright test --reporter=list,junit on its preview",
+    ]
+
+
+def test_the_summary_names_a_failed_test_of_cores_and_counts_each_suite(
+    runner: Runner, capsys: pytest.CaptureFixture[str]
+) -> None:
+    runner.reds("apps/core/backend: uv run pytest")
+
+    assert runner.ends_at_a_desk("--suite", CORE) == 1
+
+    summary = [line.strip() for line in capsys.readouterr().out.splitlines()]
+    assert "FAILED tests/test_lamp.py::test_is_lit" in summary
+    assert "core-backend pytest: 1 passed, 1 failed, 1 skipped" in summary
+    assert "core-frontend playwright: 2 passed, 0 failed, 1 skipped" in summary
+
+
+def test_an_unknown_suite_is_refused(
+    runner: Runner, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The name of the component, which is no suite's.
+    assert runner.ends("--suite", "core:backend") == 2
+
+    assert "Unknown suite: 'core:backend'" in capsys.readouterr().err
+    assert runner.calls() == []
