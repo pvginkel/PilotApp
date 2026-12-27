@@ -192,7 +192,7 @@ fraction of a second, and pays it again at every run.
   proves by variation, the variations move down in the same change, if the component takes props or
   the seam is small, since no later change has a reason to come back for them.
 - **The smoke tag, `@core`, goes on a test that is truly end to end**, one a spec, because every
-  gate runs those tests to show that the parts still meet
+  gate on a change of the app's runs those tests to show that the parts still meet
   ([`suites.md`](suites.md#the-tests-a-gate-selects)).
 
 A reviewer reports a Playwright test whose subject a unit test could prove, as a finding like any

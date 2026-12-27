@@ -22,6 +22,12 @@ registry repo a slice changed in `/work/scratch/` (ArgoCDDeploy, Architecture). 
 `../PilotProjects`, `../AIWorkflow` and `../KubeCoderConfig` too where the slice reaches them, each by
 the verbs its own `.kubecoder/project.yaml` declares.
 
+**A component of an app's is `<app>:<component>`**, `<app>` its folder in `apps/` (D424): today's app
+has `projects:backend`, `projects:frontend`, `projects:frontend-unit`, `projects:sidecar`,
+`projects:collector` and `projects:codeproxy`, and `root` is the repository's own. `--project` takes
+one of these names and runs that component's verb alone. The build's stages, its Jobs and the suites
+of `run-suite` have names of their own, with no app in them.
+
 **In a slice's run the gate is the driver's** (D281), and no session runs a green row again to confirm
 it. When it runs, and over what, is in the `dev` plugin's `docs/run-loop.md`. In full it runs once, the
 full test run before the slice review reads the code. Every other run is on [a selection of the
@@ -57,8 +63,22 @@ The driver sets two variables on the `kc project test` of a phase's gate, each t
 `DEV_CHANGED_FILES`, the paths the phase changed, and `DEV_NAMED_TESTS`, the tests its code-writers
 named in their verdicts, one a line. The backend's and the frontend's `test` verbs then run their
 selection in place of the suite. The frontend's unit suite, the collector's, the sidecar's and the
-editors' proxy's run whole. A change to `codeproxy/` alone selects no spec, but the core opens an
-editor through the proxy.
+editors' proxy's run whole.
+
+**What the changed paths select goes by the app they are in**, by its folder:
+
+- **With one under `apps/projects/`**, whichever part of the app it is in, the backend and Playwright
+  each select what is listed for them below, and by the changed files outside the app too. A change to
+  `codeproxy/` alone selects no spec, but the core opens an editor through the proxy.
+- **With none there and one outside every app's folder**, as `scripts/`, `docs/` or `.aiworkflowrc`,
+  the backend's is the tests on the repository's own files and no other (D432), and Playwright's is
+  empty. Those tests are in the backend's suite, and its script lists them as `ON_THE_REPOSITORY`:
+  `backend/tests/scripts/`, on the scripts and the settings, `backend/tests/test_halves.py`, on the
+  pipeline, and `backend/tests/test_no_transcript_file.py`, on the whole tree.
+- **With all of them in other apps' folders**, both are empty.
+
+The named tests are in a selection whatever changed. An empty one passes: the backend's at once, with
+no lock, and Playwright's once it has made its build and taken the lock.
 
 **The gates after the full test run select too** (`[doc_gate] selection`), by the same two variables,
 `DEV_NAMED_TESTS` empty. A whole run follows them here only where a run takes in an `origin` that
@@ -66,7 +86,7 @@ moved, and never in the fixes pass. Else what they miss shows first in the push'
 build deploys nothing. A plain `kc project test`, [a full run by hand](#a-full-run-by-hand) and CI's
 build run the whole suites.
 
-**The backend's selection** (`backend/tests/support/select_tests.py`) is:
+**The backend's selection** for a change of the app's (`backend/tests/support/select_tests.py`) is:
 
 - the changed test files and the named tests;
 - the tests of each changed module, found by name: the folders of `backend/tests/` follow the
@@ -85,10 +105,10 @@ build run the whole suites.
   and two that read the app's source. A new file at that root is in it, and one that is slow goes
   into `NOT_IN_FIXED_SET`.
 
-**Playwright's selection** (`frontend/tests/support/selected-tests.ts`), on the verb's test-mode
-build, is the changed specs, the specs whose source names a changed file, those that import a value
-from a changed module of `frontend/src/`, the named tests, and the core, the tests tagged `@core`.
-Such an import is what a spec words a value by as the page does, as the dashboard's do a figure
+**Playwright's selection** for a change of the app's (`frontend/tests/support/selected-tests.ts`), on
+the verb's test-mode build, is the changed specs, the specs whose source names a changed file, those
+that import a value from a changed module of `frontend/src/`, the named tests, and the core, the
+tests tagged `@core`. Such an import is what a spec words a value by as the page does, as the dashboard's do a figure
 (`figure()` of `lib/dashboard/figures.ts`); one of a type alone does not count. Any other changed
 module, a page object, a fixture or a setting selects nothing, since most of the suite runs through
 each: what tests a change of a screen's code at the gate is the core and the specs the phase changed
@@ -104,7 +124,7 @@ and in the backend each other changed file of `backend/` that selected nothing:
 ```
 NOT FOUND tests/services/test_gone.py::test_one - a named test, not in this tree
 NO TESTS apps/projects/backend/app/schemas/people.py - a changed file that selects none by itself
-🎯 2391 of the backend's tests selected: changed test files 56, changed modules 158, other changed files 146, named tests 7, fixed set 2176.
+🎯 2391 of the backend's tests selected: changed test files 56, changed modules 158, other changed files 146, named tests 7, fixed set 2176, the repository's own files 0.
 ```
 
 ## The halves CI runs

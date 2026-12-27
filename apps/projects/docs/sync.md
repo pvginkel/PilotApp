@@ -171,8 +171,8 @@ The metrics, on the backend's `/metrics`:
 ## `pilot-sync`
 
 The sidecar is the Go module in `sidecar/` (`cmd/pilot-sync`, its packages under `internal/`), the
-`sidecar` component of `kc project`, whose verbs run in the `go` tool container. Its configuration
-is its environment's, and it reads no other variable:
+`projects:sidecar` component of `kc project`, whose verbs run in the `go` tool container. Its
+configuration is its environment's, and it reads no other variable:
 
 | Variable | |
 |---|---|
@@ -379,9 +379,9 @@ production's store.
   holds a folder's write lock, under which `upload` names the session, and `release(folder)` uploads
   the folder's unsynced files, posts its check, lets the lock go and answers the text for the agent.
   The engine's tests use it too.
-- **The sidecar.** `kc project test --project sidecar` runs `go test -race ./...`. The tests play
-  the routes from an `httptest` server over a record of their own, on a temporary tree and data
-  directory, and serve the hooks' endpoint on a free port. `retrying(sidecar)` (`server_test.go`)
+- **The sidecar.** `kc project test --project projects:sidecar` runs `go test -race ./...`. The
+  tests play the routes from an `httptest` server over a record of their own, on a temporary tree and
+  data directory, and serve the hooks' endpoint on a free port. `retrying(sidecar)` (`server_test.go`)
   makes the waits before a retry the test's.
 - **Live.** `scripts/sync-live-proof.py` runs the binary against the dev stack
   ([`live-checks.md`](live-checks.md#the-syncs-live-proof)). Two testing endpoints set off there what only

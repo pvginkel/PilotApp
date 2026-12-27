@@ -900,8 +900,9 @@ The statement before it builds the editors' proxy and the fake editor, which eve
 beside its backend and its frontend (`startAppServices()`,
 [`codeproxy.md`](codeproxy.md#testing-it)); a run that finds either missing ends before its first
 test. A phase's gate, and every gate after the full test run, has it run a selection of the suite on
-the same build, at as many workers: the specs the work changed, the tests a phase named and the
-core, the tests tagged `@core`, one a spec at most and at least one in every folder of screens
+the same build, at as many workers: the tests a phase named and, where the work changed a file of
+the app's, the specs it changed, those that read a changed file and the core, the tests tagged
+`@core`, one a spec at most and at least one in every folder of screens
 ([`suites.md`](../../../docs/suites.md#the-tests-a-gate-selects)). A direct `pnpm playwright test`, as on one
 spec, stays on the Vite dev server and builds nothing, the two programs included:
 `cexec go apps/projects/codeproxy/scripts/build.sh`, from the root, comes before the first such run and after a

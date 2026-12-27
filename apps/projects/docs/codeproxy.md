@@ -186,9 +186,9 @@ fake controller, by the recipe in `Procfile.dev`.
 
 ## Testing it
 
-- **The module.** `kc project test --project codeproxy` runs `go test -race ./...`, and
-  `kc project lint --project codeproxy` gofmt, `go vet` and golangci-lint. The tests play the
-  controller's two routes and Keycloak's published keys in the test's own process, and the editor is
+- **The module.** `kc project test --project projects:codeproxy` runs `go test -race ./...`, and
+  `kc project lint --project projects:codeproxy` gofmt, `go vet` and golangci-lint. The tests
+  play the controller's two routes and Keycloak's published keys in the test's own process, and the editor is
   the fake one (`internal/proxy/stage_test.go`, `keycloak_test.go`).
 - **The browser suite.** Every Playwright worker runs a proxy and a fake editor of its own
   (`startAppServices()`, `frontend/tests/support/app-services-extensions.ts`) on its backend's fake
