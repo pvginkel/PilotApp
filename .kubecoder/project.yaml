@@ -41,13 +41,15 @@ projects:
     # so behind the lock (tests/support/select_tests.py). With DEV_FAILED_TESTS
     # set, each of the three lists its reds there (tests/support/failed_tests.py).
     test: TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'if [ -n "$DEV_RERUN_TESTS" ]; then uv run python -m tests.support.rerun_tests; elif [ -n "$DEV_CHANGED_FILES" ]; then uv run python -m tests.support.select_tests 8; else uv run pytest -n 8; fi'
-    # The same three checks backend/scripts/check.py runs, and the formatter's
-    # check.
+    # The same three checks backend/scripts/check.py runs, the formatter's check,
+    # and the app's own that the dashboard's code and the main app's do not import
+    # each other (backend/crossings.toml).
     lint:
       - cexec modern-app uv run ruff check .
       - cexec modern-app uv run ruff format --check .
       - cexec modern-app uv run mypy .
       - cexec modern-app uv run vulture app/ vulture_whitelist.py --min-confidence 80
+      - cexec modern-app uv run python -m tools.crossings
 
   collector:
     description: >-

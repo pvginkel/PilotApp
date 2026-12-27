@@ -1,0 +1,168 @@
+# Whose each module of app/ is, and the imports between the dashboard and the
+# main app that there still are. `uv run python -m tools.crossings` holds the code
+# to it.
+#
+# The dashboard's code and the main app's do not import each other, and shared
+# code does not import the dashboard's.
+#
+# A module that no list names is the main app's. A new module of the dashboard's,
+# or one that both use, is named here in the change that adds it. In a name, `*`
+# stands for any characters, dots too, and a module is in one list only.
+#
+# The exceptions only get fewer: a line goes when its import does, and none is
+# added.
+
+dashboard = [
+    # The query engine, and the screen's API.
+    "app.dashboard",
+    "app.dashboard.*",
+    "app.api.dashboard*",
+    "app.api.testing_dashboard_bounds",
+    "app.models.dashboard",
+    "app.schemas.dashboard*",
+    "app.schemas.testing_dashboard_bounds",
+    "app.services.dashboard_store_service",
+
+    # The collection of transcripts, which the dashboard reads.
+    "app.api.collector",
+    "app.api.testing_collector",
+    "app.models.call",
+    "app.models.commit",
+    "app.models.label",
+    "app.models.transcript",
+    "app.models.vocabulary",
+    "app.schemas.walk",
+    "app.services.adoption_service", # the projects of work run before Pilot, met in a publication
+    "app.services.bulk_write", # how a publication's rows are written
+    "app.services.call_caches",
+    "app.services.commit_*",
+    "app.services.fake_collector",
+    "app.services.label*",
+    "app.services.launch_placement", # ties a transcript to the session that started it
+    "app.services.price_service", # what a transcript's calls cost
+    "app.services.publication_*",
+    "app.services.quota_week_service", # week_usage_service is the main app's: the usage ring shows it
+    "app.services.repository_service", # the repositories the transcripts' work is in
+    "app.services.vocabulary_service",
+    "app.services.walk_service",
+]
+
+# Used by both, and neither's own.
+shared = [
+    "app.app_config",
+    "app.config",
+    "app.consts",
+    "app.core_exceptions",
+    "app.database",
+    "app.exceptions",
+    "app.extensions",
+    "app.models.reference",
+    "app.schemas", # the package alone, which holds modules of both
+    "app.schemas.common",
+    "app.services", # the package alone, which holds modules of both
+    "app.services.base_task",
+    "app.utils",
+    "app.utils.*",
+]
+
+# Puts the two together, so it may import both, and both may import it.
+wiring = [
+    "app",
+    "app.api", # the package alone, which registers blueprints
+    "app.app",
+    "app.models", # the package alone, which has every table's class
+    "app.services.container",
+    "app.startup",
+]
+
+# Each line is an importer and the module it imports, sorted.
+[exceptions]
+main_imports_dashboard = [
+    "app.api.testing_record -> app.services.walk_service",
+    "app.models.step -> app.models.transcript",
+    "app.services.container_process -> app.services.fake_collector",
+    "app.services.container_process -> app.services.quota_week_service",
+    "app.services.pilot_work_service -> app.services.launch_placement",
+    "app.services.relay_service -> app.services.launch_placement",
+    "app.services.scenario_service -> app.models.transcript",
+    "app.services.scenario_service -> app.services.fake_collector",
+    "app.services.scenario_service -> app.services.launch_placement",
+    "app.services.scenario_service -> app.services.publication_service",
+    "app.services.scenario_service -> app.services.quota_week_service",
+    "app.services.scenario_service -> app.services.vocabulary_service",
+]
+
+dashboard_imports_main = [
+    "app.api.dashboard_data -> app.schemas.projects",
+    "app.api.dashboard_store -> app.api.caller",
+    "app.api.dashboard_store -> app.services.people_service",
+    "app.api.testing_collector -> app.api.testing_guard",
+    "app.api.testing_dashboard_bounds -> app.api.testing_guard",
+    "app.dashboard.digest_figures -> app.models.block",
+    "app.dashboard.digest_figures -> app.models.item",
+    "app.dashboard.digest_figures -> app.models.session",
+    "app.dashboard.digest_now -> app.models.block",
+    "app.dashboard.digest_now -> app.models.item",
+    "app.dashboard.digest_now -> app.models.session",
+    "app.dashboard.digest_now -> app.models.work",
+    "app.dashboard.digest_now -> app.services.step_estimate",
+    "app.dashboard.digest_now -> app.services.working_on_reading",
+    "app.dashboard.digest_timeline -> app.models.item",
+    "app.dashboard.digest_timeline -> app.models.wait",
+    "app.dashboard.dimensions_record -> app.models.chat",
+    "app.dashboard.dimensions_record -> app.models.item",
+    "app.dashboard.dimensions_record -> app.models.project",
+    "app.dashboard.dimensions_record -> app.models.session",
+    "app.dashboard.facts -> app.models.chat",
+    "app.dashboard.facts -> app.models.environment",
+    "app.dashboard.facts -> app.models.item",
+    "app.dashboard.facts -> app.models.project",
+    "app.dashboard.facts -> app.models.session",
+    "app.dashboard.facts -> app.models.standalone_chat",
+    "app.dashboard.facts -> app.models.usage",
+    "app.dashboard.facts -> app.models.user",
+    "app.dashboard.facts -> app.models.work",
+    "app.dashboard.reader_senders -> app.models.session",
+    "app.dashboard.reader_senders -> app.models.user",
+    "app.dashboard.reader_senders -> app.schemas.projects",
+    "app.dashboard.reader_senders -> app.services.people_service",
+    "app.dashboard.search -> app.services.project_service",
+    "app.dashboard.tasks -> app.schemas.task_schema",
+    "app.dashboard.tasks -> app.services.sse_connection_manager",
+    "app.dashboard.tasks -> app.services.task_service",
+    "app.dashboard.words -> app.models.session",
+    "app.schemas.dashboard -> app.schemas.task_schema",
+    "app.schemas.dashboard_items -> app.schemas.projects",
+    "app.schemas.dashboard_words -> app.schemas.projects",
+    "app.services.adoption_service -> app.engine.bus",
+    "app.services.adoption_service -> app.engine.documents",
+    "app.services.adoption_service -> app.models.document",
+    "app.services.adoption_service -> app.models.project",
+    "app.services.adoption_service -> app.models.user",
+    "app.services.adoption_service -> app.services.advisory_turn",
+    "app.services.dashboard_store_service -> app.models.user",
+    "app.services.label_write -> app.models.document",
+    "app.services.label_write_rows -> app.models.document",
+    "app.services.labeller_context -> app.models.document",
+    "app.services.labeller_context -> app.models.item",
+    "app.services.labeller_context -> app.models.project",
+    "app.services.labeller_context -> app.models.session",
+    "app.services.labeller_context -> app.models.work",
+    "app.services.launch_placement -> app.models.session",
+    "app.services.launch_placement -> app.models.step",
+    "app.services.launch_placement -> app.services.advisory_turn",
+    "app.services.publication_rows -> app.services.fleet_consumer",
+    "app.services.publication_transcript -> app.models.environment",
+    "app.services.publication_transcript -> app.models.session",
+    "app.services.publication_transcript -> app.models.step",
+    "app.services.publication_transcript -> app.services.environment_service",
+    "app.services.quota_week_service -> app.models.usage",
+    "app.services.quota_week_service -> app.services.usage_service",
+    "app.services.walk_service -> app.services.every_person",
+    "app.services.walk_service -> app.services.health_service",
+    "app.services.walk_service -> app.services.sse_connection_manager",
+]
+
+shared_imports_dashboard = [
+    "app.exceptions -> app.dashboard.refusal",
+]
