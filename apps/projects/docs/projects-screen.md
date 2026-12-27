@@ -2,12 +2,12 @@
 
 The projects as a signed-in person sees them: the project list, a project's head, Create project, a
 project on a phone and the project's menu. The components are `frontend/src/components/projects/`,
-the API they read and write is [`projects.md`](projects.md)'s, and the frame the screens sit in is
-[`ui.md`](ui.md). The timeline under a project's head, and its items, are
-[`timeline.md`](timeline.md)'s; a document's tab in its place, the tab line under the head and the
-side panel beside them, with the project's handbook, journal and project document, are
-[`documents.md`](documents.md)'s. On a phone a project's screen is its own: the head in one line,
-the tabs at the bottom and the views pushed over them (below).
+the API they read and write is [`projects.md`](projects.md)'s, but for the read of the time a
+project's work still takes (below), and the frame the screens sit in is [`ui.md`](ui.md). The
+timeline under a project's head, and its items, are [`timeline.md`](timeline.md)'s; a document's tab in its
+place, the tab line under the head and the side panel beside them, with the project's handbook,
+journal and project document, are [`documents.md`](documents.md)'s. On a phone a project's screen
+is its own: the head in one line, the tabs at the bottom and the views pushed over them (below).
 
 ## The project list
 
