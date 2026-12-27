@@ -51,6 +51,51 @@ const tagsOf = (details) => {
   return tags.every(isText) ? tags.map(({ value }) => value) : null
 }
 
+/** What defines a name, as the scope it stands in resolves it. */
+const definitionOf = (sourceCode, identifier) =>
+  sourceCode.getScope(identifier).references.find((each) => each.identifier === identifier)?.resolved?.defs[0]
+
+/** When a call of this declares a test, by where its name comes from: undefined where it is not Playwright's `test`. */
+const declares = (sourceCode, node) => {
+  if (node.type === 'Identifier') {
+    const { type, node: from } = definitionOf(sourceCode, node) ?? {}
+    const made = type === 'Variable' && from.id.type === 'Identifier' && from.init && declares(sourceCode, from.init)
+    if (made) return made
+    // A parameter of the name is a helper's `test`, or a check it calls `test`.
+    if (type === 'Parameter') return node.name === 'test' ? GIVEN_A_TEST : undefined
+    return TESTS.has(from?.imported?.name ?? node.name) ? ALWAYS : undefined
+  }
+  if (node.type === 'MemberExpression') {
+    const of = declares(sourceCode, node.object)
+    if (of && node.property.name === 'only') return ALWAYS
+    return of && ['skip', 'fixme', 'fail'].includes(node.property.name) ? GIVEN_A_TEST : undefined
+  }
+  if (node.type === 'ConditionalExpression') return declares(sourceCode, node.consequent) ?? declares(sourceCode, node.alternate)
+  const extended = node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && node.callee.property.name === 'extend'
+  return extended && declares(sourceCode, node.callee.object) ? ALWAYS : undefined
+}
+
+/** Whether this is a function, written there or by its name. */
+const holdsFunction = (sourceCode, node) => {
+  if (node.type !== 'Identifier') return ['ArrowFunctionExpression', 'FunctionExpression'].includes(node.type)
+  const { type, node: from } = definitionOf(sourceCode, node) ?? {}
+  return type === 'FunctionName' || Boolean(type === 'Variable' && from.init && holdsFunction(sourceCode, from.init))
+}
+
+/** Whether these are a title, its details if any, and a body, and not a condition and why. */
+const areATest = (sourceCode, given) => given.length === 3 || (given.length === 2 && holdsFunction(sourceCode, given[1]))
+
+/** What is wrong with the tags of a test given these: a message and the tags it names, or undefined where nothing is. */
+const faultOf = (given, ofTheSuite) => {
+  const tags = given.some(({ type }) => type === 'SpreadElement') ? null : tagsOf(given.length > 2 ? given[1] : undefined)
+  if (!tags) return { messageId: 'unreadable' }
+  const unknown = tags.filter((tag) => !REASONS.has(tag) && tag !== HARNESS && !OTHERS.includes(tag))
+  if (unknown.length > 0) return { messageId: 'unknown', found: unknown.join(', ') }
+  if (tags.includes(HARNESS) && !ofTheSuite) return { messageId: 'harness' }
+  const named = tags.filter((tag) => !OTHERS.includes(tag))
+  return named.length === 1 ? undefined : { messageId: named.length === 0 ? 'none' : 'several', found: named.join(', ') }
+}
+
 export default {
   meta: {
     type: 'problem',
@@ -64,52 +109,14 @@ export default {
     const possible = [...REASONS, ...(ofTheSuite ? [[HARNESS, 'a test of the suite itself']] : [])]
     const reasons = possible.map(([tag, what]) => `${tag} (${what})`).join(', ')
 
-    const definitionOf = (identifier) =>
-      sourceCode.getScope(identifier).references.find((each) => each.identifier === identifier)?.resolved?.defs[0]
-
-    /** When a call of this declares a test, by where its name comes from: undefined where it is not Playwright's `test`. */
-    const declares = (node) => {
-      if (node.type === 'Identifier') {
-        const { type, node: from } = definitionOf(node) ?? {}
-        const made = type === 'Variable' && from.id.type === 'Identifier' && from.init && declares(from.init)
-        if (made) return made
-        // A parameter of the name is a helper's `test`, or a check it calls `test`.
-        if (type === 'Parameter') return node.name === 'test' ? GIVEN_A_TEST : undefined
-        return TESTS.has(from?.imported?.name ?? node.name) ? ALWAYS : undefined
-      }
-      if (node.type === 'MemberExpression') {
-        const of = declares(node.object)
-        if (of && node.property.name === 'only') return ALWAYS
-        return of && ['skip', 'fixme', 'fail'].includes(node.property.name) ? GIVEN_A_TEST : undefined
-      }
-      if (node.type === 'ConditionalExpression') return declares(node.consequent) ?? declares(node.alternate)
-      const extended = node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && node.callee.property.name === 'extend'
-      return extended && declares(node.callee.object) ? ALWAYS : undefined
-    }
-
-    const holdsFunction = (node) => {
-      if (node.type !== 'Identifier') return ['ArrowFunctionExpression', 'FunctionExpression'].includes(node.type)
-      const { type, node: from } = definitionOf(node) ?? {}
-      return type === 'FunctionName' || Boolean(type === 'Variable' && from.init && holdsFunction(from.init))
-    }
-
-    /** Whether these are a title, its details if any, and a body, and not a condition and why. */
-    const areATest = (given) => given.length === 3 || (given.length === 2 && holdsFunction(given[1]))
-
     return {
       CallExpression(node) {
         const { callee, arguments: given } = node
-        const what = declares(callee)
-        if (!what || (what === GIVEN_A_TEST && !areATest(given))) return
+        const what = declares(sourceCode, callee)
+        if (!what || (what === GIVEN_A_TEST && !areATest(sourceCode, given))) return
 
-        const refuse = (messageId, found) => context.report({ node: callee, messageId, data: { reasons, found } })
-        const tags = given.some(({ type }) => type === 'SpreadElement') ? null : tagsOf(given.length > 2 ? given[1] : undefined)
-        if (!tags) return refuse('unreadable')
-        const unknown = tags.filter((tag) => !REASONS.has(tag) && tag !== HARNESS && !OTHERS.includes(tag))
-        if (unknown.length > 0) return refuse('unknown', unknown.join(', '))
-        if (tags.includes(HARNESS) && !ofTheSuite) return refuse('harness')
-        const named = tags.filter((tag) => !OTHERS.includes(tag))
-        if (named.length !== 1) return refuse(named.length === 0 ? 'none' : 'several', named.join(', '))
+        const fault = faultOf(given, ofTheSuite)
+        if (fault) context.report({ node: callee, messageId: fault.messageId, data: { reasons, found: fault.found } })
       },
     }
   },
