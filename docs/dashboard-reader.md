@@ -159,5 +159,6 @@ The tally's conversations have the texts the specs read
 ([`collection.md`](collection.md#testing-it)). The worker's fake collector is driven by the
 `collection` fixture: `gone(transcript)`, `refuse()`, taken back after the spec, and
 `goesOn(transcript, characters)`, which makes a conversation longer than comes in one answer
-([`dashboard.md`](dashboard.md#testing-it)). `dashboardBounds` cuts a batch of texts to a few calls.
+([`dashboard.md`](dashboard.md#testing-it)). `dashboardBounds` cuts a batch of texts to a few calls,
+and `holdAnswers` (`tests/support/network.ts`) holds the batches after the first on their way.
 A reader measured by hand opens the scenario `long`, 1,136 calls, which no spec of the suite loads.

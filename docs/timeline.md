@@ -920,6 +920,9 @@ offer?})` and `projects.alert(itemId, {text, awaits})` write as the pass does
 (`tests/timeline/pilots-note.spec.ts`, `send-alert.spec.ts`); `slowNetwork`
 (`tests/support/network.ts`) holds a write on its way, to see what shows while it saves, or a read,
 until the call it returns, which lands it at once: made as soon as the held state is seen, it has the
-spec wait for no delay. Whether an item counts for "N open above" is its article's `data-actionable`; `allowClipboard(context)` and
+spec wait for no delay. `holdAnswers`, beside it, holds the answers of the addresses that match a
+pattern and lets every other request pass, for a spec that sees one answer come and the next not
+yet: a delay for that would be one to beat, which a busy host loses. Whether an item counts for
+"N open above" is its article's `data-actionable`; `allowClipboard(context)` and
 `copied(page)` (`tests/support/clipboard.ts`) read what a copy button copied (`copy.spec.ts`). A spec
 asserting a live update waits for the stream first (`deploymentSse.ensureConnected()`).

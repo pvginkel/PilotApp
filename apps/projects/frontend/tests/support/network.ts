@@ -1,6 +1,6 @@
 /**
- * The browser's network as a spec slows it, to see what the page shows while a write is on its way,
- * and the page's fetches under way, as the browser reports them.
+ * The browser's network as a spec slows it, to see what the page shows while a write is on its way, or
+ * holds a part of it, and the page's fetches under way, as the browser reports them.
  */
 
 import type { Page, Request } from '@playwright/test';
@@ -14,6 +14,28 @@ export async function slowNetwork(page: Page, latency: number): Promise<() => Pr
   await conditions(latency);
   return async () => {
     await conditions(0);
+    await cdp.detach();
+  };
+}
+
+/** Longer than any test takes. */
+const PAST_THE_TEST = 600_000;
+
+/**
+ * The answers to the page's requests whose address matches `address`, an absolute URL pattern
+ * (https://urlpattern.spec.whatwg.org/), are held in the browser until the returned call, which lands them at
+ * once; every other request passes meanwhile. The server is asked and answers as ever. For a spec that has to
+ * see one answer come and the next not yet: no delay is there to beat, however busy the host.
+ */
+export async function holdAnswers(page: Page, address: string): Promise<() => Promise<void>> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Network.enable');
+  await cdp.send('Network.emulateNetworkConditionsByRule', {
+    offline: false,
+    matchedNetworkConditions: [{ urlPattern: address, latency: PAST_THE_TEST, downloadThroughput: -1, uploadThroughput: -1 }],
+  });
+  return async () => {
+    await cdp.send('Network.emulateNetworkConditionsByRule', { offline: false, matchedNetworkConditions: [] });
     await cdp.detach();
   };
 }

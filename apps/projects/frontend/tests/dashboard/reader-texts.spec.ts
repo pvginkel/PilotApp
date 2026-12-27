@@ -10,14 +10,14 @@
  * and the weeks', which declare one kind of work alike, since a kind stays the worker's.
  */
 
-import type { Page } from '@playwright/test';
+import type { Page, Request } from '@playwright/test';
 import type { components } from '@/lib/api/generated/types';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
 import { NONE_LEFT } from '../support/dashboard-bounds';
 import { expectConsoleError, makeUnique } from '../support/helpers';
 import { waitForSseEvent } from '../support/helpers/test-events';
-import { PageFetches, slowNetwork } from '../support/network';
+import { holdAnswers, PageFetches } from '../support/network';
 import { dashboardAddress, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import { projectAddress, type Projects } from '../support/projects';
@@ -52,15 +52,24 @@ const at = (project: string, conversation: { id: string }, more = '') => `${proj
 const WORDS = 'Stir the pot and taste the broth';
 const OPENS = new RegExp(`^${WORDS}`);
 
-/** What the page reads of the texts of `conversation` from now on, each by its batch, `first` where it names none. */
+/** The batch of the texts of `conversation` that `request` reads, `first` where it names none; null of any other request. */
+function batchOf(request: Request, conversation: { id: string }): string | null {
+  const url = new URL(request.url());
+  return url.pathname.endsWith(`/${conversation.id}/reading`) ? (url.searchParams.get('batch') ?? 'first') : null;
+}
+
+/** What the page reads of the texts of `conversation` from now on, each by its batch. */
 function batches(page: Page, conversation: { id: string }): string[] {
   const read: string[] = [];
   page.on('request', (request) => {
-    const url = new URL(request.url());
-    if (url.pathname.endsWith(`/${conversation.id}/reading`)) read.push(url.searchParams.get('batch') ?? 'first');
+    const batch = batchOf(request, conversation);
+    if (batch !== null) read.push(batch);
   });
   return read;
 }
+
+/** The batches of the texts of `conversation` held on their way until the returned call, but the one that comes first, whose read names none. */
+const holdOthers = (page: Page, conversation: { id: string }) => holdAnswers(page, `*://*:*/api/dashboard/conversations/${conversation.id}/reading?*batch=*`);
 
 test('A call has what came in with it and what it put out under its bar: a brief says who sent it, a result stands on the call it came in with, a tool call and the harness’s entries are a line each, and the rail says what each call did', { tag: ['@core', '@wire'] }, async ({
   people,
@@ -204,10 +213,12 @@ test.describe('The batches of a conversation’s texts', () => {
     const { reader } = dashboard;
     await expect(item(dashboard, page, spices.id)).toBeVisible();
     await dashboard.settled();
-    const restore = await slowNetwork(page, 700);
-    // Left as its first batch has come, further down, no other held.
+    const read = batches(page, spices);
+    const land = await holdOthers(page, spices);
+    // Left as its first batch has come, further down, the others asked and none of them there.
     await item(dashboard, page, spices.id).click();
     await expect(reader.texts('Call 2')).toBeAttached();
+    await expect.poll(() => read).toEqual(expect.arrayContaining(['1', '2', '3']));
     const third = await idOf(dashboard, 'Call 3');
     await reader.conversation.evaluate((box) => (box.scrollTop = 200));
     await expect.poll(() => dashboard.keptScroll('t1')).toMatchObject({ drawer: 200 });
@@ -215,10 +226,12 @@ test.describe('The batches of a conversation’s texts', () => {
     await reader.back.click();
     await dashboard.drawerGrain.selectOption({ value: 'call' });
     await item(dashboard, page, third!).click();
+    await expect(reader.texts('Call 2')).toBeAttached();
+    await expect(reader.texts('Call 3')).toHaveCount(0);
 
     // The rest of them comes, more than once.
+    await land();
     await expect(reader.conversation).toHaveAttribute('aria-busy', 'false');
-    await restore();
     expect((await reader.selected()).bars).toEqual(['Call 3']);
     stands(await fromTop(dashboard, 'Call 3'), 0);
   });
@@ -275,12 +288,14 @@ test.describe('The batches of a conversation’s texts', () => {
     await dashboard.newView.click();
     await page.reload();
     await expect(dashboard.lineTabs).toHaveCount(2);
-    const restore = await slowNetwork(page, 700);
+    const again = batches(page, spices);
+    const land = await holdOthers(page, spices);
     await dashboard.lineTabs.first().click();
     await expect(reader.texts('Call 6')).toBeAttached();
+    await expect.poll(() => again).toEqual(expect.arrayContaining(['0', '1', '3']));
     await expect(reader.texts('Call 2')).toHaveCount(0);
+    await land();
     await expect(reader.conversation).toHaveAttribute('aria-busy', 'false');
-    await restore();
     expect(await reader.scrollTop()).toBe(320);
     stands(await fromTop(dashboard, 'Call 2'), place);
   });
@@ -293,13 +308,17 @@ test.describe('The batches of a conversation’s texts', () => {
     const conversation = item(dashboard, page, spices.id);
     await expect(conversation).toBeVisible();
     await dashboard.settled();
-    const restore = await slowNetwork(page, 1_000);
+    const read = batches(page, spices);
+    const land = await holdOthers(page, spices);
     await conversation.click();
-    // Away before the second batch lands, so that the page holds the first alone.
+    // Away with the second batch on its way, whose read ends there, so that the page holds the first alone.
     await expect(reader.texts('Call 4')).toBeAttached();
+    await expect.poll(() => read).toContain('1');
     await expect(reader.texts('Call 5')).toHaveCount(0);
+    const left = page.waitForEvent('requestfailed', (request) => batchOf(request, spices) === '1');
     await reader.back.click();
-    await restore();
+    expect((await left).failure()?.errorText).toContain('ERR_ABORTED');
+    await land();
 
     await expectConsoleError(page, /409/);
     await dashboardBounds.set({ batch: 4, timeout_seconds: NONE_LEFT });
