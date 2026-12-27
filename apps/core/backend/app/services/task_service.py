@@ -299,11 +299,12 @@ class TaskService:
         """Execute a task in a background thread."""
         target = task_event_target(caller_subject)
         try:
-            # Update status to running
+            # A task cancelled before a worker took it never runs
             with self._lock:
                 task_info = self._tasks.get(task_id)
-                if task_info:
-                    task_info.status = TaskStatus.RUNNING
+                if task_info is None or task_info.status == TaskStatus.CANCELLED:
+                    return
+                task_info.status = TaskStatus.RUNNING
 
             # Send task started event
             start_event = TaskEvent(
@@ -340,9 +341,6 @@ class TaskService:
 
                     logger.info(f"Task {task_id} completed successfully")
 
-                    # Check if this was the last task during shutdown
-                    self._check_tasks_complete()
-
         except Exception as e:
             # Task failed
             error_msg = str(e)
@@ -366,7 +364,9 @@ class TaskService:
             )
             self._send_task_event(failure_event, target)
 
-            # Check if this was the last task during shutdown
+        finally:
+            # On every way out, a cancelled task's included: a shutdown
+            # waits for the last task's end
             self._check_tasks_complete()
 
     def _cleanup_worker(self) -> None:
