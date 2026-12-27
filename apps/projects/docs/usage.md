@@ -46,7 +46,7 @@ window of a code Pilot does not know is logged, `Usage window <code> is one Pilo
 left out`, and left out, so that a frame the controller extends still parses. The stream sends the
 reading first on every connect, then after every poll, whatever it changed; Pilot does not call the
 controller's `GET /usage`. Each stage reads the
-controller it runs on, `CONTROLLER_URL` ([`deployment.md`](deployment.md)).
+controller it runs on, `CONTROLLER_URL` ([`deployment.md`](../../../docs/deployment.md)).
 
 **What is kept.** The fleet consumer hands every `usage` frame to `UsageService.receive`, and every
 poll's reading is kept for an analysis later, none of them pruned: a `usage_readings` row with the
@@ -111,7 +111,7 @@ began at that end. It is derived from the readings, so a restart keeps it.
 | `FIVE_HOUR_HALT` | `cooperative_stop` | what the five-hour halt does to them, the same three values |
 
 The backend refuses to start with a first limit over the second. The deployment's chart sets none of
-them, so both stages run these defaults ([`deployment.md`](deployment.md)).
+them, so both stages run these defaults ([`deployment.md`](../../../docs/deployment.md)).
 
 **The watcher** (`UsageWatcher`) decides the halts again at each reading recorded with figures, once
 its commit is done; at each overrule made, at the halt or ahead of it, and each taken back, once its

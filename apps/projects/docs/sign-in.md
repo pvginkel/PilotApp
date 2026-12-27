@@ -3,7 +3,7 @@
 Pilot signs its users in through Keycloak with the template's OIDC login, and admits only an account
 that holds one role: `editor`, a client role of its stage's Keycloak client in the realm `homelab`
 at `https://auth.ginbov.nl`: production's client is `pilot-app`, and the dev stage has one of its
-own ([`deployment.md`](deployment.md#sign-in)). PilotDeploy's Terraform declares each stage's client
+own ([`deployment.md`](../../../docs/deployment.md#sign-in)). PilotDeploy's Terraform declares each stage's client
 and grants its `editor` to the users the stage's configuration names. The role is the whole of
 access control: every holder sees and works every project and opens every environment's editor
 ([below](#what-the-editors-proxy-checks)), and an account without it cannot use Pilot.
@@ -122,7 +122,7 @@ switches stand; what this browser's switch shows is the browser's own.
 A session outside Pilot calls it through `pilot-projects` ([`mcp.md`](mcp.md)) as the stage's
 service user: a `users` row of kind `service` ([`record.md`](record.md)), whose subject is the
 service account of the stage's service-user Keycloak client, which holds the stage client's
-`editor` ([`deployment.md`](deployment.md#sign-in)). Pilot's MCP process calls under that client's
+`editor` ([`deployment.md`](../../../docs/deployment.md#sign-in)). Pilot's MCP process calls under that client's
 client-credentials token, and the API's gate takes it unchanged, as it takes a
 person's: the stage's client in its audience and `editor` among its client roles. The token maps
 to the row by its subject alone.

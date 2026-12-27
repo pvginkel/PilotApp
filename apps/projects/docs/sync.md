@@ -345,13 +345,13 @@ races its ingest. It exits 0 done and 2 refused, with nothing written
 tests run on, into `scratch` with the CA bundle and `/pilot-sync` as its entrypoint. It sets no
 user: the pod's security context gives it the environment's uid, so what it writes the agent can
 edit. `kaniko --no-push --context apps/projects/sidecar` builds it here, and `PilotApp/Build-Main` pushes it
-([`deployment.md`](deployment.md#the-build)).
+([`deployment.md`](../../../docs/deployment.md#the-build)).
 
 ## In the store
 
 `pilot-sync` runs in each stage's store environment, a KubeCoder environment of
 `pvginkel/PilotProjects` on the stage's fleet, the one the record names, else the one
-`STORE_ENVIRONMENT_ID` names ([`deployment.md`](deployment.md#the-store-environments)). PilotProjects' `.kubecoder/config.yaml` lists the service
+`STORE_ENVIRONMENT_ID` names ([`deployment.md`](../../../docs/deployment.md#the-store-environments)). PilotProjects' `.kubecoder/config.yaml` lists the service
 `pilot-sync`, and KubeCoder composes the sidecar into the store's pod from its catalog entry,
 `controllerConfig.services.pilot-sync` in `pvginkel/KubeCoderDeploy`. Its `chart/values.yaml` holds
 what the stages share: `mountWork: true`, so the sidecar sees `/work` and the tree in it;
@@ -384,7 +384,7 @@ production's store.
   directory, and serve the hooks' endpoint on a free port. `retrying(sidecar)` (`server_test.go`)
   makes the waits before a retry the test's.
 - **Live.** `scripts/sync-live-proof.py` runs the binary against the dev stack
-  ([`slice-test-plan.md`](slice-test-plan.md) §2). Two testing endpoints set off there what only
+  ([`slice-test-plan.md`](../../../docs/slice-test-plan.md) §2). Two testing endpoints set off there what only
   the record can, and answer `400` `ROUTE_NOT_AVAILABLE` unless the server runs with
   `FLASK_ENV=testing` on a `STAGE` other than `prd`: `POST /api/testing/sync/answer`, `{"path",
   "block", "answer", "user"}`, a person's answer to a block (`user` a handle), answered `{"path",

@@ -7,7 +7,7 @@ hand-made one, the switch; and a `restart`, the server's own, brings the store o
 when they drift. The operator's command makes a reset or a create, an app-wide hold on the store's
 work. The server then stops the store's running jobs, chats and conversations, acts on the store,
 waits for its sidecar's manifest, retries the jobs it stopped and lifts the hold. A PilotProjects
-change reaches a store this way ([`deployment.md`](deployment.md)). This page is the update as
+change reaches a store this way ([`deployment.md`](../../../docs/deployment.md)). This page is the update as
 built: the command, the hold, the sequence, the switch, the store's refresh, the retry and the
 testing route. The gate it holds starts at is [`sessions.md`](sessions.md)'s, the store and the
 core's reset, create and restart [`controller.md`](controller.md)'s, and the manifest
@@ -15,7 +15,7 @@ core's reset, create and restart [`controller.md`](controller.md)'s, and the man
 
 | Piece | Does |
 |---|---|
-| `update-store` (`backend/app/store_update_cli.py`) | the command, run as D135 says ([`slice-test-plan.md`](slice-test-plan.md#the-operator-gate)): makes an update or asks its lift, and prints each phase |
+| `update-store` (`backend/app/store_update_cli.py`) | the command, run as D135 says ([`slice-test-plan.md`](../../../docs/slice-test-plan.md#the-operator-gate)): makes an update or asks its lift, and prints each phase |
 | `StoreUpdateService` (`store_update_service.py`) | makes an update and asks its lift, writing the row and nothing else; makes the server's restart; `unlifted(db)`, the hold |
 | `StoreUpdater` (`store_updater.py`) | the job and the timer `store-update`, which run the update's sequence from its row |
 | `StoreRefresh` (`environment_store_refresh.py`) | the upkeep sweep's rule `store-refresh`, which makes a restart when the store's images drift |
@@ -287,7 +287,7 @@ command does, `201`. With `{"lift": true}` it asks the unlifted update's lift, `
 `prd`. Each answer is the row as it stood at the request: `id`, `act`, `made_at`, `stopped_at`,
 `acted_at`, `reconciled_at`, `lift_requested_at`, `lifted_at` and `error`. The route wakes nothing:
 the server takes the row up at its timer's next tick, `SCHEDULER_TICK_SECONDS` after the last. On
-`pilot-dev` it is how a check updates the dev store ([`slice-test-deployed.md`](slice-test-deployed.md)
+`pilot-dev` it is how a check updates the dev store ([`slice-test-deployed.md`](../../../docs/slice-test-deployed.md)
 §4 step 7).
 
 In the Playwright suite the worker's backend runs the update on its fake controller, whose record

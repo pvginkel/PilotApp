@@ -8,6 +8,9 @@ projects:
     # themselves. The rule set and the Ruff version are pinned in the root pyproject.toml.
     lint:
       - cexec modern-app uv run ruff check scripts tools
+      # The links of every doc, here and in the apps: each leads to a file and a
+      # heading that are there.
+      - cexec modern-app uv run python scripts/check-doc-links.py
       # The architecture-as-code producer CI validates in AaC/PilotApp.
       # Exit 0 valid, 1 invalid, 2 transport — a 2 is the validation service,
       # not this repository.

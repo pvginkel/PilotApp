@@ -1,6 +1,6 @@
 # The UI
 
-The React app is the mockup converted ([`change-discipline.md`](change-discipline.md)). This page
+The React app is the mockup converted ([`change-discipline.md`](../../../docs/change-discipline.md)). This page
 is its frame as built: the shell every screen sits in, the tokens and the shared pieces, the keys,
 what the browser remembers, links in text and the PWA. The screens have their own pages:
 [`projects.md`](projects.md) for the project list and the head, [`timeline.md`](timeline.md) for a
@@ -92,7 +92,7 @@ both in the screens' box, the centre `.away` and inert under it.
   Vite plugin `buildCommit()` (`frontend/vite-build-commit.ts`) embeds it as
   `import.meta.env.VITE_BUILD_COMMIT` as the dev server or the build starts: from `frontend/git-rev`,
   which the `Jenkinsfile` writes at checkout, as CI's trees hold no `.git`, else the work tree's
-  `git rev-parse HEAD`; a build that can name neither fails ([`deployment.md`](deployment.md)). It keeps the template's `app-shell.topbar.user*` test
+  `git rev-parse HEAD`; a build that can name neither fails ([`deployment.md`](../../../docs/deployment.md)). It keeps the template's `app-shell.topbar.user*` test
   ids, on a phone too, where it opens from the home's head, so the template's sign-in specs pass
   against it.
 - **The gold bar** (`components/shell/gold-bar.tsx`) shows each condition that holds all work, and
@@ -579,7 +579,7 @@ In `src/components/shared/`:
   scrolls, its frame its outline. It sizes itself again in the next frame as its width changes, as
   when the window turns or the panel opens beside it. `survivesReload` marks a field whose words
   stand in it again after a reload (`data-survives-reload`), which a new version's reload does not
-  wait on ([`deployment.md`](deployment.md)); `readOnly` holds it, keeping the focus, while what it sends is on its way. Enter
+  wait on ([`deployment.md`](../../../docs/deployment.md)); `readOnly` holds it, keeping the focus, while what it sends is on its way. Enter
   breaks the line; Ctrl+Enter, Cmd+Enter on a Mac, calls its `onSend` where the field has one Send,
   and Esc its `onEscape` where something holds it. While it has the focus, its parent, the row
   holding what sends it, is kept in view.
@@ -807,7 +807,7 @@ Ticket ids, repos and environments link wherever the record's words show, button
 `ENVIRONMENT_LINK_BASE_URL` (KubeCoder's address), in `backend/app/app_config.py`. An empty one is
 unset, and unset leaves its text unlinked. A template without `{id}`, or a base that is not an
 http(s) address, stops the app at boot; a base's trailing slash is dropped. Each deployed stage's
-values are in PilotDeploy ([`deployment.md`](deployment.md)), and both keep the default pattern
+values are in PilotDeploy ([`deployment.md`](../../../docs/deployment.md)), and both keep the default pattern
 (D017): a list of the tracker's keys would have to follow its projects by hand, so a word shaped
 like an id, `SHA-256`, links too. **`GET /api/links`** answers them with the
 record's environments: `{ticket_id_pattern, ticket_url_template, environment_link_base_url,
@@ -882,9 +882,9 @@ suite's, which has no backend ([`unit-tests.md`](unit-tests.md)). The test of ei
 the component or the module, under its name, and is looked for there: a page here names the specs of
 its subject, and of its unit tests only some. What only the whole app shows is the Playwright suite's,
 which this section is on, each of its tests under a tag that names why it is there
-([`change-discipline.md`](change-discipline.md#a-behaviour-is-proven-at-the-lowest-layer-that-can-show-it)).
+([`change-discipline.md`](../../../docs/change-discipline.md#a-behaviour-is-proven-at-the-lowest-layer-that-can-show-it)).
 `run-suite`, CI's entry point, has them as two suites too, each a Job of its own in CI
-([`deployment.md`](deployment.md#the-build)): `frontend-unit`, the unit tests, and `frontend`,
+([`deployment.md`](../../../docs/deployment.md#the-build)): `frontend-unit`, the unit tests, and `frontend`,
 Playwright's.
 
 A whole run of the Playwright suite is on one production build in test mode (D278). The frontend
@@ -902,7 +902,7 @@ beside its backend and its frontend (`startAppServices()`,
 test. A phase's gate, and every gate after the full test run, has it run a selection of the suite on
 the same build, at as many workers: the specs the work changed, the tests a phase named and the
 core, the tests tagged `@core`, one a spec at most and at least one in every folder of screens
-([`suites.md`](suites.md#the-tests-a-gate-selects)). A direct `pnpm playwright test`, as on one
+([`suites.md`](../../../docs/suites.md#the-tests-a-gate-selects)). A direct `pnpm playwright test`, as on one
 spec, stays on the Vite dev server and builds nothing, the two programs included:
 `cexec go apps/projects/codeproxy/scripts/build.sh`, from the root, comes before the first such run and after a
 change to `codeproxy/`. The build is the lighter load: at four workers a run peaks at 4.0 to 4.3 GiB

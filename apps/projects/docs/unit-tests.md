@@ -4,7 +4,7 @@ The frontend has two test suites. Playwright's drives the whole app against the 
 worker ([`ui.md`](ui.md#testing-it)). The unit suite, Vitest's, has no backend and fakes none: a
 test calls a function with its arguments, or draws one component with props built by hand in the
 test. Which suite a test belongs in is the change discipline's to say
-([`change-discipline.md`](change-discipline.md#a-behaviour-is-proven-at-the-lowest-layer-that-can-show-it)).
+([`change-discipline.md`](../../../docs/change-discipline.md#a-behaviour-is-proven-at-the-lowest-layer-that-can-show-it)).
 This page is the unit suite as built: its projects, what a component gets there and what it
 never gets, how a test is written, and how the suite is run and its failures read.
 
@@ -55,7 +55,7 @@ Its settings are `frontend/vitest.config.ts`, and what its tests share stands in
 | `plot.ts` | a series' plot as it is painted: `panelOf()`, a panel by its parts, and the marks, the hues and the strengths of its paths, `drawn()`, `fills()`, `strengths()` |
 | `tip-lines.ts` | `said()`, the lines of the pointer's panel as text, for the rules in Node that give them |
 | `timeline.ts`, `document.ts`, `alert.ts`, `pilots-work.ts`, `things.ts`, `project.ts`, `draft.ts`, `plan.ts`, `people.ts`, `conditions.ts`, `chat-lines.ts`, `dashboard.ts`, `dashboard-series.ts`, `items.ts`, `reader.ts`, `fleet.ts` | an area's data, invented, by builders: the timeline's items, a document and Pilot's alert on one, each with its parts, an action Pilot claimed and the work item that does it, what a link of Pilot's own names, a project's head and the work that runs in it, a draft's text and the writes of its asks, a plan's steps and notes, with the look of a step's sign, who is signed in, what holds all work, a chat's records by who sent them and in which turn, the dashboard's answers, its series and their events apart, each with the catalogue's words it is read with, the items of its drawer's list, a conversation's calls, its reading and its texts, and one whole, `SPICES`, the fleet's environments |
-| `listed-tests.ts` | the names a gate lists and runs again ([`suites.md`](suites.md#the-tests-that-went-red-run-again-alone)) |
+| `listed-tests.ts` | the names a gate lists and runs again ([`suites.md`](../../../docs/suites.md#the-tests-that-went-red-run-again-alone)) |
 
 `capabilities.browser.test.tsx` and `capabilities.touch.test.tsx` there are the suite's own proof:
 what a test on each kind of page can lean on, each on a piece of the app, and what fails one. What
@@ -305,7 +305,7 @@ typo that is not there.
   the module read as it loaded. Each test sets what it rests on at its own start, under keys and ids
   of its own, which `own('kept/D1')` gives: the same all through a run of the test, and another in
   the next. A gate that runs a red test again repeats it on the same page
-  ([`suites.md`](suites.md#the-tests-that-went-red-run-again-alone)), and one that
+  ([`suites.md`](../../../docs/suites.md#the-tests-that-went-red-run-again-alone)), and one that
   met its own leavings there would be red at each repeat.
 - **React gives each warning once a page**, and a file is a page. Of a file's tests that draw the
   same fault the first alone fails, so the file is run again once that one is mended.
@@ -336,11 +336,11 @@ that has none needs `pnpm generate:api:build` before it.
 
 **The suite takes no test suite lock**, though it runs on four workers: it starts no backend and no
 database, so it starts at once, whatever else runs on the node. A gate runs it whole, whatever the
-phase changed ([`suites.md`](suites.md#the-tests-a-gate-selects)): that takes about a minute and a
+phase changed ([`suites.md`](../../../docs/suites.md#the-tests-a-gate-selects)): that takes about a minute and a
 half on the four workers.
 
 **In CI it is a stage and a Job of its own**, `Test frontend-unit`, whose Job starts once Playwright's
-is over ([`deployment.md`](deployment.md#the-build)): `run-suite --suite frontend-unit` installs the
+is over ([`deployment.md`](../../../docs/deployment.md#the-build)): `run-suite --suite frontend-unit` installs the
 packages and the browser, generates the API client and runs the tests, its report `frontend-unit.xml`,
 with no build of the app, no backend and no database. A test that needs one of those passes here, where the
 checkout has them, and fails there.

@@ -7,7 +7,7 @@ transcripts name, read from clones of the mirror, and the files' classes; and it
 conversation's reading to Pilot's backend. It is a component of PilotApp's own,
 `collector/`: a uv project in Python beside the backend's code (D255), with its own `uv.lock`,
 the package `pilot_collector` and the image `registry:5000/pilot-collector`. Each stage runs it as
-a pod of its own beside the stage's fleet's home ([`deployment.md`](deployment.md#what-runs)).
+a pod of its own beside the stage's fleet's home ([`deployment.md`](../../../docs/deployment.md#what-runs)).
 What it carries between walks is in its memory alone, and Pilot is the cursor: a restart is an
 ordinary walk.
 
@@ -698,7 +698,7 @@ context to what the file copies. The image holds the environment alone, at `/app
 which the clones are made, fetched and read with. Its build fails where that user cannot load the
 process. `PilotApp/Build-Main` runs the collector's tests in its stage `Test collector` and builds
 the image in `Build pilot-collector image`
-([`deployment.md`](deployment.md#the-build)).
+([`deployment.md`](../../../docs/deployment.md#the-build)).
 
 ## Testing it
 
@@ -718,7 +718,7 @@ builder labels them.
 The walk against Pilot's routes is the backend suite's, `backend/tests/collector/walk/`. The
 backend's dev group takes the collector by path, so that a walk publishes into a database no other
 test uses meanwhile. Pilot is served by werkzeug's `make_server` on `committed_app`
-([`suites.md`](suites.md#the-backends-databases)), and the walk runs over the invented
+([`suites.md`](../../../docs/suites.md#the-backends-databases)), and the walk runs over the invented
 scenario's files written to a home of the test's ([`collection.md`](collection.md#testing-it)), with
 the stub labeller as its labeller and a folder of the home's as its mirror, so that a walk's
 publications carry the builder's labels and group; the stub notes each of its calls (`--calls`), so

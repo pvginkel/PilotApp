@@ -19,4 +19,4 @@ ModernAppTemplate stack (Flask on PostgreSQL, React + Vite, Playwright), with Vi
 frontend's unit tests. CI builds it and Argo CD deploys it: every green build, but one of docs or
 environment configuration alone, to the dev stage at `https://pilot-dev.home`, and production at
 `https://pilot.ginbov.nl` when the operator promotes it ([`docs/deployment.md`](docs/deployment.md)).
-The topic docs under [`docs/`](docs/) describe each part as built.
+The topic docs under [`apps/projects/docs/`](apps/projects/docs/) describe each part as built.

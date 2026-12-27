@@ -40,12 +40,12 @@ What the checks cannot show from here is reported as *not verified*: production 
 its store included, the status-matrix glue, which runs in production alone
 ([`deployment.md`](deployment.md#what-runs)), and YouTrack's deliveries, which reach production
 alone. On the dev stage a check delivers a card's change of state through the record's testing route
-`POST /api/testing/tracker-events/youtrack` ([`waits.md`](waits.md)). The dev stage's store is wired, and a check that needs it works it
+`POST /api/testing/tracker-events/youtrack` ([`waits.md`](../apps/projects/docs/waits.md)). The dev stage's store is wired, and a check that needs it works it
 (step 4.7). The KubeCoder controller is wired: what Pilot does with it is proven on two
 real turns against `kubecoder-dev` (§2, the fleet's live check), and `pilot-dev` shows that its
 backend reaches that controller (step 4.3). A check that needs a work item on the dev stage places
 one by repository through the record's testing route `POST /api/testing/projects/<id>/work`
-([`projects.md`](projects.md)), whose start makes or takes an environment of Pilot's own on
+([`projects.md`](../apps/projects/docs/projects.md)), whose start makes or takes an environment of Pilot's own on
 `kubecoder-dev`, which needs that controller up; where it does not answer, the dev stage's gold bar
 reads the controller unreachable, and what the check would prove is *not verified*.
 
@@ -100,7 +100,7 @@ Any other slice goes on to step 3, and its criteria are settled on `pilot-dev`.
 
 The dev stack is the backend (Flask, debug mode) on 3501, which serves the SSE stream too, the Vite
 dev server on 3500, the editors' proxy on 3504 and the fake editor on 3505
-([`codeproxy.md`](codeproxy.md#the-fake-editor)), all in the `modern-app` tool container, against
+([`codeproxy.md`](../apps/projects/docs/codeproxy.md#the-fake-editor)), all in the `modern-app` tool container, against
 the `pilot` database on the environment's PostgreSQL sidecar. `scripts/dev.py` builds the last two,
 whose failed build starts nothing, and starts all four; it runs until stopped, so start it in the
 background under a timeout:
@@ -140,7 +140,7 @@ Then the slice's own checks: every acceptance criterion in `verification.json` t
 exercised against it through the API, or through the UI with Playwright. The data a check writes is
 invented and goes into this environment's own dev database, which nothing else reads. A check that
 wants projects, items and a plan to work on loads the dev seed first, an invented record
-([`record.md`](record.md)); the command recreates the database from the migrations:
+([`record.md`](../apps/projects/docs/record.md)); the command recreates the database from the migrations:
 
 ```bash
 cexec modern-app sh -c 'cd apps/projects/backend && uv run cli load-test-data --yes-i-am-sure'
@@ -149,7 +149,7 @@ cexec modern-app sh -c 'cd apps/projects/backend && uv run cli load-test-data --
 ### The sync's live proof
 
 A slice that changes the sync, at either end
-([`sync.md`](sync.md)), runs its script (D009) with the stack up, from the repo root:
+([`sync.md`](../apps/projects/docs/sync.md)), runs its script (D009) with the stack up, from the repo root:
 
 ```bash
 scripts/sync-live-proof.py
@@ -172,7 +172,7 @@ in it.
 
 A slice that changes how Pilot works the KubeCoder fleet (the controller's client, the fleet stream,
 an environment's create, take, reset, start, stop or delete, a session's start, send or relay:
-[`controller.md`](controller.md), [`sessions.md`](sessions.md)) proves it (D019) on two real turns
+[`controller.md`](../apps/projects/docs/controller.md), [`sessions.md`](../apps/projects/docs/sessions.md)) proves it (D019) on two real turns
 against KubeCoder's dev stage, `https://kubecoder-dev.home`, with the stack up; a check of the
 slice's own that needs the fleet rides on the same turns. The dev stage is a KubeCoder instance of
 its own, not production. The check places two work items of `pvginkel/KubeCoderTestRepo` by
@@ -181,7 +181,7 @@ environment of its own there, a managed one of Pilot's bearer; the second takes 
 and resets it; Pilot's timers then stop it and delete it. The stopped `pvginkel/KubeCoderTestRepo`
 environments the controller lists are the operator's: Pilot takes, resets and deletes only what it
 created, and the one act it may make on one of the operator's is the stop that makes room where the
-node's cap refuses one of its starts ([`controller.md`](controller.md#room-made-at-the-nodes-cap)),
+node's cap refuses one of its starts ([`controller.md`](../apps/projects/docs/controller.md#room-made-at-the-nodes-cap)),
 which a node below its cap, the check's precondition, keeps from happening. Its waits come to 56
 minutes at most (the create and the first turn 20, the reset and the second turn 20, the delete
 timer 10, the rest 6), so a slice that runs it starts the stack with `timeout 4500` rather than
@@ -353,7 +353,7 @@ and only that, before it runs again: step 1's seed recreates the database step 8
    `running` under Pilot's claim, or `t|t|f|stopping` or `t|t|f|stopped` once the shutdown timer has
    stopped it, 60 s after the turn's end; the controller's `name` is `None`. The second start takes
    it, the first of the repository's free ones in the take's order
-   ([`controller.md`](controller.md#the-pool)), its claim and its delete cleared, renames it the
+   ([`controller.md`](../apps/projects/docs/controller.md#the-pool)), its claim and its delete cleared, renames it the
    second project's slug and writes `Preparing <slug-2>…`; then it stops it, unless it is stopped,
    waits for its settled `stopped`, resets it (`POST …/reset`) and awaits the bring-up the reset
    ends in, with no start after it:
@@ -546,7 +546,7 @@ production then shows its users is the operator's to see; nothing here signs in 
 `https://pilot.ginbov.nl`.
 
 A slice whose change to PilotProjects needs the store reset ends its close-out with an `action`
-entry that names the store's update ([`store-update.md`](store-update.md)) on production, which an
+entry that names the store's update ([`store-update.md`](../apps/projects/docs/store-update.md)) on production, which an
 agent runs on the operator's standing word (D135, 2026-11-04):
 
 ```bash
@@ -560,11 +560,11 @@ cexec iac kubectl --kubeconfig ~/.kube/config-prd-write --context prd -n pilot-p
 ```
 
 The first three lines are owed only where a promotion comes first, the pod's name read before it
-([`store-update.md`](store-update.md#the-command)). The update holds the store's work, stops, resets
+([`store-update.md`](../apps/projects/docs/store-update.md#the-command)). The update holds the store's work, stops, resets
 and starts production's store onto PilotProjects' `main`, which carries what the slice pushed,
 retries the jobs it stopped and lifts the hold, printing each phase until the lift; while
 production's record names no store, it is the switch instead, which creates production's
-`pilot-store` ([`store-update.md`](store-update.md#the-switch)). The entry says
+`pilot-store` ([`store-update.md`](../apps/projects/docs/store-update.md#the-switch)). The entry says
 how: no PilotApp environment can `exec` into `pilot-prd`, and
 PilotApp takes no `kubePrdWrite`, so the agent hands the command to a session in an Ansible
 environment, which has production's write, and reads its output back. Where the promotion's action is due too, it comes

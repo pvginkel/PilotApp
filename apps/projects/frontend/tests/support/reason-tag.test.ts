@@ -109,7 +109,7 @@ describe('The reason of a Playwright test', () => {
     const [{ message }] = said("test('opens', async () => {});");
 
     expect(message).toContain('@wire (a round trip to the server), @live (a live update), @flow (');
-    expect(message).toContain('is a unit test (docs/change-discipline.md, docs/unit-tests.md)');
+    expect(message).toContain("is a unit test (docs/unit-tests.md, and the root's docs/change-discipline.md)");
     expect(message).not.toContain('@harness');
     expect(said("test('opens', async () => {});", 'tests/work/harness.spec.ts')[0].message).toContain('@harness (');
     expect(said(tagged("['@core', '@wires']"))[0].message).toMatch(/^@wires is no tag of this suite's\. .*@cache \(.*@core, @preview, @slow/);

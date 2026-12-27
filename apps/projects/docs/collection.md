@@ -495,7 +495,7 @@ date, never an edit of a row.
 gives another rate than a Price held for its model, kind, context size and moment refuses the load
 whole, "a rate that changed is a new row with its own date", writing nothing. A model the file names
 that Pilot has not met is written. A deploy runs it after the migrations, so a refused load fails
-the deploy's `migrate` init container ([`deployment.md`](deployment.md#what-runs)), and so does the
+the deploy's `migrate` init container ([`deployment.md`](../../../docs/deployment.md#what-runs)), and so does the
 load of the dev seed. A load and the publications take turns (`prices_turn`): a load waits for the
 publications in flight and holds off the next until it has committed, so that no Call is priced at
 the Prices of before a load and written after it.

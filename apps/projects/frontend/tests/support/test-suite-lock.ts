@@ -30,8 +30,8 @@ const LOCK_FILE = join(SPEC_REPO, '.locks', 'test-suite.lock');
 
 // Set to `1`, it asks a run to wait for the lock, in both suites. Every gate sets it, one that runs a
 // selection of the suite as much as one that runs it whole: the `test` verbs of
-// .kubecoder/project.yaml, and the direct runs of docs/suites.md. `cexec` hands its caller's
-// variables on, so it stands before the `cexec` of a command.
+// .kubecoder/project.yaml, and the direct runs of the root's docs/suites.md. `cexec` hands its
+// caller's variables on, so it stands before the `cexec` of a command.
 export const WAIT_VARIABLE = 'TEST_SUITE_LOCK_WAIT';
 
 // How long a run has waited when it first says so.

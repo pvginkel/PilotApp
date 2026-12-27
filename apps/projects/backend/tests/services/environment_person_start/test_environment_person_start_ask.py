@@ -1,4 +1,4 @@
-"""Pilot's start of an environment for a person (F183.1, F183.3 to F183.5, F183.7; DB 683): the room made for it never stops one a person is in now or a Session of Pilot's holds (`TestTheRoom`); a request's ask is answered once KubeCoder accepted the start (`TestTheAsk`), and every end is told to every person (`TestTheEndIsTold`). The answer's and the event's shape is a surface, the browser's (`docs/change-discipline.md`): `TestTheAsk` and `TestTheEndIsTold` pin it whole."""
+"""Pilot's start of an environment for a person (F183.1, F183.3 to F183.5, F183.7; DB 683): the room made for it never stops one a person is in now or a Session of Pilot's holds (`TestTheRoom`); a request's ask is answered once KubeCoder accepted the start (`TestTheAsk`), and every end is told to every person (`TestTheEndIsTold`). The answer's and the event's shape is a surface, the browser's (the root's `docs/change-discipline.md`): `TestTheAsk` and `TestTheEndIsTold` pin it whole."""
 
 import json
 import threading

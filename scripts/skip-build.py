@@ -36,7 +36,7 @@ from typing import Any
 
 PUSH = "com.cloudbees.jenkins.GitHubPushCause"
 
-FOLDERS = ("docs/", ".kubecoder/", ".vscode/")
+FOLDERS = ("docs/", "apps/projects/docs/", ".kubecoder/", ".vscode/")
 FILES = (".aiworkflowrc", "PilotApp.code-workspace")
 """What a change to alone leaves nothing to build, beside the Markdown at the
 repository's root: the docs, and what configures the development environment.

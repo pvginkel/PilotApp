@@ -70,7 +70,7 @@ outside its limits, before calling.
   answer's, and the server's instructions, pinned word for word in
   `backend/tests/pilot_mcp/server/` (`WORK_SURFACE`, `WORK_INSTRUCTIONS`, `STORE_SURFACE`,
   `STORE_INSTRUCTIONS`, `PROJECTS_SURFACE`, `PROJECTS_INSTRUCTIONS`). A change to them is a change
-  to a contract ([`change-discipline.md`](change-discipline.md)).
+  to a contract ([`change-discipline.md`](../../../docs/change-discipline.md)).
 
 | Setting | Default | |
 |---|---|---|
@@ -84,7 +84,7 @@ outside its limits, before calling.
 The last four are the projects surface's: while one of them is unset or empty, the surface refuses
 every call and the rest of the process serves. It needs no database or `FLASK_ENV`. In each stage's
 pod it is the container `mcp`, behind its own intranet host, the surface's settings from the stage's
-Secrets ([`deployment.md`](deployment.md)). The dev stack runs none: `Procfile.dev`
+Secrets ([`deployment.md`](../../../docs/deployment.md)). The dev stack runs none: `Procfile.dev`
 starts the backend and Vite alone.
 
 ## Handed to every session
@@ -636,7 +636,7 @@ block's `in_chat` ([`timeline.md`](timeline.md)).
 `pilot-projects` is any session's: its tools read the projects Pilot manages, their items and their
 files, and what their work cost and how it went, answer where each repository of the fleet sits, start a draft, talk to Pilot about one, and load the workflow's views and ratios into the
 dashboard, for a session in any environment that holds the surface's token, which
-every environment of KubeCoder's production fleet does ([`deployment.md`](deployment.md#secrets)).
+every environment of KubeCoder's production fleet does ([`deployment.md`](../../../docs/deployment.md#secrets)).
 Nothing of it is a session's of Pilot's: it takes no session's bearer, and its calls write no
 effect.
 
@@ -645,7 +645,7 @@ effect.
   compared in constant time, and any other is a `401` (`AUTHENTICATION_REQUIRED`), "Cannot call
   Pilot's projects because the request does not carry their token". The token is one value for
   both stages (D207), so a session pointed at dev's surface sends what it sends production's
-  ([`deployment.md`](deployment.md)); the API never sees it. While one of the surface's four
+  ([`deployment.md`](../../../docs/deployment.md)); the API never sees it. While one of the surface's four
   settings is unset or empty, the server is not mounted and the door answers every request to it
   `503` (`SERVICE_UNAVAILABLE`), "Cannot call Pilot's projects because this Pilot is not set up to
   serve them", while the two other servers and the probes serve on; the process logs "The projects
@@ -808,10 +808,10 @@ the engine's a data tool passes on, a definition, a note or a refusal (`TestTheP
 `test_the_data_tools_answers_and_refusals_keep_the_outsides_words`). What the tools do not say,
 the map of a project's folder, which file or data tool answers which question, a thing's token
 and how a view's state is written, is the skill `kubecoder:pilot-usage` in KubeCoderConfig's
-`kubecoder` plugin, kept as the tree and the tools are ([`slice-doc-plan.md`](slice-doc-plan.md)).
+`kubecoder` plugin, kept as the tree and the tools are ([`slice-doc-plan.md`](../../../docs/slice-doc-plan.md)).
 
 **Reaching it.** The surface is at `https://<mcp.host>/mcp/projects`, `pilot-mcp.home` on production
-and `pilot-dev-mcp.home` on dev ([`deployment.md`](deployment.md)). A session reaches it through
+and `pilot-dev-mcp.home` on dev ([`deployment.md`](../../../docs/deployment.md)). A session reaches it through
 the fleet's shared `~/.claude.json`, whose entry is the operator's to write: production's surface
 unless the environment's `PILOT_PROJECTS_URL` names dev's, the environment's `PILOT_PROJECTS_TOKEN`
 as its bearer, and the two caller headers from the environment's id and its session's name. Pilot's

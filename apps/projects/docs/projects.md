@@ -760,7 +760,7 @@ answers only in testing mode ([`sign-in.md`](sign-in.md)).
   under a subject no one signs in with, and answers `201` `{handle, name, avatar_slot}`; it refuses
   what the handle step refuses.
 - `POST /api/testing/service-users` `{handle, name, subject}` makes a service user's row as
-  `create-service-user` does ([`deployment.md`](deployment.md)), on a stage where no one runs the
+  `create-service-user` does ([`deployment.md`](../../../docs/deployment.md)), on a stage where no one runs the
   command, and answers `201` with the same body; it refuses what the command refuses.
 - `POST /api/testing/environments` `{id, name, store?}` puts an environment on the record (`409` for a
   taken id); with `"store": true` it is the store the record names, Pilot's own of use `store`

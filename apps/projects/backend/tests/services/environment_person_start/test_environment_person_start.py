@@ -12,8 +12,8 @@ answered once KubeCoder accepted the start (`TestTheAsk`), and every end is
 told to every person (`TestTheEndIsTold`).
 
 The answer's and the event's shape is a surface, the browser's
-(`docs/change-discipline.md`): `TestTheAsk` and `TestTheEndIsTold` pin it
-whole."""
+(the root's `docs/change-discipline.md`): `TestTheAsk` and `TestTheEndIsTold`
+pin it whole."""
 
 from datetime import UTC, datetime
 

@@ -376,7 +376,7 @@ With no key, nothing is pushed: the jobs `notification` and `alarm` and the time
 not registered, `GET /api/web-push` answers `null`, and no browser can turn notifications on. A
 page's beat and the switches still move the record. The two seconds between a member's pushes and a
 page's ninety seconds are constants, `NOTIFICATION_SPACING_SECONDS` and `EXPIRY_SECONDS`. Each
-deployed stage's key is in [`deployment.md`](deployment.md); the dev stack runs with none.
+deployed stage's key is in [`deployment.md`](../../../docs/deployment.md); the dev stack runs with none.
 
 The metric, on the backend's `/metrics`: `pilot_web_push_sends_total{outcome}`, each push to a
 browser's push service, `sent`, `gone`, `refused` or `unanswered`.

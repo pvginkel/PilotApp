@@ -714,9 +714,9 @@ client (`backend/tests/api/test_repositories.py`'s `configured`, and the OIDC ap
 | `ENVIRONMENT_DELETE_AFTER_SECONDS` | 604800 | how long an environment of the pool stands free before the delete timer deletes it, 7 days; above 0 |
 | `ENVIRONMENT_IDLE_STOP_AFTER_SECONDS` | unset | how long a running environment Pilot does not hold stands unused, by its last use, KubeCoder's or Pilot's start of it for a person, and its pod's start, before the idle stop stops it; above 0; unset, the idle stop is off |
 
-Each deployed stage's are in [`deployment.md`](deployment.md). The dev stack runs with no controller
+Each deployed stage's are in [`deployment.md`](../../../docs/deployment.md). The dev stack runs with no controller
 unless `backend/.env` sets one, as the fleet's live check does against KubeCoder's dev stage
-([`slice-test-plan.md`](slice-test-plan.md) §2).
+([`slice-test-plan.md`](../../../docs/slice-test-plan.md) §2).
 
 ## The fake
 

@@ -18,17 +18,18 @@ actually reached it.
 
 ## The surfaces
 
-### 1. `docs/`
+### 1. `apps/projects/docs/` and `docs/`
 
-Small topic docs, one subject each. The design record in `../PilotAppSpecs/design/` is the input
-the application is built from, not its documentation: as slices build what it describes, the design
-*as built* lands in topic docs here (the record and its schema, the block DSL, the MCP tools, the
-sidecar protocol, the server's jobs, the deployment), and a topic doc never points a reader at the
-design record for how something works. This repo is public and the spec repo is not, so a doc here
-has to stand on its own.
+Small topic docs, one subject each: one on the app sits in `apps/projects/docs/`, and one on the
+whole repository in `docs/`, beside this plan. The design record in `../PilotAppSpecs/design/` is
+the input the application is built from, not its documentation: as slices build what it describes,
+the design *as built* lands in topic docs here (the record and its schema, the block DSL, the MCP
+tools, the sidecar protocol, the server's jobs, the deployment), and a topic doc never points a
+reader at the design record for how something works. This repo is public and the spec repo is not, so
+a doc here has to stand on its own.
 
-The change discipline, this plan, the suites, the delivery and the slice testing strategy live here
-too. A slice that changes what they describe (a service that is now runnable, a live check that is
+The change discipline, this plan, the suites, the delivery and the slice testing strategy live in
+`docs/`. A slice that changes what they describe (a service that is now runnable, a live check that is
 now written, a deployment that now exists) updates them. Acceptance works from them right after this
 phase, so a check the slice's own acceptance needs is on the page by then.
 
@@ -61,10 +62,10 @@ how Pilot is run or deployed) keeps it true. Its status line is no slice's to ch
 
 Loaded every turn by every agent the pipeline spawns, so it stays at about one screen and states
 each fact once. This phase leaves it alone unless a standing rule it states changes, or a new
-topic doc takes its one line under Key documentation: what a slice built goes into a `docs/` topic
-doc, never into `CLAUDE.md`. When a new standing rule belongs there, something else moves out to a
-`docs/` topic doc so that the file does not grow. Nothing the pipeline reads by machine goes in it;
-that is `.aiworkflowrc`'s job.
+topic doc takes its one line under Key documentation: what a slice built goes into a topic doc, never
+into `CLAUDE.md`. When a new standing rule belongs there, something else moves out to a topic doc so
+that the file does not grow. Nothing the pipeline reads by machine goes in it; that is
+`.aiworkflowrc`'s job.
 
 ### 5. Consumers in other repos
 
@@ -80,7 +81,7 @@ the close-out report so the operator can file the change against its owner.
 One surface there this phase checks whatever the slice's phases touched: the skill
 `kubecoder:pilot-usage`, in KubeCoderConfig's `kubecoder` plugin
 (`kubecoder/skills/pilot-usage/SKILL.md`), which a session loads before it uses `pilot-projects`
-([`mcp.md`](mcp.md#the-projects-surface)). It carries what the tools and the files do not say: what
+([`mcp.md`](../apps/projects/docs/mcp.md#the-projects-surface)). It carries what the tools and the files do not say: what
 a project and its items are, each path of a project's folder with what it holds, the meanings no
 file gives, the done causes' among them, recipes by question, which data tool answers which
 question and a thing's token, the tutorial of a view's state, and when `start_project` is the call.
@@ -93,7 +94,7 @@ which is the rule, it edits nothing there: the close-out report gets an entry wi
 passage and the new text whole, so that whoever takes it has only to make it.
 
 The tutorial of a view's state, the dashboard's query language the data tools read
-([`dashboard.md`](dashboard.md#a-views-state), [`data-tools.md`](data-tools.md)), is held twice
+([`dashboard.md`](../apps/projects/docs/dashboard.md#a-views-state), [`data-tools.md`](../apps/projects/docs/data-tools.md)), is held twice
 and taught the same: in that skill, for a session outside Pilot's store, and in PilotProjects'
 `rules/views.md`, for Pilot's own sessions. A slice that changes the state's grammar, a part, its
 form or its normal form, or how a data tool's answer hands a view back, owes both the change, each

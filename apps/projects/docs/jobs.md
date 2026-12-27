@@ -106,7 +106,7 @@ waiter joins the threads within the coordinator's budget, `GRACEFUL_SHUTDOWN_TIM
 template's setting, 600 s by default, 20 s in both deployed stages). Every thread is a daemon, so
 the process exits at the end of the budget even with a loop still running: whatever it was doing,
 the next process resumes from the rows. The pod's timing around it is in
-[`deployment.md`](deployment.md).
+[`deployment.md`](../../../docs/deployment.md).
 
 Each write a job makes is conditional on rows it reads under their lock. Four cases need that:
 
@@ -116,7 +116,7 @@ Each write a job makes is conditional on rows it reads under their lock. Four ca
 - **The CLI's commands** run in a second process on the same database.
 - **A pod deleted or evicted outside a roll** is replaced at once, `Recreate` ordering a roll's pods
   alone, and until it has stopped both backends run every job. A roll never runs two
-  ([`deployment.md`](deployment.md#the-roll)).
+  ([`deployment.md`](../../../docs/deployment.md#the-roll)).
 
 The lock is the Session row's for a relay, a start, the release of a held one, the hard stop, a nudge
 and a send. It is the Environment row's for the halt file's write or delete, the shutdown and delete

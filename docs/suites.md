@@ -30,7 +30,7 @@ push, `PilotApp/Build-Main`, is the second full run. A session that reads a coun
 of the driver's run, which the row it is given names, so that a suite that collected nothing is not
 taken for a green one. A test log ends on its suite's count: the backend's and the collector's
 `N passed in …`, Playwright's `N skipped` and `N passed (…)`, the frontend's unit suite's
-([`unit-tests.md`](unit-tests.md)) `Test Files  N passed (N)` and `Tests  N passed (N)`, its start
+([`unit-tests.md`](../apps/projects/docs/unit-tests.md)) `Test Files  N passed (N)` and `Tests  N passed (N)`, its start
 and its duration after them, and the sidecar's and the editors' proxy's a line per package, `ok`, or
 `?` for one with no tests, as each program's `cmd/` is. No gate is known red, so a red is the work's
 own until a run on an earlier commit shows it older. A row that says `nothing ran` found nothing to
@@ -38,10 +38,10 @@ run and counts nothing.
 
 **A targeted check runs on one process**: the backend with a plain `uv run pytest <tests>`,
 Playwright at `--workers 1`, its config's own count, once `cexec go apps/projects/codeproxy/scripts/build.sh`,
-from the root, has built the two programs its worker runs ([`ui.md`](ui.md#testing-it)). It takes no
+from the root, has built the two programs its worker runs ([`ui.md`](../apps/projects/docs/ui.md#testing-it)). It takes no
 lock and starts at once. A run expected to take more than about 5 minutes is no targeted check
 ([the lock](#the-test-suite-lock)). The frontend's unit suite, which never takes the lock, is given
-the files, or one test ([`unit-tests.md`](unit-tests.md#running-it)).
+the files, or one test ([`unit-tests.md`](../apps/projects/docs/unit-tests.md#running-it)).
 
 ## The tests a gate selects
 
@@ -177,7 +177,7 @@ A session runs the whole gate itself only on a tree the driver ran nothing again
 rebased ([`slice-delivery.md`](slice-delivery.md#where-the-session-delivers)): the build and lint
 verbs, and each suite once, directly, at its verb's settings, its counts read from that run (D279).
 The backend runs on eight processes, Playwright at four workers on the test-mode build
-([`ui.md`](ui.md#testing-it)), once the editors' proxy and the fake editor that its workers run are
+([`ui.md`](../apps/projects/docs/ui.md#testing-it)), once the editors' proxy and the fake editor that its workers run are
 built, and the frontend's unit suite, the collector, the sidecar and the editors' proxy as their
 verbs run them. A `kc project` verb prints its output only on failure, so read its exit code
 directly and never through a pipe; a direct run writes its output to a file under `tmp/` and has its
@@ -309,7 +309,7 @@ A backend test errors at its teardown, too, where the app sent a statement over 
 before an expanding IN list's ids are filled in, and one sent as text, through `exec_driver_sql`, as
 sent. One kept whole over 2,000 carries its own bound beside it in the code,
 `.execution_options(max_statement_length=<bound>)`, as the holds query of what Pilot is working on
-does ([`round-trip.md`](round-trip.md)), and fails only over that. The error gives the length, the
+does ([`round-trip.md`](../apps/projects/docs/round-trip.md)), and fails only over that. The error gives the length, the
 bound, where the statement was sent and its text. A statement is the app's where the innermost
 frame of the backend's own code that sends it is in `app/` or `pilot_mcp/`: a test's own, a
 migration test's read of the schema among them, is let be, and a test that has the app send one on

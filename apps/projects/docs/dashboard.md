@@ -419,7 +419,7 @@ Every read of the engine runs inside `Bounds.read` (`bounds.py`, the container's
   `statement_timeout` is set, `SET LOCAL`, to what is left. So the wait for a slot and the
   statements together end within the timeout, by default below the 60 s the proxies in front of
   `/api/` wait for an answer. Both are per transaction, as the pooler in transaction mode requires
-  ([`deployment.md`](deployment.md#the-database)).
+  ([`deployment.md`](../../../docs/deployment.md#the-database)).
 - **`work_mem` is never raised**: every statement runs at the cluster's own.
 - **A view's reads parallel, a count's serial**: a view's read, the one a person waits on, runs at
   the cluster's own parallel workers; a count task's read at none, `max_parallel_workers_per_gather`
@@ -454,7 +454,7 @@ Every read of the engine runs inside `Bounds.read` (`bounds.py`, the container's
   naming the wait.
 
 The engine's statements run longer than the suite's statement cap and declare their own bound
-([`suites.md`](suites.md#what-a-tests-teardown-checks)).
+([`suites.md`](../../../docs/suites.md#what-a-tests-teardown-checks)).
 
 How much one answer carries is `Limits` (`limits.py`, the container's `dashboard_limits`), one
 object of the process: a series' 2,000 points and a panel's 4,000 dots, a list's 2,000 items, and
@@ -515,7 +515,7 @@ The collector serves a conversation's reading, its texts, to the backend alone
   it, in `DASHBOARD_READINGS_DIR`, at most `DASHBOARD_READINGS_MAX_BYTES` of them, the least
   recently read evicted first and the reading just kept never, so one reading over the bound is kept
   alone. A process takes the files a process before it kept. Each stage mounts a scratch volume of
-  the pod's there ([`deployment.md`](deployment.md#what-runs)).
+  the pod's there ([`deployment.md`](../../../docs/deployment.md#what-runs)).
 
 The reader's routes (`reader.py`, `ReaderService`) take a conversation by its transcript's id and
 the view's state, and read the calls a conversation's calls answer, so that the reader's calls are
@@ -614,7 +614,7 @@ has committed, so that the next read offers what it wrote; a saved view is read 
 work type; *Work types*, the same By work type, colored by model; and *Where the week went*, the
 cost of each of the last eight quota weeks and the overhead ratio, colored by source. A deploy
 makes the stored ones what the release holds, matched by key, a changed one in place with its
-stars, after the migrations ([`deployment.md`](deployment.md#what-runs)), and so does the dev
+stars, after the migrations ([`deployment.md`](../../../docs/deployment.md#what-runs)), and so does the dev
 seed's load.
 
 ### The workflow's load
@@ -707,7 +707,7 @@ Pilot's three system views and the five quick filters, the price file's Prices a
 quota weeks, which the revisions and `post_migration_hook` write into the suite's template. The load
 is pinned on an invented file of the workflow's, `tests/fixtures/workflow_views.json`. A test of a
 statement's plan reads it on `cloned_app`, a clone of the template that no other test has written to
-([`suites.md`](suites.md#the-backends-databases)), as what earlier tests wrote weighs in the
+([`suites.md`](../../../docs/suites.md#the-backends-databases)), as what earlier tests wrote weighs in the
 planner's estimates, though it was rolled back or emptied. The refusals' texts are pinned in
 `tests/dashboard/test_refusal.py` and the file of states, and the tally's figures
 ([`collection.md`](collection.md#testing-it)) in `tests/dashboard/test_tally.py`. A read's stop is

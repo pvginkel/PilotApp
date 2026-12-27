@@ -710,7 +710,7 @@ not seen.
 The brain runs on one model and one effort, for the chat and every job alike, each a setting of the
 deployment (D066): no chat and no task has its own, and the brain has no tool to change its own; it
 starts sub-agents where it wants another model. Each stage's values set the first three
-([`deployment.md`](deployment.md)), and `CREATE_REFUSALS_MAX` is the backend's default on both. The chat's counter is
+([`deployment.md`](../../../docs/deployment.md)), and `CREATE_REFUSALS_MAX` is the backend's default on both. The chat's counter is
 `pilot_chat_handbook_changed_total{project}` (above).
 
 ## Testing it

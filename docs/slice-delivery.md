@@ -144,14 +144,14 @@ Each push starts its repo's jobs, and each is followed to its end:
 | PilotProjects, AIWorkflow, KubeCoderConfig | nothing |
 
 **A PilotApp push of docs alone builds nothing.** Where only docs or environment configuration
-changed since the last green build (`docs/`, the root's Markdown, `.kubecoder/`, `.vscode/`, the
-workspace file and `.aiworkflowrc`: `scripts/skip-build.py`), `PilotApp/Build-Main` runs no test,
-builds no image, moves no `dev-latest`, writes no pin and ends green. Its description opens with
-`Skipped:` and names that green build. Nothing rolls, so `pilot-dev` stays as it was and no
-[deployed check](slice-test-deployed.md) is owed. The build judges everything since the last green
-one, not the push alone, so such a push after a red or a superseded build runs everything, and so
-does a build a person starts; its console says why. Either way the push is made and followed as any
-other.
+changed since the last green build (`docs/`, `apps/projects/docs/`, the root's Markdown,
+`.kubecoder/`, `.vscode/`, the workspace file and `.aiworkflowrc`: `scripts/skip-build.py`),
+`PilotApp/Build-Main` runs no test, builds no image, moves no `dev-latest`, writes no pin and ends
+green. Its description opens with `Skipped:` and names that green build. Nothing rolls, so
+`pilot-dev` stays as it was and no [deployed check](slice-test-deployed.md) is owed. The build
+judges everything since the last green one, not the push alone, so such a push after a red or a
+superseded build runs everything, and so does a build a person starts; its console says why. Either
+way the push is made and followed as any other.
 
 `PilotApp/Promote-PRD` has no trigger, and nothing here starts it.
 

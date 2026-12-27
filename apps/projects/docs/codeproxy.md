@@ -159,7 +159,7 @@ does not start with a required one missing or any malformed, and names each in i
 | `EXTENSIONS_KEY_SECRET` | required | the proxy's half of the key above, a secret |
 | `PORT` | 3504 | the port it listens on, on every address |
 
-What each stage gives it is in [`deployment.md`](deployment.md#what-runs).
+What each stage gives it is in [`deployment.md`](../../../docs/deployment.md#what-runs).
 
 ## Its image
 
@@ -167,7 +167,7 @@ What each stage gives it is in [`deployment.md`](deployment.md#what-runs).
 run on: the proxy alone, one static binary on `scratch`, with the builder's CA bundle, which holds
 the public CAs and the homelab root. It runs as uid and gid 65532 and has no shell.
 `PilotApp/Build-Main` tests the module in its stage `Test codeproxy` and builds the image in
-`Build pilot-codeproxy image` ([`deployment.md`](deployment.md#the-build)).
+`Build pilot-codeproxy image` ([`deployment.md`](../../../docs/deployment.md#the-build)).
 
 ## The fake editor
 

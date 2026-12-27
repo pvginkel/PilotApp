@@ -6,7 +6,7 @@ The rules every code change in this repo obeys. This is the doc `.aiworkflowrc` 
 
 The design is not here. It is the design record in the spec repo, `../PilotAppSpecs/design/`, which
 is private; start at its README. As the code that builds it lands, the design as built goes into
-topic docs beside this one.
+topic docs, the app's in `apps/projects/docs/` and those on the whole repository beside this one.
 
 ## The design record is binding
 
@@ -146,7 +146,7 @@ no Claude session, no YouTrack and no GitHub: the server's jobs are tested again
 controller, a fake sidecar and a fake push service, a conversation's reading against a fake
 collector, the editors' proxy against a fake editor, the block DSL as a pure library, and the UI in
 two suites, its logic and its components in the frontend's unit suite
-([`unit-tests.md`](unit-tests.md)), with no backend and none faked, and what only the whole app
+([`unit-tests.md`](../apps/projects/docs/unit-tests.md)), with no backend and none faked, and what only the whole app
 shows in the Playwright suite, against the backend it boots per worker. It is green from any
 environment with no credentials. Checks that need the real fleet belong to the slice's Acceptance
 ([`slice-test-plan.md`](slice-test-plan.md)), not to the suite.
@@ -194,12 +194,12 @@ fraction of a second, and pays it again at every run.
   (D389), an API client, a replaced `fetch` or `EventSource`, a mocked module, a request interceptor
   or a recorded answer: a test fed so proves the answers its author imagined, and stays green when
   the server's change. Nor is a context made for tests to fill, in place of a read (D390). Lint and a
-  guard at run time fail one that tries ([`unit-tests.md`](unit-tests.md#what-no-test-gets)). The
+  guard at run time fail one that tries ([`unit-tests.md`](../apps/projects/docs/unit-tests.md#what-no-test-gets)). The
   guards are never weakened and never switched off for a file, and a comment that disables the lint
   rule needs the operator's approval, as a faked request in a spec does.
 - **A component that cannot be mounted without the backend is split, not fed.** The part that
   fetches stays, a thin container; the part that draws takes data and callbacks, a read among them
-  where it is the component's own ([`unit-tests.md`](unit-tests.md#what-a-component-may-be-handed)),
+  where it is the component's own ([`unit-tests.md`](../apps/projects/docs/unit-tests.md#what-a-component-may-be-handed)),
   and the test takes that part. Where the split is more than the change at hand can carry, the
   behaviour is proven in Playwright, under the tag of the reason that comes nearest, and the split is
   carded: the test is not bent to do without it.
@@ -252,7 +252,7 @@ This repo is public; the spec repo is not. No secret or token, and no excerpt of
 chat, transcript or decision document, goes into a commit here: the mockup replays real projects,
 and its data stays in the spec repo. Test fixtures and examples are invented, and no transcript's
 file is committed: a test's transcript is generated as the suite runs
-([`collection.md`](collection.md#testing-it)).
+([`collection.md`](../apps/projects/docs/collection.md#testing-it)).
 
 PilotApp is not alone in it. PilotProjects, AIWorkflow and Architecture are public too (`gh repo view
 pvginkel/<repo> --json visibility` answers for any other), and the rule holds in each. No secret goes

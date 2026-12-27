@@ -4,7 +4,7 @@ once, then each change told to every person's connections as
 answer. Each test runs it on the fleet consumer as the supervisor does, on a
 database of its own, against the fake controller.
 
-The event's shape is a surface, the browser's (`docs/change-discipline.md`):
+The event's shape is a surface, the browser's (the root's `docs/change-discipline.md`):
 `test_the_first_list_tells_every_person_the_whole_fleet` pins it whole."""
 
 import json

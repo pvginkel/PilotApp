@@ -57,7 +57,7 @@ Retry of it, once placed, makes them Pilot's again.
 A read takes all of it from a `Reading` of its own (`working_on_reading.Reading`), made after the
 read's last write and kept by no other read: every hold at once, by one query over the standing
 namings and the Works of their runs, kept whole over 2,000 characters by a bound of its own
-([`suites.md`](suites.md#what-a-tests-teardown-checks)), then the items that are Pilot's, a query
+([`suites.md`](../../../docs/suites.md#what-a-tests-teardown-checks)), then the items that are Pilot's, a query
 per state. A statement that reads a block held or an item Pilot's takes the ids the reading found.
 The reading joins `work.trigger_item_id` to `items.created_by_session_id`, and neither is indexed:
 an index goes on each once production's plans show the joins (D163).

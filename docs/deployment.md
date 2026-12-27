@@ -20,11 +20,11 @@ number):
 | Application and namespace | `pilot-dev` | `pilot-prd` |
 | Follows PilotDeploy's | `main` | `prd` |
 | Site | `https://pilot-dev.home`, internal | `https://pilot.ginbov.nl`, public |
-| Pilot's MCP server ([`mcp.md`](mcp.md)) | `https://pilot-dev-mcp.home/mcp`, internal | `https://pilot-mcp.home/mcp`, internal |
+| Pilot's MCP server ([`mcp.md`](../apps/projects/docs/mcp.md)) | `https://pilot-dev-mcp.home/mcp`, internal | `https://pilot-mcp.home/mcp`, internal |
 | Its projects surface | `https://pilot-dev-mcp.home/mcp/projects` | `https://pilot-mcp.home/mcp/projects` |
 | Images | `:dev-<n>` | `:prd-<n>` |
 | `STAGE` | `dev` | `prd` |
-| The record's testing endpoints ([`projects.md`](projects.md)) | answer a signed-in editor | refused, `400` |
+| The record's testing endpoints ([`projects.md`](../apps/projects/docs/projects.md)) | answer a signed-in editor | refused, `400` |
 | KubeCoder | `https://kubecoder-dev.home` | `https://kubecoder.home` |
 | Store environment ([below](#the-store-environments)) | the record's `pilot-store`, `pvginkel-pilotprojects-160b95` | the record's `pilot-store` once the store's update has created it; until then the hand-made `pvginkel-pilotprojects-8b0225` |
 | The store's `pilot-sync` | `:dev-latest` | `:prd-latest` |
@@ -59,19 +59,19 @@ dev until all of it is green. Its stages, in order:
 1. **`Checkout`** makes the tree whole, since nothing may write into it while the suites take their
    copies. It writes the commit to `frontend/git-rev`, which the suites' tree, which holds no
    `.git`, and the UI's image read, so that the profile menu names the commit the page is built from
-   ([`ui.md`](ui.md)); production's images being retagged from dev's, its menu names the commit of
+   ([`ui.md`](../apps/projects/docs/ui.md)); production's images being retagged from dev's, its menu names the commit of
    the build it promoted. It copies `backend/openapi-cache` over the link `frontend/openapi-cache`,
    which would dangle in the UI image's build context. And it judges whether the build has anything
    to do ([below](#a-push-of-docs-alone)).
 2. **`Build codeproxy`** builds the editors' proxy and the fake editor into `codeproxy/bin/`
    (`codeproxy/scripts/build.sh`, in the `golang` container). Every worker of the browser suite runs
    both, and the suite's Job has no Go to build them with, so they go to it with the tree
-   ([`codeproxy.md`](codeproxy.md#the-fake-editor)).
+   ([`codeproxy.md`](../apps/projects/docs/codeproxy.md#the-fake-editor)).
 3. **`Test and build images`** starts eight stages at once, of which the unit suite's waits for
    Playwright's to end. A red one stops no other, so a build's page names every failure:
    - `Test frontend`, the Playwright suite, once on a test-mode build under `vite preview`
-     ([`ui.md`](ui.md#testing-it)), at four workers;
-   - `Test frontend-unit`, the frontend's unit suite ([`unit-tests.md`](unit-tests.md)), with no build
+     ([`ui.md`](../apps/projects/docs/ui.md#testing-it)), at four workers;
+   - `Test frontend-unit`, the frontend's unit suite ([`unit-tests.md`](../apps/projects/docs/unit-tests.md)), with no build
      of the app, on the config's four workers. It starts its Job once `Test frontend` is over, green or
      red, so the time a build's page gives the stage has that wait in it;
    - `Test backend (1 of 2)` and `Test backend (2 of 2)`, a half of the backend's suite each
@@ -80,13 +80,13 @@ dev until all of it is green. Its stages, in order:
      this environment's `go` tool runs;
    - `Test codeproxy`, the same of `codeproxy/`, in that container;
    - `Test collector`, the collector's tests in the pod's `modern-app-toolchain` container, on the
-     image the suites' Jobs run ([`collector.md`](collector.md#testing-it)). A red one shows in its
+     image the suites' Jobs run ([`collector.md`](../apps/projects/docs/collector.md#testing-it)). A red one shows in its
      stage's console alone: it is no JUnit suite of the build;
    - `Build images`, one after another in the pod's one kaniko container, so that a red one skips
      those after it: `registry:5000/pilot` (the backend), `registry:5000/pilot-ui` (the UI),
      `registry:5000/pilot-sync` (the store's sync sidecar), `registry:5000/pilot-collector` (the
-     collector, built from the repository's root, [`collector.md`](collector.md#its-image)) and
-     `registry:5000/pilot-codeproxy` (the editors' proxy, [`codeproxy.md`](codeproxy.md#its-image)),
+     collector, built from the repository's root, [`collector.md`](../apps/projects/docs/collector.md#its-image)) and
+     `registry:5000/pilot-codeproxy` (the editors' proxy, [`codeproxy.md`](../apps/projects/docs/codeproxy.md#its-image)),
      each pushed as `dev-<n>`, `<n>` the build number.
 4. **`Move dev-latest tags`** moves each of the five images' `dev-latest` to its `dev-<n>`.
 5. **`Write image pins`** pins every image but `pilot-sync` for both stages, in one commit to
@@ -223,9 +223,9 @@ The old pod's containers go on serving for 15 s once its termination starts, whi
 drops it from its endpoints. Then the backend's preStop calls `/health/drain`, waiting 40 s at
 most, and the drain stops the server's jobs within `GRACEFUL_SHUTDOWN_TIMEOUT`, which the chart
 sets to 20 s. Nothing drains to completion: every job resumes from its rows on the new pod
-([`jobs.md`](jobs.md)). `terminationGracePeriodSeconds` is 70 (15 + 40 + 15), so the old pod is gone
+([`jobs.md`](../apps/projects/docs/jobs.md)). `terminationGracePeriodSeconds` is 70 (15 + 40 + 15), so the old pod is gone
 within 70 s. An editor open through the pod loses its WebSockets with it, and VS Code connects again
-by itself once the new one serves ([`codeproxy.md`](codeproxy.md#a-requests-way)).
+by itself once the new one serves ([`codeproxy.md`](../apps/projects/docs/codeproxy.md#a-requests-way)).
 
 **The pod's node** is srvk8s1 alone, on both stages: the pod requires the label
 `homelab.local/performance: medium`, which only that node carries (PilotDeploy's README, *The pod's
@@ -243,10 +243,10 @@ objects into each stage's namespace, and the status-matrix glue into production'
   (`python -m app.cli upgrade-db`) to completion before the pod's containers start, then runs the
   step after them (`post_migration_hook` in `backend/app/startup.py`), each part logging a line:
   it loads the price file and prices the Calls it changes ("Prices loaded: …",
-  [`collection.md`](collection.md#a-calls-cost-and-caches)), so that a file that changed a rate
+  [`collection.md`](../apps/projects/docs/collection.md#a-calls-cost-and-caches)), so that a file that changed a rate
   it already holds fails the init container and the roll; gives each stored Call with none its
   caches ("Call caches derived: …"); and makes Pilot's own system views of the dashboard what the
-  release holds ("Pilot's system views: …", [`dashboard.md`](dashboard.md#what-the-dashboard-stores)).
+  release holds ("Pilot's system views: …", [`dashboard.md`](../apps/projects/docs/dashboard.md#what-the-dashboard-stores)).
   The containers: `backend` (the Flask API and the SSE stream, port 3501), `mcp` (Pilot's MCP
   server, the backend image's `python -m pilot_mcp`, port 3502), `ui` (the SPA's nginx, port 3500,
   which proxies `/api/` to the backend, nothing else of it, and `/code/` to `codeproxy`) and
@@ -254,7 +254,7 @@ objects into each stage's namespace, and the status-matrix glue into production'
   `backend` run with the stage's `STAGE` and with `HOMELAB_INTERNAL` true in both stages.
   `mcp` calls the backend over the pod's loopback (`PILOT_MCP_API_URL` `http://localhost:3501`,
   `PILOT_MCP_PORT` 3502): the tools' routes, `/tools/pilot-work/` and `/tools/pilot-store/`, for its
-  first two servers, and the API's own under `/api/` for `pilot-projects` ([`mcp.md`](mcp.md)).
+  first two servers, and the API's own under `/api/` for `pilot-projects` ([`mcp.md`](../apps/projects/docs/mcp.md)).
   Its other settings are the surface's four: `PILOT_MCP_PROJECTS_TOKEN` from the Secret
   `pilot-projects-token`, key `token`; `PILOT_MCP_SERVICE_CLIENT_ID` and
   `PILOT_MCP_SERVICE_CLIENT_SECRET` from the Secret `keycloak-client-service`, keys `client_id` and
@@ -267,13 +267,13 @@ objects into each stage's namespace, and the status-matrix glue into production'
   `/health/readyz` and `/health/healthz` on its port, which ask for no bearer, and its preStop waits
   the 15 s that `ui`'s does. The backend's `MCP_SERVER_URL` is `https://<mcp.host>/mcp`, `mcp.host` the stage's in the
   values, the address a work item's session is handed, and a brain session
-  `https://<mcp.host>/mcp/store` ([`mcp.md`](mcp.md)); the backend refuses to start without it, and
+  `https://<mcp.host>/mcp/store` ([`mcp.md`](../apps/projects/docs/mcp.md)); the backend refuses to start without it, and
   `migrate` gets none.
-  The brain's settings ([`chats.md`](chats.md)) come from `brain` in the values, each required, so
+  The brain's settings ([`chats.md`](../apps/projects/docs/chats.md)) come from `brain` in the values, each required, so
   that a stage without the block fails its render: `model` as `BRAIN_MODEL`, `reasoningEffort` as
   `BRAIN_REASONING_EFFORT` and `chatCloseTimeout` as `CHAT_CLOSE_TIMEOUT`, `opus`, `xhigh` and 3300
   on both stages, the backend's own defaults. `migrate` sets none of them.
-  The backend serves the store's sync routes, `/api/sync/` ([`sync.md`](sync.md)), to the stage's
+  The backend serves the store's sync routes, `/api/sync/` ([`sync.md`](../apps/projects/docs/sync.md)), to the stage's
   store alone ([below](#the-store-environments)): the one its record names, else the hand-made one
   `store.environmentId` in the values names, as `STORE_ENVIRONMENT_ID`; and the store's bearer as
   `SYNC_TOKEN`, from the Secret `pilot-sync`.
@@ -283,7 +283,7 @@ objects into each stage's namespace, and the status-matrix glue into production'
   collector's bearer as `COLLECTOR_TOKEN` from the Secret `pilot-collector-token`, key `password`,
   a read that is not optional; where it has none it takes no bearer, so the collector's door
   refuses every call and the readiness check `collector` reads `disabled`
-  ([`collection.md`](collection.md#a-walks-end)). With the bearer the backend asks the collector's
+  ([`collection.md`](../apps/projects/docs/collection.md#a-walks-end)). With the bearer the backend asks the collector's
   Service for a conversation's reading, `COLLECTOR_URL` `http://pilot-collector:3503`; with no
   collector it has none and refuses every read of a conversation. It keeps the readings it is
   served in `DASHBOARD_READINGS_DIR`, `/var/cache/pilot/readings`, the mount of the pod's volume
@@ -291,24 +291,24 @@ objects into each stage's namespace, and the status-matrix glue into production'
   rendered on every stage: a new pod starts with none. The cache's bound,
   `DASHBOARD_READINGS_MAX_BYTES`, is the backend's 256 MiB default, and the limit stands at least
   twice it, since the kubelet evicts the whole pod past the limit and counts the files being written
-  beside the kept ones ([`dashboard.md`](dashboard.md#a-conversations-reading)).
+  beside the kept ones ([`dashboard.md`](../apps/projects/docs/dashboard.md#a-conversations-reading)).
   No other container gets any of them. The walk's interval and the settling time are the
   backend's defaults on both stages, and so are the dashboard's engine's settings.
   Production's backend takes YouTrack's webhook token, which its tracker-events endpoint compares
-  with each delivery's `X-YouTrack-Token` ([`waits.md`](waits.md)), as `YOUTRACK_WEBHOOK_TOKEN`
+  with each delivery's `X-YouTrack-Token` ([`waits.md`](../apps/projects/docs/waits.md)), as `YOUTRACK_WEBHOOK_TOKEN`
   from the Secret `pilot-youtrack-webhook-token`, key `token` ([below](#secrets)). That reference
   is optional too: a backend started while the Secret is absent
   refuses every delivery until its next start. The chart sets it only where a stage's values carry
   the Secret, so the dev stage, which gets no tracker events, refuses every delivery; `migrate`
   sets it on neither stage. The waits' quiet window, `CACHE_EXPIRATION_TTL` and the bound on Create's
-  refusals to an unattended draft, `CREATE_REFUSALS_MAX` ([`chats.md`](chats.md)), are the backend's
+  refusals to an unattended draft, `CREATE_REFUSALS_MAX` ([`chats.md`](../apps/projects/docs/chats.md)), are the backend's
   defaults on both stages.
-  The backend's link settings ([`ui.md`](ui.md)) come from `links` in the values:
+  The backend's link settings ([`ui.md`](../apps/projects/docs/ui.md)) come from `links` in the values:
   `ticketUrlTemplate` as `TICKET_URL_TEMPLATE` and `environmentLinkBaseUrl` as
   `ENVIRONMENT_LINK_BASE_URL`, each left unset where the values say nothing. Both stages' ticket
   links are `https://issues.webathome.org/issue/{id}`; each stage's environment links open through
   its own KubeCoder (the table above). The ticket id pattern is the app's default.
-  The backend reaches its stage's KubeCoder controller ([`controller.md`](controller.md)) at
+  The backend reaches its stage's KubeCoder controller ([`controller.md`](../apps/projects/docs/controller.md)) at
   `controller.url` in the values, as `CONTROLLER_URL`, with `CONTROLLER_TOKEN` from the Secret
   `pilot-kubecoder`. Its `CONTROLLER_CA_FILE` is the homelab root CA, against which both
   controllers' certificates verify and which the image does not trust: the chart renders
@@ -319,30 +319,30 @@ objects into each stage's namespace, and the status-matrix glue into production'
   `POST /api/testing/projects/<id>/work`, which `prd` refuses, places a work item by repository on
   the dev stage, whose start takes or creates an environment of Pilot's own on `kubecoder-dev` and
   starts its session there; the claim's stop then stops that environment, and the delete timer
-  deletes it once it has stood free for 7 days ([`work.md`](work.md), [`sessions.md`](sessions.md),
-  [`controller.md`](controller.md)). A message to a project's chat, a draft's definition chat among
+  deletes it once it has stood free for 7 days ([`work.md`](../apps/projects/docs/work.md), [`sessions.md`](../apps/projects/docs/sessions.md),
+  [`controller.md`](../apps/projects/docs/controller.md)). A message to a project's chat, a draft's definition chat among
   them, starts the stage's store where it is stopped, and the chat's session there
-  ([`chats.md`](chats.md)), and Create project starts the setup's there ([`work.md`](work.md)), on
+  ([`chats.md`](../apps/projects/docs/chats.md)), and Create project starts the setup's there ([`work.md`](../apps/projects/docs/work.md)), on
   production as on dev. On either stage a controller that does not answer shows on the gold bar,
-  a badge in the top bar or a line on a phone ([`ui.md`](ui.md)), as does the store's update
-  ([`store-update.md`](store-update.md)); `kubecoder-dev` runs on the prd
+  a badge in the top bar or a line on a phone ([`ui.md`](../apps/projects/docs/ui.md)), as does the store's update
+  ([`store-update.md`](../apps/projects/docs/store-update.md)); `kubecoder-dev` runs on the prd
   cluster beside `pilot-dev`, as `kubecoder-prd` does beside `pilot-prd`. The idle stop's
   threshold comes from `environments` in the values, `idleStopAfterSeconds` as
   `ENVIRONMENT_IDLE_STOP_AFTER_SECONDS`, 7200 on both stages: the backend stops a running
   environment of its fleet that no other client manages and that Pilot does not hold once it has
-  stood unused for two hours ([`controller.md`](controller.md#the-upkeep-sweep)). Where the values
+  stood unused for two hours ([`controller.md`](../apps/projects/docs/controller.md#the-upkeep-sweep)). Where the values
   leave it out it is not set at all, and the idle stop is off; `migrate`, `mcp` and `ui` never get
   it. Each stage's usage
   limits read the subscription's usage as its own controller serves it on the fleet stream, and run
   on the backend's default limits and halt settings, which the chart does not set
-  ([`usage.md`](usage.md)).
-  The backend notifies each person through web push ([`notifications.md`](notifications.md)),
+  ([`usage.md`](../apps/projects/docs/usage.md)).
+  The backend notifies each person through web push ([`notifications.md`](../apps/projects/docs/notifications.md)),
   calling each browser's push service straight from the pod, under the stage's VAPID key (below).
   A browser turns its notifications on at one stage's site and is subscribed with that stage's key,
   in that stage's database, so pilot-dev pushes only the browsers turned on at
   `https://pilot-dev.home`.
 - **Deployment `pilot-collector`** and **Service `pilot-collector`**, the collector
-  ([`collector.md`](collector.md)), rendered only where the stage's `images.collector` is set and
+  ([`collector.md`](../apps/projects/docs/collector.md)), rendered only where the stage's `images.collector` is set and
   nothing of either while it is the empty string (`chart/templates/collector.yaml`). One pod, the
   image's own command, on the node labelled `homelab.local/storage: zpool5`, srvk8s4, whose taint
   `homelab.local/performance=high:NoSchedule` it tolerates, one at a time (`Recreate`), so that a
@@ -351,10 +351,10 @@ objects into each stage's namespace, and the status-matrix glue into production'
   at `/home/ubuntu/.claude/projects` and `/home/ubuntu/.claude/plugins`, host paths of type
   `Directory`, so that a folder the node lacks keeps the pod from starting; never `.claude` whole,
   no other volume and no service account token. The labeller it runs is the home's installed copy,
-  under `plugins` ([`collector.md`](collector.md#the-labeller)). It runs as uid 1000, the image's
+  under `plugins` ([`collector.md`](../apps/projects/docs/collector.md#the-labeller)). It runs as uid 1000, the image's
   user, which owns the transcripts. It requests and is limited to 4Gi of ephemeral storage, its
   writable layer, which keeps the clones of the mirror at `/tmp/pilot-collector/clones`, under no
-  mount ([`collector.md`](collector.md#the-clones)); past the limit the kubelet evicts the pod. Its
+  mount ([`collector.md`](../apps/projects/docs/collector.md#the-clones)); past the limit the kubelet evicts the pod. Its
   settings are `COLLECTOR_HOME` `/home/ubuntu/.claude`, `COLLECTOR_PILOT_URL` `http://pilot`,
   Service `pilot`, whose nginx proxies `/api/` to the backend, and `COLLECTOR_TOKEN` from the Secret
   `pilot-collector-token`; the labeller's command and time, the mirror's address, owners and
@@ -364,7 +364,7 @@ objects into each stage's namespace, and the status-matrix glue into production'
   carries none of the front door's annotations, so nothing outside the cluster reaches it. The
   probes are TCP probes of that port, since every path there asks for the bearer. A walk that meets
   Pilot down in a roll gets no answer and ends there, its end untold; the next starts over an
-  interval later ([`collector.md`](collector.md#the-walk)).
+  interval later ([`collector.md`](../apps/projects/docs/collector.md#the-walk)).
 - **Deployment `pilot-status-matrix`**, the status-matrix glue (`pvginkel/PilotStatusMatrix`), which
   draws Pilot's board on the LED displays on the operator's desk, rendered only where the stage's
   `statusMatrix.image` is set, production's alone (`chart/templates/status-matrix.yaml`). One pod,
@@ -395,7 +395,7 @@ objects into each stage's namespace, and the status-matrix glue into production'
 
 ### The editors' proxy's container
 
-`codeproxy` runs `registry:5000/pilot-codeproxy` ([`codeproxy.md`](codeproxy.md)) in the pilot pod,
+`codeproxy` runs `registry:5000/pilot-codeproxy` ([`codeproxy.md`](../apps/projects/docs/codeproxy.md)) in the pilot pod,
 only where the stage's `images.codeproxy` is set: while it is the empty string the pod has the three
 other containers and `/code/` answers nginx's own `502`. The UI's nginx reaches it over the pod's
 loopback, so it has no Service, and the front door knows nothing of it.
@@ -416,10 +416,10 @@ It gets no database.
 ## The store environments
 
 Each stage has a store: a KubeCoder environment of `pvginkel/PilotProjects` on the stage's fleet,
-whose `pilot-sync` sidecar is the one sidecar the stage's sync admits ([`sync.md`](sync.md)). It is
+whose `pilot-sync` sidecar is the one sidecar the stage's sync admits ([`sync.md`](../apps/projects/docs/sync.md)). It is
 `pilot-store`, Pilot's own, a managed environment of Pilot's client that the store's update created
 where the stage's record named no store, and which the record names from then on
-([`store-update.md`](store-update.md#the-switch), [`controller.md`](controller.md#the-store)): the
+([`store-update.md`](../apps/projects/docs/store-update.md#the-switch), [`controller.md`](../apps/projects/docs/controller.md#the-store)): the
 dev stage's is `pvginkel-pilotprojects-160b95` on `kubecoder-dev`. Until a stage's update has
 created it, the stage's store is the hand-made one `store.environmentId` in
 `config/<stage>/values.yaml` names, `STORE_ENVIRONMENT_ID`: `pvginkel-pilotprojects-d75970` on
@@ -430,10 +430,10 @@ is the operator's. The chart sets `STORE_ENVIRONMENT_ID` on both stages; a stage
 its store reads it only to keep the hand-made store out of every act of the server's. Nothing
 PilotDeploy renders runs
 `pilot-sync`, the one image no pin names: KubeCoder composes it into the store's pod from its catalog entry,
-which is KubeCoderDeploy's. The brain's sessions there are boxed ([`sessions.md`](sessions.md)),
+which is KubeCoderDeploy's. The brain's sessions there are boxed ([`sessions.md`](../apps/projects/docs/sessions.md)),
 which needs the store's pod composed with KubeCoder's sandbox profile: one started before its fleet
 had the profile answers a boxed create `409 capability-unavailable` until it is restarted
-([`controller.md`](controller.md)).
+([`controller.md`](../apps/projects/docs/controller.md)).
 
 **The image floats per stage and is pinned nowhere** (D029). A build pushes it as `dev-<n>` and
 moves `dev-latest` to it once all of it is green, and a promotion tags it `prd-<n>` with the pinned
@@ -444,7 +444,7 @@ composes the sidecar at the digest its tag names then. A green build reaches the
 start, and a promotion reaches production's at its next, unless the store's refresh restarts the
 store first: at its hourly read of the store's image drift, an image of its pod stale, the
 sidecar's among them, and the store's work at rest
-([`store-update.md`](store-update.md#the-stores-refresh)). A pinned tag would make every sidecar
+([`store-update.md`](../apps/projects/docs/store-update.md#the-stores-refresh)). A pinned tag would make every sidecar
 change a KubeCoderDeploy commit, and on production a KubeCoder promotion after each of Pilot's.
 Until the store's next start its sidecar may be older than the server, and the sync's protocol
 version keeps an incompatible one out: a sidecar outside the server's range is answered `426`.
@@ -458,13 +458,13 @@ record names none. The reset clones the repo again and empties the sidecar's dat
 it; a restart, the store's refresh's among them, does not pull it. The update is the
 backend's command, `cexec iac kubectl --kubeconfig ~/.kube/config-prd-write --context prd -n
 pilot-prd exec deploy/pilot -c backend -- python -m app.cli update-store`, `-n pilot-dev` on dev,
-after a roll only once [the new pod is ready](store-update.md#the-command), and the testing route
-`POST /api/testing/store-update` on dev ([`store-update.md`](store-update.md)). A reset through
+after a roll only once [the new pod is ready](../apps/projects/docs/store-update.md#the-command), and the testing route
+`POST /api/testing/store-update` on dev ([`store-update.md`](../apps/projects/docs/store-update.md)). A reset through
 the controller's API, under the running stage, would take the store from under its sessions. The brain's
 scripts run in the catalog's `python` tool container, which PilotProjects' `.kubecoder/config.yaml`
 lists beside the service, and the store's pod start syncs their environment: the block DSL they
 run on is `pilot-dsl` at the PilotApp commit PilotProjects pins, fetched from GitHub, whatever the
-stage's server runs ([`block-dsl.md`](block-dsl.md#the-package)).
+stage's server runs ([`block-dsl.md`](../apps/projects/docs/block-dsl.md#the-package)).
 
 ## The database
 
@@ -526,7 +526,7 @@ the projects surface's token, through the `openbao-prd` store.
   `pilot-collector-token` and `pilot-extensions-key`. Nobody places them. The collector and the
   backend both read the bearer, as `COLLECTOR_TOKEN`. The extensions' key is never rotated: a new
   one, as after the Secret or its ExternalSecret is deleted, loses every browser what its editors'
-  extensions stored ([`codeproxy.md`](codeproxy.md#the-key-of-the-extensions-secrets)).
+  extensions stored ([`codeproxy.md`](../apps/projects/docs/codeproxy.md#the-key-of-the-extensions-secrets)).
 - **The stage's VAPID key**, which signs every web push, is the stage's `vapid` leaf
   (`private_key`), a P-256 key in PKCS#8 PEM minted for that stage. It is not the operator's to
   write: it is placed through Ansible's tooling, as a new random secret at a known OpenBao path is.
@@ -541,7 +541,7 @@ the projects surface's token, through the `openbao-prd` store.
   It is not the operator's to write: production's `youtrack-webhook-token` leaf (`token`) is a copy
   of the YouTrack instance's one shared webhook token that SecretRotator keeps, and the
   ExternalSecret `pilot-youtrack-webhook-token` brings it into the namespace for the backend's
-  `YOUTRACK_WEBHOOK_TOKEN` (D129, [`waits.md`](waits.md)).
+  `YOUTRACK_WEBHOOK_TOKEN` (D129, [`waits.md`](../apps/projects/docs/waits.md)).
 - **The status-matrix glue's broker login** is production's alone: the MQTT broker's user
   `pilot-status-matrix`, in production's `status-matrix-mqtt` leaf (`username`, `password`). It is
   not the operator's to write: Pilot's work in `pvginkel/Ansible` minted it. The ExternalSecret
@@ -567,17 +567,17 @@ in each `config/<stage>/values.yaml`; one nothing outside the pod depends on is 
 Keycloak at `https://auth.ginbov.nl`, realm `homelab`. Production's client is `pilot-app`; dev has a
 client of its own in the same realm, which registers `https://pilot-dev.home/*` as a redirect URI
 and `https://pilot-dev.home` as a web origin, and whose `editor` role is granted apart from
-production's. Who gets in is in [`sign-in.md`](sign-in.md). Each stage's service user, the party
+production's. Who gets in is in [`sign-in.md`](../apps/projects/docs/sign-in.md). Each stage's service user, the party
 `pilot-projects` calls the API as, has a client of its own in the realm, confidential, with service
 accounts its one flow and its service account holding the stage client's `editor`:
 `pilot-app-service` on production, `pilot-app-dev-service` on dev. Its row is made once the client
 exists, by the backend's command, `cexec iac kubectl --kubeconfig ~/.kube/config-prd-write --context
 prd -n pilot-prd exec deploy/pilot -c backend -- python -m app.cli create-service-user --handle
 <handle> --name <name> --subject <subject>`, `-n pilot-dev` on dev, after a roll only once
-[the new pod is ready](store-update.md#the-command). On dev the testing route
+[the new pod is ready](../apps/projects/docs/store-update.md#the-command). On dev the testing route
 `POST /api/testing/service-users` makes it too. Its subject is the `sub` the backend logs at the
 client's first call, which until then reads and is refused every write
-([`sign-in.md`](sign-in.md#the-service-user)). A slice's Acceptance signs in on dev as a test account
+([`sign-in.md`](../apps/projects/docs/sign-in.md#the-service-user)). A slice's Acceptance signs in on dev as a test account
 that holds dev's `editor` role alone; its credentials are catalog secrets, in no commit
 ([`slice-test-deployed.md`](slice-test-deployed.md)).
 

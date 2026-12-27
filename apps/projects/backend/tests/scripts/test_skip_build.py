@@ -93,7 +93,8 @@ class TestAPushOfDocsAlone:
     @pytest.mark.parametrize(
         "path",
         [
-            "docs/timeline.md",
+            "docs/suites.md",
+            "apps/projects/docs/timeline.md",
             "docs/architecture/model.yaml",
             "README.md",
             ".kubecoder/config.yaml",
@@ -118,7 +119,7 @@ class TestAPushOfDocsAlone:
     def test_after_a_build_of_docs_that_did_not_end_green_it_skips(
         self, checkout: Checkout, result: str
     ) -> None:
-        checkout.push("docs/timeline.md")
+        checkout.push("docs/suites.md")
         checkout.push("README.md")
         builds = [_build(327, None), _build(326, result), _build(GREEN, "SUCCESS")]
 
@@ -143,7 +144,7 @@ class TestAnyOtherPath:
     def test_one_among_the_docs_runs_everything(
         self, checkout: Checkout, path: str
     ) -> None:
-        checkout.push("docs/timeline.md", path)
+        checkout.push("docs/suites.md", "apps/projects/docs/timeline.md", path)
 
         assert checkout.judge(_pushed(), checkout.green) == (
             "",
@@ -168,7 +169,7 @@ class TestWhatABuildBeforeStillOwes:
         self, checkout: Checkout, result: str
     ) -> None:
         checkout.push("apps/projects/backend/app.py", "apps/projects/backend/run.py")
-        checkout.push("docs/timeline.md")
+        checkout.push("docs/suites.md")
         builds = [_build(327, None), _build(326, result), _build(GREEN, "SUCCESS")]
 
         assert checkout.judge(builds, checkout.green) == (
@@ -187,7 +188,7 @@ class TestWhatABuildBeforeStillOwes:
     def test_docs_after_a_started_build_that_did_not_end_green_run_everything(
         self, checkout: Checkout, causes: list[str]
     ) -> None:
-        checkout.push("docs/timeline.md")
+        checkout.push("docs/suites.md")
         builds = [
             _build(327, None),
             _build(326, "NOT_BUILT", *causes),
@@ -203,7 +204,7 @@ class TestWhatABuildBeforeStillOwes:
     def test_a_started_build_that_ended_green_owes_nothing(
         self, checkout: Checkout
     ) -> None:
-        checkout.push("docs/timeline.md")
+        checkout.push("docs/suites.md")
         builds = [_build(326, None), _build(GREEN, "SUCCESS", PERSON)]
 
         skipped, _ = checkout.judge(builds, checkout.green)
@@ -223,7 +224,7 @@ class TestABuildThatIsNoPush:
         ],
     )
     def test_it_runs_everything(self, checkout: Checkout, causes: list[str]) -> None:
-        checkout.push("docs/timeline.md")
+        checkout.push("docs/suites.md")
         builds = [_build(326, None, *causes), _build(GREEN, "SUCCESS")]
 
         assert checkout.judge(builds, checkout.green) == (
@@ -244,7 +245,7 @@ class TestNothingToJudge:
     def test_a_green_commit_that_cannot_be_found_runs_everything(
         self, checkout: Checkout, commit: str | None
     ) -> None:
-        checkout.push("docs/timeline.md")
+        checkout.push("docs/suites.md")
 
         assert checkout.judge(_pushed(), commit) == (
             "",
@@ -256,7 +257,7 @@ class TestNothingToJudge:
     def test_no_green_build_runs_everything(
         self, checkout: Checkout, before: list[dict[str, Any]]
     ) -> None:
-        checkout.push("docs/timeline.md")
+        checkout.push("docs/suites.md")
 
         assert checkout.judge([_build(326, None), *before], None) == (
             "",

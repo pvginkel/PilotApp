@@ -57,7 +57,7 @@ configuration lives in the operator's YouTrack configuration, not here, and ther
 rule and no bearer of Pilot's own. Each delivery carries the instance's one shared webhook token in
 the header `X-YouTrack-Token`. The backend compares it, in constant time, with
 `YOUTRACK_WEBHOOK_TOKEN` and answers `401` to anything else. With the setting empty, every delivery
-is refused. Production alone sets it ([`deployment.md`](deployment.md)), so the dev stage's endpoint
+is refused. Production alone sets it ([`deployment.md`](../../../docs/deployment.md)), so the dev stage's endpoint
 refuses every delivery, and a check there delivers through the testing route
 ([below](#testing-it)).
 
@@ -221,7 +221,7 @@ took the firing, followed through its Retries, and from the wait's close; it is 
 | `WAIT_QUIET_WINDOW_SECONDS` | 5 | how old a wait's oldest pending firing is when the batcher places its run; above 0 |
 | `CACHE_EXPIRATION_TTL` | 3300 | how long after its previous run's turn ended a wait's run resumes that run's conversation; above 0. An unset `CHAT_CLOSE_TIMEOUT` takes it ([`chats.md`](chats.md)) |
 
-The chart sets only the token, on production ([`deployment.md`](deployment.md)); both stages run
+The chart sets only the token, on production ([`deployment.md`](../../../docs/deployment.md)); both stages run
 on the other two defaults.
 
 The metrics, on the backend's `/metrics`:

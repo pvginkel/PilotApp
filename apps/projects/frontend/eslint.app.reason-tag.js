@@ -1,5 +1,5 @@
 // The rule that every Playwright test has a tag that names its reason to be one (D408;
-// docs/change-discipline.md, "A behaviour is proven at the lowest layer that can show it").
+// the root's docs/change-discipline.md, "A behaviour is proven at the lowest layer that can show it").
 // eslint.app.config.js turns it on; tests/support/reason-tag.test.ts pins it.
 
 const REASONS = new Map([
@@ -21,7 +21,7 @@ const HARNESS_FILES = /(?:^|\/)tests\/(?:infrastructure\/|work\/harness\.spec\.t
 const OTHERS = ['@core', '@preview', '@slow']
 
 const AS_LITERALS = "{ tag: '@wire' }, or { tag: ['@core', '@wire'] } beside another"
-const ELSE_A_UNIT_TEST = 'A test that none of them fits is a unit test (docs/change-discipline.md, docs/unit-tests.md).'
+const ELSE_A_UNIT_TEST = "A test that none of them fits is a unit test (docs/unit-tests.md, and the root's docs/change-discipline.md)."
 
 const messages = {
   none: `This test has no tag that says why it is in Playwright. Put the one that fits on the test itself, ${AS_LITERALS}: {{reasons}}. ${ELSE_A_UNIT_TEST}`,

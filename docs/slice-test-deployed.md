@@ -104,7 +104,7 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    on srvk8s4, the node labelled `homelab.local/storage: zpool5`, at the tag dev's values pin. Its
    log says the readings are served on port 3503, then one line per walk that published, set aside
    or left anything; a walk that ended early, or a transcript set aside, is a finding to read
-   ([`collector.md`](collector.md#the-walk)), but for a walk refused its connection while the roll
+   ([`collector.md`](../apps/projects/docs/collector.md#the-walk)), but for a walk refused its connection while the roll
    had no pod. A refusal by admission shows as `FailedCreate` in its ReplicaSet's events, with no
    pod, and a folder the node lacks as the pod's `FailedMount`:
 
@@ -118,7 +118,7 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    `"status": "ok"`: `checks.database` `ok` (connected, no migration pending) and
    `checks.controller` `ok` (the controller's `/readyz` answers, verified against the homelab root
    the chart mounts), and `checks.collector` `ok`, its `detail` "the collector's latest walk ended
-   at <UTC ISO time>" ([`collection.md`](collection.md#a-walks-end)). Neither check is critical: a
+   at <UTC ISO time>" ([`collection.md`](../apps/projects/docs/collection.md#a-walks-end)). Neither check is critical: a
    controller that does not answer, and a collector before its first walk or with no walk for two
    intervals, read `"status": "degraded"`, still `200`, and are a finding here. A passing result is
    reused for 30 s, so the walk's time can be that much old. `checks.collector` reads `disabled`
@@ -196,9 +196,9 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    `server-name: pilot-dev-mcp.home`, `is-public: "false"` and `enable-ssl: "yes"`. The site never
    reaches the worker's routes: the UI's nginx answers a `POST` to
    `https://pilot-dev.home/tools/pilot-work/documents` itself, `405` `text/html`
-   ([`mcp.md`](mcp.md)). Everything under `/code/` is the editors' proxy's: with no sign-in it
+   ([`mcp.md`](../apps/projects/docs/mcp.md)). Everything under `/code/` is the editors' proxy's: with no sign-in it
    answers `401`, an empty body to curl, where the UI's nginx's own `502` page is a proxy that does
-   not run ([`codeproxy.md`](codeproxy.md#when-an-editor-cannot-answer)):
+   not run ([`codeproxy.md`](../apps/projects/docs/codeproxy.md#when-an-editor-cannot-answer)):
 
    ```bash
    curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none -w '\n%{http_code}\n' https://pilot-dev-mcp.home/health/readyz
@@ -240,17 +240,17 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    the suites nor the dev stack settled, exercised against `https://pilot-dev.home` as the test
    account, through the API or the UI. A check may write; what it writes is invented, as on the dev
    stack. A check makes its record through the record's testing endpoints, which answer on dev to
-   the signed-in test account ([`projects.md`](projects.md)): a project with its opening, its items
+   the signed-in test account ([`projects.md`](../apps/projects/docs/projects.md)): a project with its opening, its items
    of each kind, an agent's save of one. A check of the dashboard on known figures loads the tally
-   ([`collection.md`](collection.md#testing-it)) on two testing projects of its own, the people its
+   ([`collection.md`](../apps/projects/docs/collection.md#testing-it)) on two testing projects of its own, the people its
    Turns are by, `ada` and `ben`, put on the record first with `POST /api/testing/people` where dev
    lacks one, and reads one view through `GET /api/dashboard/rows` and on the page opened after the
    load at `#dash/<tab>/<state>`, the engine reading the record at the query; the tally's figures
    are known on its own projects alone. A data tool's answer on them is read through dev's projects
    surface, one JSON-RPC `tools/call` POSTed to `https://pilot-dev-mcp.home/mcp/projects` under
    `Authorization: Bearer $PILOT_PROJECTS_TOKEN`, with no `initialize` before it, as a script calls
-   a tool ([`mcp.md`](mcp.md#handed-to-every-session)), its thing's token from `find_work` or a row
-   of `read_view` ([`data-tools.md`](data-tools.md)). One that needs a project as a person makes it
+   a tool ([`mcp.md`](../apps/projects/docs/mcp.md#handed-to-every-session)), its thing's token from `find_work` or a row
+   of `read_view` ([`data-tools.md`](../apps/projects/docs/data-tools.md)). One that needs a project as a person makes it
    starts a draft from the plus with its first message, `POST /api/projects` `{words}`, and drives
    it to Create project through the definition chat on the real brain. Through the API, curl sends
    the session and keeps the cookies a refresh replaces:
@@ -290,13 +290,13 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
 
    An environment's editor opens at `https://pilot-dev.home/code/<env id>`, for a running
    environment of `kubecoder-dev` whose `editor.state` reads `running` in `GET /api/environments`
-   ([`codeproxy.md`](codeproxy.md)). Nothing renews the sign-in while a script works in an editor
+   ([`codeproxy.md`](../apps/projects/docs/codeproxy.md)). Nothing renews the sign-in while a script works in an editor
    alone, so a check that takes minutes asks `/api/auth/self` once a minute from its page. An edit
    is on the environment's disk about a second after it is typed, VS Code saving by itself, so a
    check of unsaved work across a roll turns that off first.
 
    **A real session in the dashboard and its reader.** A work item is placed on a testing project
-   with `POST /api/testing/projects/<id>/work` ([`projects.md`](projects.md#testing-it)), by the
+   with `POST /api/testing/projects/<id>/work` ([`projects.md`](../apps/projects/docs/projects.md#testing-it)), by the
    repository `pvginkel/KubeCoderTestRepo`, whose session runs on `kubecoder-dev`; it is *not
    verified* while that is down. The item's id, which the route answers, is its Session's. Once its
    turn has ended, its line at rest on the project's timeline, the next walk that begins, one every
@@ -330,19 +330,19 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    ([`deployment.md`](deployment.md#the-store-environments)), is the slices' own, as `pilot-dev`
    is. A check that needs it
    reads its sidecar's log. A session there whose working directory is `/work/PilotProjects` gets
-   the store's hooks ([`sync.md`](sync.md)). The dev stage's chats run there: a message to a
+   the store's hooks ([`sync.md`](../apps/projects/docs/sync.md)). The dev stage's chats run there: a message to a
    project's chat on `pilot-dev`, `POST /api/projects/<id>/chat/messages` as the signed-in person,
    starts the store where it is stopped and the chat's session in it, boxed and briefed, its records
-   read as any session's ([`chats.md`](chats.md)). So does a chat with Pilot, `POST
+   read as any session's ([`chats.md`](../apps/projects/docs/chats.md)). So does a chat with Pilot, `POST
    /api/standalone-chats` `{"kind": "pilot", "words": …}`, which reads only; a chat in an
    environment, `{"kind": "environment", "environment_id": …, "cwd": …, "words": …}`, runs in the
    environment it names, on `kubecoder-dev`, its records read across its runs by `GET
    /api/standalone-chats/<id>/records`. A check of a chat's close and resume closes its open run
    with `POST /api/testing/standalone-chats/<id>/close` rather than waiting out `CHAT_CLOSE_TIMEOUT`
-   ([`standalone-chats.md`](standalone-chats.md)).
+   ([`standalone-chats.md`](../apps/projects/docs/standalone-chats.md)).
 
    A PilotProjects change reaches the store through the store's update
-   ([`store-update.md`](store-update.md)), `POST /api/testing/store-update` on `pilot-dev` as the
+   ([`store-update.md`](../apps/projects/docs/store-update.md)), `POST /api/testing/store-update` on `pilot-dev` as the
    signed-in person, and never through a stop or a
    reset on `kubecoder-dev`'s API, which takes the store from under `pilot-dev`'s running sessions.
    The route makes the update, `201`, a `reset` since the dev stage's record names its store, or
@@ -353,7 +353,7 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    data, waits for the sidecar's first manifest, retries the jobs it stopped and lifts the hold.
    The update stands while `GET /api/conditions` holds `store_update`, and the backend's log has a
    line a phase. The server makes an update of its own, a `restart`, when the store's images drift
-   and its work is at rest ([`store-update.md`](store-update.md#the-stores-refresh)); a make the
+   and its work is at rest ([`store-update.md`](../apps/projects/docs/store-update.md#the-stores-refresh)); a make the
    route asks while it stands answers `409`. `{"lift": true}` asks the lift of one that stands, skipping the phases it has not
    reached, and answers its row, its `error` in it. A check of the chat after a PilotProjects
    change runs the update first, so the chat runs the skill as pushed. Production's store is never
