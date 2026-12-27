@@ -108,8 +108,11 @@ Other repos the work touches, checked out beside this one:
 
 ## Template ownership
 
-The root, `backend/` and `frontend/` are each generated from a ModernAppTemplate Copier template
-(`.copier-answers.yml` in each). Files are either **template-owned** (overwritten by
+The root follows no template (D425): its files, the `Jenkinsfile`, the dev stack and the test runner
+among them, are PilotApp's own and are changed as any other.
+
+An app's `backend/` and `frontend/` are each generated from a ModernAppTemplate Copier template
+(`.copier-answers.yml` in each). Their files are either **template-owned** (overwritten by
 `copier update`) or **app-owned** (generated once, never overwritten). Never modify a
 template-owned file to add app behaviour; use the extension points instead:
 
@@ -147,7 +150,7 @@ The model is kept current centrally, not from here: the central architecture upd
 `pvginkel/Architecture` (`tooling/fleet.py update`) reads the commits since the model last changed
 and commits what they change in it. Nothing needs to run here after a change.
 
-`Jenkinsfile.architecture` is the app's own, and `copier update` leaves it alone.
+`Jenkinsfile.architecture` is PilotApp's own, as every file of the root is.
 
 ## Working rules
 

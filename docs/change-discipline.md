@@ -84,13 +84,16 @@ no shim, adapter or compatibility parameter.
 
 ## The template is generated code
 
-The root, `backend/` and `frontend/` are generated from ModernAppTemplate; `CLAUDE.md` says which
+An app's `backend/` and `frontend/` are generated from ModernAppTemplate; `CLAUDE.md` says which
 files are the template's and where app code goes instead. App behaviour never goes into a
 template-owned file. Template-owned code is improved, though, and in this repo (D018): what the
 template gets wrong, or does less well than the work needs, is changed here, with no need to stay
 backwards compatible, in its own commit that says so, so that a `copier update` merges it
 knowingly, and an agent merges it into ModernAppTemplate. The template family itself is not edited
 from here.
+
+The root follows no template (D425). Its files, the `Jenkinsfile`, the dev stack and the test runner
+among them, are PilotApp's own and are changed as any other.
 
 ## The dashboard and the main app import nothing of each other
 
