@@ -124,11 +124,11 @@ prefers srvk8s1, the node for Jenkins' pods (D366).
   none and a larger request would outweigh them. `run-suite` stops pytest after 45 minutes, and the
   unit suite too, so that a busy node makes a build slow and not red (D372).
 - **The unit suite's**, `pilot-frontend-unit-validation-<n>`, goes where Playwright's does, once
-  Playwright's is over. Beside it, on a host that a dev environment's suites kept busy, it was left so
-  little CPU that some of its tests ran into their time limit. It requests one CPU, as Playwright's
-  does, and is limited to six of srvk8s1's eight cores, which leaves two to production's pods there.
-  The `Jenkinsfile` has it wait inside its own stage, in place of a stage after Playwright's, which a
-  red Playwright would skip.
+  Playwright's is over (D413). Beside it, on a host that a dev environment's suites kept busy, it
+  was left so little CPU that some of its tests ran into their time limit. It requests one CPU, as
+  Playwright's does, and is limited to six of srvk8s1's eight cores, which leaves two to
+  production's pods there. The `Jenkinsfile` has it wait inside its own stage, in place of a stage
+  after Playwright's, which a red Playwright would skip.
 
 None of the four tolerates srvk8s4's taint, and none states a memory request: the cluster sets it,
 from what a Job of the same name used before, so one under a new name has none on its first day.
