@@ -20,6 +20,35 @@ run reports the rows that phase ticked as errors. A session editing the record t
 before it commits, with `--against-head`, which reports only the errors its own edit adds; the doc
 phase runs it with `--shipping NNN`, which counts slice NNN as shipped.
 
+## Once in each checkout: after the move to `apps/projects/`
+
+On 2026-12-27 the five folders `backend/`, `frontend/`, `sidecar/`, `collector/` and `codeproxy/`
+moved from the root to `apps/projects/`. In a checkout from before, a pull leaves the old folders
+with what git ignores in them: `backend/.env`, which only a hand can bring over, and what setup makes
+again. **Where one of the five still stands at the root, do this before anything else:**
+
+1. `git status --short`. A line that is not `?? ` and one of the five is work that is not committed:
+   stop, and leave it to its owner.
+2. Look for such work inside the five, where their own ignore rules, which moved along, hide the rest:
+
+   ```bash
+   (cd apps/projects && git ls-files | grep '\.gitignore$' | while read -r f; do
+     d=../../$(dirname "$f"); [ ! -d "$d" ] || cp "$f" "$d/"; done)
+   git status --short -uall | grep -v '\.gitignore$'
+   ```
+
+   It prints nothing. A file it names is work that is not committed: stop here too.
+3. Bring the settings over, delete what is left, and set up again:
+
+   ```bash
+   scripts/dev.py stop
+   for f in backend/.env* frontend/.env*; do [ ! -f "$f" ] || mv "$f" "apps/projects/$f"; done
+   rm -rf backend frontend sidecar collector codeproxy
+   kc project setup
+   ```
+
+The databases stay as they are. This section goes once no environment has the old folders.
+
 ## Repo structure
 
 - **Root** — the `run-suite` orchestrator (`tools/suite_runner/`, CI's single entry point), the
