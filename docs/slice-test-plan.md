@@ -128,7 +128,7 @@ curl -s -m 10 http://localhost:3500/api/auth/self      # through the Vite proxy;
 ```
 
 An editor opens in the stack, at `http://localhost:3500/code/example-1`, once its backend serves the
-fake controller: `Procfile.dev` has the two settings, put into `backend/.env` for the check and
+fake controller: `Procfile.dev` has the two settings, put into `apps/projects/backend/.env` for the check and
 taken out after it, and the two calls that make the environment and its editor. Until then every
 editor "does not answer".
 
@@ -143,7 +143,7 @@ wants projects, items and a plan to work on loads the dev seed first, an invente
 ([`record.md`](record.md)); the command recreates the database from the migrations:
 
 ```bash
-cexec modern-app sh -c 'cd backend && uv run cli load-test-data --yes-i-am-sure'
+cexec modern-app sh -c 'cd apps/projects/backend && uv run cli load-test-data --yes-i-am-sure'
 ```
 
 ### The sync's live proof
@@ -204,8 +204,8 @@ its command. A check cut short after step 2 ends with step 8, which deletes what
 and only that, before it runs again: step 1's seed recreates the database step 8 finds them in.
 
 1. **The dev backend in testing mode, on the dev controller**, by the switch the sync's live proof
-   makes (`scripts/sync-live-proof.py`), not a second one: settings appended to `backend/.env`,
-   which the backend restarts on (`backend/scripts/dev-watch.sh`) and whose last line for a key wins
+   makes (`scripts/sync-live-proof.py`), not a second one: settings appended to `apps/projects/backend/.env`,
+   which the backend restarts on (`apps/projects/backend/scripts/dev-watch.sh`) and whose last line for a key wins
    (python-dotenv), and the file's original bytes written back in step 8, whatever happened before
    it. A step 1 run again before step 8 keeps the copy the first one saved, the only copy of the
    original, and step 8 clears `tmp/fleet/` once the original is back. `FLASK_ENV=testing` opens the
@@ -230,10 +230,10 @@ and only that, before it runs again: step 1's seed recreates the database step 8
    stop shows in Pilot's log alone:
 
    ```bash
-   cexec modern-app sh -c 'cd backend && uv run cli load-test-data --yes-i-am-sure'
+   cexec modern-app sh -c 'cd apps/projects/backend && uv run cli load-test-data --yes-i-am-sure'
    mkdir -p tmp/fleet && find tmp/fleet -type f ! -name env.orig ! -name no-env -delete
    if [ ! -e tmp/fleet/env.orig ] && [ ! -e tmp/fleet/no-env ]; then
-     if [ -e backend/.env ]; then cp backend/.env tmp/fleet/env.orig; else touch tmp/fleet/no-env; fi
+     if [ -e apps/projects/backend/.env ]; then cp apps/projects/backend/.env tmp/fleet/env.orig; else touch tmp/fleet/no-env; fi
    fi
    DB=$(sed -n 's/^DATABASE_URL=postgresql+psycopg:/postgresql:/p' tmp/fleet/env.orig 2>/dev/null | tail -1)
    echo "${DB:-postgresql://postgres:postgres@localhost:5432/pilot}" > tmp/fleet/db
@@ -243,7 +243,7 @@ and only that, before it runs again: step 1's seed recreates the database step 8
    { echo; echo FLASK_ENV=testing; echo CONTROLLER_URL=https://kubecoder-dev.home
      printf 'CONTROLLER_TOKEN=%s\n' "$PILOT_DEV_CONTROLLER_TOKEN"
      echo ENVIRONMENT_STOP_AFTER_SECONDS=60; echo ENVIRONMENT_DELETE_AFTER_SECONDS=300
-     echo STORE_ENVIRONMENT_ID=fleet-check-store; } >> backend/.env
+     echo STORE_ENVIRONMENT_ID=fleet-check-store; } >> apps/projects/backend/.env
    SECONDS=0; until curl -s -m 5 http://localhost:3501/health/readyz | grep -q '"controller"' || [ $SECONDS -ge 90 ]; do sleep 1; done
    curl -s -m 10 http://localhost:3501/health/readyz                                   # checks.controller.status "ok"
    curl -s -m 10 http://localhost:3501/metrics | grep '^pilot_fleet_stream_connected'  # 1.0
@@ -472,7 +472,7 @@ and only that, before it runs again: step 1's seed recreates the database step 8
    environment that has stood unused for two hours, and whose own starts make room at the cap.
 
 8. **The backend put back, and what the check created deleted**, whatever happened before:
-   `backend/.env`'s original bytes written back and the backend restarted on them, which ends the
+   `apps/projects/backend/.env`'s original bytes written back and the backend restarted on them, which ends the
    SSE stream and leaves it no controller; then every environment of Pilot's own in the check's
    database (`server_created_at` set, with `tmp/fleet/db` there) that the controller still has and
    reports managed is deleted through it, as cleanup only, never as a step's pass: after a whole run
@@ -480,7 +480,7 @@ and only that, before it runs again: step 1's seed recreates the database step 8
    Then the token found in none of the logs and files the check wrote:
 
    ```bash
-   if [ -e tmp/fleet/no-env ]; then rm -f backend/.env; else cp tmp/fleet/env.orig backend/.env && cmp backend/.env tmp/fleet/env.orig && echo "backend/.env restored"; fi
+   if [ -e tmp/fleet/no-env ]; then rm -f apps/projects/backend/.env; else cp tmp/fleet/env.orig apps/projects/backend/.env && cmp apps/projects/backend/.env tmp/fleet/env.orig && echo "apps/projects/backend/.env restored"; fi
    SECONDS=0; until r=$(curl -s -m 5 http://localhost:3501/health/readyz) && [ -n "$r" ] && ! printf '%s' "$r" | grep -q '"controller"' || [ $SECONDS -ge 90 ]; do sleep 1; done
    echo "$r"                                                                                # no controller check
    psql "$(cat tmp/fleet/db)" -Atc 'select id from environments where server_created_at is not null' | while read -r ENV; do
@@ -490,7 +490,7 @@ and only that, before it runs again: step 1's seed recreates the database step 8
      else echo "$ENV: $code"; fi
    done                                                                                     # "<id>: 404" after a whole run, "<id> deleted: 202" after one cut short
    grep -cF -- "$PILOT_DEV_CONTROLLER_TOKEN" logs/backend.log /tmp/pilot-dev.log tmp/fleet/*   # 0 each
-   { [ -e tmp/fleet/no-env ] && [ ! -e backend/.env ]; } || cmp -s backend/.env tmp/fleet/env.orig && rm -rf tmp/fleet && echo "tmp/fleet/ cleared"
+   { [ -e tmp/fleet/no-env ] && [ ! -e apps/projects/backend/.env ]; } || cmp -s apps/projects/backend/.env tmp/fleet/env.orig && rm -rf tmp/fleet && echo "tmp/fleet/ cleared"
    ```
 
 ### Stopping the stack
@@ -510,7 +510,7 @@ it, since the pod is one PID namespace and a `grep` matches its own command line
 To leave the dev database empty for the next slice, recreate it from the migrations:
 
 ```bash
-cexec modern-app sh -c 'cd backend && uv run cli upgrade-db --recreate --yes-i-am-sure'
+cexec modern-app sh -c 'cd apps/projects/backend && uv run cli upgrade-db --recreate --yes-i-am-sure'
 ```
 
 ## 3. The push, where this session delivers

@@ -15,11 +15,11 @@ that's what we poll.
 ## Customize for your project
 
 The defaults below assume:
-- A `backend/` subproject started with `uv run dev` (long-running server).
+- An `apps/projects/backend/` subproject started with `uv run dev` (long-running server).
   The backend's database must already be migrated (`kc project setup` does
   that); this script adds no one-shot prepare step.
 - The OpenAPI spec lives at `/api/docs/openapi.json`.
-- A `frontend/` subproject with a `pnpm generate:api` script in its
+- An `apps/projects/frontend/` subproject with a `pnpm generate:api` script in its
   `package.json`.
 
 If your stack differs, edit the constants and the `start_backend` helper.
@@ -43,7 +43,8 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BACKEND_DIR = ROOT / "backend"
+APP_DIR = ROOT / "apps" / "projects"
+BACKEND_DIR = APP_DIR / "backend"
 LOG_DIR = ROOT / "logs"
 
 OPENAPI_PATH = "/api/docs/openapi.json"
@@ -118,7 +119,7 @@ def start_backend(port: int, log_path: Path) -> subprocess.Popen[bytes]:
 
 
 def regenerate(project: str, port: int) -> int:
-    project_dir = ROOT / project
+    project_dir = APP_DIR / project
     env = {**os.environ, "PORT": str(port)}
     print(f"[{project}] pnpm generate:api", flush=True)
     result = subprocess.run(

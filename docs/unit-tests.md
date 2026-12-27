@@ -325,9 +325,9 @@ Some things have no counterpart here, and a test of them is a spec:
 
 ```bash
 kc project test --project frontend-unit                                            # whole, as a gate runs it
-cexec modern-app sh -c 'cd frontend && pnpm test:unit --project unit'              # one project: unit, browser, touch or tooling
-cexec modern-app sh -c 'cd frontend && pnpm test:unit src/lib/links.test.ts'       # one file
-cexec modern-app sh -c 'cd frontend && pnpm test:unit src/testing/capabilities.browser.test.tsx -t "The pointer > a link underlines"'   # one test
+cexec modern-app sh -c 'cd apps/projects/frontend && pnpm test:unit --project unit'              # one project: unit, browser, touch or tooling
+cexec modern-app sh -c 'cd apps/projects/frontend && pnpm test:unit src/lib/links.test.ts'       # one file
+cexec modern-app sh -c 'cd apps/projects/frontend && pnpm test:unit src/testing/capabilities.browser.test.tsx -t "The pointer > a link underlines"'   # one test
 ```
 
 `-t` takes a pattern over a test's describes and its title, joined by ` > `. The `test` verb first
@@ -360,7 +360,7 @@ the reason it names. In a checkout that other sessions work in, that is done in 
 one else's run reads:
 
 ```bash
-app=/work/PilotApp lab=/work/scratch/unit-lab
+app=/work/PilotApp/apps/projects lab=/work/scratch/unit-lab
 mkdir -p $lab/backend/tests/fixtures && git init -q $lab && git -C $lab commit -q --allow-empty -m lab
 rsync -a --exclude /node_modules --exclude /test-results $app/frontend $lab/
 rsync -a $app/backend/openapi-cache $app/backend/dashboard-states $lab/backend/
@@ -396,7 +396,7 @@ and then its HTML. What it leaves on disk is under `frontend/test-results/unit/`
   Playwright's own command reads it, with no window:
 
   ```bash
-  cexec modern-app sh -c 'cd frontend && pnpm playwright trace open test-results/unit/traces/<test>.trace.zip && pnpm playwright trace actions'
+  cexec modern-app sh -c 'cd apps/projects/frontend && pnpm playwright trace open test-results/unit/traces/<test>.trace.zip && pnpm playwright trace actions'
   ```
 
 - **What a test shot itself** with `page.screenshot()`, in `screenshots/`.

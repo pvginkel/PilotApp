@@ -1,6 +1,6 @@
 {
   // The repository root, plus the shared spec repository the AI workflow uses.
-  // backend/ and frontend/ are not listed separately: the root folder already
+  // The folders in apps/projects/ are not listed separately: the root folder already
   // covers them, and adding them would show every file twice in the explorer.
   "folders": [
     { "path": "." },

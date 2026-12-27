@@ -26,6 +26,9 @@ phase runs it with `--shipping NNN`, which counts slice NNN as shipped.
   shared `Procfile.dev` dev stack and its `scripts/dev.py` launcher, the `Jenkinsfile`, the
   `Jenkinsfile.architecture` that publishes the hand-authored model in `docs/architecture/`, and
   the `.dockerignore` of the collector's image, the one built with the root as its context.
+- **`apps/projects/`** — today's app, in the five folders below. A path in `docs/`, or further down
+  this file, that begins with one of the five, as `backend/app/`, counts from here. A command has the
+  path from the root.
 - **`backend/`** — the Flask API (Python, uv), on PostgreSQL; `pilot_mcp/`, Pilot's MCP server,
   the image's second entry point (`python -m pilot_mcp`); `packages/pilot-dsl/`, the block DSL,
   a package the backend takes by path and PilotProjects pins from git
@@ -81,18 +84,18 @@ template-owned file to add app behaviour; use the extension points instead:
 
 | Need | Put it in |
 |------|-----------|
-| New API endpoints | `backend/app/api/`, registered in `register_blueprints()` in `backend/app/startup.py` |
-| New services | `backend/app/services/`, wired in `backend/app/services/container.py` |
-| New screens | a route under `frontend/src/routes/_shell/`; tokens in `frontend/src/styles/app-theme.css` ([`docs/ui.md`](docs/ui.md)) |
-| Side effects after a request's commit | `after_commit()` from `backend/app/utils/after_commit.py` |
-| CLI commands, post-migration logic | `backend/app/startup.py` |
-| Listeners on the app's engine | `configure_engine()` in `backend/app/startup.py` |
-| Test fixtures | `backend/tests/conftest.py`, `frontend/tests/support/fixtures.ts`; the unit suite's support, `frontend/src/testing/` |
-| Sidecars CI must wait for | `backend/scripts/wait-for-services.py` (the suite runner calls it) |
-| Vite plugins | `loadAppPlugins()` in `frontend/vite-plugin-extensions.ts` |
-| Settings of the Playwright backends | `loadAppBackendEnv()` in `frontend/tests/support/backend-env-extensions.ts` |
-| Services each Playwright worker runs | `startAppServices()` in `frontend/tests/support/app-services-extensions.ts` |
-| Steps of the Playwright run's setup | `loadAppGlobalSetup()` in `frontend/tests/support/global-setup-extensions.ts` |
+| New API endpoints | `apps/projects/backend/app/api/`, registered in `register_blueprints()` in `apps/projects/backend/app/startup.py` |
+| New services | `apps/projects/backend/app/services/`, wired in `apps/projects/backend/app/services/container.py` |
+| New screens | a route under `apps/projects/frontend/src/routes/_shell/`; tokens in `apps/projects/frontend/src/styles/app-theme.css` ([`docs/ui.md`](docs/ui.md)) |
+| Side effects after a request's commit | `after_commit()` from `apps/projects/backend/app/utils/after_commit.py` |
+| CLI commands, post-migration logic | `apps/projects/backend/app/startup.py` |
+| Listeners on the app's engine | `configure_engine()` in `apps/projects/backend/app/startup.py` |
+| Test fixtures | `apps/projects/backend/tests/conftest.py`, `apps/projects/frontend/tests/support/fixtures.ts`; the unit suite's support, `apps/projects/frontend/src/testing/` |
+| Sidecars CI must wait for | `apps/projects/backend/scripts/wait-for-services.py` (the suite runner calls it) |
+| Vite plugins | `loadAppPlugins()` in `apps/projects/frontend/vite-plugin-extensions.ts` |
+| Settings of the Playwright backends | `loadAppBackendEnv()` in `apps/projects/frontend/tests/support/backend-env-extensions.ts` |
+| Services each Playwright worker runs | `startAppServices()` in `apps/projects/frontend/tests/support/app-services-extensions.ts` |
+| Steps of the Playwright run's setup | `loadAppGlobalSetup()` in `apps/projects/frontend/tests/support/global-setup-extensions.ts` |
 
 Template-owned code is improved in this repo, not in the template repos (D018): where the template
 gets something wrong, or does less well than the work needs, the file is changed here, with no need

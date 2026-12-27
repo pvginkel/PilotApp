@@ -281,7 +281,7 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
      await browser.close();
    })();
    EOF
-   cexec modern-app env NODE_PATH=frontend/node_modules timeout 300 node tmp/dev-ui/check.cjs
+   cexec modern-app env NODE_PATH=apps/projects/frontend/node_modules timeout 300 node tmp/dev-ui/check.cjs
    ```
 
    The UI shows the signed-in person, so a check reads what it checks, never a page's text whole.

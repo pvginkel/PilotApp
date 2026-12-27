@@ -100,8 +100,8 @@ says whose each module is and names the crossings there are:
 
 | Half | The list | The check | What it judges |
 |---|---|---|---|
-| The backend | `backend/crossings.toml` | `backend/tools/crossings.py` | `backend/app/`, every import, in a function or under `TYPE_CHECKING` too, a name a package hands on by the module it comes from |
-| The frontend | `frontend/eslint.app.crossings-list.js` | `frontend/eslint.app.crossings.js`, two ESLint rules | `frontend/src/`, the unit tests and `src/testing/` with it, every import, a type's too |
+| The backend | `apps/projects/backend/crossings.toml` | `apps/projects/backend/tools/crossings.py` | `apps/projects/backend/app/`, every import, in a function or under `TYPE_CHECKING` too, a name a package hands on by the module it comes from |
+| The frontend | `apps/projects/frontend/eslint.app.crossings-list.js` | `apps/projects/frontend/eslint.app.crossings.js`, two ESLint rules | `apps/projects/frontend/src/`, the unit tests and `src/testing/` with it, every import, a type's too |
 
 - **A module is the dashboard's, shared by both, or the main app's**, which it is where the list names
   it nowhere. The transcripts' collection is the dashboard's. A new module of the dashboard's outside
@@ -111,9 +111,9 @@ says whose each module is and names the crossings there are:
   one. A change that needs something of the other side's does without the import, and adds no line. An
   exception whose import is gone fails lint until its line is taken out.
 - **Shared code does not import the dashboard's.** That it imports the main app's, as
-  `frontend/src/components/shared/` does, lint does not refuse.
+  `apps/projects/frontend/src/components/shared/` does, lint does not refuse.
 
-The tests in `backend/tests/` and `frontend/tests/` are not judged, and neither are the backend's
+The tests in `apps/projects/backend/tests/` and `apps/projects/frontend/tests/` are not judged, and neither are the backend's
 tools.
 
 ## No tombstones

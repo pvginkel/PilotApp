@@ -13,7 +13,8 @@ strategy = "docs/slice-test-plan.md"
 [phase_gate]
 # A phase's gate runs a selection of the two suites that take the test suite
 # lock, the backend's and Playwright's
-# (backend/tests/support/select_tests.py, frontend/tests/support/selected-tests.ts),
+# (tests/support/select_tests.py in apps/projects/backend/, and
+# tests/support/selected-tests.ts in apps/projects/frontend/),
 # each on its whole suite's workers and so behind the lock too, and the full
 # suites run once a slice, at the full test run on the merged tree, before the
 # slice review. So a red that a selection missed shows first there. The run
@@ -109,22 +110,27 @@ take_origin = true
 # which alembic only warns: revisions are numbered by hand, so two slices that
 # each add the next one clash there.
 [migrations]
-paths = ["backend/alembic/versions/*.py"]
-check = """cexec modern-app sh -c 'cd backend && test "$(uv run python -W error::UserWarning -m alembic heads | wc -l)" -eq 1'"""
+paths = ["apps/projects/backend/alembic/versions/*.py"]
+check = """cexec modern-app sh -c 'cd apps/projects/backend && test "$(uv run python -W error::UserWarning -m alembic heads | wc -l)" -eq 1'"""
 
 # The OpenAPI cache is generated (scripts/regenerate-openapi.py), and the
 # frontend's is a symlink to the backend's: the dashboard's labeller counts
-# neither as code.
+# neither as code. The paths from before the move to apps/projects/ stay beside
+# today's: the collector goes by these rules for the files of the past too.
 [[file_classes]]
 class = "generated"
-paths = ["backend/openapi-cache/**", "frontend/openapi-cache", "frontend/openapi-cache/**"]
+paths = [
+    "apps/projects/backend/openapi-cache/**",
+    "apps/projects/frontend/openapi-cache", "apps/projects/frontend/openapi-cache/**",
+    "backend/openapi-cache/**", "frontend/openapi-cache", "frontend/openapi-cache/**",
+]
 
 # The files held to the line limit, here and in the spec repo's three split
 # design pages, and the source held to qlty's two bars (the refactor check).
 [refactor]
 max_lines = 1000
 paths = ["**/*.py", "**/*.ts", "**/*.tsx", "**/*.go", "**/*.md"]
-exclude = ["backend/alembic/**"]
+exclude = ["apps/projects/backend/alembic/**"]
 spec_paths = [
     "design/database.md", "design/database/**/*.md",
     "design/features.md", "design/features/**/*.md",

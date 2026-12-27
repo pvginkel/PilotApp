@@ -79,7 +79,7 @@ def test_a_half_there_is_none_of_ends_the_run(
 
 
 def test_the_build_runs_each_half_in_a_job_of_its_own() -> None:
-    pipeline = Path(__file__).resolve().parents[2] / "Jenkinsfile"
+    pipeline = Path(__file__).resolve().parents[4] / "Jenkinsfile"
 
     jobs = dict(re.findall(r" testBackend\('(.+)', '(.+)'\)", pipeline.read_text()))
 

@@ -53,7 +53,7 @@ STARTED_RE = re.compile(rb"^\d{2}:\d{2}:\d{2}\s+system\s+\|\s+(\S+)\.\d+ started
 # Honcho's own Procfile syntax.
 PROCFILE_RE = re.compile(r"^([A-Za-z0-9_-]+):")
 
-# The services that run the programs codeproxy/scripts/build.sh builds.
+# The services that run the programs apps/projects/codeproxy/scripts/build.sh builds.
 GO_SERVICES = {b"codeproxy", b"fake-editor"}
 
 log_files: dict[bytes, "io.BufferedWriter"] = {}
@@ -161,7 +161,7 @@ def main() -> None:
                 not_started.add(m.group(1).encode())
 
     if not_started & GO_SERVICES:
-        built = subprocess.run(["cexec", "go", "codeproxy/scripts/build.sh"])
+        built = subprocess.run(["cexec", "go", "apps/projects/codeproxy/scripts/build.sh"])
         if built.returncode != 0:
             sys.exit("the editors' proxy does not build: nothing started")
 

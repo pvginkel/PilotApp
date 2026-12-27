@@ -35,7 +35,7 @@ const NAMED_TESTS_VARIABLE = 'DEV_NAMED_TESTS';
 export const CORE = '@core';
 
 // The frontend, which the run is started in, from the repository's root.
-const FRONTEND = 'frontend/';
+const FRONTEND = 'apps/projects/frontend/';
 
 // The app's modules, which the specs import by the alias `@/` too.
 const SOURCE_DIR = 'src/';

@@ -194,7 +194,7 @@ fake controller, by the recipe in `Procfile.dev`.
   (`startAppServices()`, `frontend/tests/support/app-services-extensions.ts`) on its backend's fake
   controller, the sign-in unchecked as the backend's is. `tests/code/editors.spec.ts` opens editors
   through them, with the fixture `editors` ([`ui.md`](ui.md#testing-it)). A direct Playwright run
-  builds neither program: `cexec go codeproxy/scripts/build.sh` comes before it, and again after a
+  builds neither program: `cexec go apps/projects/codeproxy/scripts/build.sh` comes before it, and again after a
   change to `codeproxy/`, since a run ends with that line where a program is missing and says
   nothing where one is old.
 - **The page server.** `frontend/src/nginx.test.ts` pins its two locations.

@@ -6,7 +6,7 @@ each with its --suite).
 Flow, each step for the suites that need it:
   1. backend, frontend: install the backend (uv)
   2. backend, frontend: wait for services, when
-     backend/scripts/wait-for-services.py exists
+     apps/projects/backend/scripts/wait-for-services.py exists
   3. backend: run pytest
   4. frontend-unit, frontend: install the frontend's npm deps (standalone pnpm
      project) and the Playwright browser
@@ -36,7 +36,7 @@ server.
 
 The build cache (--build-cache, or BUILD_CACHE=true, which CI sets) restores
 the frontend's pnpm store before the install and uploads it after a miss,
-keyed on frontend/pnpm-lock.yaml. scripts/build-cache-get.sh and -put.sh are
+keyed on apps/projects/frontend/pnpm-lock.yaml. scripts/build-cache-get.sh and -put.sh are
 copies of the Jenkins chart's (HomelabAppsDeploy, jenkins/chart/scripts/).
 
 Playwright's worker count is --workers, or PLAYWRIGHT_WORKERS, which CI sets
@@ -65,7 +65,7 @@ import tempfile
 from pathlib import Path
 from typing import NamedTuple
 
-from . import ALL_SUITES, REPO_ROOT, RESULTS_FILE, SCRIPTS_DIR
+from . import ALL_SUITES, APP_DIR, RESULTS_FILE, SCRIPTS_DIR
 from .display import (
     is_full_mode,
     progress_end,
@@ -160,7 +160,8 @@ examples:
 
     args.full = args.output_mode == "full"
 
-    # Absolute: pytest runs in backend/, Vitest and Playwright in frontend/.
+    # Absolute: pytest runs in apps/projects/backend/, Vitest and Playwright in
+    # apps/projects/frontend/.
     if args.junitxml_dir:
         args.junitxml_dir = str(Path(args.junitxml_dir).resolve())
         Path(args.junitxml_dir).mkdir(parents=True, exist_ok=True)
@@ -459,8 +460,8 @@ def run_tests(args, report_dir):
     the API client, the frontend build or a test run fails: CI reads only the
     exit code, so a suite whose tests never ran must not pass.
     """
-    backend = REPO_ROOT / "backend"
-    frontend = REPO_ROOT / "frontend"
+    backend = APP_DIR / "backend"
+    frontend = APP_DIR / "frontend"
     results = []
     exit_code = 0
     extra_args = {

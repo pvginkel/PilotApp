@@ -10,11 +10,11 @@ import json
 import os
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-"""The repository's root, which holds `backend/`."""
+ROOT = Path(__file__).resolve().parents[4]
+"""The repository's root, which holds `apps/`."""
 
 STREAMS = {
-    Path("backend/tests/fixtures/raw") / name
+    Path("apps/projects/backend/tests/fixtures/raw") / name
     for name in (
         "turn_background.jsonl",
         "turn_resumed.jsonl",
@@ -105,7 +105,7 @@ class TestNoTranscriptFile:
         assert _transcripts(tmp_path) == {Path("notes.txt")}
 
     def test_a_folder_no_commit_holds_is_not_read(self, tmp_path: Path) -> None:
-        for folder in (".venv", "node_modules", "frontend/test-results"):
+        for folder in (".venv", "node_modules", "apps/projects/frontend/test-results"):
             (tmp_path / folder).mkdir(parents=True)
             (tmp_path / folder / "run.jsonl").write_text("{}\n")
 

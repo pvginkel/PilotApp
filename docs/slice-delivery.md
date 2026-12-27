@@ -427,7 +427,7 @@ own commands, each run from the root of the repo it is about:
 1. **Rebase, never force**, each repo the dispatch says the driver left `origin` out of, and any
    whose `origin` has moved since: `git fetch -q && git rebase origin/main`. In PilotApp, where both
    sides added migrations, the slice's alembic revisions are renumbered after origin's head
-   (`backend/alembic/versions/`: the file's number, its `revision`, its `Revises:` and
+   (`apps/projects/backend/alembic/versions/`: the file's number, its `revision`, its `Revises:` and
    `down_revision`, the first of them revising origin's head), so that a revision clash is no push
    blocker. PilotDeploy's `origin/main` moves with every green PilotApp build, which commits its
    pins there, and ArgoCDDeploy's and Architecture's with the whole estate's pushes: a rejected push

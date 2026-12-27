@@ -4,8 +4,8 @@
 # Schema: https://kubecoder.home/help/reference/config-yaml/
 #
 # One sidecar rather than `python` + `frontend`: the Playwright harness boots the
-# Flask backend per worker (frontend/tests/support/process/servers.ts), so a
-# single command needs both toolsets in the same container.
+# Flask backend per worker (apps/projects/frontend/tests/support/process/servers.ts),
+# so a single command needs both toolsets in the same container.
 
 repos:
   # Its spec repo: the design record and the slices. Shared: one clone per

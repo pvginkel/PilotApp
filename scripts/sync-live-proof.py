@@ -10,7 +10,8 @@ script builds the binary in the `go` tool container, loads the dev seed (which
 recreates the dev database), and puts the dev backend in testing mode for the
 store: it appends FLASK_ENV=testing, a throwaway SYNC_TOKEN and this
 environment's KUBECODER_ENVIRONMENT_ID as STORE_ENVIRONMENT_ID to
-backend/.env, which the backend restarts on (backend/scripts/dev-watch.sh).
+apps/projects/backend/.env, which the backend restarts on
+(apps/projects/backend/scripts/dev-watch.sh).
 It runs the binary on a temporary tree and data directory, with nothing in
 its environment but the variables it reads, and its connection to the
 backend through a proxy the script can cut. It shows five things, a PASS or a
@@ -26,7 +27,7 @@ FAIL line each:
 5. A `manifest` event reconciles: a record file deleted from the tree is
    written back down.
 
-Whatever happens, backend/.env is put back byte for byte on exit, and the
+Whatever happens, apps/projects/backend/.env is put back byte for byte on exit, and the
 script waits for the backend to restart on it. It exits 0 when everything
 passed, 1 otherwise; a failed run keeps its temporary directory, the binary's
 log in it.
@@ -55,16 +56,17 @@ from email.message import Message
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ENV_FILE = ROOT / "backend" / ".env"
+APP_DIR = ROOT / "apps" / "projects"
+ENV_FILE = APP_DIR / "backend" / ".env"
 BACKEND_PORT = 3501
 BACKEND = f"http://127.0.0.1:{BACKEND_PORT}"
-# sidecar/internal/protocol.Version
+# apps/projects/sidecar/internal/protocol.Version
 PROTOCOL = "2"
 ENVIRONMENT_VAR = "KUBECODER_ENVIRONMENT_ID"
-# sidecar/internal/files.TempPrefix: the sidecar's own temporary files.
+# apps/projects/sidecar/internal/files.TempPrefix: the sidecar's own temporary files.
 TEMP_PREFIX = ".pilot-sync-"
 
-# The dev seed's (backend/app/services/test_data_service.py).
+# The dev seed's (apps/projects/backend/app/services/test_data_service.py).
 FOLDER = "recipe-box"
 HANDBOOK = f"{FOLDER}/handbook.md"
 DRAFT = "draft-*/project.md"
@@ -377,7 +379,7 @@ def backend_stage() -> str | None:
 
 
 class Backend:
-    """The dev backend, configured for the store through backend/.env."""
+    """The dev backend, configured for the store through apps/projects/backend/.env."""
 
     def __init__(self, store: Store, token: str, environment: str) -> None:
         self.store = store
@@ -665,12 +667,12 @@ def prove(work: Path, environment: str) -> bool:
         binary = work / "pilot-sync"
         run(
             f"cexec go env CGO_ENABLED=0 go build -o {binary} ./cmd/pilot-sync",
-            ROOT / "sidecar",
+            APP_DIR / "sidecar",
         )
         say("  built pilot-sync")
         run(
             "cexec modern-app uv run cli load-test-data --yes-i-am-sure",
-            ROOT / "backend",
+            APP_DIR / "backend",
         )
         say("  loaded the dev seed")
         backend.configure()
@@ -737,7 +739,7 @@ def prove(work: Path, environment: str) -> bool:
             try:
                 backend.put_back()
                 say(
-                    "  backend/.env put back; the dev backend restarted on it,"
+                    "  apps/projects/backend/.env put back; the dev backend restarted on it,"
                     f" stage {backend_stage()}"
                 )
             except Failure as failure:

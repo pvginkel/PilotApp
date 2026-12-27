@@ -179,17 +179,17 @@ describe('A selection', () => {
   };
 
   for (const { takes, changed, readers } of [
-    { takes: 'a spec that reads a changed file', changed: 'backend/states/states.json', readers: ['tests/shell/reads.spec.ts'] },
-    { takes: 'a spec that lists the folder of one', changed: 'frontend/public/icons/ask/open.svg', readers: ['tests/shell/lists.spec.ts'] },
+    { takes: 'a spec that reads a changed file', changed: 'apps/projects/backend/states/states.json', readers: ['tests/shell/reads.spec.ts'] },
+    { takes: 'a spec that lists the folder of one', changed: 'apps/projects/frontend/public/icons/ask/open.svg', readers: ['tests/shell/lists.spec.ts'] },
     {
       takes: 'a spec that imports a value from a changed module, and none that imports a type alone',
-      changed: 'frontend/src/lib/rules.ts',
+      changed: 'apps/projects/frontend/src/lib/rules.ts',
       readers: ['tests/shell/by-alias.spec.ts', 'tests/shell/by-path.spec.ts'],
     },
-    { takes: 'no spec for a module that none imports', changed: 'frontend/src/components/shell/names.tsx', readers: [] },
-    { takes: 'the core alone for the suite’s support', changed: 'frontend/tests/support/helper.ts', readers: [] },
-    { takes: 'the core alone for a unit test of the suite’s support', changed: 'frontend/tests/support/helper.test.ts', readers: [] },
-    { takes: 'the core alone for the suite’s config', changed: 'frontend/playwright.config.ts', readers: [] },
+    { takes: 'no spec for a module that none imports', changed: 'apps/projects/frontend/src/components/shell/names.tsx', readers: [] },
+    { takes: 'the core alone for the suite’s support', changed: 'apps/projects/frontend/tests/support/helper.ts', readers: [] },
+    { takes: 'the core alone for a unit test of the suite’s support', changed: 'apps/projects/frontend/tests/support/helper.test.ts', readers: [] },
+    { takes: 'the core alone for the suite’s config', changed: 'apps/projects/frontend/playwright.config.ts', readers: [] },
   ]) {
     test(`takes ${takes}`, (context) => {
       const tree = new InventedTree(context, {
@@ -206,11 +206,11 @@ describe('A selection', () => {
   }
 
   test('takes the suite’s own spec that imports a value from a changed module', () => {
-    expect(partsOf(['frontend/src/lib/dashboard/figures.ts'], [], FRONTEND).readers).toContain('tests/dashboard/series.spec.ts');
+    expect(partsOf(['apps/projects/frontend/src/lib/dashboard/figures.ts'], [], FRONTEND).readers).toContain('tests/dashboard/series.spec.ts');
   });
 
   test('is the core alone where nothing else is taken, less what is slow', async () => {
-    expect(await select(['frontend/tests/support/helper.ts', 'frontend/playwright.config.ts'], [])).toEqual({
+    expect(await select(['apps/projects/frontend/tests/support/helper.ts', 'apps/projects/frontend/playwright.config.ts'], [])).toEqual({
       executed: [THE_CORE.name],
       printed: counted(1, 0),
     });
@@ -227,7 +227,7 @@ describe('A selection', () => {
 
   for (const { name, tests } of [
     { name: 'tests/shell/names.spec.ts', tests: 10 },
-    { name: 'frontend/tests/shell/names.spec.ts:7', tests: 10 },
+    { name: 'apps/projects/frontend/tests/shell/names.spec.ts:7', tests: 10 },
     { name: 'tests/shell/names.spec.ts › Naming', tests: 10 },
     { name: '[invented] › tests/shell/names.spec.ts:13:8 › Naming › a part @outer', tests: 2 },
   ]) {
@@ -246,10 +246,10 @@ describe('A selection', () => {
       'Naming › copied on [x] (2)',
     ];
 
-    expect(await select(['frontend/tests/shell/gone.spec.ts', 'backend/gone.json'], [...gone, ...OTHER_SUITES])).toEqual({
+    expect(await select(['apps/projects/frontend/tests/shell/gone.spec.ts', 'apps/projects/backend/gone.json'], [...gone, ...OTHER_SUITES])).toEqual({
       executed: [THE_CORE.name],
       printed:
-        '\n  NOT FOUND frontend/tests/shell/gone.spec.ts - a changed spec, not in this tree\n' +
+        '\n  NOT FOUND apps/projects/frontend/tests/shell/gone.spec.ts - a changed spec, not in this tree\n' +
         gone.map((name) => `  NOT FOUND ${name} - a named test, not in this tree\n`).join('') +
         counted(1, 0).slice(1),
     });
@@ -284,10 +284,10 @@ describe.concurrent('A selection in a run of Playwright’s', () => {
     const nested = await select(
       tree,
       [
-        'frontend/tests/shell/changed.spec.ts',
-        'backend/states/states.json',
-        'frontend/public/icons/ask/open.svg',
-        'frontend/src/components/shell/names.tsx',
+        'apps/projects/frontend/tests/shell/changed.spec.ts',
+        'apps/projects/backend/states/states.json',
+        'apps/projects/frontend/public/icons/ask/open.svg',
+        'apps/projects/frontend/src/components/shell/names.tsx',
       ],
       [
         COPIED[0].name,

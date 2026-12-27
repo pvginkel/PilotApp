@@ -37,7 +37,7 @@ own until a run on an earlier commit shows it older. A row that says `nothing ra
 run and counts nothing.
 
 **A targeted check runs on one process**: the backend with a plain `uv run pytest <tests>`,
-Playwright at `--workers 1`, its config's own count, once `cexec go codeproxy/scripts/build.sh`,
+Playwright at `--workers 1`, its config's own count, once `cexec go apps/projects/codeproxy/scripts/build.sh`,
 from the root, has built the two programs its worker runs ([`ui.md`](ui.md#testing-it)). It takes no
 lock and starts at once. A run expected to take more than about 5 minutes is no targeted check
 ([the lock](#the-test-suite-lock)). The frontend's unit suite, which never takes the lock, is given
@@ -117,7 +117,7 @@ without the option, as `kc project test` makes it, is whole. One half as the bui
 takes [the lock](#the-test-suite-lock):
 
 ```bash
-cexec modern-app sh -c 'cd backend && uv run pytest -n 3 --half 2/2'
+cexec modern-app sh -c 'cd apps/projects/backend && uv run pytest -n 3 --half 2/2'
 ```
 
 ## A test's name
@@ -188,13 +188,13 @@ test suite lock ([below](#the-test-suite-lock)), as their verbs do:
 kc project build
 kc project lint
 mkdir -p tmp/suites
-TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'cd backend && uv run pytest -n 8' > tmp/suites/backend.log 2>&1; echo "exit $?"; tail -1 tmp/suites/backend.log
-cexec modern-app sh -c 'cd collector && uv run pytest' > tmp/suites/collector.log 2>&1; echo "exit $?"; tail -1 tmp/suites/collector.log
-cexec go codeproxy/scripts/build.sh; echo "exit $?"
-TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'cd frontend && VITE_TEST_MODE=true pnpm build-fast && PLAYWRIGHT_PREVIEW_MODE=true pnpm playwright test --workers=4' > tmp/suites/frontend.log 2>&1; echo "exit $?"; tail -4 tmp/suites/frontend.log
-cexec modern-app sh -c 'cd frontend && pnpm generate:api:build && pnpm test:unit' > tmp/suites/frontend-unit.log 2>&1; echo "exit $?"; tail -5 tmp/suites/frontend-unit.log
-cexec go sh -c 'cd sidecar && go test -race ./...'; echo "exit $?"
-cexec go sh -c 'cd codeproxy && go test -race ./...'; echo "exit $?"
+TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'cd apps/projects/backend && uv run pytest -n 8' > tmp/suites/backend.log 2>&1; echo "exit $?"; tail -1 tmp/suites/backend.log
+cexec modern-app sh -c 'cd apps/projects/collector && uv run pytest' > tmp/suites/collector.log 2>&1; echo "exit $?"; tail -1 tmp/suites/collector.log
+cexec go apps/projects/codeproxy/scripts/build.sh; echo "exit $?"
+TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'cd apps/projects/frontend && VITE_TEST_MODE=true pnpm build-fast && PLAYWRIGHT_PREVIEW_MODE=true pnpm playwright test --workers=4' > tmp/suites/frontend.log 2>&1; echo "exit $?"; tail -4 tmp/suites/frontend.log
+cexec modern-app sh -c 'cd apps/projects/frontend && pnpm generate:api:build && pnpm test:unit' > tmp/suites/frontend-unit.log 2>&1; echo "exit $?"; tail -5 tmp/suites/frontend-unit.log
+cexec go sh -c 'cd apps/projects/sidecar && go test -race ./...'; echo "exit $?"
+cexec go sh -c 'cd apps/projects/codeproxy && go test -race ./...'; echo "exit $?"
 ```
 
 ## Flaky tests
@@ -326,7 +326,7 @@ unless asked for. Run the spec, or the folder it fails in, with them on and the 
 the console:
 
 ```bash
-cexec modern-app sh -c 'cd frontend && DIAGNOSTICS_ENABLED=true PLAYWRIGHT_BACKEND_LOG_STREAM=true pnpm playwright test tests/<folder>/<spec>.spec.ts'
+cexec modern-app sh -c 'cd apps/projects/frontend && DIAGNOSTICS_ENABLED=true PLAYWRIGHT_BACKEND_LOG_STREAM=true pnpm playwright test tests/<folder>/<spec>.spec.ts'
 ```
 
 - **`DIAGNOSTICS_ENABLED=true`** turns on the request timing and query profiling

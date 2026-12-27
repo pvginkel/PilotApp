@@ -28,12 +28,12 @@ MODEL = "AaC/PilotApp"
 DEPLOY_MODEL = "AaC/PilotDeployDev"
 
 TREE = {
-    "backend/tests/services.py": "",
-    "backend/tests/services/test_lamp.py": "",
-    "backend/packages/pilot-dsl/tests/test_reader.py": "",
-    "frontend/tests/shell/lamp.spec.ts": "",
-    "frontend/tests/support/lamps.test.ts": "",
-    "frontend/src/lib/lamp.test.ts": "",
+    "apps/projects/backend/tests/services.py": "",
+    "apps/projects/backend/tests/services/test_lamp.py": "",
+    "apps/projects/backend/packages/pilot-dsl/tests/test_reader.py": "",
+    "apps/projects/frontend/tests/shell/lamp.spec.ts": "",
+    "apps/projects/frontend/tests/support/lamps.test.ts": "",
+    "apps/projects/frontend/src/lib/lamp.test.ts": "",
 }
 """The test files of the app's repository, and a module with the name of a folder."""
 

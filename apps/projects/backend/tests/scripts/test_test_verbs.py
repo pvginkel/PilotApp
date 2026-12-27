@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-_PROJECT = Path(__file__).resolve().parents[3] / ".kubecoder" / "project.yaml"
+_PROJECT = Path(__file__).resolve().parents[5] / ".kubecoder" / "project.yaml"
 
 _STUBS = {
     # The tool container's name off, and the command run here.

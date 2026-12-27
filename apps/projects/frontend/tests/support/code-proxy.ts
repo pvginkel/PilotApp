@@ -26,7 +26,7 @@ export function requireCodeProxyPrograms(directory = PROGRAMS): void {
   if (missing.length > 0) {
     throw new Error(
       `${directory} has no ${missing.join(' and no ')}, which every Playwright worker runs. ` +
-        "Build them from the repository's root: cexec go codeproxy/scripts/build.sh"
+        "Build them from the repository's root: cexec go apps/projects/codeproxy/scripts/build.sh"
     );
   }
 }

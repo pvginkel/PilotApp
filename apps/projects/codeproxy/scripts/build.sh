@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds the proxy and the fake editor into codeproxy/bin/, for the dev stack and
 # the browser suite, which run them where there is no Go: `cexec go
-# codeproxy/scripts/build.sh` here, the golang container in the Jenkinsfile. No
+# apps/projects/codeproxy/scripts/build.sh` here, the golang container in the Jenkinsfile. No
 # image takes them. The last build's go first, so that a program that does not
 # build is missing, never an old one.
 set -eu

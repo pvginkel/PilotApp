@@ -3,8 +3,8 @@
 
 It finds the components itself, so a component added later needs no edit here:
 
-- a Python component is a directory with a `uv.lock`, the root and `backend/`
-  among them. `uv tree --outdated --depth 1 --frozen` lists its direct
+- a Python component is a directory with a `uv.lock`, the root and
+  `apps/projects/backend/` among them. `uv tree --outdated --depth 1 --frozen` lists its direct
   dependencies at their locked versions, every dependency group included; a uv
   workspace's members are reported through its root's lock;
 - an npm component is a directory with a `package.json`. `pnpm outdated`

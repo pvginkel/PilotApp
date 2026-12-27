@@ -1,7 +1,8 @@
 # The pilot-collector image: the collector's walk and its readings, one process,
 # `python -m pilot_collector`. Its build context is the repository's root, not
-# collector/: the packages the collector takes by path lie in backend/packages,
-# and the root's .dockerignore keeps the context to what this file copies.
+# collector/: the packages the collector takes by path lie in
+# apps/projects/backend/packages, and the root's .dockerignore keeps the context
+# to what this file copies.
 
 # The build and runtime images the backend's image is built on (DockerImages,
 # modern-app-backend-build and modern-app-backend): one Python in both, uv, and
@@ -17,13 +18,13 @@ WORKDIR /src/collector
 # The lock names both packages by path, so `uv sync --locked` reads each one's
 # pyproject.toml: pilot-collection's, which it installs, and pilot-scenario's,
 # the dev group's, which it does not.
-COPY backend/packages/pilot-collection /src/backend/packages/pilot-collection
-COPY backend/packages/pilot-scenario/pyproject.toml /src/backend/packages/pilot-scenario/pyproject.toml
-COPY collector/pyproject.toml collector/uv.lock /src/collector/
+COPY apps/projects/backend/packages/pilot-collection /src/backend/packages/pilot-collection
+COPY apps/projects/backend/packages/pilot-scenario/pyproject.toml /src/backend/packages/pilot-scenario/pyproject.toml
+COPY apps/projects/collector/pyproject.toml apps/projects/collector/uv.lock /src/collector/
 
 RUN uv sync --locked --no-dev --no-install-project
 
-COPY collector/src /src/collector/src
+COPY apps/projects/collector/src /src/collector/src
 
 # --no-editable: the collector and pilot-collection are installed whole into the
 # environment, where an editable install links back into /src, which the

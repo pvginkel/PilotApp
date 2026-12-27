@@ -24,8 +24,8 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["tools"]
 
-# Pinned to the same rule set and Ruff version backend/ uses, so the gate does
-# not float with whatever defaults the toolchain image's Ruff ships.
+# Pinned to the same rule set and Ruff version apps/projects/backend/ uses, so the
+# gate does not float with whatever defaults the toolchain image's Ruff ships.
 [tool.ruff]
 target-version = "py313"
 line-length = 88

@@ -79,127 +79,131 @@ class TestTestTree:
         ("path", "tests"),
         [
             pytest.param(
-                "backend/app/services/job_service.py",
+                "apps/projects/backend/app/services/job_service.py",
                 _JOB,
                 id="a folder's name that the module's begins with",
             ),
             pytest.param(
-                "backend/app/dashboard/words_view.py",
+                "apps/projects/backend/app/dashboard/words_view.py",
                 ["tests/dashboard/test_words.py"],
                 id="a file's name that the module's begins with",
             ),
             pytest.param(
-                "backend/app/services/relay.py",
+                "apps/projects/backend/app/services/relay.py",
                 ["tests/services/test_relay_held.py"],
                 id="a file's name that begins with the module's",
             ),
             pytest.param(
-                "backend/app/services/sample_record.py",
+                "apps/projects/backend/app/services/sample_record.py",
                 ["tests/services/samples/test_sample_record_save.py"],
                 id="a file's name that begins with the module's, in a folder of "
                 "another name",
             ),
             pytest.param(
-                "backend/app/services/sample_record_save_all.py",
+                "apps/projects/backend/app/services/sample_record_save_all.py",
                 ["tests/services/samples/test_sample_record_save.py"],
                 id="a file's name that the module's begins with, in a folder of "
                 "another name",
             ),
             pytest.param(
-                "backend/app/dashboard/statements.py",
+                "apps/projects/backend/app/dashboard/statements.py",
                 [],
                 id="a name that begins with a part of a word",
             ),
             pytest.param(
-                "backend/app/startup.py",
+                "apps/projects/backend/app/startup.py",
                 ["tests/test_startup.py"],
                 id="a module at the app's root",
             ),
             pytest.param(
-                "backend/app/words.py",
+                "apps/projects/backend/app/words.py",
                 [],
                 id="a module at the app's root that a package has one of the name of",
             ),
             pytest.param(
-                "backend/pilot_mcp/__main__.py",
+                "apps/projects/backend/pilot_mcp/__main__.py",
                 ["tests/pilot_mcp/test_main.py"],
                 id="a package beside the app",
             ),
             pytest.param(
-                "backend/tools/timing/parts.py",
+                "apps/projects/backend/tools/timing/parts.py",
                 ["tests/tools/test_timing_parts.py"],
                 id="a folder that tests/ does not have",
             ),
             pytest.param(
-                "backend/alembic/versions/0076_another_number.py",
+                "apps/projects/backend/alembic/versions/0076_another_number.py",
                 ["tests/migrations/test_0075_a_number.py"],
                 id="a migration",
             ),
             pytest.param(
-                "backend/packages/invented/src/invented/reader.py",
+                "apps/projects/backend/packages/invented/src/invented/reader.py",
                 ["packages/invented/tests/test_package.py"],
                 id="a package's source",
             ),
             pytest.param(
-                "collector/src/pilot_collector/walk.py",
+                "apps/projects/collector/src/pilot_collector/walk.py",
                 ["tests/collector/walk/test_walk.py"],
                 id="the collector's source",
             ),
             pytest.param(
-                "backend/app/schemas/items.py",
+                "apps/projects/backend/app/schemas/items.py",
                 ["tests/api/test_items.py", "tests/api/test_links.py"],
                 id="a module without a test of its name",
             ),
             pytest.param(
-                "backend/app/schemas/links.py",
+                "apps/projects/backend/app/schemas/links.py",
                 ["tests/api/test_links.py"],
                 id="a module imported from its package",
             ),
             pytest.param(
-                "backend/tests/support/views.py",
+                "apps/projects/backend/tests/support/views.py",
                 ["tests/api/test_views.py"],
                 id="a test helper",
             ),
             pytest.param(
-                "backend/tests/pilot_mcp/server/fields.py",
+                "apps/projects/backend/tests/pilot_mcp/server/fields.py",
                 ["tests/pilot_mcp/server/test_server.py"],
                 id="a test helper that only a helper imports",
             ),
             pytest.param(
-                "backend/dashboard-states/states.json",
+                "apps/projects/backend/dashboard-states/states.json",
                 ["tests/dashboard/test_states.py"],
                 id="a file that a test reads",
             ),
             pytest.param(
-                "backend/app/prices.csv",
+                "apps/projects/backend/app/prices.csv",
                 ["tests/services/test_price_service.py"],
                 id="a file that a module reads",
             ),
             pytest.param(
-                "backend/tests/fixtures/views.json",
+                "apps/projects/backend/tests/fixtures/views.json",
                 ["tests/api/test_views.py"],
                 id="a file that a test helper reads",
             ),
             pytest.param(
-                "backend/scripts/wait-for-services.py",
+                "apps/projects/backend/scripts/wait-for-services.py",
                 ["tests/test_readiness.py"],
                 id="a script that a test runs",
             ),
             pytest.param(
-                "backend/other-states/fixtures/other.json",
+                "apps/projects/backend/other-states/fixtures/other.json",
                 [],
                 id="a file that nothing reads",
             ),
             pytest.param(
-                "backend/tests/services/job/conftest.py",
+                "apps/projects/backend/tests/services/job/conftest.py",
                 _JOB,
                 id="a folder's conftest",
             ),
             pytest.param(
-                "backend/tests/conftest.py", [], id="the conftest of the whole suite"
+                "apps/projects/backend/tests/conftest.py",
+                [],
+                id="the conftest of the whole suite",
             ),
             pytest.param(
-                "frontend/src/startup.tsx", [], id="a file beside the backend"
+                "apps/projects/frontend/src/startup.tsx",
+                [],
+                id="a file beside the backend",
             ),
         ],
     )
@@ -217,7 +221,7 @@ class TestTestTree:
     ) -> None:
         importers = [f"tests/api/test_{n:02}.py" for n in range(IMPORTERS_LIMIT)]
         write(tmp_path, dict.fromkeys(importers, "import app.schemas.items"))
-        path = "backend/app/schemas/items.py"
+        path = "apps/projects/backend/app/schemas/items.py"
 
         assert sorted(TestTree(tmp_path).resting_on(path)[1]) == importers
 
@@ -347,14 +351,14 @@ class TestSelection:
 
         result = select(
             [
-                "backend/app/api/lone.py",
-                "backend/app/services/job_service.py",
-                "backend/dashboard-states/states.json",
-                "backend/packages/invented/src/invented/reader.py",
-                "backend/tests/api/test_changed.py",
-                "backend/tests/api/test_gone.py",
-                "backend/tests/models/test_models.py",
-                "frontend/src/lone.tsx",
+                "apps/projects/backend/app/api/lone.py",
+                "apps/projects/backend/app/services/job_service.py",
+                "apps/projects/backend/dashboard-states/states.json",
+                "apps/projects/backend/packages/invented/src/invented/reader.py",
+                "apps/projects/backend/tests/api/test_changed.py",
+                "apps/projects/backend/tests/api/test_gone.py",
+                "apps/projects/backend/tests/models/test_models.py",
+                "apps/projects/frontend/src/lone.tsx",
             ],
             [
                 "tests/engine/test_named_whole.py",
@@ -400,13 +404,13 @@ class TestSelection:
             if line.startswith(("NOT FOUND", "NO TESTS", "🎯"))
         ]
         assert said == [
-            "NOT FOUND backend/tests/api/test_gone.py - a changed test file, not in "
+            "NOT FOUND apps/projects/backend/tests/api/test_gone.py - a changed test file, not in "
             "this tree",
             f"NOT FOUND {_NAMED_FILE}::TestNamed::test_gone - a named test, not in "
             "this tree",
             "NOT FOUND tests/engine/test_gone.py::test_one - a named test, not in "
             "this tree",
-            "NO TESTS backend/app/api/lone.py - a changed file that selects none by "
+            "NO TESTS apps/projects/backend/app/api/lone.py - a changed file that selects none by "
             "itself",
             # The models' test is a changed one and one of the fixed set.
             "🎯 15 of the backend's tests selected: changed test files 3, changed "
@@ -422,7 +426,7 @@ class TestSelection:
     ) -> None:
         plant(pytester.path, monkeypatch, {"tests/test_fixed.py": _FIXED})
 
-        result = select(["backend/app/api/lone.py"], [])
+        result = select(["apps/projects/backend/app/api/lone.py"], [])
 
         assert result.ret == pytest.ExitCode.OK
         assert listed_in(failed_tests) == []
@@ -447,7 +451,7 @@ class TestSelection:
     ) -> None:
         plant(pytester.path, monkeypatch, {"tests/api/test_items.py": _FAILS})
 
-        result = select(["frontend/src/lone.tsx"], [named])
+        result = select(["apps/projects/frontend/src/lone.tsx"], [named])
 
         assert result.ret == pytest.ExitCode.OK
         assert outcomes_of(result) == {}
@@ -475,9 +479,15 @@ class TestTheSuitesOwnTree:
     @pytest.mark.parametrize(
         ("path", "test"),
         [
-            ("backend/dashboard-states/states.json", "tests/dashboard/test_states.py"),
-            ("backend/app/startup.py", "tests/test_startup.py"),
-            ("backend/tests/support/suite_lock.py", "tests/test_suite_lock.py"),
+            (
+                "apps/projects/backend/dashboard-states/states.json",
+                "tests/dashboard/test_states.py",
+            ),
+            ("apps/projects/backend/app/startup.py", "tests/test_startup.py"),
+            (
+                "apps/projects/backend/tests/support/suite_lock.py",
+                "tests/test_suite_lock.py",
+            ),
         ],
     )
     def test_a_test_outside_the_fixed_set_is_selected_by_what_it_rests_on(

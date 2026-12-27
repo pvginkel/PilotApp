@@ -483,6 +483,9 @@ def _name_the_lost(job: str, push: Push) -> None:
 
 # -- the tests of a red build -------------------------------------------------
 
+BACKEND = "apps/projects/backend"
+FRONTEND = "apps/projects/frontend"
+
 
 def _backend_name(files: set[str], case: dict[str, Any]) -> str:
     """pytest's node id: the report has the module and the classes with dots
@@ -490,7 +493,7 @@ def _backend_name(files: set[str], case: dict[str, Any]) -> str:
     parts = case["className"].split(".")
     for end in range(len(parts), 0, -1):
         module = "/".join(parts[:end]) + ".py"
-        if f"backend/{module}" in files:
+        if f"{BACKEND}/{module}" in files:
             return "::".join([module, *parts[end:], case["name"]])
     raise Failed(f"no test file of the backend's has the case {case['name']!r}")
 
@@ -498,7 +501,7 @@ def _backend_name(files: set[str], case: dict[str, Any]) -> str:
 def _frontend_name(files: set[str], case: dict[str, Any]) -> str:
     """The spec's path, its describes and its title."""
     spec = f"tests/{case['className']}"
-    if f"frontend/{spec}" not in files:
+    if f"{FRONTEND}/{spec}" not in files:
         raise Failed(f"no spec has the case {case['name']!r}")
     return f"{spec} › {case['name']}"
 
@@ -506,7 +509,7 @@ def _frontend_name(files: set[str], case: dict[str, Any]) -> str:
 def _unit_name(files: set[str], case: dict[str, Any]) -> str:
     """The test file's path, its describes and its title, as Vitest reports them."""
     file = case["className"]
-    if f"frontend/{file}" not in files:
+    if f"{FRONTEND}/{file}" not in files:
         raise Failed(f"no test file of the unit suite's has the case {case['name']!r}")
     return f"{file} > {case['name']}"
 
@@ -556,8 +559,7 @@ def _failed_tests(build: Build, repo: Path, beside: str | None) -> list[str]:
     if OF_NO_TEST.search(logs):
         raise Failed("a suite met an error that belongs to no test")
     _have(repo, build.commit)
-    folders = ("backend", "frontend")
-    listed = _git(repo, "ls-tree", "-r", "--name-only", build.commit, *folders)
+    listed = _git(repo, "ls-tree", "-r", "--name-only", build.commit, BACKEND, FRONTEND)
     files = set(listed.split("\n"))
     tree = "tree=suites[enclosingBlockNames,cases[className,name,status]]"
     report = json.loads(_jenkins(f"{path}/testReport/api/json?{tree}"))

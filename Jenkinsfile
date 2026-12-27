@@ -138,14 +138,14 @@ pipeline {
                 // The frontend shows the commit it was built from, and neither the suite's tree
                 // (modernApp.testSuites leaves out .git) nor the image's build context holds .git to
                 // read it from (vite-build-commit.ts).
-                sh 'git rev-parse HEAD > frontend/git-rev'
-                // frontend/openapi-cache links to ../backend/openapi-cache, outside the pilot-ui
+                sh 'git rev-parse HEAD > apps/projects/frontend/git-rev'
+                // apps/projects/frontend/openapi-cache links to ../backend/openapi-cache, outside the pilot-ui
                 // image's build context, where the link would dangle in the image. The copy is made
                 // here and not in that image's stage, beside which the suites take the tree.
                 sh '''
-                    test -f backend/openapi-cache/openapi.json
-                    rm frontend/openapi-cache
-                    cp -r backend/openapi-cache frontend/openapi-cache
+                    test -f apps/projects/backend/openapi-cache/openapi.json
+                    rm apps/projects/frontend/openapi-cache
+                    cp -r apps/projects/backend/openapi-cache apps/projects/frontend/openapi-cache
                 '''
             }
         }
@@ -158,7 +158,7 @@ pipeline {
             }
             steps {
                 container('golang') {
-                    sh 'codeproxy/scripts/build.sh'
+                    sh 'apps/projects/codeproxy/scripts/build.sh'
                 }
             }
         }
@@ -198,7 +198,7 @@ pipeline {
                                     // drop their databases on, at the default TEST_DATABASE_ADMIN_URL,
                                     // Playwright's for the backend it boots per worker. It starts with
                                     // the suite, so the suite runner waits for it
-                                    // (backend/scripts/wait-for-services.py). Its major version is
+                                    // (apps/projects/backend/scripts/wait-for-services.py). Its major version is
                                     // production's, in all three.
                                     services: [
                                         [name: 'postgres', image: 'postgres:18-trixie', env: [
@@ -253,7 +253,7 @@ pipeline {
                 }
 
                 // The backend's suite in its two halves, which take about as long as each other. Every
-                // test is in exactly one, by its name (backend/tests/support/halves.py).
+                // test is in exactly one, by its name (apps/projects/backend/tests/support/halves.py).
                 stage('Test backend (1 of 2)') {
                     steps {
                         script {
@@ -275,7 +275,7 @@ pipeline {
                     steps {
                         container('golang') {
                             sh '''
-                                cd sidecar
+                                cd apps/projects/sidecar
                                 go vet ./...
                                 go test -race ./...
                             '''
@@ -289,7 +289,7 @@ pipeline {
                     steps {
                         container('golang') {
                             sh '''
-                                cd codeproxy
+                                cd apps/projects/codeproxy
                                 go vet ./...
                                 go test -race ./...
                             '''
@@ -299,14 +299,14 @@ pipeline {
 
                 // The collector's tests are no suite of a validation Job either: run-suite runs the
                 // backend's and the frontend's two alone. They need no service. The walk's proof against
-                // Pilot's routes is the backend suite's (backend/tests/collector). The environment is
+                // Pilot's routes is the backend suite's (apps/projects/backend/tests/collector). The environment is
                 // made outside the tree, and pytest writes no bytecode and no cache into it.
                 stage('Test collector') {
                     steps {
                         container('modern-app-toolchain') {
                             withEnv(['UV_PROJECT_ENVIRONMENT=/tmp/collector-venv', 'PYTHONDONTWRITEBYTECODE=1']) {
                                 sh '''
-                                    cd collector
+                                    cd apps/projects/collector
                                     uv sync --locked
                                     uv run --no-sync pytest -p no:cacheprovider
                                 '''
@@ -327,8 +327,8 @@ pipeline {
                                 container('kaniko') {
                                     script {
                                         helmCharts.kaniko2(
-                                            dockerfile: 'backend/Dockerfile',
-                                            context: 'backend',
+                                            dockerfile: 'apps/projects/backend/Dockerfile',
+                                            context: 'apps/projects/backend',
                                             destinations: ["registry:5000/pilot:dev-${currentBuild.number}"],
                                             trackingTag: 'dev-latest',
                                         )
@@ -342,8 +342,8 @@ pipeline {
                                 container('kaniko') {
                                     script {
                                         helmCharts.kaniko2(
-                                            dockerfile: 'frontend/Dockerfile',
-                                            context: 'frontend',
+                                            dockerfile: 'apps/projects/frontend/Dockerfile',
+                                            context: 'apps/projects/frontend',
                                             destinations: ["registry:5000/pilot-ui:dev-${currentBuild.number}"],
                                             trackingTag: 'dev-latest',
                                         )
@@ -357,8 +357,8 @@ pipeline {
                                 container('kaniko') {
                                     script {
                                         helmCharts.kaniko2(
-                                            dockerfile: 'sidecar/Dockerfile',
-                                            context: 'sidecar',
+                                            dockerfile: 'apps/projects/sidecar/Dockerfile',
+                                            context: 'apps/projects/sidecar',
                                             destinations: ["registry:5000/pilot-sync:dev-${currentBuild.number}"],
                                             trackingTag: 'dev-latest',
                                         )
@@ -368,14 +368,14 @@ pipeline {
                         }
 
                         // The context is the repository's root: the collector takes packages by
-                        // path from backend/packages, and the root's .dockerignore keeps the
+                        // path from apps/projects/backend/packages, and the root's .dockerignore keeps the
                         // context to what the image copies.
                         stage('Build pilot-collector image') {
                             steps {
                                 container('kaniko') {
                                     script {
                                         helmCharts.kaniko2(
-                                            dockerfile: 'collector/Dockerfile',
+                                            dockerfile: 'apps/projects/collector/Dockerfile',
                                             context: '.',
                                             destinations: ["registry:5000/pilot-collector:dev-${currentBuild.number}"],
                                             trackingTag: 'dev-latest',
@@ -390,8 +390,8 @@ pipeline {
                                 container('kaniko') {
                                     script {
                                         helmCharts.kaniko2(
-                                            dockerfile: 'codeproxy/Dockerfile',
-                                            context: 'codeproxy',
+                                            dockerfile: 'apps/projects/codeproxy/Dockerfile',
+                                            context: 'apps/projects/codeproxy',
                                             destinations: ["registry:5000/pilot-codeproxy:dev-${currentBuild.number}"],
                                             trackingTag: 'dev-latest',
                                         )

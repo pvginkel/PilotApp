@@ -85,7 +85,12 @@ class TestTheList:
         self, followed: Followed
     ) -> None:
         followed.is_red()
-        git(followed.app.root, "rm", "--quiet", "backend/tests/services/test_lamp.py")
+        git(
+            followed.app.root,
+            "rm",
+            "--quiet",
+            "apps/projects/backend/tests/services/test_lamp.py",
+        )
         followed.app.commit()
 
         assert followed.follow() == 1

@@ -17,7 +17,7 @@ describe('The editors’ proxy and the fake editor', () => {
 
     expect(() => requireCodeProxyPrograms(directory)).toThrow(
       `${directory} has no pilot-codeproxy and no fake-editor, which every Playwright worker runs. ` +
-        "Build them from the repository's root: cexec go codeproxy/scripts/build.sh"
+        "Build them from the repository's root: cexec go apps/projects/codeproxy/scripts/build.sh"
     );
     await writeFile(join(directory, 'pilot-codeproxy'), '');
     expect(() => requireCodeProxyPrograms(directory)).toThrow(`${directory} has no fake-editor, which`);

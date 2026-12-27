@@ -13,7 +13,7 @@ from types import ModuleType
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[5]
 """The repository's root, which holds `scripts/` and the `Jenkinsfile`."""
 
 GIT_ALONE = os.environ | {

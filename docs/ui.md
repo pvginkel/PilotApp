@@ -904,7 +904,7 @@ the same build, at as many workers: the specs the work changed, the tests a phas
 core, the tests tagged `@core`, one a spec at most and at least one in every folder of screens
 ([`suites.md`](suites.md#the-tests-a-gate-selects)). A direct `pnpm playwright test`, as on one
 spec, stays on the Vite dev server and builds nothing, the two programs included:
-`cexec go codeproxy/scripts/build.sh`, from the root, comes before the first such run and after a
+`cexec go apps/projects/codeproxy/scripts/build.sh`, from the root, comes before the first such run and after a
 change to `codeproxy/`. The build is the lighter load: at four workers a run peaks at 4.0 to 4.3 GiB
 on it, at 6.0 to 6.3 on the dev servers. What the dev server alone shows, a direct run alone sees:
 React's StrictMode is inert in the build, so its development warnings never reach a spec's console

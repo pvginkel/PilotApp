@@ -30,7 +30,11 @@ class Checkout:
     def __init__(self, root: Path) -> None:
         self.root = root
         git(root, "init", "--quiet", "-b", "main")
-        self.green = self.push("README.md", "backend/app.py", "backend/notes.md")
+        self.green = self.push(
+            "README.md",
+            "apps/projects/backend/app.py",
+            "apps/projects/backend/notes.md",
+        )
 
     def push(self, *paths: str) -> str:
         """Commit a change of each path; the commit."""
@@ -127,9 +131,9 @@ class TestAnyOtherPath:
     @pytest.mark.parametrize(
         "path",
         [
-            "backend/app.py",
-            "backend/packages/pilot-dsl/tests/corpus/document.md",
-            "frontend/docs/page.md",
+            "apps/projects/backend/app.py",
+            "apps/projects/backend/packages/pilot-dsl/tests/corpus/document.md",
+            "apps/projects/frontend/docs/page.md",
             "documents/page.txt",
             "Jenkinsfile",
             "pyproject.toml",
@@ -150,12 +154,12 @@ class TestAnyOtherPath:
     def test_a_file_moved_into_the_docs_runs_everything(
         self, checkout: Checkout
     ) -> None:
-        checkout.move("backend/notes.md", "docs/notes.md")
+        checkout.move("apps/projects/backend/notes.md", "docs/notes.md")
 
         skipped, reason = checkout.judge(_pushed(), checkout.green)
 
         assert skipped == ""
-        assert "backend/notes.md changed" in reason
+        assert "apps/projects/backend/notes.md changed" in reason
 
 
 class TestWhatABuildBeforeStillOwes:
@@ -163,13 +167,13 @@ class TestWhatABuildBeforeStillOwes:
     def test_docs_after_a_red_or_superseded_build_run_everything(
         self, checkout: Checkout, result: str
     ) -> None:
-        checkout.push("backend/app.py", "backend/run.py")
+        checkout.push("apps/projects/backend/app.py", "apps/projects/backend/run.py")
         checkout.push("docs/timeline.md")
         builds = [_build(327, None), _build(326, result), _build(GREEN, "SUCCESS")]
 
         assert checkout.judge(builds, checkout.green) == (
             "",
-            "This build runs everything: backend/app.py and 1 more changed since"
+            "This build runs everything: apps/projects/backend/app.py and 1 more changed since"
             " #325, the last green build.",
         )
 

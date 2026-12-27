@@ -79,8 +79,11 @@ PARTS = (CHANGED_TESTS, MODULES, OTHER_FILES, NAMED_TESTS, FIXED)
 # named tests.
 _SELECTED = "selected_tests"
 
+# The backend, from the repository's root.
+BACKEND = "apps/projects/backend/"
+
 _TEST_FILE = re.compile(
-    r"backend/(?:tests|packages/[^/]+/tests)/(?:.+/)?test_[^/]+\.py"
+    BACKEND + r"(?:tests|packages/[^/]+/tests)/(?:.+/)?test_[^/]+\.py"
 )
 
 
@@ -146,18 +149,18 @@ class TestTree:
         the part of a selection they are. The path itself need not be there: a
         test of a module that is gone may be left, and go red."""
         match PurePosixPath(path).parts:
-            case ("collector", *_):
+            case ("apps", "projects", "collector", *_):
                 return MODULES, self._below("tests/collector")
-            case ("backend", "packages", package, *_):
+            case ("apps", "projects", "backend", "packages", package, *_):
                 return MODULES, self._below(f"packages/{package}/tests")
-            case ("backend", "alembic", *_):
+            case ("apps", "projects", "backend", "alembic", *_):
                 return MODULES, self._below("tests/migrations")
-            case ("backend", "tests", "conftest.py"):
+            case ("apps", "projects", "backend", "tests", "conftest.py"):
                 # Its folder is the whole suite.
                 return OTHER_FILES, set()
-            case ("backend", *folder, "conftest.py"):
+            case ("apps", "projects", "backend", *folder, "conftest.py"):
                 return OTHER_FILES, self._below("/".join(folder))
-            case ("backend", *folder, file) if (
+            case ("apps", "projects", "backend", *folder, file) if (
                 file.endswith(".py") and file.removesuffix(".py").isidentifier()
             ):
                 module = (*folder, file.removesuffix(".py"))
@@ -250,7 +253,7 @@ class TestTree:
                 if file in self.test_files:
                     tests.add(file)
                 else:
-                    tests |= self.resting_on(f"backend/{file}")[1]
+                    tests |= self.resting_on(f"{BACKEND}{file}")[1]
         return tests
 
 
@@ -301,7 +304,7 @@ class Selection:
         self._without_tests: list[str] = []
         for path in changed:
             if _TEST_FILE.fullmatch(path):
-                file = path.removeprefix("backend/")
+                file = path.removeprefix(BACKEND)
                 if file in tree.test_files:
                     self._by_part[CHANGED_TESTS].add(file)
                 else:
@@ -309,7 +312,7 @@ class Selection:
                 continue
             part, files = tree.resting_on(path)
             self._by_part[part] |= files
-            if not files and path.startswith("backend/"):
+            if not files and path.startswith(BACKEND):
                 self._without_tests.append(path)
         self._named = list(dict.fromkeys(named))
         # The selected tests, by name, once the workers collected them.

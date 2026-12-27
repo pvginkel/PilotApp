@@ -4,8 +4,8 @@ projects:
       PilotApp monorepo — orchestration tooling (the suite runner), the
       shared Procfile.dev dev stack, and CI.
     setup: cexec modern-app uv sync --locked
-    # The root's own Python only; backend/ and frontend/ lint themselves. The
-    # rule set and the Ruff version are pinned in the root pyproject.toml.
+    # The root's own Python only; the components in apps/projects/ lint
+    # themselves. The rule set and the Ruff version are pinned in the root pyproject.toml.
     lint:
       - cexec modern-app uv run ruff check scripts tools
       # The architecture-as-code producer CI validates in AaC/PilotApp.
@@ -23,6 +23,7 @@ projects:
   backend:
     description: >-
       The project manager that runs multi-step work across the KubeCoder fleet — Flask backend.
+    cwd: apps/projects/backend
     setup:
       - cexec modern-app uv sync --locked
       - "test -f .env || printf 'DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/pilot\\n' > .env"
@@ -41,9 +42,9 @@ projects:
     # so behind the lock (tests/support/select_tests.py). With DEV_FAILED_TESTS
     # set, each of the three lists its reds there (tests/support/failed_tests.py).
     test: TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'if [ -n "$DEV_RERUN_TESTS" ]; then uv run python -m tests.support.rerun_tests; elif [ -n "$DEV_CHANGED_FILES" ]; then uv run python -m tests.support.select_tests 8; else uv run pytest -n 8; fi'
-    # The same three checks backend/scripts/check.py runs, the formatter's check,
+    # The same three checks scripts/check.py runs, the formatter's check,
     # and the app's own that the dashboard's code and the main app's do not import
-    # each other (backend/crossings.toml).
+    # each other (crossings.toml).
     lint:
       - cexec modern-app uv run ruff check .
       - cexec modern-app uv run ruff format --check .
@@ -55,6 +56,7 @@ projects:
     description: >-
       The collector: it reads the Claude Code transcripts on a fleet's home and
       publishes their facts into Pilot's record — Python, a uv project of its own.
+    cwd: apps/projects/collector
     setup: cexec modern-app uv sync --locked
     test: cexec modern-app uv run pytest
     lint:
@@ -67,6 +69,7 @@ projects:
     description: >-
       React SPA with a generated OpenAPI client; Playwright E2E suite that boots
       the backend per worker.
+    cwd: apps/projects/frontend
     setup:
       - cexec modern-app pnpm install --frozen-lockfile --config.confirmModulesPurge=false
       - cexec modern-app pnpm playwright install chromium
@@ -105,13 +108,13 @@ projects:
     lint: cexec modern-app sh -c 'pnpm generate:api:build && pnpm generate:routes && pnpm check'
 
   # The frontend's other suite, a component of its own so that a gate and the full
-  # test run give it a row beside Playwright's: a changed file under frontend/ is that of
+  # test run give it a row beside Playwright's: a changed file of the frontend's is that of
   # every component there. The frontend's own verbs set it up, build it and lint it.
   frontend-unit:
     description: >-
       The frontend's unit suite: Vitest, in Node and in headless Chromium, with
       no backend.
-    cwd: frontend
+    cwd: apps/projects/frontend
     # Whole, whatever the driver says changed. It starts no backend and no
     # database, so it takes no test suite lock and waits for none.
     # vitest.config.ts takes the driver's DEV_FAILED_TESTS and DEV_RERUN_TESTS
@@ -123,6 +126,7 @@ projects:
     description: >-
       pilot-sync, the store environment's sync sidecar: a Go module that keeps
       the store's tree a live projection of the record.
+    cwd: apps/projects/sidecar
     setup: cexec go go mod download
     build: cexec go go build ./...
     test: cexec go go test -race ./...
@@ -137,6 +141,7 @@ projects:
       pilot-codeproxy, the editors' proxy: a Go module that publishes each
       environment's VS Code under /code/<environment id> of Pilot's origin, and
       the fake editor that stands in for one.
+    cwd: apps/projects/codeproxy
     setup: cexec go go mod download
     build: cexec go go build ./...
     test: cexec go go test -race ./...
