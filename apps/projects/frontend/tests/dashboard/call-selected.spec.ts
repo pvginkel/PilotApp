@@ -121,6 +121,8 @@ test('A call selected on the rail, by its bar, by its row and from the drawer’
   expect(await dashboard.selectedRows()).toEqual([]);
   await item.click();
   await expectMarked(dashboard, 'Call 5', calls[4]);
+  // The full texts are asked only once the reading has come, which the way back can have ended.
+  await expect(reader.conversation).toHaveAttribute('aria-busy', 'false');
   await new PageFetches(page).landed();
   const [entries, reads] = [await historyLength(page), dashboard.dashboardReads()];
 

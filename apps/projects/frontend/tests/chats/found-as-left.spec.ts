@@ -11,8 +11,9 @@
  * chats uniquely and finds them by their unique word.
  */
 
+import type { ListLoadingTestEvent } from '@/lib/test/test-events';
 import { test, expect } from '../support/fixtures';
-import { makeUnique } from '../support/helpers';
+import { makeUnique, waitTestEvent } from '../support/helpers';
 
 test.describe('Chat out of sight', () => {
   test('is hidden and never rebuilt: coming back finds the chat open, the list’s scroll, its find text and its pages, and a new chat’s pick and typed text; the Environments popup closes as it goes', { tag: '@flow' }, async ({
@@ -28,7 +29,14 @@ test.describe('Chat out of sight', () => {
     for (let n = 1; n <= 21; n++) ids.push((await standaloneChats.post({ kind: 'pilot', words: `${token} chat ${n}` })).id);
     await chatScreen.open();
     const list = chatScreen.list;
+    // The rows of every chat stand until the find's are read, twenty of them as well, and a press on their "<n> more"
+    // brings none of the find's.
     await list.find.fill(token);
+    await waitTestEvent<ListLoadingTestEvent>(
+      page,
+      'list_loading',
+      (event) => event.scope === 'chats.list' && event.phase === 'ready' && event.metadata?.find === token,
+    );
     await expect(list.rows).toHaveCount(20);
     await list.more.click();
     await expect(list.rows).toHaveCount(21);
