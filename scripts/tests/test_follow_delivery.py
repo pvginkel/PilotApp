@@ -640,8 +640,13 @@ class TestAReadOfJenkins:
         ],
     )
     def test_that_is_not_answered_is_made_again(
-        self, followed: Followed, unanswered: Unanswered
+        self,
+        followed: Followed,
+        monkeypatch: pytest.MonkeyPatch,
+        unanswered: Unanswered,
     ) -> None:
+        # Longer than any host takes over the four reads: it is not what ends them.
+        monkeypatch.setattr(followed.script, "PATIENCE", 30)
         followed.is_red()
         followed.jenkins.away = 3
         followed.jenkins.unanswered = unanswered
