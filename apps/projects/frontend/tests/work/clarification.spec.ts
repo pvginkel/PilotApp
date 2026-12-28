@@ -17,6 +17,7 @@
 import { test, expect } from '../support/fixtures';
 import type { Chats } from '../support/chats';
 import type { Controller } from '../support/controller';
+import { holdFlashes } from '../support/flash';
 import { makeUnique } from '../support/helpers';
 import type { People } from '../support/people';
 import type { Projects } from '../support/projects';
@@ -103,6 +104,7 @@ test.describe('Pilot asking the writer', () => {
 
     await projects.askWriter(stoves, [{ block: 'D1', question: STOVE }]);
     await expect(gas.writerAsked).toHaveText('Pilot asked the writer');
+    await holdFlashes(page);
     await gas.writerAsked.click();
     // Gone to the box, the bar holds the item's link.
     await expect(page).toHaveURL(await projects.linkAt(documentAddress(project, stoves)));
@@ -131,6 +133,7 @@ test.describe('Pilot asking the writer', () => {
     await setDesktopViewport(page, { width: 1280, height: 480 });
     await page.goto('/profile');
 
+    await holdFlashes(page);
     await page.goto(clarificationAddress(project, kit));
     await expect(overlay.clarificationBox).toHaveClass(/\bflash\b/);
     await expect(overlay.clarificationBox).toBeInViewport();

@@ -17,6 +17,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Locator } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
+import { expectNoFlash, holdFlashes } from '../support/flash';
 import { makeUnique } from '../support/helpers';
 import { BLOCK_MARGIN, ITEM_MARGIN } from '../support/landing';
 import { debriefAddress } from '../support/page-objects/debrief-page';
@@ -81,6 +82,7 @@ test.describe('An item’s address on a phone', () => {
     // A notification's link is the item's full link (F94.2).
     const link = await projects.linkAt(addressOf(id, decision));
 
+    await holdFlashes(page);
     await timeline.openAtPath(link);
     const item = timeline.item(decision);
     await expect(page).toHaveURL(link);
@@ -151,6 +153,7 @@ test.describe('An item’s address on a phone', () => {
     const trip = await projects.place(id, { kind: 'document', title: 'The trip', text: TRIP });
     await notices(projects, id);
 
+    await holdFlashes(page);
     await timeline.openAt(id, route, 'Q1');
     const item = timeline.item(route);
     const pitch = item.blockAt('Q1');
@@ -169,7 +172,7 @@ test.describe('An item’s address on a phone', () => {
     await expect(overlay.root).toHaveCount(0);
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
     await expect.poll(() => timeline.fromEnd()).toBeLessThan(2);
-    await expect(timeline.root.locator('.fresh, .flash')).toHaveCount(0);
+    await expectNoFlash(timeline.root);
   });
 
   test('an item’s address followed from the Chat tab, a quote’s chip, takes the place of the Timeline’s entry: Back shows the home, and Back past the home leaves the app, never showing the project again', { tag: '@flow' }, async ({
@@ -194,6 +197,7 @@ test.describe('An item’s address on a phone', () => {
 
     await phoneTabs.tab('chat').tap();
     await expect(phoneTabs.tab('chat')).toHaveAttribute('aria-selected', 'true');
+    await holdFlashes(page);
     await chat.quotes.first().tap();
     await expect(page).toHaveURL(await projects.linkAt(addressOf(id, decision)));
     await expect(overlay.root).toHaveCount(0);
@@ -231,6 +235,7 @@ test.describe('An item’s address on a phone', () => {
     await page.goto(OUTSIDE);
     await timeline.open(id);
 
+    await holdFlashes(page);
     await timeline.item(document).blockAt('A1').held.pilots.tap();
     await expect(page).toHaveURL(await projects.linkAt(addressOf(id, rotating)));
     await expect(overlay.root).toHaveCount(0);

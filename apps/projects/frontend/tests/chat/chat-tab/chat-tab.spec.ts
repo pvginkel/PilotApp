@@ -15,7 +15,7 @@
  */
 
 import { test, expect } from '../../support/fixtures';
-import { allowClipboard, copied, expectCopied } from '../../support/clipboard';
+import { allowClipboard, copied, pressCopy } from '../../support/clipboard';
 import { makeUnique } from '../../support/helpers';
 import { line, text } from './support';
 
@@ -101,8 +101,7 @@ test.describe('The Chat tab', () => {
     await controller.finish(chats.store, session, 'success', reply);
     await expect(chat.texts.getByTestId('reference')).toHaveText(['the tent', 'Which tent?']);
     await expect(chat.replyEnds).toHaveCount(1);
-    await chat.replyCopies.click();
-    await expectCopied(page, chat.replyCopies, 'Reply copied');
+    await pressCopy(page, chat.replyCopies, 'Reply copied');
     expect(await copied(page)).toBe(`Answer [the tent](${link}) first, then ${link}. See https://example.com/tents.`);
     // It lies over Send, which would wait for it to go by itself.
     await toastHelper.dismissToast();

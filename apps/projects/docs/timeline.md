@@ -925,7 +925,15 @@ pattern and lets every other request pass, for a spec that sees one answer come 
 yet: a delay for that would be one to beat, which a busy host loses. A request held for over 8 s, the
 dashboard's aside, brings the connection's tint over the page, which takes every click, so what a
 spec presses while it holds one it presses by the keyboard; and a wait for one of the page's test
-events has 10 s from its call, so it is made just before the held answers are let go. Whether an item
-counts for "N open above" is its article's `data-actionable`; `allowClipboard(context)` and
-`copied(page)` (`tests/support/clipboard.ts`) read what a copy button copied (`copy.spec.ts`). A spec
-asserting a live update waits for the stream first (`deploymentSse.ensureConnected()`).
+events has 10 s from its call, so it is made just before the held answers are let go.
+What shows for a second or two only is held or noted as well. `holdFlashes(page)`
+(`tests/support/flash.ts`), called before the act, has every flash, a jump's (`flash`) and an
+arrival's (`fresh`), stand from its start until the call it returns, on the page as it is and on
+those it opens after; `endFlash(part)` ends a jump's, which a spec does before it looks for a second
+one on the same element, and `expectNoFlash(part)` sees that nothing at or in a part flashes, held
+too, since a look that comes late finds no flash anywhere. `pressCopy(page, button, words)`
+(`tests/support/clipboard.ts`) presses a copy button and sees its answer, the check, which the page
+notes as it comes, and the toast; `allowClipboard(context)` and `copied(page)`, beside it, read what
+was copied (`copy.spec.ts`). Whether an item counts for "N open above" is its article's
+`data-actionable`. A spec asserting a live update waits for the stream first
+(`deploymentSse.ensureConnected()`).

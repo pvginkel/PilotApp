@@ -19,6 +19,7 @@
 
 import type { Locator } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
+import { holdFlashes } from '../support/flash';
 import { makeUnique, makeUniqueToken, waitForUiState } from '../support/helpers';
 import { isOnTop } from '../support/page-objects/panel-page';
 import type { PhoneTabsPage } from '../support/page-objects/phone-tabs-page';
@@ -265,6 +266,7 @@ test.describe('A draft’s tabs on a phone', () => {
     const sent = definitionChat.acted('send');
     await definitionChat.send.tap();
     await sent;
+    await holdFlashes(page);
     await definitionChat.messageTexts.getByTestId('reference').tap();
     await expect(phoneTabs.tab('draft')).toHaveAttribute('aria-selected', 'true');
     await expect(panel.draftBlock('D1').root).toHaveClass(/\bflash\b/);

@@ -8,8 +8,9 @@
  */
 
 import { test, expect } from '../support/fixtures';
+import { endFlash, expectNoFlash, holdFlashes } from '../support/flash';
 import { makeUnique } from '../support/helpers';
-import { slowNetwork } from '../support/network';
+import { PageFetches, slowNetwork } from '../support/network';
 import { ITEM_MARGIN } from '../support/landing';
 import { addressOf } from '../support/page-objects/timeline-page';
 import { projectAddress, type Projects } from '../support/projects';
@@ -48,16 +49,18 @@ test.describe('An item’s address', () => {
     const decision = await projects.place(id, { kind: 'decision', title: 'Which tent?', text: DECISION });
     await notices(projects, id);
 
+    const letFlashesEnd = await holdFlashes(page);
     await timeline.openAt(id, decision);
     const item = timeline.item(decision);
     await expect(item.root).toHaveClass(/\bflash\b/);
     await expect(item.root).toBeInViewport();
     await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
+    await expectNoFlash(item.block.root);
+    await letFlashesEnd();
     await expect(item.root).not.toHaveClass(/\bflash\b/);
     await expect.poll(() => timeline.fromEnd()).toBeGreaterThan(100);
     await expect(page).toHaveURL(await projects.linkAt(addressOf(id, decision)));
     await expect(projectList.tab(name)).toHaveAttribute('aria-current', 'page');
-    await expect(item.block.root).not.toHaveClass(/\bflash\b/);
 
     const arrived = await projects.place(id, { kind: 'notice', title: 'Arrived', text: NOTICE });
     await timeline.refocus();
@@ -83,10 +86,11 @@ test.describe('An item’s address', () => {
     const decision = await projects.place(id, { kind: 'decision', title: 'Which tent?', text: DECISION });
     await notices(projects, id);
     await page.goto('/profile');
+    await holdFlashes(page);
     await timeline.openAt(id, decision);
     const item = timeline.item(decision);
     await expect(item.root).toBeInViewport();
-    await expect(item.root).not.toHaveClass(/\bflash\b/);
+    await endFlash(item.root);
     const { session } = await chats.start(id, 'Which one was it?');
     await expect(chat.messageTexts).toHaveText(['Which one was it?']);
     await controller.play(chats.store, session, [text('again', `See <quoted_item id="${decision}">Which tent?</quoted_item id="${decision}">.`)]);
@@ -128,20 +132,28 @@ test.describe('An item’s address', () => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Late'), members: [me.handle!] });
     await notices(projects, id);
+    const fetches = new PageFetches(page);
     await timeline.open(id);
     const { session } = await chats.start(id, 'What came in?');
     await expect(chat.messageTexts).toHaveText(['What came in?']);
 
-    // Every read the page sends now waits for the network's return; the chat's records come on its stream.
-    const restore = await slowNetwork(page, 30_000);
+    // The reads of the page's opening and of the chat's start have landed, and those owed over them.
+    await fetches.landed();
+    await fetches.landed();
+
+    // Every read the page sends now is held until the network's return; the chat's records come on its stream.
+    const restore = await slowNetwork(page, 600_000);
+    const asked = page.waitForRequest(`**/api/projects/${id}/timeline`);
     const late = await projects.place(id, { kind: 'notice', title: 'Late', text: 'It came late.\n' });
     await notices(projects, id);
+    await asked;
     await controller.play(chats.store, session, [text('late', `See <quoted_item id="${late}">Late</quoted_item id="${late}">.`)]);
     const chip = chat.texts.getByTestId('chat.quote');
     await expect(chip).toHaveText('Late');
     await expect(timeline.item(late).root).toHaveCount(0);
 
-    await chip.click();
+    // By the keyboard: past eight seconds a read held brings the connection's tint over the page, which takes every click.
+    await chip.press('Enter');
     const item = timeline.item(late);
     await expect(item.root).toHaveCount(0);
     await restore();

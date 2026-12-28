@@ -14,6 +14,7 @@
  */
 
 import { test, expect } from '../support/fixtures';
+import { holdFlashes } from '../support/flash';
 import { expectConsoleError, makeUnique } from '../support/helpers';
 import { BLOCK_MARGIN } from '../support/landing';
 import { projectAddress } from '../support/projects';
@@ -150,6 +151,7 @@ test.describe('The Draft tab', () => {
 
 test.describe('A draft’s ask and its definition chat', () => {
   test('Discuss puts the ask’s link into the definition chat’s composer as a chip, the focus in its field; sent, the link drawn as the ask’s name goes back to the ask in the Draft tab, its section’s heading at the top', { tag: '@flow' }, async ({
+    page,
     people,
     projects,
     projectHead,
@@ -198,6 +200,7 @@ test.describe('A draft’s ask and its definition chat', () => {
     await expect(definitionChat.chips).toHaveCount(0);
 
     await panel.documentsTab.click();
+    await holdFlashes(page);
     await reference.click();
     await expect(panel.draftTab).toHaveAttribute('aria-selected', 'true');
     await expect(sleep.root).toHaveClass(/\bflash\b/);
@@ -206,6 +209,7 @@ test.describe('A draft’s ask and its definition chat', () => {
   });
 
   test('answered in the chat, the ask shows In the chat, going to the message that gave it in the definition chat; the answer’s effect line goes back to the ask', { tag: '@flow' }, async ({
+    page,
     people,
     projects,
     projectHead,
@@ -236,6 +240,7 @@ test.describe('A draft’s ask and its definition chat', () => {
     const sleep = panel.draftBlock('D1');
     await expect(sleep.inChat).toHaveText('In the chat');
     await expect(sleep.option('Tent')).toHaveAttribute('data-chosen', 'true');
+    await holdFlashes(page);
     await sleep.inChat.click();
     await expect(definitionChat.messageTexts.first()).toHaveClass(/\bflash\b/);
     await expect(definitionChat.messageTexts.first()).toHaveCSS('animation-name', 'jump');

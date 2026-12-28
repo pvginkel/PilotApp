@@ -7,6 +7,7 @@
  */
 
 import { test, expect } from '../support/fixtures';
+import { holdFlashes } from '../support/flash';
 import { makeUnique } from '../support/helpers';
 import { BLOCK_MARGIN } from '../support/landing';
 import { documentAddress } from '../support/page-objects/overlay-page';
@@ -79,6 +80,7 @@ test.describe('A larger document', () => {
     const trip = await projects.place(id, { kind: 'document', title: 'The long trip', text });
     await timeline.open(id);
 
+    await holdFlashes(page);
     await timeline.item(trip).segment('A1').click();
     await expect(page).toHaveURL(await projects.linkAt(addressOf(id, trip, 'A1')));
     const van = overlay.blockAt('A1').root;

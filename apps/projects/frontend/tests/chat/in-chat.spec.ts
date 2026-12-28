@@ -10,6 +10,7 @@
 import { test, expect } from '../support/fixtures';
 import type { Chats } from '../support/chats';
 import type { Controller } from '../support/controller';
+import { holdFlashes } from '../support/flash';
 import { makeUnique } from '../support/helpers';
 
 // Invented lines in `claude`'s shapes (backend/tests/fixtures/raw/), each naming its conversation.
@@ -40,6 +41,7 @@ test.describe('In the chat', () => {
   test.use({ viewport: { width: 1280, height: 600 } });
 
   test('in an earlier chat loads the chats before until the one holding it, and goes to the message there', { tag: ['@core', '@flow'] }, async ({
+    page,
     people,
     projects,
     controller,
@@ -69,6 +71,7 @@ test.describe('In the chat', () => {
     // From the Documents tab: the Chat tab comes on top, nothing quoted in its composer.
     await panel.documentsTab.click();
     await expect(chat.tab).toHaveAttribute('aria-selected', 'false');
+    await holdFlashes(page);
     await timeline.item(tent).lineInChat.click();
     await expect(chat.tab).toHaveAttribute('aria-selected', 'true');
     await expect(chat.chips).toHaveCount(0);
@@ -86,6 +89,7 @@ test.describe('In the chat on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
   test('comes into a block’s head as the answer is recorded, and shows the Chat tab at the message, the chat’s end not taken as seen', { tag: '@flow' }, async ({
+    page,
     people,
     projects,
     controller,
@@ -106,6 +110,7 @@ test.describe('In the chat on a phone', () => {
     await chats.idle(project);
     expect((await chats.list(project)).unread).toBe(true);
 
+    await holdFlashes(page);
     await timeline.item(packing).blockAt('D1').inChat.click();
     await expect(phoneTabs.tab('chat')).toHaveAttribute('aria-selected', 'true');
     await expect(chat.root).toBeInViewport();

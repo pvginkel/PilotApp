@@ -10,7 +10,7 @@
  */
 
 import { test, expect } from '../support/fixtures';
-import { allowClipboard, copied, expectCopied } from '../support/clipboard';
+import { allowClipboard, copied, pressCopy } from '../support/clipboard';
 import { makeUnique } from '../support/helpers';
 
 const TENT = '```decision id=D1\noptions:\n  - Dome: up in five minutes\n  - Tunnel\nrecommend: Dome\n```';
@@ -31,14 +31,12 @@ test.describe('A document’s head', () => {
     const { text, link } = await projects.document(document);
     await overlay.open(id, document);
 
-    await overlay.copy.click();
-    await expectCopied(page, overlay.copy, 'Document’s text copied');
+    await pressCopy(page, overlay.copy, 'Document’s text copied');
     const got = await copied(page);
     expect(got).toBe(text);
     for (const part of ['summary: Where we go.', 'We leave on **Friday**.\n\n## Which tent?', TENT, 'We pack on Thursday.']) expect(got).toContain(part);
 
-    await overlay.link.click();
-    await expect(overlay.link).toHaveAttribute('data-copy-state', 'success');
+    await pressCopy(page, overlay.link, 'Link copied');
     expect(await copied(page)).toBe(link);
   });
 });

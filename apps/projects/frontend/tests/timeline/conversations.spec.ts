@@ -8,6 +8,7 @@
  */
 
 import { test, expect } from '../support/fixtures';
+import { holdFlashes } from '../support/flash';
 import { makeUnique } from '../support/helpers';
 import { conversationAddress } from '../support/page-objects/conversation-page';
 
@@ -28,6 +29,7 @@ const text = (id: string, words: string) =>
 
 test.describe('A conversation on the timeline', () => {
   test('comes in at the foot as a box, live, flashing, with no count in the badge; its Stop is taken, its title moves with each message, and closed it is its line', { tag: '@live' }, async ({
+    page,
     people,
     projects,
     projectList,
@@ -47,6 +49,7 @@ test.describe('A conversation on the timeline', () => {
     await expect(projectList.badge(name)).toHaveText('1');
 
     const { caller } = await conversations.caller('RecipeBox-2', 'ui-sweep-triage');
+    await holdFlashes(page);
     const { conversation: id, session } = await caller.start(project, 'How is the fix going?');
     const box = timeline.conversation(id);
     await expect(box.root).toHaveClass(/\bfresh\b/);

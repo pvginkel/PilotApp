@@ -21,6 +21,7 @@
 
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
+import { holdFlashes } from '../support/flash';
 import { makeUnique } from '../support/helpers';
 import { documentAddress, documentAttachmentAddress, handbookAddress, journalAddress, projectDocumentAddress, PROJECT_DOCUMENT_ICONS } from '../support/page-objects/overlay-page';
 import { addressOf } from '../support/page-objects/timeline-page';
@@ -249,6 +250,7 @@ test.describe('Each project’s line kept in the browser', () => {
 
     const bravo = await projects.linkAt(documentAddress(id, b));
     await expect(page).toHaveURL(bravo);
+    await holdFlashes(page);
     await page.reload();
     // The reload lands on the timeline at the item, the timeline put first in the order kept.
     await expect(page).toHaveURL(bravo);

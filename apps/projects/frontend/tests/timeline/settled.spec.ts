@@ -6,6 +6,7 @@
  */
 
 import { test, expect } from '../support/fixtures';
+import { holdFlashes } from '../support/flash';
 import { makeUnique } from '../support/helpers';
 import { BLOCK_MARGIN } from '../support/landing';
 import { addressOf } from '../support/page-objects/timeline-page';
@@ -35,6 +36,7 @@ test.describe('A settled section’s block address', () => {
     await timeline.open(id);
     await expect(timeline.item(trip).card.root).toBeVisible();
 
+    await holdFlashes(page);
     await timeline.openAt(id, trip, 'D3');
     const bikes = overlay.blockAt('D3');
     await expect(bikes.root).toHaveClass(/\bflash\b/);

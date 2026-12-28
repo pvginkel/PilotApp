@@ -10,6 +10,7 @@
 import type { Page, Request } from '@playwright/test';
 import type { TestEvent } from '@/lib/test/test-events';
 import { test, expect } from '../support/fixtures';
+import { holdFlashes } from '../support/flash';
 import { makeUnique } from '../support/helpers';
 import { createDeploymentSseHelper, type DeploymentSseHelper } from '../support/helpers/deployment-sse';
 import { holdAnswers, PageFetches } from '../support/network';
@@ -60,6 +61,7 @@ async function streamHeard(page: Page, backendUrl: string, deploymentSse: Deploy
 
 test.describe('Live updates', () => {
   test('an answer and an item from elsewhere reach the open timeline and the tab’s badge without a reload', { tag: ['@core', '@live'] }, async ({
+    page,
     people,
     projects,
     projectList,
@@ -78,6 +80,7 @@ test.describe('Live updates', () => {
     await expect(timeline.item(ask).said).toHaveText('North');
     await expect(projectList.badge(name)).toHaveCount(0);
 
+    await holdFlashes(page);
     const storm = await projects.place(id, { kind: 'notice', title: 'Storm', text: '---\nurgent: true\n---\n\nA storm comes.\n' });
     await expect(timeline.item(storm).root).toHaveClass(/\bfresh\b/);
     await expect(timeline.banner(storm)).toBeVisible();

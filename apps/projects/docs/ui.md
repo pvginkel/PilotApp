@@ -933,9 +933,10 @@ The Playwright suite's fixtures (`frontend/tests/support/fixtures.ts`):
   its Turn on, `loading` the loading bar, and `listening()` waits until the page hears its person's
   input, on which it beats. Every spec's page reduces motion
   (`tests/support/fixtures-infrastructure.ts`), so that the app's own rule makes its transitions and
-  fades instant and its smooth scrolls jumps, the drawer opening at once; a flash still runs its 1.6
-  s. The slide and the fades are the unit suite's, which lets a transition run
-  ([`unit-tests.md`](unit-tests.md#the-window-the-theme-and-the-media)): the drawer's in
+  fades instant and its smooth scrolls jumps, the drawer opening at once; a flash still runs its
+  time, two seconds at most, so a spec that looks at one holds it first
+  ([`timeline.md`](timeline.md#testing-it)). The slide and the fades are the unit suite's, which lets
+  a transition run ([`unit-tests.md`](unit-tests.md#the-window-the-theme-and-the-media)): the drawer's in
   `src/components/shell/desk-frame.browser.test.tsx`, a toast's in
   `src/components/primitives/toast.browser.test.tsx`, and that a phone's view is drawn at once in its
   place in `src/components/overlay/phone-view.browser.test.tsx`.

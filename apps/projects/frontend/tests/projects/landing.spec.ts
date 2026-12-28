@@ -20,8 +20,9 @@
 import type { Locator, Page } from '@playwright/test';
 import type { RouteTestEvent } from '@/lib/test/test-events';
 import { test, expect } from '../support/fixtures';
+import { endFlash, expectNoFlash, holdFlashes } from '../support/flash';
 import { makeUnique, waitTestEvent } from '../support/helpers';
-import { BLOCK_MARGIN, endFlash, ITEM_MARGIN } from '../support/landing';
+import { BLOCK_MARGIN, ITEM_MARGIN } from '../support/landing';
 import type { LinkReads } from '../support/link-reads';
 import type { OverlayPage } from '../support/page-objects/overlay-page';
 import { attachmentAddress, addressOf, type TimelinePage } from '../support/page-objects/timeline-page';
@@ -104,7 +105,7 @@ async function notices(projects: Projects, id: string): Promise<void> {
 /** A link of this stage's to the project's `path`. */
 const linkTo = (id: string, path: string) => `${new URL(process.env.FRONTEND_URL!).origin}${projectAddress(id)}/${path}`;
 
-/** The timeline at its end, `item` out of view and its flash over. */
+/** The timeline at its end, `item` out of view and its flash, held till now, over. */
 async function scrolledAway(timeline: TimelinePage, item: Locator): Promise<void> {
   await timeline.root.evaluate((feed) => feed.scrollTo({ top: feed.scrollHeight }));
   await expect(item).not.toBeInViewport();
@@ -154,6 +155,7 @@ test.describe('A link of Pilot’s', () => {
     const full = `${projectAddress(id)}/items/${seq}-which-tent`;
     await timeline.open(before);
 
+    await holdFlashes(page);
     for (const path of [`items/${seq}`, `items/${seq}-a-wrong-slug`, `inbox/${seq}`, `items/${seq}-which-tent`]) {
       await timeline.openAtPath(`${projectAddress(id)}/${path}`);
       const item = timeline.item(decision);
@@ -193,6 +195,7 @@ test.describe('A link of Pilot’s', () => {
     const { seq } = await projects.item(id, decision);
     const card = (await projects.item(id, trip)).seq;
 
+    await holdFlashes(page);
     await timeline.openAt(id, decision);
     const item = timeline.item(decision);
     await expect(item.root).toHaveClass(/\bflash\b/);
@@ -272,6 +275,7 @@ test.describe('A link of Pilot’s', () => {
     const open = await projects.makeWithSession({ name: makeUnique('Created'), members: [me.handle!] });
     await projects.saveProjectDocument(open, 'draft', SLEEP);
 
+    await holdFlashes(page);
     await page.goto(`/projects/${folder}/project/blocks/D1`);
     await expect(panel.draftTab).toHaveAttribute('aria-selected', 'true');
     await expect(panel.draftBlock('D1').root).toHaveClass(/\bflash\b/);
@@ -295,6 +299,7 @@ test.describe('A link of Pilot’s into the plan', () => {
     const id = await projects.make({ name: makeUnique('Plan'), members: [me.handle!], tasks: STEPS, notes: [note('n2', 'Weather')] });
     const step = projectHead.planStep('Step 25');
 
+    await holdFlashes(page);
     await timeline.openAtPath(`${projectAddress(id)}/plan/t25`);
     await expect(projectHead.plan).toBeVisible();
     await expect(step.root).toHaveClass(/\bflash\b/);
@@ -372,6 +377,7 @@ test.describe('A link of Pilot’s into the plan', () => {
     const reference = timeline.item(said).text.getByTestId('reference');
     await expect(reference).toHaveText('Pitch the tent');
 
+    await holdFlashes(page);
     await reference.click();
     await expect(projectHead.planStep('Pitch the tent').root).toHaveClass(/\bflash\b/);
     await expect(page).toHaveURL(`${projectAddress(id)}/plan/t1-pitch-the-tent`);
@@ -411,6 +417,7 @@ test.describe('A press on a link of Pilot’s', () => {
     await expect(references).toHaveText(['Which tent?', 'Pitch the tent', 'Cook']);
     const item = timeline.item(decision);
 
+    await holdFlashes(page);
     for (let press = 0; press < 2; press += 1) {
       if (press > 0) await scrolledAway(timeline, item.root);
       await references.first().click();
@@ -432,14 +439,15 @@ test.describe('A press on a link of Pilot’s', () => {
     await linkReads.hold(false);
     await drawn;
     await expect(page).toHaveURL(link);
+    await expectNoFlash(item.root);
     await expect(item.root).not.toBeInViewport();
-    await expect(item.root).not.toHaveClass(/\bflash\b/);
 
     const step = projectHead.planStep('Pitch the tent');
     for (let press = 0; press < 2; press += 1) {
       await references.nth(1).click();
       await expect(projectHead.plan).toBeVisible();
       await expect(step.root).toHaveClass(/\bflash\b/);
+      await endFlash(step.root);
       await page.keyboard.press('Escape');
       await expect(projectHead.plan).toHaveCount(0);
     }
@@ -475,9 +483,11 @@ test.describe('A press on a link of Pilot’s', () => {
     const stove = overlay.blockAt('A2').root;
     const block = await projects.linkAt(addressOf(id, trip, 'A2'));
     for (let press = 0; press < 2; press += 1) {
+      const letFlashesEnd = await holdFlashes(page);
       await overlay.body.getByTestId('reference').click();
       await expect(stove).toHaveClass(/\bflash\b/);
       await expect(page).toHaveURL(block);
+      await letFlashesEnd();
       // The first ends by itself.
       if (press === 0) await expect(stove).not.toHaveClass(/\bflash\b/);
     }
@@ -486,9 +496,11 @@ test.describe('A press on a link of Pilot’s', () => {
     await panel.draftTab.click();
     const ask = panel.draftBlock('D1').root;
     for (let press = 0; press < 2; press += 1) {
+      const letFlashesEnd = await holdFlashes(page);
       await panel.body.getByTestId('reference').click();
       await expect(ask).toHaveClass(/\bflash\b/);
       await expect(page).toHaveURL(`/projects/${folder}/project/blocks/D1-where-do-we-sleep`);
+      await letFlashesEnd();
       if (press === 0) await expect(ask).not.toHaveClass(/\bflash\b/);
     }
   });
@@ -512,6 +524,7 @@ test.describe('A link of Pilot’s on a phone', () => {
     await notices(projects, id);
     const { seq, attachments } = await projects.item(id, decision);
 
+    await holdFlashes(page);
     await timeline.openAtPath(`${projectAddress(id)}/items/${seq}`);
     const item = timeline.item(decision);
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
@@ -554,6 +567,7 @@ test.describe('A link of Pilot’s on a phone', () => {
     const id = await projects.make({ name: makeUnique('Phone plan'), members: [me.handle!], tasks: STEPS, notes: [note('n2', 'Weather')] });
     await projects.savePlan(id, { tasks: STEPS.slice(1), notes: [note('n2', 'Weather')] });
 
+    await holdFlashes(page);
     await timeline.openAtPath(`${projectAddress(id)}/plan/t25`);
     await expect(phoneTabs.tab('plan')).toHaveAttribute('aria-selected', 'true');
     const step = phoneTabs.planStep('Step 25');
@@ -594,6 +608,7 @@ test.describe('A link of Pilot’s on a phone', () => {
     await expect(references).toHaveText(['Which tent?', 'Pitch the tent', 'Cook']);
     const item = timeline.item(decision);
 
+    await holdFlashes(page);
     for (let press = 0; press < 2; press += 1) {
       if (press > 0) await scrolledAway(timeline, item.root);
       await references.first().tap();
@@ -607,6 +622,7 @@ test.describe('A link of Pilot’s on a phone', () => {
       await references.nth(1).tap();
       await expect(phoneTabs.tab('plan')).toHaveAttribute('aria-selected', 'true');
       await expect(step.root).toHaveClass(/\bflash\b/);
+      await endFlash(step.root);
       await phoneTabs.tab('timeline').tap();
       await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
     }

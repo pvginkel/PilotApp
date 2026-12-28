@@ -20,6 +20,7 @@
  */
 
 import { test, expect } from '../support/fixtures';
+import { holdFlashes } from '../support/flash';
 import { makeUnique } from '../support/helpers';
 import { documentAddress, documentAttachmentAddress, handbookAddress, journalAddress, projectDocumentAddress, PROJECT_DOCUMENT_ICONS } from '../support/page-objects/overlay-page';
 import { sessionLogAddress } from '../support/page-objects/session-log-page';
@@ -280,6 +281,7 @@ test.describe('Views on a phone', () => {
     await expect(page).toHaveURL(link);
     await expect(overlay.summary).toHaveText(SUMMARY);
 
+    await holdFlashes(page);
     await page.reload();
     await expect(page).toHaveURL(link);
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');

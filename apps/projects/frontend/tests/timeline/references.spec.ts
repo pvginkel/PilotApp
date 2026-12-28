@@ -14,6 +14,7 @@
 
 import type { Locator } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
+import { holdFlashes } from '../support/flash';
 import { makeUnique } from '../support/helpers';
 import { conversationAddress } from '../support/page-objects/conversation-page';
 import { debriefAddress } from '../support/page-objects/debrief-page';
@@ -91,6 +92,7 @@ test.describe('A link of Pilot’s own', () => {
     await expect(popover.getByTestId('reference.popover.title')).toHaveText(FIREWOOD);
     await expect(popover.getByTestId('reference.popover.text')).toHaveText('A notice.');
 
+    await holdFlashes(page);
     await drawn.first().click();
     await expect(timeline.item(tent).root).toHaveClass(/\bflash\b/);
     await expect(page).toHaveURL(await projects.linkAt(`${projectAddress(id)}/items/${seq}`));
