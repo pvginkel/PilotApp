@@ -32,11 +32,10 @@ from app.services.container import ServiceContainer
 from app.services.fake_collector import FakeAsk, validator
 from tests.support.fake_collector import ServedFakeCollector, invented_reading
 from tests.support.publications import COLLECTOR_TOKEN
+from tests.support.supervisor import WAIT_SECONDS
 
 MAIN = "4f1c9e2a-7b3d-4a68-9c05-e1d2b3a4f567"
 AGENT = "a7c2e9f41b3d5e860"
-
-WAIT_SECONDS = 5.0
 
 
 def _thread(session_id: str = MAIN, agent_id: str | None = None) -> Transcript:

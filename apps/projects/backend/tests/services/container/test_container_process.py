@@ -43,7 +43,7 @@ from tests.conftest_infrastructure import (
 from tests.support.environments import store_environment
 from tests.support.fake_controller import ServedFakeController, client_of
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
-from tests.support.supervisor import metric_value, wait_until
+from tests.support.supervisor import WAIT_SECONDS, metric_value, wait_until
 from tests.support.tls import invent_ca
 
 
@@ -357,7 +357,7 @@ class TestSupervisorWiring:
 
         assert isinstance(supervisor, Supervisor)
         assert supervisor is container.supervisor()
-        assert ticked.wait(5)
+        assert ticked.wait(WAIT_SECONDS)
 
     @pytest.mark.parametrize(
         ("app_settings", "said"),

@@ -6,11 +6,16 @@ from datetime import UTC, datetime
 import pytest
 from werkzeug.test import Client
 
+from app.services import (
+    fake_controller_environment_routes,
+    fake_controller_session_routes,
+)
 from app.services.controller_client import WAIT_HEADER
 from app.services.controller_shapes import EnvironmentStatus
 from app.services.fake_controller import FakeController
 from app.services.fake_controller_records import ComposedImage, FakeControllerProblem
 from tests.services.fake_controller.support import BEARER, _create, _state
+from tests.support.supervisor import WAIT_SECONDS
 
 HOME_LOCAL: ComposedImage = {
     "kind": "image-volume",
@@ -24,6 +29,14 @@ DEV: ComposedImage = {
     "name": "dev",
     "image": "registry.example/dev:latest",
 }
+
+
+@pytest.fixture
+def lasting_hold(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The fake's hold outlasts a test's wait for a held read, so that only the
+    release under test answers it."""
+    for routes in (fake_controller_environment_routes, fake_controller_session_routes):
+        monkeypatch.setattr(routes, "_HOLD_SECONDS", 2 * WAIT_SECONDS)
 
 
 class TestFakeController:
@@ -567,6 +580,7 @@ class TestFakeController:
         assert unreadable.get_json()["type"] == absent.get_json()["type"] == "not-found"
         assert absent.get_json()["title"] == "environment 'env-2' not found"
 
+    @pytest.mark.usefixtures("lasting_hold")
     def test_a_held_folders_read_answers_once_released_and_no_other_waits_on_it(
         self, fake: FakeController
     ) -> None:
@@ -589,12 +603,13 @@ class TestFakeController:
             )
             waited = held.done()
             fake.hold_folders("env-1", on=False)
-            answered = held.result(timeout=5)
+            answered = held.result(timeout=WAIT_SECONDS)
 
         assert other["cwds"] == ["Camp"]
         assert not waited
         assert answered["cwds"] == ["Recipes"]
 
+    @pytest.mark.usefixtures("lasting_hold")
     def test_close_ends_a_held_folders_read(self, fake: FakeController) -> None:
         fake.add_environment("env-1")
         fake.hold_folders("env-1")
@@ -608,10 +623,11 @@ class TestFakeController:
                 )
             )
             fake.close()
-            status = held.result(timeout=5)
+            status = held.result(timeout=WAIT_SECONDS)
 
         assert status == 200
 
+    @pytest.mark.usefixtures("lasting_hold")
     def test_reset_releases_a_held_folders_read(self, fake: FakeController) -> None:
         """Its environment forgotten with it, the read answers `404`."""
         fake.add_environment("env-1")
@@ -626,7 +642,7 @@ class TestFakeController:
                 )
             )
             fake.reset()
-            status = held.result(timeout=5)
+            status = held.result(timeout=WAIT_SECONDS)
 
         assert status == 404
 
@@ -655,6 +671,7 @@ class TestFakeController:
             }
         ]
 
+    @pytest.mark.usefixtures("lasting_hold")
     def test_a_held_search_answers_once_released_and_no_other_waits_on_it(
         self, fake: FakeController
     ) -> None:
@@ -668,12 +685,13 @@ class TestFakeController:
             other = Client(fake).get("/repos?q=rec", headers=BEARER).get_json()
             waited = held.done()
             fake.hold_search("pil", on=False)
-            answered = held.result(timeout=5)
+            answered = held.result(timeout=WAIT_SECONDS)
 
         assert [item["repo"] for item in other["items"]] == ["example/Recipes"]
         assert not waited
         assert [item["repo"] for item in answered["items"]] == ["example/Pilot"]
 
+    @pytest.mark.usefixtures("lasting_hold")
     def test_close_ends_a_held_search(self, fake: FakeController) -> None:
         fake.hold_search("pil")
 
@@ -682,10 +700,11 @@ class TestFakeController:
                 lambda: Client(fake).get("/repos?q=pil", headers=BEARER).status_code
             )
             fake.close()
-            status = held.result(timeout=5)
+            status = held.result(timeout=WAIT_SECONDS)
 
         assert status == 200
 
+    @pytest.mark.usefixtures("lasting_hold")
     def test_reset_releases_a_held_search(self, fake: FakeController) -> None:
         fake.hold_search("pil")
 
@@ -694,7 +713,7 @@ class TestFakeController:
                 lambda: Client(fake).get("/repos?q=pil", headers=BEARER).status_code
             )
             fake.reset()
-            status = held.result(timeout=5)
+            status = held.result(timeout=WAIT_SECONDS)
 
         assert status == 200
 

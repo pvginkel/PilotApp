@@ -30,6 +30,7 @@ from app.exceptions import (
 from app.models import Project, User
 from app.services.container import ServiceContainer
 from tests.support.dashboard import held, sent
+from tests.support.supervisor import WAIT_SECONDS
 
 
 def _setting(session: DbSession, name: str) -> str:
@@ -318,7 +319,7 @@ class TestBounds:
     def test_held_a_read_waits_for_the_hold_to_end_and_every_other_goes_on(
         self, session: DbSession, other: DbSession
     ) -> None:
-        bounds = Bounds(timeout_seconds=5, at_once=2, pool=5)
+        bounds = Bounds(timeout_seconds=2 * WAIT_SECONDS, at_once=2, pool=5)
         bounds.hold("strip")
         with bounds.read(session) as db:
             assert db.execute(text("SELECT 1")).scalar_one() == 1
@@ -335,7 +336,7 @@ class TestBounds:
         try:
             assert not entered.wait(0.3)
             bounds.hold()
-            assert entered.wait(2)
+            assert entered.wait(WAIT_SECONDS)
         finally:
             bounds.hold()
             waiting.join()
@@ -403,7 +404,7 @@ class TestBounds:
     def test_a_slot_that_ends_goes_to_the_read_that_waited_longest(
         self, session: DbSession
     ) -> None:
-        bounds = Bounds(timeout_seconds=5, at_once=2, pool=5)
+        bounds = Bounds(timeout_seconds=WAIT_SECONDS, at_once=2, pool=5)
         first = threading.Event()
         ran: list[int] = []
 
@@ -418,7 +419,7 @@ class TestBounds:
         loop = threading.Thread(target=looping)
         loop.start()
         try:
-            assert first.wait(5)
+            assert first.wait(WAIT_SECONDS)
             with _own(session) as db, bounds.read(db, count=True):
                 given_after = len(ran)
         finally:
@@ -444,7 +445,7 @@ class TestBounds:
         )
         longer.start()
         try:
-            assert waiting.wait(5)
+            assert waiting.wait(WAIT_SECONDS)
             time.sleep(0.05)
             with (
                 pytest.raises(QueryRefusedException) as refused,

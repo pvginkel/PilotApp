@@ -42,6 +42,7 @@ from tests.support.fake_controller import (
     ServedFakeController,
     raw_turn,
 )
+from tests.support.supervisor import WAIT_SECONDS
 from tests.support.usage_answers import usage_answer
 
 
@@ -330,7 +331,9 @@ class TestControllerClient:
     def test_close_wakes_a_blocked_read_and_ends_the_stream_quietly(
         self, container: ServiceContainer, health_service: HealthService
     ) -> None:
-        fake = ServedFakeController(keepalive_seconds=30)
+        # No keepalive comes while the reader is waited for: only the close
+        # under test wakes it.
+        fake = ServedFakeController(keepalive_seconds=2 * WAIT_SECONDS)
         try:
             fake.add_environment(ENV, status="running")
             client = ControllerClient(
@@ -354,10 +357,10 @@ class TestControllerClient:
 
             reader = threading.Thread(target=read)
             reader.start()
-            assert first.wait(5)
+            assert first.wait(WAIT_SECONDS)
 
             stream.close()
-            reader.join(5)
+            reader.join(WAIT_SECONDS)
 
             assert not reader.is_alive()
             assert outcome == [RawFrame(9, "one line"), "ended"]

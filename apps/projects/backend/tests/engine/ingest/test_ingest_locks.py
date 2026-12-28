@@ -258,18 +258,18 @@ class TestIngestServiceRowLock:
             lock(self, document)
             if threading.current_thread() is first:
                 holding.set()
-                assert release.wait(5)
+                assert release.wait(WAIT_SECONDS)
 
         monkeypatch.setattr(DocumentService, "lock", held_lock)
         first.start()
         try:
-            assert holding.wait(5)
+            assert holding.wait(WAIT_SECONDS)
             second.start()
             _wait_for_a_lock_wait(committed_app)
         finally:
             release.set()
-            first.join(5)
-            second.join(5)
+            first.join(WAIT_SECONDS)
+            second.join(WAIT_SECONDS)
 
         assert first.error is None
         assert second.error is None
@@ -423,7 +423,7 @@ class TestIngestServiceRowLock:
                 other.rollback()
             finally:
                 holder.rollback()
-                save.join(5)
+                save.join(WAIT_SECONDS)
 
         assert save.error is None
         assert _writing(committed_app, document_id) == run_id
@@ -453,7 +453,7 @@ class TestIngestServiceRowLock:
                 _wait_for_a_lock_wait(committed_app)
             finally:
                 holder.commit()
-                save.join(5)
+                save.join(WAIT_SECONDS)
 
         assert save.error is None
         assert _writing(committed_app, document_id) is None
@@ -478,18 +478,18 @@ class TestIngestServiceRowLock:
             lock(self, document)
             if threading.current_thread() is save:
                 holding.set()
-                assert release.wait(5)
+                assert release.wait(WAIT_SECONDS)
 
         monkeypatch.setattr(DocumentService, "lock", held_lock)
         save.start()
         try:
-            assert holding.wait(5)
+            assert holding.wait(WAIT_SECONDS)
             turn_end.start()
             _wait_for_a_lock_wait(committed_app)
         finally:
             release.set()
-            save.join(5)
-            turn_end.join(5)
+            save.join(WAIT_SECONDS)
+            turn_end.join(WAIT_SECONDS)
 
         assert save.error is None
         assert turn_end.error is None
@@ -527,7 +527,7 @@ class TestIngestServiceRowLock:
                 other.rollback()
             finally:
                 holder.rollback()
-                save.join(5)
+                save.join(WAIT_SECONDS)
 
         assert save.error is None
         assert _writing(committed_app, document_id) == run_id
@@ -655,7 +655,7 @@ class TestIngestServiceRowLock:
                     tool_use_id=None,
                 )
         finally:
-            save.join(5)
+            save.join(WAIT_SECONDS)
 
         assert save.error is None
         with scoped_session(container) as session:
@@ -676,7 +676,7 @@ def _wait_for_a_lock_wait(app: Flask) -> None:
     """Return once a backend of the app's database waits on a lock."""
     with app.app_context():
         engine = db.engine
-    deadline = time.perf_counter() + 5
+    deadline = time.perf_counter() + WAIT_SECONDS
     with engine.connect() as connection:
         while True:
             waiting = connection.execute(

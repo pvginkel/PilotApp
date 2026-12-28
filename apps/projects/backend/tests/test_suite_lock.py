@@ -31,6 +31,7 @@ from tests.support.suite_lock import (
     suite_lock_file,
     waiting_line,
 )
+from tests.support.supervisor import WAIT_SECONDS
 
 _BACKEND_DIR = Path(__file__).resolve().parent.parent
 
@@ -121,7 +122,7 @@ class TestSuiteLock:
             )
         )
         try:
-            assert noticed.wait(5)
+            assert noticed.wait(WAIT_SECONDS)
             assert heard == [FIRST]
             waiting.thread.join(1.5)
             assert waiting.thread.is_alive()
@@ -162,10 +163,10 @@ class TestSuiteLock:
             )
         )
         try:
-            assert repeated.wait(5)
+            assert repeated.wait(WAIT_SECONDS)
             # Another run's note, as one that took the lock meanwhile writes it.
             lock_file.write_text("".join(f"{k}: {v}\n" for k, v in THIRD.items()))
-            assert next_holder.wait(5)
+            assert next_holder.wait(WAIT_SECONDS)
         finally:
             first.release()
         waiting.result().release()
