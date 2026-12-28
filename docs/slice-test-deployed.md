@@ -85,8 +85,9 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    `pilot-ui` and `pilot-codeproxy` at the tag `origin/main`'s `config/dev/values.yaml` pins,
    `:dev-<n>`, `<n>` the latest green `PilotApp/Build-Main` build that did not skip its work, which
    the third command prints, and each `imageID` the digest the registry holds for that tag. The
-   build pushed `pilot-sync`, `pilot-collector`, `pilot-core` and `pilot-core-ui` too, and each
-   image's `dev-latest` is its `dev-<n>`:
+   build gave `pilot-sync`, `pilot-collector`, `pilot-core` and `pilot-core-ui` that tag too, on an
+   image it built or, for an app that did not change, on one an earlier build did, and each image's
+   `dev-latest` is its `dev-<n>`:
 
    ```bash
    cexec iac kubectl -n pilot-dev get pod $POD -o wide
@@ -236,9 +237,10 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
 
    Core's page has no name at the front door: its Service, `pilot-core`, carries no annotation of
    `nginx.webathome.org/`. Inside the cluster, where this pod is too, the Service answers with the
-   page, `200` `text/html`, whose heading, `Core`, its script draws. `/version.json` names the commit
-   its image was built from, never `unknown`, and `/api/ui-setup` is its backend's answer through the
-   page server, `"stage": "dev"` in it:
+   page, `200` `text/html`, whose heading, `Core`, its script draws. `/version.json` names the
+   commit its image was built from, an earlier build's where Core did not change since, never
+   `unknown`, and `/api/ui-setup` is its backend's answer through the page server, `"stage": "dev"`
+   in it:
 
    ```bash
    cexec iac kubectl -n pilot-dev get service pilot-core -o jsonpath='{.metadata.annotations}{"\n"}'

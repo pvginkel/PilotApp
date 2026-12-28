@@ -10,13 +10,17 @@ store environment's repository in `pvginkel/PilotProjects`.
 One append-only timeline per managed project shows its work, its decision documents and their asks,
 and a side chat talks to Pilot's brain, a headless Claude Code session in the store environment;
 beside the projects, Chat holds chats on no project, with Claude in a fleet environment or with
-Pilot, and a dashboard reads what the fleet's Claude Code work cost from its transcripts.
-Pilot's site serves each fleet environment's VS Code too, to whoever is signed in.
-The app is a Flask backend with Pilot's MCP server beside it, a React + Vite frontend, the editors'
-proxy, which carries the environments' VS Codes, `pilot-sync`, the store environment's sync sidecar,
-and the collector, which reads the fleet's Claude Code transcripts. It is built on the
-ModernAppTemplate stack (Flask on PostgreSQL, React + Vite, Playwright), with Vitest for the
-frontend's unit tests. CI builds it and Argo CD deploys it: every green build, but one of docs or
-environment configuration alone, to the dev stage at `https://pilot-dev.home`, and production at
-`https://pilot.ginbov.nl` when the operator promotes it ([`docs/deployment.md`](docs/deployment.md)).
-The topic docs under [`apps/projects/docs/`](apps/projects/docs/) describe each part as built.
+Pilot, and a dashboard reads what the fleet's Claude Code work cost from its transcripts. Pilot's
+site serves each fleet environment's VS Code too, to whoever is signed in. The app is a Flask
+backend with Pilot's MCP server beside it, a React + Vite frontend, the editors' proxy, which
+carries the environments' VS Codes, `pilot-sync`, the store environment's sync sidecar, and the
+collector, which reads the fleet's Claude Code transcripts. It is built on the ModernAppTemplate
+stack (Flask on PostgreSQL, React + Vite, Playwright), with Vitest for the frontend's unit tests. It
+is one of two apps in this repository, in `apps/projects/`. The other is Core, in `apps/core/`, the
+app that Pilot's other apps are to stand on: a Flask backend and a React frontend from the same
+stack, deployed beside it, with a health check, one page and no feature. CI builds both and Argo CD
+deploys them: every green build, but one of docs or environment configuration alone, to the dev
+stage at `https://pilot-dev.home`, and production at `https://pilot.ginbov.nl` when the operator
+promotes one ([`docs/deployment.md`](docs/deployment.md)). The topic docs under
+[`apps/projects/docs/`](apps/projects/docs/) describe each part of the app as built, and those under
+[`docs/`](docs/) the whole repository.

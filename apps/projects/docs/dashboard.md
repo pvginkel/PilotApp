@@ -419,7 +419,7 @@ Every read of the engine runs inside `Bounds.read` (`bounds.py`, the container's
   `statement_timeout` is set, `SET LOCAL`, to what is left. So the wait for a slot and the
   statements together end within the timeout, by default below the 60 s the proxies in front of
   `/api/` wait for an answer. Both are per transaction, as the pooler in transaction mode requires
-  ([`deployment.md`](../../../docs/deployment.md#the-database)).
+  ([`deployment.md`](../../../docs/deployment.md#the-databases)).
 - **`work_mem` is never raised**: every statement runs at the cluster's own.
 - **A view's reads parallel, a count's serial**: a view's read, the one a person waits on, runs at
   the cluster's own parallel workers; a count task's read at none, `max_parallel_workers_per_gather`

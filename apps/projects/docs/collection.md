@@ -710,12 +710,14 @@ end then sends the event, and the post answers `announced: false` and sends none
 holds the live stream before it loads and takes the event of either end.
 
 **The guards.** `test_the_scenario_has_no_word_of_the_workflow`
-(`backend/packages/pilot-scenario/tests/test_scenario.py`) fails on a word of the workflow,
-`slice`, `stage` or `phase`, in any string of the scenario, and the histories' places and a day of
-each are held to the same words (`backend/tests/support/workflow_words.py`). `backend/tests/test_no_transcript_file.py`
-fails on a transcript's file in the tree, a `.jsonl` file or one holding a line that carries
-`sessionId` and `parentUuid`, read from the repository's root, the folders no commit holds aside:
-a transcript in a test is generated when the suite runs, and the six invented stream fixtures of
+(`backend/packages/pilot-scenario/tests/test_scenario.py`) fails on a word of the workflow, `slice`,
+`stage` or `phase`, in any string of the scenario, and the histories' places and a day of each are
+held to the same words (`backend/tests/support/workflow_words.py`). The root's
+`scripts/tests/test_no_transcript_file.py` fails on a transcript's file in the tree, a `.jsonl` file
+or one holding a line that carries `sessionId` and `parentUuid`, read from the repository's root,
+the folders no commit holds aside. It is in the root's suite, and runs in every build that does any
+work ([`suites.md`](../../../docs/suites.md#the-roots-own-suite)): a transcript in a test is
+generated when the suite runs, and the six invented stream fixtures of
 `backend/tests/fixtures/raw/`, a turn's events as the controller relays them, are the one kind of
 JSON Lines file the tree holds.
 

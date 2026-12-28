@@ -33,14 +33,14 @@ number):
 | Sign-in's Keycloak client | `pilot-app-dev` | `pilot-app` |
 | Service user's Keycloak client | `pilot-app-dev-service` | `pilot-app-service` |
 | The status-matrix glue's Keycloak client ([below](#what-runs)) | none, the glue not running there | `pilot-status-matrix` |
-| Database | `pilot_dev_db` | `pilot_prd_db` |
+| Databases ([below](#the-databases)) | `pilot_dev_db`, and Core's `pilot_dev_core_db` | `pilot_prd_db`, and Core's `pilot_prd_core_db` |
 
 ## How a change gets to dev
 
 A push to PilotApp's `main` starts two Jenkins jobs, each triggered by GitHub's push hook:
 
-- **`PilotApp/Build-Main`** runs the `Jenkinsfile`: it tests the app, builds its images and pins
-  them for both stages ([below](#the-build)).
+- **`PilotApp/Build-Main`** runs the `Jenkinsfile`: it tests the apps that changed, builds their
+  images and pins every app's for both stages ([below](#the-build)).
 - **`AaC/PilotApp`** runs `Jenkinsfile.architecture` (below).
 
 The build job and the promotion job (below) sit together in the Jenkins folder `PilotApp`, named
@@ -53,21 +53,27 @@ carries it.
 
 ### The build
 
-`PilotApp/Build-Main` runs the app's tests and its image builds side by side, and lets nothing reach
-dev until all of it is green. Its stages, in order:
+`PilotApp/Build-Main` runs tests and image builds side by side, and lets nothing reach dev until all
+that it runs is green. It has a part for each app of `apps/`, which is all the app's suites and all
+its images, and one for the repository's root, which is [the root's own
+suite](suites.md#the-roots-own-suite). [What changed](#the-parts-a-build-runs) decides which parts a
+build runs. A red one holds back every app (D423): no image reaches a stage, and no app goes out
+alone. Its stages, in order, those with no part named being of `projects`, today's app's:
 
 1. **`Checkout`** makes the tree whole, since nothing may write into it while the suites take their
-   copies. It writes the commit to `frontend/git-rev`, which the suites' tree, which holds no
-   `.git`, and the UI's image read, so that the profile menu names the commit the page is built from
-   ([`ui.md`](../apps/projects/docs/ui.md)); production's images being retagged from dev's, its menu names the commit of
-   the build it promoted. It copies `backend/openapi-cache` over the link `frontend/openapi-cache`,
-   which would dangle in the UI image's build context. And it judges whether the build has anything
-   to do ([below](#a-push-of-docs-alone)).
+   copies, and judges which parts run. It writes the commit to `git-rev` in each app's `frontend/`,
+   which the suites' tree, which holds no `.git`, and the page's image read, so that Pilot's profile
+   menu ([`ui.md`](../apps/projects/docs/ui.md)) and Core's `/version.json` name the commit the page
+   is built from. That is the commit of the build that made the image, which a later build or a
+   promotion only tags again: production's menu names the commit of the build it promoted, or, where
+   that one did not run today's app's part, of the earlier build that did. It copies
+   `backend/openapi-cache` over the link `frontend/openapi-cache`, which would dangle in the build
+   context of today's app's UI image.
 2. **`Build codeproxy`** builds the editors' proxy and the fake editor into `codeproxy/bin/`
    (`codeproxy/scripts/build.sh`, in the `golang` container). Every worker of the browser suite runs
    both, and the suite's Job has no Go to build them with, so they go to it with the tree
    ([`codeproxy.md`](../apps/projects/docs/codeproxy.md#the-fake-editor)).
-3. **`Test and build images`** starts eight stages at once, of which the unit suite's waits for
+3. **`Test and build images`** starts eleven stages at once, of which the unit suite's waits for
    Playwright's to end. A red one stops no other, so a build's page names every failure:
    - `Test frontend`, the Playwright suite, once on a test-mode build under `vite preview`
      ([`ui.md`](../apps/projects/docs/ui.md#testing-it)), at four workers;
@@ -76,42 +82,59 @@ dev until all of it is green. Its stages, in order:
      red, so the time a build's page gives the stage has that wait in it;
    - `Test backend (1 of 2)` and `Test backend (2 of 2)`, a half of the backend's suite each
      ([`suites.md`](suites.md#the-halves-ci-runs)), on three processes each;
+   - `Test core`, Core's part: [its two suites](suites.md#cores-suites), one after the other;
    - `Test sidecar`, `go vet` and `go test -race` of `sidecar/` in a `golang` container on the image
      this environment's `go` tool runs;
    - `Test codeproxy`, the same of `codeproxy/`, in that container;
    - `Test collector`, the collector's tests in the pod's `modern-app-toolchain` container, on the
      image the suites' Jobs run ([`collector.md`](../apps/projects/docs/collector.md#testing-it)). A red one shows in its
      stage's console alone: it is no JUnit suite of the build;
+   - `Test root`, the root's part, in that container and no JUnit suite either;
+   - `Check for transcripts`, of no part: every build that does any work looks for a committed
+     transcript in the whole tree, since a change to any app can add one;
    - `Build images`, one after another in the pod's one kaniko container, so that a red one skips
      those after it: `registry:5000/pilot` (the backend), `registry:5000/pilot-ui` (the UI),
      `registry:5000/pilot-sync` (the store's sync sidecar), `registry:5000/pilot-collector` (the
-     collector, built from the repository's root, [`collector.md`](../apps/projects/docs/collector.md#its-image)) and
+     collector, [`collector.md`](../apps/projects/docs/collector.md#its-image)) and
      `registry:5000/pilot-codeproxy` (the editors' proxy, [`codeproxy.md`](../apps/projects/docs/codeproxy.md#its-image)),
-     each pushed as `dev-<n>`, `<n>` the build number.
-4. **`Move dev-latest tags`** moves each of the five images' `dev-latest` to its `dev-<n>`.
-5. **`Write image pins`** pins every image but `pilot-sync` for both stages, in one commit to
-   PilotDeploy's `main`, as `images.pilot`, `images.pilotUI`, `images.collector` and
-   `images.codeproxy`: `:dev-<n>` in `config/dev/values.yaml` and `:prd-<n>` in
-   `config/prd/values.yaml`, tags that exist only once a promotion has made them
+     then, of Core's part, `registry:5000/pilot-core` (its backend) and
+     `registry:5000/pilot-core-ui` (its page server), each pushed as `dev-<n>`, `<n>` the build
+     number.
+4. **`Tag unchanged images`** gives the images of an app whose part did not run the number of this
+   build too, `dev-<n>`, a second tag on the image that is there. So one number stands for all.
+5. **`Move dev-latest tags`** moves each of the seven images' `dev-latest` to its `dev-<n>`.
+6. **`Write image pins`** pins every image but `pilot-sync` for both stages, in one commit to
+   PilotDeploy's `main`, as `images.pilot`, `images.pilotUI`, `images.collector`,
+   `images.codeproxy`, `images.core` and `images.coreUI`: `:dev-<n>` in `config/dev/values.yaml` and
+   `:prd-<n>` in `config/prd/values.yaml`, tags that exist only once a promotion has made them
    ([below](#how-a-change-gets-to-production)). The step edits those lines in place and never
-   creates a key, so the four keys stay in each file.
+   creates a key, so the six keys stay in each file.
 
-**Only a build of `main` builds the images and runs the last two stages.** A job on another branch
+**Three images are built with the repository's root as their context**, the collector's for the
+packages it takes by path and Core's two so that they can take a library of the top-level `libs/`.
+What such an image takes of the root is listed in the `Dockerfile.dockerignore` beside its
+`Dockerfile`, which kaniko goes by. The others are built from their own folders, `pilot` and
+`pilot-ui` until each first takes such a library (D438). Lint holds what an image copies to its app
+and the libraries that the app uses
+([`change-discipline.md`](change-discipline.md#what-an-app-takes-from-outside-its-folder)), so that
+a change that leaves an app's part out changes none of its images.
+
+**Only a build of `main` builds the images and runs the last three stages.** A job on another branch
 runs the tests alone and says so in its build's description, which opens with `Tests alone`: it
 counts its builds from 1, so its images would write over old `dev-<n>` of `main`'s. `Checkout` takes
 the branch from what its own checkout answers, `GIT_BRANCH`, `origin/main` in `PilotApp/Build-Main`.
 `BRANCH_NAME`, which `when { branch 'main' }` reads, is set in a multibranch job alone, which none of
 these is.
 
-A build with a red test or image reaches neither of the last two: its `dev-<n>` images stay behind
+A build with a red test or image reaches none of the last three: its `dev-<n>` images stay behind
 in the registry, and dev's pod and every `dev-latest`, the dev store's `pilot-sync` among them, stay
 at the last green build's. One that fails as it writes its pins has moved `dev-latest` already. A new
 build aborts one still running, and Jenkins aborts one that takes over 60 minutes (D371).
 
-**The halves of the backend's suite and the frontend's two suites run in a pod of their own each**, a
-Kubernetes Job, through the pipeline library's `modernApp.testSuites`; Playwright's and the backend's
-two have a PostgreSQL each in it. The other four stages run in the build's one agent pod, which
-prefers srvk8s1, the node for Jenkins' pods (D366).
+**The halves of the backend's suite, the frontend's two suites and Core's two together run in a pod
+of their own each**, a Kubernetes Job, through the pipeline library's `modernApp.testSuites`; each
+but the unit suite's has a PostgreSQL in it. The other six stages run in the build's one agent pod,
+which prefers srvk8s1, the node for Jenkins' pods (D366).
 
 - **Playwright's**, `pilot-frontend-validation-<n>`, prefers srvk8s1 too, for the cores
   Playwright's four workers keep busy, and requests one CPU, which holds its share against the agent
@@ -129,25 +152,63 @@ prefers srvk8s1, the node for Jenkins' pods (D366).
   Playwright's does, and is limited to six of srvk8s1's eight cores, which leaves two to
   production's pods there. The `Jenkinsfile` has it wait inside its own stage, in place of a stage
   after Playwright's, which a red Playwright would skip.
+- **Core's**, `pilot-core-validation-<n>`, goes where the backend's two do and requests as little.
+  Its limit is one core, since beside one of them on a small node it takes from the share that
+  production's pods have there.
 
-None of the four tolerates srvk8s4's taint, and none states a memory request: the cluster sets it,
-from what a Job of the same name used before, so one under a new name has none on its first day.
-The build's description has a part for each Job, in the order they ended, `exit=0; frontend … |
-exit=0; backend … | exit=0; backend … | exit=0; frontend-unit …`; its test report counts all four,
-and its archive has each one's logs, in the folder of its Job's name without the number.
+None of the five tolerates srvk8s4's taint, and none states a memory request: the cluster sets it,
+from what a Job of the same name used before, so one under a new name has none on its first day. The
+build's description opens with [what it runs and why](#the-parts-a-build-runs) and has a part for
+each Job after that, in the order they ended, `… | exit=0; core-backend …; core-frontend … | exit=0;
+frontend … | exit=0; backend … | exit=0; backend … | exit=0; frontend-unit …`; its test report
+counts those that ran, and its archive has each one's logs, in the folder of its Job's name without
+the number.
+
+#### The parts a build runs
+
+`Checkout` compares the tree with the last green build's commit, whatever pushes lie between
+(`scripts/build-parts.py`), so a push after a red or an aborted build runs what that build still
+owed too. What changed asks for:
+
+| What changed | What runs for it |
+|---|---|
+| Docs, an app's own `docs/` among them, or what configures the development environment | nothing ([below](#a-push-of-docs-alone)) |
+| Anything else in an app's folder | the app's part |
+| A library, in the top-level `libs/` or in an app's | the part it is in, the root's for a top-level one, and the part of each app that uses it, through another library too |
+| Anything else, the `Jenkinsfile` among it | the root's part |
+
+- **A part runs whole or not at all.** The stages of one that does not run are left out, and turn
+  nothing red.
+- **Who uses a library is read from the projects' own files**, a Python project's `pyproject.toml`
+  with its `uv.lock` and a TypeScript one's `package.json` (`scripts/app_libraries.py`), and no list
+  of it is kept. Where that cannot be told, for a file of a `libs/` that is in no library or a
+  project's file that cannot be read, the part of each app that may use it runs.
+- **Everything runs** in a build that a push alone did not start, as one that a person or the
+  version poller starts, and in each push's after it until one ends green. So it does where no build
+  before is green, where the checkout has not got the last green one's commit, and where nothing
+  differs from it, as after an empty commit on top of a green build. A build started by hand is the
+  way to ask for everything.
+- **An app whose part does not run keeps its images**, those of the last green build that did its
+  work. `Checkout` asks the registry for them, and where one is gone, or no such build is known, the
+  app's part runs. So every build that does any work, one of the root's part alone too, pins every
+  image at its own number and rolls `pilot-dev`.
+- **The build's description says what runs and why**, as `Runs core
+  (apps/core/backend/app/startup.py changed), compared with #390, the last green build. The images
+  of projects are those of #390.`, or `Runs everything: <why>.`
+
+A new app has a line in `apps` of the `Jenkinsfile`, with its images, and its suites and images in
+stages under its part. The tests of a component with no app in its name, as a top-level library's,
+have a stage `Test <name>` of the root's part, and run in no app's. The root's suite is red without
+either (`scripts/tests/test_jenkinsfile.py`).
 
 #### A push of docs alone
 
-A push that leaves nothing to build skips the build's work (D370). `Checkout` compares the tree with
-the last green build's commit (`scripts/build-parts.py`): where only docs or environment configuration
-differ, every stage after it is skipped, and the build ends green having tested nothing, built no
-image, moved no `dev-latest` and written no pin. Its description opens with `Skipped:` and names that
-green build.
-
-- **The last green build is the measure, not the push alone**, so a push of docs after a red or an
-  aborted build runs everything that build still owed.
-- **Only a push skips.** A build that a person or the version poller starts runs everything, and so
-  does a push after such a build that did not end green.
+A push that leaves nothing to build skips the build's work (D370). Where only docs, an app's own
+among them (D437), or environment configuration differ from the last green build's commit, every
+stage after `Checkout` is skipped, and the build ends green having tested nothing, built no image,
+moved no `dev-latest` and written no pin. Its description opens with `Skipped:` and names that green
+build. The root's suite reads two of these settings, `.kubecoder/project.yaml` and `.aiworkflowrc`, so
+a mistake in one that is pushed outside a slice shows first in the next build with the root's part.
 
 Which paths count, and how such a push is followed, is in
 [`slice-delivery.md`](slice-delivery.md#following-a-build).
@@ -180,12 +241,13 @@ runs PilotDeploy's `Jenkinsfile.promote`, with one parameter, `commit`: the comm
 `main` to promote, its tip when empty. Its steps run in order, each only once the one before it
 succeeded, so `prd` never pins a tag that does not exist:
 
-1. **Retag.** The commit's `config/prd/values.yaml` pins the backend, the UI, the collector and the
-   editors' proxy to `:prd-<n>`, all of one build, or the job refuses; the collector's pin and the
-   proxy's alone may be empty or absent, a commit without that part, which the job promotes with
-   that image not retagged. `pilot`, `pilot-ui`, `pilot-sync`, and `pilot-collector` and
-   `pilot-codeproxy` where they are pinned, are tagged `prd-<n>` in `registry:5000` from that
-   build's `dev-<n>`. A `prd-<n>` an earlier promotion made is left as it is.
+1. **Retag.** The commit's `config/prd/values.yaml` pins the backend, the UI, the collector, the
+   editors' proxy and Core's two images to `:prd-<n>`, all of one build, or the job refuses; the
+   pins of the collector, the proxy and Core's two alone may be empty or absent, a commit without
+   that part, which the job promotes with that image not retagged. `pilot`, `pilot-ui`,
+   `pilot-sync`, and `pilot-collector`, `pilot-codeproxy`, `pilot-core` and `pilot-core-ui` where
+   they are pinned, are tagged `prd-<n>` in `registry:5000` from that build's `dev-<n>`. A `prd-<n>`
+   an earlier promotion made is left as it is.
 2. **Advance `prd`.** `prd` fast-forwards to the commit, in a push with no force, which is refused
    unless it fast-forwards. `pilot-prd` syncs it and rolls its pod (below).
 3. **Move `pilot-sync:prd-latest`** to that build's `pilot-sync:prd-<n>`, so it names the sidecar
@@ -226,6 +288,9 @@ sets to 20 s. Nothing drains to completion: every job resumes from its rows on t
 ([`jobs.md`](../apps/projects/docs/jobs.md)). `terminationGracePeriodSeconds` is 70 (15 + 40 + 15), so the old pod is gone
 within 70 s. An editor open through the pod loses its WebSockets with it, and VS Code connects again
 by itself once the new one serves ([`codeproxy.md`](../apps/projects/docs/codeproxy.md#a-requests-way)).
+
+Core has [a pod of its own](#what-runs), which rolls beside Pilot's, by the same strategy and in the
+same times. Nothing of Pilot waits for it.
 
 **The pod's node** is srvk8s1 alone, on both stages: the pod requires the label
 `homelab.local/performance: medium`, which only that node carries (PilotDeploy's README, *The pod's
@@ -365,6 +430,18 @@ objects into each stage's namespace, and the status-matrix glue into production'
   probes are TCP probes of that port, since every path there asks for the bearer. A walk that meets
   Pilot down in a roll gets no answer and ends there, its end untold; the next starts over an
   interval later ([`collector.md`](../apps/projects/docs/collector.md#the-walk)).
+- **Deployment `pilot-core`** and **Service `pilot-core`**, Core, the app that Pilot's other apps
+  stand on (`apps/core/`), rendered only where the stage's `images.core` and `images.coreUI` are
+  both set (`chart/templates/core.yaml`). One pod, on Pilot's node, one at a time (`Recreate`), with
+  no volume and no service account token. Its init container `migrate` applies the migrations of
+  Core's own [database](#the-databases); `backend`, on the same image, is its Flask API on port
+  3521, which has a health check and no feature; and `ui`, its page server, an nginx on port 3520,
+  serves its one page and proxies `/api/` to the backend, nothing else of it. `backend` runs with
+  `STAGE`, `HOMELAB_INTERNAL` and the shutdown budget that Pilot's has, a `SECRET_KEY` and a
+  `DRAIN_AUTH_KEY` of its own ([below](#secrets)), and no other setting but its database's. The
+  Service, port 80 to `ui`, carries none of the front door's annotations and none of Prometheus's,
+  so the page is reached inside the cluster alone, and nothing of Pilot's calls it. It asks for no
+  sign-in.
 - **Deployment `pilot-status-matrix`**, the status-matrix glue (`pvginkel/PilotStatusMatrix`), which
   draws Pilot's board on the LED displays on the operator's desk, rendered only where the stage's
   `statusMatrix.image` is set, production's alone (`chart/templates/status-matrix.yaml`). One pod,
@@ -466,16 +543,18 @@ lists beside the service, and the store's pod start syncs their environment: the
 run on is `pilot-dsl` at the PilotApp commit PilotProjects pins, fetched from GitHub, whatever the
 stage's server runs ([`block-dsl.md`](../apps/projects/docs/block-dsl.md#the-package)).
 
-## The database
+## The databases
 
-PostgreSQL on the estate's shared `postgres-pas` cluster, one database per stage. Before every sync,
-Argo CD's PreSync hook applies PilotDeploy's `terraform/` with the stage's
-`config/<stage>/terraform.tfvars` and `rotation.tfvars`, in a Terraform state of the stage's own. It
-makes the login role and database named after the namespace, `pilot_dev_db` or `pilot_prd_db`, and
-writes their connection details into the namespace's Secret `pilot-db` (keys `database`,
-`username`, `password`). `migrate` and `backend` compose `DATABASE_URL` from it, against the pooler
-at `postgres-pooler-rw.postgres-pas-prd.svc.cluster.local`. Nothing about the database is made by
-hand.
+PostgreSQL on the estate's shared `postgres-pas` cluster, a database for Pilot and one for Core on
+each stage. Before every sync, Argo CD's PreSync hook applies PilotDeploy's `terraform/` with the
+stage's `config/<stage>/terraform.tfvars` and `rotation.tfvars`, in a Terraform state of the stage's
+own. It makes the login role and database named after the namespace, `pilot_dev_db` or
+`pilot_prd_db`, and writes their connection details into the namespace's Secret `pilot-db` (keys
+`database`, `username`, `password`). `migrate` and `backend` compose `DATABASE_URL` from it, against
+the pooler at `postgres-pooler-rw.postgres-pas-prd.svc.cluster.local`. Core's is made the same way,
+whatever the stage's values pin: the role and the database `pilot_dev_core_db` or
+`pilot_prd_core_db`, and the Secret `pilot-core-db`, which Core's `migrate` and `backend` alone
+read. Nothing about either database is made by hand.
 
 The pooler is CloudNativePG's PgBouncer, in transaction mode: it hands each transaction whichever
 server connection is free, and it drops the `options` a client sends at connect, so a
@@ -523,10 +602,12 @@ the projects surface's token, through the `openbao-prd` store.
 - **Flask's `SECRET_KEY`, the drain endpoint's `DRAIN_AUTH_KEY`, the collector's bearer and the
   editors' proxy's half of the extensions' key** are generated in each namespace, once, by External
   Secrets `Password` generators, into the Secrets `pilot-secret-key`, `pilot-drain-auth`,
-  `pilot-collector-token` and `pilot-extensions-key`. Nobody places them. The collector and the
-  backend both read the bearer, as `COLLECTOR_TOKEN`. The extensions' key is never rotated: a new
-  one, as after the Secret or its ExternalSecret is deleted, loses every browser what its editors'
-  extensions stored ([`codeproxy.md`](../apps/projects/docs/codeproxy.md#the-key-of-the-extensions-secrets)).
+  `pilot-collector-token` and `pilot-extensions-key`, and Core's own `SECRET_KEY` and
+  `DRAIN_AUTH_KEY`, where Core runs, into `pilot-core-secret-key` and `pilot-core-drain-auth`.
+  Nobody places them. The collector and the backend both read the bearer, as `COLLECTOR_TOKEN`. The
+  extensions' key is never rotated: a new one, as after the Secret or its ExternalSecret is deleted,
+  loses every browser what its editors' extensions stored
+  ([`codeproxy.md`](../apps/projects/docs/codeproxy.md#the-key-of-the-extensions-secrets)).
 - **The stage's VAPID key**, which signs every web push, is the stage's `vapid` leaf
   (`private_key`), a P-256 key in PKCS#8 PEM minted for that stage. It is not the operator's to
   write: it is placed through Ansible's tooling, as a new random secret at a known OpenBao path is.
@@ -556,7 +637,7 @@ the projects surface's token, through the `openbao-prd` store.
   environment of its production fleet as `PILOT_PROJECTS_TOKEN`. SecretRotator renews it on its
   schedule, rolling Pilot's pods and, through the catalog, restarting that fleet's environments.
   Its ExternalSecret is its own, so a missing leaf refuses the surface alone.
-- **The database password** is Terraform's (above).
+- **The databases' passwords** are Terraform's (above).
 
 A secret a later feature needs comes the same way: a value from outside the cluster, or one that
 must outlive the namespace's Secret, is an OpenBao leaf per stage, read through `externalSecrets`
@@ -587,13 +668,14 @@ Three producers publish Pilot into the estate's architecture model, all register
 `pvginkel/Architecture`'s `pipeline-producers.yaml`:
 
 - **`pilot-app`** is this repo's hand-authored `docs/architecture/architecture.yaml`: the products
-  `app:pilot`, `app:pilot-ui`, `app:pilot-collector` and `app:pilot-codeproxy`, the services they
+  `app:pilot`, `app:pilot-ui`, `app:pilot-collector` and `app:pilot-codeproxy`, and
+  `app:pilot-core`, one for Core whichever of its two images a container runs, the services they
   expose and what they consume, the collector the API's `/api/collector` routes, the editors' proxy
-  Keycloak and KubeCoder's controller. `kc project lint` validates it; `AaC/PilotApp` validates and
-  archives it on every push to `main`. A change to what the app exposes or consumes updates it.
-  Every product carries `logo: pilot`, the
-  Pilot mark from the Architecture repo's logo library, which the model stamps onto every instance,
-  service and interface behind them.
+  Keycloak and KubeCoder's controller, Core a database. `kc project lint` validates it;
+  `AaC/PilotApp` validates and archives it on every push to `main`. A change to what the app exposes
+  or consumes updates it. Every product carries `logo: pilot`, the Pilot mark from the Architecture
+  repo's logo library, which the model stamps onto every instance, service and interface behind
+  them.
 - **`pilot-deploy`** is production's, generated from PilotDeploy's chart with `config/prd/` by
   `AaC/PilotDeploy`, with the judgment layer in PilotDeploy's `architecture.yaml`. The job builds
   PilotDeploy's `prd`, so it runs on every promotion that moves `prd`, and a change on `main` to

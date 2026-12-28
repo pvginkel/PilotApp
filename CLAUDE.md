@@ -51,10 +51,13 @@ The databases stay as they are. This section goes once no environment has the ol
 
 ## Repo structure
 
-- **Root** — the `run-suite` orchestrator (`tools/suite_runner/`, CI's single entry point), the
-  shared `Procfile.dev` dev stack and its `scripts/dev.py` launcher, the `Jenkinsfile`, the
-  `Jenkinsfile.architecture` that publishes the hand-authored model in `docs/architecture/`, and
-  the `.dockerignore` of the collector's image, the one built with the root as its context.
+- **Root** — `scripts/` with its tests in `scripts/tests/`, the root's own suite; the `run-suite`
+  orchestrator (`tools/suite_runner/`, CI's entry point to the apps' suites); the `Procfile.dev` dev
+  stack and its `scripts/dev.py` launcher; the `Jenkinsfile`; and the `Jenkinsfile.architecture`
+  that publishes the hand-authored model in `docs/architecture/`.
+- **`apps/core/`** — Core, the app that Pilot's other apps are to stand on: its `backend/`, on a
+  database of its own, and its `frontend/`, with a health check, one page and no feature. A path
+  into it is written from the root.
 - **`apps/projects/`** — today's app, in the five folders below, and its docs, in
   `apps/projects/docs/`; `docs/` has those on the whole repository. A path in either, or further down
   this file, that begins with one of the five, as `backend/app/`, counts from here. A command has the
@@ -79,14 +82,15 @@ The databases stay as they are. This section goes once no environment has the ol
   editor the dev stack and the browser suite run it on.
 
 Everything builds through `kc project build|test|lint|setup`, run **from the repo root** — those
-verbs are cwd-bound. The toolchain lives in the `modern-app` sidecar, so ad-hoc `uv`/`pnpm`
-commands need `cexec modern-app`, and `go` ones `cexec go`. The root, `backend/` and `collector/`
-are three uv projects, each with its own `uv.lock`, and every lock is committed, because CI and the
-images sync `--locked`; the backend's lock names the collector's dependencies too, so a dependency
-the collector gains is locked in both. `scripts/dev.py` starts the dev stack and `scripts/dev.py stop` stops it from another
-shell. After a backend API change, `scripts/regenerate-openapi.py --frontend` refreshes the
-OpenAPI cache, the backend's file in `backend/openapi-cache/` that the frontend reads through the
-symlink `frontend/openapi-cache`, and the client; a backend test fails while the committed cache is stale.
+verbs are cwd-bound. The toolchain lives in the `modern-app` sidecar, so ad-hoc `uv`/`pnpm` commands
+need `cexec modern-app`, and `go` ones `cexec go`. The root, `backend/`, `collector/` and Core's
+backend are uv projects, each with its own `uv.lock`, and every lock is committed, because CI and
+the images sync `--locked`; the backend's lock names the collector's dependencies too, so a
+dependency the collector gains is locked in both. `scripts/dev.py` starts the dev stack, today's app
+alone, and `scripts/dev.py stop` stops it from another shell. After a backend API change,
+`scripts/regenerate-openapi.py --frontend`, with `--app core` for Core's, refreshes the OpenAPI
+cache, the backend's file in `backend/openapi-cache/` that the frontend reads through the symlink
+`frontend/openapi-cache`, and the client; a backend test fails while the committed cache is stale.
 `cexec modern-app python3 scripts/check_updates.py` reports the dependencies with a newer release,
 major, minor and patch, in every component it finds.
 
@@ -100,7 +104,7 @@ Other repos the work touches, checked out beside this one:
 - **`../PilotProjects`**: the store environment's repo: the brain's map, skills and scripts, and no
   data.
 - **`../AIWorkflow`**: the `dev` plugin marketplace, the AI workflow Pilot drives, re-envisioned
-  for Pilot running it by the plan's stage 5 (P-111) and on its `main` since 0.10. A change there
+  for Pilot running it by the plan's stage 5 and on its `main` since 0.10. A change there
   keeps that repo's own `CLAUDE.md`: a plugin version and a changelog entry with every change, and
   a running loop takes it only once pushed and the plugin updated. Its spec repo is `../AIWorkflowSpecs`, a shared tree as this one's is.
 - **`../KubeCoderConfig`**: the `kubecoder` plugin marketplace, the host conventions the `dev`
@@ -130,6 +134,9 @@ template-owned file to add app behaviour; use the extension points instead:
 | Settings of the Playwright backends | `loadAppBackendEnv()` in `apps/projects/frontend/tests/support/backend-env-extensions.ts` |
 | Services each Playwright worker runs | `startAppServices()` in `apps/projects/frontend/tests/support/app-services-extensions.ts` |
 | Steps of the Playwright run's setup | `loadAppGlobalSetup()` in `apps/projects/frontend/tests/support/global-setup-extensions.ts` |
+
+Core has the same places under `apps/core/`, but no unit suite, and its screens' routes stand
+directly in `src/routes/`.
 
 Template-owned code is improved in this repo, not in the template repos (D018): where the template
 gets something wrong, or does less well than the work needs, the file is changed here, with no need
@@ -225,7 +232,8 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 
 ## Key documentation
 
-- [`docs/change-discipline.md`](docs/change-discipline.md): the rules every change obeys, which layer a test belongs in among them.
+- [`docs/change-discipline.md`](docs/change-discipline.md): the rules every change obeys, which
+  layer a test belongs in and what an app may take from another among them.
 - [`apps/projects/docs/change-rules.md`](apps/projects/docs/change-rules.md): the app's own rules for a change beside those: its server's jobs, its projection, engine and ids, its surfaces, and the dashboard kept apart.
 - [`apps/projects/docs/unit-tests.md`](apps/projects/docs/unit-tests.md): the frontend's unit suite and how a test is written for it.
 - [`docs/suites.md`](docs/suites.md): the gate and the suites: what a phase's gate runs, how a test is named, a run by hand, the lock, flaky tests.

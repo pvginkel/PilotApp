@@ -78,6 +78,35 @@ any of them is deliberate:
 Behind the surfaces, internal interfaces change cleanly: change the code and fix the callers, with
 no shim, adapter or compatibility parameter.
 
+## What an app takes from outside its folder
+
+**An app takes libraries from outside its own folder, and nothing else.** A library is a project,
+with a `pyproject.toml` or a `package.json`, in the top-level `libs/` or in the `libs/` of an app,
+`apps/<app>/libs/`. Whatever else is in an app's folder is that app's alone, a package under its
+`backend/` too.
+
+- **Which libraries it may take:** those of the top-level `libs/`, and those of the apps that it
+  depends on by its line in `apps/dependencies.toml`. Each app has a line there, and no app depends
+  on itself through others. A library is held to its own folder in the same way, and a top-level one
+  takes from no app.
+- **How it takes one:** by the library's name, never by a path into its folder, and only where the
+  project that imports it names it, with the path to it, in its own `pyproject.toml` or
+  `package.json`. The build reads there which apps to test when a library changes
+  ([`deployment.md`](deployment.md#the-parts-a-build-runs)), so a use that no file names would leave
+  an app untested.
+- **What an image copies** is from the app's folder and the libraries that the app uses, since a
+  change anywhere else has no build make the image again.
+
+`kc project lint` holds it (`scripts/check-app-imports.py`), each component's on its own folder and
+the root's on the whole repository. It reads Python, TypeScript, stylesheets and pages, the settings
+where an alias or a search path is set, symbolic links and Dockerfiles, and its head lists what it
+refuses, such as Python that changes its search path or loads code by a path. It has no exceptions.
+A file that a program opens is no import, so a test may read one of another folder, and no shell
+script is read.
+
+Within today's app the dashboard and the rest are kept apart too, by [a rule of its
+own](../apps/projects/docs/change-rules.md#the-dashboard-and-the-main-app-import-nothing-of-each-other).
+
 ## The template is generated code
 
 An app's `backend/` and `frontend/` are generated from ModernAppTemplate; `CLAUDE.md` says which
@@ -119,11 +148,11 @@ substitute: the point of a test is that it runs again next time.
 `kc project test` is hermetic. It reaches no KubeCoder controller, no push service, no collector,
 no Claude session, no YouTrack and no GitHub: the server's jobs are tested against a fake
 controller, a fake sidecar and a fake push service, a conversation's reading against a fake
-collector, the editors' proxy against a fake editor, the block DSL as a pure library, and the UI in
-two suites, its logic and its components in the frontend's unit suite
-([`unit-tests.md`](../apps/projects/docs/unit-tests.md)), with no backend and none faked, and what only the whole app
-shows in the Playwright suite, against the backend it boots per worker. It is green from any
-environment with no credentials. Checks that need the real fleet belong to the slice's Acceptance
+collector, the editors' proxy against a fake editor, the block DSL as a pure library, and today's
+app's UI in two suites, its logic and its components in the frontend's unit suite
+([`unit-tests.md`](../apps/projects/docs/unit-tests.md)), with no backend and none faked, and what
+only the whole app shows in the Playwright suite, against the backend it boots per worker. It is
+green from any environment with no credentials. Checks that need the real fleet belong to the slice's Acceptance
 ([`slice-test-plan.md`](slice-test-plan.md)), not to the suite.
 
 ## A behaviour is proven at the lowest layer that can show it
@@ -156,11 +185,11 @@ fraction of a second, and pays it again at every run.
 
   **A test that none of them fits is a unit test.** Each has one, on the test itself and beside
   `@core` or `@preview` where it has that too: `test('…', { tag: ['@core', '@wire'] }, async …)`.
-  Where two fit, it is the one without which the test would be a unit test. Lint refuses a test with
-  no reason, with two or with a tag it does not know (`frontend/eslint.app.config.js`). A ninth tag,
-  `@harness`, is for the suite's own tests, which need the run's database, backend, fixtures or
-  browser and prove nothing of the app: lint takes it in `tests/infrastructure/` and in
-  `tests/work/harness.spec.ts` alone.
+  Where two fit, it is the one without which the test would be a unit test. The lint of each app's
+  frontend refuses a test with no reason, with two or with a tag it does not know
+  (`eslint.app.config.js`). A ninth tag, `@harness`, is for the suite's own tests, which need the
+  run's database, backend, fixtures or browser and prove nothing of the app: lint takes it in
+  `tests/infrastructure/` alone, and in today's app in `tests/work/harness.spec.ts` too.
 - **Every feature keeps one Playwright test that proves its wiring**: that the component's data
   comes from the API that feeds it, that a press reaches the server, and that the page shows the
   answer. What the component then draws, for each shape of its data, is the unit tests'. A spec that

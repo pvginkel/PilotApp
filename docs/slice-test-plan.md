@@ -11,14 +11,16 @@ page in that app's own `docs/`, which binds as this one does: today's app's is
 ## What Acceptance proves, and what it does not
 
 **Pilot has two stages, and a push deploys to dev** ([`deployment.md`](deployment.md)). A push to
-`main` runs the Jenkins job `PilotApp/Build-Main` (the suites, the sidecar's, the editors' proxy's
-and the collector's tests, the `pilot`, `pilot-ui`, `pilot-sync`, `pilot-collector` and
-`pilot-codeproxy` images, pushed as `dev-<n>`), which, once all of it is green, pins all of them but
+`main` runs the Jenkins job `PilotApp/Build-Main`: the suites and the images of [each app that
+changed](deployment.md#the-parts-a-build-runs), and the root's suite where the root did. Once all of
+it is green, it has every app's images at `dev-<n>`, `pilot`, `pilot-ui`, `pilot-sync`,
+`pilot-collector`, `pilot-codeproxy`, `pilot-core` and `pilot-core-ui`, and pins all of them but
 `pilot-sync` for both stages in `pvginkel/PilotDeploy`'s `main`, from which Argo CD rolls the
 Application `pilot-dev`: the pod behind `https://pilot-dev.home`, internal, whose sessions and
-environments are `kubecoder-dev`'s. A push of docs or environment configuration alone builds and
-rolls nothing ([Following a build](slice-delivery.md#following-a-build)). Production, `pilot-prd`
-behind `https://pilot.ginbov.nl`, which the operator and their wife use, follows PilotDeploy's `prd`
+environments are `kubecoder-dev`'s, and beside it Core's. A push of docs or environment
+configuration alone builds and rolls nothing ([Following a
+build](slice-delivery.md#following-a-build)). Production, `pilot-prd` behind
+`https://pilot.ginbov.nl`, which the operator and their wife use, follows PilotDeploy's `prd`
 branch, which only `PilotApp/Promote-PRD` moves, and only the operator starts it.
 
 **The run loop's driver delivers the slice before this session starts**
@@ -105,12 +107,12 @@ Any other slice goes on to step 3, and its criteria are settled on `pilot-dev`.
 
 ### The dev stack
 
-The dev stack is the backend (Flask, debug mode) on 3501, which serves the SSE stream too, the Vite
-dev server on 3500, the editors' proxy on 3504 and the fake editor on 3505
-([`codeproxy.md`](../apps/projects/docs/codeproxy.md#the-fake-editor)), all in the `modern-app` tool container, against
-the `pilot` database on the environment's PostgreSQL sidecar. `scripts/dev.py` builds the last two,
-whose failed build starts nothing, and starts all four; it runs until stopped, so start it in the
-background under a timeout:
+The dev stack is today's app, with nothing of Core in it: the backend (Flask, debug mode) on 3501,
+which serves the SSE stream too, the Vite dev server on 3500, the editors' proxy on 3504 and the
+fake editor on 3505 ([`codeproxy.md`](../apps/projects/docs/codeproxy.md#the-fake-editor)), all in
+the `modern-app` tool container, against the `pilot` database on the environment's PostgreSQL
+sidecar. `scripts/dev.py` builds the last two, whose failed build starts nothing, and starts all
+four; it runs until stopped, so start it in the background under a timeout:
 
 ```bash
 timeout 900 scripts/dev.py > /tmp/pilot-dev.log 2>&1 &

@@ -22,25 +22,30 @@ registry repo a slice changed in `/work/scratch/` (ArgoCDDeploy, Architecture). 
 `../PilotProjects`, `../AIWorkflow` and `../KubeCoderConfig` too where the slice reaches them, each by
 the verbs its own `.kubecoder/project.yaml` declares.
 
-**A component of an app's is `<app>:<component>`**, `<app>` its folder in `apps/` (D424): today's app
-has `projects:backend`, `projects:frontend`, `projects:frontend-unit`, `projects:sidecar`,
-`projects:collector` and `projects:codeproxy`, and `root` is the repository's own. `--project` takes
-one of these names and runs that component's verb alone. The build's stages, its Jobs and the suites
-of `run-suite` have names of their own, with no app in them.
+**A component of an app's is `<app>:<component>`**, `<app>` its folder in `apps/` (D424): today's
+app has `projects:backend`, `projects:frontend`, `projects:frontend-unit`, `projects:sidecar`,
+`projects:collector` and `projects:codeproxy`, Core has `core:backend` and `core:frontend`, and
+`root` is the repository's own. `--project` takes one of these names and runs that component's verb
+alone. The build's stages, its Jobs and the suites of `run-suite` have names of their own, with no
+colon: Core's suites are `core-backend` and `core-frontend` there, and today's app's `backend`,
+`frontend-unit` and `frontend`. On this page the backend, the frontend and Playwright's suite are
+today's app's, but where Core's are named.
 
-**In a slice's run the gate is the driver's** (D281), and no session runs a green row again to confirm
-it. When it runs, and over what, is in the `dev` plugin's `docs/run-loop.md`. In full it runs once, the
-full test run before the slice review reads the code. Every other run is on [a selection of the
-tests](#the-tests-a-gate-selects), whose green is never taken for a full run's. The build of the
-push, `PilotApp/Build-Main`, is the second full run. A session that reads a count reads it off the log
-of the driver's run, which the row it is given names, so that a suite that collected nothing is not
-taken for a green one. A test log ends on its suite's count: the backend's, the collector's and the
-root's `N passed in …`, Playwright's `N skipped` and `N passed (…)`, the frontend's unit suite's
-([`unit-tests.md`](../apps/projects/docs/unit-tests.md)) `Test Files  N passed (N)` and `Tests  N passed (N)`, its start
-and its duration after them, and the sidecar's and the editors' proxy's a line per package, `ok`, or
-`?` for one with no tests, as each program's `cmd/` is. No gate is known red, so a red is the work's
-own until a run on an earlier commit shows it older. A row that says `nothing ran` found nothing to
-run and counts nothing.
+**In a slice's run the gate is the driver's** (D281), and no session runs a green row again to
+confirm it. When it runs, and over what, is in the `dev` plugin's `docs/run-loop.md`. In full it
+runs once, the full test run before the slice review reads the code. Every other run is on [a
+selection of the tests](#the-tests-a-gate-selects), whose green is never taken for a full run's. The
+build of the push, `PilotApp/Build-Main`, is the second run of whole suites, those of [each part
+that what changed asks for](deployment.md#the-parts-a-build-runs). A session that reads a count
+reads it off the log of the driver's run, which the row it is given names, so that a suite that
+collected nothing is not taken for a green one. A test log ends on its suite's count: the backend's,
+the collector's, the root's and Core's backend's `N passed in …`, Playwright's `N skipped` and `N
+passed (…)`, Core's frontend's the second, the frontend's unit suite's
+([`unit-tests.md`](../apps/projects/docs/unit-tests.md)) `Test Files  N passed (N)` and `Tests  N
+passed (N)`, its start and its duration after them, and the sidecar's and the editors' proxy's a
+line per package, `ok`, or `?` for one with no tests, as each program's `cmd/` is. No gate is known
+red, so a red is the work's own until a run on an earlier commit shows it older. A row that says
+`nothing ran` found nothing to run and counts nothing.
 
 **A targeted check runs on one process**: the backend with a plain `uv run pytest <tests>`,
 Playwright at `--workers 1`, its config's own count, once `cexec go apps/projects/codeproxy/scripts/build.sh`,
@@ -51,8 +56,8 @@ the files, or one test ([`unit-tests.md`](../apps/projects/docs/unit-tests.md#ru
 
 ## The root's own suite
 
-**The tests of the repository's own scripts, settings and pipeline are a suite of the root's**, in
-`scripts/tests/`: those of the scripts in `scripts/`, of the commands in `.aiworkflowrc` and
+**The tests of the repository's own scripts, settings and pipeline are a suite of the root's**
+(D435), in `scripts/tests/`: those of the scripts in `scripts/`, of the commands in `.aiworkflowrc` and
 `.kubecoder/project.yaml`, of what the `Jenkinsfile` runs and pins, and the look through the whole
 tree for a committed transcript. It is the component `root`'s `test`, a plain pytest on one process,
 on the dev group of the root's `pyproject.toml`. It needs no service, takes no lock and is over in
@@ -65,8 +70,29 @@ cexec modern-app uv run pytest scripts/tests/test_build_parts.py   # a targeted 
 
 It imports nothing from `apps/`, and no app's suite imports from it: where the two hold two sides of
 one thing, as the names of [the backend's halves](#the-halves-ci-runs), each holds its own side. It
-reads none of the driver's variables, so it runs whole at every gate it is in and lists no reds.
-The build runs it in its own pod, in the stage `Test root`.
+reads none of the driver's variables, so it runs whole at every gate it is in and lists no reds. The
+build runs it in its own pod, in the stage `Test root`, where the root's part runs. The look for a
+transcript, `scripts/tests/test_no_transcript_file.py`, has a stage of its own beside it, `Check for
+transcripts`, in every build that does any work, since a change to an app alone can add one.
+
+## Core's suites
+
+**Core has two, and each runs whole on one process, in seconds.** `core:backend`'s is a plain
+pytest, on databases it makes on the environment's PostgreSQL. `core:frontend`'s is Playwright on a
+build in test mode, each worker with a backend of Core's of its own. Core's frontend has no unit
+suite.
+
+```bash
+kc project test --project core:backend
+kc project test --project core:frontend
+cexec modern-app sh -c 'cd apps/core/backend && uv run pytest tests/test_database.py'         # a targeted check
+cexec modern-app sh -c 'cd apps/core/frontend && pnpm playwright test tests/home.spec.ts'     # on the dev server
+```
+
+Neither takes the test suite lock, and neither reads the driver's variables: at every gate they are
+in they run whole, list no reds and rerun no listed test. A flaky test is not found out either,
+since neither has the detect-flakes mode. The build runs both in one Job, in the stage `Test core`,
+where Playwright retries a red test twice.
 
 ## The tests a gate selects
 
@@ -82,9 +108,9 @@ The driver sets two variables on the `kc project test` of a phase's gate, each t
 `DEV_CHANGED_FILES`, the paths the phase changed, and `DEV_NAMED_TESTS`, the tests its code-writers
 named in their verdicts, one a line. The backend's and the frontend's `test` verbs then run their
 selection in place of the suite. The frontend's unit suite, the collector's, the sidecar's and the
-editors' proxy's run whole, and so does [the root's own](#the-roots-own-suite). A gate on the
-repository's own files alone, as `scripts/`, `docs/` or `.aiworkflowrc`, runs the root's suite and no
-other.
+editors' proxy's run whole, and so do [the root's own](#the-roots-own-suite) and [Core's
+two](#cores-suites). A gate on the repository's own files alone, as `scripts/`, `docs/` or
+`.aiworkflowrc`, runs the root's suite and no other (D435).
 
 **What the changed paths select goes by the app they are in**, by its folder:
 
@@ -97,11 +123,11 @@ other.
 The named tests are in a selection whatever changed. An empty one passes: the backend's at once, with
 no lock, and Playwright's once it has made its build and taken the lock.
 
-**The gates after the full test run select too** (`[doc_gate] selection`), by the same two variables,
-`DEV_NAMED_TESTS` empty. A whole run follows them here only where a run takes in an `origin` that
-moved, and never in the fixes pass. Else what they miss shows first in the push's build, and a red
-build deploys nothing. A plain `kc project test`, [a full run by hand](#a-full-run-by-hand) and CI's
-build run the whole suites.
+**The gates after the full test run select too** (`[doc_gate] selection`), by the same two
+variables, `DEV_NAMED_TESTS` empty. A whole run follows them here only where a run takes in an
+`origin` that moved, and never in the fixes pass. Else what they miss shows first in the push's
+build, and a red build deploys nothing. A plain `kc project test` and [a full run by
+hand](#a-full-run-by-hand) run the whole suites, and CI's build those of each part it runs.
 
 **The backend's selection** for a change of the app's (`backend/tests/support/select_tests.py`) is:
 
@@ -185,7 +211,7 @@ name, nor is a title without its path. Playwright's may also be a line that a ru
 test, an attempt's, its failure's heading or the summary's, or the one that `playwright test --list`
 prints. A name that finds nothing is a `NOT FOUND` in the gate's log and turns nothing red, so a
 wrong one is easily missed. Another suite's name, by its folder or its shape, is no `NOT FOUND`. A
-unit test's and a test of the root's select nothing, since their suites run whole.
+unit test's, one of the root's and one of Core's select nothing, since their suites run whole.
 
 ## The tests that went red, run again alone
 
@@ -223,18 +249,21 @@ A session runs the whole gate itself only on a tree the driver ran nothing again
 rebased ([`slice-delivery.md`](slice-delivery.md#where-the-session-delivers)): the build and lint
 verbs, and each suite once, directly, at its verb's settings, its counts read from that run (D279).
 The backend runs on eight processes, Playwright at four workers on the test-mode build
-([`ui.md`](../apps/projects/docs/ui.md#testing-it)), once the editors' proxy and the fake editor that its workers run are
-built, and the root's own suite, the frontend's unit suite, the collector, the sidecar and the
-editors' proxy as their verbs run them. A `kc project` verb prints its output only on failure, so
-read its exit code directly and never through a pipe; a direct run writes its output to a file under
-`tmp/` and has its exit code read beside it. `TEST_SUITE_LOCK_WAIT=1` has the backend's and
-Playwright's wait for the test suite lock ([below](#the-test-suite-lock)), as their verbs do:
+([`ui.md`](../apps/projects/docs/ui.md#testing-it)), once the editors' proxy and the fake editor
+that its workers run are built, and the root's own suite, Core's two, the frontend's unit suite, the
+collector, the sidecar and the editors' proxy as their verbs run them. A `kc project` verb prints
+its output only on failure, so read its exit code directly and never through a pipe; a direct run
+writes its output to a file under `tmp/` and has its exit code read beside it.
+`TEST_SUITE_LOCK_WAIT=1` has the backend's and Playwright's wait for the test suite lock
+([below](#the-test-suite-lock)), as their verbs do:
 
 ```bash
 kc project build
 kc project lint
 mkdir -p tmp/suites
 cexec modern-app uv run pytest > tmp/suites/root.log 2>&1; echo "exit $?"; tail -1 tmp/suites/root.log
+cexec modern-app sh -c 'cd apps/core/backend && uv run pytest' > tmp/suites/core-backend.log 2>&1; echo "exit $?"; tail -1 tmp/suites/core-backend.log
+cexec modern-app sh -c 'cd apps/core/frontend && VITE_TEST_MODE=true pnpm build-fast && PLAYWRIGHT_PREVIEW_MODE=true pnpm playwright test' > tmp/suites/core-frontend.log 2>&1; echo "exit $?"; tail -4 tmp/suites/core-frontend.log
 TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'cd apps/projects/backend && uv run pytest -n 8' > tmp/suites/backend.log 2>&1; echo "exit $?"; tail -1 tmp/suites/backend.log
 cexec modern-app sh -c 'cd apps/projects/collector && uv run pytest' > tmp/suites/collector.log 2>&1; echo "exit $?"; tail -1 tmp/suites/collector.log
 cexec go apps/projects/codeproxy/scripts/build.sh; echo "exit $?"
@@ -252,7 +281,8 @@ that passed only on a rerun keeps the run red, so a flake is no green. The excep
 a list of tests alone](#the-tests-that-went-red-run-again-alone), which reruns none. The mode is on
 wherever the test suite lock's file is ([below](#the-test-suite-lock)), a run that takes no lock
 included, so never in CI, whose Playwright run retries twice and passes on a flake and whose backend
-run reruns nothing. The unit suite reruns nothing anywhere, so a test of it that fails once is red.
+run reruns nothing. The unit suite and the root's rerun nothing anywhere, so a test of theirs that
+fails once is red.
 Past the cap of 10 failed tests a run, a failing test is not rerun
 (`frontend/tests/support/detect-flakes.ts`, `backend/tests/support/detect_flakes.py`). A backend run
 of a probe test, of a test made red on purpose, or one sorting reds already known passes `-p

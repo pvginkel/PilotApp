@@ -691,13 +691,13 @@ conversation's. A transcript is found by its ids as a walk lists it, a `stat` in
 
 `collector/Dockerfile` builds `registry:5000/pilot-collector` on the backend's build and runtime
 images, with the repository's root as its build context, since the packages the collector takes by
-path lie under `backend/packages/`. The root `.dockerignore` is an allow-list that keeps that
-context to what the file copies. The image holds the environment alone, at `/app/.venv`, synced
-`--locked --no-dev --no-editable`. It runs `python -m pilot_collector` under `tini` as uid and gid
-1000, the user a fleet's home and its transcripts belong to, and exposes 3503. It installs `git`,
-which the clones are made, fetched and read with. Its build fails where that user cannot load the
-process. `PilotApp/Build-Main` runs the collector's tests in its stage `Test collector` and builds
-the image in `Build pilot-collector image`
+path lie under `backend/packages/`. The allow-list `collector/Dockerfile.dockerignore`, beside it,
+keeps that context to what the file copies. The image holds the environment alone, at `/app/.venv`,
+synced `--locked --no-dev --no-editable`. It runs `python -m pilot_collector` under `tini` as uid
+and gid 1000, the user a fleet's home and its transcripts belong to, and exposes 3503. It installs
+`git`, which the clones are made, fetched and read with. Its build fails where that user cannot load
+the process. `PilotApp/Build-Main` runs the collector's tests in its stage `Test collector` and
+builds the image in `Build pilot-collector image`
 ([`deployment.md`](../../../docs/deployment.md#the-build)).
 
 ## Testing it
