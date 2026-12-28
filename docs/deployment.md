@@ -119,6 +119,13 @@ and the libraries that the app uses
 ([`change-discipline.md`](change-discipline.md#what-an-app-takes-from-outside-its-folder)), so that
 a change that leaves an app's part out changes none of its images.
 
+**Every image is built by `buildImage` of the `Jenkinsfile`**, which removes
+`/kaniko/Dockerfile.dockerignore` and then calls the pipeline library's `helmCharts.kaniko2`. kaniko
+copies the `Dockerfile.dockerignore` beside an image's `Dockerfile` to that place and leaves it there
+when the build is over, and all the images are built in one container. Without the removal, the next
+image that has no such list would be built by the one left there, in place of its own folder's
+`.dockerignore`.
+
 **Only a build of `main` builds the images and runs the last three stages.** A job on another branch
 runs the tests alone and says so in its build's description, which opens with `Tests alone`: it
 counts its builds from 1, so its images would write over old `dev-<n>` of `main`'s. `Checkout` takes
@@ -197,9 +204,9 @@ owed too. What changed asks for:
   of projects are those of #390.`, or `Runs everything: <why>.`
 
 A new app has a line in `apps` of the `Jenkinsfile`, with its images, and its suites and images in
-stages under its part. The tests of a component with no app in its name, as a top-level library's,
-have a stage `Test <name>` of the root's part, and run in no app's. The root's suite is red without
-either (`scripts/tests/test_jenkinsfile.py`).
+stages under its part, each image's stage calling `buildImage`. The tests of a component with no app
+in its name, as a top-level library's, have a stage `Test <name>` of the root's part, and run in no
+app's. The root's suite is red without any of these (`scripts/tests/test_jenkinsfile.py`).
 
 #### A push of docs alone
 
