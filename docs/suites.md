@@ -60,7 +60,7 @@ about two minutes:
 
 ```bash
 kc project test --project root
-cexec modern-app uv run pytest scripts/tests/test_skip_build.py   # a targeted check, from the root
+cexec modern-app uv run pytest scripts/tests/test_build_parts.py   # a targeted check, from the root
 ```
 
 It imports nothing from `apps/`, and no app's suite imports from it: where the two hold two sides of
@@ -174,7 +174,7 @@ is what the suite prints, less what moves from run to run:
   `apps/projects/frontend/src/lib/links.test.ts > Links in text > an environment name without a
   number links only as “the … environment”`.
 - **The root's** is pytest's node id as the suite prints it:
-  `scripts/tests/test_skip_build.py::test_every_stage_after_the_checkout_is_skipped`.
+  `scripts/tests/test_build_parts.py::TestNothingToJudge::test_no_difference_runs_everything`.
 
 **A name for a gate**, one a code-writer gives in its verdict's `tests`, may leave out the app's
 folder, up to and with `backend/` or `frontend/`: it is then the name as the suite prints it,

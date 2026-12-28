@@ -1,16 +1,19 @@
-"""What the build's `Jenkinsfile` tests, builds and pins, held against the suites of
-`run-suite` and the images there are. What a build skips is `test_skip_build.py`'s."""
+"""What the build's `Jenkinsfile` tests, builds, tags and pins, held against the apps,
+the components, the suites of `run-suite` and the images there are, and that each of its
+stages is of a part or runs in every build that does any work. Which parts a build runs
+is `test_build_parts.py`'s."""
 
 import ast
 import re
 from glob import glob
 
 import pytest
+import yaml
 
-from scripts.tests.support import ROOT
+from scripts.tests.pipeline import APPS, PIPELINE, STAGES
+from scripts.tests.support import ROOT, load
 from tools.suite_runner import ALL_SUITES
-
-PIPELINE = (ROOT / "Jenkinsfile").read_text()
+from tools.suite_runner import APPS as APPS_OF_SUITES
 
 IMAGES = {
     image: (dockerfile, context)
@@ -32,6 +35,153 @@ PINS = {
 }
 """The key under `images` that pins each in PilotDeploy's values. `pilot-sync` has
 none: a store runs it by its tag."""
+
+ANY_WORK = "!plan.parts.isEmpty()"
+"""What a stage goes by that every build runs but one that skips its work."""
+
+
+# -- the parts ----------------------------------------------------------------
+
+
+def test_every_app_has_a_part(monkeypatch: pytest.MonkeyPatch) -> None:
+    libraries = load("app_libraries", monkeypatch)
+
+    assert libraries.Repository(ROOT).apps == sorted(APPS)
+
+
+def test_every_stage_is_a_parts_or_one_that_every_build_with_work_runs() -> None:
+    of_no_part = {
+        name: (stage.within, stage.when)
+        for name, stage in STAGES.items()
+        if stage.part is None
+    }
+
+    assert of_no_part == {
+        "Checkout": (None, None),
+        "Test and build images": (None, ANY_WORK),
+        "Check for transcripts": ("Test and build images", None),
+        # Each of its stages is a part's.
+        "Build images": ("Test and build images", "ofMain"),
+        # Where there is an app whose part does not run.
+        "Tag unchanged images": (None, "!plan.again.isEmpty()"),
+        "Move dev-latest tags": (None, f"ofMain && {ANY_WORK}"),
+        "Write image pins": (None, f"ofMain && {ANY_WORK}"),
+    }
+    assert {stage.part for stage in STAGES.values()} == {*APPS, "root", None}
+    assert len(STAGES) == PIPELINE.count("stage('")
+
+
+def test_what_goes_out_comes_after_all_that_can_be_red_and_unchanged_images_first() -> (
+    None
+):
+    first = [name for name, stage in STAGES.items() if stage.within is None]
+
+    # A red stage has Jenkins leave out those that come after it.
+    assert first == [
+        "Checkout",
+        "Build codeproxy",
+        "Test and build images",
+        "Tag unchanged images",
+        "Move dev-latest tags",
+        "Write image pins",
+    ]
+
+
+def _tested(stage: str) -> set[str]:
+    """The folders whose tests a stage runs: in the pod where it goes first, which is
+    the root for none, and in a Job those of its suites."""
+    text = STAGES[stage].text
+    if " testBackend('" in text:
+        return {"apps/projects/backend"}
+    suites = [
+        suite
+        for named in re.findall(r"suites: (\[.+\])", text)
+        for suite in ast.literal_eval(named)
+    ]
+    of_suites = {
+        f"{app.folder.relative_to(ROOT).as_posix()}/{folder}"
+        for app in APPS_OF_SUITES
+        for suite, folder in (
+            (app.backend, "backend"),
+            (app.frontend_unit, "frontend"),
+            (app.frontend, "frontend"),
+        )
+        if suite in suites
+    }
+    return of_suites or {*re.findall(r"^ +cd (\S+)$", text, re.MULTILINE)} or {"."}
+
+
+def _components() -> dict[str, str]:
+    """The components that have tests, each with its folder."""
+    text = (ROOT / ".kubecoder" / "project.yaml").read_text()
+    components = yaml.safe_load(text)["projects"]
+    return {
+        name: made.get("cwd", ".")
+        for name, made in components.items()
+        if "test" in made
+    }
+
+
+@pytest.mark.parametrize(("component", "folder"), _components().items())
+def test_a_components_tests_run_in_its_apps_part_and_in_the_roots_for_one_of_no_app(
+    component: str, folder: str
+) -> None:
+    app, colon, _ = component.partition(":")
+    part = app if colon else "root"
+
+    tested = {
+        tests: name
+        for name, stage in STAGES.items()
+        if name.startswith("Test ") and stage.part == part
+        for tests in _tested(name)
+    }
+
+    assert folder in tested
+
+
+def test_the_tests_of_a_part_are_those_of_its_own_folder() -> None:
+    folders = {
+        stage.part: _tested(name)
+        for name, stage in STAGES.items()
+        if name.startswith("Test ") and stage.part
+    }
+
+    assert folders.pop("root") == {"."}
+    assert [
+        (app, folder)
+        for app, tested in folders.items()
+        for folder in tested
+        if not folder.startswith(f"apps/{app}/")
+    ] == []
+
+
+def test_the_suite_that_waits_for_another_is_of_the_same_part() -> None:
+    begun = [
+        stage.part
+        for stage in STAGES.values()
+        if stage.part and "playwrightOver" in stage.text
+    ]
+
+    # The one that has it be over, and the one that waits, which would wait for one
+    # that never began until the build's limit.
+    assert begun == ["projects", "projects"]
+
+
+def test_the_look_for_a_transcript_runs_in_every_build_with_work() -> None:
+    [looked] = re.findall(
+        r" uv run --no-sync pytest -p no:cacheprovider (\S+)$",
+        STAGES["Check for transcripts"].text,
+        re.MULTILINE,
+    )
+
+    assert (ROOT / looked).name == "test_no_transcript_file.py"
+    assert (ROOT / looked).exists()
+    # Two stages that make one environment at once would be in each other's way.
+    environments = re.findall(r"UV_PROJECT_ENVIRONMENT=([^']+)'", PIPELINE)
+    assert len(environments) == len(set(environments)) == 3
+
+
+# -- the suites ---------------------------------------------------------------
 
 
 def test_the_jobs_run_every_suite_of_run_suite_once() -> None:
@@ -57,13 +207,34 @@ def test_only_the_frontends_two_jobs_of_todays_app_are_on_jenkins_nodes() -> Non
     assert halves == "other"
 
 
-def test_every_image_is_built() -> None:
+# -- the images ---------------------------------------------------------------
+
+
+def test_every_image_is_built_in_its_apps_part() -> None:
     dockerfiles = sorted(dockerfile for dockerfile, _ in IMAGES.values())
 
     assert len(IMAGES) == PIPELINE.count("helmCharts.kaniko2(")
     assert dockerfiles == sorted(
         str(found.relative_to(ROOT)) for found in ROOT.glob("apps/*/*/Dockerfile")
     )
+    built = {
+        app: [
+            image
+            for image, (dockerfile, _) in IMAGES.items()
+            if dockerfile.startswith(f"apps/{app}/")
+        ]
+        for app in APPS
+    }
+    # Those that the build tags again where the part does not run.
+    assert built == APPS
+    assert {
+        app: [
+            name.removeprefix("Build ").removesuffix(" image")
+            for name, stage in STAGES.items()
+            if stage.within == "Build images" and stage.part == app
+        ]
+        for app in APPS
+    } == built
 
 
 @pytest.mark.parametrize("image", IMAGES)
@@ -83,10 +254,40 @@ def test_an_image_copies_what_its_context_has(image: str) -> None:
     ] == []
 
 
-def test_every_image_gets_its_dev_latest() -> None:
-    [moved] = re.findall(r"for image in (.+); do", PIPELINE)
+@pytest.mark.parametrize("image", IMAGES)
+def test_an_image_is_made_of_its_own_folder_or_has_a_list_of_its_own_there(
+    image: str,
+) -> None:
+    dockerfile, context = IMAGES[image]
+    folder = dockerfile.removesuffix("/Dockerfile")
 
-    assert moved.split() == list(IMAGES)
+    # By the list the lint knows an image that is made of the root, and holds it to its
+    # app (scripts/check-app-imports.py). One in the root's own .dockerignore is in no
+    # app's folder, so that a change of it would leave the image as it was.
+    of_the_root = (ROOT / f"{dockerfile}.dockerignore").exists()
+    assert context == ("." if of_the_root else folder)
+
+
+def test_an_unchanged_apps_images_are_those_of_the_build_that_was_judged() -> None:
+    tagging = re.findall(r"crane --insecure (.+)$", PIPELINE, re.MULTILINE)
+
+    asked, again, moved = tagging
+    # The last build of those that the judgment is given.
+    assert asked.startswith(
+        r'digest "registry:5000/\$image:dev-${builds.last().number}" '
+    )
+    assert again == (
+        r'tag "registry:5000/\$image:dev-${plan.of}" dev-${currentBuild.number}'
+    )
+    assert moved == (
+        r'tag "registry:5000/\$image:dev-${currentBuild.number}" dev-latest'
+    )
+    of_all = "for image in ${images}; do"
+    assert "\nString images = apps.values().sum().join(' ')\n" in PIPELINE
+    assert of_all in STAGES["Checkout"].text
+    assert of_all in STAGES["Move dev-latest tags"].text
+    named = "for image in ${plan.again.join(' ')}; do"
+    assert named in STAGES["Tag unchanged images"].text
 
 
 def test_every_image_but_the_sidecars_is_pinned_for_both_stages() -> None:
@@ -103,6 +304,18 @@ def test_every_image_but_the_sidecars_is_pinned_for_both_stages() -> None:
     }
 
 
+def test_only_a_build_of_main_builds_images_and_goes_on_to_deploy_them() -> None:
+    of_main = STAGES["Build images"].text + STAGES["Write image pins"].text
+
+    # Both have it in their `when`, and what is tagged again is by the images that a
+    # build of another branch says it makes none of.
+    for deploys in ("helmCharts.kaniko2(", "writeVersionPins("):
+        assert of_main.count(deploys) == PIPELINE.count(deploys) > 0
+    assert re.search(
+        r"List<String> missing = null\n +if \(ofMain\) \{\n", STAGES["Checkout"].text
+    )
+
+
 def test_every_frontend_is_told_the_commit_it_is_built_from() -> None:
     frontends = [
         dockerfile.removesuffix("/Dockerfile")
@@ -112,5 +325,5 @@ def test_every_frontend_is_told_the_commit_it_is_built_from() -> None:
 
     # Where there is no .git and no such file, a build names no commit and is green.
     assert len(frontends) == 2
-    checkout = PIPELINE.split("stage('Build codeproxy')")[0]
+    checkout = STAGES["Checkout"].text
     assert [name for name in frontends if f"{name}/git-rev\n" not in checkout] == []

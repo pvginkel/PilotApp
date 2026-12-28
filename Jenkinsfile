@@ -1,22 +1,28 @@
-// Tests PilotApp and builds its images side by side: Playwright's suite, the frontend's unit suite once
-// Playwright's is over, each half of the backend's, and Core's two together, every one in a Kubernetes
-// Job of its own, and in the pod the tests of the repository's own scripts, the pilot-sync sidecar's, the
-// editors' proxy's and the collector's, and the pilot, pilot-ui, pilot-sync, pilot-collector,
-// pilot-codeproxy, pilot-core and pilot-core-ui images, each pushed as dev-<n>. Once all of it is green,
-// it moves the images' dev-latest to dev-<n> and pins all but pilot-sync into PilotDeploy's main, which
-// Argo CD syncs to pilot-dev.
+// Tests PilotApp and builds its images side by side, by app. Each app has a part, and the root has one:
+//   - Projects': Playwright's suite, the frontend's unit suite once Playwright's is over, and each half
+//     of the backend's, every one in a Kubernetes Job of its own; in the pod the tests of the pilot-sync
+//     sidecar, the editors' proxy and the collector; and the pilot, pilot-ui, pilot-sync,
+//     pilot-collector and pilot-codeproxy images.
+//   - Core's: its two suites in one Job, and the pilot-core and pilot-core-ui images.
+//   - The root's: in the pod, the tests of the repository's own scripts.
 //
-// A push that changed only docs or environment configuration since the last green build has none of
-// that to do: its build skips all of it and ends green, and its page says since which build.
+// A part runs, whole, where something of it changed since the last green build, or a library that its
+// app uses, and the build's page says which ones did and why. Any other build than a push's runs them
+// all. A push that changed only docs or environment configuration runs none: its build skips all there
+// is after the checkout and ends green, and its page says since which build.
+//
+// Each image is pushed as dev-<n>. Once all that ran is green, the build tags the images of an app whose
+// part did not run dev-<n> too, moves every image's dev-latest to dev-<n> and pins all but pilot-sync
+// into PilotDeploy's main, which Argo CD syncs to pilot-dev.
 //
 // Only a build of main builds the images and does what comes after them. A job on another branch runs
 // the tests alone: it counts its builds from 1, so its images would write over old dev-<n> of main's.
 //
-// Unless every test and every image is green, no dev-latest moves and no pin is written, so nothing
-// of the build reaches a stage. One that fails later, as it writes its pins, has moved dev-latest.
-// The prd pins take effect when PilotApp/Promote-PRD retags the seven images prd-<n> and advances prd.
-// pilot-sync, the store environment's sync sidecar, runs in no pod of PilotDeploy's: the dev store
-// runs registry:5000/pilot-sync:dev-latest.
+// Unless every test and every image is green, no image is tagged again, no dev-latest moves and no pin
+// is written, so nothing of the build reaches a stage. One that fails later, as it writes its pins, has
+// moved dev-latest. The prd pins take effect when PilotApp/Promote-PRD retags the seven images prd-<n>
+// and advances prd. pilot-sync, the store environment's sync sidecar, runs in no pod of PilotDeploy's:
+// the dev store runs registry:5000/pilot-sync:dev-latest.
 //
 // Controller config:
 //   - Job: PilotApp/Build-Main
@@ -26,24 +32,30 @@
 library identifier: 'JenkinsPipelineUtils', changelog: false
 
 /**
- * What scripts/skip-build.py judges a build by, as the JSON it reads: `commit`, the last green
- * build's, null where there is none, and the builds, newest first, from `build` back to the last
- * green one.
+ * The job's builds, newest first, from `build` back to the last green one that did its work, whose
+ * images are those of an app that did not change since. One that skipped its work has none, and its
+ * description says so.
  */
 @NonCPS
-String judged(String commit, build) {
+List<Map<String, Object>> buildsSinceImages(build) {
     List<Map<String, Object>> builds = [described(build)]
     def before = build.previousBuild
     while (before != null) {
         builds << described(before)
-        before = before.result == 'SUCCESS' ? null : before.previousBuild
+        boolean skipped = (before.description ?: '').startsWith('Skipped:')
+        before = before.result == 'SUCCESS' && !skipped ? null : before.previousBuild
     }
-    return groovy.json.JsonOutput.toJson([commit: commit, builds: builds])
+    return builds
 }
 
 @NonCPS
 Map<String, Object> described(build) {
-    return [number: build.number, result: build.result, causes: build.buildCauses.collect { it._class }]
+    return [
+        number: build.number,
+        result: build.result,
+        description: build.description,
+        causes: build.buildCauses.collect { it._class },
+    ]
 }
 
 /**
@@ -78,8 +90,19 @@ void testBackend(String job, String half) {
     )
 }
 
-// Set by the Checkout stage, read by the `when` of the stages after it.
-boolean skipped = false
+// The apps that have a part, by their folders in apps/, each with its images. An image is built from
+// what is in its app's folder and in the libraries that the app uses, since only a change there has it
+// built again (scripts/check-app-imports.py).
+Map<String, List<String>> apps = [
+    projects: ['pilot', 'pilot-ui', 'pilot-sync', 'pilot-collector', 'pilot-codeproxy'],
+    core: ['pilot-core', 'pilot-core-ui'],
+]
+String images = apps.values().sum().join(' ')
+
+// Set by the Checkout stage, read by the stages after it. `plan` is scripts/build-parts.py's: `parts`,
+// those that run, an app's folder or 'root' each, and none where the build skips its work; `again`, the
+// images to tag again; and `of`, the number of the build that they are of.
+Map<String, Object> plan = [:]
 boolean ofMain = false
 
 // Set as the Playwright stage ends, green or red, for the unit suite's, which waits for it.
@@ -119,22 +142,35 @@ pipeline {
                     // BRANCH_NAME, which only a multibranch job has, so here it would hold for no
                     // build, main's included.
                     ofMain = checkedOut.GIT_BRANCH == 'origin/main'
-                    if (!ofMain) {
-                        currentBuild.description = "Tests alone, no image and no pin: a build of ${checkedOut.GIT_BRANCH}"
-                        echo currentBuild.description
-                    }
-                    String lastGreen = checkedOut.GIT_PREVIOUS_SUCCESSFUL_COMMIT
-                    String builds = "${env.WORKSPACE_TMP}/builds.json"
-                    writeFile file: builds, text: judged(lastGreen, currentBuild), encoding: 'UTF-8'
-                    // The judgment is a script so that the root's suite tests it.
-                    container('modern-app-toolchain') {
-                        String skip = sh(script: "scripts/skip-build.py '${builds}'", returnStdout: true).trim()
-                        if (skip) {
-                            skipped = true
-                            currentBuild.description = skip
-                            echo skip
+                    List<Map<String, Object>> builds = buildsSinceImages(currentBuild)
+                    List<String> missing = null
+                    if (ofMain) {
+                        container('k8s') {
+                            missing = sh(returnStdout: true, script: """
+                                for image in ${images}; do
+                                    crane --insecure digest "registry:5000/\$image:dev-${builds.last().number}" >/dev/null ||
+                                        echo "\$image"
+                                done
+                            """).tokenize()
                         }
                     }
+                    String judged = "${env.WORKSPACE_TMP}/judged.json"
+                    writeFile file: judged, encoding: 'UTF-8', text: groovy.json.JsonOutput.toJson([
+                        commit: checkedOut.GIT_PREVIOUS_SUCCESSFUL_COMMIT,
+                        builds: builds,
+                        apps: apps,
+                        missing: missing,
+                    ])
+                    // The judgment is a script so that the root's suite tests it.
+                    container('modern-app-toolchain') {
+                        plan = readJSON(
+                            text: sh(script: "scripts/build-parts.py '${judged}'", returnStdout: true),
+                            returnPojo: true,
+                        )
+                    }
+                    currentBuild.description = ofMain || plan.parts.isEmpty() ? plan.said :
+                        "Tests alone, no image and no pin: a build of ${checkedOut.GIT_BRANCH}. ${plan.said}"
+                    echo currentBuild.description
                 }
                 // Each frontend's build names the commit it was made from, and neither the suite's tree
                 // (modernApp.testSuites leaves out .git) nor the image's build context holds .git to
@@ -158,7 +194,7 @@ pipeline {
         // image has no Go to build them with: they go to it with the tree.
         stage('Build codeproxy') {
             when {
-                expression { !skipped }
+                expression { plan.parts.contains('projects') }
             }
             steps {
                 container('golang') {
@@ -171,23 +207,31 @@ pipeline {
         // then waits for Playwright's to end. A red one stops no other (no failFast), so that a build's
         // page names the failures of them all.
         //
+        // Each is of a part, by its `when`, or runs in every build that does any work. A part's all run or
+        // none does: the unit suite's would wait for a Playwright's that never began.
+        //
         // Nothing writes into the tree from here on, since modernApp.testSuites tars it as it starts
         // and tar fails on a directory that changes while it reads it. Where a stage goes:
-        //   - One that makes a part of the tree a suite runs on comes before this one, and has its
-        //     `when`, as every stage after Checkout has, so that a skipped build does none of it.
+        //   - One that makes something in the tree that a suite runs on comes before this one, and has
+        //     that suite's `when`.
         //   - Another Job of tests is another stage here, its `job` a name of its own.
+        //   - A component with no app in its name, as a top-level library, has its tests in a stage of
+        //     the root's part, and none in the parts of the apps that use it.
         //   - A test in the pod is a stage here. It changes directory with a `cd`: dir('x') keeps
         //     its control files in x@tmp, in the tree.
-        //   - An image is a stage of Build images, pushed as dev-<n> alone. Move dev-latest tags
-        //     moves its dev-latest, and Write image pins writes its pin.
+        //   - An image is a stage of Build images, pushed as dev-<n> alone, and is in `apps`. Move
+        //     dev-latest tags moves its dev-latest, and Write image pins writes its pin.
         stage('Test and build images') {
             when {
-                expression { !skipped }
+                expression { !plan.parts.isEmpty() }
             }
             parallel {
                 // Playwright, on the Jenkins nodes, for the cores its four workers keep busy. Its CPU
                 // request holds its share of them against the pod's own tests and image builds.
                 stage('Test frontend') {
+                    when {
+                        expression { plan.parts.contains('projects') }
+                    }
                     steps {
                         script {
                             try {
@@ -236,6 +280,9 @@ pipeline {
                 // skipped by a red one. So the stage's time has the wait in it. The limit leaves two of the
                 // node's eight cores to production's pods there.
                 stage('Test frontend-unit') {
+                    when {
+                        expression { plan.parts.contains('projects') }
+                    }
                     steps {
                         script {
                             waitUntil(quiet: true) { playwrightOver }
@@ -259,6 +306,9 @@ pipeline {
                 // The backend's suite in its two halves, which take about as long as each other. Every
                 // test is in exactly one, by its name (apps/projects/backend/tests/support/halves.py).
                 stage('Test backend (1 of 2)') {
+                    when {
+                        expression { plan.parts.contains('projects') }
+                    }
                     steps {
                         script {
                             testBackend('pilot-backend-validation', '1/2')
@@ -267,6 +317,9 @@ pipeline {
                 }
 
                 stage('Test backend (2 of 2)') {
+                    when {
+                        expression { plan.parts.contains('projects') }
+                    }
                     steps {
                         script {
                             testBackend('pilot-backend-2-validation', '2/2')
@@ -279,6 +332,9 @@ pipeline {
                 // of them on a node of three vCPUs it takes from the share that production's pods have
                 // there, so its limit is one core, which is enough for it.
                 stage('Test core') {
+                    when {
+                        expression { plan.parts.contains('core') }
+                    }
                     steps {
                         script {
                             modernApp.testSuites(
@@ -305,6 +361,9 @@ pipeline {
 
                 // The sidecar's tests are no suite of a validation Job, whose image has no Go.
                 stage('Test sidecar') {
+                    when {
+                        expression { plan.parts.contains('projects') }
+                    }
                     steps {
                         container('golang') {
                             sh '''
@@ -319,6 +378,9 @@ pipeline {
                 // The editors' proxy's tests need Go too: the browser suite only runs the program they
                 // test.
                 stage('Test codeproxy') {
+                    when {
+                        expression { plan.parts.contains('projects') }
+                    }
                     steps {
                         container('golang') {
                             sh '''
@@ -335,6 +397,9 @@ pipeline {
                 // Pilot's routes is the backend suite's (apps/projects/backend/tests/collector). The environment is
                 // made outside the tree, and pytest writes no bytecode and no cache into it.
                 stage('Test collector') {
+                    when {
+                        expression { plan.parts.contains('projects') }
+                    }
                     steps {
                         container('modern-app-toolchain') {
                             withEnv(['UV_PROJECT_ENVIRONMENT=/tmp/collector-venv', 'PYTHONDONTWRITEBYTECODE=1']) {
@@ -353,12 +418,31 @@ pipeline {
                 // these run on, and have a tree without .git. They need no service, and leave the tree
                 // as the collector's do.
                 stage('Test root') {
+                    when {
+                        expression { plan.parts.contains('root') }
+                    }
                     steps {
                         container('modern-app-toolchain') {
                             withEnv(['UV_PROJECT_ENVIRONMENT=/tmp/root-venv', 'PYTHONDONTWRITEBYTECODE=1']) {
                                 sh '''
                                     uv sync --locked
                                     uv run --no-sync pytest -p no:cacheprovider
+                                '''
+                            }
+                        }
+                    }
+                }
+
+                // The look for a committed transcript in every app's folder and in all the rest. It is of
+                // no part, since any change can add one, and leaves no report, so that the build's has the
+                // tests of the parts that ran alone. It has an environment of its own, beside Test root's.
+                stage('Check for transcripts') {
+                    steps {
+                        container('modern-app-toolchain') {
+                            withEnv(['UV_PROJECT_ENVIRONMENT=/tmp/transcripts-venv', 'PYTHONDONTWRITEBYTECODE=1']) {
+                                sh '''
+                                    uv sync --locked
+                                    uv run --no-sync pytest -p no:cacheprovider scripts/tests/test_no_transcript_file.py
                                 '''
                             }
                         }
@@ -373,6 +457,9 @@ pipeline {
                     }
                     stages {
                         stage('Build pilot image') {
+                            when {
+                                expression { plan.parts.contains('projects') }
+                            }
                             steps {
                                 container('kaniko') {
                                     script {
@@ -388,6 +475,9 @@ pipeline {
                         }
 
                         stage('Build pilot-ui image') {
+                            when {
+                                expression { plan.parts.contains('projects') }
+                            }
                             steps {
                                 container('kaniko') {
                                     script {
@@ -403,6 +493,9 @@ pipeline {
                         }
 
                         stage('Build pilot-sync image') {
+                            when {
+                                expression { plan.parts.contains('projects') }
+                            }
                             steps {
                                 container('kaniko') {
                                     script {
@@ -418,9 +511,12 @@ pipeline {
                         }
 
                         // The context is the repository's root: the collector takes packages by
-                        // path from apps/projects/backend/packages, and the root's .dockerignore keeps the
-                        // context to what the image copies.
+                        // path from apps/projects/backend/packages. The Dockerfile.dockerignore beside its
+                        // Dockerfile keeps the context to what the image copies.
                         stage('Build pilot-collector image') {
+                            when {
+                                expression { plan.parts.contains('projects') }
+                            }
                             steps {
                                 container('kaniko') {
                                     script {
@@ -436,6 +532,9 @@ pipeline {
                         }
 
                         stage('Build pilot-codeproxy image') {
+                            when {
+                                expression { plan.parts.contains('projects') }
+                            }
                             steps {
                                 container('kaniko') {
                                     script {
@@ -451,10 +550,11 @@ pipeline {
                         }
 
                         // The context of Core's two is the repository's root, so that each can take a
-                        // library of the top-level libs/. Its Dockerfile.dockerignore, beside its
-                        // Dockerfile, keeps the context to what it copies: kaniko takes that before the
-                        // root's.
+                        // library of the top-level libs/, with a Dockerfile.dockerignore too.
                         stage('Build pilot-core image') {
+                            when {
+                                expression { plan.parts.contains('core') }
+                            }
                             steps {
                                 container('kaniko') {
                                     script {
@@ -470,6 +570,9 @@ pipeline {
                         }
 
                         stage('Build pilot-core-ui image') {
+                            when {
+                                expression { plan.parts.contains('core') }
+                            }
                             steps {
                                 container('kaniko') {
                                     script {
@@ -488,17 +591,37 @@ pipeline {
             }
         }
 
-        // Only once all of it is green: the dev store pulls pilot-sync:dev-latest at its next start,
-        // so a red build leaves every dev-latest at the last green build's image.
-        stage('Move dev-latest tags') {
+        // An app whose part did not run has its images of the last green build that did its work under this
+        // build's number too, so that one number stands for all. No dev-latest and no pin is sure to be
+        // that build's: one that failed or was aborted as it moved them has moved some, and a rollback
+        // takes the pins back.
+        stage('Tag unchanged images') {
             when {
-                expression { ofMain && !skipped }
+                expression { !plan.again.isEmpty() }
             }
             steps {
                 container('k8s') {
                     sh """
                         set -eu
-                        for image in pilot pilot-ui pilot-sync pilot-collector pilot-codeproxy pilot-core pilot-core-ui; do
+                        for image in ${plan.again.join(' ')}; do
+                            crane --insecure tag "registry:5000/\$image:dev-${plan.of}" dev-${currentBuild.number}
+                        done
+                    """
+                }
+            }
+        }
+
+        // Only once all of it is green: the dev store pulls pilot-sync:dev-latest at its next start,
+        // so a red build leaves every dev-latest at the last green build's image.
+        stage('Move dev-latest tags') {
+            when {
+                expression { ofMain && !plan.parts.isEmpty() }
+            }
+            steps {
+                container('k8s') {
+                    sh """
+                        set -eu
+                        for image in ${images}; do
                             crane --insecure tag "registry:5000/\$image:dev-${currentBuild.number}" dev-latest
                         done
                     """
@@ -511,7 +634,7 @@ pipeline {
         // commit of main, so the prd pins are written now for the promotion to release.
         stage('Write image pins') {
             when {
-                expression { ofMain && !skipped }
+                expression { ofMain && !plan.parts.isEmpty() }
             }
             steps {
                 container('k8s') {

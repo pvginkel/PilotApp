@@ -18,7 +18,8 @@ from scripts.tests.followed import (
     case,
     following,
 )
-from scripts.tests.support import ROOT, git, load
+from scripts.tests.pipeline import STAGES
+from scripts.tests.support import git, load
 
 
 @pytest.fixture
@@ -116,6 +117,19 @@ class TestTheList:
         assert followed.follow() == 1
 
         assert followed.list.read_text() == f"{LAMPS_NAME}\n"
+
+    def test_does_not_mind_a_part_that_the_build_did_not_run(
+        self, followed: Followed
+    ) -> None:
+        left_out = dict.fromkeys(("Test core", "Test sidecar"), "NOT_EXECUTED")
+        followed.is_red(red=_red("Test backend (1 of 2)") | left_out)
+
+        assert followed.follow() == 1
+
+        assert followed.list.read_text() == f"{LAMPS_NAME}\n"
+        kept = {file.name for file in followed.out.iterdir()}
+        assert "pilot-backend-validation.log" in kept
+        assert "pilot-core-validation.log" not in kept
 
     def test_does_not_mind_a_byte_that_is_no_text(self, followed: Followed) -> None:
         followed.is_red(console=f"\udcff\n{LEFT_OUT}", said="\udcff\n1 failed\n")
@@ -282,14 +296,15 @@ def test_every_suite_of_the_build_is_one_it_keeps_the_output_of(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     script = load("follow-delivery", monkeypatch)
-    suite = (
-        r"stage\('([^']+)'\) \{\n +steps \{\n +script \{\n"
-        r"(?:(?!.*stage\().*\n)*?"  # What the stage does before the call.
-        r" +(?:testBackend\(|modernApp\.testSuites\(\n +job: )'([^']+)'"
-    )
+    suites = {
+        name: job
+        for name, stage in STAGES.items()
+        if stage.part
+        for job in re.findall(
+            r"(?:testBackend\(|modernApp\.testSuites\(\n +job: )'([^']+)'", stage.text
+        )
+    }
 
-    suites = re.findall(suite, (ROOT / "Jenkinsfile").read_text())
-
-    assert dict(suites) == script.SUITES
+    assert suites == script.SUITES
     # Core's suites take no list of tests, so a red one of theirs gives none.
     assert script.SUITES.keys() - script.NAMES.keys() == {"Test core"}

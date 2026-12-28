@@ -24,7 +24,7 @@ the commit: checked out at it, or at one that stands on it, whoever started
 them. The first of these that there is says how the push ended:
 
 1. The first one that no newer one superseded, where it is green and skipped its
-   work (scripts/skip-build.py): the push gave it nothing to build, whatever the
+   work (scripts/build-parts.py): the push gave it nothing to build, whatever the
    builds after it do.
 2. The newest green one that did its work. Build-Main's is followed into Argo CD.
 3. One that runs, or waits in the queue. It is waited for until its time is over,
@@ -154,10 +154,14 @@ SUITES = {
 Job that names its artifacts' folder. The root's, the sidecar's, the collector's
 and the editors' proxy's do not."""
 
+LEFT_OUT = "NOT_EXECUTED"
+"""What Jenkins gives of a stage that its `when` left out: one of a part that the build
+did not run (scripts/build-parts.py)."""
+
 SKIPPED_STAGE = re.compile(
     r'^(?:\[\S+\] )?Stage "(.+)" skipped due to earlier failure', re.MULTILINE
 )
-"""A stage a red one before it left out, which Jenkins gives as failed too."""
+"""A stage that a red one before it left out, which Jenkins gives as failed too."""
 
 OF_NO_TEST = re.compile(
     r"errors? (?:was|were) not a part of any test"
@@ -530,9 +534,12 @@ runs such a test alone. Core's suites it runs whole."""
 def _red_stages(build: str) -> set[str]:
     stages = json.loads(_jenkins(f"{build}/wfapi/describe"))["stages"]
     console = _jenkins(f"{build}/consoleText").decode("utf-8", "replace")
-    left_out = set(SKIPPED_STAGE.findall(console))
-    red = {stage["name"] for stage in stages if stage["status"] != "SUCCESS"}
-    return red - left_out
+    red = {
+        stage["name"]
+        for stage in stages
+        if stage["status"] not in ("SUCCESS", LEFT_OUT)
+    }
+    return red - set(SKIPPED_STAGE.findall(console))
 
 
 def _keep_logs(build: str, stages: set[str]) -> str:

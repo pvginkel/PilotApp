@@ -37,7 +37,7 @@ roll a push causes, and holds the push until it is measuring. Its files are in
    one superseded is followed into that one, which carries the commit. Its end
    is the check's too where it rolls nothing: other than green, or green with no
    pin line in the console Jenkins gives of it, as a build that skips its work
-   ends (scripts/skip-build.py). One that wrote its pins leaves the roll 15
+   ends (scripts/build-parts.py). One that wrote its pins leaves the roll 15
    minutes, and one that is not followed and may still run 75, so that a sync
    that fails or a build that never came does not hold the stage for the rest of
    the window. Once the old pod's termination has started only step 4 ends the

@@ -139,7 +139,7 @@ and its archive has each one's logs, in the folder of its Job's name without the
 #### A push of docs alone
 
 A push that leaves nothing to build skips the build's work (D370). `Checkout` compares the tree with
-the last green build's commit (`scripts/skip-build.py`): where only docs or environment configuration
+the last green build's commit (`scripts/build-parts.py`): where only docs or environment configuration
 differ, every stage after it is skipped, and the build ends green having tested nothing, built no
 image, moved no `dev-latest` and written no pin. Its description opens with `Skipped:` and names that
 green build.

@@ -145,7 +145,7 @@ Each push starts its repo's jobs, and each is followed to its end:
 
 **A PilotApp push of docs alone builds nothing.** Where only docs or environment configuration
 changed since the last green build (`docs/`, `apps/projects/docs/`, the root's Markdown,
-`.kubecoder/`, `.vscode/`, the workspace file and `.aiworkflowrc`: `scripts/skip-build.py`),
+`.kubecoder/`, `.vscode/`, the workspace file and `.aiworkflowrc`: `scripts/build-parts.py`),
 `PilotApp/Build-Main` runs no test, builds no image, moves no `dev-latest`, writes no pin and ends
 green. Its description opens with `Skipped:` and names that green build. Nothing rolls, so
 `pilot-dev` stays as it was and no [deployed check](slice-test-deployed.md) is owed. The build
@@ -223,7 +223,7 @@ Where the first of a repo's jobs is green, the second's red or silence is the co
 **Nobody starts one by hand for a slice**, by Rebuild or by Build Now: its roll would come with the
 devlock free and no roll check. An empty commit goes on top and is pushed as any other, so that its
 roll is under both. Its build does all that the one before it left undone, since
-`scripts/skip-build.py` judges everything since the last green one.
+`scripts/build-parts.py` judges everything since the last green one.
 
 **After a red build** the driver makes that commit. **After a lost build**, one that ended before its
 checkout or never came, it is made by the session that resumes the run or the fixes pass, which
