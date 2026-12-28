@@ -183,9 +183,9 @@ test.describe('The Chat tab’s composer', () => {
     await timeline.open(project);
     await chat.expectWords('Which stove?');
 
-    // A send on its way, its answer half a minute off: out of the field, in the browser still.
+    // A send on its way, its answer held until the page is left: out of the field, in the browser still.
     const opened = await chats.opening(project);
-    const restore = await slowNetwork(page, 30_000);
+    const restore = await slowNetwork(page, 600_000);
     await chat.send.click();
     await expect(chat.standInTexts).toHaveText(['Which stove?']);
     await chat.expectWords('');

@@ -283,12 +283,12 @@ test.describe('Send on a new chat', () => {
     // While Pilot updates its store the server refuses a chat with Pilot. The refusal is held on its way until the page has been read and typed in.
     await storeUpdate.make();
     await view.field.pressSequentially('Which pan?');
-    const refused = view.refused('start');
     const restore = await slowNetwork(page, 600_000);
     await view.send.click();
     await expect(view.standInTexts).toHaveText(['Which pan?']);
     await view.expectWords('');
     await view.field.pressSequentially('And the lid?');
+    const refused = view.refused('start');
     await restore();
     await refused;
     await toastHelper.expectErrorToast('Cannot send a message to Pilot because Pilot is updating');

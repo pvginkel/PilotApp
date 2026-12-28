@@ -14,7 +14,7 @@ import { TALLY, type Collection } from '../support/collection';
 import { NONE_LEFT } from '../support/dashboard-bounds';
 import { expectConsoleError, makeUnique } from '../support/helpers';
 import { waitForSseEvent } from '../support/helpers/test-events';
-import { holdAnswers, slowNetwork } from '../support/network';
+import { holdAnswers } from '../support/network';
 import { dashboardAddress } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import { projectAddress, type Projects } from '../support/projects';
@@ -118,8 +118,8 @@ test.describe('The dashboard kept current', () => {
     page.on('requestfinished', (request) => isRows(request) && log.push('landed'));
     page.on('requestfailed', (request) => isRows(request) && log.push('cancelled'));
     await more();
-    // The read stays under way until the network's return.
-    const restore = await slowNetwork(page, 30_000);
+    // The read stays under way until its answer is let go.
+    const land = await holdAnswers(page, '*://*:*/api/dashboard/rows?*');
     const underWay = page.waitForRequest(isRows);
     const firstHeard = walkHeard(page);
     await collection.walk();
@@ -133,7 +133,7 @@ test.describe('The dashboard kept current', () => {
     await heard;
     expect(log).toEqual(['sent']);
 
-    await restore();
+    await land();
     await expect.poll(() => log).toEqual(['sent', 'landed', 'sent', 'landed']);
     await expect(dashboard.rows).toHaveCount(4);
   });
