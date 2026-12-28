@@ -26,8 +26,9 @@ IMAGES = {
 }
 """The images that the build makes, each with its `Dockerfile` and its context."""
 
-BUILDS = "buildImage(\n"
-"""How a stage calls the `Jenkinsfile`'s own `buildImage`, which builds an image."""
+BUILDS = r"(?<!void )\bbuildImage\b"
+"""Every use of the `Jenkinsfile`'s own `buildImage`, which builds an image, however the
+call is written. Its definition is none."""
 
 PINS = {
     "pilot": "pilot",
@@ -232,7 +233,7 @@ def test_only_the_frontends_two_jobs_of_todays_app_are_on_jenkins_nodes() -> Non
 def test_every_image_is_built_in_its_apps_part() -> None:
     dockerfiles = sorted(dockerfile for dockerfile, _ in IMAGES.values())
 
-    assert len(IMAGES) == PIPELINE.count(BUILDS)
+    assert len(IMAGES) == len(re.findall(BUILDS, PIPELINE))
     assert dockerfiles == sorted(
         str(found.relative_to(ROOT)) for found in ROOT.glob("apps/*/*/Dockerfile")
     )
@@ -344,8 +345,8 @@ def test_only_a_build_of_main_builds_images_and_goes_on_to_deploy_them() -> None
 
     # Both have it in their `when`, and what is tagged again is by the images that a
     # build of another branch says it makes none of.
-    for deploys in (BUILDS, "writeVersionPins("):
-        assert of_main.count(deploys) == PIPELINE.count(deploys) > 0
+    for deploys in (BUILDS, r"writeVersionPins\("):
+        assert re.findall(deploys, of_main) == re.findall(deploys, PIPELINE) != []
     assert re.search(
         r"List<String> missing = null\n +if \(ofMain\) \{\n", STAGES["Checkout"].text
     )
