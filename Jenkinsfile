@@ -90,6 +90,18 @@ void testBackend(String job, String half) {
     )
 }
 
+/**
+ * Builds an image in the pod's kaniko container, by the arguments of the library's kaniko2.
+ *
+ * Every image is built in that one container, where kaniko copies the Dockerfile.dockerignore beside an
+ * image's Dockerfile to /kaniko and leaves it. An image with none there would go by the one left, and not
+ * by the .dockerignore of its own context.
+ */
+void buildImage(Map args) {
+    sh 'rm -f /kaniko/Dockerfile.dockerignore'
+    helmCharts.kaniko2(args)
+}
+
 // The apps that have a part, by their folders in apps/, each with its images. An image is built from
 // what is in its app's folder and in the libraries that the app uses, since only a change there has it
 // built again (scripts/check-app-imports.py).
@@ -463,7 +475,7 @@ pipeline {
                             steps {
                                 container('kaniko') {
                                     script {
-                                        helmCharts.kaniko2(
+                                        buildImage(
                                             dockerfile: 'apps/projects/backend/Dockerfile',
                                             context: 'apps/projects/backend',
                                             destinations: ["registry:5000/pilot:dev-${currentBuild.number}"],
@@ -481,7 +493,7 @@ pipeline {
                             steps {
                                 container('kaniko') {
                                     script {
-                                        helmCharts.kaniko2(
+                                        buildImage(
                                             dockerfile: 'apps/projects/frontend/Dockerfile',
                                             context: 'apps/projects/frontend',
                                             destinations: ["registry:5000/pilot-ui:dev-${currentBuild.number}"],
@@ -499,7 +511,7 @@ pipeline {
                             steps {
                                 container('kaniko') {
                                     script {
-                                        helmCharts.kaniko2(
+                                        buildImage(
                                             dockerfile: 'apps/projects/sidecar/Dockerfile',
                                             context: 'apps/projects/sidecar',
                                             destinations: ["registry:5000/pilot-sync:dev-${currentBuild.number}"],
@@ -520,7 +532,7 @@ pipeline {
                             steps {
                                 container('kaniko') {
                                     script {
-                                        helmCharts.kaniko2(
+                                        buildImage(
                                             dockerfile: 'apps/projects/collector/Dockerfile',
                                             context: '.',
                                             destinations: ["registry:5000/pilot-collector:dev-${currentBuild.number}"],
@@ -538,7 +550,7 @@ pipeline {
                             steps {
                                 container('kaniko') {
                                     script {
-                                        helmCharts.kaniko2(
+                                        buildImage(
                                             dockerfile: 'apps/projects/codeproxy/Dockerfile',
                                             context: 'apps/projects/codeproxy',
                                             destinations: ["registry:5000/pilot-codeproxy:dev-${currentBuild.number}"],
@@ -558,7 +570,7 @@ pipeline {
                             steps {
                                 container('kaniko') {
                                     script {
-                                        helmCharts.kaniko2(
+                                        buildImage(
                                             dockerfile: 'apps/core/backend/Dockerfile',
                                             context: '.',
                                             destinations: ["registry:5000/pilot-core:dev-${currentBuild.number}"],
@@ -576,7 +588,7 @@ pipeline {
                             steps {
                                 container('kaniko') {
                                     script {
-                                        helmCharts.kaniko2(
+                                        buildImage(
                                             dockerfile: 'apps/core/frontend/Dockerfile',
                                             context: '.',
                                             destinations: ["registry:5000/pilot-core-ui:dev-${currentBuild.number}"],
