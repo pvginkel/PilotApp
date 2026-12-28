@@ -96,7 +96,10 @@ The suite and the CLI never fire STARTUP, so there a requested loop never runs. 
 loops builds a supervisor on a lifecycle coordinator of its own with the `supervise` fixture
 (`backend/tests/conftest.py`) and drives the coordinator's `fire_startup()` and `shutdown()`; its
 tick is 0.05 s and its backoff 0.05 s to 0.2 s. `backend/tests/support/supervisor.py` has the
-helpers to wait on a log line, a metric or a condition.
+helpers to wait on a log line, a metric or a condition. Their limit is `WAIT_SECONDS`, 30 s, and a
+test that waits on a thread by an event, a join or a future takes the same one. It is there to catch
+a thread that hangs: a busy host can leave a thread without CPU for seconds, so a short limit turns a
+test red with nothing wrong. A test is not written to pass by waiting it out.
 
 ## Shutdown, and two processes
 
