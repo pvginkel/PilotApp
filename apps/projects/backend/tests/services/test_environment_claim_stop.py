@@ -87,6 +87,10 @@ def _stops(fake: FakeController, env_id: str = ENV) -> list[str]:
     return [call for call in fake.calls if call == f"POST /environments/{env_id}/stop"]
 
 
+def _rule_runs(rule: str, outcome: str) -> float:
+    return metric_value(UPKEEP_RULE_RUNS_TOTAL, rule=rule, outcome=outcome)
+
+
 def _pod(fake: FakeController, env_id: str = ENV) -> datetime:
     """The `startedAt` of the environment's pod at the fake."""
     started_at = fake.environment(env_id).pod_started_at
@@ -702,28 +706,42 @@ class TestClaimStop:
         with scoped_session(container) as db:
             reported_environment(db, pod=_pod(fake_controller), due=past_due())
         coordinators = []
-        for _ in range(2):
+        sweeps = ("sweep-1", "sweep-2")
+        for sweep in sweeps:
             supervisor, coordinator = supervise(container)
+            upkeep = EnvironmentUpkeep(supervisor)
             ClaimStop(
                 container=container,
-                upkeep=EnvironmentUpkeep(supervisor),
+                upkeep=upkeep,
                 environment_service=_service(container),
             )
+            # Counts this sweep's rounds alone, each once its claim's stop ended.
+            upkeep.register_rule(sweep, lambda db: None)
             coordinators.append(coordinator)
-        rounds = metric_value(UPKEEP_RULE_RUNS_TOTAL, rule=CLAIM_RULE, outcome="ok")
 
+        def rounds() -> list[float]:
+            return [_rule_runs(sweep, "ok") for sweep in sweeps]
+
+        errors = _rule_runs(CLAIM_RULE, "error")
         with listening("app.services.environment_claim_stop") as log:
             for coordinator in coordinators:
                 coordinator.fire_startup()
             log.wait_for(rf"Stopped environment {ENV}, due .*")
             wait_until(
-                lambda: (
-                    metric_value(UPKEEP_RULE_RUNS_TOTAL, rule=CLAIM_RULE, outcome="ok")
-                    >= rounds + 6
+                lambda: committed_column(container, "server_started_at") is None,
+                "the claim's end committed",
+            )
+            # The first round to end may have begun before that.
+            before = rounds()
+            wait_until(
+                lambda: all(
+                    ended >= count + 4
+                    for ended, count in zip(rounds(), before, strict=True)
                 ),
                 "three rounds of each",
             )
 
+        assert _rule_runs(CLAIM_RULE, "error") == errors
         assert fake_controller.calls.count(f"POST /environments/{ENV}/stop") == 1
         assert len(log.matching(r"Stopped environment .*")) == 1
         assert committed_column(container, "server_started_at") is None

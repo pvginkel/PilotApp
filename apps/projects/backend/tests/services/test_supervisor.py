@@ -764,5 +764,8 @@ class TestSupervisorWithoutController:
 
         coordinator.fire_startup()
 
-        assert set(map(str, calls.wait_for(2))) == {"fleet", "shutdown-timer"}
+        # The timer may tick more than once before the loop gets going.
+        wait_until(lambda: "fleet" in calls.items, "the loop started")
+        wait_until(lambda: "shutdown-timer" in calls.items, "the timer run")
+        assert set(map(str, calls.items)) == {"fleet", "shutdown-timer"}
         assert not supervisor_log.matching(r"No controller configured.*")

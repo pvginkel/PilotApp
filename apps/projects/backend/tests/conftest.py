@@ -33,9 +33,11 @@ from app.dashboard.readings import ReadingsService
 from app.engine.bus import EngineEvent
 from app.models import Document, Environment, Item, Project, User
 from app.models.reference import DocumentRole, SessionState, UserKind
+from app.services import controller_client as controller_client_module
 from app.services.container import ServiceContainer
 from app.services.controller_client import ControllerClient
 from app.services.controller_outage import ControllerOutage
+from app.services.health_service import HealthService
 from app.services.supervisor import Supervisor
 from app.services.web_push import WebPushService
 from app.utils.after_commit import clear_after_commit_callbacks
@@ -67,7 +69,7 @@ from tests.support.halves import (  # noqa: F401 - pytest's hooks, called here
 from tests.support.publications import COLLECTOR_TOKEN
 from tests.support.select_tests import selected_tests_of
 from tests.support.suite_lock import HeldLock, hold_suite_lock, suite_lock_file
-from tests.support.supervisor import Supervise
+from tests.support.supervisor import WAIT_SECONDS, Supervise
 from tests.support.uses import ProbeUse, plug_in
 
 # The run's test suite lock, held while the run's config references it.
@@ -366,6 +368,18 @@ def fake_controller() -> Generator[ServedFakeController]:
         yield fake
     finally:
         fake.close()
+
+
+@pytest.fixture
+def ample_checks(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No readiness check of the test's runs out of time, however busy the
+    host: readyz waits 0.8 s for one, and the controller's client 2 s for the
+    controller's answer, and here each waits `WAIT_SECONDS`."""
+    defaults = HealthService.register_check.__kwdefaults__
+    monkeypatch.setitem(defaults, "timeout", WAIT_SECONDS)
+    monkeypatch.setattr(
+        controller_client_module, "_READINESS_TIMEOUT_SECONDS", WAIT_SECONDS
+    )
 
 
 @pytest.fixture

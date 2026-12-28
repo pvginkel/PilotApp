@@ -307,6 +307,7 @@ class TestControllerClient:
 
     # -- Readiness ----------------------------------------------------------
 
+    @pytest.mark.usefixtures("ample_checks")
     def test_its_readiness_check_reports_the_controller(
         self,
         app: Flask,
@@ -369,6 +370,7 @@ class TestControllerTls:
         finally:
             fake.close()
 
+    @pytest.mark.usefixtures("ample_checks")
     def test_a_controller_its_ca_file_vouches_for_is_reached(
         self,
         app: Flask,

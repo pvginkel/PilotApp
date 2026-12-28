@@ -16,6 +16,7 @@ from app.engine.bus import EngineEvent, ProjectChanged, TreeHashMoved, WorkMoved
 from app.exceptions import InvalidOperationException
 from app.models import Environment, Project, Turn
 from app.models.reference import SessionState, TurnCause
+from app.services import session_start_loop
 from app.services.container import ServiceContainer
 from app.services.controller_outage import ControllerOutage
 from app.services.environment_service import GONE
@@ -51,10 +52,11 @@ from tests.services.session_start.support_runs import (
     _store,
     _store_tree,
 )
+from tests.support.clock import clock_by_hand
 from tests.support.environments import names_the_store
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.statements import row_locks, sent
-from tests.support.supervisor import Supervise, listening
+from tests.support.supervisor import RoundsHandle, Supervise, listening
 from tests.support.uses import PROBE_KIND
 
 pytestmark = pytest.mark.usefixtures("store")
@@ -329,16 +331,20 @@ class TestRunBrain:
     ) -> None:
         _store(fake)
         _store_tree(fake, folder=False)
-        boxing._folder_wait = 0.2
         run = _brain(boxing, session, project)
 
-        _run(boxing, run)
+        with clock_by_hand(session_start_loop) as move_on:
+            handle = RoundsHandle(
+                f"start:{run.id}", lambda waits: move_on(0.4 * boxing._folder_wait)
+            )
+            boxing.run(run.id, handle)
 
         run = _assert_failed(session, run.id)
         assert run.error is not None
         assert "422 validation-error" in run.error
         assert f'sandboxWritableDirs entry "{CAMP_FOLDER}" does not exist' in run.error
-        assert len(fake.create_bodies) > 2
+        # The fourth create is the first refused past the wait.
+        assert len(fake.create_bodies) == 4
         assert _server(session, run.id)[-1] == (
             None,
             {"type": START_FAILED, "reason": run.error},

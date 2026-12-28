@@ -1,6 +1,5 @@
 """The write-back's refusals, a refusal of the controller's own once its wait has passed, and its loop, whose tests run it on a database of its own, as the supervisor does."""
 
-import time
 import uuid
 from collections.abc import Iterator
 
@@ -13,6 +12,7 @@ from app import extensions, models
 from app.database import scoped_session
 from app.models import Document, Item, Project, User
 from app.models.reference import UserKind
+from app.services import refusal_waits
 from app.services.container import ServiceContainer
 from app.services.controller_client import ControllerClient
 from app.services.fake_controller_records import FakeControllerProblem
@@ -40,6 +40,7 @@ from tests.services.write_back_service.support import (
     _writes,
     _WriteWatched,
 )
+from tests.support.clock import clock_by_hand
 from tests.support.fake_controller import ServedFakeController, client_of
 from tests.support.locks import in_thread, lock_waits
 from tests.support.supervisor import LogWaiter, Supervise, listening, wait_until
@@ -123,12 +124,16 @@ class TestWriteBackServiceRefusals:
         item = _registered(session, container, project, run)
         _answer(session, container, item, person, "The hill")
         fake.refusal = problem
-        began = time.perf_counter()
 
-        _write_back(_service(container, supervise)[0], run.id)
+        with clock_by_hand(refusal_waits) as move_on:
+            _write_back(
+                _service(container, supervise)[0],
+                run.id,
+                lambda waits: move_on(0.4 * WAIT),
+            )
 
-        assert time.perf_counter() - began >= WAIT
-        assert len(_writes(fake)) > 2
+        # The fourth round is the first that starts past the wait.
+        assert len(_writes(fake)) == 4
         assert set(_writes(fake)) == {_write_of(PATH)}
         assert _servers(session, run.id) == [(None, _refused(item, PATH, reason))]
         document = _document(session, item)
@@ -157,7 +162,9 @@ class TestWriteBackServiceRefusals:
 
         fake.on_write = settles
 
-        _write_back(_service(container, supervise, wait=5.0)[0], run.id)
+        # Its wait never passes: the clock stands still.
+        with clock_by_hand(refusal_waits):
+            _write_back(_service(container, supervise)[0], run.id)
 
         assert writes == [PATH] * 3
         text = fake.file_text(ENV, PATH)

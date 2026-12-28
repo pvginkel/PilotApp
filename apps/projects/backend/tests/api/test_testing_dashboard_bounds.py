@@ -6,6 +6,7 @@ refused alone (F164.6); and the answers' limits, for those that read what the
 page says past one (F154.1, F165.1, F165.7)."""
 
 import threading
+import time
 from collections.abc import Iterator
 from dataclasses import asdict
 from typing import Any
@@ -17,6 +18,8 @@ from sqlalchemy import text
 
 from app.exceptions import QueryRefusedException
 from app.services.container import ServiceContainer
+from tests.support.dashboard import clock_stopped
+from tests.support.supervisor import WAIT_SECONDS
 
 BOUNDS = "/api/testing/dashboard-bounds"
 ROWS = "/api/dashboard/rows"
@@ -82,15 +85,19 @@ class TestPutDashboardBounds:
         bounds = container.dashboard_bounds()
         db = container.db_session()
 
-        response = client.put(BOUNDS, json={"timeout_seconds": 0.5, "hold": True})
+        response = client.put(
+            BOUNDS, json={"timeout_seconds": 2 * WAIT_SECONDS, "hold": True}
+        )
 
         assert response.status_code == 200
-        assert response.get_json() == _held(timeout_seconds=0.5, hold=True)
+        assert response.get_json() == _held(timeout_seconds=2 * WAIT_SECONDS, hold=True)
         for path, state in ((ROWS, STATE), (STRIP, BY_DAY)):
             assert client.get(path, query_string={"state": state}).status_code == 200
+        # On a clock standing still only the hold uses the deadline up.
         with (
+            clock_stopped(),
             pytest.raises(QueryRefusedException) as refused,
-            bounds.read(db, holdable="counts"),
+            bounds.read(db, time.monotonic() + 0.5, holdable="counts"),
         ):
             pass
         assert refused.value.reason == "timeout"

@@ -421,6 +421,8 @@ class TestRelayWatchdog:
         )
         RelayWatchdog(supervisor=supervisor, fleet_consumer=fleet)
         coordinator.fire_startup()
+        # The ticks counted are those that have the sessions to go by.
+        wait_until(lambda: fleet.sessions(ENV) is not None, "the sessions reported")
         ticks = _ticks()
 
         wait_until(lambda: _ticks() >= ticks + 4, "four ticks")

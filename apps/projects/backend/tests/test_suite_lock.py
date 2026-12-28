@@ -293,13 +293,21 @@ class TestHoldSuiteLock:
     ) -> None:
         monkeypatch.setenv("TEST_SUITE_LOCK_WAIT", "1")
         first = acquire_suite_lock(lock_file, wait=False, holder=FIRST)
-        # Past the notice, so that the run says it waits before it holds.
-        release = threading.Timer(1.5, first.release)
-        release.start()
+
+        def let_go(holder: HolderNote, waited: float) -> str:
+            """The holder lets the lock go as the run says that it waits,
+            which the run says to its end before it holds the lock."""
+            first.release()
+            return waiting_line(holder, waited)
+
+        monkeypatch.setattr(suite_lock, "waiting_line", let_go)
+        # For a run that never says so: it would wait for ever.
+        unsaid = threading.Timer(WAIT_SECONDS, first.release)
+        unsaid.start()
         try:
             lock = hold_suite_lock()
         finally:
-            release.join()
+            unsaid.cancel()
         assert lock is not None
         lock.release()
 

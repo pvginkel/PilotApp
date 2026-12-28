@@ -8,14 +8,12 @@ labeller's vocabularies, and of the commits read from the clones of a
 mirror the test serves from a folder of its own and the Files' classes
 (F152.11, F158.5)."""
 
-import gc
 import json
 import logging
 import sys
 import threading
 import time
-from collections.abc import Callable, Generator
-from contextlib import contextmanager
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime
 from itertools import pairwise
@@ -27,7 +25,7 @@ import pilot_collector
 import pytest
 from flask import Flask
 from pilot_collector import labeller as running
-from pilot_collector import walk
+from pilot_collector import walk, walk_calls
 from pilot_collector.pilot import Pilot
 from pilot_collector.walk import Walker
 from pilot_scenario import SCENARIO, Builder
@@ -64,6 +62,7 @@ from tests.collector.walk.support import (
     _walks,
     _whole_instead,
 )
+from tests.support.clock import clock_by_hand
 from tests.support.publications import COLLECTOR_TOKEN, collector_headers
 from tests.support.supervisor import WAIT_SECONDS
 
@@ -79,18 +78,6 @@ def _ends(app: Flask) -> list[datetime]:
     """When Pilot stamped each walk's end, in their order."""
     with _record(app) as record:
         return list(record.scalars(select(Walk.ended_at).order_by(Walk.ended_at)))
-
-
-@contextmanager
-def _gc_paused() -> Generator[None]:
-    """Python's garbage collector paused while it lasts: a full pass over
-    the heap of a worker deep in the suite takes up to most of a second,
-    which a walk on a short interval counts against its turn."""
-    gc.disable()
-    try:
-        yield
-    finally:
-        gc.enable()
 
 
 class _Stop(threading.Event):
@@ -336,22 +323,14 @@ class TestAWalksOrder:
         answers: bool,
     ) -> None:
         """A labeller that answers each call a second late, or is cut at
-        its time limit, past the walk's interval."""
+        its time limit, past the walk's interval, on a clock that only the
+        labeller's calls move on."""
         with monkeypatch.context() as older:
             _read_under(older, OLDER)
             walker.walk()
         _configure(committed_app, interval=0.5)
-        if answers:
-            given: dict[str, Any] = {}
-            run = running.subprocess.run
-
-            def late(command: list[str], **kwargs: Any) -> Any:
-                if command[0] != "git":
-                    time.sleep(1.0)
-                return run(command, **kwargs)
-
-            monkeypatch.setattr(running.subprocess, "run", late)
-        else:
+        given: dict[str, Any] = {}
+        if not answers:
             given = {
                 "COLLECTOR_LABELLER": [
                     sys.executable,
@@ -360,8 +339,19 @@ class TestAWalksOrder:
                 ],
                 "COLLECTOR_LABELLER_SECONDS": 1.0,
             }
+        run = running.subprocess.run
 
-        with Pilot(pilot_url, COLLECTOR_TOKEN) as pilot, _gc_paused():
+        with (
+            Pilot(pilot_url, COLLECTOR_TOKEN) as pilot,
+            clock_by_hand(walk, walk_calls) as move_on,
+        ):
+
+            def late(command: list[str], **kwargs: Any) -> Any:
+                if command[0] != "git":
+                    move_on(1.0)
+                return run(command, **kwargs)
+
+            monkeypatch.setattr(running.subprocess, "run", late)
             walked = Walker(pilot, _settings(pilot_url, home, **given), stop).walk()
 
         assert (walked.published, walked.waiting) == (3, 0)
@@ -580,9 +570,10 @@ class TestTheBatchReadAhead:
         tmp_path_factory: pytest.TempPathFactory,
     ) -> None:
         """Every transcript behind, and the first publication lasting past
-        the interval once the second batch was labelled: that batch,
-        read and labelled ahead, publishes nothing and waits with the third
-        for the next walk, its carry as it was."""
+        the interval, on a clock that nothing else moves on, once the second
+        batch was labelled: that batch, read and labelled ahead, publishes
+        nothing and waits with the third for the next walk, its carry as it
+        was."""
         with monkeypatch.context() as older:
             _read_under(older, OLDER)
             walker.walk()
@@ -590,14 +581,16 @@ class TestTheBatchReadAhead:
         _configure(committed_app, interval=2.0)
         noted = _noting(walker, monkeypatch, tmp_path_factory.mktemp("noted"))
 
-        def past_the_interval(at: int) -> None:
-            if at == 0:
-                _await(lambda: len(_labels_calls(noted)) == 2)
-                time.sleep(2.0)
+        with clock_by_hand(walk, walk_calls) as move_on:
 
-        timed = _timed(walker, monkeypatch, past_the_interval)
+            def past_the_interval(at: int) -> None:
+                if at == 0:
+                    _await(lambda: len(_labels_calls(noted)) == 2)
+                    move_on(2.0)
 
-        walked = walker.walk()
+            timed = _timed(walker, monkeypatch, past_the_interval)
+
+            walked = walker.walk()
 
         assert (walked.published, walked.waiting, walked.ended) == (1, 2, True)
         assert len(_labels_calls(noted)) == 2

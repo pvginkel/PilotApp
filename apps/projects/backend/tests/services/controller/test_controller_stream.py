@@ -11,9 +11,11 @@ from typing import Any
 import pytest
 
 from app.core_exceptions import ExternalServiceException
-from app.services import controller_client as controller_client_module
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
+from app.services.controller_client import (
+    STREAM_READ_TIMEOUT_SECONDS,
+    ControllerClient,
+)
 from app.services.controller_outage import ControllerOutage
 from app.services.controller_shapes import (
     ControllerEnvironment,
@@ -306,7 +308,6 @@ class TestControllerClient:
         self,
         container: ServiceContainer,
         health_service: HealthService,
-        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         fake = ServedFakeController(keepalive_seconds=30)
         try:
@@ -316,11 +317,13 @@ class TestControllerClient:
             )
             name = client.create_headless_session(ENV, HeadlessCreateRequest()).name
             client.send_message(ENV, name, "Check the badge.")
-            monkeypatch.setattr(
-                controller_client_module, "STREAM_READ_TIMEOUT_SECONDS", 0.3
-            )
 
             with client.open_response_stream(ENV, name, 0) as stream:
+                # The socket keeps the read timeout the call was made with. It
+                # is cut short once the stream is open, not for the opening.
+                socket = stream._response.raw._fp.fp.raw._sock
+                assert socket.gettimeout() == STREAM_READ_TIMEOUT_SECONDS
+                socket.settimeout(0.3)
                 with pytest.raises(ExternalServiceException) as caught:
                     list(stream)
 

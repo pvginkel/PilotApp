@@ -83,6 +83,7 @@ class TestStartControllerClient:
         ):
             start_controller_client(container)
 
+    @pytest.mark.usefixtures("ample_checks")
     def test_production_with_a_controller_builds_its_client_and_check(
         self, app: Flask, test_settings: Settings, fake_controller: ServedFakeController
     ) -> None:
@@ -141,6 +142,7 @@ class TestStartControllerClient:
 
         assert "controller" in _checks(app, container)
 
+    @pytest.mark.usefixtures("ample_checks")
     def test_the_client_verifies_the_controller_against_its_ca_file(
         self, app: Flask, test_settings: Settings, tmp_path: Path
     ) -> None:

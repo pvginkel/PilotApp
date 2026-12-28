@@ -1,5 +1,6 @@
 """Documents born in the record: a registered one, its read and its write-back to its file (F65.1)."""
 
+import itertools
 import threading
 from datetime import UTC, datetime
 
@@ -235,11 +236,12 @@ class TestDocumentServiceRegister:
         container = committed_app.container
         locked, release = threading.Event(), threading.Event()
         next_seq = DocumentService.next_seq
-        threads: list[threading.Thread] = []
+        calls = itertools.count()
 
         def held_next_seq(self: DocumentService, project: Project) -> int:
             seq = next_seq(self, project)
-            if threading.current_thread() is threads[0]:
+            # The first registration's: the second is made once it holds.
+            if next(calls) == 0:
                 locked.set()
                 assert release.wait(WAIT_SECONDS)
             return seq
@@ -255,7 +257,6 @@ class TestDocumentServiceRegister:
 
         monkeypatch.setattr(DocumentService, "next_seq", held_next_seq)
         first = in_thread(register)
-        threads.append(first.thread)
         try:
             assert locked.wait(WAIT_SECONDS)
             second = in_thread(register)
