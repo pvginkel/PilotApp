@@ -65,6 +65,7 @@ from tests.collector.walk.support import (
     _whole_instead,
 )
 from tests.support.publications import COLLECTOR_TOKEN, collector_headers
+from tests.support.supervisor import WAIT_SECONDS
 
 
 def _in_order(app: Flask) -> list[str]:
@@ -474,6 +475,10 @@ class TestTheWalksRhythm:
     ) -> None:
         """One thread walks: a walk begins once the one before it has
         ended, so no two run at a time."""
+        # The interval the walker goes by until an inventory hands it one:
+        # longer than the wait, so that only the inventory's brings a second
+        # walk within it.
+        walker.interval = 2 * WAIT_SECONDS
         _configure(committed_app, interval=0.05)
         walking = threading.Thread(target=walker.run, daemon=True)
         walking.start()
@@ -484,7 +489,7 @@ class TestTheWalksRhythm:
             _await(lambda: TOURS in _held(committed_app))
         finally:
             stop.set()
-            walking.join(timeout=10)
+            walking.join(WAIT_SECONDS)
 
         assert not walking.is_alive()
         walks = _walks(committed_app)
@@ -495,7 +500,10 @@ class TestTheWalksRhythm:
         self, committed_app: Flask, pilot_url: str, home: Path
     ) -> None:
         """A walk begins the interval after the one before it began."""
-        _configure(committed_app, interval=45.0)
+        # Longer than the wait for the walk and the one for its thread: only
+        # the stop ends the walker's wait.
+        interval = 3 * WAIT_SECONDS
+        _configure(committed_app, interval=interval)
         stop = _Stop()
         with Pilot(pilot_url, COLLECTOR_TOKEN) as pilot:
             walker = Walker(pilot, _settings(pilot_url, home), stop)
@@ -507,12 +515,12 @@ class TestTheWalksRhythm:
                 took = time.perf_counter() - began
             finally:
                 stop.set()
-                walking.join(timeout=10)
+                walking.join(WAIT_SECONDS)
 
         assert not walking.is_alive()
         wait = stop.waits[0]
         assert wait is not None
-        assert 45.0 - took <= wait < 45.0
+        assert interval - took <= wait < interval
         assert _walks(committed_app) == 1
 
 
@@ -717,9 +725,9 @@ class TestTheBatchReadAhead:
         assert _refused_labels(caplog) == []
 
 
-def _await(holds: Any, seconds: float = 10.0) -> None:
+def _await(holds: Any) -> None:
     """Wait until `holds` answers true."""
-    until = time.perf_counter() + seconds
+    until = time.perf_counter() + WAIT_SECONDS
     while not holds():
         assert time.perf_counter() < until, "it did not come to hold"
         time.sleep(0.02)
