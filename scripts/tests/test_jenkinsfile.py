@@ -1,7 +1,8 @@
 """What the build's `Jenkinsfile` tests, builds, tags and pins, held against the apps,
 the components, the suites of `run-suite` and the images there are, and that each of its
 stages is of a part or runs in every build that does any work. Which parts a build runs
-is `test_build_parts.py`'s."""
+is `test_build_parts.py`'s, on data of its own; what a build gives that judgment is held
+here."""
 
 import ast
 import re
@@ -69,6 +70,21 @@ def test_every_stage_is_a_parts_or_one_that_every_build_with_work_runs() -> None
     }
     assert {stage.part for stage in STAGES.values()} == {*APPS, "root", None}
     assert len(STAGES) == PIPELINE.count("stage('")
+
+
+def test_the_judgment_is_given_what_the_build_knows() -> None:
+    checkout = STAGES["Checkout"].text
+
+    # The last green build's commit: by a red one's, what that build still owed would
+    # never be judged again, and its part be left out of a green build.
+    assert "commit: checkedOut.GIT_PREVIOUS_SUCCESSFUL_COMMIT," in checkout
+    assert "builds: builds," in checkout
+    assert "missing: missing," in checkout
+    # The builds go back past a green one that skipped its work, which has no images.
+    assert (
+        "before = before.result == 'SUCCESS' && !skipped ? null : before.previousBuild"
+        in PIPELINE
+    )
 
 
 def test_what_goes_out_comes_after_all_that_can_be_red_and_unchanged_images_first() -> (
