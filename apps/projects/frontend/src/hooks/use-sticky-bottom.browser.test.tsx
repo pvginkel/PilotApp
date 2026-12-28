@@ -37,7 +37,15 @@ const viewOf = (screen: Screen) => {
   return { height: clientHeight, top: scrollTop, fromBottom: scrollHeight - scrollTop - clientHeight };
 };
 const fromBottom = (screen: Screen) => () => viewOf(screen).fromBottom;
-const atEnd = (screen: Screen) => expect.poll(fromBottom(screen)).toBeLessThanOrEqual(1);
+/**
+ * The view at its end, and the page told of the pin that put it there: the pin's scroll event comes with
+ * the next frame, before that frame's callbacks. The hook takes it for a scroll down into the end, so a
+ * key pressed ahead of it is undone.
+ */
+const atEnd = async (screen: Screen) => {
+  await expect.poll(fromBottom(screen)).toBeLessThanOrEqual(1);
+  await new Promise((told) => requestAnimationFrame(told));
+};
 const stuck = (screen: Screen, now: boolean) => expect.element(screen.getByTestId('transcript')).toHaveAttribute('data-stuck', String(now));
 const wheel = (screen: Screen, y: number) => userEvent.wheel(screen.getByTestId('chat.body'), { delta: { y } });
 
