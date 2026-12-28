@@ -564,6 +564,64 @@ def test_a_link_out_of_the_app_is_refused(refused: Refused, tmp_path: Path) -> N
     assert refused() == [f"{link}, which leaves apps/market"]
 
 
+DOCKERFILE = "apps/market/backend/Dockerfile"
+FROM_THE_ROOT = {f"{DOCKERFILE}.dockerignore": "*\n"}
+
+
+@pytest.mark.parametrize(
+    "copied",
+    [
+        "COPY apps/market/backend/pyproject.toml apps/market/backend/uv.lock ./",
+        "COPY --chown=1000 /apps/market/backend/app /app/app",
+        # A library of the harbour's, and one that is there through it.
+        "COPY apps/harbour/libs/python/tides /src/apps/harbour/libs/python/tides",
+        "COPY libs/python/threads/src /src/libs/python/threads/src",
+        "COPY --from=build /out/market /app/market",
+        "ADD https://example.com/scales.tgz /tmp/",
+        "# COPY apps/harbour/backend/app /app/harbour",
+    ],
+)
+def test_an_image_may_copy_from_its_app_and_the_libraries_that_it_uses(
+    refused: Refused, copied: str
+) -> None:
+    assert refused({DOCKERFILE: f"FROM scratch\n{copied}\n"} | FROM_THE_ROOT) == []
+
+
+@pytest.mark.parametrize(
+    ("copied", "source"),
+    [
+        ("COPY apps/harbour/backend/app /app/harbour", "apps/harbour/backend/app"),
+        # The market uses no lanterns, and a folder of several libraries has them.
+        ("COPY libs/python/lanterns /src/lanterns", "libs/python/lanterns"),
+        ("COPY libs/python /src/libs/python", "libs/python"),
+        ("COPY tools/scales.py /app/", "tools/scales.py"),
+        ("COPY . .", "."),
+        (
+            "COPY apps/market/backend/app \\\n  apps/market/../harbour/watch \\\n  /app/",
+            "apps/market/../harbour/watch",
+        ),
+        ('COPY ["apps/market/backend/app", "README.md", "/app/"]', "README.md"),
+        ("ADD --chmod=644 README.md /app/", "README.md"),
+        ("  copy README.md /app/", "README.md"),
+    ],
+)
+def test_an_image_that_copies_from_anywhere_else_is_refused(
+    refused: Refused, copied: str, source: str
+) -> None:
+    files = {DOCKERFILE: f"FROM scratch\n{copied}\n"} | FROM_THE_ROOT
+
+    assert refused(files) == [
+        f"{DOCKERFILE}:2: copies {source}, which is not in apps/market nor in a"
+        " library that it uses"
+    ]
+
+
+def test_an_image_whose_context_is_its_own_folder_names_its_paths_from_there(
+    refused: Refused,
+) -> None:
+    assert refused({DOCKERFILE: "FROM scratch\nCOPY app libs ./\nCOPY . .\n"}) == []
+
+
 def test_what_an_app_does_within_its_own_folder_is_passed(refused: Refused) -> None:
     files = {
         # Its own packages unnamed, another project of its own by a path, and a file

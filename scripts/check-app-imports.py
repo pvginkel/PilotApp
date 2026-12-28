@@ -28,9 +28,14 @@ Refused is:
       JavaScript directly in a project's folder, as `vite.config.ts`
     - Python that changes its search path or loads code by a path, wherever that is
     - a symbolic link that leaves the folder
+    - what a Dockerfile copies into its image from outside the app's folder and the
+      libraries that the app uses, through others too: a change there has no build
+      make the image again. The build context of one with a Dockerfile.dockerignore
+      beside it is the repository's root, and any other's is its own folder, which no
+      copy leaves
 
 A file that a program reads is no import, so a test may open one of another folder.
-Neither a Dockerfile nor a shell script is read.
+No shell script is read.
 
 Exit status:
     0  nothing is refused, and one line says how many files were checked
@@ -55,11 +60,14 @@ from tree_sitter import Language, Node, Parser, Query, QueryCursor
 
 LIST = "apps/dependencies.toml"
 
+DOCKERFILE = "Dockerfile"
+
 RULE = f"""\
 An app takes from outside its folder a library alone, one of the top-level libs/ or
 of the libs/ of an app that it depends on, as {LIST} says. It imports the
 library by its name, and names it with the path to it in the project's own files,
-pyproject.toml or package.json. A library is held to its folder in the same way."""
+pyproject.toml or package.json. A library is held to its folder in the same way, and
+an image to what its app may take."""
 
 TS = Language(tree_sitter_typescript.language_typescript())
 TSX = Language(tree_sitter_typescript.language_tsx())
@@ -127,6 +135,11 @@ WORDY = re.compile(r".*\.(?:ini|cfg)|go\.(?:mod|work)|pnpm-workspace\.yaml")
 NOT_A_WORD = re.compile(r"(?:#|;|//).*|%\(\w+\)s/|[\s\"'=,:()\[\]{}]+")
 
 JSON = re.compile(r"[jt]sconfig.*\.json|.*\.config\.json")
+
+COPIES = re.compile(
+    r"^[ \t]*(?:COPY|ADD)[ \t]+(?P<given>(?:.*\\\n)*.*)", re.MULTILINE | re.IGNORECASE
+)
+"""What a Dockerfile copies, over all the lines it is written on."""
 
 
 class Unit(NamedTuple):
@@ -210,6 +223,8 @@ class Check:
             yield from self._styled(file, unit, taken)
         elif name in (PYTHON, TYPESCRIPT):
             yield from self._manifest(file, unit)
+        elif name == DOCKERFILE:
+            yield from self._dockerfile(file, unit)
         elif JSON.fullmatch(name):
             yield from _json(path.read_text(), folder, unit)
         elif WORDY.fullmatch(name):
@@ -238,6 +253,27 @@ class Check:
         for value in _strings(rest):
             line = _line_that(text, rf".*[\"']{re.escape(value)}[\"']")
             yield from _setting(value, folder, unit, line)
+
+    def _dockerfile(self, file: str, unit: Unit) -> Iterator[Found]:
+        if f"{file}.dockerignore" not in self.repository.files:
+            return
+        used = self.repository.libraries_used(unit.app) if unit.app else set()
+        text = self._read(file)
+        for copied in COPIES.finditer(text):
+            words = re.sub(r"[\\\[\]\",]", " ", copied["given"]).split()
+            if any(word.startswith("--from=") for word in words):
+                continue
+            *sources, _ = [word for word in words if not word.startswith("--")]
+            for source in sources:
+                place = posixpath.normpath(source.lstrip("/"))
+                if (
+                    not re.match(r"https?://", source)
+                    and not is_in(place, unit.folder)
+                    and self.repository.library_of(place) not in used
+                ):
+                    line = text.count("\n", 0, copied.start()) + 1
+                    what = f"copies {source}, which is not in {unit.folder} nor in a library that it uses"
+                    yield Found(line, what)
 
     def _why_not(self, folder: str, unit: Unit) -> str | None:
         """Why the unit may not take what is in a folder, where it may not."""

@@ -1,8 +1,8 @@
 # The pilot-collector image: the collector's walk and its readings, one process,
 # `python -m pilot_collector`. Its build context is the repository's root, not
 # collector/: the packages the collector takes by path lie in
-# apps/projects/backend/packages, and the root's .dockerignore keeps the context
-# to what this file copies.
+# apps/projects/backend/packages, and the Dockerfile.dockerignore beside this file
+# keeps the context to what it copies.
 
 # The build and runtime images the backend's image is built on (DockerImages,
 # modern-app-backend-build and modern-app-backend): one Python in both, uv, and

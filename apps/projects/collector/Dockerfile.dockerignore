@@ -1,0 +1,11 @@
+# What the image of the collector takes of its build context, the repository's root:
+# everything is left out but what the Dockerfile beside this file copies. The builder
+# goes by this file, by its name.
+*
+!apps/projects/collector/pyproject.toml
+!apps/projects/collector/uv.lock
+!apps/projects/collector/src
+!apps/projects/backend/packages/pilot-collection
+!apps/projects/backend/packages/pilot-scenario/pyproject.toml
+apps/projects/backend/packages/*/tests
+**/__pycache__

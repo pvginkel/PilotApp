@@ -1,6 +1,6 @@
 # What the image of Core's page server takes of its build context, the repository's
 # root: this folder and the backend's cached OpenAPI document, and nothing else. The
-# builder goes by this file, by its name, and not by the root's .dockerignore.
+# builder goes by this file, by its name.
 #
 # node_modules matters for correctness, not just speed: the Dockerfile runs pnpm
 # install and then copies this folder, so an uploaded node_modules would overwrite the
