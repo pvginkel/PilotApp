@@ -162,6 +162,18 @@ def test_every_docs_folder_is_a_component_of_the_group_docs_by_its_apps_name() -
     }
 
 
+def test_the_lint_of_every_docs_folder_looks_for_a_committed_transcript() -> None:
+    # The gate of a change of docs alone runs no suite, and its build skips its work.
+    look = "scripts/tests/test_no_transcript_file.py"
+    components = _components()
+
+    assert (ROOT / look).exists()
+    for name, folder in _docs().items():
+        up = "/".join([".."] * len(Path(folder).parts))
+        command = f"cexec modern-app uv run --project {up} pytest {up}/{look}"
+        assert command in components[name]["lint"], name
+
+
 def test_a_component_of_an_app_has_its_app_before_the_colon() -> None:
     components = _components()
     del components["root"]

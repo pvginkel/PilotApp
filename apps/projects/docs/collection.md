@@ -715,11 +715,11 @@ holds the live stream before it loads and takes the event of either end.
 held to the same words (`backend/tests/support/workflow_words.py`). The root's
 `scripts/tests/test_no_transcript_file.py` fails on a transcript's file in the tree, a `.jsonl` file
 or one holding a line that carries `sessionId` and `parentUuid`, read from the repository's root,
-the folders no commit holds aside. It is in the root's suite, and runs in every build that does any
-work ([`suites.md`](../../../docs/suites.md#the-roots-own-suite)): a transcript in a test is
-generated when the suite runs, and the six invented stream fixtures of
-`backend/tests/fixtures/raw/`, a turn's events as the controller relays them, are the one kind of
-JSON Lines file the tree holds.
+the folders no commit holds aside. It is in the root's suite and in the lint of each docs folder's
+component, and runs in every build that does any work
+([`suites.md`](../../../docs/suites.md#the-roots-own-suite)): a transcript in a test is generated
+when the suite runs, and the six invented stream fixtures of `backend/tests/fixtures/raw/`, a turn's
+events as the controller relays them, are the one kind of JSON Lines file the tree holds.
 
 The door and its routes are pinned in `backend/tests/api/collector/` and
 `tests/api/test_collector_repositories.py`, a publication's line in

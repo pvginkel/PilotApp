@@ -141,7 +141,7 @@ slice, is a live snapshot on a standing page, which `CLAUDE.md`'s rule on correc
 
 ```bash
 kc project build      # green, as before: the doc phase must not have moved code
-kc project lint --project docs:root   # green: every link of every page leads somewhere
+kc project lint --project docs:root   # green: every link of every page leads somewhere, and no transcript is in the tree
 python3 ../PilotAppSpecs/design/tools/check_ledger.py --shipping NNN   # 0 errors: the feature ledger agrees with the record
 ```
 

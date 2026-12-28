@@ -214,8 +214,10 @@ A push that leaves nothing to build skips the build's work (D370). Where only do
 among them (D437), or environment configuration differ from the last green build's commit, every
 stage after `Checkout` is skipped, and the build ends green having tested nothing, built no image,
 moved no `dev-latest` and written no pin. Its description opens with `Skipped:` and names that green
-build. The root's suite reads two of these settings, `.kubecoder/project.yaml` and `.aiworkflowrc`, so
-a mistake in one that is pushed outside a slice shows first in the next build with the root's part.
+build. The look for a committed transcript is skipped too, so the lint of each docs folder's
+component has it, [before the push](suites.md#the-gate). The root's suite reads two of these
+settings, `.kubecoder/project.yaml` and `.aiworkflowrc`, so a mistake in one that is pushed outside
+a slice shows first in the next build with the root's part.
 
 Which paths count, and how such a push is followed, is in
 [`slice-delivery.md`](slice-delivery.md#following-a-build).

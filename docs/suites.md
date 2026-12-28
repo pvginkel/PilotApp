@@ -29,13 +29,13 @@ app has `projects:backend`, `projects:frontend`, `projects:frontend-unit`, `proj
 `docs:projects` is `apps/projects/docs/`, `docs:root` the repository's `docs/`, and an app's new
 `docs/` folder comes with its `docs:<app>`. They have a lint and no test: the check of the links
 (`scripts/check-doc-links.py`), over every page of the repository in each, since the pages link to
-each other across the folders, and in `docs:root` also that of the [architecture
-model](deployment.md#the-architecture-model). `root` runs the first too, for `CLAUDE.md` and
-`README.md`. `--project` takes one of these names and runs that component's verb alone. The build's
-stages, its Jobs and the suites of `run-suite` have names of their own, with no colon: Core's suites
-are `core-backend` and `core-frontend` there, and today's app's `backend`, `frontend-unit` and
-`frontend`. On this page the backend, the frontend and Playwright's suite are today's app's, but
-where Core's are named.
+each other across the folders, the [look for a committed transcript](#the-roots-own-suite), and in
+`docs:root` also the check of the [architecture model](deployment.md#the-architecture-model). `root`
+runs the first too, for `CLAUDE.md` and `README.md`. `--project` takes one of these names and runs
+that component's verb alone. The build's stages, its Jobs and the suites of `run-suite` have names
+of their own, with no colon: Core's suites are `core-backend` and `core-frontend` there, and today's
+app's `backend`, `frontend-unit` and `frontend`. On this page the backend, the frontend and
+Playwright's suite are today's app's, but where Core's are named.
 
 **In a slice's run the gate is the driver's** (D281), and no session runs a green row again to
 confirm it. When it runs, and over what, is in the `dev` plugin's `docs/run-loop.md`. In full it
@@ -79,7 +79,9 @@ one thing, as the names of [the backend's halves](#the-halves-ci-runs), each hol
 reads none of the driver's variables, so it runs whole at every gate it is in and lists no reds. The
 build runs it in its own pod, in the stage `Test root`, where the root's part runs. The look for a
 transcript, `scripts/tests/test_no_transcript_file.py`, has a stage of its own beside it, `Check for
-transcripts`, in every build that does any work, since a change to an app alone can add one.
+transcripts`, in every build that does any work, since a change to an app alone can add one. The lint
+of each docs folder's component runs it too, since [a push of docs
+alone](deployment.md#a-push-of-docs-alone) builds nothing that would find one before it is public.
 
 ## Core's suites
 

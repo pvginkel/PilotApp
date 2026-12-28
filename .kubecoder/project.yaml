@@ -222,13 +222,16 @@ projects:
   # check and none of an app's or the root's. An app's new docs/ comes with its
   # component here. The check of the links is on the whole repository in each,
   # since the pages link to each other across the folders: a page or a heading gone
-  # from one can break a link in another.
+  # from one can break a link in another. The look for a committed transcript is the
+  # root suite's, on the whole repository too: a change of docs alone runs no other
+  # before it is public, since its gate has no suite and its build skips its work.
   docs:projects:
     description: >-
       The docs of today's app, a page per subject.
     cwd: apps/projects/docs
     lint:
       - cexec modern-app uv run --project ../../.. python ../../../scripts/check-doc-links.py
+      - cexec modern-app uv run --project ../../.. pytest ../../../scripts/tests/test_no_transcript_file.py
 
   docs:root:
     description: >-
@@ -236,6 +239,7 @@ projects:
     cwd: docs
     lint:
       - cexec modern-app uv run --project .. python ../scripts/check-doc-links.py
+      - cexec modern-app uv run --project .. pytest ../scripts/tests/test_no_transcript_file.py
       # The architecture-as-code producer CI validates in AaC/PilotApp.
       # Exit 0 valid, 1 invalid, 2 transport — a 2 is the validation service,
       # not this repository.
