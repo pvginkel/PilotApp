@@ -110,8 +110,11 @@ test.describe('A conversation’s transcript', () => {
 
     await caller.end(id);
     await expect(conversation.state).toHaveText('· Closed');
-    const closedAt = (await projects.timeline(project)).conversations.find((each) => each.id === id)!.closed_at!;
-    await expect(conversation.closed).toHaveText(`Conversation closed · ${clock(closedAt)}`);
+    expect((await projects.timeline(project)).conversations.find((each) => each.id === id)!.closed_at).not.toBeNull();
+    // The line has the time of the close's record, which can be of the minute before `closed_at`.
+    await expect(conversation.closed).toHaveCount(1);
+    const { records: all } = await projects.records(id);
+    await expect(conversation.closed).toHaveText(`Conversation closed · ${clock(all.at(-1)!.at)}`);
     // The answer is longer than the view: the transcript stayed at its end as it came in.
     await expect(conversation.closed).toBeInViewport();
     await expect(conversation.messageTexts.first()).not.toBeInViewport();

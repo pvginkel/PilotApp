@@ -70,7 +70,11 @@ test.describe('The Chat tab’s closed chats', () => {
     // Finish closes the chat; after Reopen the next message starts another, below the line.
     await projects.transition(project, 'finished');
     const [closed] = (await chats.list(project)).chats;
-    await expect(chat.closed).toHaveText(`Chat closed · ${clock(closed!.closed_at!)}`);
+    expect(closed!.closed_at).not.toBeNull();
+    // The line has the time of the close's record, which can be of the minute before `closed_at`.
+    await expect(chat.closed).toHaveCount(1);
+    const { records } = await projects.records(closed!.id);
+    await expect(chat.closed).toHaveText(`Chat closed · ${clock(records.at(-1)!.at)}`);
     await projects.transition(project, 'reopened');
     const second = await chats.start(project, 'And the tent?');
     await controller.play(chats.store, second.session, [text('tent', 'The dome.')]);
