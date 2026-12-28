@@ -140,6 +140,10 @@ later still on a loaded node, so that a value read straight after the act is the
   the test reads of that moment is read after it.
 - **After a `scrollTo()` the test waits for the `scroll` event**, before it reads what follows the
   scroll and before it draws the page anew.
+- **A scroll of the app's own has its event a frame later too**, as a chat's that keeps itself at its
+  end. The place it leaves is polled, and before a press that the event may bear on the test waits
+  for the next frame as well, `await new Promise((told) => requestAnimationFrame(told))`: a frame
+  sends its scroll events before it calls its callbacks.
 - **What must not be there yet is read at once**, by a locator's `query()` and a plain `expect()`,
   and over a [stopped clock](#the-clock) where a timer brings it: a polled assertion that something
   is absent holds at its first look, and says nothing of the next moment.
