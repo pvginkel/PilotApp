@@ -15,7 +15,7 @@ import type { Browser, Locator, Page } from '@playwright/test';
 import { expect, test } from '../support/fixtures';
 import { AuthFactory } from '../support/helpers/auth-factory';
 import { createDeploymentSseHelper } from '../support/helpers/deployment-sse';
-import { slowNetwork } from '../support/network';
+import { holdAnswers } from '../support/network';
 import { ShellPage } from '../support/page-objects/shell-page';
 import { UsagePage } from '../support/page-objects/usage-page';
 import { People } from '../support/people';
@@ -101,14 +101,15 @@ test.describe('The week’s next halt, pre-approved from the usage ring', () => 
     for (const each of [page, other.page]) await expect(each.getByTestId('app-shell.toast.item')).toHaveCount(0);
     await other.close();
 
-    // A press on its way still waits in the popover closed and opened again.
-    const restore = await slowNetwork(page, 2_000);
+    // A press on its way, its answer held, still waits in the popover closed and opened again: by the
+    // keyboard, since past eight seconds the connection's tint lies over the page and takes every click.
+    const land = await holdAnswers(page, '*://*:*/api/quota-overrules');
     await usage.extension.click();
     await page.keyboard.press('Escape');
     await expect(usage.popover).toHaveCount(0);
-    await usage.ring.click();
+    await usage.ring.press('Enter');
     await expect(usage.extension).toBeDisabled();
-    await restore();
+    await land();
     await expect(usage.extension).toBeEnabled();
     await expectGiven(usage.extension, true);
   });

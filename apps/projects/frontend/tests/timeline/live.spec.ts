@@ -11,8 +11,8 @@ import type { Page, Request } from '@playwright/test';
 import type { TestEvent } from '@/lib/test/test-events';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
-import { createDeploymentSseHelper } from '../support/helpers/deployment-sse';
-import { PageFetches, slowNetwork } from '../support/network';
+import { createDeploymentSseHelper, type DeploymentSseHelper } from '../support/helpers/deployment-sse';
+import { holdAnswers, PageFetches } from '../support/network';
 import { ProjectHeadPage } from '../support/page-objects/project-head-page';
 import type { TimelinePage } from '../support/page-objects/timeline-page';
 import { projectAddress } from '../support/projects';
@@ -44,6 +44,20 @@ function readsOf(page: Page): Map<string, number> {
   return reads;
 }
 
+/**
+ * Returns once the page has handled every event its stream was sent before the call, on which it sends the reads they
+ * owe: a version sent here comes after them all, and is the page's first, for which nothing reloads.
+ */
+async function streamHeard(page: Page, backendUrl: string, deploymentSse: DeploymentSseHelper): Promise<void> {
+  const version = makeUnique('running');
+  const response = await page.request.post(`${backendUrl}/api/testing/deployments/version`, {
+    data: { request_id: await deploymentSse.getRequestId(), version },
+  });
+  expect(response.ok()).toBe(true);
+  await deploymentSse.waitForCurrentVersion(version);
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
+}
+
 test.describe('Live updates', () => {
   test('an answer and an item from elsewhere reach the open timeline and the tab’s badge without a reload', { tag: ['@core', '@live'] }, async ({
     people,
@@ -73,6 +87,7 @@ test.describe('Live updates', () => {
 
   test('a change made while the timeline is being read leaves that read to land, and the timeline is read again after it', { tag: '@cache' }, async ({
     page,
+    backendUrl,
     people,
     projects,
     timeline,
@@ -80,30 +95,41 @@ test.describe('Live updates', () => {
   }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Under way'), members: [me.handle!] });
+    const fetches = new PageFetches(page);
     const isRead = (request: Request) => new URL(request.url()).pathname === `/api/projects/${id}/timeline`;
     const reads = new Set<Request>();
     let most = 0;
+    let sent = 0;
     page.on('request', (request) => {
       if (!isRead(request)) return;
+      sent += 1;
       reads.add(request);
       most = Math.max(most, reads.size);
     });
     page.on('response', (response) => reads.delete(response.request()));
     await timeline.open(id);
     await deploymentSse.ensureConnected();
+    // The reads of the page's opening have landed, and those the stream's opening owed over them.
+    await fetches.landed();
+    await fetches.landed();
 
-    // Each read the page sends takes a second, and the second change's event comes while the read
-    // the first change's sent is under way.
-    const restore = await slowNetwork(page, 1_000);
-    most = reads.size;
+    // The timeline's answers are held, so that the second change's event comes while the read the
+    // first change's sent is under way.
+    const land = await holdAnswers(page, `*://*:*/api/projects/${id}/timeline`);
+    [most, sent] = [0, 0];
     const read = page.waitForRequest(isRead);
     const one = await projects.place(id, { kind: 'notice', title: 'One', text: 'One.\n' });
-    await read;
+    const first = await read;
     const two = await projects.place(id, { kind: 'notice', title: 'Two', text: 'Two.\n' });
+    await streamHeard(page, backendUrl, deploymentSse);
+    expect(reads.has(first)).toBe(true);
+    expect(most).toBe(1);
+
+    await land();
+    await expect.poll(() => sent).toBeGreaterThan(1);
     await expect(timeline.item(one).root).toBeVisible();
     await expect(timeline.item(two).root).toBeVisible();
     expect(most).toBe(1);
-    await restore();
   });
 
   for (const write of WRITES) {

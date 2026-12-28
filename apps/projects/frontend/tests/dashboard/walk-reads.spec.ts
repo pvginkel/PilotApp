@@ -13,7 +13,7 @@ import { test, expect } from '../support/fixtures';
 import { TALLY, type Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
 import { waitForSseEvent } from '../support/helpers/test-events';
-import { PageFetches, slowNetwork } from '../support/network';
+import { holdAnswers, PageFetches } from '../support/network';
 import { dashboardAddress } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import { projectAddress, type Projects } from '../support/projects';
@@ -169,19 +169,20 @@ test.describe('One walk', () => {
     const reads = dashboard.dashboardReads();
     const cancels = dashboard.cancels();
     await more();
-    const restore = await slowNetwork(page, 2000);
+    const land = await holdAnswers(page, '*://*:*/api/dashboard/*\\?*by%3Dcall*');
     const underWay = Promise.all([page.waitForRequest(isAt(ROWS)), page.waitForRequest(isAt(COUNTS))]);
-    const started = page.waitForResponse((response) => isAt(COUNTS)(response.request()));
+    const started = page.waitForResponse((response) => isAt(COUNTS)(response.request()) && response.url().includes('by%3Dcall'));
     expect((await collection.walk()).announced).toBe(true);
     await underWay;
 
     await dashboard.go(dashboardAddress(other));
 
-    // The counts' start is answered, so that its task is known, and the task cancelled.
+    // The rows' read ends on its way; the counts' start is answered, so that its task is known, and the task cancelled.
+    await expect.poll(() => cancelled).toEqual([`${ROWS} net::ERR_ABORTED`]);
+    await land();
     const task = ((await (await started).json()) as { task_id: string }).task_id;
     await expect.poll(() => cancels()).toEqual([task]);
     expect(cancelled).toEqual([`${ROWS} net::ERR_ABORTED`]);
-    await restore();
     await expect(dashboard.rows).toHaveCount(4);
     await fetches.landed();
     const asked = reads();

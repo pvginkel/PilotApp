@@ -24,7 +24,7 @@ import { test, expect } from '../support/fixtures';
 import type { Chats } from '../support/chats';
 import type { Controller } from '../support/controller';
 import { makeUnique, makeUniqueToken, waitTestEvent } from '../support/helpers';
-import { slowNetwork } from '../support/network';
+import { holdAnswers } from '../support/network';
 import type { ChatPage } from '../support/page-objects/chat-page';
 import type { ProjectHeadPage } from '../support/page-objects/project-head-page';
 import type { Projects } from '../support/projects';
@@ -98,21 +98,23 @@ test.describe('Create project', () => {
     shell,
   }) => {
     const me = await people.signIn();
-    const { title } = await drafted({ page, projects, projectHead, controller, chats, definitionChat }, me.handle!);
+    const { id, title } = await drafted({ page, projects, projectHead, controller, chats, definitionChat }, me.handle!);
     const elsewhere = makeUnique('Elsewhere');
     const other = await projects.make({ name: elsewhere, members: [me.handle!] });
     await timeline.open(other);
 
-    // The switch keeps the screen it leaves until the draft's chats are read (H5).
-    const restore = await slowNetwork(page, 1_000);
-    const read = definitionChat.read();
+    // The switch keeps the screen it leaves until the draft's chats are read (H5): they alone are held on their way.
+    const land = await holdAnswers(page, `*://*:*/api/projects/${id}/chats`);
+    const asked = page.waitForRequest(`**/api/projects/${id}/chats`);
     await projectList.tab(title).click();
+    await asked;
     await expect(shell.loading).toBeVisible();
     await expect(projectHead.name).toHaveText(elsewhere);
     await expect(definitionChat.createReady).toHaveCount(0);
 
+    const read = definitionChat.read();
+    await land();
     await read;
-    await restore();
     await expect(projectHead.name).toHaveText(title);
     await expect(definitionChat.texts).toHaveText([REPLY]);
     await expect(definitionChat.createReady).toBeVisible();

@@ -922,7 +922,10 @@ offer?})` and `projects.alert(itemId, {text, awaits})` write as the pass does
 until the call it returns, which lands it at once: made as soon as the held state is seen, it has the
 spec wait for no delay. `holdAnswers`, beside it, holds the answers of the addresses that match a
 pattern and lets every other request pass, for a spec that sees one answer come and the next not
-yet: a delay for that would be one to beat, which a busy host loses. Whether an item counts for
-"N open above" is its article's `data-actionable`; `allowClipboard(context)` and
+yet: a delay for that would be one to beat, which a busy host loses. A request held for over 8 s, the
+dashboard's aside, brings the connection's tint over the page, which takes every click, so what a
+spec presses while it holds one it presses by the keyboard; and a wait for one of the page's test
+events has 10 s from its call, so it is made just before the held answers are let go. Whether an item
+counts for "N open above" is its article's `data-actionable`; `allowClipboard(context)` and
 `copied(page)` (`tests/support/clipboard.ts`) read what a copy button copied (`copy.spec.ts`). A spec
 asserting a live update waits for the stream first (`deploymentSse.ensureConnected()`).

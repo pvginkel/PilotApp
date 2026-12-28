@@ -17,7 +17,7 @@ import type { Collection } from '../support/collection';
 import { NONE_LEFT } from '../support/dashboard-bounds';
 import { expectConsoleError, makeUnique } from '../support/helpers';
 import { waitForSseEvent } from '../support/helpers/test-events';
-import { PageFetches, slowNetwork } from '../support/network';
+import { holdAnswers, PageFetches } from '../support/network';
 import { dashboardAddress } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import { projectAddress, type Projects } from '../support/projects';
@@ -233,12 +233,16 @@ test('A Call’s dot in a series reads the call’s conversation at it, asked si
   expect((await dashboard.tipLines()).at(-1)).toBe('A click reads its conversation, at this call');
 
   // A move made while the call is asked for lets the opening go.
-  const restore = await slowNetwork(page, 500);
+  const land = await holdAnswers(page, '*://*:*/api/dashboard/items?*by%3Dcall*');
+  const asked = page.waitForRequest((request) => request.url().includes('/api/dashboard/items?'));
   await page.mouse.click(...spot);
+  const opening = await asked;
   await expect(dashboard.card).toHaveAttribute('aria-busy', 'true');
+  const cancelled = page.waitForEvent('requestfailed', (request) => request === opening);
   await dashboard.items.click();
+  expect((await cancelled).failure()?.errorText).toContain('ERR_ABORTED');
   await expect(dashboard.card).toHaveAttribute('aria-busy', 'false');
-  await restore();
+  await land();
   await expect(dashboard.drawerTitle).toHaveText('Items of Quota week All');
   await expect(dashboard.drawerItems).not.toHaveCount(0);
   await dashboard.drawerClose.click();

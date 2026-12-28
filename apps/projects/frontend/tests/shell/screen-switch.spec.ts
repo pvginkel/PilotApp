@@ -33,16 +33,14 @@ interface Shown {
 
 interface Watched {
   shown: Shown[];
-  /** When the page was last pressed, by its clock. */
-  pressed: number;
   /** Each read the page made, by its path, and when its answer had come. */
   reads: { path: string; end: number }[];
 }
 
-/** What the page shows from the call on, each change of it, when it is pressed and what it reads; read by the answer. */
+/** What the page shows from the call on, each change of it, and what it reads; read by the answer. */
 async function watch(page: Page): Promise<() => Promise<Watched>> {
   await page.evaluate(() => {
-    const record: Watched = { shown: [], pressed: Number.NaN, reads: [] };
+    const record: Watched = { shown: [], reads: [] };
     const one = (testId: string) => document.querySelector(`[data-testid="${testId}"]`);
     const look = () => {
       const shown = {
@@ -58,7 +56,6 @@ async function watch(page: Page): Promise<() => Promise<Watched>> {
     };
     look();
     new MutationObserver(look).observe(document.body, { subtree: true, childList: true, characterData: true });
-    window.addEventListener('pointerdown', () => (record.pressed = performance.now()), { capture: true });
     new PerformanceObserver((entries) => {
       for (const entry of entries.getEntries() as PerformanceResourceTiming[]) record.reads.push({ path: new URL(entry.name).pathname, end: entry.responseEnd });
     }).observe({ type: 'resource' });
@@ -130,15 +127,14 @@ test.describe('A switch of screens', () => {
     await projectList.tab(b).hover();
     await read;
 
-    // Any read the switch waited for would take two seconds.
-    const record = await watch(page);
-    const restore = await slowNetwork(page, 2000);
-    await projectList.tab(b).click();
+    // No read the page sends is answered until the project shows, so that one the switch waited for would keep it
+    // away. The tab is pressed by the keyboard: past eight seconds a read held brings the connection's tint over the
+    // page, which takes every click.
+    const restore = await slowNetwork(page, 600_000);
+    await projectList.tab(b).press('Enter');
     await expect(projectHead.name).toHaveText(b);
     await expect(timeline.item(atB).root).toBeVisible();
-    const { shown, pressed } = await record();
     await restore();
-    expect(shown.find((each) => each.name === b)!.at - pressed).toBeLessThan(2000);
   });
 
   test('to a document keeps the screen it leaves until the document is read: no tab stands without its document', { tag: '@flow' }, async ({

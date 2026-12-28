@@ -213,13 +213,16 @@ test.describe('Send on a new chat', () => {
     const words = makeUnique('Which tent do we take?');
     await view.field.pressSequentially(words);
     const shown = await view.watchMessages();
-    const started = view.acted('start');
-    const restore = await slowNetwork(page, 1_000);
+    // The server's answer is held on its way until the page has been read and typed in.
+    const restore = await slowNetwork(page, 600_000);
+    const asked = page.waitForRequest('**/api/standalone-chats');
     await view.field.press('Control+Enter');
+    await asked;
     await expect(view.standInTexts).toHaveText([words]);
     await view.expectWords('');
     await expect(view.field).toBeFocused();
     await view.field.pressSequentially('And the pegs?');
+    const started = view.acted('start');
     await restore();
     const chatId = (await started).fields!.chat as string;
 

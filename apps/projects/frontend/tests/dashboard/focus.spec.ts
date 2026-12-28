@@ -10,13 +10,13 @@
  * projects of the spec's own.
  */
 
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, Request } from '@playwright/test';
 import type { components } from '@/lib/api/generated/types';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
 import { NONE_LEFT } from '../support/dashboard-bounds';
 import { makeUnique } from '../support/helpers';
-import { slowNetwork } from '../support/network';
+import { holdAnswers } from '../support/network';
 import { dashboardAddress } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import { projectAddress, type Projects } from '../support/projects';
@@ -202,15 +202,18 @@ test.describe('A row’s ring', () => {
 
     await page.goBack();
     await expect(dashboard.labels).toHaveCount(3);
-    const restore = await slowNetwork(page, 1500);
-    /** A press on the row's ring, whose read the page cancels as `overtake` moves on. */
+    const land = await holdAnswers(page, '*://*:*/api/dashboard/address?state=f%3D*');
+    const isOpening = (request: Request) => new URL(request.url()).searchParams.get('state')?.startsWith('f=') === true;
+    /** A press on the row's ring, whose read, on its way, the page cancels as `overtake` moves on. */
     const overtaken = async (overtake: () => Promise<unknown>) => {
+      const asked = page.waitForRequest(isOpening);
       await row.hover();
       await dashboard.ring(row).click();
+      const opening = await asked;
       await expect(dashboard.card).toHaveAttribute('aria-busy', 'true');
-      const cancelled = page.waitForEvent('requestfailed', (request) => new URL(request.url()).searchParams.get('state')?.startsWith('f=') === true);
+      const cancelled = page.waitForEvent('requestfailed', (request) => request === opening);
       await overtake();
-      await cancelled;
+      expect((await cancelled).failure()?.errorText).toContain('ERR_ABORTED');
     };
     await overtaken(() => shell.projectsTab.click());
     await expect(dashboard.screen).toBeHidden();
@@ -219,7 +222,7 @@ test.describe('A row’s ring', () => {
     expect(stateOf(page)).toBe(state);
 
     await overtaken(() => dashboard.measure('Cost').sort.click());
-    await restore();
+    await land();
     await expect(dashboard.labels.last()).toHaveText(RIDES);
     await expect(dashboard.card).toHaveAttribute('aria-busy', 'false');
     expect(stateOf(page)).toBe(`${state}&o=asc,cost.sum`);

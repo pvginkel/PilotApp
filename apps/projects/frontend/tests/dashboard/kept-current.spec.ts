@@ -14,7 +14,7 @@ import { TALLY, type Collection } from '../support/collection';
 import { NONE_LEFT } from '../support/dashboard-bounds';
 import { expectConsoleError, makeUnique } from '../support/helpers';
 import { waitForSseEvent } from '../support/helpers/test-events';
-import { slowNetwork } from '../support/network';
+import { holdAnswers, slowNetwork } from '../support/network';
 import { dashboardAddress } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import { projectAddress, type Projects } from '../support/projects';
@@ -61,7 +61,7 @@ test.describe('The dashboard kept current', () => {
     await dashboard.main.evaluate((main) => (main.scrollTop = 150));
     const left = await dashboard.scrollTop();
     await more();
-    const restore = await slowNetwork(page, 1500);
+    const land = await holdAnswers(page, '*://*:*/api/dashboard/rows?*');
     const reads = dashboard.rowsReads();
     const read = page.waitForRequest(isRows);
 
@@ -70,9 +70,9 @@ test.describe('The dashboard kept current', () => {
     await read;
     await expect(dashboard.all).toContainText(`All · ${TALLY.calls}`);
     await expect(dashboard.card).toHaveAttribute('aria-busy', 'false');
+    await land();
     await expect(dashboard.rows).toHaveCount(TALLY.calls * 2);
     await expect(dashboard.all).toContainText(`All · ${TALLY.calls * 2}`);
-    await restore();
     expect(reads()).toHaveLength(1);
     expect(await dashboard.scrollTop()).toBe(left);
     // The headings are the same elements, so that a drag of one under way goes on (V07).
@@ -204,7 +204,7 @@ test.describe('The dashboard kept current', () => {
     const state = `t=all&by=project&m=cost.sum&${chip}`;
     await shell.open(`${projectAddress(first)}${dashboardAddress(state)}`);
     await expect(dashboard.rows).toHaveCount(2);
-    const restore = await slowNetwork(page, 2000);
+    const land = await holdAnswers(page, '*://*:*/api/dashboard/rows?*by%3Dcall*');
     const superseded = page.waitForRequest((request) => isRows(request) && request.url().includes('by%3Dcall'));
 
     await dashboard.go(dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`));
@@ -215,7 +215,7 @@ test.describe('The dashboard kept current', () => {
     await dashboard.go(dashboardAddress(state));
 
     expect((await failed).failure()?.errorText).toContain('ERR_ABORTED');
-    await restore();
+    await land();
     await expect(dashboard.card).toHaveAttribute('aria-busy', 'false');
     await expect(dashboard.rows).toHaveCount(2);
     expect(reads()).toEqual([]);

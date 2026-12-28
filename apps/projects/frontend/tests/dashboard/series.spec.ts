@@ -18,7 +18,7 @@ import { test, expect } from '../support/fixtures';
 import { TALLY, type Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
 import { waitForSseEvent } from '../support/helpers/test-events';
-import { PageFetches, slowNetwork } from '../support/network';
+import { holdAnswers, PageFetches } from '../support/network';
 import { dashboardAddress } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import { projectAddress, type Projects } from '../support/projects';
@@ -208,7 +208,7 @@ test.describe('A series’ read', () => {
     const state = `t=all&by=pturn&p=table&m=cost.sum&${chip}&col=none`;
     await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
     await expect(dashboard.tableRows).toHaveCount(TALLY.turns);
-    const restore = await slowNetwork(page, 2000);
+    const land = await holdAnswers(page, '*://*:*/api/dashboard/series?*');
     const asked = page.waitForRequest((request) => isSeries(new URL(request.url()).pathname));
 
     await dashboard.orderPresentation.click();
@@ -217,7 +217,7 @@ test.describe('A series’ read', () => {
     await expect(dashboard.card).toHaveAttribute('aria-busy', 'true');
     await expect(dashboard.tableRows).toHaveCount(TALLY.turns);
     await expect(dashboard.rows).toHaveCount(0);
-    await restore();
+    await land();
     await expect(dashboard.seriesPanels).toHaveCount(1);
     await expect(dashboard.table).toHaveCount(0);
   });

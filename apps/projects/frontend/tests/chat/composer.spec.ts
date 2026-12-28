@@ -54,19 +54,21 @@ test.describe('The Chat tab’s composer', () => {
     await chat.field.pressSequentially('do we take?');
 
     const opened = await chats.opening(project);
-    // The list of chats, which brings the one the message opens, is read a second after it changes.
-    const restore = await slowNetwork(page, 1_000);
+    // The server's answer and the chat's records are held on their way until the page has been read and typed in.
+    const restore = await slowNetwork(page, 600_000);
     const shown = await chat.watchMessages();
-    const sent = chat.acted('send');
+    const asked = page.waitForRequest('**/chat/messages');
     await chat.field.press('Control+Enter');
+    await asked;
     await expect(chat.standInTexts).toHaveText(['Which tent do we take?']);
     await expect(chat.empty).toHaveCount(0);
     await expect(chat.days).toHaveCount(1);
     await chat.expectWords('');
     // The field takes the next words while the message is on its way.
     await chat.field.pressSequentially('And the stove?');
-    await sent;
+    const sent = chat.acted('send');
     await restore();
+    await sent;
     const session = await opened();
     await expect(chat.standIns).toHaveCount(0);
     await expect(chat.messageTexts).toHaveText(['Which tent do we take?']);
@@ -230,21 +232,23 @@ test.describe('The Chat tab’s composer', () => {
     await storeUpdate.make();
     const kept = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, string>, UNSENT_KEY);
 
-    // The refusal comes two seconds after the Send.
-    const restore = await slowNetwork(page, 2_000);
     await chat.field.fill('Which stove?');
+    // The refusal is held on its way until the page has been read and typed in.
+    const restore = await slowNetwork(page, 600_000);
+    const asked = page.waitForRequest('**/chat/messages');
     await chat.send.click();
+    await asked;
     await expect(chat.standInTexts).toHaveText(['Which stove?']);
     await expect(chat.empty).toHaveCount(0);
     await chat.expectWords('');
     await chat.field.pressSequentially('And which pan?');
     await chat.expectWords('And which pan?');
+    await restore();
     await toastHelper.expectErrorToast(`Cannot send a message to Pilot in ${name} because Pilot is updating`);
     await expect(chat.standIns).toHaveCount(0);
     await expect(chat.messages).toHaveCount(0);
     await chat.expectWords('Which stove?\nAnd which pan?');
     expect(await kept()).toEqual({ [`chat/${project}`]: 'Which stove?\nAnd which pan?' });
-    await restore();
     await expect(chat.empty).toBeVisible();
     expect((await chats.list(project)).chats).toEqual([]);
 

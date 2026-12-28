@@ -15,7 +15,7 @@
 
 import { test, expect } from '../support/fixtures';
 import { makeUnique, waitForUiState } from '../support/helpers';
-import { slowNetwork } from '../support/network';
+import { holdAnswers, slowNetwork } from '../support/network';
 
 // Invented lines in `claude`'s shapes (backend/tests/fixtures/raw/), each naming its conversation.
 const CONVERSATION = '7d3f1b28-6e4a-4c95-8a0d-5b2e9f7c1a46';
@@ -98,12 +98,13 @@ test.describe('New project', () => {
 
     const opened = await chats.openingNew();
     const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('pilot.unsent') ?? '{}') as Record<string, string>);
-    // The server's answer, the draft, comes two seconds after the Send.
-    const restore = await slowNetwork(page, 2_000);
     const shown = await definitionChat.watchMessages();
     await definitionChat.field.fill('Let us plan the summer trip.');
-    const created = projectList.created();
+    // The server's answer, the draft, is held on its way until the page has been read and typed in.
+    const restore = await slowNetwork(page, 600_000);
+    const asked = page.waitForRequest('**/api/projects');
     await definitionChat.send.click();
+    await asked;
     await expect(definitionChat.standInTexts).toHaveText(['Let us plan the summer trip.']);
     await expect(definitionChat.days).toHaveCount(1);
     await expect(definitionChat.empty).toHaveCount(0);
@@ -116,12 +117,12 @@ test.describe('New project', () => {
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Input.imeSetComposition', { text: 'more', selectionStart: 4, selectionEnd: 4 });
     await cdp.send('Input.insertText', { text: 'more' });
-    // Read once: the draft's own field, empty, soon takes its place.
     expect(await definitionChat.words()).toBe('');
     await expect(page).toHaveURL('/projects/draft-new');
     expect(await kept()).toEqual({ 'chat/new-project': 'Let us plan the summer trip.' });
-    const id = (await created).fields!.project as string;
+    const created = projectList.created();
     await restore();
+    const id = (await created).fields!.project as string;
     expect(await kept()).toEqual({});
 
     const head = await projects.head(id);
@@ -177,9 +178,9 @@ test.describe('New project', () => {
 
     const opened = await chats.openingNew();
     await definitionChat.field.fill('Let us plan the summer trip.');
+    // The draft's chats are held on their way while New project is pressed.
+    const land = await holdAnswers(page, '*://*:*/api/projects/*/chats');
     const created = projectList.created();
-    // Each request takes two seconds: the draft's chats are on their way while New project is pressed.
-    const restore = await slowNetwork(page, 2_000);
     const reading = page.waitForRequest((request) => request.method() === 'GET' && /^\/api\/projects\/[^/]+\/chats$/.test(new URL(request.url()).pathname));
     await definitionChat.send.click();
     const id = (await created).fields!.project as string;
@@ -187,8 +188,9 @@ test.describe('New project', () => {
     await reading;
     await expect(page).toHaveURL(`/projects/${head.address}`);
     await expect(definitionChat.standInTexts).toHaveText(['Let us plan the summer trip.']);
-    await projectList.newProject.click();
-    await restore();
+    // Enter, not a click: once a request has been under way for 8 s, the connection's tint lies over the page and takes every click.
+    await projectList.newProject.press('Enter');
+    await land();
 
     await expect(page).toHaveURL('/projects/draft-new');
     await expect(definitionChat.empty).toBeVisible();
@@ -219,14 +221,16 @@ test.describe('New project', () => {
     await projectList.newProject.click();
     await storeUpdate.make();
 
-    // The refusal comes two seconds after the Send.
-    const restore = await slowNetwork(page, 2_000);
     await definitionChat.field.fill('Which stove?');
+    // The refusal is held on its way until the page has been read.
+    const restore = await slowNetwork(page, 600_000);
+    const asked = page.waitForRequest('**/api/projects');
     await definitionChat.send.click();
+    await asked;
     await expect(definitionChat.standInTexts).toHaveText(['Which stove?']);
     await definitionChat.expectWords('');
-    await toastHelper.expectErrorToast('Cannot send a message to Pilot in the untitled project because Pilot is updating');
     await restore();
+    await toastHelper.expectErrorToast('Cannot send a message to Pilot in the untitled project because Pilot is updating');
     await expect(definitionChat.standIns).toHaveCount(0);
     await definitionChat.expectWords('Which stove?');
     await expect(definitionChat.field).toBeEditable();

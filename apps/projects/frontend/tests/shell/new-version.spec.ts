@@ -8,7 +8,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { makeUnique, waitTestEvent } from '../support/helpers';
 import type { DeploymentSseHelper } from '../support/helpers/deployment-sse';
-import { slowNetwork } from '../support/network';
+import { holdAnswers } from '../support/network';
 import type { UiStateTestEvent } from '@/lib/test/test-events';
 
 const DECISION = 'Which tent for the trip?\n\n```decision id=D1\noptions:\n  - Dome\n  - Tunnel\n```\n';
@@ -75,14 +75,14 @@ test.describe('A new version', () => {
     await newer();
     await holding;
 
-    // The console closes on the block's Send, before its answer is saved.
-    const restore = await slowNetwork(page, 3_000);
-    const writing = held(page, 'write');
+    // The console closes on the block's Send, before the page has its answer's, which is held until the
+    // page has said that the reload waits for it.
+    const land = await holdAnswers(page, '*://*:*/api/items/*/blocks/*/answer');
     await block.answerSend.click();
     await expect(block.console).toHaveCount(0);
-    await writing;
+    await held(page, 'write');
     const reloaded = page.waitForEvent('load');
-    await restore();
+    await land();
     await reloaded;
     expect((await projects.block(id, decision)).answer).toBe('Neither: the van');
   });
