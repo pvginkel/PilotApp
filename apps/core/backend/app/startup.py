@@ -1,4 +1,4 @@
-"""App-specific startup hooks.
+"""Core's startup hooks: what this app adds to the start that the template gives it.
 
 Hook points called by create_app():
   - configure_engine()
