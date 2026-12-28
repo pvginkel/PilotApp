@@ -37,6 +37,7 @@ test.describe('An open item’s fold', () => {
     // The fold is the item's: the other page shows it, with no press of its own.
     await expect(otherItem.root).toHaveAttribute('data-folded', 'true');
 
+    await timeline.written('fold', notice);
     await item.root.click();
     await expect(item.root).toHaveAttribute('data-folded', 'false');
     await expect(item.root).toHaveAttribute('data-state', 'open');

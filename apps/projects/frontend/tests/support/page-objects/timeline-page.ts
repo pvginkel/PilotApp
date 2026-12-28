@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import type { UiStateTestEvent } from '@/lib/test/test-events';
+import type { FormTestEvent, UiStateTestEvent } from '@/lib/test/test-events';
 import { askOf } from '../ask';
 import { waitTestEvent } from '../helpers';
 import { topUnder } from '../landing';
@@ -100,6 +100,19 @@ export class TimelinePage {
     );
     await this.page.goto(path);
     await read;
+  }
+
+  /**
+   * Resolves once this page's press that folded or unfolded the item `id`, made before the call or after it, is
+   * written and read back by its screens: until then, the item drawn so or not, the next press that writes does
+   * nothing (F148).
+   */
+  written(act: 'fold' | 'unfold', id: string): Promise<FormTestEvent> {
+    return waitTestEvent<FormTestEvent>(
+      this.page,
+      'form',
+      (event) => event.formId === `timeline.${act}` && event.phase === 'success' && event.fields?.item === id,
+    );
   }
 
   /** The item `id`, open or as its done line, and what it shows. */

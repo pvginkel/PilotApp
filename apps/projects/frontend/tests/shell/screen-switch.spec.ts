@@ -168,6 +168,7 @@ test.describe('A switch of screens', () => {
     people,
     projects,
     projectList,
+    projectHead,
     controller,
     definitionChat,
     chats,
@@ -188,6 +189,8 @@ test.describe('A switch of screens', () => {
     await expect(page).toHaveURL(`/projects/${head.address}`);
     await expect(definitionChat.messageTexts).toHaveText(['Let us plan the summer trip.']);
     const session = await opened(head.address);
+    // The address and the message are the new project's screen's as well, until the switch: the members are the draft's alone.
+    await expect(projectHead.members).toBeVisible();
 
     const { shown, reads } = await record();
     const left = shown.find((each) => !each.fresh)!.at;

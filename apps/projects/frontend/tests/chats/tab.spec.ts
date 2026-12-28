@@ -113,11 +113,11 @@ test.describe("Chat's tab's dot", () => {
     await people.signIn();
     const { chat, session } = await standaloneChats.pilot(makeUnique('Which lake?'));
     await reply(controller, chats.store, session, 'The blue one.');
-    const seen = chatScreen.chat.acted('read');
     await chatScreen.open();
     await deploymentSse.ensureConnected();
     await chatScreen.list.row(chat.id).click();
-    await seen;
+    // Its mark's answer, come since the press or still to come: the wait's time holds nothing of the page's load.
+    await chatScreen.chat.acted('read');
     await expect(shell.chatDot).toHaveCount(0);
     const { device, shell: there } = await anotherDevice(page);
     await expect(there.chatDot).toHaveCount(0);
@@ -234,12 +234,11 @@ test.describe("Chat's tab's dot", () => {
     await chat.tab.click();
 
     // Chat shows on a new chat, the chat unseen still: the dot stands. The chat seen: no dot.
-    const seen = chatScreen.chat.acted('read');
     await shell.chatTab.click();
     await expect(chatScreen.title).toHaveText('New chat');
     await expect(shell.chatDot).toBeVisible();
     await chatScreen.list.row(mine.chat.id).click();
-    await seen;
+    await chatScreen.chat.acted('read');
     await expect(shell.chatDot).toHaveCount(0);
 
     // A project's reply while Chat shows: the Projects screen behind it shows no project, so the

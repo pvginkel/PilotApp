@@ -75,12 +75,14 @@ test.describe('A tab’s badge', () => {
     await expect(chip).toHaveText('1 open above');
 
     // An unfold fills it again.
+    await timeline.written('fold', storm);
     await item.root.click();
     await expect(item.root).toHaveAttribute('data-folded', 'false');
     await expect(badge).toHaveAttribute('data-ring', 'false');
     await expect(chip).toHaveAttribute('data-muted', 'false');
 
     // A second item counted, the first folded again, fills it too.
+    await timeline.written('unfold', storm);
     await item.kind.click();
     await expect(item.root).toHaveAttribute('data-folded', 'true');
     await expect(badge).toHaveAttribute('data-ring', 'true');
