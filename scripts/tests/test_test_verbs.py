@@ -3,7 +3,8 @@ variables: a gate's selection is on as many workers as the whole suite, and so
 takes the test suite lock, and a list of tests alone is on one process and takes
 none. The frontend's unit suite, Core's two and the root's own never take it, and run
 whole. And the folders of the components: the names in such a list begin with them,
-and a selection goes by the folder of its app."""
+and a selection goes by the folder of its app. The docs' folders are components of a
+group that is no app."""
 
 import re
 import subprocess
@@ -142,9 +143,30 @@ def test_a_failed_tests_name_begins_with_its_components_folder(
     assert follow.FRONTEND == folders["projects:frontend-unit"]
 
 
+def _docs() -> dict[str, str]:
+    """The components of the group `docs`, which is no app, each with its folder."""
+    return {
+        name: made["cwd"]
+        for name, made in _components().items()
+        if name.startswith("docs:")
+    }
+
+
+def test_every_docs_folder_is_a_component_of_the_group_docs_by_its_apps_name() -> None:
+    # A page in a folder of none would have the root's tests run, not the docs' check.
+    folders = [found.relative_to(ROOT) for found in ROOT.glob("apps/*/docs")]
+
+    assert folders
+    assert _docs() == {"docs:root": "docs"} | {
+        f"docs:{folder.parts[1]}": folder.as_posix() for folder in folders
+    }
+
+
 def test_a_component_of_an_app_has_its_app_before_the_colon() -> None:
     components = _components()
     del components["root"]
+    for name in _docs():
+        del components[name]
 
     assert {name: name.partition(":")[0] for name in components} == {
         name: Path(made["cwd"]).parts[1] for name, made in components.items()
@@ -153,7 +175,12 @@ def test_a_component_of_an_app_has_its_app_before_the_colon() -> None:
 
 def test_a_component_of_an_app_is_in_the_folder_of_its_name() -> None:
     # The selections of its suites go by these folders.
-    folders = {name: made["cwd"] for name, made in _components().items() if ":" in name}
+    docs = _docs()
+    folders = {
+        name: made["cwd"]
+        for name, made in _components().items()
+        if ":" in name and name not in docs
+    }
 
     # A second suite in the frontend's folder.
     assert folders.pop("projects:frontend-unit") == folders["projects:frontend"]

@@ -97,12 +97,12 @@ with a `pyproject.toml` or a `package.json`, in the top-level `libs/` or in the 
 - **What an image copies** is from the app's folder and the libraries that the app uses, since a
   change anywhere else has no build make the image again.
 
-`kc project lint` holds it (`scripts/check-app-imports.py`), each component's on its own folder and
-the root's on the whole repository. It reads Python, TypeScript, stylesheets and pages, the settings
-where an alias or a search path is set, symbolic links and Dockerfiles, and its head lists what it
-refuses, such as Python that changes its search path or loads code by a path. It has no exceptions.
-A file that a program opens is no import, so a test may read one of another folder, and no shell
-script is read.
+`kc project lint` holds it (`scripts/check-app-imports.py`), that of each component of an app's on
+its own folder and the root's on the whole repository. It reads Python, TypeScript, stylesheets and
+pages, the settings where an alias or a search path is set, symbolic links and Dockerfiles, and its
+head lists what it refuses, such as Python that changes its search path or loads code by a path. It
+has no exceptions. A file that a program opens is no import, so a test may read one of another
+folder, no shell script is read, and no docs folder.
 
 Within today's app the dashboard and the rest are kept apart too, by [a rule of its
 own](../apps/projects/docs/change-rules.md#the-dashboard-and-the-main-app-import-nothing-of-each-other).

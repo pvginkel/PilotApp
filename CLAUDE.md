@@ -151,7 +151,7 @@ is resolved.
 PilotApp is a producer in the estate's federated architecture model. Its model is hand-authored in
 `docs/architecture/*.yaml`. `Jenkinsfile.architecture`, the job `AaC/PilotApp`, validates it
 against the architecture service on every push and archives it for AaC/Architecture to collect;
-`kc project lint` validates it too (`arch-validate`, in the `aac-tools` sidecar).
+the lint of `docs:root` validates it too (`arch-validate`, in the `aac-tools` sidecar).
 
 The model is kept current centrally, not from here: the central architecture update in
 `pvginkel/Architecture` (`tooling/fleet.py update`) reads the commits since the model last changed

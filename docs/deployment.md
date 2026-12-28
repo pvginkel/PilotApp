@@ -678,11 +678,11 @@ Three producers publish Pilot into the estate's architecture model, all register
   `app:pilot`, `app:pilot-ui`, `app:pilot-collector` and `app:pilot-codeproxy`, and
   `app:pilot-core`, one for Core whichever of its two images a container runs, the services they
   expose and what they consume, the collector the API's `/api/collector` routes, the editors' proxy
-  Keycloak and KubeCoder's controller, Core a database. `kc project lint` validates it;
-  `AaC/PilotApp` validates and archives it on every push to `main`. A change to what the app exposes
-  or consumes updates it. Every product carries `logo: pilot`, the Pilot mark from the Architecture
-  repo's logo library, which the model stamps onto every instance, service and interface behind
-  them.
+  Keycloak and KubeCoder's controller, Core a database. The lint of the component `docs:root`
+  validates it; `AaC/PilotApp` validates and archives it on every push to `main`. A change to what
+  the app exposes or consumes updates it. Every product carries `logo: pilot`, the Pilot mark from
+  the Architecture repo's logo library, which the model stamps onto every instance, service and
+  interface behind them.
 - **`pilot-deploy`** is production's, generated from PilotDeploy's chart with `config/prd/` by
   `AaC/PilotDeploy`, with the judgment layer in PilotDeploy's `architecture.yaml`. The job builds
   PilotDeploy's `prd`, so it runs on every promotion that moves `prd`, and a change on `main` to

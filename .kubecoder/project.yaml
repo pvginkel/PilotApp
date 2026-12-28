@@ -1,6 +1,7 @@
 projects:
   # A component of an app's is named <app>:<component>, <app> being its folder in
-  # apps/. `root` is the repository's own.
+  # apps/. `root` is the repository's own. `docs` is a group and no app: docs:<app>
+  # is an app's docs/, and docs:root the repository's.
   root:
     description: >-
       PilotApp monorepo — the repository's scripts and their tests, the suite
@@ -13,19 +14,16 @@ projects:
       # The formatter's check is on the tests alone: some of the scripts are not
       # laid out by it.
       - cexec modern-app uv run ruff format --check scripts/tests
-      # The links of every doc, here and in the apps: each leads to a file and a
-      # heading that are there.
+      # The links of every doc: each leads to a file and a heading that are there.
+      # The docs' own components, at the end of this file, run the same check. It is
+      # here for CLAUDE.md and README.md, which are the root's and link into both.
       - cexec modern-app uv run python scripts/check-doc-links.py
       # What each app takes from outside its folder: libraries alone, those it may
       # take by apps/dependencies.toml and names in its own files. Each component
-      # below runs the same check on its own folder, so that the lint of the one that
-      # breaks it is red. Here it is on the whole repository, for a change of that
-      # list.
+      # of an app's runs the same check on its own folder, so that the lint of the
+      # one that breaks it is red. Here it is on the whole repository, for a change
+      # of that list.
       - cexec modern-app uv run python scripts/check-app-imports.py
-      # The architecture-as-code producer CI validates in AaC/PilotApp.
-      # Exit 0 valid, 1 invalid, 2 transport — a 2 is the validation service,
-      # not this repository.
-      - cexec aac-tools arch-validate docs/architecture/*.yaml
     # The tests of the repository's own scripts, settings and pipeline
     # (scripts/tests/), whole, whatever the driver says changed: on one process,
     # so without the test suite lock, and with none of the driver's variables read.
@@ -219,3 +217,26 @@ projects:
       - cexec go go vet ./...
       - cexec go golangci-lint run ./...
       - cexec modern-app uv run --project ../../.. python ../../../scripts/check-app-imports.py .
+
+  # The docs, each docs/ folder a component, so that a change of a page runs its
+  # check and none of an app's or the root's. An app's new docs/ comes with its
+  # component here. The check of the links is on the whole repository in each,
+  # since the pages link to each other across the folders: a page or a heading gone
+  # from one can break a link in another.
+  docs:projects:
+    description: >-
+      The docs of today's app, a page per subject.
+    cwd: apps/projects/docs
+    lint:
+      - cexec modern-app uv run --project ../../.. python ../../../scripts/check-doc-links.py
+
+  docs:root:
+    description: >-
+      The docs on the whole repository, and the architecture model.
+    cwd: docs
+    lint:
+      - cexec modern-app uv run --project .. python ../scripts/check-doc-links.py
+      # The architecture-as-code producer CI validates in AaC/PilotApp.
+      # Exit 0 valid, 1 invalid, 2 transport — a 2 is the validation service,
+      # not this repository.
+      - cexec aac-tools arch-validate architecture/*.yaml

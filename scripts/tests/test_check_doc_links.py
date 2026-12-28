@@ -1,13 +1,15 @@
 """The check of the links in the docs (`scripts/check-doc-links.py`), a process of
 its own on an invented tree: a harbour with a page of docs at the root and one of
 its gauges' app. Which files it covers, what it refuses and how it says so, what
-is a link in Markdown and in HTML and what is none, and the anchor of a heading."""
+is a link in Markdown and in HTML and what is none, and the anchor of a heading. And
+the components of the repository whose lint runs it."""
 
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 from scripts.tests.support import ROOT, ends
 
@@ -26,6 +28,8 @@ GREEN = (
 )
 
 PAGE = "docs/page.md"
+
+CHECK = "scripts/check-doc-links.py"
 
 
 class Tree:
@@ -416,3 +420,18 @@ class TestNothingToCheck:
             "CLAUDE.md",
             "README.md",
         ]
+
+
+def test_the_lint_of_the_root_and_of_every_docs_folder_runs_the_check() -> None:
+    settings = yaml.safe_load((ROOT / ".kubecoder" / "project.yaml").read_text())
+    runs = {
+        name: [each for each in made.get("lint", []) if CHECK in each]
+        for name, made in settings["projects"].items()
+    }
+
+    # On the whole repository in each. The root's is for the two pages at the root.
+    assert runs.pop("root") == [f"cexec modern-app uv run python {CHECK}"]
+    for name, checks in runs.items():
+        up = "/".join([".."] * len(Path(settings["projects"][name]["cwd"]).parts))
+        command = f"cexec modern-app uv run --project {up} python {up}/{CHECK}"
+        assert checks == ([command] if name.startswith("docs:") else []), name

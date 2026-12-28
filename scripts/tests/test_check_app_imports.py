@@ -1,7 +1,7 @@
 """The check of what each app takes from outside its folder
 (`scripts/check-app-imports.py`), on an invented repository: each kind of crossing is
 refused, in each direction, in Python and in TypeScript, and each allowed use is
-passed. And the lint of every component runs it."""
+passed. And the lint of every component of an app's runs it."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -702,10 +702,13 @@ def test_an_app_takes_from_another_only_where_the_list_says_that_it_depends_on_i
     ]
 
 
-def test_the_lint_of_every_component_runs_the_check_on_its_own_folder() -> None:
+def test_the_lint_of_an_apps_every_component_runs_the_check_on_its_folder() -> None:
     settings = yaml.safe_load((ROOT / ".kubecoder" / "project.yaml").read_text())
     checked: dict[str, list[str]] = {}
-    for made in settings["projects"].values():
+    for name, made in settings["projects"].items():
+        # The check reads no docs folder.
+        if name.startswith("docs:"):
+            continue
         # A second component of a folder, as the frontend's unit suite, has no lint.
         runs = checked.setdefault(made.get("cwd", "."), [])
         runs += [each for each in made.get("lint", []) if CHECK in each]

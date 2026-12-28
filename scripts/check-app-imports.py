@@ -7,8 +7,8 @@ Usage, from anywhere in the repository to be checked:
     scripts/check-app-imports.py [<folder>]
 
 It checks the code in the folder, by default the current one. The lint of each
-component of `.kubecoder/project.yaml` runs it on the component's own, and the
-root's on the whole repository.
+component of an app's in `.kubecoder/project.yaml` runs it on the component's own,
+and the root's on the whole repository, where it reads no docs folder.
 
 `apps/dependencies.toml` says which apps each one depends on. What an app and a
 library is, and what a project names, `scripts/app_libraries.py` reads. A library is

@@ -21,12 +21,15 @@ actually reached it.
 ### 1. `apps/projects/docs/` and `docs/`
 
 Small topic docs, one subject each: one on an app sits in that app's own `docs/`, today's app's in
-`apps/projects/docs/`, and one on the whole repository in `docs/`, beside this plan. The design
-record in `../PilotAppSpecs/design/` is the input the application is built from, not its
-documentation: as slices build what it describes, the design *as built* lands in topic docs here (the
-record and its schema, the block DSL, the MCP tools, the sidecar protocol, the server's jobs, the
-deployment), and a topic doc never points a reader at the design record for how something works. This
-repo is public and the spec repo is not, so a doc here has to stand on its own.
+`apps/projects/docs/`, and one on the whole repository in `docs/`, beside this plan. An app's new
+`docs/` folder comes with its component in `.kubecoder/project.yaml`, `docs:<app>`
+([`suites.md`](suites.md#the-gate)), so the slice that writes the first page of Core's adds
+`docs:core`. The design record in `../PilotAppSpecs/design/` is the input the application is built
+from, not its documentation: as slices build what it describes, the design *as built* lands in topic
+docs here (the record and its schema, the block DSL, the MCP tools, the sidecar protocol, the
+server's jobs, the deployment), and a topic doc never points a reader at the design record for how
+something works. This repo is public and the spec repo is not, so a doc here has to stand on its
+own.
 
 The change discipline, this plan, the suites, the delivery and the slice testing strategy live in
 `docs/`. A slice that changes what they describe (a service that is now runnable, a live check that is
@@ -138,6 +141,7 @@ slice, is a live snapshot on a standing page, which `CLAUDE.md`'s rule on correc
 
 ```bash
 kc project build      # green, as before: the doc phase must not have moved code
+kc project lint --project docs:root   # green: every link of every page leads somewhere
 python3 ../PilotAppSpecs/design/tools/check_ledger.py --shipping NNN   # 0 errors: the feature ledger agrees with the record
 ```
 
@@ -146,9 +150,9 @@ run moves it when the slice completes, after this phase. `--shipping NNN`, with 
 counts the running slice as shipped, so that the rows this phase ticks are not errors and a real
 mistake is not lost among them; this phase runs it that way.
 
-Check that relative links resolve. Then commit, and push nothing. If the design record or the
-slice's own folder in `../PilotAppSpecs` needs anything, commit there separately: it is a separate
-git repo, and a working tree shared by parallel sessions, so stage files by name.
+Then commit, and push nothing. If the design record or the slice's own folder in `../PilotAppSpecs`
+needs anything, commit there separately: it is a separate git repo, and a working tree shared by
+parallel sessions, so stage files by name.
 
 ## When there is little to do
 

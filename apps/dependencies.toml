@@ -3,7 +3,7 @@
 # From an app that it depends on, an app takes the libraries of its libs/ and
 # nothing else. From the top-level libs/ every app may take, and needs no line for
 # it. No app depends on itself through others. `scripts/check-app-imports.py` holds
-# the code to it, in the lint of every component.
+# the code to it, in the lint of every component of an app's.
 
 core = []
 projects = []

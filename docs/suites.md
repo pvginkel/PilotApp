@@ -25,11 +25,17 @@ the verbs its own `.kubecoder/project.yaml` declares.
 **A component of an app's is `<app>:<component>`**, `<app>` its folder in `apps/` (D424): today's
 app has `projects:backend`, `projects:frontend`, `projects:frontend-unit`, `projects:sidecar`,
 `projects:collector` and `projects:codeproxy`, Core has `core:backend` and `core:frontend`, and
-`root` is the repository's own. `--project` takes one of these names and runs that component's verb
-alone. The build's stages, its Jobs and the suites of `run-suite` have names of their own, with no
-colon: Core's suites are `core-backend` and `core-frontend` there, and today's app's `backend`,
-`frontend-unit` and `frontend`. On this page the backend, the frontend and Playwright's suite are
-today's app's, but where Core's are named.
+`root` is the repository's own. **`docs` before the colon is a group and no app** (D440):
+`docs:projects` is `apps/projects/docs/`, `docs:root` the repository's `docs/`, and an app's new
+`docs/` folder comes with its `docs:<app>`. They have a lint and no test: the check of the links
+(`scripts/check-doc-links.py`), over every page of the repository in each, since the pages link to
+each other across the folders, and in `docs:root` also that of the [architecture
+model](deployment.md#the-architecture-model). `root` runs the first too, for `CLAUDE.md` and
+`README.md`. `--project` takes one of these names and runs that component's verb alone. The build's
+stages, its Jobs and the suites of `run-suite` have names of their own, with no colon: Core's suites
+are `core-backend` and `core-frontend` there, and today's app's `backend`, `frontend-unit` and
+`frontend`. On this page the backend, the frontend and Playwright's suite are today's app's, but
+where Core's are named.
 
 **In a slice's run the gate is the driver's** (D281), and no session runs a green row again to
 confirm it. When it runs, and over what, is in the `dev` plugin's `docs/run-loop.md`. In full it
@@ -109,8 +115,9 @@ The driver sets two variables on the `kc project test` of a phase's gate, each t
 named in their verdicts, one a line. The backend's and the frontend's `test` verbs then run their
 selection in place of the suite. The frontend's unit suite, the collector's, the sidecar's and the
 editors' proxy's run whole, and so do [the root's own](#the-roots-own-suite) and [Core's
-two](#cores-suites). A gate on the repository's own files alone, as `scripts/`, `docs/` or
-`.aiworkflowrc`, runs the root's suite and no other (D435).
+two](#cores-suites). A gate on the repository's own files alone, as `scripts/` or `.aiworkflowrc`,
+runs the root's suite and no other (D435), and one on a docs folder alone runs no suite: the lint of
+its component is all it has (D440).
 
 **What the changed paths select goes by the app they are in**, by its folder:
 
