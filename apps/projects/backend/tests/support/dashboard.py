@@ -15,7 +15,7 @@ writes the record, committed, to an app's database of its own, where
 
 import time
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -77,6 +77,7 @@ from app.models.reference import (
 from tests.support import transcripts
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.labels import COURSE, declared, work_unit
+from tests.support.supervisor import WAIT_SECONDS
 from tests.support.transcripts import CAMP, OTHER, SONNET, STARTED, SUB_AGENT
 
 ZONE = "Europe/Amsterdam"
@@ -429,17 +430,27 @@ def sent(db: DbSession) -> Iterator[list[str]]:
 
 
 @contextmanager
-def clock_stopped() -> Iterator[None]:
+def clock_stopped() -> Iterator[Callable[[float], None]]:
     """The dashboard engine's bounds on a clock standing still while the
-    block runs: what is left of a read's deadline, at its wait for a slot,
-    at a hold and at each statement, is its whole timeout, however long a
-    loaded run took to get there. Only `app.dashboard.bounds`' own name
-    `time` is replaced: its waits, a slot's and a hold's, still take their
-    timeout on threading's clock, and PostgreSQL still ends a statement at
-    its `statement_timeout`."""
-    stopped = time.monotonic()
-    with patch.object(bounds, "time", SimpleNamespace(monotonic=lambda: stopped)):
-        yield
+    block runs, but for the seconds the block moves it on by: what is left of
+    a read's deadline, at its wait for a slot, at a hold and at each
+    statement, is its whole timeout less those, however long a loaded run
+    took to get there. Only `app.dashboard.bounds`' own name `time` is
+    replaced: its waits, a slot's and a hold's, still take their timeout on
+    threading's clock, and PostgreSQL still ends a statement at its
+    `statement_timeout`. After `WAIT_SECONDS` the clock runs, so that a read
+    nothing lets go ends all the same."""
+    stopped = now = time.monotonic()
+
+    def move_on(seconds: float) -> None:
+        nonlocal now
+        now += seconds
+
+    def monotonic() -> float:
+        return now + max(time.monotonic() - stopped - WAIT_SECONDS, 0)
+
+    with patch.object(bounds, "time", SimpleNamespace(monotonic=monotonic)):
+        yield move_on
 
 
 @contextmanager

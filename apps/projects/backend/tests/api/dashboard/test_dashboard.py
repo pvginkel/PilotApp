@@ -41,6 +41,7 @@ from tests.support.dashboard import (
     locked,
     waiting,
 )
+from tests.support.supervisor import WAIT_SECONDS
 from tests.support.transcripts import OPUS, STARTED
 
 ADDRESS = "/api/dashboard/address"
@@ -319,7 +320,7 @@ class TestGetRows:
     def test_a_read_whose_client_left_ends_its_statement_and_frees_its_slot(
         self, committed: Flask
     ) -> None:
-        bounds = Bounds(timeout_seconds=30, at_once=1, pool=5)
+        bounds = Bounds(timeout_seconds=2 * WAIT_SECONDS, at_once=1, pool=5)
         engine = engine_of(committed)
 
         with (
@@ -335,7 +336,7 @@ class TestGetRows:
             assert ended(engine, running)
             with (
                 scoped_session(committed.container) as db,
-                bounds.read(db, time.monotonic() + 1) as read,
+                bounds.read(db, time.monotonic() + WAIT_SECONDS) as read,
             ):
                 assert read.execute(text("SELECT 1")).scalar_one() == 1
 

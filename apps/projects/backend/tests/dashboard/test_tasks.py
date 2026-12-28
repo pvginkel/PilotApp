@@ -37,6 +37,7 @@ from tests.support.dashboard import (
     record,
     waiting,
 )
+from tests.support.supervisor import WAIT_SECONDS
 from tests.support.tasks import after, holding
 
 NOW = datetime(2026, 11, 20, tzinfo=UTC)
@@ -180,7 +181,7 @@ def streams(committed: Flask) -> Iterator[dict[str, SSEConnection]]:
 @pytest.fixture
 def bounds(committed: Flask) -> Iterator[Bounds]:
     """The committed app's engine under a bounds of the test's."""
-    held = Bounds(timeout_seconds=30, at_once=2, pool=5)
+    held = Bounds(timeout_seconds=2 * WAIT_SECONDS, at_once=2, pool=5)
     with committed.container.dashboard_bounds.override(providers.Object(held)):
         yield held
 
@@ -262,7 +263,7 @@ class TestCountsStarter:
             assert ended(engine, running)
             with (
                 scoped_session(container) as db,
-                bounds.read(db, time.monotonic() + 5, count=True) as read,
+                bounds.read(db, time.monotonic() + WAIT_SECONDS, count=True) as read,
             ):
                 assert read.execute(text("SELECT 1")).scalar_one() == 1
 
