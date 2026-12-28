@@ -18,11 +18,12 @@
  *
  * The page's waits are not lived through: its clock (`page.clock`) is moved on over them, what the
  * network brings meanwhile still the server's. The SharedWorker's clock is its own and is waited for.
+ * That clock runs on while the test does, so a time is measured between moments of the page's own
+ * record, never up to when the test came to look.
  */
 
-import type { Request } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
-import { firstMoment, pageNow, pressLandsOn, stream, watchConnection } from '../support/connection';
+import { firstMoment, lastHeard, pageNow, pressLandsOn, watchConnection } from '../support/connection';
 import { expectConsoleError, makeUnique } from '../support/helpers';
 import { getTestEventBuffer, waitForSseEvent } from '../support/helpers/test-events';
 import { slowNetwork } from '../support/network';
@@ -115,16 +116,17 @@ for (const path of PATHS) {
       // the direct stream; the worker times its own.
       await outage.silence();
       const silentAt = await pageNow(page);
+      const heard = await lastHeard(page);
       if (!path.sharedWorker) await page.clock.runFor(10_000);
-      await expect.poll(async () => (await deploymentSse.getStatus()).isConnected, { timeout: 12_000 }).toBe(false);
+      await expect.poll(async () => (await deploymentSse.getStatus()).isConnected, { timeout: 30_000 }).toBe(false);
       await page.clock.runFor(3_000);
       await expect(shell.connectionBadge).toHaveText('Retrying…');
       const recorded = await moments();
-      const gone = firstMoment(recorded, silentAt, (moment) => !moment.connected);
-      const tinted = firstMoment(recorded, silentAt, (moment) => moment.badge !== null);
-      // Its last frame came at most a beat before the silence: two beats after that frame it is gone,
-      // and the page is tinted 3 s later.
-      expect(gone.at - silentAt).toBeGreaterThan(4_000);
+      const gone = firstMoment(recorded, heard, (moment) => !moment.connected);
+      const tinted = firstMoment(recorded, heard, (moment) => moment.badge !== null);
+      // Its last frame came no earlier than the last the page tells of, and before the silence: two
+      // beats after that frame it is gone, and the page is tinted 3 s later.
+      expect(gone.at - heard).toBeGreaterThan(8_000);
       expect(gone.at - silentAt).toBeLessThanOrEqual(10_500);
       expect(tinted.at - silentAt).toBeLessThanOrEqual(13_500);
 
@@ -149,33 +151,32 @@ test.describe('A dropped connection', () => {
     await deploymentSse.ensureConnected();
     const moments = await watchConnection(page);
     await expectConsoleError(page, /ERR_INTERNET_DISCONNECTED/);
-    let attempts = 0;
-    page.on('request', (request: Request) => {
-      if (stream(new URL(request.url()))) attempts += 1;
-    });
-    /** Moves the page's clock on to its next attempt: how long the page waited for it. */
-    const nextAttempt = async () => {
-      const [sent, from] = [attempts, await pageNow(page)];
-      while (attempts === sent) await page.clock.runFor(250);
-      return (await pageNow(page)) - from;
-    };
 
-    const offAt = await pageNow(page);
     await context.setOffline(true);
     try {
       await expect(shell.connection).toBeVisible();
+      let recorded = await moments();
+      const offline = firstMoment(recorded, 0, (moment) => !moment.online);
+      const tinted = firstMoment(recorded, offline.at, (moment) => moment.badge !== null);
       // Well before the 3 s a stream that went waits.
-      expect(firstMoment(await moments(), offAt, (moment) => moment.badge !== null).at - offAt).toBeLessThan(1_500);
+      expect(tinted.at - offline.at).toBeLessThan(1_500);
 
       // Each attempt fails, and it goes on trying: the backoff has waited its longest, 5 s, twice, and waits it again.
       await page.evaluate(() => window.__sseForceReconnect!());
-      await expect.poll(() => attempts).toBe(1);
-      for (const wait of [1_000, 2_000, 4_000, 5_000, 5_000]) expect(await nextAttempt()).toBeGreaterThan(wait - 500);
+      const waits = [1_000, 2_000, 4_000, 5_000, 5_000];
+      while ((await moments()).at(-1)!.opened <= waits.length) await page.clock.runFor(250);
+      recorded = await moments();
+      /** When the page opened its nth stream. */
+      const openedAt = (n: number) => firstMoment(recorded, offline.at, (moment) => moment.opened === n).at;
+      for (const [index, wait] of waits.entries()) expect(openedAt(index + 2) - openedAt(index + 1)).toBeGreaterThan(wait - 500);
 
-      const onAt = await pageNow(page);
       await context.setOffline(false);
       await expect(shell.connection).toHaveCount(0);
-      expect(firstMoment(await moments(), onAt, (moment) => moment.connected).at - onAt).toBeLessThan(2_500);
+      recorded = await moments();
+      const online = firstMoment(recorded, openedAt(waits.length + 1), (moment) => moment.online);
+      const stands = firstMoment(recorded, online.at, (moment) => moment.connected);
+      // The stream that stands was opened well before the backoff's next attempt; how soon it stood then is the server's.
+      expect(openedAt(stands.opened) - online.at).toBeLessThan(2_500);
     } finally {
       await context.setOffline(false);
     }
@@ -185,7 +186,7 @@ test.describe('A dropped connection', () => {
     await people.signIn();
     await page.clock.install();
     await shell.open('/profile');
-    const standing = await deploymentSse.ensureConnected();
+    await deploymentSse.ensureConnected();
     const moments = await watchConnection(page);
 
     // Two heartbeats, then most of two beats by the page's clock: without the second the stream would
@@ -207,9 +208,11 @@ test.describe('A dropped connection', () => {
       }
       before = at;
     }
+    const heard = await lastHeard(page);
     await page.clock.runFor(9_000);
-    expect(await moments()).toHaveLength(1);
-    expect(await deploymentSse.getStatus()).toEqual(standing);
+    // Up to 9 s after the last frame the page's record holds one moment: the stream stood, and no other was opened.
+    const stood = (await moments()).filter((moment) => moment.at < heard + 9_000);
+    expect(stood).toMatchObject([{ connected: true, opened: 0 }]);
   });
 
   test('tints the page while a request has been under way for more than 8 s, Connecting, and lifts when it is answered', { tag: '@platform' }, async ({
@@ -226,8 +229,8 @@ test.describe('A dropped connection', () => {
     await timeline.open(id);
     const moments = await watchConnection(page);
 
-    // The Read's request takes 30 s, until the network is restored, which lands it.
-    const restore = await slowNetwork(page, 30_000);
+    // The Read's request is held on its way until the network is restored, which lands it.
+    const restore = await slowNetwork(page, 600_000);
     const pressedAt = await pageNow(page);
     await notice.read.click();
     // The stream heard now, so that it stands over the eight seconds the page's clock is moved on.

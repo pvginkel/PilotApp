@@ -8,9 +8,7 @@
 
 import { expect, type Page } from '@playwright/test';
 import { expectConsoleError } from './helpers';
-
-/** The live stream's requests, `/api/sse/stream?request_id=…`. */
-export const stream = (url: URL): boolean => url.pathname === '/api/sse/stream';
+import { getTestEventBuffer } from './helpers/test-events';
 
 export class Outage {
   constructor(
@@ -48,11 +46,14 @@ export class Outage {
   }
 }
 
-/** How the page stood from a moment on: whether its stream stood, and the tint's badge or none. */
+/** How the page stood from a moment on: whether its browser was online and its stream stood, and the tint's badge or none. */
 interface ConnectionMoment {
   /** The page's `performance.now()`. */
   at: number;
+  online: boolean;
   connected: boolean;
+  /** The streams the page has opened since the record began, each counted as it is opened; the SharedWorker's are its own. */
+  opened: number;
   badge: string | null;
 }
 
@@ -60,19 +61,33 @@ type Watched = { connectionMoments: ConnectionMoment[]; lookAtConnection: () => 
 
 /**
  * Records each change of how the page stands, read by the returned call: the tint as the page
- * draws it, the stream every 25 ms and at each read.
+ * draws it, the browser's network and a stream's opening as the page meets them, whether the
+ * stream stands every 25 ms and at each read.
  */
 export async function watchConnection(page: Page): Promise<() => Promise<ConnectionMoment[]>> {
   await page.evaluate(() => {
     const moments: ConnectionMoment[] = [];
+    let opened = 0;
     const look = () => {
+      const online = navigator.onLine;
       const connected = window.__deploymentSseControls?.getStatus().isConnected ?? false;
       const badge = document.querySelector('[data-testid="shell.connection.badge"]')?.textContent ?? null;
       const last = moments.at(-1);
-      if (last === undefined || last.connected !== connected || last.badge !== badge) moments.push({ at: performance.now(), connected, badge });
+      if (last?.online === online && last.connected === connected && last.opened === opened && last.badge === badge) return;
+      moments.push({ at: performance.now(), online, connected, opened, badge });
     };
     look();
     window.setInterval(look, 25);
+    // Captured, so that the record has the moment before the app acts on it.
+    window.addEventListener('offline', look, { capture: true });
+    window.addEventListener('online', look, { capture: true });
+    window.EventSource = class extends window.EventSource {
+      constructor(url: string | URL, init?: EventSourceInit) {
+        super(url, init);
+        opened += 1;
+        look();
+      }
+    };
     new MutationObserver(look).observe(document.body, { subtree: true, childList: true, characterData: true });
     Object.assign(window, { connectionMoments: moments, lookAtConnection: look });
   });
@@ -86,6 +101,18 @@ export async function watchConnection(page: Page): Promise<() => Promise<Connect
 
 /** The page's clock now. */
 export const pageNow = (page: Page): Promise<number> => page.evaluate(() => performance.now());
+
+/**
+ * When the page last heard its stream, on the page's clock: the last of the frames its test events
+ * tell of. The SharedWorker tells the page of no heartbeat, so its stream can have been heard since.
+ */
+export async function lastHeard(page: Page): Promise<number> {
+  const origin = await page.evaluate(() => performance.timeOrigin);
+  const { events } = getTestEventBuffer(page).snapshot(0);
+  const frame = events.filter((event) => event.kind === 'sse' && (event.phase === 'open' || event.phase === 'message')).at(-1);
+  if (frame === undefined) throw new Error('The page has heard no frame of its stream');
+  return Date.parse(frame.timestamp) - origin;
+}
 
 /** The first moment from `after` on that `test` holds for, or a failure naming what was recorded. */
 export function firstMoment(moments: ConnectionMoment[], after: number, test: (moment: ConnectionMoment) => boolean): ConnectionMoment {
