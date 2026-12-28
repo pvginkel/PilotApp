@@ -286,7 +286,8 @@ describe('The line', () => {
   });
 });
 
-test('closing the tab showing shows the one that showed before it, the middle button closes a tab, Close all every one, and the line hides once the last closes', async () => {
+// Some thirty presses and looks in turn, under two seconds on a quiet host, have outlasted Vitest's own 15 s on a busy one.
+test('closing the tab showing shows the one that showed before it, the middle button closes a tab, Close all every one, and the line hides once the last closes', { timeout: 60_000 }, async () => {
   const five = Object.entries({ a: 'Alpha', b: 'Bravo', c: 'Charlie', d: 'Delta', e: 'Echo' }).map(([id, title]) => document(id, title));
   const { at, line, first, closeAll, keys, tab, listed, open, tabbed, title } = await drawn({ id: own('close'), documents: five });
   for (const { id } of five) {
