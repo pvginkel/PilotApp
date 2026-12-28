@@ -14,8 +14,10 @@ from prometheus_client.metrics import MetricWrapperBase
 from app.services.supervisor import LoopHandle, LoopRun, Supervisor
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
 
-# The longest a test waits for a thread to get somewhere.
-WAIT_SECONDS = 5.0
+# The longest a test waits for a thread to get somewhere. It is there to catch a
+# thread that hangs, and no test passes by waiting it out: a thread that only
+# gets no CPU on a busy host, which can take seconds, still makes it.
+WAIT_SECONDS = 30.0
 
 type Supervise = Callable[..., tuple[Supervisor, LifecycleCoordinator]]
 """The `supervise` fixture: builds a supervisor on a lifecycle coordinator of
