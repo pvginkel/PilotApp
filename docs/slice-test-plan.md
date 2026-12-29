@@ -16,11 +16,11 @@ changed](deployment.md#the-parts-a-build-runs), and the root's suite where the r
 it is green, it has every app's images at `dev-<n>`, `pilot`, `pilot-ui`, `pilot-sync`,
 `pilot-collector`, `pilot-codeproxy`, `pilot-core` and `pilot-core-ui`, and pins all of them but
 `pilot-sync` for both stages in `pvginkel/PilotDeploy`'s `main`, from which Argo CD rolls the
-Application `pilot-dev`: the pod behind `https://pilot-dev.home`, internal, whose sessions and
-environments are `kubecoder-dev`'s, and beside it Core's. A push of docs or environment
-configuration alone builds and rolls nothing ([Following a
-build](slice-delivery.md#following-a-build)). Production, `pilot-prd` behind
-`https://pilot.ginbov.nl`, which the operator and their wife use, follows PilotDeploy's `prd`
+Application `pilot-dev`: Core's pod, which `https://pilot-dev.home`, internal, leads to and whose
+page server passes the site on, and behind it Pilot's own, today's app's, whose sessions and
+environments are `kubecoder-dev`'s. A push of docs or environment configuration alone builds and
+rolls nothing ([Following a build](slice-delivery.md#following-a-build)). Production, `pilot-prd`
+behind `https://pilot.ginbov.nl`, which the operator and their wife use, follows PilotDeploy's `prd`
 branch, which only `PilotApp/Promote-PRD` moves, and only the operator starts it.
 
 **The run loop's driver delivers the slice before this session starts**
@@ -60,7 +60,9 @@ a finding.
 
 **A rollout that failed, and a read that failed under the roll check, are looked into before anything
 below**: the read by the times in the check's files, the rollout by [what the stage
-runs](slice-test-deployed.md#after-a-rollout-that-failed).
+runs](slice-test-deployed.md#after-a-rollout-that-failed). After a push that moved the site's name
+to another Service, a failed read outside the gap is the front door's inside [one
+window](slice-delivery.md#a-push-that-moves-a-sites-name), and a finding anywhere else.
 
 **A push of which the dispatch says that no command follows it is followed here**, to the end of the
 build it started. It is of a repo that `.aiworkflowrc`'s `[delivery]` has no entry for, as
@@ -133,7 +135,7 @@ Then the stack's own checks, each expected to answer `200`:
 ```bash
 curl -s -m 10 http://localhost:3501/health/readyz      # "status": "ok": checks.database "ok"
 curl -s -m 10 -o /dev/null -w '%{http_code}\n' http://localhost:3500/
-curl -s -m 10 http://localhost:3500/api/auth/self      # through the Vite proxy; the dev stack runs without OIDC, as "Local Admin"
+curl -s -m 10 http://localhost:3500/api/projects/ui/auth/self      # through the Vite proxy; the dev stack runs without OIDC, as "Local Admin"
 ```
 
 A check that opens an editor in the stack first sets up what [an editor needs
@@ -205,6 +207,10 @@ PilotDeploy commit that carries the slice and the build `<n>` it pins named in i
 production goes on running the release before it, and the slice's change is on dev alone. What
 production then shows its users is the operator's to see; nothing here signs in to
 `https://pilot.ginbov.nl`.
+
+**Where the close-out has an entry on the promotion already**, with the steps of the slice's own
+that go with it, no second one is made. That entry is amended (`amend <id> --replace <old> <new>`)
+with the commit and the build, at the line it keeps for them.
 
 A slice whose change to PilotProjects needs the store reset ends its close-out with an `action`
 entry that names the store's update ([`store-update.md`](../apps/projects/docs/store-update.md)) on production, which an

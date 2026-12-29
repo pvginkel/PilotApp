@@ -115,32 +115,32 @@ and only that, before it runs again: step 1's seed recreates the database step 8
    show the token works: the fleet consumer's list of the controller's environments is
    authenticated.
 
-2. **Two projects, and the first work item placed by repository.** The record's testing route
-   `POST /api/testing/projects` makes two open projects of `ada`'s, each with a slug of its own,
+2. **Two projects, and the first work item placed by repository.** The record's testing route `POST
+   /api/projects/testing/projects` makes two open projects of `ada`'s, each with a slug of its own,
    `project-<12 hex>`, the name its environment takes. The SSE stream is held first, as a browser
-   holds it. The record's testing route `POST /api/testing/projects/<id>/work` places a work item in
-   the first by repository, as the brain places one: its Work keeps `repo`, and its Session is
-   `starting` with no Environment. Once the request commits, its start finds no free environment of
-   Pilot's own made from the repository and creates one (`POST /environments`, `managed: true`,
-   named the project's slug), commits its row, Pilot's own (`server_created_at`, `repo`), as the
-   Session's Environment, and awaits its bring-up; then the headless create in `cwd`, then the
-   brief as Turn 1. The route answers the work item's id, its Session's too; the subscribe follows
-   its `201`:
+   holds it. The record's testing route `POST /api/projects/testing/projects/<id>/work` places a
+   work item in the first by repository, as the brain places one: its Work keeps `repo`, and its
+   Session is `starting` with no Environment. Once the request commits, its start finds no free
+   environment of Pilot's own made from the repository and creates one (`POST /environments`,
+   `managed: true`, named the project's slug), commits its row, Pilot's own (`server_created_at`,
+   `repo`), as the Session's Environment, and awaits its bring-up; then the headless create in
+   `cwd`, then the brief as Turn 1. The route answers the work item's id, its Session's too; the
+   subscribe follows its `201`:
 
    ```bash
    for n in 1 2; do
-     curl -s -m 10 -X POST http://localhost:3501/api/testing/projects -H 'Content-Type: application/json' \
+     curl -s -m 10 -X POST http://localhost:3501/api/projects/testing/projects -H 'Content-Type: application/json' \
        -d '{"members": ["ada"]}' | sed -n 's/.*"id": *"\([^"]*\)".*/\1/p' > tmp/fleet/project-$n
      psql "$(cat tmp/fleet/db)" -Atc "select slug from projects where id = '$(cat tmp/fleet/project-$n)'" | tee tmp/fleet/slug-$n   # project-<12 hex>
    done
-   timeout 1500 curl -sN 'http://localhost:3501/api/sse/stream?request_id=fleet-check' > tmp/fleet/sse &
+   timeout 1500 curl -sN 'http://localhost:3501/api/projects/ui/sse/stream?request_id=fleet-check' > tmp/fleet/sse &
    timeout 30 sh -c 'until grep -q "^event: ready" tmp/fleet/sse; do sleep 0.5; done'
    printf '{"repo": "pvginkel/KubeCoderTestRepo", "cwd": "/work/KubeCoderTestRepo", "title": "Fleet check", "brief": "%s"}' \
      "List the files at the root of this repository, then say in one sentence how many there are." > tmp/fleet/start.json
-   curl -s -m 30 -w '\n%{http_code}\n' -X POST "http://localhost:3501/api/testing/projects/$(cat tmp/fleet/project-1)/work" \
+   curl -s -m 30 -w '\n%{http_code}\n' -X POST "http://localhost:3501/api/projects/testing/projects/$(cat tmp/fleet/project-1)/work" \
      -H 'Content-Type: application/json' -d @tmp/fleet/start.json | tee tmp/fleet/started-1   # {"id": ...} 201
    sed -n 's/.*"id": *"\([^"]*\)".*/\1/p' tmp/fleet/started-1 > tmp/fleet/session-1
-   curl -s -m 10 -o /dev/null -w '%{http_code}\n' -X POST "http://localhost:3501/api/sessions/$(cat tmp/fleet/session-1)/stream" \
+   curl -s -m 10 -o /dev/null -w '%{http_code}\n' -X POST "http://localhost:3501/api/projects/ui/sessions/$(cat tmp/fleet/session-1)/stream" \
      -H 'Content-Type: application/json' -d '{"request_id": "fleet-check", "view": "fleet-check"}'   # 204
    ```
 
@@ -204,7 +204,7 @@ and only that, before it runs again: step 1's seed recreates the database step 8
      python3 -c 'import json, sys; print(json.load(sys.stdin)["name"])'                     # None
    printf 'Written before the reset.\n' | curl -s -m 15 -o /dev/null -w '%{http_code}\n' -X PUT --data-binary @- \
      -H "Authorization: Bearer $PILOT_DEV_CONTROLLER_TOKEN" "https://kubecoder-dev.home/environments/$ENV/file?path=/work/KubeCoderTestRepo/pilot-fleet-check.txt"   # 204
-   curl -s -m 30 -w '\n%{http_code}\n' -X POST "http://localhost:3501/api/testing/projects/$(cat tmp/fleet/project-2)/work" \
+   curl -s -m 30 -w '\n%{http_code}\n' -X POST "http://localhost:3501/api/projects/testing/projects/$(cat tmp/fleet/project-2)/work" \
      -H 'Content-Type: application/json' -d @tmp/fleet/start.json | tee tmp/fleet/started-2   # {"id": ...} 201
    sed -n 's/.*"id": *"\([^"]*\)".*/\1/p' tmp/fleet/started-2 > tmp/fleet/session-2
    ```
@@ -235,7 +235,7 @@ and only that, before it runs again: step 1's seed recreates the database step 8
    thread's block starts and text deltas as `partial` frames:
 
    ```bash
-   curl -s -m 10 "http://localhost:3501/api/sessions/$(cat tmp/fleet/session-1)/records?limit=1000" > tmp/fleet/records.json
+   curl -s -m 10 "http://localhost:3501/api/projects/ui/sessions/$(cat tmp/fleet/session-1)/records?limit=1000" > tmp/fleet/records.json
    python3 - <<'PY'
    import collections, json
    page = json.load(open("tmp/fleet/records.json"))
@@ -362,14 +362,15 @@ editor "does not answer".
 
 ## On the dev stage
 
-On the dev stage a check delivers a card's change of state through the record's testing route
-`POST /api/testing/tracker-events/youtrack` ([`waits.md`](waits.md)). The dev stage's store is wired,
-and a check that needs it works it ([step 4.7](../../../docs/slice-test-deployed.md#the-steps)). The
-KubeCoder controller is wired: what Pilot does with it is proven on two real turns against
-`kubecoder-dev` ([the fleet's live check](#the-fleets-live-check)), and `pilot-dev` shows that its
-backend reaches that controller ([step 4.3](../../../docs/slice-test-deployed.md#the-steps)). A check
-that needs a work item on the dev stage places one by repository through the record's testing route
-`POST /api/testing/projects/<id>/work` ([`projects.md`](projects.md)), whose start makes or takes an
-environment of Pilot's own on `kubecoder-dev`, which needs that controller up; where it does not
+On the dev stage a check delivers a card's change of state through the record's testing route `POST
+/api/projects/testing/tracker-events/youtrack` ([`waits.md`](waits.md)). The dev stage's store is
+wired, and a check that needs it works it once it runs the slice's sidecar, which the store's update
+there brings ([step 4.7](../../../docs/slice-test-deployed.md#the-steps)). The KubeCoder controller
+is wired: what Pilot does with it is proven on two real turns against `kubecoder-dev` ([the fleet's
+live check](#the-fleets-live-check)), and `pilot-dev` shows that its backend reaches that controller
+([step 4.3](../../../docs/slice-test-deployed.md#the-steps)). A check that needs a work item on the
+dev stage places one by repository through the record's testing route `POST
+/api/projects/testing/projects/<id>/work` ([`projects.md`](projects.md)), whose start makes or takes
+an environment of Pilot's own on `kubecoder-dev`, which needs that controller up; where it does not
 answer, the dev stage's gold bar reads the controller unreachable, and what the check would prove is
 *not verified*.

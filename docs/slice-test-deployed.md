@@ -16,11 +16,12 @@ deploy's](slice-delivery.md#a-stages-first-deploy) run after its step 5: until P
 Steps 1 to 5 and 8 only read, through the read-only kubeconfig (`cexec iac kubectl`), which cannot
 read Secrets, exec, port-forward or proxy; step 6 signs in, and step 7 may write.
 
-Once the slice is delivered and [the roll check](slice-delivery.md#the-roll-check) has ended, the
-old pod is gone and the new one ready, so the label names one running pod, the one the push produced.
-A pod that an eviction ended stays listed beside it, and the selector leaves it out. Core, the second
-app, has a pod and a label of its own, and the Application is `Healthy` (step 1) only with both pods
-ready:
+Two pods serve the site: Core's, whose page server is what `https://pilot-dev.home` leads to, and
+Pilot's own, today's app's, which Core's page server passes the site on to. Each has a label of its
+own, and the Application is `Healthy` (step 1) only with both ready. Once the slice is delivered and
+[the roll check](slice-delivery.md#the-roll-check) has ended, every old pod that the push rolled is
+gone and its new one ready, so each label names one running pod. A pod that an eviction ended stays
+listed beside it, and the selector leaves it out:
 
 ```bash
 POD=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot --field-selector=status.phase=Running -o name | cut -d/ -f2)
@@ -34,12 +35,12 @@ Pilot's pod and Core's, each with its images, its events and `migrate`'s log, an
 readiness, beside the diagnosis the follow left in its folder. No result they expect is taken for
 granted then.
 
-- **Pilot's pod does not run the slice's images or its chart, or is not ready**: steps 4 to 7 show
-  nothing of the slice, and are not run. What the operator has to read of it is the cause, what the
-  stage runs meanwhile, and what mends it, as [a sync run
-  again](slice-delivery.md#a-sync-run-again).
-- **Pilot's pod runs the slice's images and its chart, and is ready**, as after a sync that failed on
-  another resource, Core's pod among them, or ended late: every step is made.
+- **One of the two does not run the slice's images or its chart, or is not ready**: steps 4 to 7
+  show nothing of the slice, and are not run. With either pod not ready the site is down. What the
+  operator has to read of it is the cause, what the stage runs meanwhile, and what mends it, as [a
+  sync run again](slice-delivery.md#a-sync-run-again).
+- **Both run the slice's images and its chart, and are ready**, as after a sync that failed on
+  another resource or ended late: every step is made.
 
 What either makes of a criterion, and how the cause reaches the operator, the dispatch says.
 
@@ -149,9 +150,9 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    ```
 
    Never through `https://pilot-dev.home/health/readyz`: `/health/` is registered at the app root,
-   outside `/api/`, and the UI's nginx answers every such path with `index.html` and `200`, ready
-   backend or not (ElectronicsInventory's `https://parts.ginbov.nl/health/readyz` does today:
-   `200`, `text/html`). This pod reaches pod IPs directly.
+   outside `/api/`, and the UI's nginx, which Core's page server passes the path on to, answers
+   every such path with `index.html` and `200`, ready backend or not. This pod reaches pod IPs
+   directly.
 
    The controller's `/readyz` asks for no token. What shows the token works is the fleet
    consumer's connect line in the backend's log, `Fleet stream connected; <n> environments listed`,
@@ -189,30 +190,35 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
 
    The Secrets themselves are unreadable here: the running backend (step 3's database connection and
    fleet stream, step 6's sign-in, the store's sync calls answered with no `401`, a public key from
-   `GET /api/web-push`) is what shows they reached it, and Core's own its readiness (step 3).
+   `GET /api/projects/ui/web-push`) is what shows they reached it, and Core's own its readiness
+   (step 3).
 
 5. **The site and its certificate.** `200`, curl exit `0`, against the homelab root alone; the
-   certificate the homelab CA's (issuer `homelab-ca Intermediate CA`), for `pilot-dev.home`; the
-   Service carries `nginx.webathome.org/server-name: pilot-dev.home`,
-   `nginx.webathome.org/is-public: "false"` and `nginx.webathome.org/enable-ssl: "yes"`, from which
-   the homelab DNS publishes the name and the front door serves it with that certificate:
+   certificate the homelab CA's (issuer `homelab-ca Intermediate CA`), for `pilot-dev.home`. Pilot's
+   address is on the Service `pilot-core`, Core's: it carries `nginx.webathome.org/server-name:
+   pilot-dev.home`, `nginx.webathome.org/is-public: "false"` and `nginx.webathome.org/enable-ssl:
+   "yes"`, from which the homelab DNS publishes the name and the front door serves it with that
+   certificate. The Service `pilot`, Pilot's own pod's, carries none of `nginx.webathome.org/`, and
+   has Prometheus's three, `prometheus.io/port: "3501"` among them:
 
    ```bash
    mkdir -p tmp/ca-none
    curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none -o /dev/null -w '%{http_code}\n' https://pilot-dev.home/; echo "exit $?"
    echo | openssl s_client -connect pilot-dev.home:443 -servername pilot-dev.home 2>/dev/null | openssl x509 -noout -issuer -subject -ext subjectAltName -enddate
-   cexec iac kubectl -n pilot-dev get service pilot -o jsonpath='{.metadata.annotations}{"\n"}'
+   cexec iac kubectl -n pilot-dev get service pilot-core pilot -o jsonpath='{range .items[*]}{.metadata.name} {.metadata.annotations}{"\n"}{end}'
    ```
 
    Not plain `curl`: the system bundle holds the public CAs beside the homelab root, and curl reads
    `/etc/ssl/certs` as its CA path even beside `--cacert`, hence the empty `--capath`. Exit `60` is
    a certificate the homelab root does not vouch for, or one for another name: the front door serves
    its default certificate for a host it has no certificate for. Exit `6` is a name that does not
-   resolve yet. After the first sync the homelab DNS publishes the name, and the front door's
-   manager (`nginx-prd`, Deployment `nginxmanager`) requests the site's first certificate from the
-   homelab step-ca, so retry for ten minutes; past that it is a finding, with `cexec iac kubectl -n
-   nginx-prd logs deploy/nginxmanager --all-containers` beside it. `pilot-dev.home` is internal: it
-   resolves on the LAN alone, and there is no outside path to check.
+   resolve yet, as for up to half a minute after [a push that moved it to another
+   Service](slice-delivery.md#a-push-that-moves-a-sites-name). After the first sync the homelab DNS
+   publishes the name, and the front door's manager (`nginx-prd`, Deployment `nginxmanager`)
+   requests the site's first certificate from the homelab step-ca, so retry for ten minutes; past
+   that it is a finding, with `cexec iac kubectl -n nginx-prd logs deploy/nginxmanager
+   --all-containers` beside it. `pilot-dev.home` is internal: it resolves on the LAN alone, and
+   there is no outside path to check.
 
    Pilot's MCP server's host the same way: `https://pilot-dev-mcp.home/health/readyz` answers `200`
    `{"status":"ok"}` against the homelab root alone, a `POST /mcp` with no bearer `401`, a
@@ -220,11 +226,12 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    an `mcp` container that started without the surface's settings
    ([`deployment.md`](deployment.md)), and the Service `pilot-mcp` carries
    `server-name: pilot-dev-mcp.home`, `is-public: "false"` and `enable-ssl: "yes"`. The site never
-   reaches the worker's routes: the UI's nginx answers a `POST` to
-   `https://pilot-dev.home/tools/pilot-work/documents` itself, `405` `text/html`
-   ([`mcp.md`](../apps/projects/docs/mcp.md)). Everything under `/code/` is the editors' proxy's: with no sign-in it
-   answers `401`, an empty body to curl, where the UI's nginx's own `502` page is a proxy that does
-   not run ([`codeproxy.md`](../apps/projects/docs/codeproxy.md#when-an-editor-cannot-answer)):
+   reaches the worker's routes: Core's page server knows nothing of them and passes a `POST` to
+   `https://pilot-dev.home/tools/pilot-work/documents` on as any other, and the UI's nginx answers
+   it itself, `405` `text/html` ([`mcp.md`](../apps/projects/docs/mcp.md)). Everything under
+   `/code/` is the editors' proxy's: with no sign-in it answers `401`, an empty body to curl, where
+   the UI's nginx's own `502` page is a proxy that does not run
+   ([`codeproxy.md`](../apps/projects/docs/codeproxy.md#when-an-editor-cannot-answer)):
 
    ```bash
    curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none -w '\n%{http_code}\n' https://pilot-dev-mcp.home/health/readyz
@@ -235,18 +242,25 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    cexec iac kubectl -n pilot-dev get service pilot-mcp -o jsonpath='{.metadata.annotations}{"\n"}'
    ```
 
-   Core's page has no name at the front door: its Service, `pilot-core`, carries no annotation of
-   `nginx.webathome.org/`. Inside the cluster, where this pod is too, the Service answers with the
-   page, `200` `text/html`, whose heading, `Core`, its script draws. `/version.json` names the
-   commit its image was built from, an earlier build's where Core did not change since, never
-   `unknown`, and `/api/ui-setup` is its backend's answer through the page server, `"stage": "dev"`
-   in it:
+   **Core's page server passes every address on but these**, which it answers itself:
+
+   - `/health`, its own health check: `200` and `healthy`;
+   - `/api/projects` with nothing behind it, and whatever is under `/api/` and not under
+     `/api/projects/`: a JSON `404` whose `error` is `No app has this address`.
+
+   An address under `/api/projects/` that no route has gets a JSON `404` too, the backend's, whose
+   `error` is `Resource not found`. A `502` of Core's page server is Pilot's own pod not answering.
+   **No address leads to Core's backend or to Core's own page**, which its image carries: what that
+   backend has on its own port, `/api/ui-setup`, `/api/docs/openapi.json` and `/api/tasks/<id>`
+   among it, is such a `404` of Core's here, and `/` has today's page's title and never Core's, "The
+   app that the other apps of Pilot stand on":
 
    ```bash
-   cexec iac kubectl -n pilot-dev get service pilot-core -o jsonpath='{.metadata.annotations}{"\n"}'
-   for path in / /version.json /api/ui-setup; do
-     curl -s -m 10 -w '\n%{http_code} %{content_type}\n' "http://pilot-core.pilot-dev.svc.cluster.local$path"
+   for path in /health /api/projects /api/ui-setup /api/docs/openapi.json /api/tasks/1 /api/projects/no-such-address; do
+     echo "$path"
+     curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none -w '\n%{http_code} %{content_type}\n' "https://pilot-dev.home$path"
    done
+   curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none https://pilot-dev.home/ | grep -o '<title>.*</title>'   # Pilot - AI powered work orchestration
    ```
 
 6. **Sign-in, as the test account.** `scripts/dev-sign-in.py` walks the app's sign-in as a browser
@@ -258,22 +272,23 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    scripts/dev-sign-in.py          # https://pilot-dev.home; exit 0 signed in as an editor
    ```
 
-   It prints a line a step: an anonymous `/api/auth/self` answers `401`; the login route answers
-   `302` to `auth.ginbov.nl`'s authorization endpoint in realm `homelab`, with `redirect_uri`
-   `https://pilot-dev.home/api/auth/callback`; Keycloak answers `200` with its login form; the
-   form's post answers `302` to the app's callback with a code; the callback answers `302` to `/`
-   and sets `access_token`, `refresh_token` and `id_token`; the signed-in `/api/auth/self` answers
-   `200` with `editor` among its roles. The test account holds the dev client's `editor` role alone,
-   so that role shows the backend signs in on dev's own client (`pilot-app-dev`). A step
-   that answers otherwise ends the script with exit `1` and a `FAIL:` line naming it, a Keycloak
-   page by what it asks (refused credentials, a required action). Exit `2` is the two variables
-   unset, which leaves every signed-in check *not verified*, never passed.
+   It prints a line a step: an anonymous `/api/projects/ui/auth/self` answers `401`; the login route
+   answers `302` to `auth.ginbov.nl`'s authorization endpoint in realm `homelab`, with
+   `redirect_uri` `https://pilot-dev.home/api/projects/public/auth/callback`; Keycloak answers `200`
+   with its login form; the form's post answers `302` to the app's callback with a code; the
+   callback answers `302` to `/` and sets `access_token`, `refresh_token` and `id_token`; the
+   signed-in `/api/projects/ui/auth/self` answers `200` with `editor` among its roles. The test
+   account holds the dev client's `editor` role alone, so that role shows the backend signs in on
+   dev's own client (`pilot-app-dev`). A step that answers otherwise ends the script with exit `1`
+   and a `FAIL:` line naming it, a Keycloak page by what it asks (refused credentials, a required
+   action). Exit `2` is the two variables unset, which leaves every signed-in check *not verified*,
+   never passed.
 
    Neither credential is printed, nor anything that carries one: the script never prints Keycloak's
-   pages, which echo the username back, nor `/api/auth/self`'s `email` and `name`, the email being
-   the username; a check that reads `/api/auth/self` itself prints `roles` alone. Neither credential
-   goes into a file, a commit or the close-out. The session is the app's cookies, which the script
-   writes to `tmp/dev-session/`, readable by this user alone: `cookies.txt` for curl and
+   pages, which echo the username back, nor `/api/projects/ui/auth/self`'s `email` and `name`, the
+   email being the username; a check that reads that address itself prints `roles` alone. Neither
+   credential goes into a file, a commit or the close-out. The session is the app's cookies, which
+   the script writes to `tmp/dev-session/`, readable by this user alone: `cookies.txt` for curl and
    `state.json` for Playwright (step 7).
 
 7. **The slice's own checks on dev**: every acceptance criterion in `verification.json` that neither
@@ -282,22 +297,24 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    stack. A check makes its record through the record's testing endpoints, which answer on dev to
    the signed-in test account ([`projects.md`](../apps/projects/docs/projects.md)): a project with its opening, its items
    of each kind, an agent's save of one. A check of the dashboard on known figures loads the tally
-   ([`collection.md`](../apps/projects/docs/collection.md#testing-it)) on two testing projects of its own, the people its
-   Turns are by, `ada` and `ben`, put on the record first with `POST /api/testing/people` where dev
-   lacks one, and reads one view through `GET /api/dashboard/rows` and on the page opened after the
-   load at `#dash/<tab>/<state>`, the engine reading the record at the query; the tally's figures
-   are known on its own projects alone. A data tool's answer on them is read through dev's projects
-   surface, one JSON-RPC `tools/call` POSTed to `https://pilot-dev-mcp.home/mcp/projects` under
-   `Authorization: Bearer $PILOT_PROJECTS_TOKEN`, with no `initialize` before it, as a script calls
-   a tool ([`mcp.md`](../apps/projects/docs/mcp.md#handed-to-every-session)), its thing's token from `find_work` or a row
-   of `read_view` ([`data-tools.md`](../apps/projects/docs/data-tools.md)). One that needs a project as a person makes it
-   starts a draft from the plus with its first message, `POST /api/projects` `{words}`, and drives
-   it to Create project through the definition chat on the real brain. Through the API, curl sends
-   the session and keeps the cookies a refresh replaces:
+   ([`collection.md`](../apps/projects/docs/collection.md#testing-it)) on two testing projects of
+   its own, the people its Turns are by, `ada` and `ben`, put on the record first with `POST
+   /api/projects/testing/people` where dev lacks one, and reads one view through `GET
+   /api/projects/ui/dashboard/rows` and on the page opened after the load at `#dash/<tab>/<state>`,
+   the engine reading the record at the query; the tally's figures are known on its own projects
+   alone. A data tool's answer on them is read through dev's projects surface, one JSON-RPC
+   `tools/call` POSTed to `https://pilot-dev-mcp.home/mcp/projects` under `Authorization: Bearer
+   $PILOT_PROJECTS_TOKEN`, with no `initialize` before it, as a script calls a tool
+   ([`mcp.md`](../apps/projects/docs/mcp.md#handed-to-every-session)), its thing's token from
+   `find_work` or a row of `read_view` ([`data-tools.md`](../apps/projects/docs/data-tools.md)). One
+   that needs a project as a person makes it starts a draft from the plus with its first message,
+   `POST /api/projects/ui/projects` `{words}`, and drives it to Create project through the
+   definition chat on the real brain. Through the API, curl sends the session and keeps the cookies
+   a refresh replaces:
 
    ```bash
    S=tmp/dev-session/cookies.txt
-   curl -s -m 10 -b $S -c $S https://pilot-dev.home/api/auth/self | python3 -c 'import json, sys; print(json.load(sys.stdin)["roles"])'
+   curl -s -m 10 -b $S -c $S https://pilot-dev.home/api/projects/ui/auth/self | python3 -c 'import json, sys; print(json.load(sys.stdin)["roles"])'
    ```
 
    The access token lasts minutes; the backend refreshes it from `refresh_token` on the next
@@ -329,23 +346,25 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    script prints the first line of an error's message alone, never the error whole.
 
    An environment's editor opens at `https://pilot-dev.home/code/<env id>`, for a running
-   environment of `kubecoder-dev` whose `editor.state` reads `running` in `GET /api/environments`
-   ([`codeproxy.md`](../apps/projects/docs/codeproxy.md)). Nothing renews the sign-in while a script works in an editor
-   alone, so a check that takes minutes asks `/api/auth/self` once a minute from its page. An edit
-   is on the environment's disk about a second after it is typed, VS Code saving by itself, so a
-   check of unsaved work across a roll turns that off first.
+   environment of `kubecoder-dev` whose `editor.state` reads `running` in `GET
+   /api/projects/ui/environments` ([`codeproxy.md`](../apps/projects/docs/codeproxy.md)). Nothing
+   renews the sign-in while a script works in an editor alone, so a check that takes minutes asks
+   `/api/projects/ui/auth/self` once a minute from its page. An edit is on the environment's disk
+   about a second after it is typed, VS Code saving by itself, so a check of unsaved work across a
+   roll turns that off first.
 
    **A real session in the dashboard and its reader.** A work item is placed on a testing project
-   with `POST /api/testing/projects/<id>/work` ([`projects.md`](../apps/projects/docs/projects.md#testing-it)), by the
-   repository `pvginkel/KubeCoderTestRepo`, whose session runs on `kubecoder-dev`; it is *not
-   verified* while that is down. The item's id, which the route answers, is its Session's. Once its
-   turn has ended, its line at rest on the project's timeline, the next walk that begins, one every
-   30 s or so, publishes its transcript. Its Pilot session is then a row that holds Calls of its
-   own, the stand-ins left out by `c=estimate:0`, its conversation an item, and the conversation's
-   reading `served`:
+   with `POST /api/projects/testing/projects/<id>/work`
+   ([`projects.md`](../apps/projects/docs/projects.md#testing-it)), by the repository
+   `pvginkel/KubeCoderTestRepo`, whose session runs on `kubecoder-dev`; it is *not verified* while
+   that is down. The item's id, which the route answers, is its Session's. Once its turn has ended,
+   its line at rest on the project's timeline, the next walk that begins, one every 30 s or so,
+   publishes its transcript. Its Pilot session is then a row that holds Calls of its own, the
+   stand-ins left out by `c=estimate:0`, its conversation an item, and the conversation's reading
+   `served`:
 
    ```bash
-   D=https://pilot-dev.home/api/dashboard; SID=<the work item's id>; SECONDS=0
+   D=https://pilot-dev.home/api/projects/ui/dashboard; SID=<the work item's id>; SECONDS=0
    until curl -s -m 60 -G -b $S -c $S $D/rows --data-urlencode "state=t=all&by=psession&c=psession:$SID&c=estimate:0&m=calls.count" |
      python3 -c 'import json, sys; sys.exit(json.load(sys.stdin)["total_rows"] == 0)' || [ $SECONDS -ge 300 ]; do sleep 10; done
    curl -s -m 60 -G -b $S -c $S $D/items --data-urlencode "state=t=all&by=psession&c=psession:$SID&c=estimate:0&m=calls.count&d=items&ig=conversation" |
@@ -367,45 +386,57 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    When the checks are over, `rm -rf tmp/dev-session tmp/dev-ui`: the cookies are a live session.
 
    **The dev stage's store**, `pilot-store`, `pvginkel-pilotprojects-160b95` on `kubecoder-dev`
-   ([`deployment.md`](deployment.md#the-store-environments)), is the slices' own, as `pilot-dev`
-   is. A check that needs it
-   reads its sidecar's log. A session there whose working directory is `/work/PilotProjects` gets
-   the store's hooks ([`sync.md`](../apps/projects/docs/sync.md)). The dev stage's chats run there: a message to a
-   project's chat on `pilot-dev`, `POST /api/projects/<id>/chat/messages` as the signed-in person,
-   starts the store where it is stopped and the chat's session in it, boxed and briefed, its records
-   read as any session's ([`chats.md`](../apps/projects/docs/chats.md)). So does a chat with Pilot, `POST
-   /api/standalone-chats` `{"kind": "pilot", "words": …}`, which reads only; a chat in an
-   environment, `{"kind": "environment", "environment_id": …, "cwd": …, "words": …}`, runs in the
-   environment it names, on `kubecoder-dev`, its records read across its runs by `GET
-   /api/standalone-chats/<id>/records`. A check of a chat's close and resume closes its open run
-   with `POST /api/testing/standalone-chats/<id>/close` rather than waiting out `CHAT_CLOSE_TIMEOUT`
-   ([`standalone-chats.md`](../apps/projects/docs/standalone-chats.md)).
+   ([`deployment.md`](deployment.md#the-store-environments)), is the slices' own, as `pilot-dev` is.
+   A check that needs it reads its sidecar's log.
 
-   A PilotProjects change reaches the store through the store's update
-   ([`store-update.md`](../apps/projects/docs/store-update.md)), `POST /api/testing/store-update` on `pilot-dev` as the
-   signed-in person, and never through a stop or a
-   reset on `kubecoder-dev`'s API, which takes the store from under `pilot-dev`'s running sessions.
-   The route makes the update, `201`, a `reset` since the dev stage's record names its store, or
-   answers `409` while one is under way. Its hold on the
-   store's work stands from the request's commit, a chat's message refused and a job's start held
-   from then. At its timer's next tick the server stops the store's running jobs, chats and conversations, stops,
-   resets and starts the store, which clones PilotProjects' `main` again and empties the sidecar's
-   data, waits for the sidecar's first manifest, retries the jobs it stopped and lifts the hold.
-   The update stands while `GET /api/conditions` holds `store_update`, and the backend's log has a
-   line a phase. The server makes an update of its own, a `restart`, when the store's images drift
-   and its work is at rest ([`store-update.md`](../apps/projects/docs/store-update.md#the-stores-refresh)); a make the
-   route asks while it stands answers `409`. `{"lift": true}` asks the lift of one that stands, skipping the phases it has not
-   reached, and answers its row, its `error` in it. A check of the chat after a PilotProjects
-   change runs the update first, so the chat runs the skill as pushed. Production's store is never
-   touched:
+   **The store gets the slice's sidecar before any check that needs the store.** A store takes
+   `pilot-sync` at its start alone, so after a push whose sidecar is another it goes on with the one
+   from before, which may call what the server no longer has: a save is then answered `404` and
+   reaches no record. The store's update, below, brings the new one. The store has it where the two
+   digests are the same, and its log then says `reconciled`:
 
    ```bash
    STORE=pvginkel-pilotprojects-160b95
-   cexec iac kubectl -n kubecoder-dev logs $STORE -c pilot-sync --tail=50
+   cexec iac kubectl -n kubecoder-dev get pod $STORE -o jsonpath='{.spec.initContainers[?(@.name=="pilot-sync")].image}{"\n"}'
+   curl -sI -H 'Accept: application/vnd.oci.image.manifest.v1+json' http://registry:5000/v2/pilot-sync/manifests/dev-latest | grep -i docker-content-digest
+   cexec iac kubectl -n kubecoder-dev logs $STORE -c pilot-sync --tail=300 | grep -E 'reconciled|dropped' | tail -n 3
+   ```
+
+   A session there whose working directory is `/work/PilotProjects` gets the store's hooks
+   ([`sync.md`](../apps/projects/docs/sync.md)). The dev stage's chats run there: a message to a
+   project's chat on `pilot-dev`, `POST /api/projects/ui/projects/<id>/chat/messages` as the
+   signed-in person, starts the store where it is stopped and the chat's session in it, boxed and
+   briefed, its records read as any session's ([`chats.md`](../apps/projects/docs/chats.md)). So
+   does a chat with Pilot, `POST /api/projects/ui/chat` `{"kind": "pilot", "words": …}`, which reads
+   only; a chat in an environment, `{"kind": "environment", "environment_id": …, "cwd": …, "words":
+   …}`, runs in the environment it names, on `kubecoder-dev`, its records read across its runs by
+   `GET /api/projects/ui/chat/<id>/records`. A check of a chat's close and resume closes its open
+   run with `POST /api/projects/testing/standalone-chats/<id>/close` rather than waiting out
+   `CHAT_CLOSE_TIMEOUT` ([`standalone-chats.md`](../apps/projects/docs/standalone-chats.md)).
+
+   A PilotProjects change reaches the store through the store's update
+   ([`store-update.md`](../apps/projects/docs/store-update.md)), `POST
+   /api/projects/testing/store-update` on `pilot-dev` as the signed-in person, and never through a
+   stop or a reset on `kubecoder-dev`'s API, which takes the store from under `pilot-dev`'s running
+   sessions. The route makes the update, `201`, a `reset` since the dev stage's record names its
+   store, or answers `409` while one is under way. Its hold on the store's work stands from the
+   request's commit, a chat's message refused and a job's start held from then. At its timer's next
+   tick the server stops the store's running jobs, chats and conversations, stops, resets and starts
+   the store, which clones PilotProjects' `main` again and empties the sidecar's data, waits for the
+   sidecar's first manifest, retries the jobs it stopped and lifts the hold. The update stands while
+   `GET /api/projects/ui/conditions` holds `store_update`, and the backend's log has a line a phase.
+   The server makes an update of its own, a `restart`, when the store's images drift and its work is
+   at rest ([`store-update.md`](../apps/projects/docs/store-update.md#the-stores-refresh)); a make
+   the route asks while it stands answers `409`. `{"lift": true}` asks the lift of one that stands,
+   skipping the phases it has not reached, and answers its row, its `error` in it. A check of the
+   chat after a PilotProjects change runs the update first, so the chat runs the skill as pushed.
+   Production's store is never touched:
+
+   ```bash
    curl -s -m 15 -b $S -c $S -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' \
-     -d '{}' https://pilot-dev.home/api/testing/store-update   # 201; with '{"lift": true}', 200
+     -d '{}' https://pilot-dev.home/api/projects/testing/store-update   # 201; with '{"lift": true}', 200
    SECONDS=0
-   until ! curl -s -m 10 -b $S -c $S https://pilot-dev.home/api/conditions | grep -q '"store_update"' ||
+   until ! curl -s -m 10 -b $S -c $S https://pilot-dev.home/api/projects/ui/conditions | grep -q '"store_update"' ||
      [ $SECONDS -ge 900 ]; do sleep 5; done
    cexec iac kubectl -n pilot-dev logs $POD -c backend | grep "The store's update"   # stopped, reset, reconciled, retried, lifted
    ```

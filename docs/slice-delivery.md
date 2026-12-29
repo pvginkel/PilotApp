@@ -283,37 +283,42 @@ that the build did not run is no red one.
 
 ## The roll check
 
-**Every roll of a running pod is watched from before its push until the new pod serves the site.**
-`pilot-dev` rolls under the strategy `Recreate`, as production does: the old pod is gone before the
-new one starts, so every roll has a gap in which the site answers nothing, from when the old pod
-stops serving until the new one is ready ([`deployment.md`](deployment.md#the-roll)). Measured, it
-lasted 27 s and 70 s on `pilot-dev` and 57 s on production. Each of the old pod's containers goes on
-serving for 15 s after its termination starts, then the backend drains: its `preStop` calls
-`/health/drain` and waits for it 40 s at most, and the drain stops the backend's long-lived jobs
-(the fleet stream, the relays, the timers) within `GRACEFUL_SHUTDOWN_TIMEOUT`, 20 s. Nothing drains
-to completion: a relay cut mid-turn is resumed by the new pod. The termination grace is 70 s (15 +
-40 + 15), so the old pod is gone within 70 s. This environment reads the prd cluster, where both
-stages run, but cannot roll anything there (its kubeconfig is read-only outside `development`), so
-the check rides the roll a push causes: a PilotApp push, whose build pins a new number for every
-image unless it skips its work, and a push to PilotDeploy's `main` that changes dev's pod template
-(`chart/templates/deployment.yaml`, or a value of `config/dev/values.yaml` it reads).
+**Every roll of a pod that the site needs is watched from before its push until the new pod
+serves.** `pilot-dev` has two such pods: Core's, whose page server is what the site's address leads
+to, and Pilot's own, today's app's, which that page server passes the site on to. Either one going
+takes the site down. Each rolls under the strategy `Recreate`, as on production: the old pod is gone
+before the new one starts, so every roll has a gap in which the site answers nothing, from when the
+old pod stops serving until the new one is ready ([`deployment.md`](deployment.md#the-roll)). A push
+rolls both at once, as a PilotApp build does, or one alone, and either way there is one gap.
+Measured with Pilot's own pod alone, it lasted 27 s and 70 s on `pilot-dev` and 57 s on production.
+Each of an old pod's containers goes on serving for 15 s after its termination starts, then the
+backend drains: its `preStop` calls `/health/drain` and waits for it 40 s at most, and the drain
+stops the backend's long-lived jobs (Pilot's fleet stream, relays and timers) within
+`GRACEFUL_SHUTDOWN_TIMEOUT`, 20 s. Nothing drains to completion: a relay cut mid-turn is resumed by
+the new pod. The termination grace is 70 s (15 + 40 + 15), so an old pod is gone within 70 s. This
+environment reads the prd cluster, where both stages run, but cannot roll anything there (its
+kubeconfig is read-only outside `development`), so the check rides the roll a push causes: a
+PilotApp push, whose build pins a new number for every image unless it skips its work, and a push to
+PilotDeploy's `main` that changes the pod template of either Deployment on dev
+(`chart/templates/deployment.yaml`, `chart/templates/core.yaml`, or a value of
+`config/dev/values.yaml` they read).
 
 **`scripts/push-delivery.py` makes the push**, of the commit the driver gated and scanned and of no
 later one, and decides whether it has a roll check:
 
 - A PilotApp push has one. Its build may still roll nothing, which ends the check.
-- A PilotDeploy push has one where it rolls the pod: the command renders the chart for the dev
+- A PilotDeploy push has one where it rolls either pod: the command renders the chart for the dev
   stage, as Argo CD does, at the pushed commit and at the one `pilot-dev` last synced, and compares
-  the pod the Deployment `pilot` gets. Nothing else there replaces it: no reloader restarts it for a
-  changed Secret, and `pilot-collector` and `pilot-core` are Deployments of their own. A push that
-  leaves the pod alone is a plain `git push`. So is one of the status-matrix glue alone, which dev
-  does not run ([`deployment.md`](deployment.md#what-runs)).
-- It waits for a roll under way first, eleven minutes at most, until a ready pod stands, and then
-  settles whether the push rolls. After that time it has the check watch the only pod there is,
-  ready or not. With no pod, or with one that does not end its termination beside a successor that
-  is not ready, nothing serves and there is nothing to watch: the push, which may be the one that
-  mends the stage, goes out plainly. A pod that ended, `Failed` or `Succeeded`, as an eviction
-  leaves one, counts nowhere.
+  the pods the Deployments `pilot` and `pilot-core` get. Nothing else there replaces one: no
+  reloader restarts it for a changed Secret, and `pilot-collector` is a Deployment of its own. A
+  push that leaves both alone is a plain `git push`. So is one of the status-matrix glue alone,
+  which dev does not run ([`deployment.md`](deployment.md#what-runs)).
+- It waits for a roll under way first, eleven minutes at most, until a ready pod of each Deployment
+  stands, and then settles whether the push rolls. After that time it has the check watch the only
+  pod there is of either, ready or not. Where one of the two has no pod, or one that does not end
+  its termination beside a successor that is not ready, nothing serves and there is nothing to
+  watch: the push, which may be the one that mends the stage, goes out plainly. A pod that ended,
+  `Failed` or `Succeeded`, as an eviction leaves one, counts nowhere.
 
 The check itself is `scripts/roll-check.py`, which makes the push once it is measuring. Its exit is
 the command's, and Acceptance's to rule on. The driver does not go by it: it asks `origin` whether the
@@ -324,30 +329,35 @@ such run wipes:
 
 | File | Holds |
 |------|-------|
-| `old`, `new` | The pod that stood before the push, and the one the roll produced, empty where the last listing had none |
-| `probes` | Each answer of the site: its time (UTC), status and URL |
-| `pods` | Each listing of the pods, to set beside it: name and phase, each container's readiness and the pod's own, its deletion's time and grace, `<none>` until its termination starts, through which its phase stays `Running`, and the hash of its template |
+| `old`, `new` | The two pods that stood before the push, and those the push produced, a line each: `new` has none of a Deployment that did not roll, or whose new pod the last listing lacked |
+| `probes` | Each answer of the site: its time (UTC), its status, the error that a JSON answer names, and its URL |
+| `pods` | Each listing of the pods, to set beside it: name, Deployment and phase, each container's readiness and the pod's own, its deletion's time and grace, `<none>` until its termination starts, through which its phase stays `Running`, and the hash of its template |
 | `build`, `summary` | How the check followed the push's build, and what that came to, with a failed build's console beside them |
 
-1. **It lists `pilot-dev`'s pods**, in up to three tries, and takes the one to watch: the ready one,
-   or the only one there is. With neither it stops, the push not run. A first deploy has no pod and
-   no roll check.
+1. **It lists the pods of `pilot` and `pilot-core`**, in up to three tries, and takes one of each to
+   watch: the ready one, or the only one there is. Where either has neither it stops, the push not
+   run. A first deploy has no pod and no roll check.
 2. **It probes the site** every half second, with reads that write nothing, and runs the push only
    once both URLs have answered, so that the roll is measured from its start. A push that fails, or
-   takes over two minutes, ends the check. `/` answers `200` (the UI's nginx) and `/api/auth/self`
-   answers `401` (the backend, through that nginx, refusing a request with no session). Any other
-   status is a failed read: a `502` or `504` is nothing answering behind a proxy, a `503` traffic
-   that reached a pod while it was not ready, a draining one included, and a `000` no answer at all.
-3. **It lists the pods every 5 s**, and ends once a listing had the new pod ready and the site has
-   been back for 15 s, which it still reads. Where the site does not come back, it ends ten minutes
-   after the gap opened, as long as `track_build.py` gives Argo CD for the whole roll. A pod of the
-   old one's template is no roll's, since every roll changes it: where the old pod is evicted or
-   deleted, the one its ReplicaSet makes in its place is the pod to watch, and the check goes on to
-   the push's own roll.
+   takes over two minutes, ends the check. Each read goes through Core's page server and Pilot's
+   own. `/` answers `200`, today's page. `/api/projects/no-such-address`, which no route has and
+   which needs no session, answers `404` with the error `Resource not found`, the backend's own. Any
+   other answer is a failed read:
+   - a `502` or `504` is nothing answering behind a proxy;
+   - a `503` is traffic that reached a pod while it was not ready, a draining one included;
+   - a `000` is no answer at all, or a name that does not resolve;
+   - `404 No app has this address` is Core's page server's own `404`: it no longer passes the API
+     on.
+3. **It lists the pods every 5 s**, and ends once a listing had a new pod ready for each Deployment
+   that rolled and the site has been back for 15 s, which it still reads. Where the site does not
+   come back, it ends ten minutes after the gap opened, as long as `track_build.py` gives Argo CD
+   for the whole roll. A pod of the old one's template is no roll's, since every roll changes it:
+   where the old pod is evicted or deleted, the one its ReplicaSet makes in its place is the pod to
+   watch, and the check goes on to the push's own roll.
 4. **It follows the push's `PilotApp/Build-Main` build** beside that, with a `track_build.py` of its
    own, where the push moved this checkout's `origin/main`; a build that a newer one superseded is
-   followed into that one. What the build comes to ends the check, or cuts its time, while the old
-   pod still stands. One that rolls nothing ends it: other than green, or green with no pin line in
+   followed into that one. What the build comes to ends the check, or cuts its time, while both old
+   pods still stand. One that rolls nothing ends it: other than green, or green with no pin line in
    its console, as one that skipped its work ends. One that wrote its pins leaves the roll 15
    minutes, so that a sync that fails does not hold the stage for the rest of the time, and one that
    is not followed leaves 75. A roll that has started is always watched to its end.
@@ -362,39 +372,44 @@ into Argo CD.
 **A read that fails in the gap is the strategy's, and no finding. Any other failed read is one.**
 The check tells them apart:
 
-- The gap opens when the old pod stops serving, 15 s after its termination started, which the pod's
-  own data gives: its deletion's time less its grace. The API server's clock is not this
-  environment's, so the check opens the gap 2 s before that time, though never before the last
-  listing that had the old pod with no termination, and at that listing where none caught the
-  termination. A read counts by when it began, so one that failed while the old pod still served is
-  a finding.
-- It closes for each URL by itself, at its first good read after the old pod is gone. The front door
-  may need a moment after the new pod is ready, and one URL may be back before the other: a read
-  that fails until then is the gap's, and one that fails after its URL came back is a finding.
+- The gap opens when the first of the two old pods stops serving, 15 s after its termination
+  started, which the pod's own data gives: its deletion's time less its grace. The API server's
+  clock is not this environment's, so the check opens the gap 2 s before that time, though never
+  before the last listing that had that pod with no termination, and at that listing where none
+  caught the termination. A read counts by when it began, so one that failed while the old pods
+  still served is a finding.
+- It closes for each URL by itself, at its first good read after every old pod that rolls is gone.
+  The front door may need a moment after a new pod is ready, and one URL may be back before the
+  other: a read that fails until then is the gap's, and one that fails after its URL came back is a
+  finding.
 - With no roll there is no gap, and every failed read is a finding. An eviction
   opens none either: the reads that failed meanwhile are a finding, whatever the roll comes to.
 
+The check makes no exception for [a push that moves the site's
+name](#a-push-that-moves-a-sites-name), whose failed reads before the gap Acceptance rules.
+
 It prints how long the site was down, from when the first failed read in the gap began until both
-URLs were back. Two minutes hold the old pod's longest drain, 55 s of its grace, and a start of the
-new one of a minute; a longer gap is a finding of its own.
+URLs were back. Two minutes hold an old pod's longest drain, 55 s of its grace, and a start of the
+new one of a minute, and two pods that roll at once do so side by side. A longer gap is a finding of
+its own.
 
 Its exit status says how the roll went:
 
 | Exit | Meaning |
 |------|---------|
-| `0` | The new pod is ready, the site was down for two minutes at most, and no read failed outside the gap. |
-| `1` | As `0`, but a read failed outside the gap, a finding; the summary gives the first and last such read's time. |
-| `2` | The old pod outlived the check, a finding: no roll came in its time, 15 minutes after a build that wrote its pins or a PilotDeploy push, or the old pod's termination did not end within ten. |
+| `0` | Each Deployment that rolled has its new pod ready, the site was down for two minutes at most, and no read failed outside the gap. The output names a Deployment that did not roll. |
+| `1` | As `0`, but a read failed outside the gap, a finding but where [the front door cost it](#a-push-that-moves-a-sites-name); the summary gives the first and last such read's time. |
+| `2` | The old pods outlived the check, a finding: no roll came in its time, 15 minutes after a build that wrote its pins or a PilotDeploy push, or the termination of one did not end within ten. |
 | `3` | As `2`, and a read failed outside the gap, a finding too. |
-| `4` | No check, and no push: no listing was answered, or the last one named no pod to watch, the site's first reads hung, or whether a PilotDeploy push rolls the pod could not be told. |
+| `4` | No check, and no push: no listing was answered, or the last one named no pod to watch of one Deployment, the site's first reads hung, or whether a PilotDeploy push rolls a pod could not be told. |
 | `5` | The push failed, and nothing was measured. One that was cut off after its two minutes may have gone out, a plain one too. |
 | `6` | The build the push started ended other than green, failed or aborted, so nothing rolled. The finding is the build's, the follow's exit `1`; the push that fixes it gets a check of its own. |
 | `7` | As `6`, and a read failed, a finding too. |
 | `8` | The build the push started ended green and wrote no pin, so nothing rolled. Where its description opens with `Skipped:` it had nothing to build, which is no finding, and no deployed check is owed; any other is a finding. |
 | `9` | As `8`, and a read failed, a finding too. |
-| `10` | The site came back, but was down for over two minutes, a finding. `pods` shows what took the time: the old pod's termination, or the new one's start, by a long migration or by waiting, `Pending`, for memory on its node ([`deployment.md`](deployment.md#the-roll)). |
+| `10` | The site came back, but was down for over two minutes, a finding. `pods` shows which pod took the time and with what: the old one's termination, or the new one's start, by a long migration or by waiting, `Pending`, for memory on its node ([`deployment.md`](deployment.md#the-roll)). |
 | `11` | As `10`, and a read failed outside the gap, a finding too. |
-| `12` | The old pod is gone and the roll did not end, a finding: no new pod got ready, or one did and a URL still does not answer as expected. `track_build.py`'s exit `5` or `6` has the diagnosis. |
+| `12` | The old pods are gone and the roll did not end, a finding: a new pod did not get ready, whose Deployment the output names, or each did and a URL still does not answer as expected. `track_build.py`'s exit `5` or `6` has the diagnosis. |
 | `13` | As `12`, and a read failed outside the gap, a finding too. |
 | `14` | The check itself broke, its error in the output. Whether the push went out and what it rolled is not known from it: the driver asks `origin`, and the follow says how the roll ended. |
 
@@ -414,6 +429,43 @@ git's own exit, and its output says that it had no check. After an exit `2`, `3`
 stage may be down, and after a `7` or a `9` too where an eviction came just before it. Then the push
 that mends it ends in a failed read whatever its own roll does, since the reads before that roll
 fail.
+
+### A push that moves a site's name
+
+**The front door goes by the annotations `nginx.webathome.org/` of a Service**, and Pilot's address
+is on `pilot-core` ([`slice-test-deployed.md`](slice-test-deployed.md), step 5). A push that moves a
+site's name to another Service sets off two things some ten seconds before the check's gap opens,
+and both can cost reads:
+
+- **The homelab DNS moves the name.** It can be gone for a moment, and the cluster's own DNS can
+  keep a "no such name" for up to 30 s.
+- **The front door is started anew**, as at any change of any site, which cuts every held connection
+  of the estate.
+
+**A failed read outside the gap is the front door's where its time in `probes` lies in this
+window:**
+
+- It opens 2 s before the first of the two Services changed, `pilot` or `pilot-core`. It is not the
+  restart that opens it, since the name can be gone before that.
+- It closes a minute and 2 s after the last new ReplicaSet that the front door got for this push.
+  One push can make two, about a second apart.
+
+The 2 s on either side are for the cluster's clock, as the check itself has them. Both times are the
+cluster's to give, in UTC as those of `probes` are. Of a Service, the first command prints when it
+last changed: a time from before the push is that of one the push left alone. A sync that changes
+nothing leaves the time as it was:
+
+```bash
+cexec iac kubectl -n pilot-dev get service pilot pilot-core --show-managed-fields \
+  -o jsonpath='{range .items[*]}{.metadata.name} {.metadata.managedFields[*].time}{"\n"}{end}'
+cexec iac kubectl -n nginx-prd get replicasets --no-headers --sort-by=.metadata.creationTimestamp \
+  -o custom-columns=NAME:.metadata.name,MADE:.metadata.creationTimestamp | tail -n 4
+command grep -vE ' (200 https://pilot-dev\.home/|404 Resource not found https://pilot-dev\.home/api/.*)$' <the command's folder>/roll/probes   # each failed read, those of the gap among them
+```
+
+**Such reads are no finding, and are reported with their number and their times. Every other failed
+read outside the gap is a finding**, and so is each one after a push that moved no name, where there
+is no window.
 
 ## Where the session delivers
 
