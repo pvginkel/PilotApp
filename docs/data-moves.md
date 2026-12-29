@@ -34,11 +34,12 @@ can be run again for as long as both apps are down.
 They are the same on both stages. [Production](#on-production) needs some more around them.
 
 The commands run in a checkout of PilotApp at the commit that the stage's images were built from,
-with one of PilotDeploy beside it. `kubectl` is on the `prd` cluster, where both stages are. In a
-KubeCoder environment it is `cexec iac kubectl`.
+with one of PilotDeploy beside it. `kubectl` works on the `prd` cluster, where both stages are, with
+the right to write there. In a KubeCoder environment that has it, the two lines before all others are:
 
 ```bash
 stage=dev          # or prd
+kubectl() { cexec iac kubectl --kubeconfig ~/.kube/config-prd-write --context prd "$@"; }
 ```
 
 ### 1. Both apps are down
@@ -49,7 +50,7 @@ to start with has to be there already, since the Job runs on its image.
 
 ```bash
 kubectl -n argocd-prd get application pilot-$stage \
-  -o jsonpath='{.status.sync.status} {.status.health.status} {.status.sync.revision}{"\n"}'
+  -o jsonpath='{.status.sync.status} {.status.sync.revision}{"\n"}'
 git -C ../PilotDeploy fetch -q
 git -C ../PilotDeploy show <that revision>:config/$stage/values.yaml | grep -E '^heldDown:|^  (pilot|core): '
 kubectl -n pilot-$stage get deployments pilot pilot-core \
@@ -57,7 +58,7 @@ kubectl -n pilot-$stage get deployments pilot pilot-core \
 kubectl -n pilot-$stage get pods -l 'app.kubernetes.io/name in (pilot,pilot-core)'
 ```
 
-**It is so when** the first command says `Synced Healthy`, the values have `heldDown: true` and the
+**It is so when** the first command says `Synced`, the values have `heldDown: true` and the
 build that the stage is to start with, both Deployments have `0` pods and that build's image, and the
 last command finds none. A pod that has ended, `Failed` or `Completed`, runs nothing and doesn't count.
 
