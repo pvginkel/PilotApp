@@ -14,8 +14,8 @@ from sqlalchemy import URL, Engine, create_engine, select, text
 from sqlalchemy.orm import Session
 
 from pilot_platform.events import stream as streams
-from pilot_platform.events.saved import Events
-from pilot_platform.events.stream import NEVER_GIVEN_OUT, EventStream
+from pilot_platform.events.saved import Event, Events
+from pilot_platform.events.stream import NEVER_GIVEN_OUT, EventStream, read
 from tests.conftest import Lamp, Transactions
 from tests.following import SIGN_OF_LIFE, Site, Told, serving
 
@@ -354,3 +354,25 @@ class TestItsEnd:
             # One that comes while the app is about to be gone.
             with site.follow() as late:
                 assert [late.next(), late.next()] == [SIGN_OF_LIFE, None]
+
+
+class TestReadingIt:
+    def test_what_is_none_of_an_events_three_fields_is_passed_over(self) -> None:
+        # As a newer app can write it.
+        said = (
+            ":\n\n"
+            'id: 7\nevent: lamp_turned\nretry: 5\ndata: {"name": "a: b"}\n\n'
+            "retry: 5\n\n"
+            ": still there\n\n"
+            "id: 9\nevent: lamp_painted\ndata: {}\n\n"
+        )
+
+        assert list(read(said.splitlines())) == [
+            Event(7, "lamp_turned", {"name": "a: b"}),
+            Event(9, "lamp_painted", {}),
+        ]
+
+    def test_one_that_breaks_off_is_no_event(self) -> None:
+        said = "id: 7\nevent: lamp_turned\ndata: {}"
+
+        assert list(read(said.splitlines())) == []

@@ -10,7 +10,7 @@ where there was nothing to say for a while.
 import json
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 
 from sqlalchemy import Engine
 from werkzeug import Response
@@ -104,3 +104,17 @@ class EventStream:
 def _frame(event: Event) -> str:
     # The JSON is in one line, whatever line breaks are in the data.
     return f"id: {event.id}\nevent: {event.kind}\ndata: {json.dumps(event.data)}\n\n"
+
+
+def read(lines: Iterable[str]) -> Iterator[Event]:
+    """The events in the lines of a stream. A comment is passed over, and so is a field
+    that isn't one of the three. One that breaks off before its blank line is none."""
+    fields: dict[str, str] = {}
+    for line in lines:
+        if line:
+            field, _, value = line.partition(": ")
+            fields[field] = value
+            continue
+        if "id" in fields:
+            yield Event(int(fields["id"]), fields["event"], json.loads(fields["data"]))
+        fields = {}

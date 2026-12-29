@@ -10,4 +10,4 @@ def test_it_brings_neither_a_driver_nor_a_server_nor_any_app() -> None:
         for each in requires("pilot-platform") or []
     ]
 
-    assert sorted(needed) == ["sqlalchemy", "werkzeug"]
+    assert sorted(needed) == ["httpx", "prometheus-client", "sqlalchemy", "werkzeug"]

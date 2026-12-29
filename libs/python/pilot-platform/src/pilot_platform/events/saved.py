@@ -26,6 +26,7 @@ database on it would hold an app's events up.
 """
 
 from collections.abc import Mapping, Sequence
+from datetime import datetime
 from typing import Any, NamedTuple
 
 from sqlalchemy import (
@@ -37,6 +38,7 @@ from sqlalchemy import (
     MetaData,
     Table,
     Text,
+    delete,
     func,
     insert,
     select,
@@ -153,6 +155,12 @@ class Events:
             )
         ]
         return found, found[-1].id if len(found) == limit else settled
+
+    def delete_before(self, connection: Connection, moment: datetime) -> int:
+        """Delete the events that were saved before a moment, and say how many went. Which
+        number was the last given out is known without them."""
+        saved_at = self.table.c.saved_at
+        return connection.execute(delete(self.table).where(saved_at < moment)).rowcount
 
 
 def _settled(connection: Connection) -> int:

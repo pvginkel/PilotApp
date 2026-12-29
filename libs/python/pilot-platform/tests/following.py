@@ -5,21 +5,32 @@ import json
 import socket
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 import httpx
-from waitress.server import create_server
+from waitress.server import TcpWSGIServer, create_server
+from waitress.wasyncore import dispatcher
 from werkzeug import Request, Response
 
 from pilot_platform.events.stream import EventStream
+
+if TYPE_CHECKING:
+    from _typeshed.wsgi import WSGIApplication
 
 _PATIENCE = httpx.Timeout(10.0)
 """For how long a test waits for the next thing that a stream says."""
 
 SIGN_OF_LIFE = ""
-"""What `Follower.next()` gives for one."""
+"""What `Reader.next()` gives for one."""
+
+
+def until(there: Callable[[], bool]) -> None:
+    deadline = time.monotonic() + 15
+    while not there():
+        assert time.monotonic() < deadline, "it did not come in time"
+        time.sleep(0.005)
 
 
 class Told(NamedTuple):
@@ -28,7 +39,7 @@ class Told(NamedTuple):
     data: Any
 
 
-class Follower:
+class Reader:
     """Reads one open stream."""
 
     def __init__(self, answer: httpx.Response) -> None:
@@ -80,11 +91,11 @@ class Site:
         self.url = url
 
     @contextmanager
-    def follow(self, after: int = 0) -> Iterator[Follower]:
+    def follow(self, after: int = 0) -> Iterator[Reader]:
         with httpx.stream(
             "GET", self.url, params={"after": after}, timeout=_PATIENCE
         ) as answer:
-            yield Follower(answer)
+            yield Reader(answer)
 
 
 @contextmanager
@@ -93,14 +104,32 @@ def serving(stream: EventStream) -> Iterator[Site]:
     def app(request: Request) -> Response:
         return stream.answer(int(request.args["after"]))
 
-    listening = socket.create_server(("127.0.0.1", 0))
-    host, port = listening.getsockname()
+    with listening(app) as address:
+        try:
+            yield Site(f"{address}/events")
+        finally:
+            stream.end()
+
+
+@contextmanager
+def listening(app: "WSGIApplication", port: int = 0) -> Iterator[str]:
+    """An app on a server of its own. It gives the address, whose port is a free one where
+    none is asked for."""
+    listens = socket.create_server(("127.0.0.1", port))
+    host, port = listens.getsockname()
     server = create_server(
-        app, sockets=[listening], threads=8, channel_request_lookahead=1
+        app, sockets=[listens], threads=8, channel_request_lookahead=1
     )
-    threading.Thread(target=server.run, daemon=True).start()
+    assert isinstance(server, TcpWSGIServer)
+    trigger: Any = server.trigger
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
     try:
-        yield Site(f"http://{host}:{port}/events")
+        yield f"http://{host}:{port}"
     finally:
-        stream.end()
-        server.close()
+        # Its own thread closes it, behind the answers that are on their way: another one
+        # would take the sockets away from under it.
+        trigger.pull_trigger(lambda: dispatcher.close(server))
+        until(lambda: not server.active_channels)
+        trigger.pull_trigger(trigger.close)
+        thread.join()

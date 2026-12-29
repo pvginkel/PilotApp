@@ -94,3 +94,16 @@ def as_behind_the_pooler(url: URL) -> Engine:
     """An engine with a connection of its own for each transaction. The apps' pooler
     gives them whichever is free, so nothing may rest on having the same one again."""
     return create_engine(url, poolclass=NullPool)
+
+
+def until_one_waits_for_a_row(engine: Engine) -> None:
+    """Until a transaction in the engine's database waits for another one's lock."""
+    waiting = text(
+        "SELECT count(*) FROM pg_stat_activity"
+        " WHERE datname = current_database() AND wait_event_type = 'Lock'"
+    )
+    until = time.monotonic() + 10
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
+        while not connection.scalar(waiting):
+            assert time.monotonic() < until, "nobody waits"
+            time.sleep(0.005)

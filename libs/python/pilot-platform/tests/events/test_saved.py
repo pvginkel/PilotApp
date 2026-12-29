@@ -85,7 +85,7 @@ class TestSaving:
         with transactions.begin() as session:
             change(session, "lit")
             second.start()
-            _until_one_waits_for_a_row(engine)
+            databases.until_one_waits_for_a_row(engine)
         second.join(10)
 
         assert [each.data["state"] for each in _all(engine, events)] == ["lit", "dim"]
@@ -267,15 +267,3 @@ def _two_looks(
     with engine.connect() as connection:
         second, _ = events.after(connection, number, 10)
     return [each.kind for each in [*first, *second]]
-
-
-def _until_one_waits_for_a_row(engine: Engine) -> None:
-    waiting = text(
-        "SELECT count(*) FROM pg_stat_activity"
-        " WHERE datname = current_database() AND wait_event_type = 'Lock'"
-    )
-    until = time.monotonic() + 10
-    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
-        while not connection.scalar(waiting):
-            assert time.monotonic() < until, "nobody waits"
-            time.sleep(0.005)
