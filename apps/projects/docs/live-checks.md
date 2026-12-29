@@ -4,7 +4,10 @@ What a slice's Acceptance checks of this app on a running stack, where no suite 
 is run is the slice testing strategy's to say, the root's
 [`slice-test-plan.md`](../../../docs/slice-test-plan.md), which sends the session here and goes on
 once the check is done. This page binds as that one does. The stack is the dev stack, started and
-stopped as [step 2](../../../docs/slice-test-plan.md#the-dev-stack) there says.
+stopped as [step 2](../../../docs/slice-test-plan.md#the-dev-stack) there says. Core's backend runs in
+it beside this app's, with the sign-in off in both, so every check on it is the local admin and signs
+in nowhere. The settings that a check puts into `backend/.env` leave that so: `CORE_URL`, which would
+turn the sign-in on, is not among them.
 
 ## The sync's live proof
 
@@ -362,7 +365,13 @@ editor "does not answer".
 
 ## On the dev stage
 
-On the dev stage a check delivers a card's change of state through the record's testing route `POST
+A check on the dev stage is the signed-in test account
+([step 4.6](../../../docs/slice-test-deployed.md#the-steps)). Its session in a cookie jar lives five
+minutes at a time, and only Core renews it, by `POST /api/core/ui/auth/renew`: a check that waits for
+longer, as for a turn, a walk or the store's update, asks for that itself
+([step 4.7](../../../docs/slice-test-deployed.md#the-steps)).
+
+There a check delivers a card's change of state through the record's testing route `POST
 /api/projects/testing/tracker-events/youtrack` ([`waits.md`](waits.md)). The dev stage's store is
 wired, and a check that needs it works it once it runs the slice's sidecar, which the store's update
 there brings ([step 4.7](../../../docs/slice-test-deployed.md#the-steps)). The KubeCoder controller

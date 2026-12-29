@@ -109,23 +109,34 @@ Any other slice goes on to step 3, and its criteria are settled on `pilot-dev`.
 
 ### The dev stack
 
-The dev stack is today's app, with nothing of Core in it: the backend (Flask, debug mode) on 3501,
-which serves the SSE stream too, the Vite dev server on 3500, the editors' proxy on 3504 and the
-fake editor on 3505 ([`codeproxy.md`](../apps/projects/docs/codeproxy.md#the-fake-editor)), all in
-the `modern-app` tool container, against the `pilot` database on the environment's PostgreSQL
-sidecar. `scripts/dev.py` builds the last two, whose failed build starts nothing, and starts all
-four; it runs until stopped, so start it in the background under a timeout:
+The dev stack is today's app with Core's backend beside it, all in the `modern-app` tool container:
+
+- today's backend (Flask, debug mode) on 3501, which serves the SSE stream too, on the database
+  `pilot` of the environment's PostgreSQL sidecar;
+- Core's backend on 3521, on the database `pilot_core` there. Core's page and its page server are
+  not in the stack;
+- the Vite dev server on 3500, the page's address, which passes `/api/core/` on to Core's backend
+  and the rest of `/api/` to today's;
+- the editors' proxy on 3504 and the fake editor on 3505
+  ([`codeproxy.md`](../apps/projects/docs/codeproxy.md#the-fake-editor)).
+
+**Nobody signs in there.** Sign-in is off in both backends, so that a browser, and a `curl` too, is
+the local admin, "Local Admin", with no cookie. The way to the sign-in answers `400`. A check of the
+sign-in itself is made on `pilot-dev`.
+
+`scripts/dev.py` builds the last two, whose failed build starts nothing, and starts all five. It runs
+until stopped, so start it in the background under a timeout:
 
 ```bash
 timeout 900 scripts/dev.py > /tmp/pilot-dev.log 2>&1 &
 ```
 
-Wait for the four ports with a socket connect, not with `curl` on the SSE stream: it never ends, and
+Wait for the five ports with a socket connect, not with `curl` on the SSE stream: it never ends, and
 a `curl` against it burns its whole timeout.
 
 ```bash
 for i in $(seq 1 60); do
-  python3 -c "import socket; [socket.create_connection(('localhost', p), 1).close() for p in (3500, 3501, 3504, 3505)]" 2>/dev/null && break
+  python3 -c "import socket; [socket.create_connection(('localhost', p), 1).close() for p in (3500, 3501, 3504, 3505, 3521)]" 2>/dev/null && break
   sleep 1
 done
 ```
@@ -133,9 +144,11 @@ done
 Then the stack's own checks, each expected to answer `200`:
 
 ```bash
-curl -s -m 10 http://localhost:3501/health/readyz      # "status": "ok": checks.database "ok"
+curl -s -m 10 -w '%{http_code}\n' http://localhost:3501/health/readyz      # "status": "ok": checks.database "ok"; checks.core "disabled", the sign-in being off
+curl -s -m 10 -w '%{http_code}\n' http://localhost:3521/health/readyz      # Core's: the same, with checks.keycloak "disabled"
 curl -s -m 10 -o /dev/null -w '%{http_code}\n' http://localhost:3500/
-curl -s -m 10 http://localhost:3500/api/projects/ui/auth/self      # through the Vite proxy; the dev stack runs without OIDC, as "Local Admin"
+curl -s -m 10 -w '%{http_code}\n' http://localhost:3500/api/core/ui/auth/self          # Core's, through the Vite proxy: "name": "Local Admin"
+curl -s -m 10 -w '%{http_code}\n' http://localhost:3500/api/projects/ui/people/self    # today's, through the same: "name": "Local Admin"
 ```
 
 A check that opens an editor in the stack first sets up what [an editor needs
@@ -162,8 +175,8 @@ Stop it from another shell, and confirm it is down:
 
 ```bash
 scripts/dev.py stop          # prints "dev stack stopped"
-python3 -c "import socket; print([p for p in (3500, 3501, 3504, 3505) if socket.socket().connect_ex(('localhost', p)) == 0])"   # []
-cexec modern-app ps -eo pid,ppid,etime,args --no-headers   # read it: no honcho, flask, vite, pilot-codeproxy or fake-editor left
+python3 -c "import socket; print([p for p in (3500, 3501, 3504, 3505, 3521) if socket.socket().connect_ex(('localhost', p)) == 0])"   # []
+cexec modern-app ps -eo pid,ppid,etime,args --no-headers   # read it: no honcho, watchmedo, uv run dev, vite, pilot-codeproxy or fake-editor left
 ```
 
 Never stop it by killing the background job or the `cexec` client: the services run in sessions of
@@ -175,6 +188,8 @@ To leave the dev database empty for the next slice, recreate it from the migrati
 ```bash
 cexec modern-app sh -c 'cd apps/projects/backend && uv run cli upgrade-db --recreate --yes-i-am-sure'
 ```
+
+Core's is recreated the same way in `apps/core/backend`, after a check that wrote into it.
 
 ## 3. The push, where this session delivers
 
