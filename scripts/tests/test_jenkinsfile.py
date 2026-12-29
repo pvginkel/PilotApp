@@ -1,17 +1,18 @@
 """What the build's `Jenkinsfile` tests, builds, tags and pins, held against the apps,
-the components, the suites of `run-suite` and the images there are, and that each of its
-stages is of a part or runs in every build that does any work. Which parts a build runs
+the components and their groups, the suites of `run-suite` and the images there are, and
+that each of its stages is of a part or runs in every build that does any work. Which parts a build runs
 is `test_build_parts.py`'s, on data of its own; what a build gives that judgment is held
 here."""
 
 import ast
 import re
 from glob import glob
+from typing import Any
 
 import pytest
 import yaml
 
-from scripts.tests.pipeline import APPS, PIPELINE, STAGES
+from scripts.tests.pipeline import PARTS, PIPELINE, STAGES
 from scripts.tests.support import ROOT, load
 from tools.suite_runner import ALL_SUITES
 from tools.suite_runner import APPS as APPS_OF_SUITES
@@ -48,10 +49,32 @@ ANY_WORK = "!plan.parts.isEmpty()"
 # -- the parts ----------------------------------------------------------------
 
 
-def test_every_app_has_a_part(monkeypatch: pytest.MonkeyPatch) -> None:
-    libraries = load("app_libraries", monkeypatch)
+def _components() -> dict[str, dict[str, Any]]:
+    text = (ROOT / ".kubecoder" / "project.yaml").read_text()
+    components: dict[str, dict[str, Any]] = yaml.safe_load(text)["projects"]
+    return components
 
-    assert libraries.Repository(ROOT).apps == sorted(APPS)
+
+def test_every_group_of_components_but_the_docs_is_a_part(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    judgment = load("build-parts", monkeypatch)
+
+    groups = {judgment.group_of(component) for component in _components()}
+
+    # A change of one that is none runs the root's part, and has it go red here.
+    assert groups - {judgment.DOCS} == {*PARTS, judgment.ROOT}
+
+
+def test_every_app_has_a_part_and_every_library_a_component(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repository = load("app_libraries", monkeypatch).Repository(ROOT)
+    folders = {made.get("cwd") for made in _components().values()}
+
+    assert [app for app in repository.apps if app not in PARTS] == []
+    # The tests of one with none would run in no build.
+    assert [each for each in repository.libraries if each not in folders] == []
 
 
 def test_every_stage_is_a_parts_or_one_that_every_build_with_work_runs() -> None:
@@ -72,7 +95,7 @@ def test_every_stage_is_a_parts_or_one_that_every_build_with_work_runs() -> None
         "Move dev-latest tags": (None, f"ofMain && {ANY_WORK}"),
         "Write image pins": (None, f"ofMain && {ANY_WORK}"),
     }
-    assert {stage.part for stage in STAGES.values()} == {*APPS, "root", None}
+    assert {stage.part for stage in STAGES.values()} == {*PARTS, "root", None}
     assert len(STAGES) == PIPELINE.count("stage('")
 
 
@@ -83,6 +106,7 @@ def test_the_judgment_is_given_what_the_build_knows() -> None:
     # never be judged again, and its part be left out of a green build.
     assert "commit: checkedOut.GIT_PREVIOUS_SUCCESSFUL_COMMIT," in checkout
     assert "builds: builds," in checkout
+    assert "parts: parts," in checkout
     assert "missing: missing," in checkout
     # The builds go back past a green one that skipped its work, which has no images.
     assert (
@@ -131,23 +155,19 @@ def _tested(stage: str) -> set[str]:
     return of_suites or {*re.findall(r"^ +cd (\S+)$", text, re.MULTILINE)} or {"."}
 
 
-def _components() -> dict[str, str]:
-    """The components that have tests, each with its folder."""
-    text = (ROOT / ".kubecoder" / "project.yaml").read_text()
-    components = yaml.safe_load(text)["projects"]
-    return {
-        name: made.get("cwd", ".")
-        for name, made in components.items()
+@pytest.mark.parametrize(
+    ("component", "folder"),
+    [
+        (name, made.get("cwd", "."))
+        for name, made in _components().items()
         if "test" in made
-    }
-
-
-@pytest.mark.parametrize(("component", "folder"), _components().items())
-def test_a_components_tests_run_in_its_apps_part_and_in_the_roots_for_one_of_no_app(
+    ],
+)
+def test_a_components_tests_run_in_its_groups_part_and_in_the_roots_for_one_of_none(
     component: str, folder: str
 ) -> None:
-    app, colon, _ = component.partition(":")
-    part = app if colon else "root"
+    group, colon, _ = component.partition(":")
+    part = group if colon else "root"
 
     tested = {
         tests: name
@@ -243,17 +263,17 @@ def test_every_image_is_built_in_its_apps_part() -> None:
             for image, (dockerfile, _) in IMAGES.items()
             if dockerfile.startswith(f"apps/{app}/")
         ]
-        for app in APPS
+        for app in PARTS
     }
     # Those that the build tags again where the part does not run.
-    assert built == APPS
+    assert built == PARTS
     assert {
         app: [
             name.removeprefix("Build ").removesuffix(" image")
             for name, stage in STAGES.items()
             if stage.within == "Build images" and stage.part == app
         ]
-        for app in APPS
+        for app in PARTS
     } == built
 
 
@@ -319,7 +339,7 @@ def test_an_unchanged_apps_images_are_those_of_the_build_that_was_judged() -> No
         r'tag "registry:5000/\$image:dev-${currentBuild.number}" dev-latest'
     )
     of_all = "for image in ${images}; do"
-    assert "\nString images = apps.values().sum().join(' ')\n" in PIPELINE
+    assert "\nString images = parts.values().sum().join(' ')\n" in PIPELINE
     assert of_all in STAGES["Checkout"].text
     assert of_all in STAGES["Move dev-latest tags"].text
     named = "for image in ${plan.again.join(' ')}; do"

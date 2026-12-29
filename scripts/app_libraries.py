@@ -104,9 +104,15 @@ class Repository:
     def libraries_used(self, app: str) -> set[str]:
         """The libraries, by their folders, that the projects of an app use, a
         library's own libraries among them. The app's own libraries are projects of
-        the app's here, since their tests run with the app's."""
+        the app's here."""
+        return self.libraries_used_by(
+            [each for each in self.manifests if is_in(each, f"apps/{app}")]
+        )
+
+    def libraries_used_by(self, manifests: list[str]) -> set[str]:
+        """The libraries, by their folders, that the projects with these manifests
+        use, a library's own libraries among them."""
         used: set[str] = set()
-        manifests = [each for each in self.manifests if is_in(each, f"apps/{app}")]
         folders = [
             each.folder
             for manifest in manifests

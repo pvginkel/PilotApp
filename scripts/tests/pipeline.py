@@ -1,5 +1,5 @@
-"""The `Jenkinsfile` as the tests read it, which is as text: the apps that have a part,
-its stages, and what each of these runs by."""
+"""The `Jenkinsfile` as the tests read it, which is as text: its parts, its stages, and
+what each of these runs by."""
 
 import ast
 import re
@@ -47,18 +47,20 @@ STAGES = {stage.name: stage for stage in _stages(PIPELINE)}
 """By their names, in the order they are written in."""
 
 
-def _apps() -> dict[str, list[str]]:
+def _parts() -> dict[str, list[str]]:
     [listed] = re.findall(
-        r"^Map<String, List<String>> apps = \[\n(.+?)^\]\n",
+        r"^Map<String, List<String>> parts = \[\n(.+?)^\]\n",
         PIPELINE,
         re.MULTILINE | re.DOTALL,
     )
     return {
-        app: ast.literal_eval(images)
-        for app, images in re.findall(r"^    (\S+): (\[.+\]),\n", listed, re.MULTILINE)
+        part: ast.literal_eval(images)
+        for part, images in re.findall(
+            r"^    '?([\w-]+)'?: (\[.*\]),\n", listed, re.MULTILINE
+        )
     }
 
 
-APPS = _apps()
-"""The images of each app that has a part, as the build tags them again where the part
+PARTS = _parts()
+"""The images of each part but the root's, as the build tags them again where the part
 does not run."""

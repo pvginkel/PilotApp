@@ -1,7 +1,10 @@
 projects:
   # A component of an app's is named <app>:<component>, <app> being its folder in
   # apps/. `root` is the repository's own. `docs` is a group and no app: docs:<app>
-  # is an app's docs/, and docs:root the repository's.
+  # is an app's docs/, and docs:root the repository's. The build goes by what
+  # stands before the colon: each such group but `docs` has a part in the Jenkinsfile
+  # (`parts`), which a change in the folder of one of its components runs
+  # (scripts/build-parts.py).
   root:
     description: >-
       PilotApp monorepo — the repository's scripts and their tests, the suite

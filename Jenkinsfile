@@ -1,4 +1,6 @@
-// Tests PilotApp and builds its images side by side, by app. Each app has a part, and the root has one:
+// Tests PilotApp and builds its images side by side, in parts. Each group of components in
+// .kubecoder/project.yaml has one, by the word before the colon in their names, but the docs', and the
+// root has one:
 //   - Projects': Playwright's suite, the frontend's unit suite once Playwright's is over, and each half
 //     of the backend's, every one in a Kubernetes Job of its own; in the pod the tests of the pilot-sync
 //     sidecar, the editors' proxy and the collector; and the pilot, pilot-ui, pilot-sync,
@@ -6,14 +8,14 @@
 //   - Core's: its two suites in one Job, and the pilot-core and pilot-core-ui images.
 //   - The root's: in the pod, the tests of the repository's own scripts.
 //
-// A part runs, whole, where something of it changed since the last green build, or a library that its
-// app uses, and the build's page says which ones did and why. Any other build than a push's runs them
-// all. A push that changed only docs or environment configuration runs none: its build skips all there
-// is after the checkout and ends green, and its page says since which build.
+// A part runs, whole, where something of it changed since the last green build, or a library that it
+// uses, and the build's page says which ones did and why. Any other build than a push's runs them all.
+// A push that changed only docs or environment configuration runs none: its build skips all there is
+// after the checkout and ends green, and its page says since which build.
 //
-// Each image is pushed as dev-<n>. Once all that ran is green, the build tags the images of an app whose
-// part did not run dev-<n> too, moves every image's dev-latest to dev-<n> and pins all but pilot-sync
-// into PilotDeploy's main, which Argo CD syncs to pilot-dev.
+// Each image is pushed as dev-<n>. Once all that ran is green, the build tags the images of a part that
+// did not run dev-<n> too, moves every image's dev-latest to dev-<n> and pins all but pilot-sync into
+// PilotDeploy's main, which Argo CD syncs to pilot-dev.
 //
 // Only a build of main builds the images and does what comes after them. A job on another branch runs
 // the tests alone: it counts its builds from 1, so its images would write over old dev-<n> of main's.
@@ -33,7 +35,7 @@ library identifier: 'JenkinsPipelineUtils', changelog: false
 
 /**
  * The job's builds, newest first, from `build` back to the last green one that did its work, whose
- * images are those of an app that did not change since. One that skipped its work has none, and its
+ * images are those of a part that does not run. One that skipped its work has none, and its
  * description says so.
  */
 @NonCPS
@@ -102,17 +104,18 @@ void buildImage(Map args) {
     helmCharts.kaniko2(args)
 }
 
-// The apps that have a part, by their folders in apps/, each with its images. An image is built from
-// what is in its app's folder and in the libraries that the app uses, since only a change there has it
-// built again (scripts/check-app-imports.py).
-Map<String, List<String>> apps = [
+// The parts but the root's, each with its images: a group of components in .kubecoder/project.yaml by its
+// name, which for an app is its folder in apps/. A group that has no image has an empty list. An image is
+// built from what is in its app's folder and in the libraries that the app uses, since only a change
+// there has it built again (scripts/check-app-imports.py).
+Map<String, List<String>> parts = [
     projects: ['pilot', 'pilot-ui', 'pilot-sync', 'pilot-collector', 'pilot-codeproxy'],
     core: ['pilot-core', 'pilot-core-ui'],
 ]
-String images = apps.values().sum().join(' ')
+String images = parts.values().sum().join(' ')
 
 // Set by the Checkout stage, read by the stages after it. `plan` is scripts/build-parts.py's: `parts`,
-// those that run, an app's folder or 'root' each, and none where the build skips its work; `again`, the
+// those that run, a group or 'root' each, and none where the build skips its work; `again`, the
 // images to tag again; and `of`, the number of the build that they are of.
 Map<String, Object> plan = [:]
 boolean ofMain = false
@@ -170,7 +173,7 @@ pipeline {
                     writeFile file: judged, encoding: 'UTF-8', text: groovy.json.JsonOutput.toJson([
                         commit: checkedOut.GIT_PREVIOUS_SUCCESSFUL_COMMIT,
                         builds: builds,
-                        apps: apps,
+                        parts: parts,
                         missing: missing,
                     ])
                     // The judgment is a script so that the root's suite tests it.
@@ -227,11 +230,12 @@ pipeline {
         //   - One that makes something in the tree that a suite runs on comes before this one, and has
         //     that suite's `when`.
         //   - Another Job of tests is another stage here, its `job` a name of its own.
-        //   - A component with no app in its name, as a top-level library, has its tests in a stage of
-        //     the root's part, and none in the parts of the apps that use it.
+        //   - A component's tests are in a stage of its group's part, and those of one with no colon in
+        //     its name, as a top-level library, in one of the root's. A library's are in none of the
+        //     parts that use it.
         //   - A test in the pod is a stage here. It changes directory with a `cd`: dir('x') keeps
         //     its control files in x@tmp, in the tree.
-        //   - An image is a stage of Build images, pushed as dev-<n> alone, and is in `apps`. Move
+        //   - An image is a stage of Build images, pushed as dev-<n> alone, and is in `parts`. Move
         //     dev-latest tags moves its dev-latest, and Write image pins writes its pin.
         stage('Test and build images') {
             when {
@@ -603,7 +607,7 @@ pipeline {
             }
         }
 
-        // An app whose part did not run has its images of the last green build that did its work under this
+        // A part that did not run has its images of the last green build that did its work under this
         // build's number too, so that one number stands for all. No dev-latest and no pin is sure to be
         // that build's: one that failed or was aborted as it moved them has moved some, and a rollback
         // takes the pins back.

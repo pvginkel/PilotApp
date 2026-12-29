@@ -1,16 +1,16 @@
 """Which parts a build of `main` runs (`scripts/build-parts.py`), judged in an invented
 repository of three apps with the lock files that uv makes of it: a push runs those of
 what changed since the last green build, however many pushes ago, and any other build
-runs everything. And which images an app gets whose part does not run."""
+runs everything. And which images a part gets that does not run."""
 
 import json
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 
 from scripts.tests.planted import LIST, lock, plant, python, typescript
 from scripts.tests.support import GIT_ALONE, ROOT, git
@@ -23,18 +23,48 @@ an account's token."""
 GREEN = 325
 """The last green build, of the repository's first commit."""
 
-APPS = {
+PARTS = {
     "harbour": ["harbour", "harbour-ui"],
+    "harbour-libs": [],
     "lighthouse": ["lighthouse"],
     "market": ["market"],
 }
-"""The apps that have a part. The market uses libraries of the harbour's and, through
-those and by itself, of the top-level ones. The lighthouse uses none, and the ferry has
-no part."""
+"""The parts but the root's, with their images. The market uses libraries of the
+harbour's, which the harbour itself does not, and the top-level ones, through those and
+by itself. The lighthouse uses none, and the ferry has no part."""
 
-EVERYTHING = [*APPS, "root"]
+EVERYTHING = [*PARTS, "root"]
+
+COMPONENTS = {
+    "harbour:backend": "apps/harbour/backend",
+    "harbour:frontend": "apps/harbour/frontend",
+    "harbour:watch": "apps/harbour/watch",
+    "harbour-libs:tides": "apps/harbour/libs/python/tides",
+    "harbour-libs:gulls": "apps/harbour/libs/python/gulls",
+    "harbour-libs:flags": "apps/harbour/libs/react/flags",
+    "lighthouse:backend": "apps/lighthouse/backend",
+    "market:backend": "apps/market/backend",
+    "market:frontend": "apps/market/frontend",
+    "market:watch": "apps/market/watch",
+    "ferry:backend": "apps/ferry/backend",
+    "ropes": "libs/python/ropes",
+    "docs:root": "docs",
+    "docs:harbour": "apps/harbour/docs",
+    "docs:keepers": "apps/lighthouse/backend/handbook",
+    "docs:market": "apps/market/docs",
+}
+"""The components that have a folder of their own. Not every folder is one's."""
+
+PROJECT = ".kubecoder/project.yaml"
+
+
+def _project(components: dict[str, str]) -> str:
+    made = {name: {"cwd": folder} for name, folder in components.items()}
+    return yaml.safe_dump({"projects": {"root": {"test": "pytest"}, **made}})
+
 
 FILES = {
+    PROJECT: _project(COMPONENTS),
     LIST: 'harbour = []\nmarket = ["harbour"]\nlighthouse = []\nferry = []\n',
     "README.md": "A page.\n",
     "Jenkinsfile": "pipeline {}\n",
@@ -48,6 +78,12 @@ FILES = {
     ),
     "libs/python/bells/pyproject.toml": python("bells"),
     "libs/python/bells/src/bells/__init__.py": "",
+    # A library of the harbour's that no app uses, and one that it alone does.
+    "apps/harbour/libs/python/gulls/pyproject.toml": python(
+        "gulls", {"twine": "../../../../../libs/python/twine"}
+    ),
+    "apps/harbour/libs/python/gulls/src/gulls/__init__.py": "",
+    "libs/python/twine/pyproject.toml": python("twine"),
 }
 
 
@@ -94,18 +130,20 @@ class Checkout:
                 {
                     "commit": self.green if commit == "" else commit,
                     "builds": builds or [_build(326, None), _build(GREEN, "SUCCESS")],
-                    "apps": APPS,
+                    "parts": PARTS,
                     "missing": (missing or []) if images else None,
                 }
             )
         )
+        # As the Checkout stage runs it: by itself, on the image's Python and not on
+        # that of the environment that these tests are in.
         ran = subprocess.run(
-            [sys.executable, str(ROOT / "scripts" / "build-parts.py"), str(judged)],
+            [str(ROOT / "scripts" / "build-parts.py"), str(judged)],
             cwd=self.root,
             stdout=subprocess.PIPE,
             check=True,
             text=True,
-            env=GIT_ALONE,
+            env=GIT_ALONE | {"PATH": "/usr/local/bin:/usr/bin:/bin"},
         )
         plan: dict[str, Any] = json.loads(ran.stdout)
         return plan
@@ -148,7 +186,9 @@ class TestAPushOfDocsAlone:
             "docs/suites.md",
             "docs/architecture/model.yaml",
             "apps/market/docs/stalls.md",
-            "apps/lighthouse/docs/lamp.svg",
+            "apps/market/docs/map/stalls.svg",
+            # In the folder of an app's component too.
+            "apps/lighthouse/backend/handbook/lamp.md",
             "README.md",
             ".kubecoder/config.yaml",
             ".vscode/settings.json",
@@ -189,30 +229,47 @@ class TestWhatChanged:
     @pytest.mark.parametrize(
         ("path", "parts"),
         [
-            # Something in an app's folder.
+            # Something in a component of an app's.
             ("apps/market/backend/app/stalls.py", ["market"]),
             ("apps/market/frontend/src/main.ts", ["market"]),
             ("apps/market/frontend/docs/page.md", ["market"]),
-            ("apps/market/README.md", ["market"]),
             ("apps/harbour/backend/packages/knots/src/knots/a.py", ["harbour"]),
             ("apps/lighthouse/backend/notes.md", ["lighthouse"]),
-            # A library of an app's: its own part, and that of the app that uses it.
+            # In no component, but in an app's folder.
+            ("apps/market/README.md", ["market"]),
+            ("apps/market/backend-notes.txt", ["market"]),
+            ("apps/lighthouse/docs/lamp.svg", ["lighthouse"]),
+            # A library of an app's: its group's part, and that of the app that uses it,
+            # which the one that it is in does not.
             (
                 "apps/harbour/libs/python/tides/src/tides/__init__.py",
-                ["harbour", "market"],
+                ["harbour-libs", "market"],
             ),
-            ("apps/harbour/libs/react/flags/src/index.ts", ["harbour", "market"]),
-            # A top-level one, used by itself and through an app's library.
+            ("apps/harbour/libs/react/flags/src/index.ts", ["harbour-libs", "market"]),
+            ("apps/harbour/libs/python/gulls/pyproject.toml", ["harbour-libs"]),
+            # A top-level one, used by itself and through an app's library, whose tests
+            # run on it too.
             (
                 "libs/python/ropes/src/ropes/__init__.py",
-                ["harbour", "market", "root"],
+                ["harbour", "harbour-libs", "market", "root"],
             ),
-            ("libs/react/sails/README.md", ["harbour", "market", "root"]),
+            (
+                "libs/react/sails/README.md",
+                ["harbour", "harbour-libs", "market", "root"],
+            ),
             # One that ropes uses, and one that sails does.
-            ("libs/python/threads/pyproject.toml", ["harbour", "market", "root"]),
-            ("libs/react/canvas/src/index.ts", ["harbour", "market", "root"]),
-            # One of a single app's, and two that no app gets, only the libraries' tests.
+            (
+                "libs/python/threads/pyproject.toml",
+                ["harbour", "harbour-libs", "market", "root"],
+            ),
+            (
+                "libs/react/canvas/src/index.ts",
+                ["harbour", "harbour-libs", "market", "root"],
+            ),
+            # One of a single app's, one of a library's that no app uses, and two that
+            # nothing gets but the libraries' own tests.
             ("libs/python/bells/src/bells/__init__.py", ["market", "root"]),
+            ("libs/python/twine/pyproject.toml", ["harbour-libs", "root"]),
             ("libs/python/lanterns/src/lanterns/__init__.py", ["root"]),
             ("libs/react/buoys/src/index.ts", ["root"]),
             # Anything else.
@@ -221,7 +278,9 @@ class TestWhatChanged:
             ("scripts/build-parts.py", ["root"]),
             ("documents/page.txt", ["root"]),
             (LIST, ["root"]),
+            # Of a group, and of an app, that has no part.
             ("apps/ferry/backend/app/deck.py", ["root"]),
+            ("apps/ferry/README.md", ["root"]),
         ],
     )
     def test_runs_the_parts_that_it_asks_for_and_no_other(
@@ -232,8 +291,8 @@ class TestWhatChanged:
         plan = checkout.judge()
 
         assert plan["parts"] == parts
-        left = [app for app in APPS if app not in parts]
-        assert plan["again"] == [image for app in left for image in APPS[app]]
+        left = [part for part in PARTS if part not in parts]
+        assert plan["again"] == [image for part in left for image in PARTS[part]]
         assert plan["of"] == GREEN
 
     def test_docs_and_settings_beside_it_start_no_part(
@@ -242,7 +301,7 @@ class TestWhatChanged:
         checkout.push(
             "docs/suites.md",
             "apps/harbour/docs/berths.md",
-            ".kubecoder/project.yaml",
+            PROJECT,
             "apps/lighthouse/backend/app/lamp.py",
         )
 
@@ -256,11 +315,12 @@ class TestWhatChanged:
         checkout.push("apps/harbour/libs/python/tides/src/tides/__init__.py")
 
         assert checkout.judge() == {
-            "parts": ["harbour", "market", "root"],
+            "parts": ["harbour", "harbour-libs", "market", "root"],
             "again": ["lighthouse"],
             "of": GREEN,
-            "said": "Runs harbour (apps/harbour/backend/app/berths.py and 2 more changed)"
-            ", market (the library apps/harbour/libs/python/tides changed)"
+            "said": "Runs harbour (apps/harbour/backend/app/berths.py and 1 more changed)"
+            ", harbour-libs (apps/harbour/libs/python/tides/src/tides/__init__.py"
+            " changed), market (the library apps/harbour/libs/python/tides changed)"
             " and root (Jenkinsfile changed), compared with #325, the last green"
             " build. The images of lighthouse are those of #325.",
         }
@@ -270,7 +330,7 @@ class TestWhatChanged:
         assert checkout.judge()["parts"] == ["lighthouse"]
 
         checkout.move("apps/market/backend/app/stalls.py", "apps/harbour/stalls.py")
-        assert checkout.judge()["parts"] == EVERYTHING[:3]
+        assert checkout.judge()["parts"] == ["harbour", "lighthouse", "market"]
 
     def test_an_app_that_begins_to_use_a_library_has_it_from_then_on(
         self, checkout: Checkout
@@ -285,6 +345,31 @@ class TestWhatChanged:
 
         assert checkout.judge()["parts"] == ["lighthouse", "root"]
 
+    @pytest.mark.parametrize("development", [False, True])
+    def test_a_library_of_the_app_that_it_is_in_runs_its_part_once_that_uses_it(
+        self, checkout: Checkout, development: bool
+    ) -> None:
+        tides = {"tides": "../libs/python/tides"}
+        needs = ({}, tides) if development else (tides, {})
+        manifest = checkout.root / "apps/harbour/watch/pyproject.toml"
+        manifest.write_text(python("harbour-watch", *needs))
+        checkout.green = checkout.commit()
+        checkout.push("apps/harbour/libs/python/tides/src/tides/__init__.py")
+
+        assert checkout.judge()["parts"] == ["harbour", "harbour-libs", "market"]
+
+    def test_a_library_that_is_no_component_is_its_apps_as_any_other_file(
+        self, checkout: Checkout
+    ) -> None:
+        without = {
+            name: folder for name, folder in COMPONENTS.items() if "tides" not in name
+        }
+        (checkout.root / PROJECT).write_text(_project(without))
+        checkout.green = checkout.commit()
+        checkout.push("apps/harbour/libs/python/tides/src/tides/__init__.py")
+
+        assert checkout.judge()["parts"] == ["harbour", "market"]
+
 
 class TestWhereItCannotTellThePartRuns:
     def test_for_a_file_of_a_libs_folder_that_is_in_no_library(
@@ -297,18 +382,36 @@ class TestWhereItCannotTellThePartRuns:
         assert plan["parts"] == EVERYTHING
         assert "lighthouse (libs/python/ruff.toml changed)" in plan["said"]
 
-    def test_for_a_library_that_is_gone(self, checkout: Checkout) -> None:
-        shutil.rmtree(checkout.root / "apps/harbour/libs/react/flags")
+        # The same in an app's libs/, but that it is none of the root's.
+        checkout.green = git(checkout.root, "rev-parse", "HEAD")
+        checkout.push("apps/harbour/libs/python/ruff.toml")
+
+        assert checkout.judge()["parts"] == list(PARTS)
+
+    @pytest.mark.parametrize("component", ["left behind", "gone too"])
+    def test_for_a_library_that_is_gone(
+        self, checkout: Checkout, component: str
+    ) -> None:
+        flags = "apps/harbour/libs/react/flags"
+        shutil.rmtree(checkout.root / flags)
+        if component == "gone too":
+            left = {
+                name: folder for name, folder in COMPONENTS.items() if folder != flags
+            }
+            (checkout.root / PROJECT).write_text(_project(left))
         checkout.commit()
 
         # No change of the root's: the library was the harbour's.
-        assert checkout.judge()["parts"] == list(APPS)
+        assert checkout.judge()["parts"] == list(PARTS)
 
     @pytest.mark.parametrize(
         ("broken", "parts"),
         [
-            ("libs/python/ropes/pyproject.toml", ["harbour", "market", "root"]),
-            ("apps/harbour/libs/react/flags/package.json", ["harbour", "market"]),
+            (
+                "libs/python/ropes/pyproject.toml",
+                ["harbour", "harbour-libs", "market", "root"],
+            ),
+            ("apps/harbour/libs/react/flags/package.json", ["harbour-libs", "market"]),
         ],
     )
     def test_for_a_library_whose_file_cannot_be_read(
@@ -320,7 +423,7 @@ class TestWhereItCannotTellThePartRuns:
         assert checkout.judge()["parts"] == parts
 
 
-class TestTheImagesOfAnAppWhosePartDoesNotRun:
+class TestTheImagesOfAPartThatDoesNotRun:
     def test_are_of_the_last_green_build_that_did_its_work(
         self, checkout: Checkout
     ) -> None:
@@ -378,7 +481,8 @@ class TestTheImagesOfAnAppWhosePartDoesNotRun:
 
         plan = checkout.judge([_build(327, None), SKIPPED])
 
-        assert plan["parts"] == EVERYTHING
+        # Those that have images: there is nothing to build again of the others.
+        assert plan["parts"] == ["harbour", "lighthouse", "market", "root"]
         assert (plan["again"], plan["of"]) == ([], None)
 
     def test_are_none_for_a_build_that_makes_none(self, checkout: Checkout) -> None:
