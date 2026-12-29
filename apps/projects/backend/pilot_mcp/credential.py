@@ -47,7 +47,13 @@ def no_token(core_url: str, error: RefusedError | UnavailableError) -> str:
             )
         case _:
             return "Cannot call Pilot because its sign-in service answered no token"
+    # An error of its own, as while Keycloak is away, and no refusal of who asked.
+    said = (
+        "gives no token at this moment"
+        if httpx.codes.is_server_error(status)
+        else "refused Pilot's own client"
+    )
     return (
-        "Cannot call Pilot because its sign-in service refused Pilot's own client"
+        f"Cannot call Pilot because its sign-in service {said}"
         f" ({status} {httpx.codes.get_reason_phrase(status)})"
     )

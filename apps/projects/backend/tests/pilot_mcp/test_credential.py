@@ -84,7 +84,10 @@ class TestServiceCredential:
             credential = ServiceCredential(core.url, SERVICE, SERVICES_SECRET)
 
             with core.without_keycloak():
-                assert "(503 Service Unavailable)" in await _refused(credential)
+                assert await _refused(credential) == (
+                    "Cannot call Pilot because its sign-in service gives no token at"
+                    " this moment (503 Service Unavailable)"
+                )
 
             assert (await credential.authorization()).startswith("Bearer ")
         finally:
