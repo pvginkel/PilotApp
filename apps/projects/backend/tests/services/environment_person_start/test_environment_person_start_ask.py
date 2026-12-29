@@ -46,6 +46,7 @@ from tests.support.environments import (
     reported_environment,
 )
 from tests.support.fake_controller import ServedFakeController, client_of
+from tests.support.people import put_person
 from tests.support.supervisor import WAIT_SECONDS, listening, wait_until
 
 OTHER = "env-b"
@@ -399,7 +400,7 @@ class TestTheEndIsTold:
         container: ServiceContainer = committed_app.container
         manager = container.sse_connection_manager()
         with scoped_session(container):
-            subject = container.test_data_service().person("ada", "Ada Example").subject
+            subject = put_person(container, "ada", "Ada Example").subject
         assert subject is not None
         opened = [
             manager.on_connect("ada-1", subject),

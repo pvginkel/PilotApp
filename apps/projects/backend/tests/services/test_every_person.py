@@ -15,6 +15,7 @@ from app.models import User
 from app.services.container import ServiceContainer
 from app.services.every_person import tell_every_person
 from app.services.sse_connection_manager import SSEConnection, SSEConnectionManager
+from tests.support.people import put_person
 
 PAYLOAD = {"as_of": "2026-12-18T09:00:00Z"}
 
@@ -33,7 +34,7 @@ def tabs(
 ) -> Iterator[dict[str, SSEConnection]]:
     """A connection of two persons, of the service user, of a subject no user
     has and of none."""
-    ben = container.test_data_service().person("ben", "Ben Example")
+    ben = put_person(container, "ben", "Ben Example")
     opened = {
         "ada": manager.on_connect("ada-1", person.subject),
         "ben": manager.on_connect("ben-1", ben.subject),

@@ -60,9 +60,6 @@ from app.services.link_service import LinkService
 from app.services.notification_reconcile_service import (
     NotificationReconcileService,
 )
-from app.services.notification_settings_service import (
-    NotificationSettingsService,
-)
 from app.services.people_service import PeopleService
 from app.services.permalink_service import PermalinkService
 from app.services.pilot_store_service import PilotStoreService
@@ -438,7 +435,7 @@ class ServiceContainer(ProcessLayer):
         session_uses=ProcessLayer.session_uses,
     )
 
-    # The signed-in person on the record (F137), and what links in text (F93)
+    # Who calls, as a User on the record, and what links in text (F93)
     people_service = providers.Factory(
         PeopleService,
         db=ProcessLayer.db_session,
@@ -601,8 +598,6 @@ class ServiceContainer(ProcessLayer):
         outage_after_seconds=ProcessLayer.app_config.provided.outage_alarm_after_seconds,
     )
     register_for_background_startup(lambda c: c.alarm_service())
-    # A person's alarms switch, on their profile (F142.1)
-    notification_settings_service = providers.Factory(NotificationSettingsService)
     brief_service = providers.Factory(
         BriefService,
         db=ProcessLayer.db_session,
@@ -773,7 +768,6 @@ class ServiceContainer(ProcessLayer):
         document_service=document_service,
         record_service=record_service,
         plan_service=plan_service,
-        people_service=people_service,
         ingest_service=ingest_service,
         tree_service=tree_service,
         attach_service=attach_service,

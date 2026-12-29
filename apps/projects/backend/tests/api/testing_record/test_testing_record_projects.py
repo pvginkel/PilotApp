@@ -1,7 +1,7 @@
 """/api/projects/testing/{people,environments,projects}: the record's states the UI
-cannot make (TEST-6): people, service users, environments and projects, among them every
-project the list shows archived at once by its flag alone and brought back so, and the
-handbook an open project is born with."""
+cannot make (TEST-6): environments and projects, among them every project the list shows
+archived at once by its flag alone and brought back so, and the handbook an open project is
+born with; and whom the app has of Core's Users, who are made there alone."""
 
 import uuid
 from typing import Any
@@ -22,134 +22,19 @@ from app.models import (
     ProjectTransition,
     User,
 )
-from app.models.reference import UserKind
 from app.schemas.testing_record import OPENING_WORDS
 from app.services.environment_store import recorded_store
 from tests.api.testing_record.support import (
     ARCHIVE,
     BRING_BACK,
     ENVIRONMENTS,
-    FLEET,
     NO_ROW,
     PEOPLE,
     PROJECTS,
-    SERVICE_USERS,
     TASKS,
     _count,
     _make,
 )
-
-
-class TestCreateServiceUser:
-    def test_it_makes_the_row_the_command_makes(
-        self, client: FlaskClient, session: Session
-    ) -> None:
-        response = client.post(SERVICE_USERS, json=FLEET)
-
-        assert response.status_code == 201
-        assert response.get_json() == FLEET
-        made = session.scalars(select(User).where(User.handle == "fleet")).one()
-        assert (made.kind_code, made.name, made.subject, made.avatar_slot) == (
-            UserKind.SERVICE,
-            "KubeCoder fleet",
-            "subject-fleet",
-            None,
-        )
-
-    @pytest.mark.parametrize(
-        "body",
-        [
-            pytest.param(FLEET | {"handle": "Fleet"}, id="a handle out of the pattern"),
-            pytest.param(FLEET | {"name": " "}, id="a blank name"),
-            pytest.param(FLEET | {"subject": ""}, id="a blank subject"),
-            pytest.param(
-                {"handle": "fleet", "name": "KubeCoder fleet"}, id="no subject"
-            ),
-        ],
-    )
-    def test_what_names_no_service_user_is_refused(
-        self, client: FlaskClient, session: Session, body: dict[str, str]
-    ) -> None:
-        before = _count(session, User)
-
-        assert client.post(SERVICE_USERS, json=body).status_code == 400
-        assert _count(session, User) == before
-
-    @pytest.mark.parametrize(
-        ("body", "cause"),
-        [
-            pytest.param(
-                FLEET | {"handle": "agent"}, "the handle is Pilot's", id="agent"
-            ),
-            pytest.param(
-                FLEET | {"handle": "ada"}, "the handle is taken", id="a handle taken"
-            ),
-            pytest.param(
-                FLEET | {"subject": "subject-ada"},
-                "'ada' holds the subject 'subject-ada' already",
-                id="a subject that is a User's",
-            ),
-        ],
-    )
-    def test_what_the_command_refuses_conflicts(
-        self,
-        client: FlaskClient,
-        session: Session,
-        person: User,
-        body: dict[str, str],
-        cause: str,
-    ) -> None:
-        response = client.post(SERVICE_USERS, json=body)
-
-        assert response.status_code == 409
-        assert response.get_json()["error"] == (
-            f"Cannot make the service user {body['handle']!r} because {cause}"
-        )
-        assert (
-            session.scalars(
-                select(User.handle).where(User.kind_code == UserKind.SERVICE)
-            ).all()
-            == []
-        )
-
-
-class TestCreatePerson:
-    def test_a_person_with_the_next_slot(
-        self, client: FlaskClient, person: User
-    ) -> None:
-        response = client.post(PEOPLE, json={"handle": "ben", "name": "Ben Example"})
-
-        assert response.status_code == 201
-        assert response.get_json() == {
-            "handle": "ben",
-            "name": "Ben Example",
-            "avatar_slot": 2,
-        }
-
-    def test_without_a_name_the_handle_is_the_name(self, client: FlaskClient) -> None:
-        response = client.post(PEOPLE, json={"handle": "ben"})
-
-        assert response.get_json()["name"] == "ben"
-
-    def test_a_handle_out_of_the_pattern_is_refused(self, client: FlaskClient) -> None:
-        response = client.post(PEOPLE, json={"handle": "Ben"})
-
-        assert response.status_code == 400
-        assert response.get_json()["error"] == (
-            "Cannot choose the handle 'Ben' because a handle holds only lower-case "
-            "letters, digits and hyphens"
-        )
-
-    def test_a_request_without_a_handle_is_refused(self, client: FlaskClient) -> None:
-        assert client.post(PEOPLE, json={"name": "Ben"}).status_code == 400
-
-    def test_a_handle_taken_is_refused(self, client: FlaskClient, person: User) -> None:
-        response = client.post(PEOPLE, json={"handle": "ada"})
-
-        assert response.status_code == 409
-        assert response.get_json()["error"] == (
-            "Cannot choose the handle 'ada' because another person has it"
-        )
 
 
 class TestReadPeople:
@@ -174,6 +59,9 @@ class TestReadPeople:
             "up_to_event": 41,
             "handles": ["agent", "fleet"],
         }
+
+    def test_nobody_is_made_at_its_address(self, client: FlaskClient) -> None:
+        assert client.post(PEOPLE, json={"handle": "ben"}).status_code == 405
 
 
 class TestCreateEnvironment:

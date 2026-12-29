@@ -28,6 +28,7 @@ from tests.engine.record.support import (
     _done,
     _versions,
 )
+from tests.support.people import put_person
 
 RESENT = [
     ("answer", "decision", DECISION),
@@ -109,7 +110,7 @@ class TestRecordServiceSentAgain:
         kind: str,
         text: str,
     ) -> None:
-        ben = container.test_data_service().person("ben", "Ben Example")
+        ben = put_person(container, "ben", "Ben Example")
         item, document = _bear(
             session, container, project, project_session, kind, "Camp", text
         )

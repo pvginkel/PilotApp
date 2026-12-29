@@ -1,5 +1,5 @@
 """The dev seed's first layer, the record a spec makes through `/api/projects/testing/`
-as people and a project's session make it (TEST-6, D027): people,
+as people and a project's session make it (TEST-6, D027):
 environments, projects in every standing with their plan, the items a
 project's session adds, an agent's saves and attachments, Pilot's Done and the
 end of its turn, and the sessions they are made by (`TestDataService`)."""
@@ -59,11 +59,9 @@ from app.schemas.testing_record import (
     InventedProjectCreateSchema,
     InventedTaskSchema,
 )
-from app.services.auth_service import AuthContext
 from app.services.core_following import CORE
 from app.services.environment_store import STORE_REPOSITORY, recorded_store
 from app.services.job_service import JobService
-from app.services.people_service import PeopleService
 from app.services.pilot_store_brain import JOB
 from app.services.pilot_store_service import PilotStoreService
 from app.services.pilot_work_service import PilotWorkService
@@ -89,7 +87,6 @@ class RecordLayer:
         document_service: DocumentService,
         record_service: RecordService,
         plan_service: PlanService,
-        people_service: PeopleService,
         ingest_service: IngestService,
         tree_service: TreeService,
         attach_service: AttachService,
@@ -106,7 +103,6 @@ class RecordLayer:
         self.document_service = document_service
         self.record_service = record_service
         self.plan_service = plan_service
-        self.people_service = people_service
         self.ingest_service = ingest_service
         self.tree_service = tree_service
         self.attach_service = attach_service
@@ -118,23 +114,6 @@ class RecordLayer:
         self.job_service = job_service
         self.scenario_service = scenario_service
         self.session_uses = session_uses
-
-    def person(self, handle: str, name: str | None) -> User:
-        """A person on the record as the handle step puts one, under a
-        subject no one signs in with; the handle is the name without one.
-
-        Raises:
-            ValidationException: the handle is not lower-case letters, digits
-                and hyphens.
-            InvalidOperationException: the handle is Pilot's or another
-                person's.
-        """
-        return self.people_service.choose_handle(
-            AuthContext(
-                subject=f"invented-{uuid.uuid4()}", email=None, name=name, roles=set()
-            ),
-            handle,
-        )
 
     def copied_people(self) -> CopiedPeopleSchema:
         """Whom the copy of Core's Users has, and the last event of Core's that was

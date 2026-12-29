@@ -15,7 +15,7 @@ from app.exceptions import InvalidOperationException
 from app.services.auth_service import AuthContext
 from tests.conftest_infrastructure import _app_on, wait_for_the_sign_in_check
 from tests.support.core import OwnCore, RunningCore, as_the_app_of
-from tests.support.people import in_the_copy
+from tests.support.people import in_the_copy, put_person
 from tests.worker_database import WorkerDatabase
 
 ADA = {"subject": "subject-ada", "name": "Ada Example", "email": "ada@example.com"}
@@ -120,8 +120,6 @@ class TestWhereCoreHasNoAnswerOfUse:
         own_core.stop()
 
         self._expect_a_wait(browser.get(MINE))
-        # The page's first read, too, which would otherwise ask for a handle.
-        self._expect_a_wait(browser.get("/api/projects/ui/people/self"))
 
     def test_it_does_not_let_this_app_in(
         self, asking: Flask, core: RunningCore
@@ -136,9 +134,7 @@ class TestWhereCoreHasNoAnswerOfUse:
         self, asking: Flask, core: RunningCore
     ) -> None:
         with scoped_session(asking.container):
-            asking.container.people_service().choose_handle(
-                AuthContext("subject-of-before", None, "Ada", set()), "ada"
-            )
+            put_person(asking.container, "ada", "Ada").subject = "subject-of-before"
         core.choose_handle("ada", **ADA)
 
         self._expect_a_wait(_browser(asking, core, ADA).get(MINE))

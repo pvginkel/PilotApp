@@ -15,7 +15,6 @@ from app.engine.bus import EngineEvent, TreeHashMoved
 from app.extensions import db
 from app.models import Call, Price, Project, QuickFilter, SavedView
 from app.models.reference import Origin
-from app.service_user_cli import create_service_user
 from app.services.container import ServiceContainer
 from app.services.price_service import read_price_file
 from app.startup import (
@@ -190,12 +189,9 @@ class TestLoadTestDataHook:
 
 
 class TestRegisterCliCommands:
-    def test_it_registers_update_store_and_create_service_user(self) -> None:
+    def test_it_registers_update_store(self) -> None:
         group = click.Group()
 
         register_cli_commands(group)
 
-        assert group.commands == {
-            "update-store": update_store,
-            "create-service-user": create_service_user,
-        }
+        assert group.commands == {"update-store": update_store}

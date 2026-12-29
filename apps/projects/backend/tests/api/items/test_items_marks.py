@@ -31,6 +31,7 @@ from tests.api.items.support import (
     _sign_in,
 )
 from tests.support.debriefs import placed_notice
+from tests.support.people import put_person
 from tests.support.pilot_notes import a_turn, noted
 from tests.support.starts import configured_starts
 from tests.support.supervisor import Supervise
@@ -584,7 +585,7 @@ class TestUndo:
         camp: Project,
         run: models.Session,
     ) -> None:
-        ben = container.test_data_service().person("ben", "Ben Example")
+        ben = put_person(container, "ben", "Ben Example")
         item = _bear(container, camp, run, "notice", NOTICE)
         container.record_service().read(item, ben)
         _sign_in(client)
@@ -602,7 +603,7 @@ class TestUndo:
         camp: Project,
         run: models.Session,
     ) -> None:
-        ben = container.test_data_service().person("ben", "Ben Example")
+        ben = put_person(container, "ben", "Ben Example")
         item = _bear(container, camp, run, "decision", DECISION)
         document = session.get_one(Document, item.id)
         container.record_service().answer(document, "D1", ben, "Dome")

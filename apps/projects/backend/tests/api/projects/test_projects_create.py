@@ -37,6 +37,7 @@ from tests.api.projects.support import (
 )
 from tests.support.fake_controller import ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID, FakeSidecar
+from tests.support.people import put_person
 from tests.support.starts import configured_starts
 from tests.support.store_updates import hold
 from tests.support.supervisor import Supervise
@@ -485,9 +486,9 @@ class TestCreateProjectByCall:
         self, client: FlaskClient, session: Session, container: ServiceContainer
     ) -> None:
         people = container.people_service()
-        ben = container.test_data_service().person("ben", "Ben Example")
+        ben = put_person(container, "ben", "Ben Example")
         people.switch_join_calls(ben, False)
-        cy = container.test_data_service().person("cy", "Cy Example")
+        cy = put_person(container, "cy", "Cy Example")
         people.switch_join_calls(cy, False)
 
         response = _call(client, {"words": BRIEF, "for": "cy"})

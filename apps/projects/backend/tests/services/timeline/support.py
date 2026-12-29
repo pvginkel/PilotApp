@@ -38,6 +38,7 @@ from app.services.container import ServiceContainer
 from app.services.start_gate import WorkSlots
 from app.services.usage_halts import UsageHalts
 from tests.support.debriefs import pass_ended
+from tests.support.people import put_person
 from tests.support.turns import turn_in_flight
 from tests.support.working_on import Camp
 
@@ -524,7 +525,7 @@ def _items(container: ServiceContainer, project: Project) -> list[dict[str, Any]
 
 
 def _ben(container: ServiceContainer) -> User:
-    return container.test_data_service().person("ben", "Ben Example")
+    return put_person(container, "ben", "Ben Example")
 
 
 def _stamp(at: datetime) -> str:

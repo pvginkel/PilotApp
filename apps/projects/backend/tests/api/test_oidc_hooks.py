@@ -14,7 +14,7 @@ from werkzeug.test import TestResponse
 from app.models import Project, User
 from tests.support.core import RunningCore, a_port_where_nobody_answers, tampered
 
-PERSON = "/api/projects/ui/people/self"
+PERSON = "/api/projects/ui/people/self/join-calls"
 STREAMS = ["/api/projects/ui/sse/stream", "/api/projects/sse/stream"]
 
 

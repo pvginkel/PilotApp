@@ -155,7 +155,7 @@ class TestACookie:
             assert next(frames) == oidc.ready
             monkeypatch.setattr("pilot_core_client.tokens.LEEWAY_SECONDS", 0)
             asked = oidc.app.test_client().get(
-                "/api/projects/ui/people/self",
+                "/api/projects/ui/people/self/join-calls",
                 headers={"Authorization": f"Bearer {token}"},
             )
             assert asked.status_code == 401

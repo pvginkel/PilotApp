@@ -30,6 +30,7 @@ from app.services.container import ServiceContainer
 from app.services.standing_notification_service import StandingNotification
 from app.services.web_push import Push, Standing
 from tests.support.locks import in_thread
+from tests.support.people import put_person
 
 DECISION = """```decision id=D1
 options:
@@ -60,7 +61,7 @@ def _make(container: ServiceContainer, **spec: Any) -> Project:
 
 
 def _ben(container: ServiceContainer) -> User:
-    return container.test_data_service().person("ben", "Ben Example")
+    return put_person(container, "ben", "Ben Example")
 
 
 def _should_see(
@@ -869,7 +870,7 @@ class TestMayStandInFlight:
         container: ServiceContainer = committed_app.container
         with scoped_session(container):
             data = container.test_data_service()
-            ada = data.person("ada", "Ada Example").id
+            ada = put_person(container, "ada", "Ada Example").id
             camp = data.project(
                 InventedProjectCreateSchema.model_validate(
                     {"members": ["ada"], "name": "Camp"}

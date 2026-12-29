@@ -26,12 +26,6 @@ from tests.support.supervisor import Supervise
 PEOPLE = "/api/projects/testing/people"
 
 
-SERVICE_USERS = "/api/projects/testing/service-users"
-
-
-FLEET = {"handle": "fleet", "name": "KubeCoder fleet", "subject": "subject-fleet"}
-
-
 ENVIRONMENTS = "/api/projects/testing/environments"
 
 

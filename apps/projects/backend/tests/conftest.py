@@ -288,7 +288,7 @@ def person(session: DbSession) -> User:
 
 @pytest.fixture
 def service_user(session: DbSession) -> User:
-    """A service user, as `create-service-user` makes its row (DB 338)."""
+    """A service user, as Core has one of a command's (DB 338)."""
     user = User(
         kind_code=UserKind.SERVICE,
         subject="subject-fleet",

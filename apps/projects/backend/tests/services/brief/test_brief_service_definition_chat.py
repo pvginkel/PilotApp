@@ -46,6 +46,7 @@ from tests.services.brief.support import (
     _transition,
 )
 from tests.support.chats import close_chat, open_chat
+from tests.support.people import put_person
 
 
 def _link(draft: Project) -> str:
@@ -313,7 +314,7 @@ class TestDefinitionChat:
     def test_another_persons_first_message_is_named(
         self, container: ServiceContainer, briefs: BriefService, draft: Project
     ) -> None:
-        bea = container.test_data_service().person("bea", "Bea Example")
+        bea = put_person(container, "bea", "Bea Example")
 
         brief = briefs.definition_chat(draft, bea, "Hi", AT)
 
@@ -596,7 +597,7 @@ class TestACallsBriefAgain:
         service_user: User,
     ) -> None:
         _call_chat(session, briefs, called, service_user)
-        bea = container.test_data_service().person("bea", "Bea Example")
+        bea = put_person(container, "bea", "Bea Example")
 
         brief = briefs.definition_chat(called, bea, "Go on.", AGAIN)
 

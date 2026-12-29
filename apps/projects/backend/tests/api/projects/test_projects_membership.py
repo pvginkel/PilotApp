@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.models import ProjectMember, User
 from app.services.container import ServiceContainer
 from tests.api.projects.support import PROJECTS, _adopted, _make, _sign_in
+from tests.support.people import put_person
 
 
 def _open_memberships(session: Session, project_id: uuid.UUID, person: User) -> int:
@@ -34,7 +35,7 @@ class TestJoinProject:
         session: Session,
         person: User,
     ) -> None:
-        container.test_data_service().person("ben", "Ben Example")
+        put_person(container, "ben", "Ben Example")
         recipes = _make(container, name="Recipe box", members=["ben"])
         _sign_in(client)
 
@@ -63,7 +64,7 @@ class TestJoinProject:
     def test_an_archived_project_is_a_conflict(
         self, client: FlaskClient, container: ServiceContainer
     ) -> None:
-        container.test_data_service().person("ben", "Ben Example")
+        put_person(container, "ben", "Ben Example")
         recipes = _make(container, name="Recipe box", members=["ben"], archived=True)
         _sign_in(client)
 
@@ -129,7 +130,7 @@ class TestLeaveProject:
         session: Session,
         person: User,
     ) -> None:
-        container.test_data_service().person("ben", "Ben Example")
+        put_person(container, "ben", "Ben Example")
         recipes = _make(container, name="Recipe box", members=["ben", "ada"])
         _sign_in(client)
 
@@ -145,7 +146,7 @@ class TestLeaveProject:
     def test_the_creator_leaving_is_still_named_with_their_own_slot(
         self, client: FlaskClient, container: ServiceContainer
     ) -> None:
-        container.test_data_service().person("ben", "Ben Example")
+        put_person(container, "ben", "Ben Example")
         recipes = _make(container, name="Recipe box", members=["ada", "ben"])
         _sign_in(client)
 
@@ -164,7 +165,7 @@ class TestLeaveProject:
     def test_a_person_who_is_no_member_leaving_is_a_conflict(
         self, client: FlaskClient, container: ServiceContainer
     ) -> None:
-        container.test_data_service().person("ben", "Ben Example")
+        put_person(container, "ben", "Ben Example")
         recipes = _make(container, name="Recipe box", members=["ben"])
         _sign_in(client)
 

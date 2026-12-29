@@ -44,6 +44,7 @@ from tests.services.project.support import (
     _tasks,
 )
 from tests.support.estimates import listed, timed
+from tests.support.people import put_person
 from tests.support.statements import sent
 
 pytestmark = pytest.mark.usefixtures("store")
@@ -131,7 +132,7 @@ class TestHead:
     ) -> None:
         ada = session.scalars(select(User).where(User.handle == "ada")).one()
         ben = _ben(container)
-        cleo = container.test_data_service().person("cleo", "Cleo Example")
+        cleo = put_person(container, "cleo", "Cleo Example")
         made = _make(container, name="Shared", members=["ben", "ada", "cleo"])
         memberships = {
             member.user_id: member

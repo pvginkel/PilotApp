@@ -208,7 +208,11 @@ class TestWhatBothCall:
         API,
         "/api/items",
         f"{API}/none",
-        # Core's, who signs people in.
+        # Core's, who has the people and signs them in.
+        f"{API}/ui/people/self",
+        f"{API}/ui/people/self/handle",
+        f"{API}/ui/people/self/alarms",
+        f"{API}/testing/service-users",
         f"{API}/ui/auth/self",
         f"{API}/ui/auth/login",
         f"{API}/ui/auth/logout",

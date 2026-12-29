@@ -1,6 +1,6 @@
 """The dev seed's first layer, the record a spec makes through `/api/projects/testing/`
-as people and a project's session make it (TEST-6, D027): people, environments, projects
-in every standing with their plan, and the items a project's session adds."""
+as people and a project's session make it (TEST-6, D027): environments, projects in every
+standing with their plan, and the items a project's session adds."""
 
 import uuid
 from datetime import timedelta
@@ -18,7 +18,7 @@ from app.exceptions import (
     ValidationException,
 )
 from app.models import Block, Document, Environment, Project, ProjectTransition, User
-from app.models.reference import DocumentRole, EnvironmentUse, TransitionKind, UserKind
+from app.models.reference import DocumentRole, EnvironmentUse, TransitionKind
 from app.schemas.testing_record import OPENING_WORDS
 from app.services.container import ServiceContainer
 from app.services.environment_store import STORE_REPOSITORY, recorded_store
@@ -33,41 +33,7 @@ from tests.services.seed_data.support import (
     _transitions,
     _user,
 )
-
-
-class TestPerson:
-    def test_a_person_takes_the_lowest_free_slot(
-        self, container: ServiceContainer, person: User
-    ) -> None:
-        ben = container.test_data_service().person("ben", "Ben Example")
-
-        assert (ben.kind_code, ben.handle, ben.name, ben.avatar_slot) == (
-            UserKind.PERSON,
-            "ben",
-            "Ben Example",
-            2,
-        )
-        assert ben.subject is not None and ben.subject.startswith("invented-")
-
-    def test_without_a_name_the_handle_is_the_name(
-        self, container: ServiceContainer
-    ) -> None:
-        assert container.test_data_service().person("ben", None).name == "ben"
-
-    def test_the_handle_steps_refusals_hold(
-        self, container: ServiceContainer, person: User
-    ) -> None:
-        service = container.test_data_service()
-
-        with pytest.raises(ValidationException):
-            service.person("Ben", None)
-        with pytest.raises(InvalidOperationException) as taken:
-            service.person("ada", None)
-        with pytest.raises(InvalidOperationException) as pilots:
-            service.person("agent", None)
-
-        assert taken.value.cause == "another person has it"
-        assert pilots.value.cause == "it is Pilot's"
+from tests.support.people import put_person
 
 
 class TestEnvironment:
@@ -175,7 +141,7 @@ class TestProject:
         self, container: ServiceContainer, session: DbSession
     ) -> None:
         service = container.test_data_service()
-        ben = service.person("ben", "Ben Example")
+        ben = put_person(container, "ben", "Ben Example")
         ada = _user(session, "ada")
 
         project = service.project(_spec(members=["ben", "ada"]))
@@ -254,7 +220,7 @@ class TestProject:
         self, container: ServiceContainer, session: DbSession
     ) -> None:
         service = container.test_data_service()
-        ben = service.person("ben", "Ben Example")
+        ben = put_person(container, "ben", "Ben Example")
         words = "Let's camp.\n\n```decision id=D1\nnope: 1\n```\n\n```question id=Q1\n"
 
         project = service.project(

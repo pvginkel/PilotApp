@@ -59,18 +59,15 @@ class TestTheGate:
         assert service_user.subject is not None
         return {"Authorization": f"Bearer {core.service_token(service_user.subject)}"}
 
-    def test_its_token_is_admitted_by_the_role_and_the_subject(
+    def test_its_token_is_admitted_by_the_role(
         self, oidc_client: FlaskClient, bearer: dict[str, str], project: Project
     ) -> None:
-        me = oidc_client.get("/api/projects/ui/people/self", headers=bearer)
         listed = oidc_client.get("/api/projects/projects", headers=bearer)
 
-        assert me.status_code == 200
-        assert me.get_json()["handle"] == "fleet"
         assert listed.status_code == 200
         assert [row["id"] for row in listed.get_json()["projects"]] == [str(project.id)]
 
-    def test_a_persons_write_refuses_it(
+    def test_a_persons_write_knows_it_by_its_subject_and_refuses_it(
         self,
         oidc_client: FlaskClient,
         bearer: dict[str, str],
@@ -129,7 +126,6 @@ def _writes(
             {"project_id": None},
         ),
         ("POST", f"/api/projects/ui/people/self/app-pages/{NO_ROW}/away", None),
-        ("PUT", "/api/projects/ui/people/self/alarms", {"alarms": False}),
         ("PUT", "/api/projects/ui/people/self/join-calls", {"join_calls": False}),
         (
             "POST",
@@ -193,11 +189,7 @@ class TestAPersonsWrites:
         assert [_count(session, model) for model in written] == before
         session.refresh(item)
         assert item.done_at is None
-        assert (
-            service_user.alarms,
-            service_user.join_calls,
-            service_user.last_seen_at,
-        ) == (True, True, None)
+        assert service_user.join_calls is True
 
     def test_a_read_answers_it_and_writes_nothing_of_it(
         self,
@@ -213,7 +205,6 @@ class TestAPersonsWrites:
         reads = [
             client.get(path).status_code
             for path in (
-                "/api/projects/ui/people/self",
                 "/api/projects/projects",
                 f"/api/projects/projects/{project_id}",
                 f"/api/projects/ui/projects/{project_id}/timeline",
@@ -221,7 +212,6 @@ class TestAPersonsWrites:
             )
         ]
 
-        assert reads == [200] * 5
+        assert reads == [200] * 4
         assert session.scalars(select(ProjectMember.user_id)).all() == [person.id]
         assert [_count(session, model) for model in (ChatRead, ItemSighting)] == [0, 0]
-        assert service_user.last_seen_at is None

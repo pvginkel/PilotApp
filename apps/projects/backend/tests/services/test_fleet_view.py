@@ -24,6 +24,7 @@ from app.services.fleet_view import EVENT_NAME, FleetView
 from app.services.sse_connection_manager import SSEConnection
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
 from tests.support.fake_controller import ServedFakeController
+from tests.support.people import put_person
 from tests.support.supervisor import (
     WAIT_SECONDS,
     LogWaiter,
@@ -123,7 +124,7 @@ def connections(committed_app: Flask) -> Generator[list[SSEConnection]]:
     container: ServiceContainer = committed_app.container
     manager = container.sse_connection_manager()
     with scoped_session(container):
-        subject = container.test_data_service().person("ada", "Ada Example").subject
+        subject = put_person(container, "ada", "Ada Example").subject
     assert subject is not None
     opened = [
         manager.on_connect("ada-1", subject),

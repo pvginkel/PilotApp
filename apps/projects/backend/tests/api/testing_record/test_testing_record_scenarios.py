@@ -49,12 +49,9 @@ from tests.api.testing_record.support import (
     BRING_BACK,
     DUE,
     ENVIRONMENTS,
-    FLEET,
     NO_ROW,
-    PEOPLE,
     PROJECTS,
     SCENARIOS,
-    SERVICE_USERS,
     STORE_UPDATE,
     TRACKER_EVENTS,
     WALKS,
@@ -93,8 +90,6 @@ from tests.support.store_updates import hold, lift
 from tests.support.youtrack import youtrack_delivery
 
 ENDPOINTS = [
-    (PEOPLE, {"handle": "ben"}),
-    (SERVICE_USERS, FLEET),
     (ENVIRONMENTS, {"id": "example-env-2", "name": "Example-2"}),
     (PROJECTS, {"members": ["ada"]}),
     (ARCHIVE, {}),
@@ -731,10 +726,10 @@ class TestTheSignIn:
         token = core.token(roles=["editor"])
 
         response = oidc_client.post(
-            PEOPLE,
-            json={"handle": "ben", "name": "Ben Example"},
+            ENVIRONMENTS,
+            json={"id": "example-env-2", "name": "Example-2"},
             headers={"Authorization": f"Bearer {token}"},
         )
 
         assert response.status_code == 201
-        assert session.scalars(select(User).where(User.handle == "ben")).one()
+        assert session.get(Environment, "example-env-2") is not None

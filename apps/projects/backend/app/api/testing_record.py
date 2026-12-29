@@ -1,13 +1,12 @@
 """Testing endpoints that make the record's states the UI cannot make
-(TEST-6): people who never signed in, a service user's row as
-`create-service-user` makes it (DB 338), and a read of whom the app has of
-Core's Users; environments, the store the record names among them, projects in every
+(TEST-6): environments, the store the record names among them, projects in every
 standing, with members, a plan, their opening and open items, an agent's
 later save of that plan, which removes a step and strikes a note, every project
 the list shows archived at once by its flag alone and brought back so, the items a
 project's session adds, an agent's saves of them and of the project's draft,
 handbook and journal, the files it attaches, a draft's on no item, Pilot's Done, and
-the end of its turn; a read of what a member was shown, which the
+the end of its turn; a read of whom the app has of Core's Users, who are made
+there; a read of what a member was shown, which the
 notification's reconcile writes off the request; and a work item placed by
 repository, started in an
 environment of Pilot's own the stage's own controller creates, or placed by
@@ -58,8 +57,6 @@ from app.schemas.testing_record import (
     InventedFaultSchema,
     InventedItemCreateSchema,
     InventedItemSchema,
-    InventedPersonCreateSchema,
-    InventedPersonSchema,
     InventedPlanSaveSchema,
     InventedProjectCreateSchema,
     InventedProjectSchema,
@@ -73,10 +70,8 @@ from app.schemas.testing_record import (
     InventedStoreUpdateSchema,
     InventedTranscriptSchema,
     InventedWalkSchema,
-    ServiceUserSchema,
 )
 from app.services.container import ServiceContainer
-from app.services.people_service import PeopleService
 from app.services.project_draft import project_name
 from app.services.scenario_service import SCENARIOS, ScenarioService
 from app.services.standalone_chat_service import StandaloneChatService
@@ -107,36 +102,6 @@ def refuse_on_prd(config: Settings = Provide[ServiceContainer.config]) -> Any:
     )
 
 
-@testing_record_bp.route("/people", methods=["POST"])
-@api.validate(
-    json=InventedPersonCreateSchema,
-    resp=SpectreeResponse(
-        HTTP_201=InventedPersonSchema,
-        HTTP_400=ApiErrorResponseSchema,
-        HTTP_409=ApiErrorResponseSchema,
-    ),
-)
-@inject
-def create_person(
-    test_data_service: TestDataService = Provide[ServiceContainer.test_data_service],
-) -> Any:
-    """Put a person on the record as the handle step does, under a subject
-    no one signs in with.
-
-    Returns:
-        201: The person, with the avatar slot they took
-        400: The handle is not lower-case letters, digits and hyphens
-        409: The handle is Pilot's or another person's
-    """
-    data = InventedPersonCreateSchema.model_validate(request.get_json())
-    person = test_data_service.person(data.handle, data.name)
-    # A person's row has a slot (`ck_users_person`).
-    assert person.avatar_slot is not None
-    return InventedPersonSchema(
-        handle=person.handle, name=person.name, avatar_slot=person.avatar_slot
-    ).model_dump(), 201
-
-
 @testing_record_bp.route("/people", methods=["GET"])
 @api.validate(
     resp=SpectreeResponse(
@@ -157,37 +122,6 @@ def read_people(
         400: The stage is prd
     """
     return test_data_service.copied_people().model_dump()
-
-
-@testing_record_bp.route("/service-users", methods=["POST"])
-@api.validate(
-    json=ServiceUserSchema,
-    resp=SpectreeResponse(
-        HTTP_201=ServiceUserSchema,
-        HTTP_400=ApiErrorResponseSchema,
-        HTTP_409=ApiErrorResponseSchema,
-    ),
-)
-@inject
-def create_service_user(
-    people_service: PeopleService = Provide[ServiceContainer.people_service],
-) -> Any:
-    """Make a service user's row as `create-service-user` does (DB 338), on a
-    stage where no one runs the command.
-
-    Returns:
-        201: The service user
-        400: The handle is not lower-case letters, digits and hyphens, the
-            name or the subject is blank, or the stage is prd
-        409: The handle is Pilot's or a User's, or the subject is a User's
-    """
-    data = ServiceUserSchema.model_validate(request.get_json())
-    made = people_service.make_service_user(data.handle, data.name, data.subject)
-    # A service user's row has a subject (`ck_users_service`).
-    assert made.subject is not None
-    return ServiceUserSchema(
-        handle=made.handle, name=made.name, subject=made.subject
-    ).model_dump(), 201
 
 
 @testing_record_bp.route("/environments", methods=["POST"])

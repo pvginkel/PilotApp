@@ -53,6 +53,7 @@ from tests.services.project.support import (
     _pilot,
     _transitions,
 )
+from tests.support.people import put_person
 
 pytestmark = pytest.mark.usefixtures("store")
 
@@ -162,9 +163,9 @@ class TestCreateByCall:
         people = container.people_service()
         ben = _ben(container)
         people.switch_join_calls(ben, False)
-        cy = container.test_data_service().person("cy", "Cy Example")
+        cy = put_person(container, "cy", "Cy Example")
         people.switch_join_calls(cy, False)
-        container.test_data_service().person("dee", "Dee Example")
+        put_person(container, "dee", "Dee Example")
         started = datetime.now(UTC)
 
         draft = container.project_service().create_by_call(service_user, None, "cy")

@@ -26,6 +26,7 @@ from tests.api.projects.support import (
 )
 from tests.support.chats import open_conversation
 from tests.support.estimates import listed, timed
+from tests.support.people import put_person
 from tests.support.turns import turn_in_flight
 from tests.support.unrouted_requests import UnroutedRequests
 
@@ -68,7 +69,7 @@ class TestGetTimeline:
         environment: Environment,
         person: User,
     ) -> None:
-        container.test_data_service().person("ben", "Ben Example")
+        put_person(container, "ben", "Ben Example")
         camp = session.get_one(
             Project,
             _make(

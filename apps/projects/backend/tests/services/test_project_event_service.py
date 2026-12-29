@@ -28,6 +28,7 @@ from app.services.sse_connection_manager import SSEConnection, SSEConnectionMana
 from app.utils.after_commit import clear_after_commit_callbacks
 from app.utils.sender import SENDER_HEADER
 from tests.support.estimates import listed, timed
+from tests.support.people import put_person
 from tests.support.working_on import Camp
 
 DECISION = """---
@@ -109,7 +110,7 @@ class TestProjectEventService:
         project: Project,
         person: User,
     ) -> None:
-        ben = container.test_data_service().person("ben", "Ben Example")
+        ben = put_person(container, "ben", "Ben Example")
         assert ben.subject is not None
         ada_tab, ada_other_tab = (
             connect("ada-1", person.subject),
@@ -242,7 +243,7 @@ class TestProjectEventService:
     ) -> None:
         # Slice 005's I1: the Undo a person's other browser shows goes once a
         # continuation consumes the run's documents (review 1).
-        ben = container.test_data_service().person("ben", "Ben Example")
+        ben = put_person(container, "ben", "Ben Example")
         project_session.conversation_id = "conv-1"
         project_session.state_code = SessionState.IDLE
         records = container.record_service()
@@ -320,7 +321,7 @@ class TestProjectEventService:
         container.record_service().place_work(project, project_session, "Camp")
         clear_after_commit_callbacks()
         ada_tab = connect("ada-1", person.subject)
-        ben = container.test_data_service().person("ben", "Ben Example")
+        ben = put_person(container, "ben", "Ben Example")
         ben_tab = connect("ben-1", ben.subject)
 
         with scoped_session(container):

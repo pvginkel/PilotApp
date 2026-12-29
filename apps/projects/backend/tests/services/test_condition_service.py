@@ -25,6 +25,7 @@ from app.services.container import ServiceContainer
 from app.services.controller_outage import ControllerOutage
 from app.services.sse_connection_manager import SSEConnection, SSEConnectionManager
 from app.services.usage_halts import UsageHalts
+from tests.support.people import put_person
 from tests.support.store_updates import hold, lift
 from tests.support.supervisor import WAIT_SECONDS, Supervise
 
@@ -353,9 +354,8 @@ class TestConditionServiceOutageTurn:
         container: ServiceContainer = committed_app.container
         manager = container.sse_connection_manager()
         with scoped_session(container):
-            data = container.test_data_service()
-            ada_subject = data.person("ada", "Ada Example").subject
-            ben_subject = data.person("ben", "Ben Example").subject
+            ada_subject = put_person(container, "ada", "Ada Example").subject
+            ben_subject = put_person(container, "ben", "Ben Example").subject
         assert ada_subject is not None
         assert ben_subject is not None
         committed_connections.extend(

@@ -1,11 +1,12 @@
 """Schemas for the testing endpoints that make the record's states the UI
-cannot make: people, a service user, environments, projects, every project
+cannot make: environments, projects, every project
 the list shows archived at once and brought back, their items,
 their work items,
 an agent's saves of them, the files hung on them, a worker's registrations and
 attachments, the pre-ruling pass's questions to a writer, an answer the brain
 records in the chat, the store's update and its lift, the brain's waits,
-their firings, their runs and their close, and the scenario's load."""
+their firings, their runs and their close, and the scenario's load; and for
+the read of whom this app has of Core's Users."""
 
 import base64
 import binascii
@@ -38,25 +39,6 @@ OPENING_WORDS = "An invented project, started for a test."
 """The opening of a project made without words of its own."""
 
 
-class InventedPersonCreateSchema(BaseModel):
-    """A person put on the record as the handle step puts one, never signed in."""
-
-    handle: str = Field(description="The person's handle", examples=["ben"])
-    name: str | None = Field(
-        default=None,
-        description="The full name; the handle stands as the name when null",
-        examples=["Ben Example"],
-    )
-
-
-class InventedPersonSchema(BaseModel):
-    handle: str = Field(examples=["ben"])
-    name: str = Field(examples=["Ben Example"])
-    avatar_slot: int = Field(
-        description="The palette slot the person took", examples=[2]
-    )
-
-
 class CopiedPeopleSchema(BaseModel):
     """Whom this app's copy of Core's Users has, and how far it follows Core."""
 
@@ -70,22 +52,6 @@ class CopiedPeopleSchema(BaseModel):
     handles: list[str] = Field(
         description="The handle of each User, Pilot's among them, in their order",
         examples=[["ada", "agent", "ben"]],
-    )
-
-
-class ServiceUserSchema(BaseModel):
-    """A service user as `create-service-user` makes its row (DB 338)."""
-
-    handle: str = Field(
-        description="Its handle: lower-case letters, digits and hyphens",
-        examples=["fleet"],
-    )
-    name: str = Field(description="Its name", examples=["KubeCoder fleet"])
-    subject: str = Field(
-        description=(
-            "The `sub` claim of its client's tokens: the client's service account"
-        ),
-        examples=["3f0c9a52-6a1e-4a57-9a53-0d6d0e1f5e2d"],
     )
 
 

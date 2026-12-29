@@ -27,6 +27,7 @@ from app.services.usage_halts import UsageWatcher
 from app.services.usage_service import UsageService
 from app.services.week_usage_service import WeekUsageService
 from tests.services.usage_halts.support import HALTS, _overrule
+from tests.support.people import put_person
 from tests.support.supervisor import WAIT_SECONDS, Supervise
 from tests.support.usage_answers import usage_answer
 
@@ -373,7 +374,7 @@ def tabs(
 ) -> Generator[dict[str, SSEConnection]]:
     """A connection of two persons, and of the service user."""
     manager: SSEConnectionManager = container.sse_connection_manager()
-    ben = container.test_data_service().person("ben", "Ben Example")
+    ben = put_person(container, "ben", "Ben Example")
     opened = {
         "ada": manager.on_connect("ada-1", person.subject),
         "ben": manager.on_connect("ben-1", ben.subject),

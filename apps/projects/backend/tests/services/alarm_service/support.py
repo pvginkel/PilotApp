@@ -126,9 +126,9 @@ def _subscribe(
 
 
 def _switch(container: ServiceContainer, handle: str, *, on: bool) -> None:
-    """The person's alarms switch turned, as their profile turns it."""
+    """The person's alarms switch as Core's event of its turn leaves it here."""
     with scoped_session(container) as db:
-        container.notification_settings_service().switch_alarms(_person(db, handle), on)
+        _person(db, handle).alarms = on
 
 
 def _online(container: ServiceContainer, handle: str, *, beat_at: datetime) -> None:

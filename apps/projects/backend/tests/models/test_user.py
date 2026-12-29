@@ -49,7 +49,6 @@ class TestUser:
 
         assert person.id is not None
         assert person.created_at is not None
-        assert person.last_seen_at is None
         assert person.alarms is True
         assert person.join_calls is True
 
@@ -181,8 +180,7 @@ class TestServiceUser:
             service_user.email,
             service_user.avatar_slot,
             service_user.alarm_seen_at,
-            service_user.last_seen_at,
-        ) == (None, None, None, None)
+        ) == (None, None, None)
 
     @pytest.mark.parametrize(
         "broken",

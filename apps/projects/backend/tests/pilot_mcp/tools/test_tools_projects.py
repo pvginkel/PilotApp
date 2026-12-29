@@ -20,6 +20,7 @@ from pilot_mcp.server import PROJECTS_PATH
 from tests.pilot_mcp.tools.support import _adopted, _ask, _ask_each, _make, _refusal
 from tests.support.core import SERVICES_SECRET, RunningCore, tampered
 from tests.support.estimates import listed, timed
+from tests.support.people import put_person
 from tests.support.pilot_mcp import (
     API_URL,
     CALLER_ENVIRONMENT,
@@ -255,7 +256,7 @@ class TestGetProject:
         environment: Environment,
         test_settings: Settings,
     ) -> None:
-        container.test_data_service().person("ben", "Ben Example")
+        put_person(container, "ben", "Ben Example")
         recipes = _make(
             container,
             name="Recipe box",

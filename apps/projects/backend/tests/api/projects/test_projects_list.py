@@ -36,6 +36,7 @@ from tests.api.projects.support import (
     _sign_in,
 )
 from tests.support.estimates import listed, timed
+from tests.support.people import put_person
 from tests.support.turns import turn_in_flight
 from tests.support.unrouted_requests import UnroutedRequests
 
@@ -61,7 +62,7 @@ class TestListProjects:
     def test_the_tabs_of_every_unarchived_project(
         self, client: FlaskClient, container: ServiceContainer, session: Session
     ) -> None:
-        container.test_data_service().person("ben", "Ben Example")
+        put_person(container, "ben", "Ben Example")
         draft = _make(container, state="draft")
         recipes = _make(
             container,
@@ -153,7 +154,7 @@ class TestListProjects:
         session: Session,
         environment: Environment,
     ) -> None:
-        container.test_data_service().person("ben", "Ben Example")
+        put_person(container, "ben", "Ben Example")
         camp = session.get_one(Project, _make(container, name="Camp"))
         run = _run(session, camp, environment)
         for title, front_matter in (
@@ -445,7 +446,7 @@ class TestGetProject:
         session: Session,
         environment: Environment,
     ) -> None:
-        container.test_data_service().person("ben", "ben")
+        put_person(container, "ben", "ben")
         recipes = _make(
             container,
             name="Recipe box",

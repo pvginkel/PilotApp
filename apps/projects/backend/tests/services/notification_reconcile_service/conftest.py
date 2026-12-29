@@ -17,6 +17,7 @@ from tests.services.notification_reconcile_service.support import (
     _subscribe,
 )
 from tests.support.fake_push_service import ServedFakePushService
+from tests.support.people import put_person
 from tests.support.supervisor import LogWaiter, listening
 
 
@@ -33,9 +34,9 @@ def container(committed_app: Flask) -> ServiceContainer:
     container: ServiceContainer = committed_app.container
     with scoped_session(container):
         data = container.test_data_service()
-        data.person("ada", "Ada Example")
-        data.person("ben", "Ben Example")
-        data.person("cal", "Cal Example")
+        put_person(container, "ada", "Ada Example")
+        put_person(container, "ben", "Ben Example")
+        put_person(container, "cal", "Cal Example")
         data.environment(ENV, "Env-A")
     return container
 

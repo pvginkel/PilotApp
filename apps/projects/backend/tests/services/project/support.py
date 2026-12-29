@@ -35,6 +35,7 @@ from app.services.container import ServiceContainer
 from app.services.session_record_service import read_records
 from app.services.session_scope import STORE_REPO
 from tests.support.adoption import FIRST_MENUS
+from tests.support.people import put_person
 
 ADA = AuthContext(
     subject="subject-ada", email=None, name="Ada Example", roles={"editor"}
@@ -69,7 +70,7 @@ def _adopted(container: ServiceContainer) -> Project:
 
 
 def _ben(container: ServiceContainer) -> User:
-    return container.test_data_service().person("ben", "Ben Example")
+    return put_person(container, "ben", "Ben Example")
 
 
 def _transitions(

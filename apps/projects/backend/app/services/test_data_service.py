@@ -1,6 +1,6 @@
 """The invented record: the dev stack's seed, which `cli load-test-data`
 loads into the dev database and into the seed every Playwright worker clones,
-and the people, environments, projects, items, agent saves and Pilot's marks,
+and the environments, projects, items, agent saves and Pilot's marks,
 and the brain's waits, their runs and their close, a spec or the dev stage's
 deployed check makes through `/api/projects/testing/` (TEST-6, D027).
 

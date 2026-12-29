@@ -16,6 +16,7 @@ from app.schemas.testing_record import InventedProjectCreateSchema
 from app.services.auth_service import AuthContext
 from app.services.container import ServiceContainer
 from tests.services.item_service.support import ACTION, ADA, NEWCOMER, NO_HANDLE, _block
+from tests.support.people import put_person
 
 DECISION = """---
 title: Which tent?
@@ -63,7 +64,7 @@ def _bear(
 
 def _ben(container: ServiceContainer) -> AuthContext:
     """A second person, signed in."""
-    ben = container.test_data_service().person("ben", "Ben Example")
+    ben = put_person(container, "ben", "Ben Example")
     return AuthContext(
         subject=ben.subject, email=None, name="Ben Example", roles={"editor"}
     )
@@ -115,7 +116,7 @@ class TestItemServiceAnswer:
         project: Project,
         project_session: models.Session,
     ) -> None:
-        container.test_data_service().person("ben", "Ben Example")
+        put_person(container, "ben", "Ben Example")
         item = _bear(
             container,
             project,

@@ -1,8 +1,7 @@
-"""The signed-in person: who they are on the record, the handle they choose
-at their first sign-in (F137), on their profile their alarms switch (F142.1)
-and their switch *Join projects started on my behalf* (F134.2), a browser's
-notifications, its subscription turned on and off there (F146), and what of
-their notifications may stand on a device of theirs (F94.3)."""
+"""What this app has of the signed-in person's own: their switch *Join projects started on
+my behalf* on their profile (F134.2), a browser's notifications, its subscription turned on
+and off there (F146), and what of their notifications may stand on a device of theirs
+(F94.3). Who they are, their handle and their alarms switch are Core's."""
 
 from typing import Any
 
@@ -12,102 +11,19 @@ from spectree import Response as SpectreeResponse
 
 from app.api.caller import caller
 from app.schemas.common import ApiErrorResponseSchema
-from app.schemas.people import (
-    AlarmsSwitchSchema,
-    HandleChoiceSchema,
-    JoinCallsSwitchSchema,
-    SelfResponseSchema,
-)
+from app.schemas.people import JoinCallsSwitchSchema
 from app.schemas.web_push import (
     PushEndpointQuerySchema,
     PushSubscriptionSchema,
     StandingNotificationsSchema,
 )
 from app.services.container import ServiceContainer
-from app.services.notification_settings_service import NotificationSettingsService
-from app.services.people_service import (
-    PeopleService,
-    handle_prefill,
-    initials,
-    self_response,
-    token_name,
-)
+from app.services.people_service import PeopleService
 from app.services.push_subscription_service import PushSubscriptionService
 from app.services.standing_notification_service import StandingNotificationService
 from app.utils.spectree_config import api
 
 people_bp = Blueprint("people", __name__, url_prefix="/people")
-
-
-@people_bp.route("/self", methods=["GET"])
-@api.validate(
-    resp=SpectreeResponse(
-        HTTP_200=SelfResponseSchema,
-        HTTP_401=ApiErrorResponseSchema,
-        HTTP_403=ApiErrorResponseSchema,
-    )
-)
-@inject
-def get_self(
-    people_service: PeopleService = Provide[ServiceContainer.people_service],
-) -> Any:
-    """Read the signed-in person, recording the sign-in on their row.
-
-    A person with a row has its name (unless the token carries none), email
-    and last seen refreshed. One without is at their first sign-in: the
-    answer has no handle and no slot, and the prefill for the handle step. A
-    service user's row is read and never written: its handle and its name,
-    with no slot and neither switch.
-
-    Returns:
-        200: The signed-in person
-        401: No one is signed in
-        403: The caller lacks the editor role
-    """
-    auth = caller()
-    person = people_service.record_sign_in(auth)
-    if person is not None:
-        return self_response(person).model_dump()
-    name = token_name(auth)
-    return SelfResponseSchema(
-        handle=None,
-        handle_prefill=handle_prefill(name),
-        name=name,
-        initials=None if name is None else initials(name),
-        avatar_slot=None,
-        alarms=None,
-        join_calls=None,
-    ).model_dump()
-
-
-@people_bp.route("/self/handle", methods=["POST"])
-@api.validate(
-    json=HandleChoiceSchema,
-    resp=SpectreeResponse(
-        HTTP_201=SelfResponseSchema,
-        HTTP_400=ApiErrorResponseSchema,
-        HTTP_401=ApiErrorResponseSchema,
-        HTTP_403=ApiErrorResponseSchema,
-        HTTP_409=ApiErrorResponseSchema,
-    ),
-)
-@inject
-def choose_handle(
-    people_service: PeopleService = Provide[ServiceContainer.people_service],
-) -> Any:
-    """Choose the signed-in person's handle, which puts them on the record.
-
-    Returns:
-        201: The person, with their handle and avatar slot
-        400: The handle is not lower-case letters, digits and hyphens
-        401: No one is signed in
-        403: The caller lacks the editor role
-        409: The handle is Pilot's or another person's, or the caller has
-            one, a service user's included
-    """
-    choice = HandleChoiceSchema.model_validate(request.get_json())
-    person = people_service.choose_handle(caller(), choice.handle)
-    return self_response(person).model_dump(), 201
 
 
 @people_bp.route("/self/push-subscriptions", methods=["POST"])
@@ -221,43 +137,6 @@ def get_standing_notifications(
     return StandingNotificationsSchema(
         tags=list(standing.tags), read_at=standing.read_at
     ).model_dump(mode="json")
-
-
-@people_bp.route("/self/alarms", methods=["PUT"])
-@api.validate(
-    json=AlarmsSwitchSchema,
-    resp=SpectreeResponse(
-        HTTP_200=SelfResponseSchema,
-        HTTP_400=ApiErrorResponseSchema,
-        HTTP_401=ApiErrorResponseSchema,
-        HTTP_403=ApiErrorResponseSchema,
-        HTTP_409=ApiErrorResponseSchema,
-    ),
-)
-@inject
-def switch_alarms(
-    people_service: PeopleService = Provide[ServiceContainer.people_service],
-    notification_settings_service: NotificationSettingsService = Provide[
-        ServiceContainer.notification_settings_service
-    ],
-) -> Any:
-    """Turn the signed-in person's alarms switch (F142.1).
-
-    Off pushes them no alarm, and on alarms on the next condition that comes
-    to hold: the outage once it has held its time (five minutes by default),
-    or the week's usage halt.
-
-    Returns:
-        200: The person, with the switch as turned
-        400: The switch is not true or false
-        401: No one is signed in
-        403: The caller lacks the editor role
-        409: The caller has not chosen a handle
-    """
-    choice = AlarmsSwitchSchema.model_validate(request.get_json())
-    person = people_service.require_person(caller(), "turn your alarms switch")
-    notification_settings_service.switch_alarms(person, choice.alarms)
-    return self_response(person).model_dump()
 
 
 @people_bp.route("/self/join-calls", methods=["GET"])
