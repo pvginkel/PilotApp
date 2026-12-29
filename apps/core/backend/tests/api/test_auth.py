@@ -1,6 +1,7 @@
 """The sign-in's calls: the way to Keycloak and back, what it leaves in the browser, who
 is signed in, the renewal and the sign-out."""
 
+import logging
 import re
 import threading
 from collections.abc import Callable
@@ -314,6 +315,18 @@ class TestGetCurrentUser:
 
         assert answer.status_code == 403
         assert not cookies_set(answer)
+
+    def test_the_log_has_the_subject_and_never_the_email(
+        self, signing_core: SigningCore, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        browser = signing_core.signed_in(email="ada.logged@example.com")
+        caplog.set_level(logging.DEBUG)
+
+        assert browser.get(SELF).status_code == 200
+
+        said = [record.getMessage() for record in caplog.records]
+        assert "Returned user info for subject=subject-ada" in said
+        assert not [line for line in said if "ada.logged@example.com" in line]
 
     def test_with_sign_in_off_it_is_the_local_admin_whose_sign_in_never_ends(
         self, client: FlaskClient
