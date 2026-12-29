@@ -34,7 +34,10 @@ def create_container() -> ServiceContainer:
 
 
 def register_blueprints(api_bp: Blueprint, app: Flask) -> None:
-    """Register all app-specific blueprints on api_bp (under /api prefix)."""
+    """Register all app-specific blueprints on the API (`app/api/__init__.py`),
+    by who calls them: another service's on api_bp (under /api/core), the
+    screen's on ui_bp and what asks for no credential on public_bp, both nested
+    in it (under /api/core/ui and /api/core/public)."""
     pass
 
 

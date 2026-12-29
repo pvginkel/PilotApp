@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """Regenerate an app's OpenAPI cache, and its frontend's API client.
 
-Picks a free port, starts the app's backend, waits for the OpenAPI document,
-writes it to the backend's `openapi-cache/openapi.json` and stops the backend.
+Picks a free port, starts the app's backend, waits for each of its OpenAPI
+documents, stops the backend and writes them to the backend's `openapi-cache/`.
 With `--frontend` it then runs `pnpm generate:api:build` in the app's frontend,
 which generates the client from the cache.
 
-We poll the document itself rather than `/health/readyz`: the readiness probe
+We poll a document itself rather than `/health/readyz`: the readiness probe
 can sit at HTTP 503 indefinitely when a non-critical dependency is degraded in
 the local dev environment, even though the OpenAPI endpoint itself is perfectly
-usable, and the document is all we need.
+usable, and the documents are all we need.
 
 An app is a folder of `apps/` with a `backend/`, started with `uv run dev`, and
-its document's address is in `DOCUMENTS`. Its database must already be migrated
+its documents' addresses are in `DOCUMENTS`. Its database must already be migrated
 (`kc project setup` does that); this script adds no one-shot prepare step.
 
 Usage:
@@ -38,10 +38,14 @@ APPS_DIR = ROOT / "apps"
 LOG_DIR = ROOT / "logs"
 
 DOCUMENTS = {
-    "core": "/api/docs/openapi.json",
-    "projects": "/api/projects/docs/openapi.json",
+    "core": {
+        "external.json": "/api/core/docs/openapi.json",
+        "ui.json": "/api/core/ui/docs/openapi.json",
+    },
+    "projects": {"openapi.json": "/api/projects/docs/openapi.json"},
 }
-"""Where each app's backend answers its OpenAPI document, by the app's folder in apps/."""
+"""Where each app's backend answers its OpenAPI documents, by the app's folder in
+apps/ and by the file in `openapi-cache/` that each is written to."""
 READY_TIMEOUT_S = 120
 
 STRINGIFY = """
@@ -152,7 +156,7 @@ def main() -> int:
     args = parser.parse_args()
 
     app_dir = APPS_DIR / args.app
-    cache_file = app_dir / "backend" / "openapi-cache" / "openapi.json"
+    cache_dir = app_dir / "backend" / "openapi-cache"
     LOG_DIR.mkdir(exist_ok=True)
     backend_log = LOG_DIR / "regenerate-openapi-backend.log"
 
@@ -160,11 +164,15 @@ def main() -> int:
     print(f"Starting the backend of {args.app} on port {port} (log: {backend_log})", flush=True)
     dev_proc = start_backend(app_dir / "backend", port, backend_log)
     try:
-        document = wait_for_document(DOCUMENTS[args.app], port, dev_proc, args.timeout)
+        documents = {
+            name: wait_for_document(path, port, dev_proc, args.timeout)
+            for name, path in DOCUMENTS[args.app].items()
+        }
     finally:
         stop_backend(dev_proc)
-    write_cache(document, cache_file)
-    print(f"Wrote {cache_file.relative_to(ROOT)}", flush=True)
+    for name, document in documents.items():
+        write_cache(document, cache_dir / name)
+        print(f"Wrote {(cache_dir / name).relative_to(ROOT)}", flush=True)
 
     if args.frontend:
         print("pnpm generate:api:build", flush=True)

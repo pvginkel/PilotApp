@@ -1,5 +1,5 @@
 """The OpenAPI cache made again (`scripts/regenerate-openapi.py`), over a tree of
-two apps of the test's own, whose backends are a file server on the document each
+two apps of the test's own, whose backends are a file server on the documents each
 would answer."""
 
 import re
@@ -14,8 +14,12 @@ import pytest
 
 from scripts.tests.support import ROOT, Command
 
-DOCUMENTS = {"core": "api/docs", "projects": "api/projects/docs"}
-"""The folder of each app's document, as its backend answers it."""
+DOCUMENTS = {
+    "core": {"external.json": "api/core/docs", "ui.json": "api/core/ui/docs"},
+    "projects": {"openapi.json": "api/projects/docs"},
+}
+"""The folder of each app's documents, as its backend answers them, by the file of
+its cache that each is written to."""
 
 BACKEND = f'cd served && exec {shlex.quote(sys.executable)} -m http.server "$PORT"'
 
@@ -26,12 +30,13 @@ def tree(tmp_path: Path) -> Path:
     root = tmp_path / "PilotApp"
     (root / "scripts").mkdir(parents=True)
     shutil.copy(ROOT / "scripts" / "regenerate-openapi.py", root / "scripts")
-    for app, folder in DOCUMENTS.items():
-        served = root / "apps" / app / "backend" / "served" / folder
-        served.mkdir(parents=True)
-        (served / "openapi.json").write_text(
-            f'{{"info":{{"title":"{app} – é"}},"least":1.0,"step":1e-9}}'
-        )
+    for app, folders in DOCUMENTS.items():
+        for folder in folders.values():
+            served = root / "apps" / app / "backend" / "served" / folder
+            served.mkdir(parents=True)
+            (served / "openapi.json").write_text(
+                f'{{"info":{{"title":"{folder} – é"}},"least":1.0,"step":1e-9}}'
+            )
         (root / "apps" / app / "frontend").mkdir()
     return root
 
@@ -60,37 +65,41 @@ def _regenerate(tree: Path, *arguments: str) -> subprocess.CompletedProcess[str]
     )
 
 
-def _caches(tree: Path) -> dict[str, str]:
-    """Each app's cache, by the app, of those that have one."""
+def _caches(tree: Path) -> dict[str, dict[str, str]]:
+    """Each app's cache, by the app, of those that have one: its files by name."""
     return {
-        cache.parents[2].name: cache.read_text()
-        for cache in tree.glob("apps/*/backend/openapi-cache/openapi.json")
+        cache.parents[1].name: {file.name: file.read_text() for file in cache.iterdir()}
+        for cache in tree.glob("apps/*/backend/openapi-cache")
     }
 
 
-def _written(app: str) -> str:
-    """The app's document as `JSON.stringify(…, null, 2)` writes it."""
-    return f"""{{
+def _written(app: str) -> dict[str, str]:
+    """The app's documents as `JSON.stringify(…, null, 2)` writes them."""
+    return {
+        name: f"""{{
   "info": {{
-    "title": "{app} – é"
+    "title": "{folder} – é"
   }},
   "least": 1,
   "step": 1e-9
 }}"""
+        for name, folder in DOCUMENTS[app].items()
+    }
 
 
-def test_each_app_answers_its_document_at_the_address_the_script_asks() -> None:
+def test_each_app_answers_its_documents_at_the_addresses_the_script_asks() -> None:
     folders = {
-        config.parents[3].name: re.findall(
-            r'^ +path="(.*?)",', config.read_text(), re.M
+        config.parents[3].name: set(
+            re.findall(r'^ +path="(.*?)",', config.read_text(), re.M)
         )
         for config in (ROOT / "apps").glob("*/backend/app/utils/spectree_config.py")
     }
     script = runpy.run_path(str(ROOT / "scripts" / "regenerate-openapi.py"))
 
-    assert folders == {app: [folder] for app, folder in DOCUMENTS.items()}
+    assert folders == {app: set(each.values()) for app, each in DOCUMENTS.items()}
     assert script["DOCUMENTS"] == {
-        app: f"/{folder}/openapi.json" for app, folder in DOCUMENTS.items()
+        app: {name: f"/{folder}/openapi.json" for name, folder in each.items()}
+        for app, each in DOCUMENTS.items()
     }
 
 
@@ -114,6 +123,19 @@ def test_with_the_frontend_todays_app_has_its_client_made_from_the_cache(
     assert pnpm.calls() == ["generate:api:build"]
     frontend = tree / "apps" / "projects" / "frontend"
     assert (frontend / "generated").read_text().strip() == str(frontend)
+
+
+def test_a_document_that_does_not_come_leaves_the_others_as_they_were(
+    tree: Path, uv: Command, pnpm: Command
+) -> None:
+    served = tree / "apps" / "core" / "backend" / "served"
+    (served / DOCUMENTS["core"]["ui.json"] / "openapi.json").unlink()
+
+    ended = _regenerate(tree, "--app", "core", "--timeout", "3")
+
+    assert ended.returncode != 0
+    assert "/api/core/ui/docs/openapi.json" in ended.stderr
+    assert _caches(tree) == {}
 
 
 def test_a_backend_that_does_not_start_leaves_the_cache_as_it_was(

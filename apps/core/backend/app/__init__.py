@@ -28,7 +28,7 @@ def create_app(
     is injected through functions in app/startup.py:
     - configure_engine(): takes the app's engine, for its event listeners
     - create_container(): builds the DI container with app-specific providers
-    - register_blueprints(): registers domain resource blueprints on /api
+    - register_blueprints(): registers domain resource blueprints on /api/core
     - register_error_handlers(): registers app-specific error handlers
     - register_root_blueprints(): registers blueprints directly on the app (not under /api)
     """

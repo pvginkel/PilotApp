@@ -27,7 +27,7 @@ class TestingService:
     # Class-level storage for test sessions (token -> session data)
     _sessions: dict[str, TestSession] = {}
 
-    # Forced error status for /api/auth/self (single-shot)
+    # Forced error status for /api/core/ui/auth/self (single-shot)
     _forced_auth_error: int | None = None
 
     # ── Test session management ──────────────────────────────────────
@@ -101,7 +101,7 @@ class TestingService:
         logger.debug("Cleared all test sessions")
 
     def set_forced_auth_error(self, status_code: int) -> None:
-        """Set a forced error for the next /api/auth/self request.
+        """Set a forced error for the next /api/core/ui/auth/self request.
 
         Args:
             status_code: HTTP status code to return

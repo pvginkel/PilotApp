@@ -1,4 +1,4 @@
-"""Schema for GET /api/ui-setup."""
+"""Schema for GET /api/core/ui/ui-setup."""
 
 from typing import Literal
 

@@ -1,0 +1,21 @@
+{
+  "components": {
+    "schemas": {},
+    "securitySchemes": {
+      "BearerAuth": {
+        "bearerFormat": "JWT",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "The app that the other apps of Pilot stand on. Its API for another service, with the part that asks for no credential.",
+    "title": "pilot-core API",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {},
+  "security": [],
+  "tags": []
+}
