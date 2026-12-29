@@ -290,6 +290,29 @@ sed -i "1i DELETE FROM users WHERE handle IN ('their-handle');" moves/users/new_
 Then run the Job again, as step 3 has it. The line is part of the same transaction. Put the file back
 afterwards, with `git checkout moves/users`.
 
+## Where the database of today's app was set back
+
+As when it is put back from a dump. Core's Users are right then, and no Job runs. But today's app goes
+on from the last event that the dump has, and Core may have deleted some of those behind it since. It
+gives the ones that it still has, and nothing says that others are missing. Whoever changed something
+in between then has their old name, or alarms that they had turned off, until their next change.
+
+So today's app has to begin with all of Core's Users again:
+
+1. [Hold the stage down](#hold-the-stage-down) before the dump is put back.
+2. Once it is, run this in the database of today's app, `pilot_dev_db` or `pilot_prd_db`:
+
+   ```sql
+   DELETE FROM followed_apps WHERE name = 'core';
+   ```
+
+   A dump from before today's app followed Core has no such table, and needs nothing.
+3. Start the apps, as in [step 4](#4-start-the-apps).
+
+**It is right when** the log has the line `Took Core's … Users` of [step 5](#5-everybody-is-there), and
+the health check has no `problems`. Where it has `core_event`, [Core's database was set back
+too](#where-cores-database-was-lost-or-set-back).
+
 ## Another move
 
 It gets a folder of its own in `moves/`, with its two files and a test beside that of the Users, on
