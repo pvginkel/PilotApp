@@ -26,6 +26,23 @@ def test_it_calls_as_itself(core: RunningCore) -> None:
     assert service.events_url == f"{core.url}/api/core/events"
 
 
+def test_it_tells_how_this_app_is(core: RunningCore) -> None:
+    service = CoreService(core.url, True, APPS_CLIENT_ID, SERVICES_SECRET)
+
+    service.tell(720.9)
+
+    told = core.told()
+    assert told is not None and told.without_trouble_seconds == 720
+
+
+def test_as_another_app_it_may_not(core: RunningCore) -> None:
+    core.add_service("another-app")
+    service = CoreService(core.url, True, "another-app", SERVICES_SECRET)
+
+    with pytest.raises(RefusedError, match="Only projects itself"):
+        service.tell(720)
+
+
 def test_a_wrong_secret_is_refused(core: RunningCore) -> None:
     service = CoreService(core.url, True, APPS_CLIENT_ID, "not-the-secret")
 

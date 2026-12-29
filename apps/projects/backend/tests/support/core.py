@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import httpx
+from pilot_core_client.apps import AppToldSchema
 from pilot_core_client.core import Core
 from pilot_core_client.people import UserSchema
 
@@ -141,6 +142,7 @@ class RunningCore:
                 "OIDC_ISSUER_URL": keycloak_of(self.url),
                 "OIDC_CLIENT_ID": CLIENT_ID,
                 "OIDC_CLIENT_SECRET": CLIENT_SECRET,
+                "PROJECTS_CLIENT_ID": APPS_CLIENT_ID,
             },
             stdin=subprocess.PIPE,
             stdout=output,
@@ -206,11 +208,17 @@ class RunningCore:
 
     def users(self) -> list[UserSchema]:
         """Every User of its own, as the apps get them."""
-        core = Core(self.url)
-        token = None
-        if self._signs_in:
-            token = core.app_token(APPS_CLIENT_ID, SERVICES_SECRET).access_token
-        return core.users(token).users
+        return Core(self.url).users(self._apps_token()).users
+
+    def told(self) -> AppToldSchema | None:
+        """What this app last told Core of itself, as the apps get it."""
+        apps = Core(self.url).apps(self._apps_token())
+        return {app.name: app.told for app in apps}["projects"]
+
+    def _apps_token(self) -> str | None:
+        if not self._signs_in:
+            return None
+        return Core(self.url).app_token(APPS_CLIENT_ID, SERVICES_SECRET).access_token
 
     def choose_handle(self, handle: str, **person: Any) -> None:
         """Somebody who signs in, by what `sign_in` is given, chooses their handle on

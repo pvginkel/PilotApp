@@ -21,6 +21,7 @@ from app.services.controller_outage import ControllerOutage
 from app.services.conversation_use import ConversationUse
 from app.services.core_following import CoreFollowing
 from app.services.core_service import CoreService
+from app.services.core_telling import CoreTelling
 from app.services.environment_acts import EnvironmentActs
 from app.services.environment_claim_stop import ClaimStop
 from app.services.environment_folders import EnvironmentFolders
@@ -351,6 +352,15 @@ class ProcessLayer(containers.DeclarativeContainer):
         health_service=health_service,
     )
     register_for_background_startup(lambda c: c.core_following())
+
+    # What tells Core how this app is; its job, too, registers when built.
+    core_telling = providers.Singleton(
+        CoreTelling,
+        supervisor=supervisor,
+        core_service=core_service,
+        health_service=health_service,
+    )
+    register_for_background_startup(lambda c: c.core_telling())
 
     # The fleet consumer keeps the Environment rows current; the environment
     # service starts environments and runs the shutdown and delete timers

@@ -36,7 +36,7 @@ from app.services.environment_service import GONE, EnvironmentService
 from app.services.environment_store_refresh import StoreRefresh
 from app.services.environment_upkeep import UPKEEP_TIMER
 from app.services.fleet_consumer import FleetConsumer
-from app.services.supervisor import TIMER_RUNS_TOTAL, Supervisor
+from app.services.supervisor import JOB_UP, TIMER_RUNS_TOTAL, Supervisor
 from app.services.web_push import VapidKey
 from tests.conftest_infrastructure import (
     _clear_prometheus_registry,
@@ -402,7 +402,7 @@ class TestRequireCore:
         assert not container.auth_service().enabled
         assert not container.core_service().there_is_one
 
-    def test_an_app_that_serves_reads_from_core_and_follows_it_by_itself(
+    def test_an_app_that_serves_reads_from_core_follows_it_and_tells_it_by_itself(
         self,
         core: RunningCore,
         worker_database: WorkerDatabase,
@@ -419,6 +419,10 @@ class TestRequireCore:
             try:
                 wait_for_the_sign_in_check(app.container.auth_service())
                 wait_until(lambda: _follows_core(app), "Core's Users taken")
+                wait_until(
+                    lambda: metric_value(JOB_UP, job="core-telling") == 1,
+                    "the job that tells Core how the app is",
+                )
                 metrics = app.test_client().get("/metrics").get_data(as_text=True)
             finally:
                 _dispose_app(app)

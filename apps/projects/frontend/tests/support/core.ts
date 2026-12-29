@@ -94,6 +94,7 @@ function startCoreOn(port: number, options: { workerIndex: number; logs: Service
       // Invented: Core and the Keycloak it serves both take them from here.
       OIDC_CLIENT_ID: 'pilot-app',
       OIDC_CLIENT_SECRET: 'playwright-core-secret',
+      PROJECTS_CLIENT_ID: PROJECTS_CLIENT.client_id,
       // The suite's pages are served over plain HTTP.
       OIDC_COOKIE_SECURE: 'false',
     },

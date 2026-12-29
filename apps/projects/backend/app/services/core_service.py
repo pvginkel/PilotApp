@@ -6,10 +6,13 @@ from pilot_core_client.core import Core
 from pilot_core_client.kept import KeptToken
 from pilot_core_client.people import UserSchema, UsersSchema
 
+_THIS_APP = "projects"
+"""This app in Core's list of the apps."""
+
 
 class CoreService:
     """Gives what Core has of the Users, and what this app needs to follow its
-    events. It may be called from any thread."""
+    events, and tells Core how this app is. It may be called from any thread."""
 
     def __init__(
         self,
@@ -68,6 +71,17 @@ class CoreService:
             UnavailableError: Core didn't answer.
         """
         return self._there().user(subject, self._token and self._token())
+
+    def tell(self, without_trouble_seconds: float) -> None:
+        """Tell for how long this app has been without trouble.
+
+        Raises:
+            RefusedError: Core doesn't let this app in, or takes it for another one.
+            UnavailableError: Core didn't answer.
+        """
+        self._there().tell(
+            _THIS_APP, without_trouble_seconds, self._token and self._token()
+        )
 
     def _there(self) -> Core:
         assert self._core is not None, "There is no Core: CORE_URL is empty"

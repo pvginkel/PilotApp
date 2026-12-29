@@ -10,14 +10,17 @@ from typing import Any
 import pytest
 from flask import Flask
 from pilot_platform.events.following import STUCK_EVENT_SECONDS
-from sqlalchemy import delete, select, update
+from sqlalchemy import create_engine, delete, select, text, update
+from sqlalchemy.pool import NullPool
 
 from app.database import scoped_session
 from app.models import FOLLOWED_APPS, User
+from app.services import health_service
 from app.services.core_following import CoreFollowing
 from app.services.supervisor import Supervisor
 from app.services.test_data_service import PILOT
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
+from tests.support.clock import clock_by_hand
 from tests.support.core import OwnCore, seed_core
 from tests.support.people import in_the_copy
 from tests.support.supervisor import Supervise, listening, metric_value, wait_until
@@ -337,6 +340,51 @@ class TestWhereTheTwoDontFit:
         assert "Core's ada has the handle of this app's ada, who is another" in said
         assert following.stuck_seconds > 0
         assert (following.people, following.last_event) == (had, number)
+
+
+class TestCoresCleanUp:
+    def test_the_old_events_go_and_this_app_follows_on(
+        self, following: FollowingApp, own_core: OwnCore
+    ) -> None:
+        """They go once both apps have been without trouble for an hour: this one by what
+        it told, whose clock the test moves on, and Core by the row that it is given."""
+        container = following.app.container
+        database = own_core.database()
+        core = own_core.start(database)
+        core.choose_handle("ada", **ADA)
+        following.start()
+        wait_until(_has(following, own_core), "Ada")
+        at_core = create_engine(database, poolclass=NullPool)
+        with at_core.begin() as connection:
+            connection.execute(
+                text("UPDATE app_events SET saved_at = now() - interval '2 hours'")
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO apps VALUES ('core', 7200, now())"
+                    " ON CONFLICT (name) DO UPDATE SET without_trouble_seconds = 7200"
+                )
+            )
+        with clock_by_hand(health_service) as move_on:
+            container.health_service().report_problem("the start", "it is just now")
+            container.health_service().end_problem("the start")
+            move_on(3700)
+            wait_until(lambda: following.problems == {}, "an open stream")
+            container.core_telling().tell()
+        assert core.told() is not None
+
+        # Core cleans up as it starts.
+        own_core.stop()
+        core = own_core.start(database)
+
+        def left() -> int:
+            with at_core.connect() as connection:
+                return connection.scalar(text("SELECT count(*) FROM app_events"))
+
+        wait_until(lambda: left() == 0, "the clean-up")
+        core.switch_alarms(False, **ADA)
+        wait_until(_has(following, own_core), "the switch")
+        assert (following.problems, following.last_event) == ({}, 2)
 
 
 class TestTheDevSeeds:
