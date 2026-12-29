@@ -146,12 +146,13 @@ the whole screen under the gold bar, over the project's head and the tabs, with 
 maximize or cross. Its head starts with the arrow back ("Back"), where the head's arrow to the home
 stands, 8px from the left and the top. The arrow, Esc and the browser's Back take the view off,
 showing what lay under it, another view or the tab; closing is Back, never a new entry. A view keeps
-its body's scroll while another lies over it, in the page, by its history entry
-(`use-phone-tab.ts`), and sets it back as it shows again once its read is drawn, so that Back from an
-attachment shows its document where it was read; a view opened afresh or reloaded starts at its top,
-and the session log's view keeps its own scroll, at its end. A view takes the focus as it opens, and
-again when what it shows replaces what had it, and gives it back as it closes to what had it before;
-the head, the tab and the tabs under it take none.
+its body's scroll while another lies over it, in the page, as it scrolls and as it leaves the
+screen, by a name its history entry holds and hands on to the one put in its place, as the
+document's link is in the address bar (`use-phone-tab.ts`), and sets it back as it shows again once
+its read is drawn, so that Back from an attachment shows its document where it was read; a view
+opened afresh or reloaded starts at its top, and the session log's view keeps its own scroll, at its
+end. A view takes the focus as it opens, and again when what it shows replaces what had it, and
+gives it back as it closes to what had it before; the head, the tab and the tabs under it take none.
 
 ### A document
 
@@ -476,8 +477,9 @@ the strip over a document that is Pilot's, its words and its body before its rea
 (`pilot-strip.browser.test.tsx`), the box of Pilot's questions (`clarification-box.browser.test.tsx`), a
 run's Cancel with its line (`run-cancel.browser.test.tsx`), the scroll a document's frame keeps while
 another tab or view shows (`overlay.browser.test.tsx`), and on a phone the view over the head and the
-tabs (`phone-view.browser.test.tsx`) and an attachment's link as Back to its document's view under it
-(`document-link.browser.test.tsx`), whichever address that was opened at
+tabs (`phone-view.browser.test.tsx`), its scroll as its entry gives way to its document's link
+(`src/hooks/use-phone-tab.browser.test.tsx`) and an attachment's link as Back to its document's view
+under it (`document-link.browser.test.tsx`), whichever address that was opened at
 (`src/hooks/views-kept.browser.test.ts`).
 
 The tab line, its order, what closing a tab shows, its scroll and the focus are in

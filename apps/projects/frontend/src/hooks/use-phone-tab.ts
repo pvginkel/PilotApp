@@ -23,7 +23,9 @@
  * addresses. An entry of Chat's at the project's path, `#chat/…` after it, is Chat's, which says
  * where it lies itself. The panel the desktop keeps per project is neither read nor changed.
  * A view keeps its scroll while another lies over it, as long as the page (R22): Back finds it
- * where it was left, and a view opened afresh, or reloaded, starts at its top.
+ * where it was left, and a view opened afresh, or reloaded, starts at its top. It is kept by the
+ * name the view's entry gives it, which an entry put in its place with its state takes along, as
+ * the document's link does once read (`use-landing.ts`), and another view's there does not.
  */
 
 import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
@@ -48,6 +50,8 @@ declare module '@tanstack/react-router' {
     overTimeline?: boolean;
     /** At a view's entry, the views at it by their paths within the project, bottom to top, its own last. */
     phoneViews?: string[];
+    /** At a view's entry, the view's own name, the key of the entry it opened at: its scroll is kept by it. */
+    phoneView?: string;
   }
 }
 
@@ -86,7 +90,7 @@ interface PhoneScreen {
   following: boolean;
 }
 
-/** Each view's scroll, by the key of its entry in the browser's history. */
+/** Each view's scroll, by its name (`phoneView`). */
 const scrolls = new Map<string, number>();
 
 /**
@@ -244,7 +248,7 @@ export function usePhoneTab(draft: boolean, overlaid: boolean | null): PhoneScre
       putHomeUnder(history, [{ href, state: OVER_HOME }]);
       return;
     }
-    const own = { phoneTab: kept, phoneViews: views };
+    const own = { phoneTab: kept, phoneViews: views, phoneView: key };
     if (shown.unsaid === 'pushed') {
       history.replace(href, own);
       return;
@@ -257,8 +261,8 @@ export function usePhoneTab(draft: boolean, overlaid: boolean | null): PhoneScre
     ]);
   });
 
-  // The history keys every entry, the page's first included.
-  const entry = shown.location.state.__TSR_key!;
+  // Until its entry says so, a view's name is its entry's key: the history keys every one, the page's first included.
+  const name = shown.location.state.phoneView ?? shown.location.state.__TSR_key!;
   const following = shown.unsaid === 'followed' && shown.location.state.__TSR_index - shown.over >= LOADED_AT;
   return {
     tab,
@@ -267,8 +271,8 @@ export function usePhoneTab(draft: boolean, overlaid: boolean | null): PhoneScre
     home: () => router.history.go(kept === undefined ? -1 : -2),
     views,
     back: () => router.history.back(),
-    scroll: scrolls.get(entry) ?? 0,
-    keep: (top) => void scrolls.set(entry, top),
+    scroll: scrolls.get(name) ?? 0,
+    keep: (top) => void scrolls.set(name, top),
     following,
   };
 }

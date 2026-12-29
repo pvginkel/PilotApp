@@ -209,8 +209,9 @@ export function landingAt(route: string, params: Params, shown: string | undefin
  * Once the project's address `path` has landed, `ready` once what shows at it is settled, the bar
  * holds the full, current link of what it names, the browser's entry replaced and its state kept,
  * where the entry is still at the address: the router takes a new location before the matches it
- * draws. The read is put under the link's own path, which the landing there reads at once, so
- * that the same thing stays landed on. The entry says whether an item's document shows at the link.
+ * draws. The state has the name a phone's view keeps its scroll by (`use-phone-tab.ts`). The read is
+ * put under the link's own path, which the landing there reads at once, so that the same thing stays
+ * landed on. The entry says whether an item's document shows at the link.
  */
 export function useLinkInBar(projectId: string, address: string, path: string, landing: Landing, ready: boolean): void {
   const router = useRouter();

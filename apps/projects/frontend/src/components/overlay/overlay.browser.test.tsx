@@ -2,7 +2,8 @@
  * What a document's frame keeps of its scroll (F28.1, F98.4): off a phone each tab of a project's line
  * (use-doc-tabs.ts) stands where it was read while another shows, one closed and opened again at its
  * top, and one read to its end shows its end where its body reaches less far by then, and stays there
- * as its text grows; on a phone a view stands so once the view over it is taken off. The timeline
+ * as its text grows; on a phone a view stands so once the view over it is taken off, also where that
+ * came before the browser told of the last scroll or before the view's read was drawn. The timeline
  * under the tabs, and a tab whose read is gone from the page meanwhile, are tests/projects/doc-tabs.spec.ts's.
  */
 
@@ -147,15 +148,16 @@ describe('A document’s tab', () => {
   });
 });
 
-test('A phone’s view shows its end, the view over it taken off, where it reads shorter by then than where it was read', async () => {
-  await page.viewport(390, 844);
-  const scrolls = new Map<string, number>();
-  /** The handbook's view, `count` paragraphs long, a link at its end, and over it the attachment's it opens, whose arrow back takes it off. */
-  function Views({ count }: { count: number }) {
+describe('A phone’s view', () => {
+  /** The handbook's view, `count` paragraphs long, none while its read is to come, a link at its end, and over it the attachment's it opens, whose arrow back takes it off, and which the browser's Forward shows again; `scrolls` where each was left. */
+  function Views({ count, scrolls }: { count: number; scrolls: Map<string, number> }) {
     const [over, setOver] = useState(false);
     const shown = over ? 'Camp map' : 'How we travel';
     return (
       <div className="flex h-window flex-col">
+        <button type="button" onClick={() => setOver(true)}>
+          Forward
+        </button>
         <div className="project">
           <PhoneViewContext
             key={shown}
@@ -165,12 +167,14 @@ test('A phone’s view shows its end, the view over it taken off, where it reads
               {over ? (
                 <p>The camp is by the lake.</p>
               ) : (
-                <>
-                  {paragraphs(count, 'the handbook')}
-                  <button type="button" onClick={() => setOver(true)}>
-                    The map
-                  </button>
-                </>
+                count > 0 && (
+                  <>
+                    {paragraphs(count, 'the handbook')}
+                    <button type="button" onClick={() => setOver(true)}>
+                      The map
+                    </button>
+                  </>
+                )
               )}
             </Overlay>
           </PhoneViewContext>
@@ -178,19 +182,60 @@ test('A phone’s view shows its end, the view over it taken off, where it reads
       </div>
     );
   }
-  const { screen, top, end, press, titled, read } = await drawn(<Views count={60} />);
-  await titled('How we travel');
-  const was = end();
-  await read(was);
 
-  await press('The map');
-  await titled('Camp map');
-  expect(top()).toBe(0);
-  await screen.rerender(<Views count={30} />);
-  await press('Back');
-  await titled('How we travel');
-  await expect.element(screen.getByText('Paragraph 31 of the handbook.')).not.toBeInTheDocument();
-  expect(end()).toBeGreaterThan(0);
-  expect(end()).toBeLessThan(was);
-  stands(top(), end());
+  /** The browser's Forward, which scrolls nothing, as a pointer's press on the link would first, and which the view lies over. */
+  const forward = (screen: Awaited<ReturnType<typeof mount>>) => (screen.getByRole('button', { name: 'Forward' }).element() as HTMLElement).click();
+
+  test('shows its end, the view over it taken off, where it reads shorter by then than where it was read', async () => {
+    await page.viewport(390, 844);
+    const scrolls = new Map<string, number>();
+    const { screen, top, end, press, titled, read } = await drawn(<Views count={60} scrolls={scrolls} />);
+    await titled('How we travel');
+    const was = end();
+    await read(was);
+
+    await press('The map');
+    await titled('Camp map');
+    expect(top()).toBe(0);
+    await screen.rerender(<Views count={30} scrolls={scrolls} />);
+    await press('Back');
+    await titled('How we travel');
+    await expect.element(screen.getByText('Paragraph 31 of the handbook.')).not.toBeInTheDocument();
+    expect(end()).toBeGreaterThan(0);
+    expect(end()).toBeLessThan(was);
+    stands(top(), end());
+  });
+
+  test('left before the browser has told of its scroll stands where it was read as the view over it is taken off', async () => {
+    await page.viewport(390, 844);
+    const { screen, top, press, titled } = await drawn(<Views count={60} scrolls={new Map()} />);
+    await titled('How we travel');
+    screen.getByTestId('overlay.body').element().scrollTop = 500;
+    forward(screen);
+    await titled('Camp map');
+    expect(top()).toBe(0);
+    await press('Back');
+    await titled('How we travel');
+    stands(top(), 500);
+  });
+
+  test('left again before its read is drawn is still found where it was read', async () => {
+    await page.viewport(390, 844);
+    const scrolls = new Map<string, number>();
+    const { screen, top, press, titled, read } = await drawn(<Views count={60} scrolls={scrolls} />);
+    await titled('How we travel');
+    await read(500);
+    forward(screen);
+    await titled('Camp map');
+    await screen.rerender(<Views count={0} scrolls={scrolls} />);
+    await press('Back');
+    await titled('How we travel');
+    expect(top()).toBe(0);
+    forward(screen);
+    await titled('Camp map');
+    await screen.rerender(<Views count={60} scrolls={scrolls} />);
+    await press('Back');
+    await titled('How we travel');
+    stands(top(), 500);
+  });
 });

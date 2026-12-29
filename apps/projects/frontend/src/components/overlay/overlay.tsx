@@ -28,13 +28,13 @@
  * over the tabs (F98.4): the whole screen over the head and the tabs, with no animation, no
  * backdrop, no maximize and no cross, an arrow back at the left of its head where the head's arrow
  * to the home stands; the arrow, Esc and Back take it off (`use-phone-tab.ts`), and its body keeps its
- * scroll while another view lies over it, set back as it shows again once its read is drawn. There
- * it takes the focus as it opens, and again when what it shows replaces what had it, and gives it
- * back as it closes to what had it before, as a dialog does; the timeline under it takes none
- * meanwhile (the project's route).
+ * scroll while another view lies over it, as it scrolls and as it leaves the screen, set back as it
+ * shows again once its read is drawn. There it takes the focus as it opens, and again when what it
+ * shows replaces what had it, and gives it back as it closes to what had it before, as a dialog does;
+ * the timeline under it takes none meanwhile (the project's route).
  */
 
-import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { ArrowLeft } from 'lucide-react';
 import { scrollToIn } from '@/components/overlay/scroll-to';
@@ -43,7 +43,7 @@ import { ScrollBar } from '@/components/shared/scroll-bar';
 import { blockKey, FlashContext, GoToContext, useFlashes } from '@/components/timeline/flash';
 import { landingOf, SectionsContext, useSections } from '@/components/timeline/sections';
 import { DocTabContext } from '@/hooks/use-doc-tabs';
-import { PhoneViewContext } from '@/hooks/use-phone-tab';
+import { PhoneViewContext, type PhoneView } from '@/hooks/use-phone-tab';
 import { useReached } from '@/hooks/use-reached';
 import { useEscape } from '@/lib/keys';
 import { smoothly } from '@/lib/motion';
@@ -136,6 +136,21 @@ export function Overlay({
     element.addEventListener('scroll', stop);
     return stop;
   }, [left, body]);
+  // The view its body is in as it is drawn.
+  const inView = useRef<PhoneView | null>(null);
+  useLayoutEffect(() => {
+    inView.current = ownScroll ? null : phoneView;
+  });
+  // A view's body is kept where it stands as it leaves the screen too, its column with it: the browser
+  // tells of a scroll with its next frame, and tells nothing of a body gone by then. One at its top may
+  // be waiting for its read, and keeps the place it had.
+  const columnRef = useCallback(
+    (column: HTMLDivElement) => () => {
+      const { scrollTop } = column.parentElement!;
+      if (scrollTop > 0) inView.current?.keep(scrollTop);
+    },
+    [],
+  );
   const blockIn = (blockId: string) => body.current!.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(blockId)}"]`);
   // The block is drawn in the body.
   const goTo = (itemId: string, blockId: string, behavior: ScrollBehavior = smoothly()) => {
@@ -168,7 +183,9 @@ export function Overlay({
           onScroll={kept === null ? undefined : (event) => kept.keep(event.currentTarget.scrollTop)}
           data-testid="overlay.body"
         >
-          <div className="column">{children}</div>
+          <div ref={columnRef} className="column">
+            {children}
+          </div>
         </div>
         <ScrollBar view={body} testId="overlay.scrollbar" />
       </div>
