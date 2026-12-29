@@ -199,3 +199,11 @@ relations:
     target: cap:relational-database
     type: Association
     boundBy: "env:DATABASE_URL"
+
+  # The sign-in, which Core's backend holds for every app: its containers beside it set no
+  # OIDC_ISSUER_URL.
+  - id: rel:pilot-core-consumes-iam
+    source: app:pilot-core,b39a2247-ece4-4e7f-9939-bf70f00232da
+    target: cap:iam
+    type: Association
+    boundBy: "env:OIDC_ISSUER_URL"
