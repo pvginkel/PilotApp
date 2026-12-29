@@ -3,8 +3,8 @@
  * route has fails the test, whatever the test is about. What a page asks of a thing that is gone is none, since
  * its route answers that. So does one that is not the page's to make, outside the screen's own address and what it
  * asks Core for the sign-in: what the screen and another program both call answers at the address of each, so a
- * page that asks at the other's would look right. No request of a SharedWorker's is seen here
- * (infrastructure/sse/sse-connectivity.spec.ts has the address of its stream), nor one of the service worker's.
+ * page that asks at the other's would look right. The service worker's requests are held to the same. No request of
+ * a SharedWorker's is seen here (infrastructure/sse/sse-connectivity.spec.ts has the address of its stream).
  */
 
 import { expect, type BrowserContext } from '@playwright/test';
