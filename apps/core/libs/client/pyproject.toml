@@ -1,10 +1,11 @@
 [project]
 name = "pilot-core-client"
 version = "0.1.0"
-description = "Core's API for Pilot's other apps: what a sign-in is checked with, and the check of a token by it"
+description = "Core's API for Pilot's other apps: the calls to Core, and the check of a sign-in by what it gives"
 authors = [{ name = "Pieter van Ginkel", email = "pvginkel@gmail.com" }]
 requires-python = ">=3.13,<4"
 dependencies = [
+    "httpx>=0.28.1,<0.29",
     "pydantic>=2.5.0,<3",
     "pyjwt[crypto]>=2.11.0,<3",
 ]
