@@ -10,7 +10,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { DEFAULT_FRONTEND_PORT } from '@/lib/consts';
+import { DEFAULT_BACKEND_PORT, DEFAULT_FRONTEND_PORT } from '@/lib/consts';
 
 interface Location {
   modifier: string;
@@ -89,6 +89,9 @@ function withExtensions(path: string): string[] {
 /** What a location of today's app's holds: the Service of its page server, and the one way to pass on. */
 const TODAYS_APP = ['proxy_pass http://pilot', `include ${PASS_ON}`];
 
+/** What the location of Core's own API holds: the backend beside the page server, in the one pod. */
+const CORES_BACKEND = [`proxy_pass http://127.0.0.1:${DEFAULT_BACKEND_PORT}`, `include ${PROXY}`];
+
 test.describe('The page server', () => {
   test('passes the API of today’s app on to it, whatever a path’s extension', { tag: '@platform' }, () => {
     const paths = [
@@ -121,21 +124,49 @@ test.describe('The page server', () => {
     for (const path of paths) expect(served(path), path).toEqual(TODAYS_APP);
   });
 
-  test('answers a path under /api/ that no app has with a 404 that a program can read', { tag: '@platform' }, () => {
+  test('passes Core’s own API on to the backend beside it, whatever a path’s extension', { tag: '@platform' }, () => {
     const paths = [
-      // Without a location of its own, it is sent on to /api/projects/ at the page server's own port.
-      '/api/projects',
-      '/api/',
-      '/api/items',
-      '/api/projects-of-old',
-      '/api/sse/stream',
-      // Core's own backend has these, or would have what is under them.
-      '/api/core',
       '/api/core/',
-      '/api/core/ui/ui-setup',
+      '/api/core/token',
+      '/api/core/public/sign-in',
+      '/api/core/public/auth/callback',
+      '/api/core/ui/auth/login',
       '/api/core/ui/tasks/1/status',
       ...withExtensions('/api/core/docs/openapi'),
       ...withExtensions('/api/core/ui/docs/openapi'),
+    ];
+
+    for (const path of paths) expect(served(path), path).toEqual(CORES_BACKEND);
+
+    // It hands Keycloak the address of the way back, made of the host and the scheme that the browser used.
+    const proxy = directives(file(PROXY));
+    expect(proxy).toContain('proxy_set_header Host $http_host');
+    expect(proxy).toContain('proxy_set_header X-Forwarded-Proto $proxy_x_forwarded_proto');
+    expect(settings).toMatch(
+      /map \$http_x_forwarded_proto \$proxy_x_forwarded_proto \{\s*default \$http_x_forwarded_proto;\s*'' +\$scheme;\s*\}/
+    );
+  });
+
+  test('leads to nothing else of the backend beside it', { tag: '@platform' }, () => {
+    // What it answers outside its API (its app/api/health.py and metrics.py): a path of it is today's page's, as any other.
+    const paths = ['/health/healthz', '/health/readyz', '/health/drain', '/metrics'];
+
+    for (const path of paths) expect(served(path), path).toEqual(TODAYS_APP);
+  });
+
+  test('answers a path under /api/ that no app has with a 404 that a program can read', { tag: '@platform' }, () => {
+    const paths = [
+      // Without a location of its own, each is sent on to the same with a slash, at the page server's own port.
+      '/api/projects',
+      '/api/core',
+      '/api/',
+      '/api/items',
+      '/api/projects-of-old',
+      '/api/core-of-old',
+      '/api/core.json',
+      '/api/sse/stream',
+      '/api/metrics',
+      '/api/health/readyz',
     ];
 
     for (const path of paths) expect(served(path), path).toEqual([`include ${NO_ADDRESS}`]);
@@ -148,15 +179,18 @@ test.describe('The page server', () => {
     expect(JSON.parse(body)).toEqual({ error: expect.any(String), details: { message: expect.any(String) } });
   });
 
-  test('passes nothing on but by the routes to other apps, and to no backend of its own', { tag: '@platform' }, () => {
+  test('passes nothing on but by the routes to other apps, and to its own backend its API alone', { tag: '@platform' }, () => {
     expect(settings).toMatch(new RegExp(String.raw`^\s*listen ${DEFAULT_FRONTEND_PORT};$`, 'm'));
 
     const passing = [...files].filter(([, text]) => /^\s*proxy_pass\s/m.test(text));
-    expect(passing.map(([path]) => path)).toEqual([ROUTES]);
+    expect(passing.map(([path]) => path).sort()).toEqual([SETTINGS, ROUTES]);
+    const toTheBackend = locations.filter(({ directives }) => directives.includes(CORES_BACKEND[0]));
+    expect(toTheBackend).toEqual([{ modifier: '^~', path: '/api/core/', directives: CORES_BACKEND }]);
+    expect(file(SETTINGS).match(/^\s*proxy_pass\s/gm)).toHaveLength(1);
 
     // Nor does it show a page of its own: the rest are the 404 and the health check.
     const own = locations.filter(each => !passesOn(each));
-    expect(own.map(({ path }) => path).sort()).toEqual(['/api/', '/api/projects', '/health']);
+    expect(own.map(({ path }) => path).sort()).toEqual(['/api/', '/api/core', '/api/projects', '/health']);
     expect(served('/health')).toContain(String.raw`return 200 "healthy\n"`);
   });
 
