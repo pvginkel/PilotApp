@@ -4,6 +4,7 @@ from collections.abc import Callable
 from typing import Any
 
 from dependency_injector import containers, providers
+from sqlalchemy import Engine
 from sqlalchemy.orm import sessionmaker
 
 from app.app_config import AppSettings
@@ -37,6 +38,8 @@ class ServiceContainer(containers.DeclarativeContainer):
     # Configuration providers
     config = providers.Dependency(instance_of=Settings)
     app_config = providers.Dependency(instance_of=AppSettings)
+    # For what reads beside any session, on a thread of its own
+    engine = providers.Dependency(instance_of=Engine)
     session_maker = providers.Dependency(instance_of=sessionmaker)
     db_session = providers.ContextLocalSingleton(session_maker.provided.call())
 

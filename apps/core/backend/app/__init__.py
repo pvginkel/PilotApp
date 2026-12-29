@@ -92,6 +92,8 @@ def create_app(
     container.config.override(settings)
     container.app_config.override(app_settings)
     container.session_maker.override(SessionLocal)
+    with app.app_context():
+        container.engine.override(db.engine)
 
     # Wire container to all API modules via package scanning
     container.wire(packages=["app.api"])
