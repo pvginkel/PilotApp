@@ -148,12 +148,14 @@ reach: name a person for it, or start it attended", and nothing is written. The 
 refusals refuse the call. At Create project the opening is the service user's, its words the brief.
 
 **The switch** *Join projects started on my behalf*, on the profile page under "Projects"
-([`sign-in.md`](sign-in.md)), is the person's `join_calls`, on by default ([`record.md`](record.md)).
-**`PUT /api/projects/ui/people/self/join-calls`** `{join_calls}` turns it and answers `200` with the person, as
-the self read does; it refuses a caller without a handle and the service user, `409`. On, the person
-is a member of every draft a call starts from then on; off, only of one whose `for` names them. A
-draft a call started before the turn keeps its members. Its note reads "A member, from its start, of
-every project a session outside Pilot starts here. Off, only of one started for you by name."
+([`sign-in.md`](sign-in.md)), is the person's `join_calls`, on by default
+([`record.md`](record.md)). It is this app's own, and Core, which has the rest of the person, knows
+nothing of it. **`GET /api/projects/ui/people/self/join-calls`** answers `{join_calls}`, and
+**`PUT`** at the same address with that body turns it and answers the same; each refuses a caller
+without a handle and the service user, `409`. On, the person is a member of every draft a call
+starts from then on; off, only of one whose `for` names them. A draft a call started before the turn
+keeps its members. Its note reads "A member, from its start, of every project a session outside
+Pilot starts here. Off, only of one started for you by name."
 
 **`POST /api/projects/ui/projects/<id>/transitions`** `{kind, answer_confirmations?}` makes a transition as the
 caller, now, and answers `201` with the head as it then stands. A transition is a
@@ -332,12 +334,11 @@ resolves to outside testing and development, each answers `400` "The record's te
 not available on prd". Every other testing endpoint answers only in testing mode, and so does the
 test sign-in, which is Core's ([`sign-in.md`](sign-in.md#testing-it)).
 
-- `POST /api/projects/testing/people` `{handle, name?}` puts a person on the record as the handle step does,
-  under a subject no one signs in with, and answers `201` `{handle, name, avatar_slot}`; it refuses
-  what the handle step refuses.
-- `POST /api/projects/testing/service-users` `{handle, name, subject}` makes a service user's row as
-  `create-service-user` does ([`deployment.md`](../../../docs/deployment.md)), on a stage where no one runs the
-  command, and answers `201` with the same body; it refuses what the command refuses.
+- `GET /api/projects/testing/people` answers `{up_to_event, handles}`: the handle of each User this app
+  has, Pilot's among them, in order, and the last event of Core's that it handled, null until it has
+  taken Core's Users as a whole ([`core.md`](core.md)). Who is made at [Core's testing
+  routes](../../core/docs/people.md#the-dev-seed-and-the-testing-routes) and never calls here comes by
+  Core's event alone, so whoever makes them waits on this before naming them.
 - `POST /api/projects/testing/environments` `{id, name, store?}` puts an environment on the record (`409` for a
   taken id); with `"store": true` it is the store the record names, Pilot's own of use `store`
   created from PilotProjects' repository and exempt, as the store's update records the store it

@@ -9,21 +9,22 @@ models in `backend/app/models/` and the Alembic revisions in `backend/alembic/ve
 
 **People and projects**
 
-- `users`: a person who signs in, Pilot itself, or a service user. Pilot is the one row of kind
-  `agent`, with the handle `agent` and the name `Pilot`, written by the first revision; it has no
-  `subject`, email, avatar slot or `alarm_seen_at`. A person has a `subject` and an `avatar_slot`,
-  each unique. A service user, kind `service`, the party a session outside Pilot calls as, has a
-  `subject`, the service account of the Keycloak client whose credential it calls with, and no
-  email, avatar slot or `alarm_seen_at` (`ck_users_service`); its row is its command's,
-  `create-service-user`, and no sign-in writes it ([`sign-in.md`](sign-in.md#the-service-user)). A
-  handle is lower-case letters, digits and hyphens, unique, and `agent` is no person's. A person's
-  row is made when they choose their handle, at their first sign-in, with the lowest free slot
-  counting from 1 ([`sign-in.md`](sign-in.md)). A person's `join_calls`, the switch *Join projects
-  started on my behalf*, is on by default and makes them a member of every draft a call starts
-  while it is on ([`projects.md`](projects.md)); it is on for Pilot's row and a service user's too,
-  and read for a person alone. A person's `alarms` switch is on by default, and
-  their `alarm_seen_at`, none until an alarm push moves it, says when they were last alerted of the
-  conditions that alarm, and only moves forward ([`notifications.md`](notifications.md)).
+- `users`: a person who signs in, Pilot itself, or a service user, each a copy of [a User of
+  Core's](../../core/docs/people.md) by its id. Core makes and changes them, and what is Core's of a row
+  is written by the copying alone ([`core.md`](core.md#the-copy-of-cores-users)). Pilot is the one row of
+  kind `agent`, with the handle `agent` and the name `Pilot`; it has no `subject`, email, avatar slot or
+  `alarm_seen_at`. A person has a `subject` and an `avatar_slot`, each unique. A service user, kind
+  `service`, the party a session outside Pilot calls as, has a `subject`, the service account of the
+  Keycloak client whose credential it calls with, and no email, avatar slot or `alarm_seen_at`
+  (`ck_users_service`). A handle is lower-case letters, digits and hyphens, unique, and `agent` is no
+  person's. Two columns are this app's own. `join_calls`, the switch *Join projects started on my
+  behalf*, is on by default and makes a person a member of every draft a call starts while it is on
+  ([`projects.md`](projects.md)); it is on for Pilot's row and a service user's too, and read for a
+  person alone. `alarm_seen_at`, none until an alarm push moves it, says when a person was last alerted
+  of the conditions that alarm, and only moves forward ([`notifications.md`](notifications.md)).
+- `followed_apps`: how far this app has come in the events of another app, which is `core`: the number
+  of the last event handled, `last_event`. No row until the copy of Core's Users is begun
+  ([the root's page](../../../docs/events.md#following-an-app)).
 - `projects`: `number` (an identity, which names a draft's folder), `slug` (none while the project
   is a draft or adopted and set once it is opened, `ck_projects_unopened_slug`; lower-case letters,
   digits and hyphens, never starting with `draft-`), `name`, the state (`draft`, `open`,
@@ -718,13 +719,16 @@ keeps the environment it was placed in by name.
 `cli load-test-data --yes-i-am-sure` recreates the dev database from the revisions and loads an
 invented record into it, `TestDataService.load_all()` in
 `backend/app/services/test_data_service.py`; it refuses to run on `STAGE=prd`, production's stage.
+Core's dev database is recreated with it, by Core's own command of that name, both [while the stack is
+down](../../../docs/slice-test-plan.md#the-dev-stack).
 Playwright's global setup builds its seed database with the same command and analyses it
-(`ANALYZE`), and each worker clones it, PostgreSQL's statistics included. Beside it, by Core's own
-command of that name, it builds one for the Core that each worker runs (`loadAppSeeds()`).
+(`ANALYZE`), and each worker clones it, PostgreSQL's statistics included. Beside it, by Core's
+command, it builds one for the Core that each worker runs (`loadAppSeeds()`).
 The documents, the record's writes and the plan go through the engine's own operations, so the seed
 is a record the engine could have produced, and its times are those of the run:
 
-- the people `ada` and `ben`, in avatar slots 1 and 2;
+- Pilot and the people `ada` and `ben`, in avatar slots 1 and 2, as Core's own seed has them
+  ([Core's page](../../core/docs/people.md#the-dev-seed-and-the-testing-routes));
 - a draft, `Garden planner`, ada's, its draft holding one unanswered question;
 - the open project `recipe-box`, ticket `RB-12`, ada's and ben's, in the environment
   `example-recipes-1`: an opening; items a work session added, with asks open, answered by a person

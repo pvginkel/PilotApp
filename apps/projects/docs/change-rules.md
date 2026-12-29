@@ -47,8 +47,8 @@ The API is under `/api/projects`, and who calls a route decides where under it t
   anyone may call would be the first at `/api/projects/public`, where an app has that part of its
   API, and would bring the blueprint for it.
 - **A caller at the wrong address fails its test**, though the answer would be the same: a page's
-  request outside `/api/projects/ui/`, but for the four that it [asks Core for the
-  sign-in](sign-in.md#the-page-and-its-sign-in), its Playwright test ([`ui.md`](ui.md#testing-it)), and
+  request outside `/api/projects/ui/`, but for the seven that it [asks Core for, for the sign-in and the
+  person](sign-in.md#the-page-and-its-sign-in), its Playwright test ([`ui.md`](ui.md#testing-it)), and
   one of the MCP server's inside it its backend test. The server itself refuses neither.
 - **A request to an address that no route has fails its test too**, in the backend's suite and in
   Playwright's ([`suites.md`](../../../docs/suites.md#what-a-tests-teardown-checks)). The

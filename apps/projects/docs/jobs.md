@@ -6,7 +6,7 @@ consumer, a relay per session with a turn in flight, an interrupt per turn stopp
 per session coming up, the release of the held ones, the usage halts' hard stop and the nudges, the
 halt file's writes and deletes, the reads and the write-backs of the documents a work item's run
 registered, the store's update, the outage's turn told, the notifications' and the alarms' pushes,
-and the timers.
+the following of Core and the telling of how the app is, and the timers.
 Every job resumes from rows, so nothing drains to completion: a roll or a crash costs a restart of
 the job, never its work.
 
@@ -38,6 +38,8 @@ the job, never its work.
 | `controller-probe` | a timer | while the controller is unreachable, asks whether it answers ([`controller.md`](controller.md)) |
 | `nudges` | a timer | asks for `start:nudges` while a nudge owed is held by nothing, one whose time came by the clock among them, or a wall decided missed still owes one ([`usage.md`](usage.md)) |
 | `store-update` | a timer | tells the conditions when the unlifted store's update turned, and runs the job `store-update` while one stands not waiting for the sync ([`store-update.md`](store-update.md)) |
+| `core` | a job with one loop | follows Core's events, and keeps the copy of its Users by them ([`core.md`](core.md#the-copy-of-cores-users)) |
+| `core-telling` | a job with one loop | tells Core once a minute for how long the app has been without trouble ([`core.md`](core.md#how-this-app-is)) |
 | `conditions` | a job with one loop | tells the outage's turn, off the thread of the call that met it: the conditions' listeners, then every person's connections ([`controller.md`](controller.md)) |
 | `notification:<project id>` | a loop of the job `notification` | reconciles each member of the project: pushes their browsers a notification of each item that waits on them that they have not been alerted of ([`notifications.md`](notifications.md)) |
 | `alarm` | a job with one loop | pushes each person a notification of each condition that alarms, begun since they were last alerted of the conditions ([`notifications.md`](notifications.md)) |
@@ -46,15 +48,16 @@ the job, never its work.
 | `wait-due` | a timer | fires each open timed wait whose due time has passed, once ([`waits.md`](waits.md)) |
 | `wait-batch` | a timer | places the run of each wait whose oldest pending firing is the quiet window old ([`waits.md`](waits.md)) |
 
-Each but the conditions', the notifications', the alarms' and the timers `usage-halts`, `nudges`,
-`store-update`, `app-page-expiry` and `wait-due` needs the controller. With `CONTROLLER_URL` unset
+Each but Core's two, the conditions', the notifications', the alarms' and the timers `usage-halts`,
+`nudges`, `store-update`, `app-page-expiry` and `wait-due` needs the controller. With `CONTROLLER_URL` unset
 (the backend suite, a dev stack without the credential), none of them starts, and the log says so once at
 STARTUP: `No controller configured (CONTROLLER_URL unset): the jobs and timers that need one do not
 start (<names>)`. Production refuses to start without `CONTROLLER_URL` and `CONTROLLER_TOKEN`; the
 check is in the server's background start, which the CLI, and so the `migrate` init container, never
 runs. The notifications' and the alarms' need the stage's VAPID key instead: with
 `VAPID_PRIVATE_KEY` unset (the backend suite, the dev stack), none of them is registered, and
-production refuses to start so.
+production refuses to start so. Core's two need Core: with `CORE_URL` unset (most of the backend suite)
+neither is registered, and production refuses to start so too.
 
 ## Jobs, loops and timers
 
@@ -63,9 +66,9 @@ a registration after STARTUP raises `InvalidOperationException`.
 
 - **A job**: `register_job(job, *, needs_controller, reconcile=None)`. Its reconcile,
   `Callable[[Session], None]`, runs once at STARTUP in a database session of its own, which commits
-  when it returns and rolls back when it raises. The reconciles run in registration order (`fleet`,
-  `halt-file`, `read`, `relay`, `interrupt`, `start`, `store-update`, `write-back`, `notification`,
-  `alarm`) on a thread of the
+  when it returns and rolls back when it raises. The reconciles run in registration order (`core`,
+  `core-telling`, `fleet`, `halt-file`, `read`, `relay`, `interrupt`, `start`, `store-update`,
+  `write-back`, `notification`, `alarm`) on a thread of the
   supervisor's, not the lifecycle coordinator's, so the server serves while they run. One that
   raises is logged, and its job's loops start regardless.
 - **A loop**: `start_loop(job, run, key=None, *, again=False, quiet=False) -> bool` runs `run(handle)` on a

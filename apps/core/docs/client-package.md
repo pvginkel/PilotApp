@@ -3,7 +3,7 @@
 `pilot-core-client`, imported as `pilot_core_client`, is Core's API as Python: what the backend of
 another app calls Core with, and what it checks a sign-in by (D428). It is a library of Core's, in
 `apps/core/libs/client/`, a uv project of its own. The routes it calls are in
-[`sign-in.md`](sign-in.md).
+[`sign-in.md`](sign-in.md), [`people.md`](people.md) and [`events.md`](events.md).
 
 It holds the external API only, never the one of Core's own screen, and nothing that answers in
 Core's place: a test that needs Core runs [the real one](sign-in.md#the-test-mode). It takes httpx,
@@ -11,11 +11,14 @@ pydantic and PyJWT along and no web framework, and logs no token.
 
 | Module | What is in it |
 |---|---|
-| `core` | `Core(url)`, the calls: `sign_in_check()` and `app_token(client_id, client_secret)` |
+| `core` | `Core(url)`, the calls: `sign_in_check()`, `app_token(client_id, client_secret)`, and [those an app makes as itself](#the-calls-an-app-makes-as-itself) |
 | `kept` | what an app keeps of the answers: `KeptCheck` and `KeptToken` |
 | `tokens` | `TokenCheck`, the check of a token, `Caller`, whom a good one is of, and what a refusal raises |
-| `errors` | `RefusedError`, a name or a secret that is no good, and `UnavailableError`, no answer that is of use |
+| `errors` | `RefusedError`, a name, a secret or a token that is no good, or an app that isn't let in, and `UnavailableError`, no answer that is of use |
 | `sign_in`, `app_token` | the shapes of the two answers, and of the form that asks for a token |
+| `people` | `UserSchema`, a User as every app knows one, and `UsersSchema`, the answer with them |
+| `events` | `PERSON_CHANGED`, the kind of Core's events, and `EventsQuerySchema`, how they are asked for |
+| `apps` | what an app tells of itself, and what it last told |
 
 ## Checking a sign-in
 
@@ -58,6 +61,22 @@ call after that asks for another: nothing asks by itself. Calls at the same mome
 asking, and share its token or its failure. A failure is not kept. It blocks while Core answers, up
 to 15 seconds, so an app with an event loop calls it on a thread, as Pilot's MCP server does.
 
+## The calls an app makes as itself
+
+Each takes the app's own token, `None` where nobody signs in, as in the dev stack:
+
+| Call | What it gives |
+|---|---|
+| `users(token)` | every User, and the number of the event up to which they are current |
+| `user(subject, token)` | the one who signs in with a subject, and `None` where Core has nobody who does |
+| `events_url` | where Core's events are, for a [`Follower`](../../../docs/events.md#following-an-app) |
+| `tell(app, without_trouble_seconds, token)` | tells [how the app is](events.md#how-the-apps-are) |
+| `apps(token)` | how every app is |
+
+A `401` and a `403` raise `RefusedError`, and everything else that is no good answer
+`UnavailableError`. So `None` says of itself alone that there is nobody. An error in reading a User names
+the field and none of its values, since some are a person's own.
+
 ## Taking it, and changing it
 
 **An app takes it** by its name and its path in the app's own `pyproject.toml`, with `core` on the
@@ -68,7 +87,8 @@ locked in its own `uv.lock` and in that of each project that takes it, Core's ba
 
 **Core's routes use its shapes**, so a change of one changes both ends. But each app rolls out by
 itself, and an answer may be a newer Core's: a field or a value that the package doesn't know leaves
-the rest as good as it was.
+the rest as good as it was. So a User's `kind` is any word here, and the app that reads it says which it
+knows.
 
 **A change of it** runs its own tests at a phase's gate, by the component `core-libs:client`
 ([`suites.md`](../../../docs/suites.md#the-gate)), and in the build those and every suite and image of

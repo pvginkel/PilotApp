@@ -42,8 +42,9 @@ projects:
 
   pilot-platform:
     description: >-
-      pilot-platform, how each app saves its events and gives them to the apps that
-      follow it — a Python package, a uv project of its own that takes from no app.
+      pilot-platform, how an app saves its events, gives them out, follows another
+      app's and cleans up its own — a Python package, a uv project of its own that
+      takes from no app.
     cwd: libs/python/pilot-platform
     setup: cexec modern-app uv sync --locked
     # Whole, on one process and with no lock: it is over in seconds, on a database
@@ -76,8 +77,8 @@ projects:
 
   core:backend:
     description: >-
-      Core, the app that Pilot's other apps stand on — Flask backend, which signs
-      people in.
+      Core, the app that Pilot's other apps stand on — Flask backend, which has the
+      Users and signs them in.
     cwd: apps/core/backend
     setup:
       - cexec modern-app uv sync --locked

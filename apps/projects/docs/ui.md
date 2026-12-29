@@ -30,23 +30,21 @@ That query is every phone rule's, the stylesheets' `@media` blocks, the `phone:`
 utility (`app-theme.css`) and the browser bar's `theme-color`s (below), and off a phone is its
 negation, `@media not (…)` or `off-phone:`, never a width of its own; `isPhone()` reads it outside a
 component, and `onPhoneChange()` hears a window cross it. The breakpoints of the template's own
-primitives are not the phone's. Off a
-phone, `DeskFrame` (`components/shell/desk-frame.tsx`): the offer of the browser's notifications
-while it shows, the top bar, then, in `.app`'s grid, the
-side column (`nav.tabs`, the project list) and the centre (`main.centre`) beside it, where the child
+primitives are not the phone's. Off a phone, `DeskFrame` (`components/shell/desk-frame.tsx`): the
+offer of the browser's notifications while it shows, the top bar, then, in `.app`'s grid, the side
+column (`nav.tabs`, the project list) and the centre (`main.centre`) beside it, where the child
 route shows; at the narrow width, a window from 744px and below 1200px on a screen that is no
-phone's (`useNarrow()`, `src/hooks/use-narrow.ts`), the
-side column is the drawer over the centre instead (below), the rest as on a wide window. On a phone, `PhoneFrame` (`phone-frame.tsx`): no top bar and no drawer, the offer
-while it shows, the gold bar across the page's top, and under it the centre, which holds the home at
-the bare address or a screen opened from it (below). A screen whose phone
-use differs draws a phone component of its own under the same address, as a project's does
-([`projects-screen.md`](projects-screen.md)). The shell reads the signed-in person through `useSelf()` (`GET
-/api/projects/ui/people/self`), and runs `useAppPage`, the page's beat, and `useNotificationClosing`, its
-closing of the device's notifications ([`notifications.md`](notifications.md)); the phone's frame
-draws nothing until the
-person is read. Until they have a handle, the
-handle step stands in place of the side column and the centre, under the top bar, or on a phone
-under the home's head; a screen under the shell reads the person with
+phone's (`useNarrow()`, `src/hooks/use-narrow.ts`), the side column is the drawer over the centre
+instead (below), the rest as on a wide window. On a phone, `PhoneFrame` (`phone-frame.tsx`): no top
+bar and no drawer, the offer while it shows, the gold bar across the page's top, and under it the
+centre, which holds the home at the bare address or a screen opened from it (below). A screen whose
+phone use differs draws a phone component of its own under the same address, as a project's does
+([`projects-screen.md`](projects-screen.md)). The shell reads the signed-in person through
+`useSelf()`, at Core (`GET /api/core/ui/people/self`), and runs `useAppPage`, the page's beat, and
+`useNotificationClosing`, its closing of the device's notifications
+([`notifications.md`](notifications.md)); the phone's frame draws nothing until the person is read.
+Until they have a handle, the handle step stands in place of the side column and the centre, under
+the top bar, or on a phone under the home's head; a screen under the shell reads the person with
 `usePerson()`, whose handle, name and avatar slot are never null.
 
 Off a phone the app has three screens, each a tab of the top bar: Projects, the frame and its
@@ -914,12 +912,15 @@ check. One that needs the build, the SharedWorker's, is tagged `@preview` and sk
 
 The Playwright suite's fixtures (`frontend/tests/support/fixtures.ts`):
 
-- `people`: `signIn({name?, handle?, subject?})` signs in a person with a handle, chosen through
-  the API, the same `subject` signing the same person in again; `firstSignIn({name?, subject?})`
-  one at their first sign-in, `null` for a token with no name;
-  `other(handle, name?)` puts another person on the record; `self()` reads the signed-in person;
-  `withoutRole({name?, subject?})` swaps the page's session for one without the `editor` role once
-  the page's fetches have landed ([`sign-in.md`](sign-in.md)).
+- `people` makes everybody at the worker's Core, whose Users the worker's backend has all taken
+  before the first test. `signIn({name?, handle?, subject?})` signs in a person with a handle, the
+  same `subject` signing the same person in again, and makes their first call to the backend, by
+  which it has them; `firstSignIn({name?, subject?})` one at their first sign-in, `null` for a token
+  with no name; `other(handle, name?)` returns once the backend has them by Core's event;
+  `serviceUser(handle, name, subject)` makes a service user; `self()` reads the signed-in person at
+  Core, `joinsCalls()` their switch for joining at the backend; `withoutRole({name?, subject?})`
+  swaps the page's session for one without the `editor` role once the page's fetches have landed
+  ([`sign-in.md`](sign-in.md)).
 - `shell`: `open(path)` opens an address once the signed-in person is read; `goldBadges`,
   `goldBadge(code)` and `goldPopover` read the badges and the week's halt's popover, `goldBar` and
   `goldLine(code)` the phone's lines, `goldFlyout` a line's open flyout, `goldText(line)` a whole

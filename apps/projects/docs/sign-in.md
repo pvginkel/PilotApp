@@ -11,7 +11,7 @@ whole of access control: every holder sees and works every project and opens eve
 editor ([below](#what-the-editors-proxy-checks)), and an account without it cannot use Pilot.
 
 Keycloak keeps no handle, the short name that stands for a person in Pilot's files, so a person
-chooses theirs at their first sign-in, before the app opens, and is on Pilot's record from then
+chooses theirs at their first sign-in, before the app opens, and is a User of Pilot's from then
 ([below](#the-person-on-the-record)).
 
 ## What the backend checks
@@ -19,8 +19,9 @@ chooses theirs at their first sign-in, before the app opens, and is on Pilot's r
 `AuthService` (`backend/app/services/auth_service.py`) checks a token by [Core's client
 package](../../core/docs/client-package.md), with no call to anyone: it reads what a sign-in is checked
 with from Core at the server's start, every five minutes after that, and for a key it doesn't know.
-`CORE_URL` says where Core answers, and turns the sign-in on: without it sign-in is off, and a server in
-production doesn't start.
+`CORE_URL` says where Core answers, and `SIGN_IN_ENABLED` whether people sign in there. Without either
+the sign-in is off, and a server in production doesn't start ([the
+settings](core.md#as-whom-it-calls)).
 
 - **Every endpoint on the API blueprint needs `editor`**, reads included: the template's and every
   one `register_blueprints()` in `backend/app/startup.py` adds. The token is the access cookie's or,
@@ -33,7 +34,8 @@ production doesn't start.
   with a token or without one, and never a `401`, which would send the page to sign in. After that
   the backend goes on with what it read last, however long Core is away. Its readiness check `core`
   isn't critical: with Core away it reads `error` and the status `degraded`, and the pod stays in
-  its Service.
+  its Service. A caller whom this app doesn't know yet is the one it still [asks Core
+  about](core.md#a-caller-whom-the-copy-doesnt-have).
 - **No answer sets or clears a cookie of the sign-in.** Only Core renews one.
 - **The event stream has the same gate**, at the browser's address, `/api/projects/ui/sse/stream`,
   and at another program's, `/api/projects/sse/stream`, one handler for both. The backend serves it,
@@ -57,7 +59,8 @@ production doesn't start.
 ## The page and its sign-in
 
 **Today's page asks Core for all that a sign-in needs**: who is signed in, the way to sign in, the
-sign-out and the renewal, and nothing else of Core's (D468). By Pilot's design the shell alone renews a
+sign-out and the renewal; and for [the person](#the-person-on-the-record), the handle they choose and
+their alarms switch. It asks nothing else of Core (D468). By Pilot's design the shell alone renews a
 sign-in and a screen calls its own app alone; until the shell is there, the page does both. An access
 token lasts five minutes, so an open page renews it again and again (`frontend/src/lib/sign-in.ts`):
 
@@ -89,8 +92,10 @@ and back to the attachment. A browser without Pilot's service worker shows the `
 only action. Signing out first takes the browser off the notifications, by today's backend
 ([`notifications.md`](notifications.md)), and then goes to Core's sign-out.
 
-The types of these calls come from a copy of the description of Core's screen's API,
-`frontend/openapi-core/ui.json` ([Core's page](../../core/docs/api.md#the-two-descriptions)).
+The page's client of Core is `frontend/src/lib/api/core.ts`, whose types come from a copy of the
+description of Core's screen's API, `frontend/openapi-core/ui.json` ([Core's
+page](../../core/docs/api.md#the-two-descriptions)). The hooks of the calls for the person,
+`src/hooks/use-self.ts`, are written by hand, since the generated ones are of this app's API alone.
 
 ## The event stream
 
@@ -123,32 +128,17 @@ answers `401` to whoever it refuses, a signed-in account without `editor` includ
 
 ## The person on the record
 
-A person is a `users` row of kind `person` ([`record.md`](record.md)), keyed by the token's
-subject, made when they choose their handle. The endpoints are `backend/app/api/people.py`, on
-`PeopleService` (`backend/app/services/people_service.py`).
+**The person is Core's**: who they are, their handle, their place in the colours and their alarms switch,
+and what each of the calls for them does ([Core's page](../../core/docs/people.md#a-persons-calls)). The
+page reads them there (`useSelf()`, `GET /api/core/ui/people/self`), which records the sign-in too. This
+app's record names people by [its copy of Core's Users](core.md#the-copy-of-cores-users), and has one
+thing of a person that is its own, the switch *Join projects started on my behalf*
+([`projects.md`](projects.md)).
 
-- **`GET /api/projects/ui/people/self`** answers the signed-in person, `{handle, handle_prefill,
-  name, initials, avatar_slot, alarms, join_calls}`, and is the sign-in on the record too, since
-  Core, where people sign in, writes nothing here: for a person with a row it refreshes the email
-  (the token's, or none), the last seen time, and the name, which a token without one leaves as it
-  was. Before the row, `handle`, `avatar_slot`, `alarms` and `join_calls` are null, and
-  `handle_prefill` is what the handle step offers: the name's first word, case-folded, folded to
-  ASCII and stripped of everything but lower-case letters, digits and hyphens ("Émile" gives
-  `emile`), or empty. `name` and `initials` are null for a token with no name or a blank one. Once
-  the handle is chosen, `handle_prefill` is null.
-- **`POST /api/projects/ui/people/self/handle`** `{handle}` makes the row and answers `201` with the same body.
-  A handle is lower-case letters, digits and hyphens (else `400`), not `agent`, which is Pilot's,
-  not another person's, and chosen once: each of those is a `409`. The refusal's reason is the
-  error envelope's `error`, worded to be shown. The row takes the token's name, or the handle when
-  the token carries none (D014), and the lowest free avatar slot, counting from 1. Choosers take
-  turns: the choice locks `users` before its checks, so a second chooser sees what the first
-  committed.
-- **Initials** are the first two capitals of the name; a name with fewer gives the first letters of
-  its first two words, upper-cased ("jan-piet" gives `JP`), else its first character.
-- **A write in a person's name** needs the row: an endpoint that writes one refuses a caller
-  without a handle with `409`, "Cannot … because you have not chosen your handle yet", and the
-  service user with `409`, "Cannot … because you call as the service user '<handle>', which is no
-  person" (below).
+**A write in a person's name** needs a User who is a person: an endpoint that writes one refuses a
+caller without a handle with `409`, "Cannot … because you have not chosen your handle yet", and the
+service user with `409`, "Cannot … because you call as the service user '<handle>', which is no
+person" (below).
 
 **The handle step** (`frontend/src/components/people/handle-step.tsx`). Until the person has a
 handle, no screen opens: the step stands under the top bar, on a phone under the home's head, the
@@ -156,38 +146,33 @@ top bar's block of colour ([`ui.md`](ui.md)), whose avatar's menu holds the name
 Sign out, so a person can leave before choosing (D013). It reads "Choose your handle", "The short
 name that stands for you in Pilot's files." and "Lower-case letters, digits and hyphens. Once
 chosen, it cannot be changed.", over a one-line field prefilled from `handle_prefill`, where Enter
-chooses, and the Choose button. A refusal shows as a toast and keeps the typed text. Once the
-handle is chosen, the address the person asked for opens.
+chooses, and the Choose button. A refusal of Core's shows as a toast and keeps the typed text. Once the
+handle is chosen, the address the person asked for opens. The first call to this app's backend behind it
+has the person there already ([`core.md`](core.md#a-caller-whom-the-copy-doesnt-have)).
 
 **The profile page**, `/profile` (`frontend/src/routes/_shell/profile.tsx`), opened from Profile in
 the same menu, shows the person's avatar, their name and their handle, which never changes, and
 under it the page's only fields: under "Notifications" this browser's notifications switch and
-their alarms switch, with their endpoints, on [`notifications.md`](notifications.md), and under
-"Projects" their switch *Join projects started on my behalf*, with its endpoint, on
-[`projects.md`](projects.md). The self read's `alarms` and `join_calls` say where the person's two
-switches stand; what this browser's switch shows is the browser's own.
+their alarms switch, on [`notifications.md`](notifications.md), and under "Projects" their switch
+*Join projects started on my behalf*, on [`projects.md`](projects.md). Where the alarms switch stands
+comes with the person, from Core. The switch for joining is read at this app's backend, and until it is,
+its place on the page is empty. What this browser's switch shows is the browser's own.
 
 ## The service user
 
 A session outside Pilot calls it through `pilot-projects` ([`mcp.md`](mcp.md)) as the stage's
-service user: a `users` row of kind `service` ([`record.md`](record.md)), whose subject is the
+service user: a [User of kind `service`](../../core/docs/people.md#a-service-user), whose subject is the
 service account of the stage's service-user Keycloak client, which holds the stage client's `editor`
 ([`deployment.md`](../../../docs/deployment.md#sign-in)). Pilot's MCP process calls under that
 client's own token, which [Core gives it](../../core/docs/sign-in.md#an-apps-own-token), and the
 API's gate takes it unchanged, as it takes a person's: the stage's client in its audience and
 `editor` among its client roles. The token maps to the row by its subject alone.
 
-- **The row** is made by the command `create-service-user --handle <handle> --name <name> --subject
-  <subject>` (`backend/app/service_user_cli.py`, on `PeopleService.make_service_user`), and on every
-  stage but prd by `POST /api/projects/testing/service-users` too ([`projects.md`](projects.md)), never at a
-  sign-in step. Each refuses a handle that is not lower-case letters, digits and hyphens, a blank
-  name or subject, Pilot's handle, a taken handle and a subject a row holds, writing nothing; the
-  command exits 1. The subject is the token's `sub`, which the backend logs at every authenticated
-  request ("Request authenticated: subject=…"), so the client's first call, before the row exists,
-  shows it.
-- **Its reads** answer as a person's. The self read answers its handle and name, `avatar_slot`,
-  `alarms` and `join_calls` null, and writes nothing: no sign-in refreshes the row. The handle step
-  refuses it as a caller whose handle is chosen.
+- **It is made at Core**, by the command `create-service-user` there, and never at a sign-in step. This
+  app has it from its first call on, or by Core's event before that. Its subject is the token's `sub`,
+  which the backend logs at every authenticated request ("Request authenticated: subject=…"), so the
+  client's first call, before the User exists, shows it.
+- **Its reads** answer as a person's.
 - **Its stream**, opened under its bearer (above), hears every project's `project_changed` and
   `work_moved` as a person's does ([`timeline.md`](timeline.md#live)), so that a client outside the
   browser follows every project as a browser does. The other events every person hears,
@@ -207,13 +192,13 @@ API's gate takes it unchanged, as it takes a person's: the stage's client in its
 
 ## Without sign-in
 
-With no `CORE_URL`, as in the dev stack, every request is the local user's, `Local Admin` with the
-subject `local-user`, and so is the event stream. Core's backend in that stack has its sign-in off
-too and gives the page the same person ([Core's page](../../core/docs/sign-in.md#the-settings)). The
-editors' proxy checks nobody where it is told the same, as the dev stack and the browser suite tell
-it; its own default is on ([`codeproxy.md`](codeproxy.md#settings)). The local user meets the handle
-step as anyone does; the dev seed does not hold it, so recreating the database takes its handle with
-it.
+With `SIGN_IN_ENABLED` false, as in the dev stack, or with no `CORE_URL`, every request is the local
+user's, with the subject `local-user`, and so is the event stream. Core's backend in the dev stack has
+its sign-in off too and gives the page the same person, `Local Admin` ([Core's
+page](../../core/docs/sign-in.md#the-settings)). The editors' proxy checks nobody where it is told the
+same, as the dev stack and the browser suite tell it; its own default is on
+([`codeproxy.md`](codeproxy.md#settings)). The local user meets the handle step as anyone does; neither
+dev seed holds it, so recreating the two databases takes its handle with it.
 
 ## Testing it
 
@@ -227,7 +212,9 @@ stage, and has no way of its own to let a test in.
   on at the app of that client for the rest of the test, and gives the client somebody's access
   cookie; whoever calls without one is a `401` from then on. The fixtures `oidc_app` and
   `oidc_client` have it on from the start, `coreless_app` has a Core that isn't there, and `core`
-  gives a token of a person or a service.
+  gives a token of a person or a service. A test that is about something else puts a person's row into
+  the copy by itself, by the fixture `person` or `put_person()` (`tests/support/people.py`), whose
+  subject is `subject-<handle>`; how one follows a real Core is in [`core.md`](core.md#testing-it).
 - **The browser suite**: `auth.createSession()` signs somebody in at the worker's Core
   (`POST /api/core/testing/auth/session`), with no roles unless told, so a test that signs in passes
   `roles: ['editor']`. `auth.keycloakAway()`, `keycloakBack()` and `endSignIns()` have that Keycloak not
@@ -248,6 +235,8 @@ connect `503`, with `?silent=true` the open streams sending nothing either, unti
 /api/projects/testing/sse/outage` (the `outage` fixture, [`ui.md`](ui.md)); the direct path's
 `heartbeat` is the test event `heartbeat` of `streamId` `connection`.
 
-A sign-in writes no person row: a spec gets a person with a handle the way production does, through
-`POST /api/projects/ui/people/self/handle` (the suite's `people.signIn()`, [`ui.md`](ui.md)), and
-another person through `POST /api/projects/testing/people` ([`projects.md`](projects.md)).
+A sign-in makes no person: a spec gets one with a handle the way production does, through
+`POST /api/core/ui/people/self/handle` at the worker's Core (the suite's `people.signIn()`,
+[`ui.md`](ui.md#testing-it)), and another person through [Core's testing
+route](../../core/docs/people.md#the-dev-seed-and-the-testing-routes) (`people.other()`), who is waited
+for until this app's backend has them.

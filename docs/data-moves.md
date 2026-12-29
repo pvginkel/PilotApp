@@ -3,7 +3,7 @@
 Where an app takes over data that another one saved until then, the data goes over once on each
 stage, by a script that is no app's code, while neither app has a pod. No app has an API, a
 migration, a setting or a login for it, and none reads another's database. The first such move is
-that of the Users, from today's app to Core.
+that of the Users, from today's app to Core, and every later one goes the same way (D499).
 
 `pilot-dev` goes first, and production gets the same script in the same way. Whoever runs the steps
 here has to be able to write on the stage: to create a Job in its namespace and to push to

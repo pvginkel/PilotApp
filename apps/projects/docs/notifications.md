@@ -96,10 +96,12 @@ handle:
   in the site settings takes at the next tap.
 - *Send me alarms*, a switch, the person's on every browser of theirs and on by default, whatever
   this browser's notifications. Its note names what alarms: KubeCoder out of reach for five
-  minutes, or the week's usage limit halting the work. **`PUT /api/projects/ui/people/self/alarms`**
-  `{alarms}` turns it and answers `200` with the person ([`sign-in.md`](sign-in.md)); it writes the
-  switch alone. Off pushes the person no alarm; on again, a condition begun after their last alarm
-  alerts at the alarms' next reconcile ([below](#the-alarms)).
+  minutes, or the week's usage limit halting the work. The switch is Core's, with the person, and the
+  page turns it there, by **`PUT /api/core/ui/people/self/alarms`** ([Core's
+  page](../../core/docs/people.md#a-persons-calls)). This app's backend goes by its [copy of
+  Core's Users](core.md#the-copy-of-cores-users), which has the turn within about a second. Off pushes
+  the person no alarm; on again, a condition begun after their last alarm alerts at the alarms' next
+  reconcile ([below](#the-alarms)).
 
 Each is the shared `.switch` ([`ui.md`](ui.md)), as is the page's third, *Join projects started on
 my behalf*, under "Projects" ([`projects.md`](projects.md)).

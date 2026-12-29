@@ -6,9 +6,9 @@ app deals with Keycloak, but for two that still do: the editors' proxy, which re
 itself ([`codeproxy.md`](../../projects/docs/codeproxy.md#who-gets-in)), and the status-matrix glue, a
 program outside Pilot's apps ([`deployment.md`](../../../docs/deployment.md#what-runs)) (D469).
 
-Who gets in, and what a person is on the record, is in [today's app's
-page](../../projects/docs/sign-in.md). Where the routes stand and who may call each is in
-[`api.md`](api.md). A path here that begins with `backend/` counts from `apps/core/`.
+Who gets in is in [today's app's page](../../projects/docs/sign-in.md), and who a person is in Pilot, with
+the handle that they choose, in [`people.md`](people.md). Where the routes stand and who may call each is
+in [`api.md`](api.md). A path here that begins with `backend/` counts from `apps/core/`.
 
 ## In, out and back
 
@@ -87,7 +87,9 @@ so Core has a new key of Keycloak's before an app meets the first token that is 
 **`POST /api/core/token`** gives an app a token to call another app with, for its name and its secret at
 Keycloak (`backend/app/api/app_token.py`). The form and the answers are those of Keycloak's own token
 endpoint (RFC 6749, client credentials), so a program that knows that grant changes an address and no
-code. Pilot's MCP server is its caller ([`mcp.md`](../../projects/docs/mcp.md#the-projects-surface)).
+code. Its callers are Pilot's MCP server ([`mcp.md`](../../projects/docs/mcp.md#the-projects-surface))
+and today's backend ([`core.md`](../../projects/docs/core.md#as-whom-it-calls)), each by a client of its
+own.
 
 | Answer | When |
 |---|---|
@@ -126,7 +128,8 @@ Each such `503` has the code `SIGN_IN_UNAVAILABLE`.
 `backend/.env.example` has the rest: the scopes and the cookies' names and attributes. **In production
 Core refuses to serve** with the sign-in off, since every caller would be the local admin; without the
 issuer, the client or its secret; and with cookies that are not `Secure`, as a `BASEURL` without `https`
-makes them. Its commands, the migrations' among them, need none of it. What each stage sets is in
+makes them. It asks for [the other apps' clients](events.md#how-the-apps-are) too. Its commands, the
+migrations' among them, need none of it. What each stage sets is in
 [`deployment.md`](../../../docs/deployment.md#what-runs).
 
 **With the sign-in off**, as in the dev stack, every caller is the local admin, `Local Admin` with the

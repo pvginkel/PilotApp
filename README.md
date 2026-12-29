@@ -19,9 +19,11 @@ stack (Flask on PostgreSQL, React + Vite, Playwright), with Vitest for the front
 is one of two apps in this repository, in `apps/projects/`. The other is Core, in `apps/core/`, the
 app that Pilot's other apps are to stand on, from the same stack: its page server, an nginx, stands
 in front of the app, where Pilot's address leads, and passes the site on to it, and its Flask
-backend signs people in, through Keycloak. CI builds both and Argo CD deploys them: every green
-build, but one of docs or environment configuration alone, to the dev stage at
-`https://pilot-dev.home`, and production at `https://pilot.ginbov.nl` when the operator promotes one
+backend has Pilot's users and signs them in, through Keycloak. An app that needs them keeps a copy,
+which follows Core's events by the library that the apps share, `pilot-platform`, in `libs/`. CI
+builds both and Argo CD deploys them: every green build, but one of docs or environment
+configuration alone, to the dev stage at `https://pilot-dev.home`, and production at
+`https://pilot.ginbov.nl` when the operator promotes one
 ([`docs/deployment.md`](docs/deployment.md)). The topic docs under
 [`apps/projects/docs/`](apps/projects/docs/) and [`apps/core/docs/`](apps/core/docs/) describe each
 part of the two apps as built, and those under [`docs/`](docs/) the whole repository.

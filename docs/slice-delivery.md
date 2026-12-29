@@ -273,13 +273,14 @@ Playwright's retries in CI passed is not red there, and is in no list.
 
 **The list is all that is red, or there is none**, since the driver takes a part for the whole.
 There is none where a stage beside those three suites is red (Core's two suites, its client
-package's, the root's, the look for a transcript, the sidecar's tests, the editors' proxy's, the
-collector's, an image, or `Build codeproxy`, after which no suite runs), where a red suite reported
-no failed test, as one that ran out of its time does, where Playwright or the unit suite met an
-error that belongs to no test, as a file that does not load, and where `AaC/PilotApp` is known to be
-red too. The output says why, and the test-fixer goes by it and by the logs in the command's folder:
-the build's console, and the output of each red Job's suites, Core's too, which the console does not
-have. A stage of a part that the build did not run is no red one.
+package's, the root's, `pilot-platform`'s, the moves', the look for a transcript, the sidecar's
+tests, the editors' proxy's, the collector's, an image, or `Build codeproxy`, after which no suite
+runs), where a red suite reported no failed test, as one that ran out of its time does, where
+Playwright or the unit suite met an error that belongs to no test, as a file that does not load, and
+where `AaC/PilotApp` is known to be red too. The output says why, and the test-fixer goes by it and
+by the logs in the command's folder: the build's console, and the output of each red Job's suites,
+Core's too, which the console does not have. A stage of a part that the build did not run is no red
+one.
 
 ## The roll check
 
@@ -313,11 +314,14 @@ later one, and decides whether it has a roll check:
   reloader restarts it for a changed Secret, and `pilot-collector` is a Deployment of its own. A
   push that leaves both alone is a plain `git push`. So is one of the status-matrix glue alone,
   which dev does not run ([`deployment.md`](deployment.md#what-runs)).
-- It waits for a roll under way first, eleven minutes at most, until a ready pod of each Deployment
-  stands, and then settles whether the push rolls. After that time it has the check watch the only
-  pod there is of either, ready or not. Where one of the two has no pod, or one that does not end
-  its termination beside a successor that is not ready, nothing serves and there is nothing to
-  watch: the push, which may be the one that mends the stage, goes out plainly. A pod that ended,
+- A push where the site cannot roll is plain at once. That is any push, of either repo, while
+  `pilot-dev` gives one of the two Deployments no pod, as while it is [held
+  down](deployment.md#the-roll), and a PilotDeploy push by whose commit one of them gets none.
+- Any other push waits for a roll under way first, eleven minutes at most, until a ready pod of each
+  Deployment stands, and then settles whether the push rolls. After that time it has the check watch
+  the only pod there is of either, ready or not. Where one of the two has no pod, or one that does
+  not end its termination beside a successor that is not ready, nothing serves and there is nothing
+  to watch: the push, which may be the one that mends the stage, goes out plainly. A pod that ended,
   `Failed` or `Succeeded`, as an eviction leaves one, counts nowhere.
 
 The check itself is `scripts/roll-check.py`, which makes the push once it is measuring. Its exit is

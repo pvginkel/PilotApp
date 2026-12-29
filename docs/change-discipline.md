@@ -65,6 +65,11 @@ Git, and no state that matters lives only in a process's memory. Today's app has
 the record's projection in the store environment, on the engine that keeps it and on the record's ids
 ([`change-rules.md`](../apps/projects/docs/change-rules.md#the-projection-the-engine-and-the-ids)).
 
+**Each app has a database of its own, and none reads another's.** It gets another app's data by a call,
+or keeps a copy that follows that app's [events](events.md) where it would have to ask again and again
+(D466). Data that changes owner goes over once on each stage, by [a script that is no
+app's](data-moves.md), while neither app runs (D499).
+
 ## The surfaces are contracts
 
 An app's surfaces are what other code is written against: today's app's, and who is written against
@@ -86,10 +91,10 @@ with a `pyproject.toml` or a `package.json`, in the top-level `libs/` or in the 
 `apps/<app>/libs/`. Whatever else is in an app's folder is that app's alone, a package under its
 `backend/` too.
 
-- **Which libraries it may take:** those of the top-level `libs/`, and those of the apps that it
-  depends on by its line in `apps/dependencies.toml`. Each app has a line there, and no app depends
-  on itself through others. A library is held to its own folder in the same way, and a top-level one
-  takes from no app.
+- **Which libraries it may take:** those of the top-level `libs/`, as [`pilot-platform`](events.md),
+  and those of the apps that it depends on by its line in `apps/dependencies.toml`. Each app has a
+  line there, and no app depends on itself through others. A library is held to its own folder in
+  the same way, and a top-level one takes from no app.
 - **How it takes one:** by the library's name, never by a path into its folder, and only where the
   project that imports it names it, with the path to it, in its own `pyproject.toml` or
   `package.json`. The build reads there which apps to test when a library changes
