@@ -9,7 +9,10 @@ from sqlalchemy.orm import sessionmaker
 
 from app.app_config import AppSettings
 from app.config import Settings
+from app.services.apps_service import AppsService
 from app.services.auth_service import AuthService
+from app.services.core_telling import CoreTelling
+from app.services.event_clean_up_service import EventCleanUpService
 from app.services.event_stream_service import EventStreamService
 from app.services.fake_keycloak import FakeKeycloak
 from app.services.health_service import HealthService
@@ -35,8 +38,18 @@ def register_for_background_startup(fn: Callable[[Any], None]) -> None:
     _background_starters.append(fn)
 
 
+def require_every_apps_client(container: Any) -> None:
+    """Production refuses to start without knowing which client each app signs in with.
+    A command never gets here, since it starts no background service."""
+    if container.config().is_production:
+        container.app_config().require_every_client()
+
+
 class ServiceContainer(containers.DeclarativeContainer):
     """Container for service dependency injection."""
+
+    # The container itself, for a service that opens sessions of its own
+    __self__ = providers.Self()
 
     # Configuration providers
     config = providers.Dependency(instance_of=Settings)
@@ -45,6 +58,9 @@ class ServiceContainer(containers.DeclarativeContainer):
     engine = providers.Dependency(instance_of=Engine)
     session_maker = providers.Dependency(instance_of=sessionmaker)
     db_session = providers.ContextLocalSingleton(session_maker.provided.call())
+
+    # Before any that starts a thread, so that a refusal starts none
+    register_for_background_startup(require_every_apps_client)
 
     # Lifecycle coordinator - manages startup and graceful shutdown
     lifecycle_coordinator = providers.Singleton(
@@ -99,6 +115,26 @@ class ServiceContainer(containers.DeclarativeContainer):
     )
     # From the start, so that it hears of the stop also before the first stream
     register_for_background_startup(lambda c: c.event_stream_service())
+
+    # What each app last told of itself, Core among them, and the clean-up of Core's events
+    # by it
+    apps_service = providers.Factory(
+        AppsService, db=db_session, clients=app_config.provided.app_clients
+    )
+    core_telling = providers.Singleton(
+        CoreTelling,
+        container=__self__,
+        health_service=health_service,
+        lifecycle_coordinator=lifecycle_coordinator,
+    )
+    register_for_background_startup(lambda c: c.core_telling().start())
+    event_clean_up_service = providers.Singleton(
+        EventCleanUpService,
+        container=__self__,
+        engine=engine,
+        lifecycle_coordinator=lifecycle_coordinator,
+    )
+    register_for_background_startup(lambda c: c.event_clean_up_service().start())
 
     # The people of the dev seed, and those that the testing endpoints make
     test_data_service = providers.Factory(

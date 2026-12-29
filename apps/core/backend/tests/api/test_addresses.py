@@ -12,7 +12,13 @@ from flask.testing import FlaskClient
 
 API = "/api/core"
 
-EXTERNAL = {"POST /token", "GET /people", "GET /events"}
+EXTERNAL = {
+    "POST /token",
+    "GET /people",
+    "GET /events",
+    "GET /apps",
+    "PUT /apps/<name>",
+}
 """What another service calls, each as its method and its address after `API`."""
 
 PUBLIC = {"GET /auth/callback", "GET /sign-in"}

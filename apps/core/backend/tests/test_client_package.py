@@ -3,11 +3,12 @@ them, `pilot_core_client.kept` on `pilot_core_client.core`."""
 
 import time
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
 import pytest
-from flask import request
+from flask import Flask, request
 from pilot_core_client.core import Core
 from pilot_core_client.errors import RefusedError, UnavailableError
 from pilot_core_client.events import PERSON_CHANGED, EventsQuerySchema
@@ -23,7 +24,7 @@ from pilot_platform.events.stream import read
 from app.database import scoped_session
 from app.services.fake_keycloak import Person
 from tests.support.people import a_person, a_service_user
-from tests.support.signing_core import AWAY, SigningCore, bearer
+from tests.support.signing_core import AWAY, PROJECTS, SigningCore, bearer
 
 FERRY = ("the-ferry", "the-secret-of-the-ferry")
 """The name and the secret of an app."""
@@ -284,6 +285,77 @@ class TestTheUsers:
         core = make_signing_core(oidc_enabled=False)
 
         assert [user.kind for user in Core(core.url).users(None).users] == ["agent"]
+
+
+class TestHowTheAppsAre:
+    def test_an_app_tells_how_it_is_and_every_app_can_read_it(
+        self, committed_core: SigningCore
+    ) -> None:
+        calls = Core(committed_core.url)
+
+        calls.tell("projects", 720.9, committed_core.services_token(client=PROJECTS))
+
+        core, projects = calls.apps(committed_core.services_token())
+        assert (core.name, core.told) == ("core", None)
+        assert projects.name == "projects"
+        assert projects.told is not None
+        # Never more than it was.
+        assert projects.told.without_trouble_seconds == 720
+        since = datetime.now(UTC) - projects.told.at
+        assert abs(since) < timedelta(minutes=1)
+
+    def test_another_app_that_tells_it_is_refused(
+        self, signing_core: SigningCore
+    ) -> None:
+        calls, token = Core(signing_core.url), signing_core.services_token()
+
+        with pytest.raises(RefusedError, match="Only projects itself") as refused:
+            calls.tell("projects", 720, token)
+
+        assert (refused.value.status, refused.value.error) == (
+            403,
+            "AUTHORIZATION_FAILED",
+        )
+        assert [app.told for app in calls.apps(token)] == [None, None]
+
+    def test_whoever_is_not_let_in_reads_nothing(
+        self, signing_core: SigningCore
+    ) -> None:
+        with pytest.raises(RefusedError) as refused:
+            Core(signing_core.url).apps(None)
+
+        assert refused.value.status == 401
+
+    def test_a_core_that_doesnt_have_the_app_has_no_answer(
+        self, signing_core: SigningCore
+    ) -> None:
+        with pytest.raises(UnavailableError, match="404"):
+            Core(signing_core.url).tell("ships", 720, signing_core.services_token())
+
+    def test_nor_has_one_that_is_away(self, signing_core: SigningCore) -> None:
+        calls, token = Core(signing_core.url), signing_core.services_token()
+        signing_core.stop()
+
+        with pytest.raises(UnavailableError, match="ConnectError"):
+            calls.apps(token)
+        with pytest.raises(UnavailableError, match="ConnectError"):
+            calls.tell("projects", 720, token)
+
+        signing_core.start_again()
+
+    def test_where_nobody_signs_in_an_app_tells_it_without_a_token(
+        self, committed_app: Flask, make_signing_core: Callable[..., SigningCore]
+    ) -> None:
+        core = make_signing_core(
+            oidc_enabled=False,
+            database_url=committed_app.config["SQLALCHEMY_DATABASE_URI"],
+        )
+        calls = Core(core.url)
+
+        calls.tell("projects", 720, None)
+
+        _, projects = calls.apps(None)
+        assert projects.told is not None
 
 
 class TestTheUsersAreNotGiven:

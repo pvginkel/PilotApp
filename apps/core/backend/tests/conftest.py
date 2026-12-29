@@ -23,13 +23,19 @@ from typing import Any
 import pytest
 from flask import Flask
 
-from app.app_config import AppSettings
+from app.app_config import AppEnvironment, AppSettings
 from app.config import Settings
 
 # Import all infrastructure fixtures
 from tests.conftest_infrastructure import *  # noqa: F403
 from tests.conftest_infrastructure import _create_test_app, _dispose_app
-from tests.support.signing_core import SigningCore
+from tests.support.signing_core import PROJECTS, SigningCore
+
+
+@pytest.fixture(scope="session")
+def test_app_settings() -> AppSettings:
+    """The settings of a stage that knows each app's client."""
+    return AppSettings.load(AppEnvironment(PROJECTS_CLIENT_ID=PROJECTS))
 
 
 @pytest.fixture

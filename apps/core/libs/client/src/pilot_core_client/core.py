@@ -1,5 +1,7 @@
 """Core, as another app's backend calls it."""
 
+from typing import Any
+
 import httpx
 from pydantic import BaseModel, ValidationError
 
@@ -8,6 +10,7 @@ from pilot_core_client.app_token import (
     AppTokenSchema,
     TokenRefusalSchema,
 )
+from pilot_core_client.apps import AppSchema, AppsSchema, AppTellingSchema
 from pilot_core_client.errors import RefusedError, UnavailableError
 from pilot_core_client.people import UserSchema, UsersQuerySchema, UsersSchema
 from pilot_core_client.sign_in import SignInCheckSchema
@@ -112,17 +115,60 @@ class Core:
         `EventsQuerySchema`, and with the app's token."""
         return str(self._http.base_url.join("/api/core/events"))
 
+    def apps(self, token: str | None) -> list[AppSchema]:
+        """Every app that has a backend, with what it last told of itself.
+
+        Raises:
+            RefusedError: the app that asks isn't let in with the token.
+            UnavailableError: Core didn't answer.
+        """
+        try:
+            answer = self._call("GET", "/api/core/apps", token)
+            return AppsSchema.model_validate_json(answer.content).apps
+        except (httpx.HTTPError, ValidationError) as error:
+            raise UnavailableError(
+                f"Core didn't say how the apps are: {error!r}"
+            ) from error
+
+    def tell(self, app: str, without_trouble_seconds: float, token: str | None) -> None:
+        """Tell for how long an app has been without trouble. It calls this once a minute,
+        and not while it has any or is about to stop. `app` is its name in Core's list.
+
+        Raises:
+            RefusedError: the token isn't that app's own, or it isn't let in with it.
+            UnavailableError: Core didn't answer, or has no app of that name.
+        """
+        telling = AppTellingSchema(without_trouble_seconds=int(without_trouble_seconds))
+        try:
+            self._call("PUT", f"/api/core/apps/{app}", token, json=telling.model_dump())
+        except (httpx.HTTPError, ValidationError) as error:
+            raise UnavailableError(
+                f"Core didn't take how the app is: {error!r}"
+            ) from error
+
     def _users(self, asked: UsersQuerySchema, token: str | None) -> UsersSchema:
         try:
-            answer = self._http.get(
+            answer = self._call(
+                "GET",
                 "/api/core/people",
+                token,
                 params=asked.model_dump(exclude_none=True),
-                headers={} if token is None else {"Authorization": f"Bearer {token}"},
             )
-            if answer.status_code in _NOT_LET_IN:
-                refusal = _RefusalSchema.model_validate_json(answer.content)
-                raise RefusedError(answer.status_code, refusal.code, refusal.error)
-            answer.raise_for_status()
             return UsersSchema.model_validate_json(answer.content)
         except (httpx.HTTPError, ValidationError) as error:
             raise UnavailableError(f"Core didn't give the Users: {error!r}") from error
+
+    def _call(
+        self, method: str, address: str, token: str | None, **sent: Any
+    ) -> httpx.Response:
+        """The good answer to a call that an app makes as itself."""
+        answer = self._http.request(
+            method,
+            address,
+            headers={} if token is None else {"Authorization": f"Bearer {token}"},
+            **sent,
+        )
+        if answer.status_code in _NOT_LET_IN:
+            refusal = _RefusalSchema.model_validate_json(answer.content)
+            raise RefusedError(answer.status_code, refusal.code, refusal.error)
+        return answer.raise_for_status()

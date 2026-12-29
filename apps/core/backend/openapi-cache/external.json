@@ -64,6 +64,25 @@
         "title": "ApiErrorDetailsSchema",
         "type": "object"
       },
+      "AppTellingSchema.ab795ba": {
+        "description": "What an app tells of itself, once a minute while it is without trouble.",
+        "properties": {
+          "without_trouble_seconds": {
+            "description": "For how long it has been without trouble, by its own clock",
+            "examples": [
+              720
+            ],
+            "minimum": 0,
+            "title": "Without Trouble Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "without_trouble_seconds"
+        ],
+        "title": "AppTellingSchema",
+        "type": "object"
+      },
       "AppTokenRequestSchema.2114624": {
         "description": "What an app asks its token with, sent as a form.",
         "properties": {
@@ -126,6 +145,80 @@
           "expires_in"
         ],
         "title": "AppTokenSchema",
+        "type": "object"
+      },
+      "AppsSchema.ab795ba": {
+        "description": "How the apps are.",
+        "properties": {
+          "apps": {
+            "description": "Every app that has a backend",
+            "items": {
+              "$ref": "#/components/schemas/AppsSchema.ab795ba.AppSchema"
+            },
+            "title": "Apps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "apps"
+        ],
+        "title": "AppsSchema",
+        "type": "object"
+      },
+      "AppsSchema.ab795ba.AppSchema": {
+        "description": "An app that has a backend.",
+        "properties": {
+          "name": {
+            "description": "Its name in Core's list",
+            "examples": [
+              "projects"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "told": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppsSchema.ab795ba.AppToldSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it last told, and nothing where it never told anything"
+          }
+        },
+        "required": [
+          "name",
+          "told"
+        ],
+        "title": "AppSchema",
+        "type": "object"
+      },
+      "AppsSchema.ab795ba.AppToldSchema": {
+        "description": "What an app last told of itself, and when that was.",
+        "properties": {
+          "at": {
+            "description": "When it told so, by Core's clock",
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "without_trouble_seconds": {
+            "description": "For how long it has been without trouble, by its own clock",
+            "examples": [
+              720
+            ],
+            "minimum": 0,
+            "title": "Without Trouble Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "without_trouble_seconds",
+          "at"
+        ],
+        "title": "AppToldSchema",
         "type": "object"
       },
       "SignInCheckSchema.f935181": {
@@ -542,6 +635,151 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/core/apps": {
+      "get": {
+        "description": "An app that gives out events asks for it, and deletes its old ones by it: they may go once every app has been without trouble for an hour. An app that has trouble, or is away, tells nothing meanwhile, so what stands here is then of before. One that never told anything is in the answer too.",
+        "operationId": "get__api_core_apps",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppsSchema.ab795ba"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "For how long each app has been without trouble, by what it last told.",
+        "tags": []
+      }
+    },
+    "/api/core/apps/{name}": {
+      "put": {
+        "description": "It is the app itself that tells it, by its own client, and nobody else may. While it has any trouble, and once it is about to stop, it tells nothing.\n\nReturns:     204: It is kept, with this moment     400: It says no length of time     401: There is no good token     403: The token is a person's, or of another app, or lacks the role editor     404: No app has the name     503: No token can be checked yet",
+        "operationId": "put__api_core_apps_{name}",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppTellingSchema.ab795ba"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Tell for how long an app has been without trouble, once a minute.",
+        "tags": []
+      }
+    },
     "/api/core/events": {
       "get": {
         "description": "The stream has no end. One that breaks off is asked for again, with the number of the last event that was handled. It says something every 15 seconds, a sign of life where there is no event, and ends where Core stops.\n\nThere is one kind, person_changed: a User is new, or has another name, email or setting for the alarms. Its data is the User whole, in the shape that the call for the Users gives one in. A kind that the caller doesn't know is to be passed over.",

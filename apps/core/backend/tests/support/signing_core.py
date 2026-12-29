@@ -19,6 +19,9 @@ from app.services.fake_keycloak import FakeKeycloak
 CLIENT = "example-app"
 SECRET = "the-secret-of-the-example-app"
 
+PROJECTS = "example-projects"
+"""The client that Projects signs in with as itself."""
+
 AWAY = ("there is none", "it is silent", "it answers an error")
 """How Keycloak is away: no connection, no answer in time, or an error of its own."""
 
@@ -72,14 +75,16 @@ class SigningCore:
         assert answer.status_code == 201, answer.get_data(as_text=True)
         return browser
 
-    def services_token(self, roles: Iterable[str] = ("editor",)) -> str:
+    def services_token(
+        self, roles: Iterable[str] = ("editor",), client: str = "the-ferry"
+    ) -> str:
         """The token of a program that calls as itself, by default with the role that lets
-        it in."""
-        self.keycloak.add_service("the-ferry", "its-secret", list(roles))
+        it in, and one that is none of Pilot's apps."""
+        self.keycloak.add_service(client, "its-secret", list(roles))
         token: str = self.keycloak.token(
             {
                 "grant_type": "client_credentials",
-                "client_id": "the-ferry",
+                "client_id": client,
                 "client_secret": "its-secret",
             }
         )["access_token"]

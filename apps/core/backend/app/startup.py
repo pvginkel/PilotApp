@@ -51,6 +51,7 @@ def register_blueprints(api_bp: Blueprint, app: Flask) -> None:
     # finds it registered already, with these on it.
     if not api_bp._got_registered_once:
         from app.api import ui_bp
+        from app.api.apps import apps_bp
         from app.api.events import events_bp
         from app.api.people import people_bp
         from app.api.people_self import people_self_bp
@@ -58,6 +59,7 @@ def register_blueprints(api_bp: Blueprint, app: Flask) -> None:
 
         ui_bp.register_blueprint(people_self_bp)
 
+        api_bp.register_blueprint(apps_bp)
         api_bp.register_blueprint(events_bp)
         api_bp.register_blueprint(people_bp)
 
