@@ -150,7 +150,7 @@ projects:
   projects:frontend:
     description: >-
       React SPA with a generated OpenAPI client; Playwright E2E suite that boots
-      the backend per worker.
+      the backend, and Core's beside it, per worker.
     cwd: apps/projects/frontend
     setup:
       - cexec modern-app pnpm install --frozen-lockfile --config.confirmModulesPurge=false
@@ -168,9 +168,10 @@ projects:
     # that a failed build runs no test on the dist/ an earlier build left. A
     # direct `pnpm playwright test` stays on the Vite dev server and builds
     # nothing.
-    # Four workers over the config's one, each a backend, a preview server
-    # and a Chromium of its own: 7.0 to 11.1 min on a loaded node, peaking at
-    # 4.0 to 4.3 GiB. Six took 6.8 min, inside four's spread, peaking at 5.0.
+    # Four workers over the config's one, each a backend, a Core, a preview
+    # server and a Chromium of its own: 5.4 to 11.1 min by the node's load,
+    # peaking at 4.8 to 4.9 GiB. Six, before a worker had a Core, were inside
+    # four's spread and peaked 0.7 GiB higher.
     # TEST_SUITE_LOCK_WAIT as in the backend's.
     # The driver's variables too: with DEV_RERUN_TESTS the tests of that list
     # alone (tests/support/listed-tests.ts), on one worker and so without the
