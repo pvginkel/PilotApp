@@ -1,11 +1,15 @@
-"""The check of a token by what an app has read and keeps: it goes on by itself while
-nobody answers who could give it anew."""
+"""What an app keeps of Core's answers, so that few of its calls wait for one: what it
+checks a token with, which goes on while nobody answers who could give it anew, and the
+token that it calls another app with."""
 
 import logging
+import math
 import threading
 import time
 from collections.abc import Callable
+from concurrent.futures import Future
 
+from pilot_core_client.app_token import AppTokenSchema
 from pilot_core_client.errors import UnavailableError
 from pilot_core_client.sign_in import SignInCheckSchema
 from pilot_core_client.tokens import Caller, TokenCheck, UnknownKeyError
@@ -21,6 +25,10 @@ RETRY_SECONDS = 2.0
 PAUSE_SECONDS = 10.0
 """The least time from one read for an unknown key to the next, so that whoever sends
 made-up tokens has it read no more than this."""
+
+AHEAD_SECONDS = 30.0
+"""How long before its end a kept token is used no more, so that it is still good when
+the call that it goes out with arrives."""
 
 
 class KeptCheck:
@@ -109,3 +117,57 @@ class KeptCheck:
     def _keep(self) -> None:
         while not self._stopped.is_set():
             self._stopped.wait(self._every if self.read() else self._retry)
+
+
+class KeptToken:
+    """The token that an app calls another app with, as itself. `ask` gives a new one,
+    for an app by `Core.app_token` with the app's name and secret. One is kept until
+    shortly before its end, and is asked for when a call needs it: nothing asks by
+    itself. It may be called from any thread."""
+
+    def __init__(
+        self,
+        ask: Callable[[], AppTokenSchema],
+        *,
+        clock: Callable[[], float] = time.perf_counter,
+    ) -> None:
+        self._ask = ask
+        self._clock = clock
+        self._lock = threading.Lock()
+        # The one that is kept, or is being asked for, and until when it is.
+        self._given: Future[AppTokenSchema] = Future()
+        self._over_at = -math.inf
+
+    def token(self) -> str:
+        """The token, a new one where none is kept. Those that need one at the same
+        moment wait for one asking, and get what it gives or raises. The next call after
+        a failure asks again.
+
+        Raises:
+            RefusedError: the app's name or secret is no good.
+            UnavailableError: there is none to be had at this moment.
+        """
+        with self._lock:
+            asks = self._clock() >= self._over_at
+            if asks:
+                self._given = Future()
+                self._over_at = math.inf
+            given = self._given
+        if asks:
+            self._fill(given)
+        return given.result().access_token
+
+    def _fill(self, given: Future[AppTokenSchema]) -> None:
+        asked_at = self._clock()
+        try:
+            token = self._ask()
+        except BaseException as error:
+            self._keep_until(-math.inf)
+            given.set_exception(error)
+        else:
+            self._keep_until(asked_at + token.expires_in - AHEAD_SECONDS)
+            given.set_result(token)
+
+    def _keep_until(self, over_at: float) -> None:
+        with self._lock:
+            self._over_at = over_at

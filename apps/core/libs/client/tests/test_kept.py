@@ -1,5 +1,6 @@
-"""The check by what is kept: when it is read, and what goes on while it can't be. The
-reads are the suite's own functions; Core's suite has them by its own route."""
+"""What is kept: when what a token is checked with is read, and what goes on while it
+can't be, and when an app's own token is asked for. The reads and the askings are the
+suite's own functions; Core's suite has them by its own routes."""
 
 import threading
 import time
@@ -7,8 +8,9 @@ from collections.abc import Callable, Iterator
 
 import pytest
 
-from pilot_core_client.errors import UnavailableError
-from pilot_core_client.kept import KeptCheck
+from pilot_core_client.app_token import AppTokenSchema
+from pilot_core_client.errors import RefusedError, UnavailableError
+from pilot_core_client.kept import AHEAD_SECONDS, KeptCheck, KeptToken
 from pilot_core_client.sign_in import SignInCheckSchema
 from pilot_core_client.tokens import CannotCheckYetError, UnknownKeyError
 from tests.realm import Realm, new_key
@@ -223,3 +225,132 @@ class TestAKeyThatIsNotKnown:
 
         assert let_in == [True] * 4
         assert given.reads == 2
+
+
+class Asked:
+    """Gives a token of its own at each asking, the next of `raises` in its place where
+    there is one. `clock` is the time, which nothing but the test moves."""
+
+    def __init__(self, expires_in: int = 300) -> None:
+        self.expires_in = expires_in
+        self.times = 0
+        self.raises: list[BaseException] = []
+        self.now = 1000.0
+
+    def __call__(self) -> AppTokenSchema:
+        self.times += 1
+        if self.raises:
+            raise self.raises.pop(0)
+        return AppTokenSchema(
+            access_token=f"token-{self.times}", expires_in=self.expires_in
+        )
+
+    def clock(self) -> float:
+        return self.now
+
+
+class TestKeptToken:
+    def test_it_is_asked_for_by_the_first_call(self) -> None:
+        asked = Asked()
+        kept = KeptToken(asked)
+        assert asked.times == 0
+
+        assert [kept.token() for _ in range(3)] == ["token-1"] * 3
+        assert asked.times == 1
+
+    def test_it_is_kept_until_shortly_before_its_end(self) -> None:
+        asked = Asked(expires_in=300)
+        kept = KeptToken(asked, clock=asked.clock)
+        kept.token()
+
+        asked.now += 300 - AHEAD_SECONDS - 1
+        still = kept.token()
+        asked.now += 1
+        new = kept.token()
+        asked.now += 300 - AHEAD_SECONDS - 1
+        new_still = kept.token()
+
+        assert (still, new, new_still) == ("token-1", "token-2", "token-2")
+
+    def test_its_end_counts_from_the_asking_and_not_from_the_answer(self) -> None:
+        asked = Asked(expires_in=300)
+
+        def slowly() -> AppTokenSchema:
+            asked.now += 20
+            return asked()
+
+        kept = KeptToken(slowly, clock=asked.clock)
+        kept.token()
+        asked.now += 300 - AHEAD_SECONDS - 20
+
+        assert kept.token() == "token-2"
+
+    def test_one_that_lives_no_longer_than_that_is_used_once(self) -> None:
+        asked = Asked(expires_in=int(AHEAD_SECONDS))
+        kept = KeptToken(asked)
+
+        assert [kept.token() for _ in range(2)] == ["token-1", "token-2"]
+
+    @pytest.mark.parametrize(
+        "failure",
+        [
+            UnavailableError("Core is away"),
+            RefusedError(401, "invalid_client", "Invalid client credentials"),
+        ],
+    )
+    def test_a_failure_is_the_calls_and_the_next_one_asks_again(
+        self, failure: Exception
+    ) -> None:
+        asked = Asked()
+        asked.raises = [failure]
+        kept = KeptToken(asked)
+
+        with pytest.raises(type(failure)) as raised:
+            kept.token()
+
+        assert raised.value is failure
+        assert kept.token() == "token-2"
+
+    def test_those_that_come_at_once_wait_for_one_asking(self) -> None:
+        asked = Asked()
+        assert _at_once(asked) == ["token-1"] * 4
+        assert asked.times == 1
+
+    def test_those_that_come_at_once_get_one_failure(self) -> None:
+        asked = Asked()
+        failure = UnavailableError("Core is away")
+        asked.raises = [failure]
+
+        assert _at_once(asked) == [failure] * 4
+        assert asked.times == 1
+
+
+def _at_once(asked: Asked) -> list[str | Exception]:
+    """What each of four calls gives or raises, let go once all are under way."""
+    let_go = threading.Event()
+    under_way = threading.Barrier(5)
+    came: list[str | Exception] = []
+
+    def held() -> AppTokenSchema:
+        assert let_go.wait(5)
+        return asked()
+
+    kept = KeptToken(held)
+
+    def call() -> None:
+        under_way.wait(5)
+        try:
+            came.append(kept.token())
+        except Exception as error:
+            came.append(error)
+
+    calls = [threading.Thread(target=call) for _ in range(4)]
+    for each in calls:
+        each.start()
+    under_way.wait(5)
+    time.sleep(0.05)
+    assert came == []
+    let_go.set()
+    for each in calls:
+        each.join(5)
+    return came

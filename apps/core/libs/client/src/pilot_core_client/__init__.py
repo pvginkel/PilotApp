@@ -1,7 +1,9 @@
 """Core's API for Pilot's other apps, as Python: the calls to Core,
-`pilot_core_client.core`, the shape of what a sign-in is checked with,
-`pilot_core_client.sign_in`, the check of a token by it, `pilot_core_client.tokens`,
-and that check by what an app keeps of Core's answer, `pilot_core_client.kept`.
+`pilot_core_client.core`, what goes wrong with one, `pilot_core_client.errors`, the
+shapes of what a sign-in is checked with, `pilot_core_client.sign_in`, and of an app's
+own token, `pilot_core_client.app_token`, the check of a token,
+`pilot_core_client.tokens`, and what an app keeps of Core's answers,
+`pilot_core_client.kept`: that check, and its own token.
 
 Only the external API is in it, never that of Core's own screen, and nothing that
 answers in Core's place. Core's own routes use its shapes, and each app rolls out by
