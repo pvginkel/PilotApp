@@ -6,7 +6,9 @@
  */
 
 import { startCodeProxy, startFakeEditor } from './code-proxy';
+import { startCore } from './core';
 import type { ServiceLogCollector } from './process/backend-logs';
+import type { ServerHandle } from './process/service';
 
 /** A worker's own services, as the fixtures reach them (`_serviceManager.app`). */
 export interface AppServices {
@@ -23,17 +25,27 @@ export async function startAppServices(options: {
   backendUrl: string;
   logs: ServiceLogCollector;
 }): Promise<AppServices> {
-  const fakeEditor = await startFakeEditor(options);
-  const codeProxy = await startCodeProxy(options).catch(async (error: unknown) => {
-    await fakeEditor.dispose();
-    throw error;
-  });
-  return {
-    frontendEnv: { CODE_PROXY_URL: codeProxy.url },
-    fakeEditorUrl: fakeEditor.url,
-    dispose: async () => {
-      await codeProxy.dispose();
-      await fakeEditor.dispose();
-    },
+  const running: ServerHandle[] = [];
+  const dispose = async () => {
+    for (const service of [...running].reverse()) await service.dispose();
   };
+  const kept = async (starting: Promise<ServerHandle>) => {
+    const service = await starting;
+    running.push(service);
+    return service;
+  };
+
+  try {
+    const fakeEditor = await kept(startFakeEditor(options));
+    const codeProxy = await kept(startCodeProxy(options));
+    const core = await kept(startCore(options));
+    return {
+      frontendEnv: { CODE_PROXY_URL: codeProxy.url, CORE_URL: core.url },
+      fakeEditorUrl: fakeEditor.url,
+      dispose,
+    };
+  } catch (error) {
+    await dispose();
+    throw error;
+  }
 }

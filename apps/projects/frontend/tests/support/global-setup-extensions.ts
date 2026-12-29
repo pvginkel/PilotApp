@@ -7,6 +7,7 @@
 
 import type { FullConfig } from '@playwright/test';
 import { requireCodeProxyPrograms } from './code-proxy';
+import { CORE_SEED } from './core';
 import type { Seed } from './helpers/pg-admin';
 import { holdTestSuiteLock } from './test-suite-lock';
 
@@ -21,5 +22,5 @@ export async function loadAppGlobalSetup(config: FullConfig): Promise<void> {
 
 /** The seeds of the backends that the app's services run beside each worker's own. */
 export function loadAppSeeds(): Seed[] {
-  return [];
+  return [CORE_SEED];
 }

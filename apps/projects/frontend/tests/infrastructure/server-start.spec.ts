@@ -3,13 +3,15 @@
  * (tests/support/process/servers.ts), takes no answer there for its own: its start fails, on an error
  * that carries what it wrote, and the worker's services start again on another, its frontend with
  * them. No browser and no worker's services: the plain test of @playwright/test, so that the worker
- * starts none for it, a backend here serving a clone of the run's seed of its own. A frontend's start,
+ * starts none for it, a backend here serving a clone of the run's seed of its own. So does a worker's
+ * Core start on another, which the app's services have (tests/support/core.ts). A frontend's start,
  * which needs no database, is tests/support/process/servers.test.ts's.
  */
 
 import { createServer, type Server } from 'node:http';
 import { expect, test } from '@playwright/test';
-import { cloneSeed, databaseUrl, dropDatabase, RUN_PREFIX_VARIABLE } from '../support/helpers/pg-admin';
+import { startCore } from '../support/core';
+import { cloneSeed, databaseUrl, dropDatabase, queryDatabase, RUN_PREFIX_VARIABLE } from '../support/helpers/pg-admin';
 import { createBackendLogCollector, createFrontendLogCollector, createServiceLogCollector } from '../support/process/backend-logs';
 import { startBackend, startServices } from '../support/process/servers';
 
@@ -102,6 +104,40 @@ test.describe('A backend refused its port', () => {
       appLogs.dispose();
       taken.close();
       await dropDatabase(database);
+    }
+  });
+});
+
+test.describe('A Core refused its port', () => {
+  test('starts on another, on a database of its own that goes with it', { tag: '@harness' }, async () => {
+    const taken = holder();
+    const port = await listen(taken);
+    const { workerIndex } = test.info();
+    const logs = createServiceLogCollector({ workerIndex, streamToConsole: false, attachmentName: 'app-services.log', serviceLabel: 'app-services' });
+    const databases = async () =>
+      (
+        await queryDatabase<{ datname: string }>('postgres', 'SELECT datname FROM pg_database WHERE starts_with(datname, $1)', [
+          `${process.env[RUN_PREFIX_VARIABLE]!}_core_`,
+        ])
+      ).map(row => row.datname);
+
+    try {
+      const core = await startCore({ workerIndex, logs, port });
+      const written = logs.getBufferedLines().join('\n');
+      const database = /Core is on database (\w+)/.exec(written)?.[1];
+      try {
+        expect(written).toContain(`Port ${port} is taken; starting on another`);
+        expect(core.port).not.toBe(port);
+        expect(await databases()).toContain(database);
+        const health = await fetch(`${core.url}/health/readyz`);
+        expect(health.status, await health.text()).toBe(200);
+      } finally {
+        await core.dispose();
+      }
+      expect(await databases()).not.toContain(database);
+    } finally {
+      logs.dispose();
+      taken.close();
     }
   });
 });
