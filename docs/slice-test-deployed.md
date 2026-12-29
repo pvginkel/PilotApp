@@ -16,6 +16,10 @@ deploy's](slice-delivery.md#a-stages-first-deploy) run after its step 5: until P
 Steps 1 to 5 and 8 only read, through the read-only kubeconfig (`cexec iac kubectl`), which cannot
 read Secrets, exec, port-forward or proxy; step 6 signs in, and step 7 may write.
 
+**Look first whether the stage is held down for a move of data.** While it is, neither app has a pod
+and none of the steps can be made. [What is done then](#a-stage-that-is-held-down) comes before
+everything else here.
+
 Two pods serve the site: Core's, whose page server is what `https://pilot-dev.home` leads to and
 whose backend signs people in, and Pilot's own, today's app's, which Core's page server passes the
 site on to. Each has a label of its own, and the Application is `Healthy` (step 1) only with both
@@ -27,6 +31,61 @@ pod. A pod that an eviction ended stays listed beside it, and the selector leave
 POD=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot --field-selector=status.phase=Running -o name | cut -d/ -f2)
 CORE=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot-core --field-selector=status.phase=Running -o name | cut -d/ -f2)
 ```
+
+### A stage that is held down
+
+`heldDown: true` in PilotDeploy's `config/dev/values.yaml` keeps every pod of Pilot's and Core's
+away while data goes over from the one database to the other ([`data-moves.md`](data-moves.md)). The
+builds go on pinning their images meanwhile. The move takes a Job on the stage, which this
+environment can't create, so somebody else makes it, and the stage starts behind it.
+
+```bash
+git -C ../PilotDeploy fetch -q
+SYNCED=$(cexec iac kubectl -n argocd-prd get application pilot-dev -o jsonpath='{.status.history[-1:].revision}'); echo "$SYNCED"
+git -C ../PilotDeploy show "$SYNCED:config/dev/values.yaml" | grep -E '^heldDown:|^  (pilot|pilotUI|codeproxy|core|coreUI): '
+cexec iac kubectl -n pilot-dev get deployments pilot pilot-core \
+  -o custom-columns='NAME:.metadata.name,PODS:.spec.replicas,IMAGES:.spec.template.spec.containers[*].image'
+cexec iac kubectl -n pilot-dev get pods -l 'app.kubernetes.io/name in (pilot,pilot-core)'
+```
+
+- **No line `heldDown: true`:** nothing holds the stage down. Go on with [the steps](#the-steps).
+  Where the plan's rulings have a move that was made for this slice, read what was pasted back
+  first, as the last paragraph here has it.
+- **`heldDown: true`, both Deployments with `0` pods and each image at the build's `dev-<n>`, and no
+  pod but one that has ended:** the stage is as it has to be, and that its site doesn't answer is no
+  finding. The move is owed. Hand back `action`, as below, and rule on no criterion that needs the
+  stage.
+- **`heldDown: true` with a pod that runs, or with the images of another build:** a finding, by
+  [what follows](#after-a-rollout-that-failed). A pod has up to 70 seconds to go.
+
+**The `action` stands by itself,** since whoever makes the move reads it and [the move's
+page](data-moves.md) and nothing else. Its `summary` has:
+
+- **where and who:** the stage `dev`, namespace `pilot-dev`, in an environment that may write on the
+  prd cluster and push PilotDeploy. This one may not do the first. Where that environment has no
+  checkout of PilotApp, clone PilotApp and PilotDeploy side by side in `/work/scratch/`;
+- **what:** the steps 1 to 6 of `docs/data-moves.md`, with `stage=dev`, and which folder of `moves/`
+  it is;
+- **what is filled in,** each value whole: the commit of PilotApp to check out, the build `<n>`, and
+  the revision `$SYNCED` of PilotDeploy. The commit is the one that build `<n>` was made from:
+
+  ```bash
+  curl -fsSg -u "$JENKINS_USER:$JENKINS_TOKEN" "$JENKINS_URL/job/PilotApp/job/Build-Main/<n>/api/json?tree=actions[lastBuiltRevision[SHA1],remoteUrls]" |
+    python3 -c 'import json, sys; print(*(a["lastBuiltRevision"]["SHA1"] for a in json.load(sys.stdin)["actions"] if "PilotApp" in str(a.get("remoteUrls"))))'
+  ```
+
+- **each step that the slice's plan adds** to those of the page, with what shows that it worked;
+- **that both apps stay down** where the Job doesn't end in `Moved.`, and that what it said is then
+  what is pasted back.
+
+`paste_back` asks for four things: the whole log of the Job's container `move`; what step 5 of the
+page showed; since when the stage was held down and when it answered again; and what each step of
+the slice's own came to.
+
+**The next round finds that in the plan's rulings.** It is right when the last line of the Job's log
+is `Moved.`, both columns of its first table have the same numbers, and today's app took as many
+Users as the Job has under `all`. Then every step is made. Anything else is a finding, and a stage
+that is still held down is owed its move as before.
 
 ### After a rollout that failed
 
@@ -151,6 +210,16 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
      -o jsonpath='{.spec.containers[?(@.name=="backend")].env[?(@.name=="CONTROLLER_URL")].value}{"\n"}'   # https://kubecoder-dev.home
    ```
 
+   **The answer has no `problems`.** It has them only while a part of the app reports one, and is
+   `degraded` then, still `200`. Both of these are findings here, but `core_connection` for as long
+   as Core itself has no ready pod and half a minute more:
+
+   - `core_connection`: the stream of Core's events isn't open. Today's app goes on with the Users
+     it has;
+   - `core_event`: it can't take an event of Core's, or the whole of Core's Users, and nothing
+     behind it either. The words name whom it is about, and [the move's
+     page](data-moves.md#where-cores-database-was-lost-or-set-back) has what to do.
+
    Never through `https://pilot-dev.home/health/readyz`: `/health/` is registered at the app root,
    outside `/api/`, and the UI's nginx, which Core's page server passes the path on to, answers
    every such path with `index.html` and `200`, ready backend or not. This pod reaches pod IPs
@@ -177,16 +246,43 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    curl -s -m 10 -w '\n%{http_code}\n' "http://$CORE_IP:3521/health/readyz"
    ```
 
+   **Today's app follows Core, and tells it how it is.** Core has the Users, and today's app has a
+   copy of them that it keeps by Core's events. It calls Core as itself, by the client
+   `pilot-app-dev-projects`:
+
+   ```bash
+   curl -s -m 10 "http://$IP:3501/metrics" | grep '^pilot_stuck_event_seconds'          # {follows="core"} 0.0
+   cexec iac kubectl -n pilot-dev logs $POD -c backend | grep -E "Took Core's|Following core from event" | tail -n 3
+   cexec iac kubectl -n pilot-dev logs $CORE -c backend | grep -E 'app=pilot-app-dev-projects |PUT /api/core/apps/projects' | tail -n 4
+   ```
+
+   - **The figure is `0.0`:** the app isn't stuck on an event. Prometheus reads it at this port,
+     3501.
+   - **The app's log says `Following core from event <n> on`,** the last of its lines on Core.
+   - **`Took Core's <number> Users, current up to event <n>`** is there where the app began with all
+     of them, as it does the first time it starts behind a move of the Users. It takes them only
+     where each User of its own is among them by their id, so the line shows that everybody is at
+     Core. A pod that goes on from the event before has no such line.
+   - **Core's log has a pair of lines once a minute:** the caller `app=pilot-app-dev-projects` with
+     `roles=['editor']`, and `PUT /api/core/apps/projects` with `204`. The first comes a minute
+     after the app started. While the app has any trouble it tells nothing, a collector or a
+     controller that is away among it, so without the pair look at its readiness first. A `403`
+     there says that Core has another client for Projects than the one that calls.
+
 4. **The secrets.** Ten ExternalSecrets, each `SecretSynced` and ready: `pilot-kubecoder`,
    `pilot-sync` and `pilot-vapid` (from `openbao-prd`, `eso/prd/pilot/dev/kubecoder`,
    `eso/prd/pilot/dev/sync` and `eso/prd/pilot/dev/vapid`), `pilot-projects-token` (the shared
    `eso/prd/pilot/projects-token`), and the generated `pilot-secret-key`, `pilot-drain-auth`,
    `pilot-collector-token` and `pilot-extensions-key`, and Core's, `pilot-core-secret-key` and
-   `pilot-core-drain-auth`. The two Keycloak clients' ids and secrets, the sign-in client's and the
-   MCP server's service user's, are no ExternalSecret: the stage's Terraform writes them to the
-   Secrets `keycloak-client`, which Core's backend signs people in with, and
-   `keycloak-client-service` (PilotDeploy `terraform/keycloak.tf`), and each database's credentials
-   to `pilot-db` and `pilot-core-db` (`terraform/main.tf`):
+   `pilot-core-drain-auth`. The three Keycloak clients' ids and secrets are no ExternalSecret: the
+   stage's Terraform writes each client's to a Secret of its own (PilotDeploy
+   `terraform/keycloak.tf`), and each database's credentials to `pilot-db` and `pilot-core-db`
+   (`terraform/main.tf`):
+
+   - `keycloak-client`, the sign-in client's, which Core's backend signs people in with;
+   - `keycloak-client-service`, that of the MCP server's service user;
+   - `keycloak-client-projects`, that of today's app as it calls Core. Today's backend signs in with
+     it, and Core's backend has its id, by which it knows that app.
 
    ```bash
    cexec iac kubectl -n pilot-dev get externalsecrets
@@ -195,9 +291,10 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
 
    The Secrets themselves are unreadable here. What shows that each reached who reads it is what
    works: for the backend's, step 3's database connection and fleet stream, the store's sync calls
-   answered with no `401`, and a public key from `GET /api/projects/ui/web-push`; for Core's own, its
-   readiness (step 3); for the sign-in client's, step 6's sign-in; and for the service user's, step
-   6's tool of the projects surface.
+   answered with no `401`, and a public key from `GET /api/projects/ui/web-push`; for Core's own,
+   its readiness (step 3); for the sign-in client's, step 6's sign-in; for the service user's, step
+   6's tool of the projects surface; and for today's app's own, that Core lets it tell how it is
+   (step 3), which takes the secret at today's backend and the same client's id at Core's.
 
 5. **The site and its certificate.** `200`, curl exit `0`, against the homelab root alone; the
    certificate the homelab CA's (issuer `homelab-ca Intermediate CA`), for `pilot-dev.home`. Pilot's
@@ -273,10 +370,12 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none https://pilot-dev.home/ | grep -o '<title>.*</title>'   # Pilot - AI powered work orchestration
    ```
 
-   **Core's API checks its caller at every route but a few.** What a sign-in is checked with, the two
-   descriptions of the API and the ways to Keycloak, in and out, ask for none, and Keycloak's way
-   back goes by what Keycloak hands it. All else answers `401` without a sign-in or a token, but the
-   suites' own routes, which are refused with `400` whoever asks:
+   **Core's API checks its caller at every route but a few.** What a sign-in is checked with, the
+   two descriptions of the API and the ways to Keycloak, in and out, ask for none, and Keycloak's
+   way back goes by what Keycloak hands it. All else answers `401` without a sign-in or a token, but
+   the suites' own routes, which are refused with `400` whoever asks. The two testing routes that
+   make somebody are none of these: on this stage they are for whoever is signed in as an editor
+   (step 7):
 
    ```bash
    core() { printf '%s %s ' "$1" "$2"; curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none -o /dev/null -w '%{http_code} %{content_type}\n' -X "$1" "https://pilot-dev.home$2"; }
@@ -288,7 +387,14 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    core GET /api/core/ui/auth/self                        # 401
    core POST /api/core/ui/auth/renew                      # 401
    core GET /api/core/ui/ui-setup                         # 401
+   core GET /api/core/ui/people/self                      # 401
    core POST /api/core/token                              # 401
+   core GET /api/core/people                              # 401
+   core GET /api/core/events                              # 401
+   core GET /api/core/apps                                # 401
+   core PUT /api/core/apps/projects                       # 401
+   core POST /api/core/testing/people                     # 401
+   core POST /api/core/testing/service-users              # 401
    core POST /api/core/testing/auth/session               # 400
    ```
 
@@ -389,15 +495,15 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    **The MCP server signs in as itself.** It gets a token for its service user from Core, and today's
    backend checks that token as it does a person's, so a tool that answers from the record shows the
    whole of it. The answer is dev's list of projects, and Core's log names the client that it gave
-   the token to. The MCP server keeps a token until shortly before its end, so that line may be some
-   minutes old:
+   the token to. Today's backend gets its own there too, so the line is read by the client. The MCP
+   server keeps a token until shortly before its end, so that line may be some minutes old:
 
    ```bash
    curl -s -m 30 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none -X POST https://pilot-dev-mcp.home/mcp/projects \
      -H "Authorization: Bearer $PILOT_PROJECTS_TOKEN" -H 'Accept: application/json, text/event-stream' -H 'Content-Type: application/json' \
      -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "list_projects", "arguments": {}}}' |
      sed -n 's/^data: //p' | python3 -c 'import json, sys; r = json.load(sys.stdin)["result"]; print("error:", r["isError"], "|", len(r["structuredContent"]["projects"]) if not r["isError"] else r["content"][0]["text"])'   # error: False | <n>
-   cexec iac kubectl -n pilot-dev logs $CORE -c backend | grep 'Token given' | tail -n 1   # app=pilot-app-dev-service
+   cexec iac kubectl -n pilot-dev logs $CORE -c backend | grep 'Token given: app=pilot-app-dev-service' | tail -n 1
    ```
 
 7. **The slice's own checks on dev**: every acceptance criterion in `verification.json` that neither
@@ -407,8 +513,8 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    the signed-in test account ([`projects.md`](../apps/projects/docs/projects.md)): a project with its opening, its items
    of each kind, an agent's save of one. A check of the dashboard on known figures loads the tally
    ([`collection.md`](../apps/projects/docs/collection.md#testing-it)) on two testing projects of
-   its own, the people its Turns are by, `ada` and `ben`, put on the record first with `POST
-   /api/projects/testing/people` where dev lacks one, and reads one view through `GET
+   its own, the people its Turns are by, `ada` and `ben`, made at Core and waited for
+   first, as below, and reads one view through `GET
    /api/projects/ui/dashboard/rows` and on the page opened after the load at `#dash/<tab>/<state>`,
    the engine reading the record at the query; the tally's figures are known on its own projects
    alone. A data tool's answer on them is read through dev's projects surface, one JSON-RPC
@@ -439,6 +545,27 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
 
    So the renewal comes before each check, and inside a loop that waits, as in those below: such a
    loop may take a `401` for the answer that it waits for.
+
+   **Somebody whom a check names on the record is made at Core, and waited for.** Core's testing
+   route makes the person and answers `201`, or `409` where somebody has the handle already. They
+   never sign in, so today's app hears of them by Core's event alone, mostly within a second, and
+   until then its record knows nobody of that name. Its own testing read says whom it has:
+
+   ```bash
+   for who in ada ben; do
+     curl -s -m 10 -b $S -o /dev/null -w "$who %{http_code}\n" -X POST -H 'Content-Type: application/json' \
+       -d "{\"handle\": \"$who\"}" https://pilot-dev.home/api/core/testing/people      # 201, or 409: there already
+   done
+   SECONDS=0
+   until curl -s -m 10 -b $S https://pilot-dev.home/api/projects/testing/people |
+       python3 -c 'import json, sys; sys.exit(not {"ada", "ben"} <= set(json.load(sys.stdin)["handles"]))' ||
+     [ $SECONDS -ge 60 ]; do sleep 1; done; echo "there after $SECONDS s"
+   ```
+
+   Sixty seconds without them is a finding: today's app doesn't follow Core (step 3). A service user
+   is made in the same way, by `POST /api/core/testing/service-users` with its `handle`, its `name`
+   and its `subject`. Without a sign-in both routes answer `401`, and production refuses them
+   whoever asks.
 
    Through the UI, a Playwright script loads the session as its context's `storageState`. It runs in
    the `modern-app` container, whose Chromium does not trust the homelab root that curl does, so

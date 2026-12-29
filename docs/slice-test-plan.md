@@ -111,10 +111,10 @@ Any other slice goes on to step 3, and its criteria are settled on `pilot-dev`.
 
 The dev stack is today's app with Core's backend beside it, all in the `modern-app` tool container:
 
+- Core's backend on 3521, on the database `pilot_core` of the environment's PostgreSQL sidecar. It
+  has the Users. Core's page and its page server are not in the stack;
 - today's backend (Flask, debug mode) on 3501, which serves the SSE stream too, on the database
-  `pilot` of the environment's PostgreSQL sidecar;
-- Core's backend on 3521, on the database `pilot_core` there. Core's page and its page server are
-  not in the stack;
+  `pilot` there. It has Core's address and follows it, so its Users are copies of Core's;
 - the Vite dev server on 3500, the page's address, which passes `/api/core/` on to Core's backend
   and the rest of `/api/` to today's;
 - the editors' proxy on 3504 and the fake editor on 3505
@@ -124,8 +124,22 @@ The dev stack is today's app with Core's backend beside it, all in the `modern-a
 the local admin, "Local Admin", with no cookie. The way to the sign-in answers `400`. A check of the
 sign-in itself is made on `pilot-dev`.
 
-`scripts/dev.py` builds the last two, whose failed build starts nothing, and starts all five. It runs
-until stopped, so start it in the background under a timeout:
+**The two databases are made anew together, while the stack is down.** Today's Users have to be
+Core's by their ids, so one database made anew beside an old one doesn't fit it. And a backend that
+runs goes on from the event it had before, and hears nothing of a Core that began again. Each
+command recreates its database from the migrations and loads its app's dev seed, an invented record
+([`record.md`](../apps/projects/docs/record.md)): Core's has the people, `ada` and `ben`, and
+today's the projects, items and plans they work on:
+
+```bash
+for app in core projects; do cexec modern-app sh -c "cd apps/$app/backend && uv run cli load-test-data --yes-i-am-sure"; done
+```
+
+A check that needs a record made from nothing has both databases empty in the same way, by
+`upgrade-db --recreate --yes-i-am-sure` in place of `load-test-data --yes-i-am-sure`.
+
+`scripts/dev.py` builds the editors' proxy and the fake editor, whose failed build starts nothing,
+and starts all five. It runs until stopped, so start it in the background under a timeout:
 
 ```bash
 timeout 900 scripts/dev.py > /tmp/pilot-dev.log 2>&1 &
@@ -144,11 +158,22 @@ done
 Then the stack's own checks, each expected to answer `200`:
 
 ```bash
-curl -s -m 10 -w '%{http_code}\n' http://localhost:3501/health/readyz      # "status": "ok": checks.database "ok"; checks.core "disabled", the sign-in being off
+curl -s -m 10 -w '%{http_code}\n' http://localhost:3501/health/readyz      # "status": "ok" and no "problems": checks.database "ok"; checks.core "disabled", the sign-in being off
 curl -s -m 10 -w '%{http_code}\n' http://localhost:3521/health/readyz      # Core's: the same, with checks.keycloak "disabled"
 curl -s -m 10 -o /dev/null -w '%{http_code}\n' http://localhost:3500/
 curl -s -m 10 -w '%{http_code}\n' http://localhost:3500/api/core/ui/auth/self          # Core's, through the Vite proxy: "name": "Local Admin"
-curl -s -m 10 -w '%{http_code}\n' http://localhost:3500/api/projects/ui/people/self    # today's, through the same: "name": "Local Admin"
+curl -s -m 10 -w '%{http_code}\n' http://localhost:3500/api/core/ui/people/self        # Core's too: "name": "Local Admin", and "handle": null until they choose one
+curl -s -m 10 -w '%{http_code}\n' http://localhost:3500/api/projects/testing/people    # today's, through the same: whom it has of Core's Users, "agent" and the seed's "ada" and "ben"
+```
+
+`core_event` among the `problems` of the first says that the two databases don't fit: stop the
+stack, make both anew and start again.
+
+The local admin is no User until they choose a handle. The page asks for it, and a check through the
+API that needs a person chooses it first:
+
+```bash
+curl -s -m 10 -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{"handle": "local"}' http://localhost:3500/api/core/ui/people/self/handle   # 201
 ```
 
 A check that opens an editor in the stack first sets up what [an editor needs
@@ -160,14 +185,7 @@ machine sees it uses that URL.
 
 Then the slice's own checks: every acceptance criterion in `verification.json` that needs the stack,
 exercised against it through the API, or through the UI with Playwright. The data a check writes is
-invented and goes into this environment's own dev database, which nothing else reads. A check of
-today's app that wants projects, items and a plan to work on loads its dev seed first, an invented
-record ([`record.md`](../apps/projects/docs/record.md)); the command recreates the database from the
-migrations:
-
-```bash
-cexec modern-app sh -c 'cd apps/projects/backend && uv run cli load-test-data --yes-i-am-sure'
-```
+invented and goes into this environment's own two dev databases, which nothing else reads.
 
 ### Stopping the stack
 
@@ -183,13 +201,12 @@ Never stop it by killing the background job or the `cexec` client: the services 
 their own in the tool container and keep their ports. Read the process table rather than grepping
 it, since the pod is one PID namespace and a `grep` matches its own command line.
 
-To leave the dev database empty for the next slice, recreate it from the migrations:
+To leave the dev databases empty for the next slice, recreate both from the migrations, once the
+stack is down:
 
 ```bash
-cexec modern-app sh -c 'cd apps/projects/backend && uv run cli upgrade-db --recreate --yes-i-am-sure'
+for app in core projects; do cexec modern-app sh -c "cd apps/$app/backend && uv run cli upgrade-db --recreate --yes-i-am-sure"; done
 ```
-
-Core's is recreated the same way in `apps/core/backend`, after a check that wrote into it.
 
 ## 3. The push, where this session delivers
 
@@ -200,7 +217,9 @@ blocking finding of step 2, and go on to step 4.
 ## 4. The deployed checks
 
 Read [`slice-test-deployed.md`](slice-test-deployed.md) and execute it at this point, then go on to
-step 5.
+step 5. Where the stage is [held down for a move of
+data](slice-test-deployed.md#a-stage-that-is-held-down), the session hands back `action` for the
+move there, and the round behind it makes the checks.
 
 ## 5. Check off `verification.json`
 
@@ -225,7 +244,8 @@ production then shows its users is the operator's to see; nothing here signs in 
 
 **Where the close-out has an entry on the promotion already**, with the steps of the slice's own
 that go with it, no second one is made. That entry is amended (`amend <id> --replace <old> <new>`)
-with the commit and the build, at the line it keeps for them.
+with the commit and the build, at the line it keeps for them, and with whatever else it leaves open
+for this session, such as how long the site was away for a move of data.
 
 A slice whose change to PilotProjects needs the store reset ends its close-out with an `action`
 entry that names the store's update ([`store-update.md`](../apps/projects/docs/store-update.md)) on production, which an
