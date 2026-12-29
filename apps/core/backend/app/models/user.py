@@ -41,9 +41,9 @@ class User(db.Model):  # type: ignore[name-defined]
     """A person, Pilot itself, which is the one row of kind `agent`, or a service user,
     whose subject is the service account of the client that it calls with.
 
-    Pilot's row is a revision's. Any other is made, and each is changed, by
-    `PeopleService`, which tells the apps that follow Core. When somebody was last seen
-    is told to nobody.
+    Pilot's row is a revision's, and those of the dev seed are `TestDataService`'s. Any
+    other is made, and each is changed, by `PeopleService`, which tells the apps that
+    follow Core. When somebody was last seen is told to nobody.
     """
 
     __tablename__ = "users"

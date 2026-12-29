@@ -1,4 +1,5 @@
-"""PeopleService: who there is, and that each change is told, with the User whole."""
+"""PeopleService: who there is, and that each change is told, with the User whole. What it
+does for who calls is in `test_people_service_callers.py`."""
 
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -15,7 +16,7 @@ from app.models import EVENTS, User
 from app.services.container import ServiceContainer
 from app.services.people_service import PeopleService
 from tests.support.database import wait_until_one_waits
-from tests.support.people import a_person, a_service_user
+from tests.support.people import a_person, a_service_user, told
 
 
 @pytest.fixture
@@ -32,13 +33,6 @@ def ada(session: Session) -> User:
     return person
 
 
-def _told(session: Session) -> list[tuple[str, dict[str, Any]]]:
-    """The events, each with its kind and its data."""
-    events = EVENTS.table.c
-    asked = select(events.kind, events.data).order_by(events.id)
-    return [(kind, data) for kind, data in session.execute(asked)]
-
-
 class TestMake:
     def test_a_new_person_is_told_whole(
         self, session: Session, people: PeopleService
@@ -47,7 +41,7 @@ class TestMake:
 
         people.make(ada)
 
-        [(kind, data)] = _told(session)
+        [(kind, data)] = told(session)
         assert kind == "person_changed"
         created_at = datetime.fromisoformat(data.pop("created_at"))
         assert created_at == ada.created_at
@@ -68,7 +62,7 @@ class TestMake:
     ) -> None:
         people.make(a_service_user("ferry"))
 
-        [(kind, data)] = _told(session)
+        [(kind, data)] = told(session)
         assert (kind, data["kind"], data["handle"]) == (
             "person_changed",
             "service",
@@ -83,7 +77,7 @@ class TestMake:
 
         session.rollback()
 
-        assert _told(session) == []
+        assert told(session) == []
         assert people.users("subject-ada").users == []
 
 
@@ -112,14 +106,14 @@ class TestChange:
         [after] = people.users("subject-ada").users
         # What a User is known by never changes.
         assert after == before.model_copy(update={attribute: value})
-        assert _told(session) == [("person_changed", after.model_dump(mode="json"))]
+        assert told(session) == [("person_changed", after.model_dump(mode="json"))]
 
     def test_two_at_once_are_told_once(
         self, session: Session, people: PeopleService, ada: User
     ) -> None:
         people.change(ada, name="Ada Lovelace", email=None)
 
-        [(_, data)] = _told(session)
+        [(_, data)] = told(session)
         assert (data["name"], data["email"]) == ("Ada Lovelace", None)
 
     def test_a_sign_in_that_brings_nothing_new_tells_nothing(
@@ -129,7 +123,7 @@ class TestChange:
 
         people.change(ada, name="Ada Example", email="ada@example.com")
 
-        assert _told(session) == []
+        assert told(session) == []
         session.refresh(ada)
         assert ada.last_seen_at == datetime(2026, 12, 29, 9, 12, tzinfo=UTC)
 
@@ -143,7 +137,7 @@ class TestChange:
         people.change(ben, email=" ")
 
         assert ben.email is None
-        assert _told(session) == []
+        assert told(session) == []
 
 
 class TestTwoAtOneUser:
@@ -172,7 +166,7 @@ class TestTwoAtOneUser:
             PeopleService(page).change(ada, name="Ada Lovelace")
             page.commit()
 
-            first, later = _told(page)
+            first, later = told(page)
 
         assert (first[1]["name"], first[1]["alarms"]) == ("Ada Example", False)
         assert (later[1]["name"], later[1]["alarms"]) == ("Ada Lovelace", False)
@@ -192,7 +186,7 @@ class TestTwoAtOneUser:
             switch.commit()
             opened.result(timeout=10)
 
-            _, later = _told(switch)
+            _, later = told(switch)
 
         assert (later[1]["name"], later[1]["alarms"]) == ("Ada Lovelace", False)
 
@@ -207,7 +201,7 @@ class TestTwoAtOneUser:
             PeopleService(other).change(stale, name="Ada Lovelace")
             other.commit()
 
-            assert len(_told(one)) == 1
+            assert len(told(one)) == 1
 
 
 class TestUsers:

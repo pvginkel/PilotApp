@@ -19,6 +19,7 @@ from app.services.people_service import PeopleService
 from app.services.renewal_service import RenewalService
 from app.services.sse_connection_manager import SSEConnectionManager
 from app.services.task_service import TaskService
+from app.services.test_data_service import TestDataService
 from app.services.testing_service import TestingService
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
 from app.utils.temp_file_manager import TempFileManager
@@ -98,6 +99,11 @@ class ServiceContainer(containers.DeclarativeContainer):
     )
     # From the start, so that it hears of the stop also before the first stream
     register_for_background_startup(lambda c: c.event_stream_service())
+
+    # The people of the dev seed, and those that the testing endpoints make
+    test_data_service = providers.Factory(
+        TestDataService, db=db_session, people_service=people_service
+    )
 
     # The suites' own, behind the endpoints that testing mode alone has
     testing_service = providers.Singleton(TestingService)

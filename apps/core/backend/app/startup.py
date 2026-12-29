@@ -22,6 +22,8 @@ from flask import Blueprint, Flask, g
 from flask.wrappers import Response
 from sqlalchemy import Engine
 
+from app.app import App
+from app.database import scoped_session
 from app.exceptions import SignInUnavailableException, TokenRefusedException
 from app.services.container import ServiceContainer
 from app.utils.flask_error_handlers import build_error_response
@@ -48,11 +50,19 @@ def register_blueprints(api_bp: Blueprint, app: Flask) -> None:
     # api_bp is the process's one; a second app (the tests build several)
     # finds it registered already, with these on it.
     if not api_bp._got_registered_once:
+        from app.api import ui_bp
         from app.api.events import events_bp
         from app.api.people import people_bp
+        from app.api.people_self import people_self_bp
+        from app.api.testing_people import testing_people_bp
+
+        ui_bp.register_blueprint(people_self_bp)
 
         api_bp.register_blueprint(events_bp)
         api_bp.register_blueprint(people_bp)
+
+        # Under /api/core/testing, with a rule of its own on who may call it
+        api_bp.register_blueprint(testing_people_bp)
 
 
 def register_error_handlers(app: Flask) -> None:
@@ -91,8 +101,10 @@ def register_root_blueprints(app: Flask) -> None:
 
 
 def register_cli_commands(cli: click.Group) -> None:
-    """Register app-specific CLI commands."""
-    pass
+    """Register app-specific CLI commands: `create-service-user`."""
+    from app.service_user_cli import create_service_user
+
+    cli.add_command(create_service_user)
 
 
 def post_migration_hook(app: Flask) -> None:
@@ -100,6 +112,8 @@ def post_migration_hook(app: Flask) -> None:
     pass
 
 
-def load_test_data_hook(app: Flask) -> None:
-    """Load test fixtures after database recreation."""
-    pass
+def load_test_data_hook(app: App) -> None:
+    """Load the seed's people after database recreation."""
+    with scoped_session(app.container):
+        people = app.container.test_data_service().load_all()
+    print(f"Test data loaded: {people} people")
