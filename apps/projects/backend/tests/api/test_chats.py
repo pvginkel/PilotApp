@@ -34,6 +34,7 @@ from app.services.start_gate import WorkSlots
 from app.services.turn_end_read_service import TurnEndReadService
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.support.chats import ChatWriter, close_chat, open_chat, open_conversation
+from tests.support.sign_in import sign_in
 from tests.support.starts import configured_starts
 from tests.support.store_updates import hold
 from tests.support.supervisor import Supervise
@@ -44,11 +45,7 @@ SUBJECT = "subject-ada"
 
 
 def _sign_in(client: FlaskClient, roles: tuple[str, ...] = ("editor",)) -> None:
-    response = client.post(
-        "/api/projects/testing/auth/session",
-        json={"subject": SUBJECT, "roles": list(roles)},
-    )
-    assert response.status_code == 201, response.get_json()
+    sign_in(client, SUBJECT, roles=roles)
 
 
 def _messages(project_id: uuid.UUID) -> str:
@@ -369,11 +366,7 @@ class TestSendChatMessage:
     def test_a_caller_with_no_handle_is_409(
         self, client: FlaskClient, session: DbSession, starts: None, opened: Project
     ) -> None:
-        response = client.post(
-            "/api/projects/testing/auth/session",
-            json={"subject": "subject-ben", "roles": ["editor"]},
-        )
-        assert response.status_code == 201
+        sign_in(client, "subject-ben")
 
         response = client.post(_messages(opened.id), json={"words": "Hi"})
 
@@ -480,11 +473,7 @@ class TestStopChat:
         person: User,
     ) -> None:
         run = _answering(session, container, opened, person)
-        response = client.post(
-            "/api/projects/testing/auth/session",
-            json={"subject": "subject-ben", "roles": ["editor"]},
-        )
-        assert response.status_code == 201
+        sign_in(client, "subject-ben")
 
         response = client.post(_stop(opened.id))
 
@@ -731,11 +720,7 @@ class TestListChats:
         self, client: FlaskClient, session: DbSession, opened: Project
     ) -> None:
         open_chat(session, opened)
-        response = client.post(
-            "/api/projects/testing/auth/session",
-            json={"subject": "subject-ben", "roles": ["editor"]},
-        )
-        assert response.status_code == 201
+        sign_in(client, "subject-ben")
 
         response = client.get(_chats(opened.id))
 
@@ -819,11 +804,7 @@ class TestReadChat:
     def test_a_caller_with_no_handle_is_409(
         self, client: FlaskClient, session: DbSession, opened: Project
     ) -> None:
-        response = client.post(
-            "/api/projects/testing/auth/session",
-            json={"subject": "subject-ben", "roles": ["editor"]},
-        )
-        assert response.status_code == 201
+        sign_in(client, "subject-ben")
 
         response = client.put(_read(opened.id))
 

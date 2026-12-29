@@ -1,7 +1,7 @@
 """Infrastructure test fixtures for the test suite.
 
 This module contains all infrastructure fixtures (app factory, database,
-client, session, OIDC) that the template owns. App-specific fixtures
+client, session, sign-in) that the template owns. App-specific fixtures
 (domain objects, domain builders) live in conftest.py.
 
 The suite runs on PostgreSQL. At session start it builds one template database
@@ -54,17 +54,18 @@ from app.config import TEST_DB_POOL_MAX_OVERFLOW, TEST_DB_POOL_SIZE, Settings
 from app.database import upgrade_database
 from app.exceptions import AuthenticationException, SignInUnavailableException
 from app.extensions import db
+from app.services.auth_service import AuthService
 from app.services.container import ServiceContainer
+from app.services.health_service import HealthService
 from app.startup import create_container, post_migration_hook
+from app.utils.lifecycle_coordinator import LifecycleCoordinator
 from tests.support.core import (
-    CLIENT_ID,
-    CLIENT_SECRET,
     RunningCore,
     a_port_where_nobody_answers,
-    keycloak_of,
     migrate_core,
     start_core,
 )
+from tests.support.sign_in import Gate, the_tests
 from tests.worker_database import WorkerDatabase
 
 # .env holds the base configuration and .env.test overrides it for tests: the
@@ -695,7 +696,7 @@ def runner(app: Flask):
 
 
 # ---------------------------------------------------------------------------
-# OIDC fixtures
+# Sign-in fixtures
 # ---------------------------------------------------------------------------
 
 
@@ -721,17 +722,38 @@ def core(
         running.stop()
 
 
-def wait_for_the_sign_in_check(app: Flask) -> None:
-    """Wait until the app has read from Core what it checks a sign-in with."""
+def wait_for_the_sign_in_check(auth_service: AuthService) -> None:
+    """Wait until it has read from Core what it checks a sign-in with."""
     deadline = time.perf_counter() + _CORE_SECONDS
     while True:
         try:
-            app.container.auth_service().caller_of(None)
+            auth_service.caller_of(None)
         except AuthenticationException:
             return
         except SignInUnavailableException:
             assert time.perf_counter() < deadline
             time.sleep(0.005)
+
+
+@pytest.fixture
+def gate(core: RunningCore, test_settings: Settings) -> Generator[Gate]:
+    """The check of a sign-in that ``sign_in()`` (tests/support/sign_in.py) has an app
+    with sign-in off make, by the process's Core."""
+    coordinator = LifecycleCoordinator(graceful_shutdown_timeout=0)
+    check = AuthService(
+        core.url, HealthService(coordinator, test_settings), coordinator
+    )
+    check.startup()
+    wait_for_the_sign_in_check(check)
+    yield Gate(core, check)
+    coordinator.shutdown()
+
+
+@pytest.fixture(autouse=True)
+def gate_of_the_test(request: pytest.FixtureRequest) -> None:
+    """Has ``sign_in()`` reach the test's ``gate``, and so Core, which no other test
+    waits for."""
+    the_tests.gate = lambda: request.getfixturevalue("gate")
 
 
 @pytest.fixture
@@ -749,14 +771,7 @@ def gated_app_of(
 
     def create(core_url: str) -> Flask:
         settings = test_settings.model_copy(
-            update={
-                "database_url": app.config["SQLALCHEMY_DATABASE_URI"],
-                # Core's Keycloak is that of the app's own sign-in routes too.
-                "oidc_enabled": True,
-                "oidc_issuer_url": keycloak_of(core_url),
-                "oidc_client_id": CLIENT_ID,
-                "oidc_client_secret": CLIENT_SECRET,
-            }
+            update={"database_url": app.config["SQLALCHEMY_DATABASE_URI"]}
         )
         gated = _create_test_app(
             settings, test_app_settings.model_copy(update={"core_url": core_url})
@@ -775,13 +790,13 @@ def gated_app_of(
 def oidc_app(core: RunningCore, gated_app_of: Callable[[str], Flask]) -> Flask:
     """Create Flask app with sign-in on, by the real Core."""
     gated = gated_app_of(core.url)
-    wait_for_the_sign_in_check(gated)
+    wait_for_the_sign_in_check(gated.container.auth_service())
     return gated
 
 
 @pytest.fixture
 def coreless_app(gated_app_of: Callable[[str], Flask]) -> Generator[Flask]:
-    """An app with sign-in on whose Core is not there, nor its Keycloak."""
+    """An app with sign-in on whose Core is not there."""
     with a_port_where_nobody_answers() as port:
         yield gated_app_of(f"http://127.0.0.1:{port}")
 
@@ -794,5 +809,5 @@ def coreless_client(coreless_app: Flask) -> Any:
 
 @pytest.fixture
 def oidc_client(oidc_app: Flask) -> Any:
-    """Create test client for the OIDC-enabled app."""
+    """Create test client for the app with sign-in on."""
     return oidc_app.test_client()

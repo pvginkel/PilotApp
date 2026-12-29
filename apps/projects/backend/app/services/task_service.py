@@ -38,9 +38,8 @@ logger = logging.getLogger(__name__)
 def task_event_target(caller_subject: str | None) -> Target:
     """Where a task's events go: to its caller, never to everyone.
 
-    A task without a subject sends to the local admin only: with OIDC off
-    that is every connection without a test session, and with OIDC on it is
-    nobody. This matches who may read the task through ``/api/projects/ui/tasks``.
+    A task without a subject sends to the local admin only: with sign-in off
+    that is every connection, and with it on it is nobody. This matches who may read the task through ``/api/projects/ui/tasks``.
     """
     if caller_subject is None:
         return LOCAL_ADMIN_TARGET

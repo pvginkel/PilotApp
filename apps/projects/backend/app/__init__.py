@@ -163,7 +163,7 @@ def create_app(
         "database", _database_module.check_readiness, critical=True
     )
 
-    # Register main API blueprint (includes auth hooks and the auth blueprints)
+    # Register main API blueprint (includes the sign-in's gate)
     from app.api import api_bp
 
     # --- Hook 3: App-specific blueprint registrations ---
@@ -194,11 +194,6 @@ def create_app(
     from app.api.testing_sse import testing_sse_bp
 
     app.register_blueprint(testing_sse_bp)
-
-    # Register testing auth endpoints (runtime check handles access control)
-    from app.api.testing_auth import testing_auth_bp
-
-    app.register_blueprint(testing_auth_bp)
 
     # Annotate OpenAPI spec with per-endpoint security information
     from app.utils.spectree_config import annotate_openapi_security

@@ -29,10 +29,10 @@ from tests.api.standalone_chats.support import (
     _chat,
     _environment,
     _run,
-    _sign_in,
     _stamp,
     _turn,
 )
+from tests.support.sign_in import sign_in
 
 pytestmark = pytest.mark.usefixtures("store")
 
@@ -59,7 +59,7 @@ class TestTheList:
         self, client: FlaskClient, session: DbSession, person: User
     ) -> None:
         made = [_chat(session, title=f"Chat {n}", last=_ago(n)) for n in range(22)]
-        _sign_in(client)
+        sign_in(client)
 
         first = client.get(CHATS)
         second = client.get(CHATS, query_string={"offset": 20})
@@ -83,7 +83,7 @@ class TestTheList:
     ) -> None:
         """F182.2: read from Chat's records alone."""
         chat = _chat(session)
-        _sign_in(client)
+        sign_in(client)
 
         body = client.get(CHATS).get_json()
 
@@ -95,7 +95,7 @@ class TestTheList:
         chat = _chat(session, last=_ago(3))
         run = _run(session, chat, at=_ago(10), state=SessionState.RUNNING)
         _turn(client.application.container, run, person, "Why?", at=_ago(3))
-        _sign_in(client)
+        sign_in(client)
 
         (row,) = client.get(CHATS).get_json()["chats"]
 
@@ -143,7 +143,7 @@ class TestTheList:
         _run(
             session, chat, at=_ago(10), state=state, closed=_ago(1) if closed else None
         )
-        _sign_in(client)
+        sign_in(client)
 
         (row,) = client.get(CHATS).get_json()["chats"]
 
@@ -155,7 +155,7 @@ class TestTheList:
         """F182.7."""
         _environment(session, state=GONE)
         _chat(session)
-        _sign_in(client)
+        sign_in(client)
 
         (row,) = client.get(CHATS).get_json()["chats"]
 
@@ -170,7 +170,7 @@ class TestTheList:
         self, client: FlaskClient, session: DbSession, person: User
     ) -> None:
         _chat(session, env_id=None)
-        _sign_in(client)
+        sign_in(client)
 
         (row,) = client.get(CHATS).get_json()["chats"]
 
@@ -187,7 +187,7 @@ class TestTheList:
         _turn(container, first, bea, "Is it Sunday?", at=_ago(30), ended=_ago(29))
         _turn(container, first, bea, "And Monday?", at=_ago(28), ended=_ago(27))
         _turn(container, second, person, "Yes.", at=_ago(10), ended=_ago(9))
-        _sign_in(client)
+        sign_in(client)
 
         (row,) = client.get(CHATS).get_json()["chats"]
 
@@ -225,7 +225,7 @@ class TestTheList:
             _chat(session, title="100% done", env_id="example-alpha-1", last=_ago(4)),
             _chat(session, title="1000 done", env_id="example-alpha-1", last=_ago(5)),
         ]
-        _sign_in(client)
+        sign_in(client)
 
         body = client.get(CHATS, query_string={"find": find}).get_json()
 
@@ -239,7 +239,7 @@ class TestTheList:
         for n in range(3):
             _chat(session, title=f"Badge {n}", last=_ago(n))
         _chat(session, title="Header", last=_ago(10))
-        _sign_in(client)
+        sign_in(client)
 
         body = client.get(CHATS, query_string={"find": "badge", "limit": 2}).get_json()
 
@@ -252,7 +252,7 @@ class TestTheList:
     def test_a_bad_query_is_400(
         self, client: FlaskClient, person: User, query: dict[str, Any]
     ) -> None:
-        _sign_in(client)
+        sign_in(client)
 
         assert client.get(CHATS, query_string=query).status_code == 400
 
@@ -279,7 +279,7 @@ class TestUnread:
             )
         )
         session.flush()
-        _sign_in(client)
+        sign_in(client)
 
         (row,) = client.get(CHATS).get_json()["chats"]
 
@@ -304,7 +304,7 @@ class TestUnread:
             )
         )
         session.flush()
-        _sign_in(client)
+        sign_in(client)
 
         (row,) = client.get(CHATS).get_json()["chats"]
 
@@ -318,7 +318,7 @@ class TestUnread:
         run = _run(session, chat, at=_ago(30))
         _turn(container, run, bea, "Why?", at=_ago(30), ended=_ago(25))
         _turn(container, run, person, "And?", at=_ago(20), ended=_ago(15))
-        _sign_in(client)
+        sign_in(client)
 
         (row,) = client.get(CHATS).get_json()["chats"]
 
@@ -332,7 +332,7 @@ class TestUnread:
         run = _run(session, chat, at=_ago(30))
         _turn(container, run, bea, "Why?", at=_ago(30), ended=_ago(25))
         _turn(container, run, person, "And?", at=_ago(20))
-        _sign_in(client)
+        sign_in(client)
 
         (row,) = client.get(CHATS).get_json()["chats"]
 
@@ -357,7 +357,7 @@ class TestUnread:
             )
         )
         session.flush()
-        _sign_in(client, BEA)
+        sign_in(client, BEA)
 
         (row,) = client.get(CHATS).get_json()["chats"]
 
@@ -376,7 +376,7 @@ class TestUnread:
             at=_ago(30),
             ended=_ago(5),
         )
-        _sign_in(client, "subject-new")
+        sign_in(client, "subject-new")
 
         (row,) = client.get(CHATS).get_json()["chats"]
 
@@ -396,7 +396,7 @@ class TestAnyUnread:
         _turn(container, run, person, "Why?", at=_ago(100), ended=_ago(99))
         for minutes in range(20):
             _chat(session, title=f"Newer {minutes}", last=_ago(minutes))
-        _sign_in(client)
+        sign_in(client)
 
         page = client.get(CHATS).get_json()
         response = client.get(f"{CHATS}/unread")
@@ -424,7 +424,7 @@ class TestAnyUnread:
             )
         )
         session.flush()
-        _sign_in(client)
+        sign_in(client)
 
         assert client.get(f"{CHATS}/unread").get_json() == {"unread": False}
 
@@ -437,7 +437,7 @@ class TestAnyUnread:
         _turn(container, before, person, "And?", at=_ago(20))
         after = _run(session, _chat(session, title="After"), at=_ago(30))
         _turn(container, after, bea, "Why?", at=_ago(30), ended=_ago(25))
-        _sign_in(client)
+        sign_in(client)
 
         unread = client.get(f"{CHATS}/unread").get_json()
         _turn(container, after, person, "And?", at=_ago(20), ended=_ago(15))
@@ -457,7 +457,7 @@ class TestAnyUnread:
             at=_ago(30),
             ended=_ago(5),
         )
-        _sign_in(client, BEA)
+        sign_in(client, BEA)
 
         assert client.get(f"{CHATS}/unread").get_json() == {"unread": False}
 
@@ -473,7 +473,7 @@ class TestAnyUnread:
             at=_ago(30),
             ended=_ago(5),
         )
-        _sign_in(client, "subject-new")
+        sign_in(client, "subject-new")
 
         response = client.get(f"{CHATS}/unread")
 
@@ -481,11 +481,7 @@ class TestAnyUnread:
         assert response.get_json() == {"unread": False}
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
-        signed = client.post(
-            "/api/projects/testing/auth/session",
-            json={"subject": "subject-ada", "roles": []},
-        )
-        assert signed.status_code == 201
+        sign_in(client, "subject-ada", roles=[])
 
         assert client.get(f"{CHATS}/unread").status_code == 403
 
@@ -509,7 +505,7 @@ class TestAChat:
             at=_ago(30),
             ended=_ago(5),
         )
-        _sign_in(client, BEA)
+        sign_in(client, BEA)
 
         response = client.get(f"{CHATS}/{chat.id}")
 
@@ -518,7 +514,7 @@ class TestAChat:
         assert response.get_json()["people"] == [_member(person)]
 
     def test_no_chat_has_the_id_404(self, client: FlaskClient, person: User) -> None:
-        _sign_in(client)
+        sign_in(client)
         unknown = uuid.uuid4()
 
         response = client.get(f"{CHATS}/{unknown}")
@@ -538,7 +534,7 @@ class TestTheFirstSend:
         person: User,
     ) -> None:
         """DB 671; F182.3."""
-        _sign_in(client)
+        sign_in(client)
 
         response = client.post(
             CHATS,
@@ -579,7 +575,7 @@ class TestTheFirstSend:
         person: User,
     ) -> None:
         """F181.4, F181.5; ruling D1."""
-        _sign_in(client)
+        sign_in(client)
 
         response = client.post(
             CHATS, json={"kind": "pilot", "words": "Which projects waited?"}
@@ -597,7 +593,7 @@ class TestTheFirstSend:
         chats: StandaloneChatService,
     ) -> None:
         """F182.1."""
-        _sign_in(client, "subject-new")
+        sign_in(client, "subject-new")
 
         response = client.post(
             CHATS,
@@ -639,7 +635,7 @@ class TestTheFirstSend:
         picked: dict[str, str],
         error: str,
     ) -> None:
-        _sign_in(client)
+        sign_in(client)
 
         response = client.post(CHATS, json={"kind": "pilot", "words": "Hi", **picked})
 
@@ -667,7 +663,7 @@ class TestTheFirstSend:
         person: User,
         body: dict[str, str],
     ) -> None:
-        _sign_in(client)
+        sign_in(client)
 
         response = client.post(CHATS, json={"words": "Hi", **body})
 
@@ -681,7 +677,7 @@ class TestTheFirstSend:
         chats: StandaloneChatService,
         person: User,
     ) -> None:
-        _sign_in(client)
+        sign_in(client)
 
         response = client.post(
             CHATS,
@@ -717,7 +713,7 @@ class TestASend:
             at=_ago(90),
             ended=_ago(89),
         )
-        _sign_in(client, BEA)
+        sign_in(client, BEA)
 
         response = client.post(f"{CHATS}/{chat.id}/messages", json={"words": "Still?"})
 
@@ -740,7 +736,7 @@ class TestASend:
         chat = _chat(session)
         run = _run(session, chat, at=_ago(10), state=SessionState.RUNNING)
         _turn(client.application.container, run, person, "Why?", at=_ago(10))
-        _sign_in(client)
+        sign_in(client)
 
         response = client.post(f"{CHATS}/{chat.id}/messages", json={"words": "And?"})
 
@@ -755,7 +751,7 @@ class TestASend:
     ) -> None:
         chat = _chat(session)
         _run(session, chat, at=_ago(10), closed=_ago(5))
-        _sign_in(client, "subject-new")
+        sign_in(client, "subject-new")
 
         response = client.post(f"{CHATS}/{chat.id}/messages", json={"words": "Hi"})
 
@@ -767,7 +763,7 @@ class TestASend:
     def test_no_chat_has_the_id_404(
         self, client: FlaskClient, chats: StandaloneChatService, person: User
     ) -> None:
-        _sign_in(client)
+        sign_in(client)
 
         response = client.post(f"{CHATS}/{uuid.uuid4()}/messages", json={"words": "Hi"})
 
@@ -785,7 +781,7 @@ class TestStop:
         """F180.1."""
         chat = _chat(session)
         _run(session, chat, at=_ago(10))
-        _sign_in(client)
+        sign_in(client)
 
         response = client.post(f"{CHATS}/{chat.id}/stop")
 
@@ -808,7 +804,7 @@ class TestStop:
         turn = _turn(client.application.container, run, person, "Why?", at=_ago(1))
         run.turns, run.turn_started_at = 1, turn.started_at
         session.flush()
-        _sign_in(client, BEA)
+        sign_in(client, BEA)
 
         response = client.post(f"{CHATS}/{chat.id}/stop")
 
@@ -823,7 +819,7 @@ class TestStop:
     ) -> None:
         chat = _chat(session)
         _run(session, chat, at=_ago(10), state=SessionState.RUNNING)
-        _sign_in(client, "subject-new")
+        sign_in(client, "subject-new")
 
         response = client.post(f"{CHATS}/{chat.id}/stop")
 

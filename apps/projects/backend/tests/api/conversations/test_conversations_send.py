@@ -26,12 +26,12 @@ from tests.api.conversations.support import (
     _open,
     _read,
     _refusal,
-    _sign_in,
     _stamp,
     _turns,
 )
 from tests.support.fake_controller import ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
+from tests.support.sign_in import sign_in
 from tests.support.store_updates import hold
 
 pytestmark = pytest.mark.usefixtures("store")
@@ -280,7 +280,7 @@ class TestSendConversationMessage:
         person: User,
     ) -> None:
         run = _made(session, opened, recipebox, opener=service_user)
-        _sign_in(client, person.subject)
+        sign_in(client, person.subject)
 
         response = client.post(
             _messages(run.id), json={"words": "Let me in."}, headers=HEADERS
@@ -296,7 +296,7 @@ class TestSendConversationMessage:
     def test_without_editor_it_is_refused(
         self, client: FlaskClient, service_user: User
     ) -> None:
-        _sign_in(client, service_user.subject, roles=())
+        sign_in(client, service_user.subject, roles=())
 
         response = client.post(
             _messages(uuid.uuid4()), json={"words": "Hi"}, headers=HEADERS
@@ -424,7 +424,7 @@ class TestGetConversationResponse:
         person: User,
     ) -> None:
         run = _made(session, opened, recipebox, opener=service_user)
-        _sign_in(client, person.subject)
+        sign_in(client, person.subject)
 
         response = client.get(_response(run.id), headers=HEADERS)
 
@@ -437,7 +437,7 @@ class TestGetConversationResponse:
     def test_without_editor_it_is_refused(
         self, client: FlaskClient, service_user: User
     ) -> None:
-        _sign_in(client, service_user.subject, roles=())
+        sign_in(client, service_user.subject, roles=())
 
         assert client.get(_response(uuid.uuid4()), headers=HEADERS).status_code == 403
 
@@ -525,7 +525,7 @@ class TestInterruptConversation:
         run = _made(
             session, opened, recipebox, state=SessionState.RUNNING, opener=service_user
         )
-        _sign_in(client, person.subject)
+        sign_in(client, person.subject)
 
         response = client.post(_interrupt(run.id), headers=HEADERS)
 
@@ -539,7 +539,7 @@ class TestInterruptConversation:
     def test_without_editor_it_is_refused(
         self, client: FlaskClient, service_user: User
     ) -> None:
-        _sign_in(client, service_user.subject, roles=())
+        sign_in(client, service_user.subject, roles=())
 
         response = client.post(_interrupt(uuid.uuid4()), headers=HEADERS)
 
@@ -647,7 +647,7 @@ class TestEndConversation:
         person: User,
     ) -> None:
         run = _made(session, opened, recipebox, opener=service_user)
-        _sign_in(client, person.subject)
+        sign_in(client, person.subject)
 
         response = client.post(_end(run.id), headers=HEADERS)
 
@@ -661,7 +661,7 @@ class TestEndConversation:
     def test_without_editor_it_is_refused(
         self, client: FlaskClient, service_user: User
     ) -> None:
-        _sign_in(client, service_user.subject, roles=())
+        sign_in(client, service_user.subject, roles=())
 
         assert client.post(_end(uuid.uuid4()), headers=HEADERS).status_code == 403
 

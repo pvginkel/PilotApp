@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app import models
 from app.models import Document, Item, Project
 from app.services.container import ServiceContainer
+from tests.support.sign_in import sign_in
 
 ITEMS = "/api/projects/ui/items"
 
@@ -60,11 +61,7 @@ def _sign_in(
     subject: str = "subject-ada",
     roles: tuple[str, ...] = ("editor",),
 ) -> None:
-    response = client.post(
-        "/api/projects/testing/auth/session",
-        json={"subject": subject, "name": "Ada Example", "roles": list(roles)},
-    )
-    assert response.status_code == 201
+    sign_in(client, subject, roles=roles, name="Ada Example")
 
 
 def _bear(

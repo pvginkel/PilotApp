@@ -13,6 +13,7 @@ from app.services.controller_client import ControllerClient
 from app.services.controller_outage import ControllerOutage
 from app.services.repository_index_service import RepositoryIndexService
 from tests.support.fake_controller import ServedFakeController
+from tests.support.sign_in import sign_in
 
 REPOSITORIES = "/api/projects/repositories"
 
@@ -153,15 +154,7 @@ class TestGetRepositoryIndex:
     def test_the_service_user_reads_it(
         self, client: FlaskClient, fleet: ServedFakeController, service_user: User
     ) -> None:
-        client.post(
-            "/api/projects/testing/auth/session",
-            json={
-                "subject": service_user.subject,
-                "name": None,
-                "email": None,
-                "roles": ["editor"],
-            },
-        )
+        sign_in(client, service_user.subject)
 
         response = client.get(REPOSITORIES)
 
@@ -188,10 +181,7 @@ class TestGetRepositoryIndex:
         assert controller_outage.holds
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
-        client.post(
-            "/api/projects/testing/auth/session",
-            json={"subject": "someone", "roles": []},
-        )
+        sign_in(client, "someone", roles=[])
 
         assert client.get(REPOSITORIES).status_code == 403
 

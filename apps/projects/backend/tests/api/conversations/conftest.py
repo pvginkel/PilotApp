@@ -16,10 +16,10 @@ from tests.api.conversations.support import (
     FOLDER,
     STORE_REPO,
     Services,
-    _sign_in,
 )
 from tests.support.fake_controller import ServedFakeController, client_of
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
+from tests.support.sign_in import sign_in
 from tests.support.starts import configured_starts_and_relays
 from tests.support.supervisor import Supervise
 
@@ -84,5 +84,5 @@ def recipebox(session: DbSession) -> Environment:
 @pytest.fixture
 def fleet(client: FlaskClient, service_user: User) -> User:
     """The service user, signed in."""
-    _sign_in(client, service_user.subject)
+    sign_in(client, service_user.subject)
     return service_user

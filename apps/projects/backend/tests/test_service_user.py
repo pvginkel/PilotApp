@@ -36,6 +36,7 @@ from app.models import (
 from app.services.web_push import point
 from app.utils.base64url import b64
 from tests.support.core import RunningCore
+from tests.support.sign_in import sign_in
 
 NO_ROW = uuid.UUID("00000000-0000-4000-8000-000000000000")
 PHONE = "https://push.example.com/send/phone-of-fleet"
@@ -48,21 +49,6 @@ REFUSAL = "you call as the service user 'fleet', which is no person"
 
 def _count(session: Session, model: Any) -> int:
     return session.scalar(select(func.count()).select_from(model)) or 0
-
-
-def _sign_in(client: FlaskClient, service_user: User) -> None:
-    """A testing session under the service user's subject, with what its
-    token carries: the role, and no name or email."""
-    response = client.post(
-        "/api/projects/testing/auth/session",
-        json={
-            "subject": service_user.subject,
-            "name": None,
-            "email": None,
-            "roles": ["editor"],
-        },
-    )
-    assert response.status_code == 201
 
 
 class TestTheGate:
@@ -180,7 +166,7 @@ class TestAPersonsWrites:
         item: Item,
         project_session: models.Session,
     ) -> None:
-        _sign_in(client, service_user)
+        sign_in(client, service_user.subject)
         written = (
             Project,
             ProjectMember,
@@ -222,7 +208,7 @@ class TestAPersonsWrites:
     ) -> None:
         made = client.post("/api/projects/testing/projects", json={"members": ["ada"]})
         project_id = made.get_json()["id"]
-        _sign_in(client, service_user)
+        sign_in(client, service_user.subject)
 
         reads = [
             client.get(path).status_code

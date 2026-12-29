@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models import UsageReading, User, WindowShare
 from app.models.reference import UsageWindow
+from tests.support.sign_in import sign_in
 from tests.support.usage_answers import usage_answer
 
 USAGE = "/api/projects/ui/usage"
@@ -103,10 +104,7 @@ class TestGetUsage:
             )
         )
         session.flush()
-        client.post(
-            "/api/projects/testing/auth/session",
-            json={"subject": "subject-ada", "name": "Ada Example", "roles": ["editor"]},
-        )
+        sign_in(client, "subject-ada", name="Ada Example")
         ahead = client.get(USAGE).get_json()["ahead"]
         offer = ahead["offers"][0]
 
@@ -128,10 +126,7 @@ class TestGetUsage:
         assert client.get(USAGE).get_json()["ahead"] == ahead
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
-        client.post(
-            "/api/projects/testing/auth/session",
-            json={"subject": "someone", "roles": []},
-        )
+        sign_in(client, "someone", roles=[])
 
         assert client.get(USAGE).status_code == 403
 

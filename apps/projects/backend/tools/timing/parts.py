@@ -911,7 +911,6 @@ def main(argv: Sequence[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     os.environ["DASHBOARD_STATEMENT_TIMEOUT_SECONDS"] = str(TIMEOUT_SECONDS)
-    os.environ["OIDC_ENABLED"] = "false"
     os.environ.setdefault("COLLECTOR_TOKEN", secrets.token_hex(16))
     os.environ["COLLECTOR_URL"] = ""
     from app import create_app

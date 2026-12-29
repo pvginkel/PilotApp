@@ -32,6 +32,7 @@ from app.config import Environment, Settings
 from app.database import scoped_session
 from app.engine.bus import ProjectChanged, WorkMoved
 from app.models import Project, Session, User
+from app.services.auth_service import LOCAL_ADMIN
 from app.services.project_event_service import ProjectEventService
 from app.services.sse_connection_manager import SSEConnectionManager
 from app.utils.after_commit import clear_after_commit_callbacks
@@ -83,11 +84,6 @@ class _Streams:
         finally:
             response.close()
 
-    def session_token(self, roles: list[str], subject: str = "session-user") -> str:
-        return str(
-            self.app.container.testing_service().create_session(subject, roles=roles)
-        )
-
     def subject_of(
         self, request_id: str, token: str | None = None, *, bearer: str | None = None
     ) -> str | None:
@@ -134,7 +130,7 @@ def local(app: Flask) -> Generator[_Streams]:
     yield from _streams(app)
 
 
-class TestWithOidc:
+class TestACookie:
     @pytest.mark.parametrize("roles", [[], ["admin"], ["reader"]])
     def test_token_without_editor_is_refused_403(
         self, oidc: _Streams, core: RunningCore, roles: list[str]
@@ -164,16 +160,6 @@ class TestWithOidc:
             )
             assert asked.status_code == 401
             assert next(frames) == HEARTBEAT
-
-    def test_test_session_without_editor_is_refused_403(self, oidc: _Streams) -> None:
-        oidc.assert_refused("req-ts", oidc.session_token(roles=["admin"]))
-
-    def test_test_session_with_editor_is_accepted_and_bound(
-        self, oidc: _Streams
-    ) -> None:
-        token = oidc.session_token(roles=["editor"], subject="session-editor")
-
-        assert oidc.subject_of("req-ts-ok", token) == "session-editor"
 
 
 class TestABearer:
@@ -205,11 +191,6 @@ class TestABearer:
         token = core.token("editor-user")
 
         assert oidc.subject_of("req-person", bearer=token) == "editor-user"
-
-    def test_a_test_session_is_accepted_and_bound(self, oidc: _Streams) -> None:
-        token = oidc.session_token(roles=["editor"], subject="session-editor")
-
-        assert oidc.subject_of("req-ts", bearer=token) == "session-editor"
 
     def test_a_token_the_api_would_not_authenticate_is_refused_401(
         self, oidc: _Streams, core: RunningCore
@@ -279,21 +260,17 @@ class TestABearer:
         assert heard[2]["payload"]["item_id"] == str(project_session.id)
 
 
-class TestWithoutOidc:
-    def test_test_session_without_editor_is_refused_403(self, local: _Streams) -> None:
-        local.assert_refused("req-ts", local.session_token(roles=["admin"]))
-
-    def test_test_session_with_editor_is_accepted_and_bound(
+class TestWithSignInOff:
+    def test_every_stream_is_the_local_admins_whatever_it_brings(
         self, local: _Streams
     ) -> None:
-        token = local.session_token(roles=["editor"], subject="session-editor")
-
-        assert local.subject_of("req-ts-ok", token) == "session-editor"
+        for request_id, token in (("req-none", None), ("req-a", "a-token-of-whoever")):
+            assert local.subject_of(request_id, token) == LOCAL_ADMIN.subject
 
 
 class TestTheFramesTheBrowserTimes:
     def test_ready_names_the_heartbeat_s_cadence(self, local: _Streams) -> None:
-        with local.open("req-ready", local.session_token(roles=["editor"])) as frames:
+        with local.open("req-ready") as frames:
             event, data, _, _ = next(frames).split("\n")
 
         assert event == "event: ready"
@@ -302,7 +279,7 @@ class TestTheFramesTheBrowserTimes:
     def test_an_idle_stream_sends_a_heartbeat_event_each_cadence(
         self, local: _Streams
     ) -> None:
-        with local.open("req-idle", local.session_token(roles=["editor"])) as frames:
+        with local.open("req-idle") as frames:
             assert next(frames) == local.ready
             started = time.perf_counter()
 

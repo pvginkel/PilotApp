@@ -42,7 +42,6 @@ from app.services.halt_file_service import HaltFileService
 from app.services.health_service import HealthService
 from app.services.job_use import JobUse
 from app.services.metrics_service import MetricsService
-from app.services.oidc_client_service import OidcClientService
 from app.services.pilot_server import PilotServer
 from app.services.project_chat_use import ProjectChatUse
 from app.services.quota_week_service import QuotaWeekService
@@ -192,7 +191,7 @@ class ProcessLayer(containers.DeclarativeContainer):
     statement_cap = providers.Singleton(StatementCap, watched=None)
     register_for_background_startup(lambda c: install_statement_cap(c))
 
-    # Testing service - test sessions and content generation
+    # Testing service - what a test has the SSE stream do
     testing_service = providers.Factory(TestingService)
 
     # Lifecycle coordinator - manages startup and graceful shutdown
@@ -434,9 +433,6 @@ class ProcessLayer(containers.DeclarativeContainer):
         container=providers.Self(),
         lifecycle_coordinator=lifecycle_coordinator,
     )
-
-    # Keycloak, for the sign-in's own routes
-    oidc_client_service = providers.Singleton(OidcClientService, config=config)
 
     # SSE connection manager (always included - TaskService depends on it)
     sse_connection_manager = providers.Singleton(

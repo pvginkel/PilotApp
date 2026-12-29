@@ -15,7 +15,8 @@ from app.models.reference import ProgressState, SessionState
 from app.schemas.pilot_work import ProgressStepRequestSchema
 from app.services.container import ServiceContainer
 from app.services.pilot_work_service import Worker
-from tests.api.sessions.support import STEPS, SUBJECT, _job, _work_item, sign_in
+from tests.api.sessions.support import STEPS, SUBJECT, _job, _work_item
+from tests.support.sign_in import sign_in
 
 
 class TestStopSession:
@@ -220,10 +221,7 @@ class TestStopSession:
     def test_without_the_editor_role_it_is_403(
         self, client: FlaskClient, project_session: models.Session
     ) -> None:
-        response = client.post(
-            "/api/projects/testing/auth/session", json={"subject": SUBJECT, "roles": []}
-        )
-        assert response.status_code == 201
+        sign_in(client, SUBJECT, roles=[])
 
         response = client.post(f"/api/projects/ui/sessions/{project_session.id}/stop")
 
@@ -472,10 +470,7 @@ class TestCloseSession:
     def test_without_the_editor_role_it_is_403(
         self, client: FlaskClient, project_session: models.Session
     ) -> None:
-        response = client.post(
-            "/api/projects/testing/auth/session", json={"subject": SUBJECT, "roles": []}
-        )
-        assert response.status_code == 201
+        sign_in(client, SUBJECT, roles=[])
 
         response = client.post(f"/api/projects/ui/sessions/{project_session.id}/close")
 

@@ -8,6 +8,7 @@ from flask.testing import FlaskClient
 
 from app.app_config import AppSettings
 from app.models import Environment
+from tests.support.sign_in import sign_in
 
 LINKS = "/api/projects/ui/links"
 
@@ -52,10 +53,7 @@ class TestGetLinks:
         ]
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
-        client.post(
-            "/api/projects/testing/auth/session",
-            json={"subject": "someone", "roles": []},
-        )
+        sign_in(client, "someone", roles=[])
 
         assert client.get(LINKS).status_code == 403
 

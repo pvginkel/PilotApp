@@ -672,7 +672,6 @@ class TestTheStage:
     @pytest.mark.parametrize(
         ("method", "path", "body"),
         [
-            ("POST", "/api/projects/testing/auth/session", {"subject": "subject-ada"}),
             ("POST", "/api/projects/testing/sync/manifest", None),
             ("PUT", "/api/projects/testing/links", {}),
         ],

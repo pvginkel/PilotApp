@@ -1,30 +1,25 @@
 """API blueprints.
 
-An app's API is at three addresses, by who calls a route: another program at
-`/api/projects`, the app's own screen at `/api/projects/ui`, and anyone, with no
-credential, at `/api/projects/public`. A route that both of the first two call
-is registered on the blueprints of both. The endpoints of the tests are under
+The app's API is at two addresses, by who calls a route: another program at
+`/api/projects`, and the app's own screen at `/api/projects/ui`. A route that both
+call is registered on the blueprints of both. The endpoints of the tests are under
 `/api/projects/testing`, refused outside testing mode.
 """
 
 from flask import Blueprint
 
 # The whole API, and what another program calls: the sign-in's gate on it is
-# over the two nested in it as well.
+# over the screen's, nested in it, as well.
 api_bp = Blueprint("api", __name__, url_prefix="/api/projects")
 
 # What the screen calls (under /api/projects/ui)
 ui_bp = Blueprint("ui", __name__, url_prefix="/ui")
 api_bp.register_blueprint(ui_bp)
 
-# What asks for no credential (under /api/projects/public)
-public_bp = Blueprint("public", __name__, url_prefix="/public")
-api_bp.register_blueprint(public_bp)
-
-# Register the OIDC authentication hook (before_request) and the auth blueprints
+# Register the sign-in's gate (before_request)
 from app.api.oidc_hooks import register_oidc_hooks  # noqa: E402
 
-register_oidc_hooks(api_bp, ui_bp, public_bp)
+register_oidc_hooks(api_bp)
 
 # Register task management sub-blueprint (under /api/projects/ui/tasks)
 from app.api.tasks import tasks_bp  # noqa: E402

@@ -37,8 +37,8 @@ AUTH_VALIDATION_DURATION_SECONDS = Histogram(
 logger = logging.getLogger(__name__)
 
 EDITOR = "editor"
-"""The role that lets somebody in, by the name that the API's description and the test
-sessions have for it. Whether a token has it is Core's to say, `AuthContext.let_in`."""
+"""The role that lets somebody in, by the name that the API's description has for it.
+Whether a token has it is Core's to say, `AuthContext.let_in`."""
 
 
 @dataclass
@@ -60,7 +60,7 @@ LOCAL_ADMIN = AuthContext(
     roles={"admin"},
     let_in=True,
 )
-"""Whom every request without a test session is from while sign-in is off."""
+"""Whom every request is from while sign-in is off."""
 
 
 class AuthService:

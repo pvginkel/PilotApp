@@ -115,12 +115,11 @@ def _connection_identity(request_id: str) -> _AcceptedIdentity:
     """Check the identity the API's gate resolved for the stream.
 
     The route is ``@public``, so the gate ran tolerant: it resolved the
-    caller as ``resolve_auth_identity`` does, from the access token cookie
-    (an ``EventSource`` sends no headers) or, without one, the
-    ``Authorization: Bearer`` token of a client outside the browser
-    (``@reads_bearer``), for a test session, the local admin with sign-in off,
-    or the token Core's check finds good. A caller it could not authenticate
-    has no auth context. ``@no_role_check`` keeps the gate from answering a
+    caller from the access token cookie (an ``EventSource`` sends no headers)
+    or, without one, the ``Authorization: Bearer`` token of a client outside the
+    browser (``@reads_bearer``): whoever Core's check says the token is of, or
+    the local admin with sign-in off. A caller it could not authenticate has no
+    auth context. ``@no_role_check`` keeps the gate from answering a
     role refusal itself; the role check is done here, so that it answers
     in-stream.
 

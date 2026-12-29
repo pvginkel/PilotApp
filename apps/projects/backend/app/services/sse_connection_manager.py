@@ -283,9 +283,9 @@ class SSEConnectionManager:
             request_id: The browser's request ID (from the stream's query)
             subject: The accepted caller's subject, or None for an unbound
                 connection (it gets broadcasts and its own events only)
-            local_admin: The connection is the local admin's (OIDC off, no
-                test session), which receives every subject's events. Only
-                the stream route decides this; a subject string alone,
+            local_admin: The connection is the local admin's (sign-in
+                off), which receives every subject's events. Only the stream
+                route decides this; a subject string alone,
                 ``local-user`` included, never makes a connection the local
                 admin's.
 
@@ -459,10 +459,10 @@ class SSEConnectionManager:
         Args:
             request_id: SSE connection request ID (must already be connected)
             subject: Validated OIDC subject string
-            local_admin: The connection is the local admin's (OIDC off, no
-                test session), which receives every subject's events. A
-                subject string alone, ``local-user`` included, never makes a
-                connection the local admin's.
+            local_admin: The connection is the local admin's (sign-in
+                off), which receives every subject's events. A subject string
+                alone, ``local-user`` included, never makes a connection the
+                local admin's.
         """
         with self._lock:
             connection = self._connections.get(request_id)

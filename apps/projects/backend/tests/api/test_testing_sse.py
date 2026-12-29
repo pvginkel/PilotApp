@@ -29,13 +29,8 @@ def _stream_url(request_id: str) -> str:
 
 @contextmanager
 def _open(app: Flask, request_id: str) -> Iterator[Iterator[str]]:
-    """An editor's stream, read a frame at a time; closing it is the browser going."""
-    client = app.test_client()
-    token = app.container.testing_service().create_session(
-        "outage-user", roles=["editor"]
-    )
-    client.set_cookie("access_token", str(token))
-    response = client.get(_stream_url(request_id), buffered=False)
+    """A stream, read a frame at a time; closing it is the browser going."""
+    response = app.test_client().get(_stream_url(request_id), buffered=False)
     assert response.status_code == 200
     try:
         yield (chunk.decode() for chunk in response.response)

@@ -19,6 +19,7 @@ from app.schemas.testing_record import InventedProjectCreateSchema
 from app.services.container import ServiceContainer
 from app.services.web_push import point
 from app.utils.base64url import b64
+from tests.support.sign_in import sign_in
 
 # A browser's keys in the form the Push API gives them: a P-256 point and a
 # 16-octet secret, base64url, minted for the module.
@@ -41,11 +42,7 @@ def _sign_in(
     email: str | None = "ben@example.com",
     roles: tuple[str, ...] = ("editor",),
 ) -> None:
-    response = client.post(
-        "/api/projects/testing/auth/session",
-        json={"subject": subject, "name": name, "email": email, "roles": list(roles)},
-    )
-    assert response.status_code == 201
+    sign_in(client, subject, roles=roles, name=name, email=email)
 
 
 def _people(session: Session) -> int:
@@ -100,7 +97,7 @@ class TestGetSelf:
     def test_the_local_user_goes_through_the_same_step(
         self, client: FlaskClient
     ) -> None:
-        """With OIDC off and no session, the caller is the template's local admin."""
+        """With sign-in off the caller is the template's local admin."""
         assert client.get(SELF).get_json() == {
             "handle": None,
             "handle_prefill": "local",

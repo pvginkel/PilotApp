@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.models import UsageReading, WindowShare
 from app.models.reference import UsageWindow
 from app.services.controller_outage import ControllerOutage
+from tests.support.sign_in import sign_in
 
 CONDITIONS = "/api/projects/ui/conditions"
 
@@ -79,10 +80,7 @@ class TestGetConditions:
         }
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
-        client.post(
-            "/api/projects/testing/auth/session",
-            json={"subject": "someone", "roles": []},
-        )
+        sign_in(client, "someone", roles=[])
 
         assert client.get(CONDITIONS).status_code == 403
 

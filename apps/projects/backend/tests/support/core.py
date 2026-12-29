@@ -153,6 +153,11 @@ class RunningCore:
     def service_token(self, subject: str, roles: Sequence[str] = ("editor",)) -> str:
         """The token of a service that signs in as itself: it has no name and no email,
         and its subject is the service's name, as this Keycloak has it."""
+        self.add_service(subject, roles)
+        return Core(self.url).app_token(subject, SERVICES_SECRET).access_token
+
+    def add_service(self, subject: str, roles: Sequence[str] = ("editor",)) -> None:
+        """Gives Keycloak a service that signs in as itself with `SERVICES_SECRET`."""
         self._post(
             "/api/core/testing/keycloak/services",
             {
@@ -161,11 +166,19 @@ class RunningCore:
                 "roles": list(roles),
             },
         )
-        return Core(self.url).app_token(subject, SERVICES_SECRET).access_token
 
     def change_key(self) -> None:
         """Has Keycloak sign with a new key from here on."""
         self._post("/api/core/testing/keycloak/key")
+
+    @contextmanager
+    def without_keycloak(self) -> Iterator[None]:
+        """Keycloak answers every call with an error for the block."""
+        self._post("/api/core/testing/keycloak/outage", {})
+        try:
+            yield
+        finally:
+            self._http.delete("/api/core/testing/keycloak/outage").raise_for_status()
 
     def stop(self) -> None:
         """Nothing answers at `url` from here on."""
@@ -213,6 +226,11 @@ def tampered(token: str) -> str:
 
 def _environment() -> dict[str, str]:
     """This process's, without Pilot's own settings: Core has some by the same names,
-    and conftest_infrastructure.py puts what `.env` says among them."""
+    and conftest_infrastructure.py puts what `.env` says among them, which may still
+    have the sign-in's."""
     ours = {*Environment.model_fields, *AppEnvironment.model_fields, "VIRTUAL_ENV"}
-    return {name: value for name, value in os.environ.items() if name not in ours}
+    return {
+        name: value
+        for name, value in os.environ.items()
+        if name not in ours and not name.startswith("OIDC_")
+    }

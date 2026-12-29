@@ -30,11 +30,11 @@ from tests.api.conversations.support import (
     _open,
     _read,
     _refusal,
-    _sign_in,
     _stamp,
     _turns,
 )
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
+from tests.support.sign_in import sign_in
 from tests.support.store_updates import hold
 
 pytestmark = pytest.mark.usefixtures("store")
@@ -242,7 +242,7 @@ class TestOpenConversation:
     def test_a_person_opens_none_409(
         self, client: FlaskClient, session: DbSession, opened: Project, person: User
     ) -> None:
-        _sign_in(client, person.subject)
+        sign_in(client, person.subject)
 
         response = _open(client)
 
@@ -257,7 +257,7 @@ class TestOpenConversation:
     def test_without_editor_it_is_refused(
         self, client: FlaskClient, opened: Project, service_user: User
     ) -> None:
-        _sign_in(client, service_user.subject, roles=())
+        sign_in(client, service_user.subject, roles=())
 
         assert _open(client).status_code == 403
 
@@ -360,7 +360,7 @@ class TestGetConversation:
         person: User,
     ) -> None:
         run = _made(session, opened, recipebox, opener=service_user)
-        _sign_in(client, person.subject)
+        sign_in(client, person.subject)
 
         response = client.get(_one(run.id), headers=HEADERS)
 
@@ -373,7 +373,7 @@ class TestGetConversation:
     def test_without_editor_it_is_refused(
         self, client: FlaskClient, service_user: User
     ) -> None:
-        _sign_in(client, service_user.subject, roles=())
+        sign_in(client, service_user.subject, roles=())
 
         assert client.get(_one(uuid.uuid4()), headers=HEADERS).status_code == 403
 
@@ -516,7 +516,7 @@ class TestListConversations:
         assert client.get(f"{ROOT}?address=", headers=HEADERS).status_code == 400
 
     def test_a_person_lists_none_409(self, client: FlaskClient, person: User) -> None:
-        _sign_in(client, person.subject)
+        sign_in(client, person.subject)
 
         response = client.get(ROOT, headers=HEADERS)
 
@@ -529,7 +529,7 @@ class TestListConversations:
     def test_without_editor_it_is_refused(
         self, client: FlaskClient, service_user: User
     ) -> None:
-        _sign_in(client, service_user.subject, roles=())
+        sign_in(client, service_user.subject, roles=())
 
         assert client.get(ROOT, headers=HEADERS).status_code == 403
 

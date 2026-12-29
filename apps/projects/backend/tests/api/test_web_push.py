@@ -3,16 +3,13 @@
 from flask.testing import FlaskClient
 
 from app.services.web_push import VapidKey, WebPushService
+from tests.support.sign_in import sign_in
 
 WEB_PUSH = "/api/projects/ui/web-push"
 
 
 def _sign_in(client: FlaskClient, roles: tuple[str, ...] = ("editor",)) -> None:
-    response = client.post(
-        "/api/projects/testing/auth/session",
-        json={"subject": "subject-ada", "name": "Ada Example", "roles": list(roles)},
-    )
-    assert response.status_code == 201
+    sign_in(client, "subject-ada", roles=roles, name="Ada Example")
 
 
 class TestGetWebPush:

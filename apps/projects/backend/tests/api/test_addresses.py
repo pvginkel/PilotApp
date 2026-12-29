@@ -1,6 +1,5 @@
 """Where the API answers, by who calls a route (`app/api/__init__.py`): another
-program under `/api/projects`, the screen under `/api/projects/ui`, and anyone,
-with no credential, under `/api/projects/public`."""
+program under `/api/projects`, and the screen under `/api/projects/ui`."""
 
 import uuid
 from typing import Any
@@ -96,7 +95,7 @@ class TestTheAddresses:
         ] == []
 
     def test_another_programs_are_these_and_no_other(self, app: Flask) -> None:
-        inside = ("ui", "public", "testing")
+        inside = ("ui", "testing")
 
         external = {
             operation
@@ -106,10 +105,20 @@ class TestTheAddresses:
 
         assert external == EXTERNAL
 
-    def test_the_way_back_from_a_sign_in_alone_asks_for_no_credential(
+    def test_the_stream_alone_is_let_through_the_gate_to_check_its_caller_itself(
         self, app: Flask
     ) -> None:
-        assert set(_under(_operations(app), f"{API}/public")) == {"GET /auth/callback"}
+        gated = {
+            operation: app.view_functions[endpoint]
+            for operation, endpoint in _operations(app).items()
+            if endpoint.startswith("api.")
+        }
+
+        assert {
+            operation
+            for operation, view in gated.items()
+            if getattr(view, "is_public", False)
+        } == {f"GET {API}/sse/stream", f"GET {API}/ui/sse/stream"}
 
     def test_the_four_that_both_call_are_at_both_addresses_by_one_handler(
         self, app: Flask
@@ -193,7 +202,20 @@ class TestWhatBothCall:
         assert [answer.status_code for answer in answers] == [refusal] * 3
 
 
-@pytest.mark.parametrize("path", [API, "/api/items", f"{API}/none"])
+@pytest.mark.parametrize(
+    "path",
+    [
+        API,
+        "/api/items",
+        f"{API}/none",
+        # Core's, who signs people in.
+        f"{API}/ui/auth/self",
+        f"{API}/ui/auth/login",
+        f"{API}/ui/auth/logout",
+        f"{API}/public/auth/callback",
+        f"{API}/testing/auth/session",
+    ],
+)
 def test_an_address_that_no_route_has_is_not_found_in_json(
     client: FlaskClient, unrouted_requests: UnroutedRequests, path: str
 ) -> None:

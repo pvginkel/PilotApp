@@ -10,7 +10,6 @@ from typing import Any
 
 import pytest
 from flask import Flask, g
-from flask.testing import FlaskClient
 
 from app.utils.auth import authenticate_request, public, reads_bearer
 from tests.support.core import RunningCore
@@ -47,35 +46,13 @@ class TestReadsBearer:
         self, oidc_app: Flask, core: RunningCore, view: Any, subject: str | None
     ) -> None:
         token = core.token("editor-user")
-        container = oidc_app.container
 
         with oidc_app.test_request_context(
             headers={"Authorization": f"Bearer {token}"}
         ):
             authenticate_request(
-                container.auth_service(),
-                container.config(),
-                view,
-                container.testing_service(),
-                throw_on_error=False,
+                oidc_app.container.auth_service(), view, throw_on_error=False
             )
             context = getattr(g, "auth_context", None)
 
         assert (context.subject if context else None) == subject
-
-    def test_another_public_route_leaves_a_bearer_unread(
-        self, oidc_client: FlaskClient, core: RunningCore
-    ) -> None:
-        """The self read answers 401 to a caller it resolved no one for, and
-        200 to the same token as the cookie."""
-        token = core.token("editor-user")
-
-        by_bearer = oidc_client.get(
-            "/api/projects/ui/auth/self", headers={"Authorization": f"Bearer {token}"}
-        )
-        oidc_client.set_cookie("access_token", token)
-        by_cookie = oidc_client.get("/api/projects/ui/auth/self")
-
-        assert by_bearer.status_code == 401
-        assert by_cookie.status_code == 200
-        assert by_cookie.get_json()["subject"] == "editor-user"

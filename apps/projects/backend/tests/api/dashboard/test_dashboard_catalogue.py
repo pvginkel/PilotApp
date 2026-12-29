@@ -22,6 +22,7 @@ from app.models import (
 from app.models.reference import NumberFormat, Origin
 from app.services.container import ServiceContainer
 from tests.api.dashboard.support import DAY, HOUR, SAVED_AT
+from tests.support.sign_in import sign_in
 from tests.support.transcripts import reference
 
 CATALOGUE = "/api/projects/ui/dashboard/catalogue"
@@ -647,10 +648,7 @@ class TestGetCatalogue:
         assert client.get(CATALOGUE, query_string=query).status_code == 400
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
-        client.post(
-            "/api/projects/testing/auth/session",
-            json={"subject": "someone", "roles": []},
-        )
+        sign_in(client, "someone", roles=[])
 
         assert client.get(CATALOGUE, query_string={"part": "time"}).status_code == 403
 

@@ -41,6 +41,7 @@ from tests.support.dashboard import (
     locked,
     waiting,
 )
+from tests.support.sign_in import sign_in
 from tests.support.supervisor import WAIT_SECONDS
 from tests.support.transcripts import OPUS, STARTED
 
@@ -118,10 +119,7 @@ class TestGetAddress:
         assert client.get(ADDRESS).status_code == 400
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
-        client.post(
-            "/api/projects/testing/auth/session",
-            json={"subject": "someone", "roles": []},
-        )
+        sign_in(client, "someone", roles=[])
 
         assert client.get(ADDRESS, query_string={"state": ""}).status_code == 403
 
@@ -307,10 +305,7 @@ class TestGetRows:
         assert client.get(ROWS).status_code == 400
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
-        client.post(
-            "/api/projects/testing/auth/session",
-            json={"subject": "someone", "roles": []},
-        )
+        sign_in(client, "someone", roles=[])
 
         assert client.get(ROWS, query_string={"state": ""}).status_code == 403
 
@@ -391,14 +386,6 @@ def streams(committed: Flask) -> Iterator[dict[str, SSEConnection]]:
         manager.on_disconnect(connection)
 
 
-def _sign_in(client: FlaskClient, subject: str) -> None:
-    response = client.post(
-        "/api/projects/testing/auth/session",
-        json={"subject": subject, "roles": ["editor"]},
-    )
-    assert response.status_code == 201, response.get_json()
-
-
 def _task_events(connection: SSEConnection, task_id: str) -> list[dict[str, Any]]:
     """The task's events on the stream, up to its end."""
     events: list[dict[str, Any]] = []
@@ -433,7 +420,7 @@ class TestStartAttributeCounts:
         self, committed: Flask, streams: dict[str, SSEConnection]
     ) -> None:
         client = committed.test_client()
-        _sign_in(client, "ada")
+        sign_in(client, "ada")
 
         response = client.post(
             ATTRIBUTE_COUNTS,
@@ -497,7 +484,7 @@ class TestStartAttributeCounts:
         self, committed: Flask, streams: dict[str, SSEConnection]
     ) -> None:
         client = committed.test_client()
-        _sign_in(client, "ada")
+        sign_in(client, "ada")
         engine = engine_of(committed)
         tasks = committed.container.task_service()
 
@@ -531,10 +518,7 @@ class TestStartAttributeCounts:
         assert client.post(ATTRIBUTE_COUNTS).status_code == 400
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
-        client.post(
-            "/api/projects/testing/auth/session",
-            json={"subject": "someone", "roles": []},
-        )
+        sign_in(client, "someone", roles=[])
 
         assert (
             client.post(ATTRIBUTE_COUNTS, query_string={"state": ""}).status_code == 403
@@ -554,7 +538,7 @@ class TestStartQuickFilterCounts:
         self, committed: Flask, streams: dict[str, SSEConnection]
     ) -> None:
         client = committed.test_client()
-        _sign_in(client, "ada")
+        sign_in(client, "ada")
 
         response = client.post(
             QUICK_FILTER_COUNTS,
@@ -586,7 +570,7 @@ class TestStartQuickFilterCounts:
         self, committed: Flask, streams: dict[str, SSEConnection]
     ) -> None:
         client = committed.test_client()
-        _sign_in(client, "ada")
+        sign_in(client, "ada")
         engine = engine_of(committed)
 
         with locked(engine, "calls"):
@@ -607,7 +591,7 @@ class TestStartQuickFilterCounts:
         self, committed: Flask, streams: dict[str, SSEConnection]
     ) -> None:
         client = committed.test_client()
-        _sign_in(client, "ada")
+        sign_in(client, "ada")
         container = committed.container
         bounds = Bounds(timeout_seconds=0.2, at_once=2, pool=5)
 
@@ -656,10 +640,7 @@ class TestStartQuickFilterCounts:
         assert client.post(QUICK_FILTER_COUNTS).status_code == 400
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
-        client.post(
-            "/api/projects/testing/auth/session",
-            json={"subject": "someone", "roles": []},
-        )
+        sign_in(client, "someone", roles=[])
 
         assert (
             client.post(QUICK_FILTER_COUNTS, query_string={"state": ""}).status_code
@@ -780,10 +761,7 @@ class TestGetValues:
         assert client.get(VALUES, query_string={"state": "t=all"}).status_code == 400
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
-        client.post(
-            "/api/projects/testing/auth/session",
-            json={"subject": "someone", "roles": []},
-        )
+        sign_in(client, "someone", roles=[])
 
         assert (
             client.get(

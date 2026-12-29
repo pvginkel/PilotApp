@@ -16,21 +16,11 @@ from app.models.reference import ProjectState, SessionState
 from app.services.container import ServiceContainer
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.support.chats import open_chat, open_conversation
+from tests.support.sign_in import sign_in
 from tests.support.starts import configured_starts
 from tests.support.supervisor import Supervise
 
-SUBJECT = "subject-ada"
 OPENED = datetime.fromisoformat("2026-10-12T09:00:00+00:00")
-
-
-def _sign_in(
-    client: FlaskClient, subject: str = SUBJECT, roles: tuple[str, ...] = ("editor",)
-) -> None:
-    response = client.post(
-        "/api/projects/testing/auth/session",
-        json={"subject": subject, "roles": list(roles)},
-    )
-    assert response.status_code == 201, response.get_json()
 
 
 def _stop(project_id: uuid.UUID, conversation_id: uuid.UUID) -> str:
@@ -98,7 +88,7 @@ class TestStopProjectConversation:
             state=SessionState.RUNNING,
             opener=service_user,
         )
-        _sign_in(client)
+        sign_in(client)
 
         response = client.post(_stop(opened.id, run.id))
 
@@ -129,7 +119,7 @@ class TestStopProjectConversation:
         person: User,
     ) -> None:
         run = open_conversation(session, opened, recipebox, opener=service_user)
-        _sign_in(client)
+        sign_in(client)
 
         response = client.post(_stop(opened.id, run.id))
 
@@ -151,7 +141,7 @@ class TestStopProjectConversation:
         run = open_conversation(
             session, opened, recipebox, state=SessionState.RUNNING, opener=service_user
         )
-        _sign_in(client, subject="subject-ben")
+        sign_in(client, subject="subject-ben")
 
         response = client.post(_stop(opened.id, run.id))
 
@@ -174,7 +164,7 @@ class TestStopProjectConversation:
             session, opened, recipebox, state=SessionState.RUNNING, opener=service_user
         )
         assert service_user.subject is not None
-        _sign_in(client, subject=service_user.subject)
+        sign_in(client, subject=service_user.subject)
 
         response = client.post(_stop(opened.id, run.id))
 
@@ -205,7 +195,7 @@ class TestStopProjectConversation:
         run = open_conversation(
             session, other, recipebox, state=SessionState.RUNNING, opener=service_user
         )
-        _sign_in(client)
+        sign_in(client)
 
         for unknown in (run.id, uuid.uuid4()):
             response = client.post(_stop(opened.id, unknown))
@@ -229,7 +219,7 @@ class TestStopProjectConversation:
         chat = open_chat(session, opened)
         chat.state_code = SessionState.RUNNING
         session.flush()
-        _sign_in(client)
+        sign_in(client)
 
         response = client.post(_stop(opened.id, chat.id))
 
@@ -241,7 +231,7 @@ class TestStopProjectConversation:
     def test_without_editor_it_is_refused(
         self, client: FlaskClient, opened: Project
     ) -> None:
-        _sign_in(client, roles=())
+        sign_in(client, roles=())
 
         assert client.post(_stop(opened.id, uuid.uuid4())).status_code == 403
 

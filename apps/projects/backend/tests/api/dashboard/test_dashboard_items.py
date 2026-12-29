@@ -14,6 +14,7 @@ from tests.api.dashboard.support import _busy
 from tests.support import transcripts
 from tests.support.dashboard import Record
 from tests.support.fake_collector import ServedFakeCollector
+from tests.support.sign_in import sign_in
 from tests.support.transcripts import OPUS, STARTED
 
 ITEMS = "/api/projects/ui/dashboard/items"
@@ -136,10 +137,7 @@ class TestGetItems:
         assert client.get(ITEMS).status_code == 400
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
-        client.post(
-            "/api/projects/testing/auth/session",
-            json={"subject": "someone", "roles": []},
-        )
+        sign_in(client, "someone", roles=[])
 
         assert client.get(ITEMS, query_string={"state": "t=qw"}).status_code == 403
 
@@ -227,10 +225,7 @@ class TestGetConversationCalls:
     def test_without_editor_it_is_refused(
         self, client: FlaskClient, worked: Record
     ) -> None:
-        client.post(
-            "/api/projects/testing/auth/session",
-            json={"subject": "someone", "roles": []},
-        )
+        sign_in(client, "someone", roles=[])
 
         assert (
             client.get(

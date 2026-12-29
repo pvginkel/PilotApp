@@ -2,7 +2,6 @@
 
 from datetime import UTC, datetime
 
-from flask.testing import FlaskClient
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
@@ -21,14 +20,6 @@ STEPS = [
 
 
 """A work item's list of steps, as its status carries it."""
-
-
-def sign_in(client: FlaskClient, subject: str) -> None:
-    response = client.post(
-        "/api/projects/testing/auth/session",
-        json={"subject": subject, "roles": ["editor"]},
-    )
-    assert response.status_code == 201, response.get_json()
 
 
 def _work_item(

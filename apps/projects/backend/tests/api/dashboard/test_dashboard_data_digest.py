@@ -13,6 +13,7 @@ from app.dashboard.digest import GAP_MIN_MOST
 from app.dashboard.search import NUMBER_MOST
 from tests.api.dashboard.support import IN_WORDS, MASTER_DATA
 from tests.support.dashboard import Record, labelled
+from tests.support.sign_in import sign_in
 from tests.support.transcripts import STARTED
 
 THINGS = "/api/projects/dashboard/things"
@@ -114,10 +115,7 @@ class TestFindThings:
         assert response.status_code == 404
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
-        client.post(
-            "/api/projects/testing/auth/session",
-            json={"subject": "someone", "roles": []},
-        )
+        sign_in(client, "someone", roles=[])
 
         assert client.get(THINGS, query_string={"words": "soup"}).status_code == 403
 
@@ -329,10 +327,7 @@ class TestDigest:
         assert client.get(DIGEST, query_string=query).status_code == 400
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
-        client.post(
-            "/api/projects/testing/auth/session",
-            json={"subject": "someone", "roles": []},
-        )
+        sign_in(client, "someone", roles=[])
 
         assert (
             client.get(DIGEST, query_string={"thing": "project:1"}).status_code == 403

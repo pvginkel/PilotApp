@@ -21,7 +21,8 @@ from app.services.container import ServiceContainer
 from app.services.session_record_service import SessionRecordService
 from app.services.session_stream_service import STREAM_VIEWS
 from app.services.sse_connection_manager import SSEConnection, SSEConnectionManager
-from tests.api.sessions.support import SUBJECT, sign_in
+from tests.api.sessions.support import SUBJECT
+from tests.support.sign_in import sign_in
 from tests.support.supervisor import metric_value
 from tests.support.unrouted_requests import UnroutedRequests
 from tests.support.uses import ProbeUse, probe_session
@@ -538,10 +539,7 @@ class TestTheEditorGate:
     def test_the_routes_refuse_a_caller_without_the_editor_role(
         self, app: Flask, client: FlaskClient, project_session: models.Session
     ) -> None:
-        response = client.post(
-            "/api/projects/testing/auth/session", json={"subject": SUBJECT, "roles": []}
-        )
-        assert response.status_code == 201
+        sign_in(client, SUBJECT, roles=[])
         url = f"/api/projects/ui/sessions/{project_session.id}"
         body = {"request_id": "req-1", "view": "chat"}
 

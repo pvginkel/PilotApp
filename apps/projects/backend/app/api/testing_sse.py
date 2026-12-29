@@ -122,8 +122,7 @@ def start_test_task(
 
     # This blueprint sits outside api_bp, so no auth hook runs here and the
     # task gets no subject. Its events go to the local admin's connections with
-    # OIDC off (how the Playwright backend and the integration tests run), and
-    # to nobody with OIDC on.
+    # sign-in off, and to nobody with it on.
     result = task_service.start_task(task, caller_subject=None, **payload.params)
     response = TaskStartResponseSchema(task_id=result.task_id, status="started")
     return jsonify(response.model_dump()), 200

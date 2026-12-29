@@ -17,6 +17,7 @@ from tests.api.dashboard.support import SETUP_ROOM, _busy
 from tests.support import transcripts
 from tests.support.dashboard import Record, held
 from tests.support.labels import work_unit
+from tests.support.sign_in import sign_in
 from tests.support.transcripts import OPUS, STARTED
 
 SERIES = "/api/projects/ui/dashboard/series"
@@ -268,10 +269,7 @@ class TestGetSeries:
         assert client.get(SERIES).status_code == 400
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
-        client.post(
-            "/api/projects/testing/auth/session",
-            json={"subject": "someone", "roles": []},
-        )
+        sign_in(client, "someone", roles=[])
 
         assert client.get(SERIES, query_string={"state": "p=time"}).status_code == 403
 
@@ -341,10 +339,7 @@ class TestGetSeriesEvents:
         assert client.get(EVENTS).status_code == 400
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
-        client.post(
-            "/api/projects/testing/auth/session",
-            json={"subject": "someone", "roles": []},
-        )
+        sign_in(client, "someone", roles=[])
 
         assert client.get(EVENTS, query_string={"state": "p=time"}).status_code == 403
 
@@ -487,10 +482,7 @@ class TestGetLanes:
         assert client.get(LANES).status_code == 400
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
-        client.post(
-            "/api/projects/testing/auth/session",
-            json={"subject": "someone", "roles": []},
-        )
+        sign_in(client, "someone", roles=[])
 
         assert client.get(LANES, query_string={"state": "p=lanes"}).status_code == 403
 

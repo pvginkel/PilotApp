@@ -29,9 +29,9 @@ from tests.api.sessions.support import (
     _in_pilots_own,
     _job,
     _work_item,
-    sign_in,
 )
 from tests.support.environments import reported_environment
+from tests.support.sign_in import sign_in
 from tests.support.supervisor import Supervise
 
 
@@ -323,10 +323,7 @@ class TestResumeSession:
     def test_without_the_editor_role_it_is_403(
         self, client: FlaskClient, project_session: models.Session
     ) -> None:
-        response = client.post(
-            "/api/projects/testing/auth/session", json={"subject": SUBJECT, "roles": []}
-        )
-        assert response.status_code == 201
+        sign_in(client, SUBJECT, roles=[])
 
         response = client.post(f"/api/projects/ui/sessions/{project_session.id}/resume")
 
@@ -475,10 +472,7 @@ class TestRetrySession:
     def test_without_the_editor_role_it_is_403(
         self, client: FlaskClient, project_session: models.Session
     ) -> None:
-        response = client.post(
-            "/api/projects/testing/auth/session", json={"subject": SUBJECT, "roles": []}
-        )
-        assert response.status_code == 201
+        sign_in(client, SUBJECT, roles=[])
 
         response = client.post(f"/api/projects/ui/sessions/{project_session.id}/retry")
 

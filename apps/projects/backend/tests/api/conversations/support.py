@@ -50,16 +50,6 @@ ROOT = "/api/projects/conversations"
 Services = tuple[SessionStartService, RelayService]
 
 
-def _sign_in(
-    client: FlaskClient, subject: str, roles: tuple[str, ...] = ("editor",)
-) -> None:
-    response = client.post(
-        "/api/projects/testing/auth/session",
-        json={"subject": subject, "name": None, "email": None, "roles": list(roles)},
-    )
-    assert response.status_code == 201, response.get_json()
-
-
 def _stamp(at: datetime) -> str:
     """A time as the API writes it."""
     return at.isoformat().replace("+00:00", "Z")

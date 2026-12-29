@@ -17,6 +17,7 @@ from app.services.container import ServiceContainer
 from app.services.sse_connection_manager import SSEConnectionManager
 from app.services.usage_halts import UsageWatcher
 from app.services.usage_service import UsageService
+from tests.support.sign_in import sign_in
 from tests.support.supervisor import Supervise
 
 OVERRULES = "/api/projects/ui/quota-overrules"
@@ -44,11 +45,7 @@ def _sign_in(
     subject: str = "subject-ada",
     roles: tuple[str, ...] = ("editor",),
 ) -> None:
-    response = client.post(
-        "/api/projects/testing/auth/session",
-        json={"subject": subject, "name": "Ada Example", "roles": list(roles)},
-    )
-    assert response.status_code == 201
+    sign_in(client, subject, roles=roles, name="Ada Example")
 
 
 class _Watcher:

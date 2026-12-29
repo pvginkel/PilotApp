@@ -12,6 +12,7 @@ from app.models.reference import SessionState
 from app.schemas.testing_record import InventedProjectCreateSchema
 from app.services.container import ServiceContainer
 from tests.support.adoption import FIRST_MENUS
+from tests.support.sign_in import sign_in
 
 PROJECTS = "/api/projects/ui/projects"
 
@@ -33,11 +34,7 @@ def _sign_in(
     subject: str = "subject-ada",
     roles: tuple[str, ...] = ("editor",),
 ) -> None:
-    response = client.post(
-        "/api/projects/testing/auth/session",
-        json={"subject": subject, "name": "Ada Example", "roles": list(roles)},
-    )
-    assert response.status_code == 201
+    sign_in(client, subject, roles=roles, name="Ada Example")
 
 
 def _run(

@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session as DbSession
 from app.models import CustomRatio, QuickFilter, SavedView, User
 from app.models.reference import Origin, UserKind
 from tests.support import workflow_views
+from tests.support.sign_in import sign_in
 
 VIEWS = "/api/projects/ui/dashboard/saved-views"
 FAVOURITES = "/api/projects/ui/dashboard/favourites"
@@ -36,11 +37,7 @@ def _sign_in(
     subject: str = "subject-ada",
     roles: tuple[str, ...] = ("editor",),
 ) -> None:
-    response = client.post(
-        "/api/projects/testing/auth/session",
-        json={"subject": subject, "name": "Ada Example", "roles": list(roles)},
-    )
-    assert response.status_code == 201
+    sign_in(client, subject, roles=roles, name="Ada Example")
 
 
 def _error(response: Any) -> str:

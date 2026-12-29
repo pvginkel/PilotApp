@@ -6,7 +6,6 @@ import threading
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-import httpx
 import pytest
 from flask import Flask
 from sqlalchemy import select
@@ -389,21 +388,16 @@ class TestRequireCore:
                 app_settings=AppSettings(core_url=core.url),
             )
             try:
-                wait_for_the_sign_in_check(app)
+                wait_for_the_sign_in_check(app.container.auth_service())
             finally:
                 _dispose_app(app)
 
     @pytest.fixture
     def production(self, app: Flask, test_settings: Settings) -> Settings:
-        """A stage's, with the settings of Keycloak that a stage still has."""
         return test_settings.model_copy(
             update={
                 "database_url": app.config["SQLALCHEMY_DATABASE_URI"],
                 "flask_env": "production",
-                "oidc_enabled": True,
-                "oidc_issuer_url": "https://sign-in.example.com/realms/example",
-                "oidc_client_id": "example-app",
-                "oidc_client_secret": "a-secret",
             }
         )
 
@@ -426,15 +420,8 @@ class TestRequireCore:
                 ),
             )
 
-    def test_a_command_runs_without_core_and_asks_keycloak_nothing(
-        self, production: Settings, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        asked: list[object] = []
-        monkeypatch.setattr(httpx, "get", lambda *args, **_: asked.append(args))
-
+    def test_a_command_runs_without_core(self, production: Settings) -> None:
         _dispose_app(_create_test_app(production, AppSettings()))
-
-        assert asked == []
 
 
 class TestSupervisorWiring:

@@ -5,9 +5,6 @@ cancelled, so a request the gate lets through answers 200 and one it refuses
 answers 403 with the task untouched. A task answers only the subject that
 started it, so the task runs under the caller's subject: what decides the
 outcome is the caller's role, not the task's owner.
-
-``/api/projects/ui/auth/self`` reads the access token from the cookie only, as the
-browser sends it, never from an Authorization header, so the token tests send it there.
 """
 
 import logging
@@ -23,6 +20,7 @@ from werkzeug.test import TestResponse
 from app.schemas.task_schema import TaskStatus
 from app.services.base_task import BaseTask, ProgressHandle
 from tests.support.core import RunningCore
+from tests.support.sign_in import sign_in
 
 SUBJECT = "someone"
 
@@ -71,31 +69,23 @@ def _task_status(app: Flask, task_id: str) -> TaskStatus:
     return task_info.status
 
 
-class TestTestingSessions:
-    """The suites' testing-auth sessions carry the roles their test gives them."""
-
-    def _sign_in(self, client: FlaskClient, roles: list[str]) -> None:
-        response = client.post(
-            "/api/projects/testing/auth/session",
-            json={"subject": SUBJECT, "roles": roles},
-        )
-        assert response.status_code == 201
+class TestThePagesCookie:
+    """A person's sign-in, whose token the browser sends as a cookie."""
 
     @pytest.mark.parametrize("roles", [[], ["admin"], ["reader"]])
-    def test_session_without_editor_is_refused(
+    def test_a_person_without_editor_is_refused(
         self, app: Flask, client: FlaskClient, task_id: str, roles: list[str]
     ) -> None:
-        self._sign_in(client, roles)
+        sign_in(client, SUBJECT, roles=roles)
 
         assert _read(client, task_id).status_code == 403
         assert _write(client, task_id).status_code == 403
         assert _task_status(app, task_id) != TaskStatus.CANCELLED
-        assert client.get("/api/projects/ui/auth/self").status_code == 403
 
-    def test_session_with_editor_is_served(
+    def test_a_person_with_editor_is_served(
         self, app: Flask, client: FlaskClient, task_id: str
     ) -> None:
-        self._sign_in(client, ["editor"])
+        sign_in(client, SUBJECT, roles=["editor"])
 
         read = _read(client, task_id)
         assert read.status_code == 200
@@ -104,22 +94,13 @@ class TestTestingSessions:
         assert _write(client, task_id).status_code == 200
         assert _task_status(app, task_id) == TaskStatus.CANCELLED
 
-        me = client.get("/api/projects/ui/auth/self")
-        assert me.status_code == 200
-        assert me.get_json()["roles"] == ["editor"]
 
-
-class TestOidcTokens:
-    """A real token's role is the one that Core lets somebody in by."""
+class TestABearer:
+    """The token of a call with an Authorization header."""
 
     @staticmethod
     def _bearer(token: str) -> dict[str, str]:
         return {"Authorization": f"Bearer {token}"}
-
-    @staticmethod
-    def _self(client: FlaskClient, token: str) -> TestResponse:
-        client.set_cookie("access_token", token)
-        return client.get("/api/projects/ui/auth/self")
 
     @pytest.mark.parametrize("roles", [[], ["admin"], ["reader"]])
     def test_token_without_editor_is_refused(
@@ -130,13 +111,11 @@ class TestOidcTokens:
         core: RunningCore,
         roles: list[str],
     ) -> None:
-        token = core.token(SUBJECT, roles)
-        headers = self._bearer(token)
+        headers = self._bearer(core.token(SUBJECT, roles))
 
         assert _read(oidc_client, oidc_task_id, headers=headers).status_code == 403
         assert _write(oidc_client, oidc_task_id, headers=headers).status_code == 403
         assert _task_status(oidc_app, oidc_task_id) != TaskStatus.CANCELLED
-        assert self._self(oidc_client, token).status_code == 403
 
     def test_token_with_the_editor_role_is_served(
         self,
@@ -145,16 +124,11 @@ class TestOidcTokens:
         oidc_task_id: str,
         core: RunningCore,
     ) -> None:
-        token = core.token(SUBJECT)
-        headers = self._bearer(token)
+        headers = self._bearer(core.token(SUBJECT))
 
         assert _read(oidc_client, oidc_task_id, headers=headers).status_code == 200
         assert _write(oidc_client, oidc_task_id, headers=headers).status_code == 200
         assert _task_status(oidc_app, oidc_task_id) == TaskStatus.CANCELLED
-
-        me = self._self(oidc_client, token)
-        assert me.status_code == 200
-        assert me.get_json()["roles"] == ["editor"]
 
     def test_a_signed_in_request_logs_the_subject_and_never_the_email(
         self,
@@ -173,13 +147,11 @@ class TestOidcTokens:
                 ).status_code
                 == 200
             )
-            assert self._self(oidc_client, token).status_code == 200
 
         messages = [record.getMessage() for record in caplog.records]
         for expected in (
             "Token validated successfully for subject=",
             "Request authenticated: subject=",
-            "Returned user info for subject=",
         ):
             assert any(
                 expected in message and f"subject={SUBJECT}" in message
@@ -191,13 +163,11 @@ class TestOidcTokens:
         self, oidc_client: FlaskClient, oidc_task_id: str
     ) -> None:
         assert _read(oidc_client, oidc_task_id).status_code == 401
-        assert oidc_client.get("/api/projects/ui/auth/self").status_code == 401
 
 
-def test_without_oidc_every_call_is_served(
+def test_with_sign_in_off_every_call_is_served(
     app: Flask, client: FlaskClient, task_id: str
 ) -> None:
-    """The dev stack runs with OIDC off and no session: nothing is gated."""
+    """The dev stack runs so: nothing is gated."""
     assert _read(client, task_id).status_code == 200
     assert _write(client, task_id).status_code == 200
-    assert client.get("/api/projects/ui/auth/self").status_code == 200

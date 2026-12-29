@@ -14,6 +14,7 @@ from app.dashboard.bounds import Bounds
 from app.services.container import ServiceContainer
 from tests.api.dashboard.support import DAY, HOUR, IN_WORDS, MASTER_DATA, SETUP_ROOM
 from tests.support.dashboard import Record, held
+from tests.support.sign_in import sign_in
 from tests.support.transcripts import OPUS, STARTED
 
 
@@ -264,10 +265,7 @@ class TestGetViewInWords:
         assert client.get(IN_WORDS).status_code == 400
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
-        client.post(
-            "/api/projects/testing/auth/session",
-            json={"subject": "someone", "roles": []},
-        )
+        sign_in(client, "someone", roles=[])
 
         assert client.get(IN_WORDS, query_string={"state": ""}).status_code == 403
 
@@ -476,10 +474,7 @@ class TestGetMasterData:
         assert response.get_json()["code"] == "QUERY_BUSY"
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
-        client.post(
-            "/api/projects/testing/auth/session",
-            json={"subject": "someone", "roles": []},
-        )
+        sign_in(client, "someone", roles=[])
 
         assert client.get(MASTER_DATA, query_string={"part": "time"}).status_code == 403
 

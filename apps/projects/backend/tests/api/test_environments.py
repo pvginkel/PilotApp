@@ -27,6 +27,7 @@ from tests.support.environments import (
     store_environment,
 )
 from tests.support.fake_controller import ServedFakeController
+from tests.support.sign_in import sign_in
 from tests.support.supervisor import wait_until
 
 ENVIRONMENTS = "/api/projects/ui/environments"
@@ -35,9 +36,7 @@ FOLDERS = f"{ENVIRONMENTS}/{ENV}/folders"
 
 
 def _refused(client: FlaskClient) -> None:
-    client.post(
-        "/api/projects/testing/auth/session", json={"subject": "someone", "roles": []}
-    )
+    sign_in(client, "someone", roles=[])
 
 
 def _answer(state: str, **failure: str) -> dict[str, str | None]:

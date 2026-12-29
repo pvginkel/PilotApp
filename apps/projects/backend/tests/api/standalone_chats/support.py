@@ -3,7 +3,6 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from flask.testing import FlaskClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
@@ -44,14 +43,6 @@ TITLE = "Why the badge renders twice"
 
 
 THREAD = "thread-1"
-
-
-def _sign_in(client: FlaskClient, subject: str = SUBJECT) -> None:
-    response = client.post(
-        "/api/projects/testing/auth/session",
-        json={"subject": subject, "roles": ["editor"]},
-    )
-    assert response.status_code == 201, response.get_json()
 
 
 def _stamp(at: datetime) -> str:

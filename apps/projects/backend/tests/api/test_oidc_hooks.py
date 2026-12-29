@@ -13,7 +13,7 @@ from werkzeug.test import TestResponse
 from app.models import Project
 from tests.support.core import RunningCore, a_port_where_nobody_answers, tampered
 
-SELF = "/api/projects/ui/auth/self"
+PERSON = "/api/projects/ui/people/self"
 STREAMS = ["/api/projects/ui/sse/stream", "/api/projects/sse/stream"]
 
 
@@ -26,11 +26,10 @@ def _signed_in(app: Flask, tokens: dict[str, str]) -> FlaskClient:
 
 
 def _calls(browser: FlaskClient, project: Project) -> list[TestResponse]:
-    """A read of a person's, a write, who they are, and another program's read."""
+    """A read of a person's, a write, and another program's read."""
     return [
-        browser.get("/api/projects/ui/people/self"),
+        browser.get(PERSON),
         browser.post(f"/api/projects/ui/projects/{project.id}/membership"),
-        browser.get(SELF),
         browser.get("/api/projects/projects"),
     ]
 
@@ -139,20 +138,20 @@ class TestACoreThatComesAndGoes:
     ) -> None:
         with a_port_where_nobody_answers() as port:
             app = gated_app_of(f"http://127.0.0.1:{port}")
-            assert app.test_client().get(SELF).status_code == 503
+            assert app.test_client().get(PERSON).status_code == 503
 
         core = RunningCore(core_database, tmp_path, port)
         try:
             signed_in = _signed_in(app, core.sign_in())
             over = _signed_in(app, core.sign_in(expires_in=-60))
             deadline = time.perf_counter() + 30
-            while signed_in.get(SELF).status_code == 503:
+            while signed_in.get(PERSON).status_code == 503:
                 assert time.perf_counter() < deadline
                 time.sleep(0.05)
             for _ in ("while it is there", "once it is gone"):
-                assert signed_in.get(SELF).status_code == 200
-                assert over.get(SELF).status_code == 401
-                assert app.test_client().get(SELF).status_code == 401
+                assert signed_in.get(PERSON).status_code == 200
+                assert over.get(PERSON).status_code == 401
+                assert app.test_client().get(PERSON).status_code == 401
                 core.stop()
         finally:
             core.stop()

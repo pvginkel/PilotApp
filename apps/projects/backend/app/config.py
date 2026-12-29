@@ -14,7 +14,7 @@ Usage:
 Fields are organized by feature flag so each group can be independently enabled:
 - Core (always present): Flask, stage, CORS, tasks, metrics, shutdown, logging
 - use_database: DATABASE_URL, pool settings, diagnostics, engine options
-- use_oidc: BASEURL, all OIDC_* settings
+- use_oidc: BASEURL
 - use_s3: all S3_* settings
 - use_sse: SSE_*, FRONTEND_VERSION_URL
 
@@ -226,36 +226,7 @@ class Environment(BaseSettings):
 
     BASEURL: str = Field(
         default="http://localhost:3500",
-        description="Base URL for the application (infers OIDC_COOKIE_SECURE; the OIDC redirect URIs come from the request origin)",
-    )
-    OIDC_ENABLED: bool = Field(default=False, description="Enable OIDC authentication")
-    OIDC_ISSUER_URL: str | None = Field(
-        default=None,
-        description="OIDC issuer URL (e.g., https://auth.example.com/realms/myapp)",
-    )
-    OIDC_CLIENT_ID: str | None = Field(default=None, description="OIDC client ID")
-    OIDC_CLIENT_SECRET: str | None = Field(
-        default=None, description="OIDC client secret (confidential client)"
-    )
-    OIDC_SCOPES: str = Field(
-        default="openid profile email", description="Space-separated OIDC scopes"
-    )
-    OIDC_COOKIE_NAME: str = Field(
-        default="access_token", description="Cookie name for storing JWT access token"
-    )
-    OIDC_COOKIE_SECURE: bool | None = Field(
-        default=None,
-        description="Secure flag for cookie (inferred from BASEURL if None)",
-    )
-    OIDC_COOKIE_SAMESITE: str = Field(
-        default="Lax", description="SameSite attribute for cookie"
-    )
-    OIDC_COOKIE_PARTITIONED: bool = Field(
-        default=False,
-        description="Partitioned (CHIPS) attribute for cookies, needed for cross-origin iframe embedding",
-    )
-    OIDC_REFRESH_COOKIE_NAME: str = Field(
-        default="refresh_token", description="Cookie name for storing refresh token"
+        description="Base URL for the application, which the links it hands out begin with",
     )
 
     # ── use_sse ────────────────────────────────────────────────────────
@@ -332,16 +303,6 @@ class Settings(BaseModel):
     # ── use_oidc ───────────────────────────────────────────────────────
 
     baseurl: str = "http://localhost:3500"
-    oidc_enabled: bool = False
-    oidc_issuer_url: str | None = None
-    oidc_client_id: str | None = None
-    oidc_client_secret: Annotated[str | None, Sensitive] = None
-    oidc_scopes: str = "openid profile email"
-    oidc_cookie_name: str = "access_token"
-    oidc_cookie_secure: bool = False  # Resolved: inferred from baseurl via load()
-    oidc_cookie_samesite: str = "Lax"
-    oidc_cookie_partitioned: bool = False
-    oidc_refresh_cookie_name: str = "refresh_token"
 
     # ── use_sse ────────────────────────────────────────────────────────
 
@@ -409,15 +370,6 @@ class Settings(BaseModel):
                 "(current value is the insecure default)"
             )
 
-        # OIDC settings required when OIDC is enabled (any environment)
-        if self.oidc_enabled:
-            if not self.oidc_issuer_url:
-                errors.append("OIDC_ISSUER_URL is required when OIDC_ENABLED=True")
-            if not self.oidc_client_id:
-                errors.append("OIDC_CLIENT_ID is required when OIDC_ENABLED=True")
-            if not self.oidc_client_secret:
-                errors.append("OIDC_CLIENT_SECRET is required when OIDC_ENABLED=True")
-
         if errors:
             raise ConfigurationError(
                 "Configuration validation failed:\n  - " + "\n  - ".join(errors)
@@ -441,12 +393,6 @@ class Settings(BaseModel):
         """
         if env is None:
             env = Environment()
-
-        # Resolve OIDC cookie secure: explicit setting takes priority, else infer from baseurl
-        if env.OIDC_COOKIE_SECURE is not None:
-            oidc_cookie_secure = env.OIDC_COOKIE_SECURE
-        else:
-            oidc_cookie_secure = env.BASEURL.startswith("https://")
 
         # Testing mode takes the small test pool, unless DB_POOL_SIZE or
         # DB_POOL_MAX_OVERFLOW is set explicitly (each one on its own).
@@ -500,16 +446,6 @@ class Settings(BaseModel):
             sqlalchemy_engine_options=sqlalchemy_engine_options,
             # use_oidc
             baseurl=env.BASEURL.rstrip("/"),
-            oidc_enabled=env.OIDC_ENABLED,
-            oidc_issuer_url=env.OIDC_ISSUER_URL,
-            oidc_client_id=env.OIDC_CLIENT_ID,
-            oidc_client_secret=env.OIDC_CLIENT_SECRET,
-            oidc_scopes=env.OIDC_SCOPES,
-            oidc_cookie_name=env.OIDC_COOKIE_NAME,
-            oidc_cookie_secure=oidc_cookie_secure,
-            oidc_cookie_samesite=env.OIDC_COOKIE_SAMESITE,
-            oidc_cookie_partitioned=env.OIDC_COOKIE_PARTITIONED,
-            oidc_refresh_cookie_name=env.OIDC_REFRESH_COOKIE_NAME,
             # use_sse
             frontend_version_url=env.FRONTEND_VERSION_URL,
             sse_heartbeat_interval=env.SSE_HEARTBEAT_INTERVAL,

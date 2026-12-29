@@ -6548,21 +6548,6 @@
         "title": "SetupStepSchema",
         "type": "object"
       },
-      "ForceErrorQuerySchema.e510e64": {
-        "description": "Query parameters for force-error endpoint.",
-        "properties": {
-          "status": {
-            "description": "HTTP status code to return on next /api/projects/ui/auth/self request",
-            "title": "Status",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "status"
-        ],
-        "title": "ForceErrorQuerySchema",
-        "type": "object"
-      },
       "ForceSSECallbackErrorQuerySchema.6b6ce9f": {
         "description": "Query parameters for /api/projects/testing/sse/force-callback-error.",
         "properties": {
@@ -30939,105 +30924,6 @@
         "title": "TaskStartResponseSchema",
         "type": "object"
       },
-      "TestSessionCreateSchema.e510e64": {
-        "description": "Request schema for creating a test authentication session.",
-        "properties": {
-          "email": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "User email address",
-            "title": "Email"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "User display name",
-            "title": "Name"
-          },
-          "roles": {
-            "description": "User roles",
-            "items": {
-              "type": "string"
-            },
-            "title": "Roles",
-            "type": "array"
-          },
-          "subject": {
-            "description": "User subject identifier (sub claim)",
-            "title": "Subject",
-            "type": "string"
-          }
-        },
-        "required": [
-          "subject"
-        ],
-        "title": "TestSessionCreateSchema",
-        "type": "object"
-      },
-      "TestSessionResponseSchema.e510e64": {
-        "description": "Response schema for test session creation.",
-        "properties": {
-          "email": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "User email address",
-            "title": "Email"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "User display name",
-            "title": "Name"
-          },
-          "roles": {
-            "description": "User roles",
-            "items": {
-              "type": "string"
-            },
-            "title": "Roles",
-            "type": "array"
-          },
-          "subject": {
-            "description": "User subject identifier",
-            "title": "Subject",
-            "type": "string"
-          }
-        },
-        "required": [
-          "subject",
-          "roles"
-        ],
-        "title": "TestSessionResponseSchema",
-        "type": "object"
-      },
       "TestingSyncAnswerRequestSchema.05888e5": {
         "description": "A person's answer to a block of a document of the store's tree.",
         "properties": {
@@ -34748,56 +34634,6 @@
           "share"
         ],
         "title": "UsageProductSchema",
-        "type": "object"
-      },
-      "UserInfoResponseSchema.a535b8c": {
-        "description": "Response schema for current user information.",
-        "properties": {
-          "email": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "User email address",
-            "title": "Email"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "User display name",
-            "title": "Name"
-          },
-          "roles": {
-            "description": "User roles",
-            "items": {
-              "type": "string"
-            },
-            "title": "Roles",
-            "type": "array"
-          },
-          "subject": {
-            "description": "User subject (sub claim from JWT)",
-            "title": "Subject",
-            "type": "string"
-          }
-        },
-        "required": [
-          "subject",
-          "email",
-          "name",
-          "roles"
-        ],
-        "title": "UserInfoResponseSchema",
         "type": "object"
       },
       "ValidationError.6a07bef": {
@@ -39731,16 +39567,6 @@
         "x-required-role": "editor"
       }
     },
-    "/api/projects/public/auth/callback": {
-      "get": {
-        "description": "Exchanges authorization code for tokens and sets access token cookie.\n\nQuery Parameters:     code: Authorization code from OIDC provider     state: CSRF token from OIDC provider\n\nReturns:     302: Redirect to original redirect URL with access token cookie set     400: Invalid or missing callback parameters     401: Token exchange failed     503: No sign-in can be checked yet",
-        "operationId": "get__api_projects_public_auth_callback",
-        "parameters": [],
-        "responses": {},
-        "summary": "Handle OIDC callback after user authorization.",
-        "tags": []
-      }
-    },
     "/api/projects/repositories": {
       "get": {
         "description": "Returns:     200: The index, read from the controller now     401: No one is signed in     403: The caller lacks the editor role     409: No controller is configured     502: The controller did not answer, or failed",
@@ -40201,79 +40027,6 @@
           }
         },
         "summary": "The manifest reconcile (design 1 §5.5 step 2): the store's tree as its sidecar sees it in, the manifest and the three lists that make the tree match it out.",
-        "tags": []
-      }
-    },
-    "/api/projects/testing/auth/clear": {
-      "post": {
-        "description": "Returns:     204: Session cleared successfully with cookie invalidated",
-        "operationId": "post__api_projects_testing_auth_clear",
-        "parameters": [],
-        "responses": {},
-        "summary": "Clear the current test session for test isolation.",
-        "tags": []
-      }
-    },
-    "/api/projects/testing/auth/force-error": {
-      "post": {
-        "description": "This is a single-shot error - subsequent requests resume normal behavior.\n\nQuery Parameters:     status: HTTP status code to return (e.g., 500, 503)\n\nReturns:     204: Error configured successfully",
-        "operationId": "post__api_projects_testing_auth_force-error",
-        "parameters": [
-          {
-            "description": "HTTP status code to return on next /api/projects/ui/auth/self request",
-            "in": "query",
-            "name": "status",
-            "required": true,
-            "schema": {
-              "description": "HTTP status code to return on next /api/projects/ui/auth/self request",
-              "title": "Status",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {},
-        "summary": "Configure /api/projects/ui/auth/self to return an error on the next request.",
-        "tags": []
-      }
-    },
-    "/api/projects/testing/auth/session": {
-      "post": {
-        "description": "Sets the same session cookie that the real OIDC callback would set, allowing Playwright tests to authenticate without a running IdP.\n\nReturns:     201: Session created successfully with session cookie set",
-        "operationId": "post__api_projects_testing_auth_session",
-        "parameters": [],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TestSessionCreateSchema.e510e64"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TestSessionResponseSchema.e510e64"
-                }
-              }
-            },
-            "description": "Created"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationError.6a07bef"
-                }
-              }
-            },
-            "description": "Bad Request"
-          }
-        },
-        "summary": "Create an authenticated test session, bypassing the real OIDC flow.",
         "tags": []
       }
     },
@@ -44371,57 +44124,6 @@
         "summary": "Stream an attachment's bytes, with its file's name and its length.",
         "tags": [],
         "x-required-role": "editor"
-      }
-    },
-    "/api/projects/ui/auth/login": {
-      "get": {
-        "description": "Generates authorization URL and redirects to OIDC provider. PKCE state is encrypted into the OAuth state parameter. The ``redirect_uri`` is the callback on the origin the request came in on, so the app signs in on every hostname it is served on (each one registered at the IdP).\n\nQuery Parameters:     redirect: Path to redirect to after successful login (required)\n\nReturns:     302: Redirect to OIDC provider authorization endpoint     400: Missing or invalid redirect parameter",
-        "operationId": "get__api_projects_ui_auth_login",
-        "parameters": [],
-        "responses": {},
-        "summary": "Initiate OIDC login flow with PKCE.",
-        "tags": []
-      }
-    },
-    "/api/projects/ui/auth/logout": {
-      "get": {
-        "description": "Clears access token cookie and redirects to OIDC provider's logout endpoint to terminate the session at the IdP level.\n\nQuery Parameters:     redirect: Path to redirect to after logout (default: /)\n\nReturns:     302: Redirect to OIDC logout endpoint (or direct redirect if OIDC disabled)     400: Invalid redirect parameter",
-        "operationId": "get__api_projects_ui_auth_logout",
-        "parameters": [],
-        "responses": {},
-        "summary": "Log out current user.",
-        "tags": []
-      }
-    },
-    "/api/projects/ui/auth/self": {
-      "get": {
-        "description": "This endpoint is @public, so the request hook resolves the caller without answering 401 itself, and the handler answers 401 when no one is signed in. A caller without the role gets 403 from the hook. With sign-in off, the caller is the local admin.\n\nReturns:     200: User information     401: No valid token provided, or it is invalid or has run out     403: User authenticated but without the role that lets somebody in     503: No sign-in can be checked yet",
-        "operationId": "get__api_projects_ui_auth_self",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UserInfoResponseSchema.a535b8c"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationError.6a07bef"
-                }
-              }
-            },
-            "description": "Bad Request"
-          }
-        },
-        "summary": "Get current authenticated user information.",
-        "tags": []
       }
     },
     "/api/projects/ui/chat": {

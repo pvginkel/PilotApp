@@ -35,11 +35,11 @@ from tests.api.standalone_chats.support import (
     _chat,
     _environment,
     _run,
-    _sign_in,
     _stamp,
     _turn,
 )
 from tests.support.fake_controller import ServedFakeController
+from tests.support.sign_in import sign_in
 
 pytestmark = pytest.mark.usefixtures("store")
 
@@ -104,7 +104,7 @@ class TestThePick:
         _environment(session, "example-camp-0a0b0c", name="Camp-0", state=GONE)
         chat = _chat(session, env_id="example-camp-0a0b0c")
         _run(session, chat, at=_ago(30), closed=_ago(20))
-        _sign_in(client)
+        sign_in(client)
 
         response = client.put(
             f"{CHATS}/{chat.id}/environment", json={"environment_id": ENV}
@@ -130,7 +130,7 @@ class TestThePick:
         _environment(session, "example-camp-0a0b0c", name="Camp-0", state=GONE)
         chat = _chat(session, env_id="example-camp-0a0b0c")
         _run(session, chat, at=_ago(30), closed=_ago(20))
-        _sign_in(client, "subject-new")
+        sign_in(client, "subject-new")
 
         response = client.put(
             f"{CHATS}/{chat.id}/environment", json={"environment_id": ENV}
@@ -148,7 +148,7 @@ class TestThePick:
     ) -> None:
         chat = _chat(session, env_id=None)
         _run(session, chat, at=_ago(30), closed=_ago(20))
-        _sign_in(client)
+        sign_in(client)
 
         response = client.put(
             f"{CHATS}/{chat.id}/environment", json={"environment_id": ENV}
@@ -184,7 +184,7 @@ class TestTheReadMark:
         )
         hers = connect("req-ada", SUBJECT)
         theirs = connect("req-bea", BEA)
-        _sign_in(client)
+        sign_in(client)
 
         response = client.put(f"{CHATS}/{chat.id}/read")
 
@@ -211,7 +211,7 @@ class TestTheReadMark:
             )
         )
         session.flush()
-        _sign_in(client)
+        sign_in(client)
 
         response = client.put(f"{CHATS}/{chat.id}/read")
 
@@ -225,7 +225,7 @@ class TestTheReadMark:
         self, client: FlaskClient, session: DbSession
     ) -> None:
         chat = _chat(session)
-        _sign_in(client, "subject-new")
+        sign_in(client, "subject-new")
 
         response = client.put(f"{CHATS}/{chat.id}/read")
 
@@ -233,7 +233,7 @@ class TestTheReadMark:
         assert session.scalars(select(StandaloneChatRead)).all() == []
 
     def test_no_chat_has_the_id_404(self, client: FlaskClient, person: User) -> None:
-        _sign_in(client)
+        sign_in(client)
 
         assert client.put(f"{CHATS}/{uuid.uuid4()}/read").status_code == 404
 
@@ -243,7 +243,7 @@ class TestTheOffer:
         self, client: FlaskClient, person: User
     ) -> None:
         """F178.6, F181.5; ruling D1."""
-        _sign_in(client)
+        sign_in(client)
 
         response = client.get(f"{CHATS}/offer")
 
@@ -281,7 +281,7 @@ class TestTheRecords:
         chat, first, second = self._chat_of_two_runs(
             client.application.container, session, person
         )
-        _sign_in(client)
+        sign_in(client)
 
         body = client.get(f"{CHATS}/{chat.id}/records").get_json()
 
@@ -313,7 +313,7 @@ class TestTheRecords:
         chat, first, second = self._chat_of_two_runs(
             client.application.container, session, person
         )
-        _sign_in(client)
+        sign_in(client)
 
         page = client.get(
             f"{CHATS}/{chat.id}/records",
@@ -341,7 +341,7 @@ class TestTheRecords:
         chat = _chat(session)
         run = _run(session, chat, at=_ago(10))
         _turn(client.application.container, run, person, "Why?", at=_ago(10))
-        _sign_in(client)
+        sign_in(client)
 
         (row,) = client.get(f"{CHATS}/{chat.id}/records").get_json()["records"]
 
@@ -355,7 +355,7 @@ class TestTheRecords:
         chat = _chat(session, conversation=THREAD)
         _run(session, chat, at=_ago(90), closed=_ago(89))
         _run(session, chat, at=_ago(10), conversation=THREAD)
-        _sign_in(client)
+        sign_in(client)
 
         body = client.get(f"{CHATS}/{chat.id}/records").get_json()
 
@@ -367,7 +367,7 @@ class TestTheRecords:
         chat = _chat(session)
         _run(session, chat, at=_ago(10))
         other = _run(session, _chat(session), at=_ago(10))
-        _sign_in(client)
+        sign_in(client)
 
         response = client.get(
             f"{CHATS}/{chat.id}/records", query_string={"run": str(other.id)}
@@ -379,7 +379,7 @@ class TestTheRecords:
         )
 
     def test_no_chat_has_the_id_404(self, client: FlaskClient, person: User) -> None:
-        _sign_in(client)
+        sign_in(client)
 
         assert client.get(f"{CHATS}/{uuid.uuid4()}/records").status_code == 404
 
@@ -400,7 +400,7 @@ class TestTheStream:
         before = _run(session, chat, at=_ago(90), closed=_ago(30), conversation=THREAD)
         _turn(container, before, person, "Why?", at=_ago(90), ended=_ago(89))
         view = connect("req-ada", SUBJECT)
-        _sign_in(client)
+        sign_in(client)
 
         subscribed = client.post(
             f"{CHATS}/{chat.id}/stream", json={"request_id": "req-ada", "view": "chat"}
@@ -428,7 +428,7 @@ class TestTheStream:
         run = _run(session, chat, at=_ago(10), state=SessionState.RUNNING)
         _turn(container, run, person, "Why?", at=_ago(10))
         view = connect("req-ada", SUBJECT)
-        _sign_in(client)
+        sign_in(client)
 
         client.post(
             f"{CHATS}/{chat.id}/stream", json={"request_id": "req-ada", "view": "chat"}
@@ -454,7 +454,7 @@ class TestTheStream:
         chat = _chat(session)
         run = _run(session, chat, at=_ago(10), state=SessionState.RUNNING)
         view = connect("req-ada", SUBJECT)
-        _sign_in(client)
+        sign_in(client)
         body = {"request_id": "req-ada", "view": "chat"}
 
         client.post(f"{CHATS}/{chat.id}/stream", json=body)
@@ -477,7 +477,7 @@ class TestTheStream:
         chat = _chat(session, conversation=THREAD)
         _run(session, chat, at=_ago(90), closed=_ago(30), conversation=THREAD)
         theirs = connect("req-bea", BEA)
-        _sign_in(client)
+        sign_in(client)
 
         response = client.post(
             f"{CHATS}/{chat.id}/stream", json={"request_id": "req-bea", "view": "chat"}
@@ -505,7 +505,7 @@ class TestTheStream:
         _run(session, chat, at=_ago(90), closed=_ago(30), conversation=THREAD)
         theirs = connect("req-bea", BEA)
         mine = connect("req-ada", SUBJECT)
-        _sign_in(client)
+        sign_in(client)
 
         refused = client.post(
             f"{CHATS}/{chat.id}/stream", json={"request_id": "req-bea", "view": "chat"}
@@ -529,7 +529,7 @@ class TestTheStream:
     ) -> None:
         chat = _chat(session)
         _run(session, chat, at=_ago(10))
-        _sign_in(client)
+        sign_in(client)
 
         response = client.post(
             f"{CHATS}/{chat.id}/stream",
@@ -543,7 +543,7 @@ class TestTheStream:
         self, client: FlaskClient, connect: Connect, person: User
     ) -> None:
         connect("req-ada", SUBJECT)
-        _sign_in(client)
+        sign_in(client)
 
         response = client.post(
             f"{CHATS}/{uuid.uuid4()}/stream",

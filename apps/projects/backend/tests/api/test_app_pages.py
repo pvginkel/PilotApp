@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.models import AppPage, Project, User
 from app.models.reference import UserKind
 from app.services.app_page_service import EXPIRY_SECONDS
+from tests.support.sign_in import sign_in
 
 PAGES = "/api/projects/ui/people/self/app-pages"
 
@@ -22,16 +23,7 @@ def _sign_in(
     subject: str = "subject-ada",
     roles: tuple[str, ...] = ("editor",),
 ) -> None:
-    response = client.post(
-        "/api/projects/testing/auth/session",
-        json={
-            "subject": subject,
-            "name": "Ada Example",
-            "email": "ada@example.com",
-            "roles": list(roles),
-        },
-    )
-    assert response.status_code == 201
+    sign_in(client, subject, roles=roles, name="Ada Example", email="ada@example.com")
 
 
 def _error(response: Any) -> str:

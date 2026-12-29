@@ -14,6 +14,7 @@ from app.models import Attachment, Item, Project
 from app.models.reference import AttachmentSource, ProjectState
 from app.schemas.permalinks import LINKS_MAX
 from app.services.container import ServiceContainer
+from tests.support.sign_in import sign_in
 
 READ = "/api/projects/ui/permalinks/read"
 CAMP = "http://localhost:3500/projects/camp"
@@ -280,10 +281,7 @@ class TestReadPermalinks:
         assert client.post(READ, json=body).status_code == 400
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
-        client.post(
-            "/api/projects/testing/auth/session",
-            json={"subject": "someone", "roles": []},
-        )
+        sign_in(client, "someone", roles=[])
 
         assert client.post(READ, json={"links": [CAMP]}).status_code == 403
 

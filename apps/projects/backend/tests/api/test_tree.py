@@ -15,6 +15,7 @@ from app.models.reference import AttachmentSource
 from app.schemas.testing_record import InventedProjectCreateSchema
 from app.services.container import ServiceContainer
 from tests.support.adoption import adopted_project
+from tests.support.sign_in import sign_in
 
 ENTRIES = "/api/projects/tree/entries"
 MATCHES = "/api/projects/tree/matches"
@@ -28,11 +29,7 @@ BASE_URL = "http://localhost:3500"
 def recipes(client: FlaskClient, container: ServiceContainer, person: Any) -> Project:
     """An open project of a signed-in person's: its draft, its handbook and
     its opening."""
-    response = client.post(
-        "/api/projects/testing/auth/session",
-        json={"subject": "subject-ada", "name": "Ada Example", "roles": ["editor"]},
-    )
-    assert response.status_code == 201
+    sign_in(client, "subject-ada", name="Ada Example")
     return container.test_data_service().project(
         InventedProjectCreateSchema.model_validate(
             {"name": "Recipe box", "members": ["ada"]}
