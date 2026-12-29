@@ -715,6 +715,8 @@ def test_the_lint_of_an_apps_every_component_runs_the_check_on_its_folder() -> N
 
     # The root's is on the whole repository.
     assert checked.pop(".") == [f"cexec modern-app uv run python {CHECK}"]
+    # The moves of data are of no app and no library, so it would read no file of theirs.
+    assert checked.pop("moves") == []
     for folder, runs in checked.items():
         up = "/".join([".."] * len(Path(folder).parts))
         command = f"cexec modern-app uv run --project {up} python {up}/{CHECK} ."
