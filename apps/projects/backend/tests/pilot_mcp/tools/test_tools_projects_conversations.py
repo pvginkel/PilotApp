@@ -41,7 +41,7 @@ from tests.support.pilot_mcp import (
     CALLER_SESSION,
     PROJECTS_HEADERS,
     ApiRoutes,
-    TokenEndpoint,
+    RecordedCredential,
     error_text,
     mcp_session,
 )
@@ -60,7 +60,7 @@ class TestStartConversation:
         self,
         projects_app: Starlette,
         gated_routes: ApiRoutes,
-        token_endpoint: TokenEndpoint,
+        credential: RecordedCredential,
         session: DbSession,
         service_user: User,
         soup: models.Project,
@@ -71,7 +71,7 @@ class TestStartConversation:
 
         assert not result.isError, result
         [(request, answer)] = gated_routes.calls
-        [minted] = token_endpoint.minted
+        [minted] = credential.minted
         assert (request.method, str(request.url)) == (
             "POST",
             f"{API_URL}/api/projects/conversations",
@@ -138,7 +138,7 @@ class TestStartConversation:
         session: DbSession,
         soup: models.Project,
         gated_routes: ApiRoutes,
-        token_endpoint: TokenEndpoint,
+        credential: RecordedCredential,
     ) -> None:
         started = await _ask(
             projects_app, "start_conversation", {"project": soup.slug, "text": STOCK}
@@ -146,22 +146,20 @@ class TestStartConversation:
         opened = started.structuredContent
         later = PROJECTS_HEADERS | {SESSION_HEADER: "the-next-morning"}
 
-        found = await _ask_as(
-            gated_routes, token_endpoint, later, "list_conversations", {}
-        )
+        found = await _ask_as(gated_routes, credential, later, "list_conversations", {})
         read = await _ask_as(
             gated_routes,
-            token_endpoint,
+            credential,
             later,
             "get_conversation",
             {"conversation": opened["id"]},
         )
         elsewhere = await _ask_as(
-            gated_routes, token_endpoint, ANOTHERS_HEADERS, "list_conversations", {}
+            gated_routes, credential, ANOTHERS_HEADERS, "list_conversations", {}
         )
         refused = await _ask_as(
             gated_routes,
-            token_endpoint,
+            credential,
             ANOTHERS_HEADERS,
             "get_conversation",
             {"conversation": opened["id"]},
@@ -215,11 +213,11 @@ class TestStartConversation:
         gated_routes: ApiRoutes,
         session: DbSession,
         soup: models.Project,
-        token_endpoint: TokenEndpoint,
+        credential: RecordedCredential,
     ) -> None:
         result = await _ask_as(
             gated_routes,
-            token_endpoint,
+            credential,
             NO_ENVIRONMENT,
             "start_conversation",
             {"project": soup.slug, "text": STOCK},
@@ -248,14 +246,14 @@ class TestStartConversation:
         self,
         projects_app: Starlette,
         gated_routes: ApiRoutes,
-        token_endpoint: TokenEndpoint,
+        credential: RecordedCredential,
         arguments: dict[str, Any],
     ) -> None:
         result = await _ask(projects_app, "start_conversation", arguments)
 
         assert result.isError
         assert gated_routes.calls == []
-        assert token_endpoint.forms == []
+        assert credential.minted == []
 
 
 @pytest.mark.anyio
@@ -295,7 +293,7 @@ class TestSend:
         self,
         projects_app: Starlette,
         gated_routes: ApiRoutes,
-        token_endpoint: TokenEndpoint,
+        credential: RecordedCredential,
         session: DbSession,
         service_user: User,
         soup: models.Project,
@@ -313,7 +311,7 @@ class TestSend:
         assert not result.isError, result
         assert result.structuredContent == {"turn": 2}
         [(request, answer)] = gated_routes.calls
-        [minted] = token_endpoint.minted
+        [minted] = credential.minted
         assert (request.method, str(request.url)) == (
             "POST",
             f"{API_URL}/api/projects/conversations/{run.id}/messages",
@@ -333,13 +331,13 @@ class TestSend:
         )
 
     async def test_a_message_whose_send_failed_is_the_tools_error(
-        self, token_endpoint: TokenEndpoint
+        self, credential: RecordedCredential
     ) -> None:
         conversation = uuid.uuid4()
         failed = "Cannot send a message to the session because its environment is gone"
         app = _canned(
             {"conversation": str(conversation), "seq": 3, "error": failed},
-            token_endpoint,
+            credential,
         )
 
         result = await _ask(
@@ -379,14 +377,14 @@ class TestSend:
         soup: models.Project,
         headers: dict[str, str],
         gated_routes: ApiRoutes,
-        token_endpoint: TokenEndpoint,
+        credential: RecordedCredential,
     ) -> None:
         run = _talk(session, soup, service_user)
         never = uuid.uuid4()
 
         anothers = await _ask_as(
             gated_routes,
-            token_endpoint,
+            credential,
             headers,
             "send",
             {"conversation": str(run.id), "text": "Mine now."},
@@ -412,14 +410,14 @@ class TestSend:
         self,
         projects_app: Starlette,
         gated_routes: ApiRoutes,
-        token_endpoint: TokenEndpoint,
+        credential: RecordedCredential,
         arguments: dict[str, Any],
     ) -> None:
         result = await _ask(projects_app, "send", arguments)
 
         assert result.isError
         assert gated_routes.calls == []
-        assert token_endpoint.forms == []
+        assert credential.minted == []
 
 
 @pytest.mark.anyio
@@ -494,14 +492,14 @@ class TestGetConversation:
         service_user: User,
         soup: models.Project,
         headers: dict[str, str],
-        token_endpoint: TokenEndpoint,
+        credential: RecordedCredential,
     ) -> None:
         run = _talk(session, soup, service_user)
         never = uuid.uuid4()
 
         anothers = await _ask_as(
             gated_routes,
-            token_endpoint,
+            credential,
             headers,
             "get_conversation",
             {"conversation": str(run.id)},
@@ -640,12 +638,12 @@ class TestListConversations:
         soup: models.Project,
         headers: dict[str, str],
         gated_routes: ApiRoutes,
-        token_endpoint: TokenEndpoint,
+        credential: RecordedCredential,
     ) -> None:
         _talk(session, soup, service_user)
 
         result = await _ask_as(
-            gated_routes, token_endpoint, headers, "list_conversations", {}
+            gated_routes, credential, headers, "list_conversations", {}
         )
 
         assert result.structuredContent == {"conversations": []}

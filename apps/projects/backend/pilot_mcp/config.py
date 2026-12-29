@@ -6,8 +6,8 @@
 | `PILOT_MCP_HOST`, `PILOT_MCP_PORT` | `0.0.0.0`, 3502 | where the server listens |
 | `PILOT_MCP_LOG_LEVEL` | `INFO` | |
 | `PILOT_MCP_PROJECTS_TOKEN` | none | the projects surface's shared token, its callers' bearer |
-| `PILOT_MCP_TOKEN_URL` | none | the token endpoint of the service user's Keycloak client |
-| `PILOT_MCP_SERVICE_CLIENT_ID`, `PILOT_MCP_SERVICE_CLIENT_SECRET` | none | that client |
+| `PILOT_MCP_CORE_URL` | none | where Core answers, which gives the service user's token |
+| `PILOT_MCP_SERVICE_CLIENT_ID`, `PILOT_MCP_SERVICE_CLIENT_SECRET` | none | the service user's client, by which it does |
 
 The last four are the projects surface's (F150.1, F150.13). While one of them
 is unset or empty the surface refuses every call, and the rest of the process
@@ -22,7 +22,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _PROJECTS = (
     "projects_token",
-    "token_url",
+    "core_url",
     "service_client_id",
     "service_client_secret",
 )
@@ -36,7 +36,7 @@ class ProjectsSettings:
     its repr."""
 
     token: str = field(repr=False)
-    token_url: str
+    core_url: str
     client_id: str
     client_secret: str = field(repr=False)
 
@@ -49,7 +49,7 @@ class McpSettings(BaseSettings):
     port: int = 3502
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     projects_token: SecretStr | None = None
-    token_url: HttpUrl | None = None
+    core_url: HttpUrl | None = None
     service_client_id: str | None = None
     service_client_secret: SecretStr | None = None
 
@@ -70,14 +70,14 @@ class McpSettings(BaseSettings):
         """The projects surface's settings; None while one is unset."""
         if (
             self.projects_token is None
-            or self.token_url is None
+            or self.core_url is None
             or self.service_client_id is None
             or self.service_client_secret is None
         ):
             return None
         return ProjectsSettings(
             token=self.projects_token.get_secret_value(),
-            token_url=str(self.token_url),
+            core_url=str(self.core_url),
             client_id=self.service_client_id,
             client_secret=self.service_client_secret.get_secret_value(),
         )

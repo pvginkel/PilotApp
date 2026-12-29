@@ -18,11 +18,11 @@ from app.models.reference import TurnCause
 from app.services.container import ServiceContainer
 from pilot_mcp.api import PilotStoreApi, PilotWorkApi
 from pilot_mcp.server import build_app
-from tests.support.core import RunningCore
+from tests.support.core import SERVICES_SECRET, RunningCore
 from tests.support.pilot_mcp import (
     API_URL,
     ApiRoutes,
-    TokenEndpoint,
+    RecordedCredential,
     app_with_projects,
     running_session,
 )
@@ -50,7 +50,7 @@ def mcp_app(routes: ApiRoutes) -> Starlette:
 
 @pytest.fixture
 def gated_routes(oidc_client: FlaskClient) -> Generator[ApiRoutes]:
-    """The API behind its sign-in gate: the OIDC app's routes, which admit a
+    """The API behind its sign-in gate: the routes of the app with sign-in on, which admit a
     token of the suite's Core."""
     routes = ApiRoutes(oidc_client)
     yield routes
@@ -58,19 +58,19 @@ def gated_routes(oidc_client: FlaskClient) -> Generator[ApiRoutes]:
 
 
 @pytest.fixture
-def token_endpoint(core: RunningCore, service_user: User) -> TokenEndpoint:
-    """The token endpoint, issuing the service user's token with the `editor`
-    role, a new one of Core's each time."""
+def credential(core: RunningCore, service_user: User) -> RecordedCredential:
+    """The service user's credential, whose tokens have the `editor` role."""
     subject = service_user.subject
     assert subject is not None
-    return TokenEndpoint(lambda: core.service_token(subject))
+    core.add_service(subject)
+    return RecordedCredential(core.url, subject, SERVICES_SECRET)
 
 
 @pytest.fixture
-def projects_app(gated_routes: ApiRoutes, token_endpoint: TokenEndpoint) -> Starlette:
+def projects_app(gated_routes: ApiRoutes, credential: RecordedCredential) -> Starlette:
     """The app the pod serves with its projects surface configured, its API
     the gated routes and its credential the service user's."""
-    return app_with_projects(gated_routes, token_endpoint)
+    return app_with_projects(gated_routes, credential)
 
 
 @pytest.fixture

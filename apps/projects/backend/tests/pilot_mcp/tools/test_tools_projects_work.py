@@ -34,7 +34,7 @@ from tests.support.estimates import listed, timed
 from tests.support.pilot_mcp import (
     API_URL,
     ApiRoutes,
-    TokenEndpoint,
+    RecordedCredential,
     error_text,
     running_session,
 )
@@ -60,14 +60,14 @@ class TestLoadWorkflowViews:
         self,
         projects_app: Starlette,
         gated_routes: ApiRoutes,
-        token_endpoint: TokenEndpoint,
+        credential: RecordedCredential,
         session: DbSession,
     ) -> None:
         result = await _ask(projects_app, "load_workflow_views", workflow_file())
 
         assert not result.isError, result
         [(request, answer)] = gated_routes.calls
-        [minted] = token_endpoint.minted
+        [minted] = credential.minted
         assert (request.method, str(request.url), answer.status_code) == (
             "PUT",
             f"{API_URL}/api/projects/dashboard/workflow",
@@ -132,14 +132,14 @@ class TestLoadWorkflowViews:
         self,
         projects_app: Starlette,
         gated_routes: ApiRoutes,
-        token_endpoint: TokenEndpoint,
+        credential: RecordedCredential,
         arguments: dict[str, Any],
     ) -> None:
         result = await _ask(projects_app, "load_workflow_views", arguments)
 
         assert result.isError
         assert gated_routes.calls == []
-        assert token_endpoint.forms == []
+        assert credential.minted == []
 
 
 @pytest.mark.anyio
@@ -151,7 +151,7 @@ class TestFindWork:
         self,
         projects_app: Starlette,
         gated_routes: ApiRoutes,
-        token_endpoint: TokenEndpoint,
+        credential: RecordedCredential,
         supper: Supper,
     ) -> None:
         result = await _ask(projects_app, "find_work", {"words": "Halve the stew"})
@@ -187,7 +187,7 @@ class TestFindWork:
         )
         _passed_on(gated_routes, result)
         [(request, _)] = gated_routes.calls
-        [minted] = token_endpoint.minted
+        [minted] = credential.minted
         assert request.headers["authorization"] == f"Bearer {minted}"
 
     async def test_a_kind_and_a_project_narrow_the_search(
@@ -295,14 +295,14 @@ class TestFindWork:
         self,
         projects_app: Starlette,
         gated_routes: ApiRoutes,
-        token_endpoint: TokenEndpoint,
+        credential: RecordedCredential,
         arguments: dict[str, Any],
     ) -> None:
         result = await _ask(projects_app, "find_work", arguments)
 
         assert result.isError
         assert gated_routes.calls == []
-        assert token_endpoint.forms == []
+        assert credential.minted == []
 
 
 def _its_turn(session: DbSession, run: models.Session) -> str:
@@ -583,11 +583,11 @@ class TestReadWork:
         self,
         projects_app: Starlette,
         gated_routes: ApiRoutes,
-        token_endpoint: TokenEndpoint,
+        credential: RecordedCredential,
         arguments: dict[str, Any],
     ) -> None:
         result = await _ask(projects_app, "read_work", arguments)
 
         assert result.isError
         assert gated_routes.calls == []
-        assert token_endpoint.forms == []
+        assert credential.minted == []

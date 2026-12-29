@@ -44,8 +44,8 @@ from tests.support.pilot_mcp import (
     CALLER_SESSION,
     PROJECTS_HEADERS,
     ApiRoutes,
+    RecordedCredential,
     SteppedClock,
-    TokenEndpoint,
     app_with_projects,
     error_text,
     http_client,
@@ -115,14 +115,14 @@ class TestInterrupt:
         soup: models.Project,
         headers: dict[str, str],
         gated_routes: ApiRoutes,
-        token_endpoint: TokenEndpoint,
+        credential: RecordedCredential,
     ) -> None:
         run = _talk(session, soup, service_user, state=SessionState.RUNNING)
         never = uuid.uuid4()
 
         anothers = await _ask_as(
             gated_routes,
-            token_endpoint,
+            credential,
             headers,
             "interrupt",
             {"conversation": str(run.id)},
@@ -221,14 +221,14 @@ class TestEndConversation:
         soup: models.Project,
         headers: dict[str, str],
         gated_routes: ApiRoutes,
-        token_endpoint: TokenEndpoint,
+        credential: RecordedCredential,
     ) -> None:
         run = _talk(session, soup, service_user)
         never = uuid.uuid4()
 
         anothers = await _ask_as(
             gated_routes,
-            token_endpoint,
+            credential,
             headers,
             "end_conversation",
             {"conversation": str(run.id)},
@@ -252,10 +252,10 @@ def clock() -> SteppedClock:
 
 @pytest.fixture
 def held_app(
-    gated_routes: ApiRoutes, token_endpoint: TokenEndpoint, clock: SteppedClock
+    gated_routes: ApiRoutes, credential: RecordedCredential, clock: SteppedClock
 ) -> Starlette:
     """The app with its projects surface, a held call waiting by `clock`."""
-    return app_with_projects(gated_routes, token_endpoint, clock)
+    return app_with_projects(gated_routes, credential, clock)
 
 
 @pytest.fixture
@@ -304,7 +304,7 @@ def _paths(routes: ApiRoutes) -> list[str]:
 
 
 def _always_running(
-    token_endpoint: TokenEndpoint, clock: SteppedClock, idle_asks: int = 0
+    credential: RecordedCredential, clock: SteppedClock, idle_asks: int = 0
 ) -> Starlette:
     """The app with its projects surface, a held call waiting by `clock`,
     whose API answers a conversation with a turn in flight and its reply
@@ -321,7 +321,7 @@ def _always_running(
         asks += 1
         return httpx.Response(200, json={"in_flight": asks > idle_asks})
 
-    return app_with_projects(httpx.MockTransport(answer), token_endpoint, clock)
+    return app_with_projects(httpx.MockTransport(answer), credential, clock)
 
 
 @pytest.mark.anyio
@@ -335,7 +335,7 @@ class TestGetResponse:
         self,
         held_app: Starlette,
         gated_routes: ApiRoutes,
-        token_endpoint: TokenEndpoint,
+        credential: RecordedCredential,
         session: DbSession,
         clock: SteppedClock,
         asked: ChatWriter,
@@ -357,7 +357,7 @@ class TestGetResponse:
             f"GET /api/projects/conversations/{asked.run.id}",
             f"GET /api/projects/conversations/{asked.run.id}/response",
         ]
-        [minted] = token_endpoint.minted
+        [minted] = credential.minted
         for request, _ in gated_routes.calls:
             assert request.headers["authorization"] == f"Bearer {minted}"
             assert (
@@ -437,10 +437,10 @@ class TestGetResponse:
         assert read[1].status_code == 200
 
     async def test_a_larger_ask_than_an_hour_is_clamped_to_the_hour(
-        self, token_endpoint: TokenEndpoint, clock: SteppedClock
+        self, credential: RecordedCredential, clock: SteppedClock
     ) -> None:
         result, progress = await _hold(
-            _always_running(token_endpoint, clock),
+            _always_running(credential, clock),
             {"conversation": str(uuid.uuid4()), "wait_ms": 2 * WAIT_MS_MAX},
         )
 
@@ -455,10 +455,10 @@ class TestGetResponse:
         assert progress[-1][0] == 3570.0
 
     async def test_with_no_wait_given_it_holds_fifteen_minutes(
-        self, token_endpoint: TokenEndpoint, clock: SteppedClock
+        self, credential: RecordedCredential, clock: SteppedClock
     ) -> None:
         result, _ = await _hold(
-            _always_running(token_endpoint, clock), {"conversation": str(uuid.uuid4())}
+            _always_running(credential, clock), {"conversation": str(uuid.uuid4())}
         )
 
         assert result.structuredContent["state"] == "running"
@@ -486,13 +486,13 @@ class TestGetResponse:
         assert (clock.slept, progress) == ([], [])
 
     async def test_a_turn_started_between_its_ask_and_its_read_is_waited_on(
-        self, token_endpoint: TokenEndpoint, clock: SteppedClock
+        self, credential: RecordedCredential, clock: SteppedClock
     ) -> None:
         """The conversation is asked and stands idle, and its reply, read
         next, is `running`: `running` is answered only once the wait is
         over."""
         result, _ = await _hold(
-            _always_running(token_endpoint, clock, idle_asks=1),
+            _always_running(credential, clock, idle_asks=1),
             {"conversation": str(uuid.uuid4()), "wait_ms": 10_000},
         )
 
@@ -516,13 +516,13 @@ class TestGetResponse:
         self,
         held_app: Starlette,
         gated_routes: ApiRoutes,
-        token_endpoint: TokenEndpoint,
+        credential: RecordedCredential,
         clock: SteppedClock,
         asked: ChatWriter,
         headers: dict[str, str],
     ) -> None:
         never = uuid.uuid4()
-        anothers_app = app_with_projects(gated_routes, token_endpoint, clock)
+        anothers_app = app_with_projects(gated_routes, credential, clock)
 
         anothers, _ = await _hold(
             anothers_app, {"conversation": str(asked.run.id)}, headers

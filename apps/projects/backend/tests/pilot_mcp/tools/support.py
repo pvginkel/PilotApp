@@ -25,7 +25,7 @@ from tests.support.pilot_mcp import (
     CALLER_ENVIRONMENT,
     PROJECTS_HEADERS,
     ApiRoutes,
-    TokenEndpoint,
+    RecordedCredential,
     app_with_projects,
     call,
     mcp_session,
@@ -184,12 +184,12 @@ def _numbered(lines: list[str], first: int = 1) -> str:
     return "".join(f"{number}: {line}\n" for number, line in enumerate(lines, first))
 
 
-def _canned(answer: dict[str, Any], token_endpoint: TokenEndpoint) -> Starlette:
+def _canned(answer: dict[str, Any], credential: RecordedCredential) -> Starlette:
     """The app with its projects surface, whose API answers every call with
     `answer`: a list longer than a suite's project holds."""
     return app_with_projects(
         httpx.MockTransport(lambda request: httpx.Response(200, json=answer)),
-        token_endpoint,
+        credential,
     )
 
 
@@ -235,7 +235,7 @@ def _talk(
 
 async def _ask_as(
     routes: ApiRoutes,
-    endpoint: TokenEndpoint,
+    credential: RecordedCredential,
     headers: dict[str, str],
     tool: str,
     arguments: dict[str, Any],
@@ -243,7 +243,7 @@ async def _ask_as(
     """One call to `pilot-projects` from the caller `headers` names, through
     an app of its own on the same API: an app serves one session."""
     return await call(
-        app_with_projects(routes, endpoint),
+        app_with_projects(routes, credential),
         tool,
         arguments,
         headers,

@@ -7,7 +7,7 @@ from pilot_mcp.config import McpSettings, ProjectsSettings
 
 _PROJECTS = {
     "PILOT_MCP_PROJECTS_TOKEN": "a-shared-token",
-    "PILOT_MCP_TOKEN_URL": "https://auth.example.com/realms/test/token",
+    "PILOT_MCP_CORE_URL": "http://core.example:3500",
     "PILOT_MCP_SERVICE_CLIENT_ID": "pilot-test-service",
     "PILOT_MCP_SERVICE_CLIENT_SECRET": "a-client-secret",
 }
@@ -55,7 +55,7 @@ class TestMcpSettings:
             ("PILOT_MCP_API_URL", "ftp://localhost", "api_url"),
             ("PILOT_MCP_PORT", "eighty", "port"),
             ("PILOT_MCP_LOG_LEVEL", "CHATTY", "log_level"),
-            ("PILOT_MCP_TOKEN_URL", "auth.example.com/token", "token_url"),
+            ("PILOT_MCP_CORE_URL", "core.example:3500", "core_url"),
         ],
     )
     def test_a_malformed_value_is_refused_naming_it(
@@ -84,7 +84,7 @@ class TestTheProjectsSurfacesSettings:
 
         assert settings.projects() == ProjectsSettings(
             token="a-shared-token",
-            token_url="https://auth.example.com/realms/test/token",
+            core_url="http://core.example:3500/",
             client_id="pilot-test-service",
             client_secret="a-client-secret",
         )

@@ -24,7 +24,7 @@ def projects_surface(settings: McpSettings) -> ProjectsSurface | None:
         )
         return None
     credential = ServiceCredential(
-        projects.token_url, projects.client_id, projects.client_secret
+        projects.core_url, projects.client_id, projects.client_secret
     )
     return ProjectsSurface(
         token=projects.token,

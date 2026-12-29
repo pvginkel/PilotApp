@@ -33,7 +33,7 @@ from tests.support.pilot_mcp import (
     PROJECTS_TOKEN,
     TOKEN,
     ApiRoutes,
-    TokenEndpoint,
+    RecordedCredential,
     http_client,
     mcp_session,
     texts,
@@ -332,7 +332,7 @@ class TestTheProjectsSurface:
         self,
         projects_app: Starlette,
         gated_routes: ApiRoutes,
-        token_endpoint: TokenEndpoint,
+        credential: RecordedCredential,
     ) -> None:
         async with mcp_session(projects_app, PROJECTS_HEADERS, PROJECTS_PATH) as (
             session,
@@ -350,7 +350,7 @@ class TestTheProjectsSurface:
         }
         assert surface == PROJECTS_SURFACE
         assert gated_routes.calls == []
-        assert token_endpoint.forms == []
+        assert credential.minted == []
 
     async def test_no_tool_is_marked_to_load_up_front(
         self, projects_app: Starlette
@@ -520,7 +520,7 @@ class TestTheProjectsDoor:
         self,
         projects_app: Starlette,
         gated_routes: ApiRoutes,
-        token_endpoint: TokenEndpoint,
+        credential: RecordedCredential,
         authorization: str | bytes | None,
         path: str,
     ) -> None:
@@ -539,7 +539,7 @@ class TestTheProjectsDoor:
         assert response.headers["www-authenticate"] == "Bearer"
         assert response.json() == _NOT_THE_TOKEN
         assert gated_routes.calls == []
-        assert token_endpoint.forms == []
+        assert credential.minted == []
 
     async def test_the_token_is_let_in(self, projects_app: Starlette) -> None:
         headers = {"Authorization": f"Bearer {PROJECTS_TOKEN}"}

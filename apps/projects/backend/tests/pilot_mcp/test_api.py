@@ -38,12 +38,12 @@ from pilot_mcp.api_projects import (
 )
 from pilot_mcp.api_work_store import Added, StepState
 from pilot_mcp.config import McpSettings
+from tests.support.core import RunningCore
 from tests.support.pilot_mcp import (
     API_URL,
     BEARER,
     ApiRoutes,
-    TokenEndpoint,
-    credential,
+    RecordedCredential,
 )
 
 
@@ -239,13 +239,11 @@ class TestPilotStoreApi:
 _CALLER = Caller(environment="example-recipebox-1a2b3c", session=None)
 
 
-def _held_token() -> TokenEndpoint:
-    return TokenEndpoint(lambda: "a-token")
-
-
 @pytest.mark.anyio
 class TestPilotProjectsApi:
-    async def test_the_routes_are_under_api_at_the_settings_url(self) -> None:
+    async def test_the_routes_are_under_api_at_the_settings_url(
+        self, credential: RecordedCredential
+    ) -> None:
         asked: list[httpx.Request] = []
 
         def answer(request: httpx.Request) -> httpx.Response:
@@ -254,7 +252,7 @@ class TestPilotProjectsApi:
 
         api = PilotProjectsApi(
             str(McpSettings().api_url),
-            credential(_held_token()),
+            credential,
             transport=httpx.MockTransport(answer),
         )
 
@@ -266,7 +264,8 @@ class TestPilotProjectsApi:
             str(request.url)
             == "http://localhost:3501/api/projects/projects?archived=false"
         )
-        assert request.headers["authorization"] == "Bearer a-token"
+        [minted] = credential.minted
+        assert request.headers["authorization"] == f"Bearer {minted}"
 
     @pytest.mark.parametrize(
         ("title", "person", "switches", "sent"),
@@ -295,6 +294,7 @@ class TestPilotProjectsApi:
     )
     async def test_start_project_posts_the_brief_as_the_pluss_words(
         self,
+        credential: RecordedCredential,
         title: str | None,
         person: str | None,
         switches: tuple[bool, bool],
@@ -316,7 +316,7 @@ class TestPilotProjectsApi:
             )
 
         api = PilotProjectsApi(
-            API_URL, credential(_held_token()), transport=httpx.MockTransport(answer)
+            API_URL, credential, transport=httpx.MockTransport(answer)
         )
 
         autopilot, unattended = switches
@@ -336,7 +336,8 @@ class TestPilotProjectsApi:
             "http://localhost:3501/api/projects/projects",
         )
         assert json.loads(request.content) == sent
-        assert request.headers["authorization"] == "Bearer a-token"
+        [minted] = credential.minted
+        assert request.headers["authorization"] == f"Bearer {minted}"
         assert started.model_dump(mode="json") == {
             "id": str(draft),
             "folder": "draft-7",
@@ -345,9 +346,10 @@ class TestPilotProjectsApi:
 
     async def test_an_api_that_does_not_answer_is_a_tool_error_naming_it(
         self,
+        credential: RecordedCredential,
     ) -> None:
         url = f"http://127.0.0.1:{_closed_port()}"
-        api = PilotProjectsApi(url, credential(_held_token()))
+        api = PilotProjectsApi(url, credential)
 
         with pytest.raises(ToolError) as refused:
             await api.get_project(_CALLER, "recipe-box")
@@ -360,13 +362,14 @@ class TestPilotProjectsApi:
 
     async def test_an_error_answer_that_is_not_its_envelope_is_a_tool_error_naming_its_status(
         self,
+        credential: RecordedCredential,
     ) -> None:
         transport = httpx.MockTransport(
             lambda request: httpx.Response(
                 502, headers={"Content-Type": "text/html"}, content=b"<html></html>"
             )
         )
-        api = PilotProjectsApi(API_URL, credential(_held_token()), transport=transport)
+        api = PilotProjectsApi(API_URL, credential, transport=transport)
 
         with pytest.raises(ToolError) as refused:
             await api.get_project(_CALLER, "recipe-box")
@@ -376,17 +379,17 @@ class TestPilotProjectsApi:
             "Pilot's API answered 502 Bad Gateway, not its error envelope"
         )
 
-    async def test_no_call_is_made_while_no_token_is_minted(self) -> None:
+    async def test_no_call_is_made_while_no_token_is_minted(
+        self, core: RunningCore
+    ) -> None:
         asked: list[httpx.Request] = []
 
         def answer(request: httpx.Request) -> httpx.Response:
             asked.append(request)
             return httpx.Response(200, json={"projects": []})
 
-        refusing = httpx.MockTransport(lambda request: httpx.Response(401, json={}))
-        api = PilotProjectsApi(
-            API_URL, credential(refusing), transport=httpx.MockTransport(answer)
-        )
+        nobodys = RecordedCredential(core.url, "subject-nobody", "a-secret")
+        api = PilotProjectsApi(API_URL, nobodys, transport=httpx.MockTransport(answer))
 
         with pytest.raises(ToolError, match="refused Pilot's own client"):
             await api.list_projects(_CALLER, archived=False)

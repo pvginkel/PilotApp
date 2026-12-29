@@ -1,14 +1,13 @@
 """Pilot's MCP server driven as the pod runs it: a real MCP client over its
 Streamable-HTTP transport, the app served in process, and its calls to the API
 answered by the test app's own routes, in the test's database session; the
-projects surface with its token endpoint, a fake of Keycloak's."""
+projects surface with the service user's token, which the suite's Core gives."""
 
 import asyncio
 import re
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import Any
-from urllib.parse import parse_qsl
 
 import httpx
 from flask.testing import FlaskClient
@@ -51,10 +50,6 @@ PROJECTS_HEADERS = {
     SESSION_HEADER: CALLER_SESSION,
 }
 """What a session's entry for `pilot-projects` sends on every request."""
-
-TOKEN_URL = "https://auth.example.com/realms/test/protocol/openid-connect/token"
-CLIENT_ID = "pilot-test-service"
-CLIENT_SECRET = "client-secret-of-the-suite"
 
 INSIDE_WORDS = re.compile(r"\b(brain|stor(e|es|ed|ing)|record\w*|trees?)\b", re.I)
 """Pilot's own words for its inside, which mean nothing outside it (F150.3)."""
@@ -141,49 +136,20 @@ class ApiRoutes(httpx.AsyncBaseTransport):
         assert screens == []
 
 
-class TokenEndpoint(httpx.AsyncBaseTransport):
-    """Keycloak's token endpoint, faked: a client-credentials request of
-    `CLIENT_ID` with `CLIENT_SECRET` is answered with a token `mint` makes,
-    expiring in `expires_in` seconds, any other refused as Keycloak refuses
-    it. `forms` holds each request's form and `minted` each token issued."""
+class RecordedCredential(ServiceCredential):
+    """A service's credential, whose tokens a real Core gives. `minted` holds each
+    that a call was given, once."""
 
-    def __init__(self, mint: Callable[[], str], expires_in: int = 300) -> None:
-        self._mint = mint
-        self.expires_in = expires_in
-        self.forms: list[dict[str, str]] = []
+    def __init__(self, core_url: str, client_id: str, client_secret: str) -> None:
+        super().__init__(core_url, client_id, client_secret)
         self.minted: list[str] = []
 
-    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
-        assert (request.method, str(request.url)) == ("POST", TOKEN_URL)
-        form = dict(parse_qsl((await request.aread()).decode()))
-        self.forms.append(form)
-        if form != {
-            "grant_type": "client_credentials",
-            "client_id": CLIENT_ID,
-            "client_secret": CLIENT_SECRET,
-        }:
-            return httpx.Response(
-                401,
-                json={
-                    "error": "unauthorized_client",
-                    "error_description": "Invalid client or Invalid client credentials",
-                },
-            )
-        token = self._mint()
-        self.minted.append(token)
-        return httpx.Response(
-            200,
-            json={
-                "access_token": token,
-                "expires_in": self.expires_in,
-                "token_type": "Bearer",
-            },
-        )
-
-
-def credential(endpoint: httpx.AsyncBaseTransport) -> ServiceCredential:
-    """The service user's credential, minted at `endpoint`."""
-    return ServiceCredential(TOKEN_URL, CLIENT_ID, CLIENT_SECRET, transport=endpoint)
+    async def authorization(self) -> str:
+        authorization = await super().authorization()
+        token = authorization.removeprefix("Bearer ")
+        if token not in self.minted:
+            self.minted.append(token)
+        return authorization
 
 
 class SteppedClock:
@@ -215,20 +181,18 @@ class SteppedClock:
 
 def app_with_projects(
     routes: httpx.AsyncBaseTransport,
-    endpoint: httpx.AsyncBaseTransport,
+    credential: ServiceCredential,
     clock: Clock | None = None,
 ) -> Starlette:
     """The app the pod serves with its projects surface configured: its door's
-    token `PROJECTS_TOKEN`, its credential minted at `endpoint`, its API
+    token `PROJECTS_TOKEN`, its token of Core's from `credential`, its API
     `routes`, and a held call waiting by `clock`, the system's by default."""
     return build_app(
         PilotWorkApi(API_URL, transport=routes),
         PilotStoreApi(API_URL, transport=routes),
         ProjectsSurface(
             token=PROJECTS_TOKEN,
-            api=PilotProjectsApi(
-                API_URL, credential(endpoint), transport=routes, clock=clock
-            ),
+            api=PilotProjectsApi(API_URL, credential, transport=routes, clock=clock),
         ),
     )
 

@@ -1,185 +1,103 @@
-"""The service user's token (F150.13): minted at the token endpoint with the
-client's credentials, held while it lasts, and minted again before it
-expires."""
+"""The service user's token (F150.13), which the real Core gives: the call it goes
+out with, and what a tool's caller is told where there is none. How long one is kept
+is the package's (`apps/core/libs/client/tests/test_kept.py`)."""
 
 import asyncio
+from pathlib import Path
 
-import httpx
 import pytest
 from mcp.server.fastmcp.exceptions import ToolError
+from pilot_core_client.app_token import AppTokenSchema
+from pilot_core_client.errors import UnavailableError
+from pydantic import ValidationError
 
-from pilot_mcp.credential import MARGIN_SECONDS, ServiceCredential
-from tests.support.pilot_mcp import (
-    CLIENT_ID,
-    CLIENT_SECRET,
-    TOKEN_URL,
-    TokenEndpoint,
+from pilot_mcp.credential import ServiceCredential, no_token
+from tests.support.core import (
+    SERVICES_SECRET,
+    RunningCore,
+    a_port_where_nobody_answers,
+    start_core,
 )
+from tests.support.sign_in import Gate
+
+SERVICE = "subject-fleet"
 
 
-class _Clock:
-    def __init__(self) -> None:
-        self.now = 1000.0
-
-    def __call__(self) -> float:
-        return self.now
-
-
-def _endpoint(expires_in: int = 300) -> TokenEndpoint:
-    """A token endpoint issuing `token-1`, `token-2`, … in turn."""
-    issued = iter(range(1, 100))
-    return TokenEndpoint(lambda: f"token-{next(issued)}", expires_in)
-
-
-def _credential(
-    endpoint: httpx.AsyncBaseTransport,
-    clock: _Clock | None = None,
-    secret: str = CLIENT_SECRET,
-) -> ServiceCredential:
-    return ServiceCredential(
-        TOKEN_URL, CLIENT_ID, secret, transport=endpoint, clock=clock or _Clock()
-    )
+async def _refused(credential: ServiceCredential) -> str:
+    with pytest.raises(ToolError) as refused:
+        await credential.authorization()
+    return str(refused.value)
 
 
 @pytest.mark.anyio
 class TestServiceCredential:
-    async def test_the_first_call_mints_with_the_clients_credentials(self) -> None:
-        endpoint = _endpoint()
-        credential = _credential(endpoint)
-
-        authorization = await credential.authorization()
-        await credential.aclose()
-
-        assert authorization == "Bearer token-1"
-        assert endpoint.forms == [
-            {
-                "grant_type": "client_credentials",
-                "client_id": CLIENT_ID,
-                "client_secret": CLIENT_SECRET,
-            }
-        ]
-
-    async def test_the_token_is_held_until_the_margin_before_its_expiry(self) -> None:
-        endpoint = _endpoint(expires_in=300)
-        clock = _Clock()
-        credential = _credential(endpoint, clock)
-        await credential.authorization()
-
-        clock.now += 300 - MARGIN_SECONDS - 1
-        held = await credential.authorization()
-        await credential.aclose()
-
-        assert held == "Bearer token-1"
-        assert endpoint.minted == ["token-1"]
-
-    async def test_it_is_minted_again_at_the_margin_before_its_expiry(self) -> None:
-        endpoint = _endpoint(expires_in=300)
-        clock = _Clock()
-        credential = _credential(endpoint, clock)
-        await credential.authorization()
-
-        clock.now += 300 - MARGIN_SECONDS
-        second = await credential.authorization()
-        clock.now += 300 - MARGIN_SECONDS - 1
-        still_second = await credential.authorization()
-        clock.now += 1
-        third = await credential.authorization()
-        await credential.aclose()
-
-        assert (second, still_second, third) == (
-            "Bearer token-2",
-            "Bearer token-2",
-            "Bearer token-3",
-        )
-
-    async def test_a_token_shorter_lived_than_the_margin_is_minted_at_every_call(
-        self,
+    async def test_it_is_the_services_token_which_the_api_lets_in(
+        self, gate: Gate
     ) -> None:
-        endpoint = _endpoint(expires_in=int(MARGIN_SECONDS))
-        credential = _credential(endpoint)
+        gate.core.add_service(SERVICE)
+        credential = ServiceCredential(gate.core.url, SERVICE, SERVICES_SECRET)
 
-        tokens = [await credential.authorization() for _ in range(2)]
-        await credential.aclose()
+        scheme, token = (await credential.authorization()).split()
 
-        assert tokens == ["Bearer token-1", "Bearer token-2"]
+        assert scheme == "Bearer"
+        caller = gate.check.caller_of(token)
+        assert (caller.subject, caller.let_in) == (SERVICE, True)
 
-    async def test_calls_at_once_mint_one_token(self) -> None:
-        endpoint = _endpoint()
-        credential = _credential(endpoint)
+    async def test_calls_at_once_and_after_share_one_token(
+        self, core: RunningCore
+    ) -> None:
+        core.add_service(SERVICE)
+        credential = ServiceCredential(core.url, SERVICE, SERVICES_SECRET)
 
-        tokens = await asyncio.gather(*(credential.authorization() for _ in range(5)))
-        await credential.aclose()
+        at_once = await asyncio.gather(*(credential.authorization() for _ in range(5)))
+        after = await credential.authorization()
 
-        assert set(tokens) == {"Bearer token-1"}
-        assert endpoint.minted == ["token-1"]
+        assert {*at_once, after} == {after}
 
-    async def test_a_refused_client_is_a_tool_error_that_names_no_secret(self) -> None:
-        endpoint = _endpoint()
-        credential = _credential(endpoint, secret="not-the-secret")
+    async def test_a_refused_client_is_a_tool_error_that_names_no_secret(
+        self, core: RunningCore
+    ) -> None:
+        core.add_service(SERVICE)
+        credential = ServiceCredential(core.url, SERVICE, "not-the-secret")
 
-        with pytest.raises(ToolError) as refused:
-            await credential.authorization()
-        await credential.aclose()
-
-        assert str(refused.value) == (
+        assert await _refused(credential) == (
             "Cannot call Pilot because its sign-in service refused Pilot's own"
             " client (401 Unauthorized)"
         )
-        assert endpoint.minted == []
 
-    async def test_after_a_refusal_the_next_call_asks_again(self) -> None:
-        answers = iter(
-            [
-                httpx.Response(503, text="Service Unavailable"),
-                httpx.Response(
-                    200, json={"access_token": "token-1", "expires_in": 300}
-                ),
-            ]
-        )
-        credential = _credential(httpx.MockTransport(lambda request: next(answers)))
+    async def test_a_core_that_does_not_answer_is_a_tool_error_naming_it(self) -> None:
+        with a_port_where_nobody_answers() as port:
+            url = f"http://127.0.0.1:{port}"
+            credential = ServiceCredential(url, SERVICE, SERVICES_SECRET)
 
-        with pytest.raises(ToolError, match="503 Service Unavailable"):
-            await credential.authorization()
-        authorization = await credential.authorization()
-        await credential.aclose()
+            assert await _refused(credential) == (
+                f"Cannot call Pilot because its sign-in service at {url} did not"
+                " answer (ConnectError)"
+            )
 
-        assert authorization == "Bearer token-1"
-
-    async def test_an_endpoint_that_does_not_answer_is_a_tool_error_naming_it(
-        self,
+    async def test_while_keycloak_is_away_there_is_none_and_the_next_call_asks_again(
+        self, core_database: str, tmp_path: Path
     ) -> None:
-        def unreachable(request: httpx.Request) -> httpx.Response:
-            raise httpx.ConnectError("no route to host", request=request)
+        core = start_core(core_database, tmp_path)
+        try:
+            core.add_service(SERVICE)
+            credential = ServiceCredential(core.url, SERVICE, SERVICES_SECRET)
 
-        credential = _credential(httpx.MockTransport(unreachable))
+            with core.without_keycloak():
+                assert "(503 Service Unavailable)" in await _refused(credential)
 
-        with pytest.raises(ToolError) as refused:
-            await credential.authorization()
-        await credential.aclose()
+            assert (await credential.authorization()).startswith("Bearer ")
+        finally:
+            core.stop()
 
-        assert str(refused.value) == (
-            f"Cannot call Pilot because its sign-in service at {TOKEN_URL} did not"
-            " answer (ConnectError)"
-        )
 
-    @pytest.mark.parametrize(
-        "answer",
-        [
-            httpx.Response(200, json={"expires_in": 300}),
-            httpx.Response(200, json={"access_token": "token-1"}),
-            httpx.Response(200, text="<html>Sign in</html>"),
-        ],
-        ids=["no-token", "no-expiry", "not-json"],
-    )
-    async def test_an_answer_that_is_no_token_is_a_tool_error(
-        self, answer: httpx.Response
-    ) -> None:
-        credential = _credential(httpx.MockTransport(lambda request: answer))
+class TestNoToken:
+    def test_an_answer_that_is_no_token_is_said_to_be_none(self) -> None:
+        with pytest.raises(ValidationError) as unread:
+            AppTokenSchema.model_validate_json("<html>Sign in</html>")
+        error = UnavailableError("Core gave the app no token")
+        error.__cause__ = unread.value
 
-        with pytest.raises(ToolError) as refused:
-            await credential.authorization()
-        await credential.aclose()
-
-        assert str(refused.value) == (
+        assert no_token("http://core.example/", error) == (
             "Cannot call Pilot because its sign-in service answered no token"
         )

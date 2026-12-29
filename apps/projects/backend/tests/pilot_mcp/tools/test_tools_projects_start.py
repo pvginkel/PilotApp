@@ -29,7 +29,7 @@ from tests.support.pilot_mcp import (
     CALLER_SESSION,
     PROJECTS_HEADERS,
     ApiRoutes,
-    TokenEndpoint,
+    RecordedCredential,
     error_text,
     mcp_session,
 )
@@ -220,13 +220,13 @@ class TestFindRepositories:
         self,
         projects_app: Starlette,
         gated_routes: ApiRoutes,
-        token_endpoint: TokenEndpoint,
+        credential: RecordedCredential,
     ) -> None:
         result = await _ask(projects_app, "find_repositories", {"text": ""})
 
         assert result.isError
         assert gated_routes.calls == []
-        assert token_endpoint.forms == []
+        assert credential.minted == []
 
 
 BRIEF = "Sort the inbox.\n\nStart with the oldest card."
@@ -255,7 +255,7 @@ class TestStartProject:
         self,
         projects_app: Starlette,
         gated_routes: ApiRoutes,
-        token_endpoint: TokenEndpoint,
+        credential: RecordedCredential,
         session: DbSession,
         service_user: User,
         test_settings: Settings,
@@ -268,7 +268,7 @@ class TestStartProject:
 
         assert not result.isError, result
         [(request, answer)] = gated_routes.calls
-        [minted] = token_endpoint.minted
+        [minted] = credential.minted
         assert (request.method, str(request.url)) == (
             "POST",
             f"{API_URL}/api/projects/projects",
@@ -446,14 +446,14 @@ class TestStartProject:
         self,
         projects_app: Starlette,
         gated_routes: ApiRoutes,
-        token_endpoint: TokenEndpoint,
+        credential: RecordedCredential,
         arguments: dict[str, Any],
     ) -> None:
         result = await _ask(projects_app, "start_project", arguments)
 
         assert result.isError
         assert gated_routes.calls == []
-        assert token_endpoint.forms == []
+        assert credential.minted == []
 
 
 @pytest.mark.anyio
@@ -477,14 +477,14 @@ class TestStartProject:
 async def test_each_read_is_one_call_under_the_minted_token_with_the_callers_headers(
     projects_app: Starlette,
     gated_routes: ApiRoutes,
-    token_endpoint: TokenEndpoint,
+    credential: RecordedCredential,
     tool: str,
     arguments: dict[str, Any],
 ) -> None:
     await _ask(projects_app, tool, arguments)
 
     [(request, _)] = gated_routes.calls
-    [minted] = token_endpoint.minted
+    [minted] = credential.minted
     assert request.method == "GET"
     assert request.url.path.startswith("/api/projects/")
     assert request.headers["authorization"] == f"Bearer {minted}"

@@ -38,7 +38,8 @@ dependencies = [
 # (design 3 §7), the invented scenario with its builder, which the testing
 # route loads on every stage but prd (F122.2, F122.6), and the shapes that pass
 # between a collector and Pilot, which the collector takes too (F152.1). And Core's
-# client package, a library of another app's, with the check of a sign-in.
+# client package, a library of another app's, with the check of a sign-in and the
+# MCP server's call for its token.
 # Editable: uv reinstalls a path dependency installed whole only when its
 # pyproject.toml changes, never its source. The collector is the dev group's:
 # the suite walks a home with it against Pilot's routes (F152.2), and the

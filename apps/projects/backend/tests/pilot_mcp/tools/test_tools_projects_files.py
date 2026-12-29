@@ -28,7 +28,7 @@ from tests.support.pilot_mcp import (
     API_URL,
     CALLER_ENVIRONMENT,
     ApiRoutes,
-    TokenEndpoint,
+    RecordedCredential,
     error_text,
 )
 
@@ -139,13 +139,13 @@ class TestListFiles:
         assert (listed["totalCount"], listed["limitHit"]) == (8, more)
 
     async def test_a_page_is_a_hundred_entries_and_a_thousand_at_most(
-        self, token_endpoint: TokenEndpoint
+        self, credential: RecordedCredential
     ) -> None:
         entries = [
             {"path": f"recipe-box/items/{n}-a.md", "is_directory": False}
             for n in range(1500)
         ]
-        app = _canned({"entries": entries}, token_endpoint)
+        app = _canned({"entries": entries}, credential)
 
         default, clamped = await _ask_each(
             app,
@@ -282,10 +282,10 @@ class TestFindFiles:
         }
 
     async def test_a_page_is_fifty_files_and_two_hundred_at_most(
-        self, token_endpoint: TokenEndpoint
+        self, credential: RecordedCredential
     ) -> None:
         paths = [f"recipe-box/items/{n}-a.md" for n in range(300)]
-        app = _canned({"paths": paths}, token_endpoint)
+        app = _canned({"paths": paths}, credential)
 
         default, clamped = await _ask_each(
             app,

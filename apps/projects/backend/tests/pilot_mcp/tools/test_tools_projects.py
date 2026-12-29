@@ -18,7 +18,7 @@ from app.services.container import ServiceContainer
 from pilot_mcp.api import ENVIRONMENT_HEADER, SESSION_HEADER
 from pilot_mcp.server import PROJECTS_PATH
 from tests.pilot_mcp.tools.support import _adopted, _ask, _ask_each, _make, _refusal
-from tests.support.core import RunningCore, tampered
+from tests.support.core import SERVICES_SECRET, RunningCore, tampered
 from tests.support.estimates import listed, timed
 from tests.support.pilot_mcp import (
     API_URL,
@@ -27,7 +27,7 @@ from tests.support.pilot_mcp import (
     PROJECTS_HEADERS,
     PROJECTS_TOKEN,
     ApiRoutes,
-    TokenEndpoint,
+    RecordedCredential,
     app_with_projects,
     call,
     error_text,
@@ -38,6 +38,14 @@ from tests.support.pilot_mcp import (
 pytestmark = pytest.mark.usefixtures("store")
 
 
+class _Tampered(RecordedCredential):
+    """One whose tokens go out with another signature than Core's."""
+
+    async def authorization(self) -> str:
+        scheme, token = (await super().authorization()).split()
+        return f"{scheme} {tampered(token)}"
+
+
 @pytest.mark.anyio
 @pytest.mark.usefixtures("person")
 class TestListProjects:
@@ -45,7 +53,7 @@ class TestListProjects:
         self,
         projects_app: Starlette,
         gated_routes: ApiRoutes,
-        token_endpoint: TokenEndpoint,
+        credential: RecordedCredential,
         container: ServiceContainer,
     ) -> None:
         draft = _make(container, state="draft")
@@ -141,12 +149,12 @@ class TestListProjects:
         self,
         projects_app: Starlette,
         gated_routes: ApiRoutes,
-        token_endpoint: TokenEndpoint,
+        credential: RecordedCredential,
     ) -> None:
         await _ask(projects_app, "list_projects", {})
 
         [(request, answer)] = gated_routes.calls
-        [minted] = token_endpoint.minted
+        [minted] = credential.minted
         assert request.headers["authorization"] == f"Bearer {minted}"
         assert PROJECTS_TOKEN not in request.headers["authorization"]
         assert answer.status_code == 200
@@ -155,7 +163,7 @@ class TestListProjects:
         self,
         projects_app: Starlette,
         gated_routes: ApiRoutes,
-        token_endpoint: TokenEndpoint,
+        credential: RecordedCredential,
     ) -> None:
         async with mcp_session(projects_app, PROJECTS_HEADERS, PROJECTS_PATH) as (
             session,
@@ -164,7 +172,7 @@ class TestListProjects:
             await session.call_tool("list_projects", {})
             await session.call_tool("list_projects", {"archived": True})
 
-        [minted] = token_endpoint.minted
+        [minted] = credential.minted
         assert [
             request.headers["authorization"] for request, _ in gated_routes.calls
         ] == [f"Bearer {minted}"] * 2
@@ -222,10 +230,11 @@ class TestListProjects:
     ) -> None:
         """The call is behind the sign-in gate (F150.13): the door's token
         opens nothing there."""
-        token = core.service_token("subject-fleet", roles)
-        if not as_core_signed_it:
-            token = tampered(token)
-        app = app_with_projects(gated_routes, TokenEndpoint(lambda: token))
+        core.add_service("subject-fleet", roles)
+        kind = RecordedCredential if as_core_signed_it else _Tampered
+        app = app_with_projects(
+            gated_routes, kind(core.url, "subject-fleet", SERVICES_SECRET)
+        )
 
         result = await _ask(app, "list_projects", {})
 
@@ -592,10 +601,10 @@ class TestGetProject:
         self,
         projects_app: Starlette,
         gated_routes: ApiRoutes,
-        token_endpoint: TokenEndpoint,
+        credential: RecordedCredential,
     ) -> None:
         result = await _ask(projects_app, "get_project", {"project": ""})
 
         assert result.isError
         assert gated_routes.calls == []
-        assert token_endpoint.forms == []
+        assert credential.minted == []

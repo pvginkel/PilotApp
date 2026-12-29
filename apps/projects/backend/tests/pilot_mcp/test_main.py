@@ -38,7 +38,7 @@ def _ready(url: str, process: subprocess.Popen[bytes]) -> httpx.Response:
 
 _PROJECTS = {
     "PILOT_MCP_PROJECTS_TOKEN": "a-shared-token",
-    "PILOT_MCP_TOKEN_URL": "https://auth.example.com/realms/test/token",
+    "PILOT_MCP_CORE_URL": "http://core.example:3500",
     "PILOT_MCP_SERVICE_CLIENT_ID": "pilot-test-service",
     "PILOT_MCP_SERVICE_CLIENT_SECRET": "a-client-secret",
 }

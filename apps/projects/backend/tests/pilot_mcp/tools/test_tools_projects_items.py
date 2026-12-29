@@ -20,7 +20,7 @@ from tests.support.debriefs import DEBRIEF, placed_notice
 from tests.support.pilot_mcp import (
     API_URL,
     ApiRoutes,
-    TokenEndpoint,
+    RecordedCredential,
     error_text,
     running_session,
 )
@@ -254,7 +254,7 @@ class TestListItems:
         assert (listed["totalCount"], listed["limitHit"]) == (6, more)
 
     async def test_a_page_is_a_hundred_items_and_a_thousand_at_most(
-        self, token_endpoint: TokenEndpoint
+        self, credential: RecordedCredential
     ) -> None:
         rows = [
             {
@@ -269,7 +269,7 @@ class TestListItems:
             }
             for seq in range(1, 1501)
         ]
-        app = _canned({"items": rows}, token_endpoint)
+        app = _canned({"items": rows}, credential)
 
         default, clamped = await _ask_each(
             app,

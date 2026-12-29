@@ -471,7 +471,6 @@ class PilotProjectsApi:
 
     async def aclose(self) -> None:
         await self._http.aclose()
-        await self._credential.aclose()
 
     async def list_projects(self, caller: Caller, archived: bool) -> Projects:
         answer = await self._get(

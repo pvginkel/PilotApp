@@ -32,7 +32,7 @@ from tests.support.pilot_mcp import (
     INSIDE_WORDS,
     PROJECTS_HEADERS,
     ApiRoutes,
-    TokenEndpoint,
+    RecordedCredential,
     error_text,
     mcp_session,
     texts,
@@ -250,14 +250,14 @@ class TestReadView:
         self,
         projects_app: Starlette,
         gated_routes: ApiRoutes,
-        token_endpoint: TokenEndpoint,
+        credential: RecordedCredential,
         arguments: dict[str, Any],
     ) -> None:
         result = await _ask(projects_app, "read_view", arguments)
 
         assert result.isError
         assert gated_routes.calls == []
-        assert token_endpoint.forms == []
+        assert credential.minted == []
 
 
 def _project_row(
@@ -501,14 +501,14 @@ class TestDescribeData:
         self,
         projects_app: Starlette,
         gated_routes: ApiRoutes,
-        token_endpoint: TokenEndpoint,
+        credential: RecordedCredential,
         arguments: dict[str, Any],
     ) -> None:
         result = await _ask(projects_app, "describe_data", arguments)
 
         assert result.isError
         assert gated_routes.calls == []
-        assert token_endpoint.forms == []
+        assert credential.minted == []
 
 
 @pytest.mark.anyio
