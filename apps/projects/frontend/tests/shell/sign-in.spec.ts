@@ -3,7 +3,8 @@
  * mode: the page's own calls, which wait for the renewal and are sent again, with Keycloak away and back
  * too; a refusal, which alone leads to the sign-in page; the live stream; a page in use, which renews ahead
  * of the end; and an attachment, which the service worker asks for again, as a picture, as a download and in
- * a tab of its own. When the page renews, and what a call does with each answer, is src/lib/sign-in.test.ts's.
+ * a tab of its own, where it waits for Keycloak too. When the page renews, and what a call does with each
+ * answer, is src/lib/sign-in.test.ts's.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -279,5 +280,44 @@ test.describe('An attachment, the first thing pressed on a page left alone for l
     await fillIn(tab, subject);
     await expect(tab).toHaveURL(address);
     await expect.poll(() => pictureIn(tab)).toBe(1);
+  });
+
+  test('waits in its tab while Keycloak doesn’t answer, and is there by itself once it is back', { tag: '@platform' }, async ({
+    page,
+    context,
+    people,
+    projects,
+    shell,
+    auth,
+    device,
+    frontendUrl,
+  }) => {
+    const subject = randomUUID();
+    const me = await people.signIn({ subject });
+    const id = await projects.makeWithSession({ name: makeUnique('Attached'), members: [me.handle!] });
+    const notice = await projects.place(id, { kind: 'notice', title: 'The camp', text: 'What we saw.\n' });
+    const [photo] = await projects.attach(notice, [PHOTO]);
+    const address = `${frontendUrl}/api/projects/ui/attachments/${photo}`;
+    await shell.open('/profile');
+    await device.controlled();
+    const tab = await context.newPage();
+    // No page of Pilot's is left, so that every renewal is asked for by the service worker.
+    await page.goto('about:blank');
+    const renewals: number[] = [];
+    context.on('response', (response) => {
+      if (isRenewal(response.request())) renewals.push(response.status());
+    });
+
+    await auth.keycloakAway();
+    await people.signInRanOut({ subject });
+    const opened = tab.goto(address);
+    await expect.poll(() => renewals.length).toBeGreaterThan(1);
+    expect(new Set(renewals)).toEqual(new Set([503]));
+
+    await auth.keycloakBack();
+    await opened;
+    await expect(tab).toHaveURL(address);
+    expect(await pictureIn(tab)).toBe(1);
+    expect(renewals.at(-1)).toBe(200);
   });
 });
