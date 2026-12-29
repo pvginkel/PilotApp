@@ -1,0 +1,100 @@
+# The Job that runs a move of data on a stage, once, while neither app has a pod. The steps
+# are in docs/data-moves.md, which makes it from this file with IMAGE replaced: the image of
+# the new owner's backend that the stage pins.
+#
+# What it runs is in the ConfigMap `pilot-move`: `move.py` and the two files of the move's
+# folder. It has no more of Pilot's than the logins of the two databases, today's app's and
+# Core's, from the Secrets that PilotDeploy's Terraform writes into the stage's namespace.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: pilot-move
+spec:
+  # A second try is somebody's to make, once they have read what the first one said.
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: pilot-move
+    spec:
+      restartPolicy: Never
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      initContainers:
+        # The new owner's tables, by its own migrations, as its pod would make them.
+        - name: tables
+          image: IMAGE
+          args: ["python", "-m", "app.cli", "upgrade-db"]
+          env:
+            - name: DB_HOST
+              value: postgres-pooler-rw.postgres-pas-prd.svc.cluster.local
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: pilot-core-db
+                  key: username
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: pilot-core-db
+                  key: password
+            - name: DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: pilot-core-db
+                  key: database
+            - name: DATABASE_URL
+              value: postgresql+psycopg://$(DB_USER):$(DB_PASSWORD)@$(DB_HOST)/$(DB_NAME)?sslmode=prefer
+            # The backend starts on none but its default one, and signs nothing here.
+            - name: SECRET_KEY
+              value: nothing-is-signed-with-this
+      containers:
+        - name: move
+          image: IMAGE
+          args: ["python", "-u", "/move/move.py", "/move"]
+          env:
+            - name: DB_HOST
+              value: postgres-pooler-rw.postgres-pas-prd.svc.cluster.local
+            - name: OLD_USER
+              valueFrom:
+                secretKeyRef:
+                  name: pilot-db
+                  key: username
+            - name: OLD_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: pilot-db
+                  key: password
+            - name: OLD_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: pilot-db
+                  key: database
+            - name: NEW_USER
+              valueFrom:
+                secretKeyRef:
+                  name: pilot-core-db
+                  key: username
+            - name: NEW_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: pilot-core-db
+                  key: password
+            - name: NEW_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: pilot-core-db
+                  key: database
+            - name: OLD_OWNER_URL
+              value: postgresql://$(OLD_USER):$(OLD_PASSWORD)@$(DB_HOST)/$(OLD_NAME)?sslmode=prefer
+            - name: NEW_OWNER_URL
+              value: postgresql://$(NEW_USER):$(NEW_PASSWORD)@$(DB_HOST)/$(NEW_NAME)?sslmode=prefer
+          volumeMounts:
+            - name: move
+              mountPath: /move
+              readOnly: true
+      volumes:
+        - name: move
+          configMap:
+            name: pilot-move

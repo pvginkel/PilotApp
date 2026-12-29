@@ -7,8 +7,8 @@
 //     pilot-collector and pilot-codeproxy images.
 //   - Core's: its two suites in one Job, and the pilot-core and pilot-core-ui images.
 //   - Core's libraries': in the pod, the tests of its client package, and no image.
-//   - The root's: in the pod, the tests of the repository's own scripts, and in a Job of its own those
-//     of pilot-platform, the library in libs/python/.
+//   - The root's: in the pod, the tests of the repository's own scripts, and in a Job each those of
+//     pilot-platform, the library in libs/python/, and those of the moves of data in moves/.
 //
 // A part runs, whole, where something of it changed since the last green build, or a library that it
 // uses, and the build's page says which ones did and why. Any other build than a push's runs them all.
@@ -263,13 +263,13 @@ pipeline {
                                     install: 'uv sync --locked --no-dev',
                                     run: 'uv run --no-sync',
                                     suites: ['frontend'],
-                                    // This Job, the backend's two, Core's and pilot-platform's have a
-                                    // PostgreSQL each to create and drop their databases on, at the
+                                    // This Job, the backend's two, Core's, pilot-platform's and the moves'
+                                    // have a PostgreSQL each to create and drop their databases on, at the
                                     // default TEST_DATABASE_ADMIN_URL, Playwright's for the backend and
                                     // the Core it boots per worker. It starts with the suite, so the suite
                                     // runner waits for it (the backend's scripts/wait-for-services.py), or
-                                    // pilot-platform's suite itself. Its major version is production's, in
-                                    // all five.
+                                    // pilot-platform's suite and the moves' themselves. Its major version is
+                                    // production's, in all six.
                                     services: [
                                         [name: 'postgres', image: 'postgres:18-trixie', env: [
                                             POSTGRES_PASSWORD: 'postgres',
@@ -490,6 +490,34 @@ pipeline {
                                 install: 'uv sync --locked --no-dev',
                                 run: 'uv run --no-sync',
                                 suites: ['pilot-platform'],
+                                services: [
+                                    [name: 'postgres', image: 'postgres:18-trixie', env: [
+                                        POSTGRES_PASSWORD: 'postgres',
+                                    ]],
+                                ],
+                                env: [:],
+                                secrets: [],
+                            )
+                        }
+                    }
+                }
+
+                // The moves' tests run the migrations of both apps on a PostgreSQL, so they are in a Job too,
+                // where the suite runner installs both backends. A change of an app alone doesn't run them:
+                // docs/data-moves.md has them run on the commit that production is to get.
+                stage('Test moves') {
+                    when {
+                        expression { plan.parts.contains('root') }
+                    }
+                    steps {
+                        script {
+                            modernApp.testSuites(
+                                job: 'pilot-moves-validation',
+                                nodes: 'other',
+                                cpu: [request: '100m', limit: '1'],
+                                install: 'uv sync --locked --no-dev',
+                                run: 'uv run --no-sync',
+                                suites: ['moves'],
                                 services: [
                                     [name: 'postgres', image: 'postgres:18-trixie', env: [
                                         POSTGRES_PASSWORD: 'postgres',

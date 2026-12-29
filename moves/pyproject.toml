@@ -1,0 +1,63 @@
+[project]
+name = "pilot-moves"
+version = "0.1.0"
+description = "The moves of data from one of Pilot's apps to another: each one's script, the Job that runs one on a stage, and their test"
+authors = [{ name = "Pieter van Ginkel", email = "pvginkel@gmail.com" }]
+requires-python = ">=3.13,<4"
+# What `move.py` runs on, which the Job has from the new owner's image.
+dependencies = [
+    "psycopg[binary]>=3.1.0,<4",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=1.8.0,<2",
+    "pytest>=9.0.0,<10",
+    "pyyaml>=6.0.0,<7",
+    "ruff>=0.15.0,<0.16",
+    "types-pyyaml>=6.0.0,<7",
+    "vulture>=2.14,<3",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+target-version = "py313"
+line-length = 88
+
+[tool.ruff.lint]
+select = [
+    "E",     # pycodestyle errors
+    "W",     # pycodestyle warnings
+    "F",     # pyflakes
+    "I",     # isort
+    "B",     # flake8-bugbear
+    "C4",    # flake8-comprehensions
+    "UP",    # pyupgrade
+    "ERA",   # eradicate (commented-out code)
+    "RUF100", # unused noqa directives
+]
+ignore = [
+    "E501", # line too long, handled by the formatter
+]
+
+[tool.mypy]
+python_version = "3.13"
+files = ["move.py", "tests"]
+check_untyped_defs = true
+disallow_any_generics = true
+disallow_incomplete_defs = true
+disallow_untyped_defs = true
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_return_any = true
+strict_equality = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = "-v"

@@ -1,11 +1,12 @@
 """What the `test:` verbs of `.kubecoder/project.yaml` run by the driver's
 variables: a gate's selection is on as many workers as the whole suite, and so
 takes the test suite lock, and a list of tests alone is on one process and takes
-none. The frontend's unit suite, Core's own, the root's and its libraries' never take
-it, and run whole. And the folders of the components: the names in such a list begin with them,
-and a selection goes by the folder of its app. An app's libraries are components of a
-group beside the app, the top-level ones are the root's, with no colon in their names,
-and the docs' folders are of a group that is no app."""
+none. The frontend's unit suite, Core's own and the root's, its libraries' and the
+moves' among them, never take it, and run whole. And the folders of the components: the
+names in such a list begin with them, and a selection goes by the folder of its app. An
+app's libraries are components of a group beside the app, the top-level ones and the
+moves are the root's, with no colon in their names, and the docs' folders are of a group
+that is no app."""
 
 import re
 import subprocess
@@ -112,8 +113,8 @@ def test_the_roots_own_suites_are_one_command_each_whatever_the_driver_says_and_
     run_verb: Callable[..., str], variables: dict[str, str]
 ) -> None:
     assert run_verb("root", waits="", **variables) == "uv run pytest"
-    for library in _of_the_root():
-        assert run_verb(library, waits="", **variables) == "uv run pytest"
+    for component in _of_the_root():
+        assert run_verb(component, waits="", **variables) == "uv run pytest"
 
 
 @pytest.mark.parametrize(
@@ -191,7 +192,7 @@ def _of_the_root() -> dict[str, str]:
     }
 
 
-def test_a_top_level_library_is_a_component_of_the_roots_by_its_own_name() -> None:
+def test_the_roots_other_components_are_the_moves_and_each_top_level_library() -> None:
     manifests = [
         found
         for name in ("pyproject.toml", "package.json")
@@ -199,7 +200,8 @@ def test_a_top_level_library_is_a_component_of_the_roots_by_its_own_name() -> No
     ]
 
     assert manifests
-    assert _of_the_root() == {
+    # Each by its own name.
+    assert _of_the_root() == {"moves": "moves"} | {
         found.parent.name: found.parent.relative_to(ROOT).as_posix()
         for found in manifests
     }

@@ -27,18 +27,23 @@ APPS = [
 ]
 
 
-class Library(NamedTuple):
-    """A Python library of the top-level libs/ whose suite needs a service, and the name
-    of that suite."""
+class OfNoApp(NamedTuple):
+    """A Python project of the root's whose suite needs a service, as a library of the
+    top-level libs/, and the name of that suite."""
 
     folder: Path
     suite: str
+    beside: tuple[App, ...] = ()
+    """The apps whose backends the suite runs."""
 
 
-LIBRARIES = [Library(REPO_ROOT / "libs" / "python" / "pilot-platform", "pilot-platform")]
+OF_NO_APP = [
+    OfNoApp(REPO_ROOT / "libs" / "python" / "pilot-platform", "pilot-platform"),
+    OfNoApp(REPO_ROOT / "moves", "moves", beside=tuple(APPS)),
+]
 ALL_SUITES = [
     suite
     for app in APPS
     for suite in (app.backend, app.frontend_unit, app.frontend)
     if suite
-] + [library.suite for library in LIBRARIES]
+] + [project.suite for project in OF_NO_APP]

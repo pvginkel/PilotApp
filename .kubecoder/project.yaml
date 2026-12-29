@@ -1,7 +1,7 @@
 projects:
   # A component of an app's is named <app>:<component>, <app> being its folder in
-  # apps/. One with no colon in its name is the repository's own: `root`, and each
-  # library in the top-level libs/ by its name. Beside the apps there are two kinds of
+  # apps/. One with no colon in its name is the repository's own: `root`, each library
+  # in the top-level libs/ by its name, and `moves`. Beside the apps there are two kinds of
   # groups. <app>-libs:<library> is a library in an app's libs/, by itself so that a
   # gate on a change of it runs its tests and none of the app's. docs:<app> is an
   # app's docs/, and docs:root the repository's. The build goes by what stands before
@@ -34,8 +34,8 @@ projects:
     # (scripts/tests/), whole, whatever the driver says changed: on one process,
     # so without the test suite lock, and with none of the driver's variables read.
     # The root also has `run-suite` (tools/suite_runner), CI's entry point to the
-    # suites of each app's backend and frontend and of pilot-platform, which adds the
-    # JUnit XML, the retries and the ===SUITE_RESULT:=== markers that the build reads.
+    # suites of each app's backend and frontend, of pilot-platform and of the moves, which
+    # adds the JUnit XML, the retries and the ===SUITE_RESULT:=== markers that the build reads.
     # It is no part of this verb: the components below run those same suites, once
     # each.
     test: cexec modern-app uv run pytest
@@ -56,6 +56,23 @@ projects:
       - cexec modern-app uv run mypy .
       - cexec modern-app uv run vulture src/ --min-confidence 80
       - cexec modern-app uv run --project ../../.. python ../../../scripts/check-app-imports.py .
+
+  moves:
+    description: >-
+      The moves of data from one app to another: each one's script, the Job that runs
+      one on a stage, and their tests — a uv project of its own.
+    cwd: moves
+    setup: cexec modern-app uv sync --locked
+    # Whole, on one process and with no lock: it is over in seconds, on databases that
+    # it makes on the environment's PostgreSQL. The migrations of both apps make their
+    # tables, each in the environment that the setup of its backend makes. The build
+    # runs it as the suite `moves` of `run-suite`.
+    test: cexec modern-app uv run pytest
+    lint:
+      - cexec modern-app uv run ruff check .
+      - cexec modern-app uv run ruff format --check .
+      - cexec modern-app uv run mypy .
+      - cexec modern-app uv run vulture move.py --min-confidence 80
 
   core:backend:
     description: >-

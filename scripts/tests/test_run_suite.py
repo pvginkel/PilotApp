@@ -1,5 +1,5 @@
 """What `run-suite` runs (`tools/suite_runner/`), the command of the build's Jobs: the
-suites of each app, in the app's own folders, and those of the top-level libraries that
+suites of each app, in the app's own folders, and those of the root's own projects that
 need a service. `uv` and `pnpm` stand in for the suites here, and leave a report as the
 suites do."""
 
@@ -95,6 +95,7 @@ def test_by_default_it_runs_every_suite_each_in_its_own_folder(
         "apps/core/backend: uv run pytest",
         "apps/core/frontend: pnpm playwright test",
         f"{PLATFORM}: uv run pytest",
+        "moves: uv run pytest",
     ]
     # What the pipeline library counts them by.
     counted = re.findall(r"^===SUITE_RESULT:(.+)===$", capfd.readouterr().out, re.M)
@@ -109,6 +110,7 @@ def test_a_suite_has_a_name_of_the_pipelines_and_not_its_components() -> None:
         "core-backend",
         "core-frontend",
         "pilot-platform",
+        "moves",
     ]
 
 
@@ -130,6 +132,34 @@ def test_a_librarys_step_that_fails_is_a_red_run(runner: Runner, red: str) -> No
 
     assert runner.ends("--suite", "pilot-platform") == 1
     assert runner.ends() == 1
+
+
+def test_the_moves_are_run_with_the_environments_of_both_apps_backends(
+    runner: Runner,
+) -> None:
+    assert runner.ends("--suite", "moves", "--retries", "2") == 0
+
+    assert runner.calls() == [
+        "moves: uv sync --locked",
+        "apps/projects/backend: uv sync --locked",
+        "apps/core/backend: uv sync --locked",
+        "moves: uv run pytest -v --tb=short",
+    ]
+
+
+@pytest.mark.parametrize(
+    "red",
+    [
+        "moves: uv sync",
+        "apps/projects/backend: uv sync",
+        "apps/core/backend: uv sync",
+        "moves: uv run pytest",
+    ],
+)
+def test_a_step_of_the_moves_that_fails_is_a_red_run(runner: Runner, red: str) -> None:
+    runner.reds(red)
+
+    assert runner.ends("--suite", "moves") == 1
 
 
 def test_cores_two_are_run_with_what_they_need_and_nothing_of_todays_app(
@@ -220,6 +250,7 @@ def test_what_is_asked_of_todays_suites_is_not_asked_of_cores(
         "apps/core/backend: uv run pytest -v --tb=short",
         "apps/core/frontend: pnpm playwright test --reporter=list,junit on its preview",
         f"{PLATFORM}: uv run pytest -v --tb=short",
+        "moves: uv run pytest -v --tb=short",
     ]
 
 
