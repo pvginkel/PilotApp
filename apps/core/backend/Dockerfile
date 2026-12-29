@@ -1,6 +1,7 @@
 # The image of Core's backend, pilot-core. Its build context is the repository's
-# root, not this folder, so that it can take a library of the top-level libs/.
-# Such a library gets a COPY here and a line in Dockerfile.dockerignore.
+# root, not this folder, so that it can take Core's own libraries and those of the
+# top-level libs/. Each one gets a COPY here and its lines in
+# Dockerfile.dockerignore.
 
 # The build image (DockerImages, modern-app-backend-build) carries Python 3.13,
 # uv, the -dev packages wheels compile against, and uv's settings: the image's
@@ -15,6 +16,7 @@ ENV UV_PROJECT_ENVIRONMENT=/app/.venv
 # pyproject.toml and its lock leads to the same place here.
 WORKDIR /src/apps/core/backend
 
+COPY apps/core/libs/client /src/apps/core/libs/client
 COPY apps/core/backend/pyproject.toml apps/core/backend/uv.lock ./
 
 # --no-editable: a library is installed whole into the environment, where an
@@ -37,6 +39,10 @@ COPY apps/core/backend/app /app/app
 ENV PATH="/app/.venv/bin:${PATH}" \
     DATA_PATH=/app/data \
     FLASK_ENV=production
+
+# Fails the build where the image cannot load the server: a library left out of the
+# environment, or linked into the build stage's tree.
+RUN python -c "import run"
 
 ENTRYPOINT ["tini", "--"]
 

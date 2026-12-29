@@ -1,0 +1,102 @@
+"""A Core that signs people in, as one does on a stage but for its Keycloak: the fake
+that it serves itself in testing mode, over a port of its own."""
+
+import threading
+from collections.abc import Callable, Iterable
+from http.cookies import Morsel, SimpleCookie
+from typing import Any
+
+from flask import Flask
+from flask.testing import FlaskClient
+from werkzeug.serving import BaseWSGIServer, make_server
+from werkzeug.test import TestResponse
+
+from app.config import Settings
+from app.services.container import ServiceContainer
+from app.services.fake_keycloak import FakeKeycloak
+
+CLIENT = "example-app"
+SECRET = "the-secret-of-the-example-app"
+
+type Json = dict[str, Any]
+
+
+class SigningCore:
+    """Core with sign-in on, answering at `url` too, from where it is asked by its own
+    calls to Keycloak and by the client package. A test calls it by `browser()`."""
+
+    def __init__(self, build: Callable[[dict[str, Any]], Flask], **other: Any) -> None:
+        """`build` makes the app with these settings, and `other` in place of one."""
+        self._server = _server(0, _nothing_yet)
+        self.url = f"http://127.0.0.1:{self._server.port}"
+        self.app = build(
+            {
+                "oidc_enabled": True,
+                "oidc_issuer_url": f"{self.url}/api/core/testing/keycloak",
+                "oidc_client_id": CLIENT,
+                "oidc_client_secret": SECRET,
+                "oidc_audience": CLIENT,
+                **other,
+            }
+        )
+        self._server.app = self.app
+        self._listen()
+
+    @property
+    def container(self) -> ServiceContainer:
+        container: ServiceContainer = self.app.container  # type: ignore[attr-defined]
+        return container
+
+    @property
+    def settings(self) -> Settings:
+        return self.container.config()
+
+    @property
+    def keycloak(self) -> FakeKeycloak:
+        return self.container.fake_keycloak()
+
+    def browser(self) -> FlaskClient:
+        """A browser of nobody's, with its own cookies."""
+        return self.app.test_client()
+
+    def signed_in(self, **person: Any) -> FlaskClient:
+        """The browser of someone who is signed in, by default with the role that lets
+        them in."""
+        browser = self.browser()
+        asked = {"subject": "subject-ada", "roles": ["editor"], **person}
+        answer = browser.post("/api/core/testing/auth/session", json=asked)
+        assert answer.status_code == 201, answer.get_data(as_text=True)
+        return browser
+
+    def stop(self) -> None:
+        """Nothing answers at `url` from here on."""
+        self._server.shutdown()
+        self._thread.join()
+        self._server.server_close()
+
+    def start_again(self) -> None:
+        self._server = _server(self._server.port, self.app)
+        self._listen()
+
+    def _listen(self) -> None:
+        self._thread = threading.Thread(
+            target=self._server.serve_forever, args=(0.01,), daemon=True
+        )
+        self._thread.start()
+
+
+def _server(port: int, app: Any) -> BaseWSGIServer:
+    return make_server("127.0.0.1", port, app, threaded=True)
+
+
+def _nothing_yet(environ: Any, start_response: Any) -> Iterable[bytes]:
+    raise AssertionError("called before its app was built")
+
+
+def cookies_set(answer: TestResponse) -> dict[str, Morsel[str]]:
+    """Each cookie that the answer sets, by its name."""
+    return {
+        name: cookie
+        for header in answer.headers.getlist("Set-Cookie")
+        for name, cookie in SimpleCookie(header).items()
+    }

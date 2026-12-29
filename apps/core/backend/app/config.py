@@ -222,6 +222,46 @@ class Environment(BaseSettings):
         default=False, description="Log all queries (verbose, use for debugging only)"
     )
 
+    # ── use_oidc ───────────────────────────────────────────────────────
+
+    BASEURL: str = Field(
+        default="http://localhost:3520",
+        description="Base URL for the application (infers OIDC_COOKIE_SECURE; the OIDC redirect URIs come from the request origin)",
+    )
+    OIDC_ENABLED: bool = Field(default=False, description="Enable OIDC authentication")
+    OIDC_ISSUER_URL: str | None = Field(
+        default=None,
+        description="OIDC issuer URL (e.g., https://auth.example.com/realms/myapp)",
+    )
+    OIDC_CLIENT_ID: str | None = Field(default=None, description="OIDC client ID")
+    OIDC_CLIENT_SECRET: str | None = Field(
+        default=None, description="OIDC client secret (confidential client)"
+    )
+    OIDC_SCOPES: str = Field(
+        default="openid profile email", description="Space-separated OIDC scopes"
+    )
+    OIDC_AUDIENCE: str | None = Field(
+        default=None,
+        description="Expected 'aud' claim in JWT (defaults to client_id if not set)",
+    )
+    OIDC_COOKIE_NAME: str = Field(
+        default="access_token", description="Cookie name for storing JWT access token"
+    )
+    OIDC_COOKIE_SECURE: bool | None = Field(
+        default=None,
+        description="Secure flag for cookie (inferred from BASEURL if None)",
+    )
+    OIDC_COOKIE_SAMESITE: str = Field(
+        default="Lax", description="SameSite attribute for cookie"
+    )
+    OIDC_COOKIE_PARTITIONED: bool = Field(
+        default=False,
+        description="Partitioned (CHIPS) attribute for cookies, needed for cross-origin iframe embedding",
+    )
+    OIDC_REFRESH_COOKIE_NAME: str = Field(
+        default="refresh_token", description="Cookie name for storing refresh token"
+    )
+
 
 class Settings(BaseModel):
     """Application settings with lowercase fields and derived values.
@@ -273,6 +313,22 @@ class Settings(BaseModel):
     diagnostics_log_all_queries: bool = False
     sqlalchemy_engine_options: dict[str, Any] = Field(default_factory=dict)
 
+    # ── use_oidc ───────────────────────────────────────────────────────
+
+    oidc_enabled: bool = False
+    oidc_issuer_url: str | None = None
+    oidc_client_id: str | None = None
+    oidc_client_secret: Annotated[str | None, Sensitive] = None
+    oidc_scopes: str = "openid profile email"
+    oidc_audience: str | None = (
+        None  # Resolved: falls back to oidc_client_id via load()
+    )
+    oidc_cookie_name: str = "access_token"
+    oidc_cookie_secure: bool = False  # Resolved: inferred from BASEURL via load()
+    oidc_cookie_samesite: str = "Lax"
+    oidc_cookie_partitioned: bool = False
+    oidc_refresh_cookie_name: str = "refresh_token"
+
     @field_validator("stage", mode="before")
     @classmethod
     def _stage_from_str(cls, value: Any) -> Any:
@@ -316,8 +372,12 @@ class Settings(BaseModel):
             SQLALCHEMY_ENGINE_OPTIONS=self.sqlalchemy_engine_options,
         )
 
-    def validate_production_config(self) -> None:
+    def validate_production_config(self, *, serves: bool) -> None:
         """Validate that required configuration is set for production.
+
+        Args:
+            serves: Whether the app is to answer requests. A command, such as
+                the migrations', runs without the settings of the sign-in.
 
         Raises:
             ConfigurationError: If required settings are missing or insecure
@@ -332,6 +392,27 @@ class Settings(BaseModel):
                 "SECRET_KEY must be set to a secure value in production "
                 "(current value is the insecure default)"
             )
+
+        # OIDC settings required when OIDC is enabled (any environment)
+        if self.oidc_enabled:
+            if not self.oidc_issuer_url:
+                errors.append("OIDC_ISSUER_URL is required when OIDC_ENABLED=True")
+            if not self.oidc_client_id:
+                errors.append("OIDC_CLIENT_ID is required when OIDC_ENABLED=True")
+            if not self.oidc_client_secret:
+                errors.append("OIDC_CLIENT_SECRET is required when OIDC_ENABLED=True")
+
+        if self.is_production and serves:
+            if not self.oidc_enabled:
+                errors.append(
+                    "OIDC_ENABLED must be true in production "
+                    "(with sign-in off every caller is the local admin)"
+                )
+            if not self.oidc_cookie_secure:
+                errors.append(
+                    "BASEURL must be the site's https address in production "
+                    "(without it a sign-in's cookies go over plain HTTP too)"
+                )
 
         if errors:
             raise ConfigurationError(
@@ -371,6 +452,15 @@ class Settings(BaseModel):
             else env.DB_POOL_MAX_OVERFLOW
         )
 
+        # Resolve OIDC audience: fall back to client_id if not explicitly set
+        oidc_audience = env.OIDC_AUDIENCE or env.OIDC_CLIENT_ID
+
+        # Resolve OIDC cookie secure: explicit setting takes priority, else infer from BASEURL
+        if env.OIDC_COOKIE_SECURE is not None:
+            oidc_cookie_secure = env.OIDC_COOKIE_SECURE
+        else:
+            oidc_cookie_secure = env.BASEURL.startswith("https://")
+
         # Build default SQLAlchemy engine options
         sqlalchemy_engine_options = {
             "pool_size": db_pool_size,
@@ -407,6 +497,18 @@ class Settings(BaseModel):
             diagnostics_slow_request_threshold_ms=env.DIAGNOSTICS_SLOW_REQUEST_THRESHOLD_MS,
             diagnostics_log_all_queries=env.DIAGNOSTICS_LOG_ALL_QUERIES,
             sqlalchemy_engine_options=sqlalchemy_engine_options,
+            # use_oidc
+            oidc_enabled=env.OIDC_ENABLED,
+            oidc_issuer_url=env.OIDC_ISSUER_URL,
+            oidc_client_id=env.OIDC_CLIENT_ID,
+            oidc_client_secret=env.OIDC_CLIENT_SECRET,
+            oidc_scopes=env.OIDC_SCOPES,
+            oidc_audience=oidc_audience,
+            oidc_cookie_name=env.OIDC_COOKIE_NAME,
+            oidc_cookie_secure=oidc_cookie_secure,
+            oidc_cookie_samesite=env.OIDC_COOKIE_SAMESITE,
+            oidc_cookie_partitioned=env.OIDC_COOKIE_PARTITIONED,
+            oidc_refresh_cookie_name=env.OIDC_REFRESH_COOKIE_NAME,
         )
 
 

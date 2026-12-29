@@ -79,3 +79,13 @@ class ValidationException(BusinessLogicException):
 
     def __init__(self, message: str) -> None:
         super().__init__(message, error_code="VALIDATION_FAILED")
+
+
+class SignInUnavailableException(BusinessLogicException):
+    """Raised while nothing can be said of a sign-in, since Keycloak gives no answer that
+    is of any use; answered with 503. It says nothing against who is signed in."""
+
+    def __init__(self, operation: str, cause: str) -> None:
+        super().__init__(
+            f"Cannot {operation} because {cause}", error_code="SIGN_IN_UNAVAILABLE"
+        )

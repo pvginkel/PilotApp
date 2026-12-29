@@ -1,6 +1,313 @@
 {
   "components": {
-    "schemas": {},
+    "schemas": {
+      "ApiErrorResponseSchema.c2a0d71": {
+        "description": "The error envelope every error handler answers with.\n\nIt mirrors ``build_error_response()`` in ``app/utils/flask_error_handlers.py``;\nchange both together. Use it to document error responses in ``@api.validate``,\nfor example ``HTTP_502=ApiErrorResponseSchema`` on an endpoint that calls an\nexternal service. One handler differs: a ``pydantic.ValidationError`` raised\nin a handler answers 400 with ``details.errors``, a list of\n``{\"message\", \"field\"}``, instead of ``details.message``.",
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Machine-readable error code; every business-logic exception sets one",
+            "example": "AUTHORIZATION_FAILED",
+            "title": "Code"
+          },
+          "correlationId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The request's correlation ID, when it has one",
+            "title": "Correlationid"
+          },
+          "details": {
+            "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71.ApiErrorDetailsSchema",
+            "description": "Error details"
+          },
+          "error": {
+            "description": "Error message",
+            "example": "Authorization failed",
+            "title": "Error",
+            "type": "string"
+          }
+        },
+        "required": [
+          "error",
+          "details"
+        ],
+        "title": "ApiErrorResponseSchema",
+        "type": "object"
+      },
+      "ApiErrorResponseSchema.c2a0d71.ApiErrorDetailsSchema": {
+        "description": "The ``details`` object of the error envelope ``build_error_response`` builds.",
+        "properties": {
+          "message": {
+            "description": "Human-readable error description",
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "ApiErrorDetailsSchema",
+        "type": "object"
+      },
+      "SignInCheckSchema.f935181": {
+        "description": "All that a token has to say to be a valid sign-in, and what its signature is\nchecked with. Its `keys` make it a JSON Web Key Set (RFC 7517) too.",
+        "properties": {
+          "algorithms": {
+            "description": "The signature algorithms that count",
+            "examples": [
+              [
+                "RS256",
+                "RS384",
+                "RS512"
+              ]
+            ],
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Algorithms",
+            "type": "array"
+          },
+          "audience": {
+            "description": "Whom it is for, one of the token's aud",
+            "examples": [
+              "example-app"
+            ],
+            "minLength": 1,
+            "title": "Audience",
+            "type": "string"
+          },
+          "client": {
+            "description": "The sign-in's own client. A token that was given to it, by the token's azp, is a person's, and any other a service's",
+            "examples": [
+              "example-app"
+            ],
+            "minLength": 1,
+            "title": "Client",
+            "type": "string"
+          },
+          "issuer": {
+            "description": "Who issued it, as the token's iss",
+            "examples": [
+              "https://auth.example.com/realms/example"
+            ],
+            "minLength": 1,
+            "title": "Issuer",
+            "type": "string"
+          },
+          "keys": {
+            "description": "The keys that a token may be signed with",
+            "items": {
+              "$ref": "#/components/schemas/SignInCheckSchema.f935181.SigningKeySchema"
+            },
+            "minItems": 1,
+            "title": "Keys",
+            "type": "array"
+          },
+          "role": {
+            "description": "The role that lets somebody in",
+            "examples": [
+              "editor"
+            ],
+            "minLength": 1,
+            "title": "Role",
+            "type": "string"
+          },
+          "role_claims": {
+            "description": "Where a token has the roles that count, each place as the names that lead to a list of roles from the top of the token. A role in any one counts",
+            "examples": [
+              [
+                [
+                  "realm_access",
+                  "roles"
+                ],
+                [
+                  "resource_access",
+                  "example-app",
+                  "roles"
+                ]
+              ]
+            ],
+            "items": {
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            "minItems": 1,
+            "title": "Role Claims",
+            "type": "array"
+          }
+        },
+        "required": [
+          "issuer",
+          "audience",
+          "client",
+          "role",
+          "role_claims",
+          "algorithms",
+          "keys"
+        ],
+        "title": "SignInCheckSchema",
+        "type": "object"
+      },
+      "SignInCheckSchema.f935181.SigningKeySchema": {
+        "additionalProperties": true,
+        "description": "A key as the sign-in provider publishes it, a JSON Web Key (RFC 7517). What\na key of another kind than RSA has beside these is passed on as it is.",
+        "properties": {
+          "alg": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The algorithm it is for",
+            "examples": [
+              "RS256"
+            ],
+            "title": "Alg"
+          },
+          "e": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "An RSA key's exponent",
+            "title": "E"
+          },
+          "kid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Its id, which a token names in its header",
+            "title": "Kid"
+          },
+          "kty": {
+            "description": "Its kind",
+            "examples": [
+              "RSA"
+            ],
+            "title": "Kty",
+            "type": "string"
+          },
+          "n": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "An RSA key's modulus",
+            "title": "N"
+          },
+          "use": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "What it is for. One with another use than sig signs no token",
+            "examples": [
+              "sig"
+            ],
+            "title": "Use"
+          }
+        },
+        "required": [
+          "kty"
+        ],
+        "title": "SigningKeySchema",
+        "type": "object"
+      },
+      "ValidationError.6a07bef": {
+        "description": "Model of a validation error response.",
+        "items": {
+          "$ref": "#/components/schemas/ValidationError.6a07bef.ValidationErrorElement"
+        },
+        "title": "ValidationError",
+        "type": "array"
+      },
+      "ValidationError.6a07bef.ValidationErrorElement": {
+        "description": "Model of a validation error response element.",
+        "properties": {
+          "ctx": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error context"
+          },
+          "loc": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing field name",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Error message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationErrorElement",
+        "type": "object"
+      }
+    },
     "securitySchemes": {
       "BearerAuth": {
         "bearerFormat": "JWT",
@@ -15,7 +322,59 @@
     "version": "1.0.0"
   },
   "openapi": "3.1.0",
-  "paths": {},
+  "paths": {
+    "/api/core/public/auth/callback": {
+      "get": {
+        "description": "Exchanges authorization code for tokens and leaves them in the browser as cookies.\n\nQuery Parameters:     code: Authorization code from OIDC provider     state: The encrypted state of the login\n\nReturns:     302: Redirect to original redirect URL with the sign-in's cookies set     400: Invalid or missing callback parameters     401: The provider refuses the code     503: The provider gives no answer",
+        "operationId": "get__api_core_public_auth_callback",
+        "parameters": [],
+        "responses": {},
+        "summary": "Handle OIDC callback after user authorization.",
+        "tags": []
+      }
+    },
+    "/api/core/public/sign-in": {
+      "get": {
+        "description": "An app reads it at its start, keeps it, and reads it again now and then. By it the app checks the token of a person or of a service by itself. It is no secret.\n\nReturns:     200: All of it     503: None of it yet, since Core has no keys: ask again. Until then an app lets         nobody in",
+        "operationId": "get__api_core_public_sign-in",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInCheckSchema.f935181"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Return what a sign-in is checked with: all that a valid token says, and the keys that it may be signed with.",
+        "tags": []
+      }
+    }
+  },
   "security": [],
   "tags": []
 }

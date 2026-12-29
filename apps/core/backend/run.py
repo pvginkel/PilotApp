@@ -37,6 +37,8 @@ def main() -> None:
         ExtraFieldFormatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s")
     )
     logging.basicConfig(level=resolve_log_level(settings.log_level), handlers=[handler])
+    # It logs every request at INFO, and Keycloak's keys are read once a minute.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
 
     # What this process booted with, secrets shown as ***
     for key, value in settings.dump_for_logging().items():

@@ -8,10 +8,15 @@ from sqlalchemy.orm import sessionmaker
 
 from app.app_config import AppSettings
 from app.config import Settings
+from app.services.auth_service import AuthService
+from app.services.fake_keycloak import FakeKeycloak
 from app.services.health_service import HealthService
 from app.services.metrics_service import MetricsService
+from app.services.oidc_client_service import OidcClientService
+from app.services.renewal_service import RenewalService
 from app.services.sse_connection_manager import SSEConnectionManager
 from app.services.task_service import TaskService
+from app.services.testing_service import TestingService
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
 from app.utils.temp_file_manager import TempFileManager
 
@@ -62,6 +67,33 @@ class ServiceContainer(containers.DeclarativeContainer):
         MetricsService,
         container=providers.Self(),
         lifecycle_coordinator=lifecycle_coordinator,
+    )
+
+    # Auth services - OIDC authentication. Who has the role `editor` is let in.
+    oidc_client_service = providers.Singleton(
+        OidcClientService, config=config, role="editor", health_service=health_service
+    )
+    auth_service = providers.Singleton(
+        AuthService,
+        config=config,
+        oidc_client_service=oidc_client_service,
+        lifecycle_coordinator=lifecycle_coordinator,
+    )
+    register_for_background_startup(lambda c: c.auth_service().startup())
+    renewal_service = providers.Singleton(
+        RenewalService,
+        oidc_client_service=oidc_client_service,
+        auth_service=auth_service,
+    )
+
+    # The suites' own, behind the endpoints that testing mode alone has
+    testing_service = providers.Singleton(TestingService)
+    fake_keycloak = providers.Singleton(
+        FakeKeycloak,
+        issuer=config.provided.oidc_issuer_url,
+        audience=config.provided.oidc_audience,
+        client_id=config.provided.oidc_client_id,
+        client_secret=config.provided.oidc_client_secret,
     )
 
     # SSE connection manager (always included - TaskService depends on it)

@@ -64,6 +64,31 @@
         "title": "ApiErrorDetailsSchema",
         "type": "object"
       },
+      "RenewalSchema.581fb42": {
+        "description": "When the page is to renew its sign-in next.",
+        "properties": {
+          "renew_in": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Seconds until the page is to renew its sign-in, a while before it runs out. None where it doesn't run out, since sign-in is off",
+            "examples": [
+              240
+            ],
+            "title": "Renew In"
+          }
+        },
+        "required": [
+          "renew_in"
+        ],
+        "title": "RenewalSchema",
+        "type": "object"
+      },
       "TaskActionResponse.70db092": {
         "description": "Response when a task is cancelled or removed.",
         "properties": {
@@ -211,6 +236,72 @@
         "title": "UiSetupResponseSchema",
         "type": "object"
       },
+      "UserInfoResponseSchema.581fb42": {
+        "description": "Response schema for current user information.",
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "User email address",
+            "title": "Email"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "User display name",
+            "title": "Name"
+          },
+          "renew_in": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Seconds until the page is to renew its sign-in, a while before it runs out. None where it doesn't run out, since sign-in is off",
+            "examples": [
+              240
+            ],
+            "title": "Renew In"
+          },
+          "roles": {
+            "description": "User roles",
+            "items": {
+              "type": "string"
+            },
+            "title": "Roles",
+            "type": "array"
+          },
+          "subject": {
+            "description": "User subject (sub claim from JWT)",
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "renew_in",
+          "subject",
+          "email",
+          "name",
+          "roles"
+        ],
+        "title": "UserInfoResponseSchema",
+        "type": "object"
+      },
       "ValidationError.6a07bef": {
         "description": "Model of a validation error response.",
         "items": {
@@ -275,6 +366,138 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/core/ui/auth/login": {
+      "get": {
+        "description": "Generates authorization URL and redirects to OIDC provider. PKCE state is encrypted into the OAuth state parameter. The ``redirect_uri`` is the callback on the origin the request came in on, so the app signs in on every hostname it is served on (each one registered at the IdP).\n\nQuery Parameters:     redirect: Path to redirect to after successful login (required)\n\nReturns:     302: Redirect to OIDC provider authorization endpoint     400: Missing or invalid redirect parameter     503: The provider hasn't answered since Core started",
+        "operationId": "get__api_core_ui_auth_login",
+        "parameters": [],
+        "responses": {},
+        "summary": "Initiate OIDC login flow with PKCE.",
+        "tags": []
+      }
+    },
+    "/api/core/ui/auth/logout": {
+      "get": {
+        "description": "Clears the sign-in's cookies and redirects to OIDC provider's logout endpoint to terminate the session at the IdP level.\n\nQuery Parameters:     redirect: Path to redirect to after logout (default: /)\n\nReturns:     302: Redirect to OIDC logout endpoint, or to the path itself where the provider         has none, hasn't answered since Core started or sign-in is off     400: Invalid redirect parameter",
+        "operationId": "get__api_core_ui_auth_logout",
+        "parameters": [],
+        "responses": {},
+        "summary": "Log out current user.",
+        "tags": []
+      }
+    },
+    "/api/core/ui/auth/renew": {
+      "post": {
+        "description": "Pages that ask for the same sign-in at the same moment, or a few seconds apart, get the same answer.\n\nReturns:     200: Renewed, with the new cookies, and when to renew it next     401: There is no sign-in to renew, or Keycloak says that it is over, which         clears its cookies     503: Nobody can say so at this moment. The cookies stay as they are: ask again",
+        "operationId": "post__api_core_ui_auth_renew",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenewalSchema.581fb42"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Renew the sign-in of the refresh cookie, which alone is asked for.",
+        "tags": []
+      }
+    },
+    "/api/core/ui/auth/self": {
+      "get": {
+        "description": "This endpoint is @public so that a test's error comes before the check of the caller, which it makes itself, as the gate does for every other of the screen's.\n\nReturns:     200: User information, and when the page is to renew the sign-in     401: No valid token provided or token invalid     403: User authenticated but without the role that lets them in     503: No token can be checked yet",
+        "operationId": "get__api_core_ui_auth_self",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserInfoResponseSchema.581fb42"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get current authenticated user information.",
+        "tags": []
+      }
+    },
     "/api/core/ui/tasks/{task_id}": {
       "delete": {
         "description": "",

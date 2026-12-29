@@ -39,7 +39,7 @@ def create_app(
         settings = Settings.load()
 
     # Validate configuration before proceeding
-    settings.validate_production_config()
+    settings.validate_production_config(serves=not skip_background_services)
 
     app.config.from_object(settings.to_flask_config())
 

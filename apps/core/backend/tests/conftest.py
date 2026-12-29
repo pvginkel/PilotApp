@@ -17,5 +17,51 @@ this file, after the imports: ``os.environ.setdefault("MY_SETTING", "value")``.
 Without one the suite passes where ``.env`` sets it, and fails in CI.
 """
 
+from collections.abc import Callable, Iterator
+from typing import Any
+
+import pytest
+from flask import Flask
+
+from app.app_config import AppSettings
+from app.config import Settings
+
 # Import all infrastructure fixtures
 from tests.conftest_infrastructure import *  # noqa: F403
+from tests.conftest_infrastructure import _create_test_app, _dispose_app
+from tests.support.signing_core import SigningCore
+
+
+@pytest.fixture
+def make_signing_core(
+    app: Flask, test_settings: Settings, test_app_settings: AppSettings
+) -> Iterator[Callable[..., SigningCore]]:
+    """Makes a Core with sign-in on, by settings of the test's own where it gives any.
+    It has read nothing of its Keycloak yet. The last one made is the one that answers:
+    a process has one app's routes at a time (`_ApiWiring`)."""
+    made: list[SigningCore] = []
+
+    def build(update: dict[str, Any]) -> Flask:
+        # The session app's database, on which the sign-in keeps nothing.
+        database = {"database_url": app.config["SQLALCHEMY_DATABASE_URI"]}
+        settings = test_settings.model_copy(update={**database, **update})
+        return _create_test_app(settings, test_app_settings)
+
+    def make(**other: Any) -> SigningCore:
+        core = SigningCore(build, **other)
+        made.append(core)
+        return core
+
+    yield make
+    for core in made:
+        core.keycloak.end_outage()
+        core.stop()
+        _dispose_app(core.app)
+
+
+@pytest.fixture
+def signing_core(make_signing_core: Callable[..., SigningCore]) -> SigningCore:
+    """A Core with sign-in on, which knows its Keycloak."""
+    core = make_signing_core()
+    core.container.auth_service().read_at_first()
+    return core

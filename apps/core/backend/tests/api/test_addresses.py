@@ -15,7 +15,7 @@ API = "/api/core"
 EXTERNAL: set[str] = set()
 """What another service calls, each as its method and its address after `API`."""
 
-PUBLIC: set[str] = set()
+PUBLIC = {"GET /auth/callback", "GET /sign-in"}
 """What asks for no credential, each as its method and its address after
 `API` and `/public`."""
 
@@ -80,8 +80,14 @@ class TestTheAddresses:
     ) -> None:
         assert _under(_operations(app), f"{API}/public") == PUBLIC
 
-    def test_what_the_template_gives_is_the_screens(self, app: Flask) -> None:
+    def test_the_sign_in_and_what_the_template_gives_are_the_screens(
+        self, app: Flask
+    ) -> None:
         assert _under(_operations(app), f"{API}/ui") >= {
+            "GET /auth/login",
+            "GET /auth/logout",
+            "GET /auth/self",
+            "POST /auth/renew",
             "GET /ui-setup",
             "GET /tasks/<task_id>/status",
             "POST /tasks/<task_id>/cancel",

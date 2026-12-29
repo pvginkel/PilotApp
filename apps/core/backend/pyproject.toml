@@ -20,7 +20,17 @@ dependencies = [
     "flask-sqlalchemy>=3.1.0,<4",
     "alembic>=1.13.0,<2",
     "psycopg[binary]>=3.1.0,<4",
+    "pyjwt>=2.11.0,<3",
+    "cryptography>=46.0.4,<47",
+    "httpx>=0.28.1,<0.29",
+    "pilot-core-client",
 ]
+
+# Core's client package for the other apps, whose shapes and whose check of a
+# token are Core's own too. Editable: uv reinstalls a path dependency installed
+# whole only when its pyproject.toml changes, never its source.
+[tool.uv.sources]
+pilot-core-client = { path = "../libs/client", editable = true }
 
 [project.scripts]
 cli = "app.cli:main"

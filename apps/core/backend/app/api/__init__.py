@@ -3,8 +3,9 @@
 An app's API is at three addresses, by who calls a route: another service at
 `/api/core`, the app's own screen at `/api/core/ui`, and anyone, with no
 credential, at `/api/core/public`. The endpoints of the tests are under
-`/api/core/testing`, refused outside testing mode. The address also says which
-of the app's two descriptions a route is in (`app/utils/spectree_config.py`).
+`/api/core/testing`, refused outside testing mode. The address also says how a
+route's caller is checked (`app/api/oidc_hooks.py`), and which of the app's two
+descriptions it is in (`app/utils/spectree_config.py`).
 """
 
 from flask import Blueprint
@@ -20,6 +21,30 @@ api_bp.register_blueprint(ui_bp)
 # What asks for no credential (under /api/core/public)
 public_bp = Blueprint("public", __name__, url_prefix="/public")
 api_bp.register_blueprint(public_bp)
+
+# The suites' endpoints (under /api/core/testing)
+from app.api.testing_auth import testing_auth_bp  # noqa: E402
+from app.api.testing_guard import reject_if_not_testing  # noqa: E402
+from app.api.testing_keycloak import testing_keycloak_bp  # noqa: E402
+
+testing_bp = Blueprint("testing", __name__, url_prefix="/testing")
+testing_bp.before_request(reject_if_not_testing)
+testing_bp.register_blueprint(testing_auth_bp)
+testing_bp.register_blueprint(testing_keycloak_bp)
+api_bp.register_blueprint(testing_bp)
+
+# Who may call a route
+from app.api.oidc_hooks import register_oidc_hooks  # noqa: E402
+
+register_oidc_hooks(api_bp, ui_bp, public_bp, testing_bp)
+
+# The sign-in: the screen's part (under /api/core/ui/auth), Keycloak's way back (under
+# /api/core/public/auth) and what another app checks one with (/api/core/public/sign-in)
+from app.api.auth import auth_bp, public_auth_bp, sign_in_bp  # noqa: E402
+
+ui_bp.register_blueprint(auth_bp)
+public_bp.register_blueprint(public_auth_bp)
+public_bp.register_blueprint(sign_in_bp)
 
 # Register task management sub-blueprint (under /api/core/ui/tasks)
 from app.api.tasks import tasks_bp  # noqa: E402

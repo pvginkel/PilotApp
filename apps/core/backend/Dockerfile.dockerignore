@@ -8,4 +8,6 @@
 !apps/core/backend/alembic.ini
 !apps/core/backend/alembic
 !apps/core/backend/app
+!apps/core/libs/client/pyproject.toml
+!apps/core/libs/client/src
 **/__pycache__

@@ -11,6 +11,6 @@ project_name: pilot-core
 s3_bucket_name: pilot-core-attachments
 testing_port_offset: 10
 use_database: true
-use_oidc: false
+use_oidc: true
 use_s3: false
 use_sse: false
