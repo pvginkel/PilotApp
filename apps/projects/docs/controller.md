@@ -691,8 +691,8 @@ and the collector's.
   repository not answered may sit. With `text`, the repositories whose key holds it, case-blind,
   the slash included, each with all its holders; none where it matches nothing.
 
-`GET /api/projects/repositories` (`backend/app/api/repositories.py`), with `q` for the text, answers it to
-any caller the API's sign-in gate admits ([`sign-in.md`](sign-in.md)), the projects surface's
+`GET /api/projects/repositories` (`backend/app/api/repositories.py`), with `q` for the text, answers
+it to any caller the API's sign-in gate admits ([`sign-in.md`](sign-in.md)), the projects surface's
 service user among them: it is what `find_repositories` reads
 ([`mcp.md`](mcp.md#the-projects-surface)), and no screen reads it. With no controller configured it
 is refused `409`, "Cannot read the index of the fleet's repositories because no controller is
@@ -700,8 +700,8 @@ configured"; a controller that does not answer is the client's `ControllerUnreac
 turns the outage on ([above](#the-outage)), and its other failures are `502`s too: nothing old is
 answered. The suites' app sets no `CONTROLLER_URL`, so a test that reads the index overrides the
 container's `repository_index_service` with one built `controller_configured=True` on the fake's
-client (`backend/tests/api/test_repositories.py`'s `configured`, and the OIDC app's in
-`backend/tests/pilot_mcp/tools/test_tools_projects_start.py`).
+client (`backend/tests/api/test_repositories.py`'s `configured`, and that of the app with the
+sign-in on in `backend/tests/pilot_mcp/tools/test_tools_projects_start.py`).
 
 ## Settings
 

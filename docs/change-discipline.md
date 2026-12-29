@@ -6,8 +6,8 @@ The rules every code change in this repo obeys. This is the doc `.aiworkflowrc` 
 
 The design is not here. It is the design record in the spec repo, `../PilotAppSpecs/design/`, which
 is private; start at its README. As the code that builds it lands, the design as built goes into
-topic docs, an app's in its own `docs/`, `apps/projects/docs/` for today's app, and those on the
-whole repository beside this one.
+topic docs, an app's in its own `docs/`, `apps/core/docs/` for Core and `apps/projects/docs/` for
+today's app, and those on the whole repository beside this one.
 
 **These rules are every app's. An app has rules of its own beside them, on a page of its own, and they
 bind as these do.** Today's app's are in [`change-rules.md`](../apps/projects/docs/change-rules.md):
@@ -146,15 +146,17 @@ that project, so it is fixed; an input validated at the boundary is not checked 
 Every change ships with a test. A feature without one is incomplete, and "verified by hand" is no
 substitute: the point of a test is that it runs again next time.
 
-`kc project test` is hermetic. It reaches no KubeCoder controller, no push service, no collector,
-no Claude session, no YouTrack and no GitHub: the server's jobs are tested against a fake
-controller, a fake sidecar and a fake push service, a conversation's reading against a fake
-collector, the editors' proxy against a fake editor, the block DSL as a pure library, and today's
-app's UI in two suites, its logic and its components in the frontend's unit suite
+`kc project test` is hermetic. It reaches no KubeCoder controller, no push service, no collector, no
+Claude session, no YouTrack and no GitHub: the server's jobs are tested against a fake controller, a
+fake sidecar and a fake push service, a conversation's reading against a fake collector, the
+editors' proxy against a fake editor, the block DSL as a pure library, and today's app's UI in two
+suites, its logic and its components in the frontend's unit suite
 ([`unit-tests.md`](../apps/projects/docs/unit-tests.md)), with no backend and none faked, and what
-only the whole app shows in the Playwright suite, against the backend it boots per worker. It is
-green from any environment with no credentials. Checks that need the real fleet belong to the slice's Acceptance
-([`slice-test-plan.md`](slice-test-plan.md)), not to the suite.
+only the whole app shows in the Playwright suite, against the backend it boots per worker. Another
+app of Pilot's is never faked: both suites of today's app that need somebody signed in run [a real
+Core](suites.md#the-core-beside-a-suite), and only its Keycloak is a fake (D426). It is green from
+any environment with no credentials. Checks that need the real fleet belong to the slice's
+Acceptance ([`slice-test-plan.md`](slice-test-plan.md)), not to the suite.
 
 ## A behaviour is proven at the lowest layer that can show it
 

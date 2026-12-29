@@ -36,7 +36,6 @@ The API is under `/api/projects`, and who calls a route decides where under it t
 |---|---|---|
 | `/api/projects/ui` | the app's own screen | `ui_bp` |
 | `/api/projects` | another program: Pilot's MCP server, the collector, the store's sidecar, the tracker, the status-matrix glue | `api_bp`, or the app itself where the route checks a bearer of its own ([`sign-in.md`](sign-in.md#what-the-backend-checks)) |
-| `/api/projects/public` | anyone, with no credential: the way back from a sign-in, and nothing else | `public_bp` |
 | `/api/projects/testing` | the suites, and the checks on `pilot-dev` | none of it answers on production |
 
 - **What the screen and another program both call stands at the address of each**, one handler with a
@@ -44,9 +43,13 @@ The API is under `/api/projects`, and who calls a route decides where under it t
   project and the event stream.
 - **A new route of another program's is a line in `apps/projects/backend/tests/api/test_addresses.py`**,
   which lists them all and is red without it.
+- **There is no anonymous part.** People sign in at [Core](../../core/docs/sign-in.md). A route that
+  anyone may call would be the first at `/api/projects/public`, where an app has that part of its
+  API, and would bring the blueprint for it.
 - **A caller at the wrong address fails its test**, though the answer would be the same: a page's
-  request outside `/api/projects/ui/` its Playwright test ([`ui.md`](ui.md#testing-it)), and one of the
-  MCP server's inside it its backend test. The server itself refuses neither.
+  request outside `/api/projects/ui/`, but for the four that it [asks Core for the
+  sign-in](sign-in.md#the-page-and-its-sign-in), its Playwright test ([`ui.md`](ui.md#testing-it)), and
+  one of the MCP server's inside it its backend test. The server itself refuses neither.
 - **A request to an address that no route has fails its test too**, in the backend's suite and in
   Playwright's ([`suites.md`](../../../docs/suites.md#what-a-tests-teardown-checks)). The
   server answers one with a JSON `404`, `Resource not found`.

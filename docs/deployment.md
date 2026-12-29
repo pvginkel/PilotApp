@@ -55,10 +55,11 @@ carries it.
 
 `PilotApp/Build-Main` runs tests and image builds side by side, and lets nothing reach dev until all
 that it runs is green. It has a part for each app of `apps/`, which is all the app's suites and all
-its images, and one for the repository's root, which is [the root's own
-suite](suites.md#the-roots-own-suite). [What changed](#the-parts-a-build-runs) decides which parts a
-build runs. A red one holds back every app (D423): no image reaches a stage, and no app goes out
-alone. Its stages, in order, those with no part named being of `projects`, today's app's:
+its images, one for the libraries of an app that has any, which is their own tests and no image, and
+one for the repository's root, which is [the root's own suite](suites.md#the-roots-own-suite). [What
+changed](#the-parts-a-build-runs) decides which parts a build runs. A red one holds back every app
+(D423): no image reaches a stage, and no app goes out alone. Its stages, in order, those with no
+part named being of `projects`, today's app's:
 
 1. **`Checkout`** makes the tree whole, since nothing may write into it while the suites take their
    copies, and judges which parts run. It writes the commit to `git-rev` in each app's `frontend/`,
@@ -73,7 +74,7 @@ alone. Its stages, in order, those with no part named being of `projects`, today
    (`codeproxy/scripts/build.sh`, in the `golang` container). Every worker of the browser suite runs
    both, and the suite's Job has no Go to build them with, so they go to it with the tree
    ([`codeproxy.md`](../apps/projects/docs/codeproxy.md#the-fake-editor)).
-3. **`Test and build images`** starts eleven stages at once, of which the unit suite's waits for
+3. **`Test and build images`** starts twelve stages at once, of which the unit suite's waits for
    Playwright's to end. A red one stops no other, so a build's page names every failure:
    - `Test frontend`, the Playwright suite, once on a test-mode build under `vite preview`
      ([`ui.md`](../apps/projects/docs/ui.md#testing-it)), at four workers;
@@ -89,7 +90,9 @@ alone. Its stages, in order, those with no part named being of `projects`, today
    - `Test collector`, the collector's tests in the pod's `modern-app-toolchain` container, on the
      image the suites' Jobs run ([`collector.md`](../apps/projects/docs/collector.md#testing-it)). A red one shows in its
      stage's console alone: it is no JUnit suite of the build;
-   - `Test root`, the root's part, in that container and no JUnit suite either;
+   - `Test core-client`, the part `core-libs`: the tests of Core's [client
+     package](../apps/core/docs/client-package.md), in that container and no JUnit suite either;
+   - `Test root`, the root's part, the same way;
    - `Check for transcripts`, of no part: every build that does any work looks for a committed
      transcript in the whole tree, since a change to any app can add one;
    - `Build images`, one after another in the pod's one kaniko container, so that a red one skips
@@ -100,7 +103,7 @@ alone. Its stages, in order, those with no part named being of `projects`, today
      then, of Core's part, `registry:5000/pilot-core` (its backend) and
      `registry:5000/pilot-core-ui` (its page server), each pushed as `dev-<n>`, `<n>` the build
      number.
-4. **`Tag unchanged images`** gives the images of an app whose part did not run the number of this
+4. **`Tag unchanged images`** gives the images of a part that did not run the number of this
    build too, `dev-<n>`, a second tag on the image that is there. So one number stands for all.
 5. **`Move dev-latest tags`** moves each of the seven images' `dev-latest` to its `dev-<n>`.
 6. **`Write image pins`** pins every image but `pilot-sync` for both stages, in one commit to
@@ -110,12 +113,12 @@ alone. Its stages, in order, those with no part named being of `projects`, today
    ([below](#how-a-change-gets-to-production)). The step edits those lines in place and never
    creates a key, so the six keys stay in each file.
 
-**Three images are built with the repository's root as their context**, the collector's for the
-packages it takes by path and Core's two so that they can take a library of the top-level `libs/`.
-What such an image takes of the root is listed in the `Dockerfile.dockerignore` beside its
-`Dockerfile`, which kaniko goes by. The others are built from their own folders, `pilot` and
-`pilot-ui` until each first takes such a library (D438). Lint holds what an image copies to its app
-and the libraries that the app uses
+**Four images are built with the repository's root as their context**: `pilot` and `pilot-core` for
+Core's client package, which both backends take by path, the collector's for the packages it takes
+so, and `pilot-core-ui` so that it can take a library of the top-level `libs/`. What such an image
+takes of the root is listed in the `Dockerfile.dockerignore` beside its `Dockerfile`, which kaniko
+goes by. The others are built from their own folders, `pilot-ui` until it first takes a library
+(D438). Lint holds what an image copies to its app and the libraries that the app uses
 ([`change-discipline.md`](change-discipline.md#what-an-app-takes-from-outside-its-folder)), so that
 a change that leaves an app's part out changes none of its images.
 
@@ -140,7 +143,7 @@ build aborts one still running, and Jenkins aborts one that takes over 60 minute
 
 **The halves of the backend's suite, the frontend's two suites and Core's two together run in a pod
 of their own each**, a Kubernetes Job, through the pipeline library's `modernApp.testSuites`; each
-but the unit suite's has a PostgreSQL in it. The other six stages run in the build's one agent pod,
+but the unit suite's has a PostgreSQL in it. The other seven stages run in the build's one agent pod,
 which prefers srvk8s1, the node for Jenkins' pods (D366).
 
 - **Playwright's**, `pilot-frontend-validation-<n>`, prefers srvk8s1 too, for the cores
@@ -180,33 +183,40 @@ owed too. What changed asks for:
 | What changed | What runs for it |
 |---|---|
 | Docs, an app's own `docs/` among them, or what configures the development environment | nothing ([below](#a-push-of-docs-alone)) |
+| A file of a component's | the part of the component's group |
 | Anything else in an app's folder | the app's part |
-| A library, in the top-level `libs/` or in an app's | the part it is in, the root's for a top-level one, and the part of each app that uses it, through another library too |
+| A library, in the top-level `libs/` or in an app's | the part it is in by the lines above, the root's for a top-level one, and the part of each app, and of each group of libraries, that uses it, through another library too |
 | Anything else, the `Jenkinsfile` among it | the root's part |
 
+- **A part is a group of components** in `.kubecoder/project.yaml`, by the word before the colon in
+  their names (D471): `projects`, `core` and `core-libs`, beside the root's. A file is that of the
+  innermost component whose folder it is in. So a change of a library of an app's runs the library's own
+  tests, and the app around it only where that app uses it. A change of Core's client package runs
+  `core-libs`, and `core` and `projects`, whose backends both take it.
 - **A part runs whole or not at all.** The stages of one that does not run are left out, and turn
   nothing red.
 - **Who uses a library is read from the projects' own files**, a Python project's `pyproject.toml`
   with its `uv.lock` and a TypeScript one's `package.json` (`scripts/app_libraries.py`), and no list
   of it is kept. Where that cannot be told, for a file of a `libs/` that is in no library or a
-  project's file that cannot be read, the part of each app that may use it runs.
+  project's file that cannot be read, the part of each that may use it runs.
 - **Everything runs** in a build that a push alone did not start, as one that a person or the
   version poller starts, and in each push's after it until one ends green. So it does where no build
   before is green, where the checkout has not got the last green one's commit, and where nothing
   differs from it, as after an empty commit on top of a green build. A build started by hand is the
   way to ask for everything.
-- **An app whose part does not run keeps its images**, those of the last green build that did its
+- **A part that does not run keeps its images**, those of the last green build that did its
   work. `Checkout` asks the registry for them, and where one is gone, or no such build is known, the
-  app's part runs. So every build that does any work, one of the root's part alone too, pins every
+  part runs. So every build that does any work, one of the root's part alone too, pins every
   image at its own number and rolls `pilot-dev`.
 - **The build's description says what runs and why**, as `Runs core
   (apps/core/backend/app/startup.py changed), compared with #390, the last green build. The images
   of projects are those of #390.`, or `Runs everything: <why>.`
 
-A new app has a line in `apps` of the `Jenkinsfile`, with its images, and its suites and images in
-stages under its part, each image's stage calling `buildImage`. The tests of a component with no app
-in its name, as a top-level library's, have a stage `Test <name>` of the root's part, and run in no
-app's. The root's suite is red without any of these (`scripts/tests/test_jenkinsfile.py`).
+A new group, an app's or that of its libraries, has a line in `parts` of the `Jenkinsfile`, with its
+images or with none, and its suites and images in stages under its part, each image's stage calling
+`buildImage`. The tests of a component with no colon in its name, as a top-level library's, have a
+stage `Test <name>` of the root's part, and run in no other. The root's suite is red without any of
+these (`scripts/tests/test_jenkinsfile.py`).
 
 #### A push of docs alone
 
@@ -286,6 +296,12 @@ PilotApp build to write its pins puts its own images over the revert. A revert c
 production back past its first promotion: the commit before it pins bare build numbers, which the
 job refuses.
 
+**A rollback to an earlier release takes that release's `chart/` and `config/prd/values.yaml`, and
+never its `terraform/`.** The Terraform that runs before a sync deletes what the folder no longer
+declares, a database among it, and says nothing. A second commit in the same push puts the two back,
+so that `pilot-dev`, which follows the last commit of `main`, stays as it is, and the first of the
+two is the one to promote.
+
 ## The roll
 
 The site needs two pods, Pilot's own, today's app's, and Core's, whose page server stands in front of
@@ -340,17 +356,23 @@ objects into each stage's namespace, and the status-matrix glue into production'
   Its other settings are the surface's four: `PILOT_MCP_PROJECTS_TOKEN` from the Secret
   `pilot-projects-token`, key `token`; `PILOT_MCP_SERVICE_CLIENT_ID` and
   `PILOT_MCP_SERVICE_CLIENT_SECRET` from the Secret `keycloak-client-service`, keys `client_id` and
-  `client_secret` ([below](#secrets)); and `PILOT_MCP_TOKEN_URL`, the token endpoint of the realm
-  the backend's sign-in takes as its issuer, `<oidc.issuerUrl>/protocol/openid-connect/token`,
-  which no values key holds. Each Secret's reference is optional: an `mcp` started while one is
+  `client_secret` ([below](#secrets)); and `PILOT_MCP_CORE_URL`, `http://pilot-core`, where Core gives
+  it the service user's token. Each Secret's reference is optional: an `mcp` started while one is
   absent refuses every call to the surface, `503`, and serves its two other servers and its probes,
   until its next start. No other container gets any of the four, and it reads no database or
-  `FLASK_ENV`. Its readiness and liveness are
+  `FLASK_ENV`. The chart gives it `PILOT_MCP_TOKEN_URL` too, the realm's token endpoint, which
+  nothing reads. Its readiness and liveness are
   `/health/readyz` and `/health/healthz` on its port, which ask for no bearer, and its preStop waits
   the 15 s that `ui`'s does. The backend's `MCP_SERVER_URL` is `https://<mcp.host>/mcp`, `mcp.host` the stage's in the
   values, the address a work item's session is handed, and a brain session
   `https://<mcp.host>/mcp/store` ([`mcp.md`](../apps/projects/docs/mcp.md)); the backend refuses to start without it, and
   `migrate` gets none.
+  The backend checks each sign-in by what [Core](../apps/core/docs/sign-in.md) gives it, at `CORE_URL`,
+  `http://pilot-core`, which reaches Core's API through its page server; without it a server in
+  production refuses to start, and `migrate` gets none. `BASEURL`, the stage's site, is what the links
+  that Pilot hands out begin with. The chart gives the backend `OIDC_ENABLED`, `OIDC_ISSUER_URL`,
+  `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` too, which nothing reads. The two addresses of Core are set
+  only where the stage runs Core.
   The brain's settings ([`chats.md`](../apps/projects/docs/chats.md)) come from `brain` in the values, each required, so
   that a stage without the block fails its render: `model` as `BRAIN_MODEL`, `reasoningEffort` as
   `BRAIN_REASONING_EFFORT` and `chatCloseTimeout` as `CHAT_CLOSE_TIMEOUT`, `opus`, `xhigh` and 3300
@@ -450,15 +472,17 @@ objects into each stage's namespace, and the status-matrix glue into production'
   interval later ([`collector.md`](../apps/projects/docs/collector.md#the-walk)).
 - **Deployment `pilot-core`**, Core, the app that Pilot's other apps stand on (`apps/core/`),
   rendered only where the stage's `images.core` and `images.coreUI` are both set
-  (`chart/templates/core.yaml`). One pod, on Pilot's node, one at a time (`Recreate`), with no volume
-  and no service account token. Its init container `migrate` applies the migrations of Core's own
-  [database](#the-databases); `backend`, on the same image, is its Flask API on port 3521, which has
-  a health check and no feature; and `ui`, an nginx on port 3520, is the page server that the site's
-  address leads to ([below](#the-sites-door)). `backend` runs with `STAGE`, `HOMELAB_INTERNAL` and
-  the shutdown budget that Pilot's has, a `SECRET_KEY` and a `DRAIN_AUTH_KEY` of its own
-  ([below](#secrets)), and no other setting but its database's. It asks for no sign-in, and nothing
-  calls it but the pod's probes and its drain. `ui` requests a tenth of a core, `cpu: 100m`, since
-  every request to Pilot passes it, and no other of the pod's containers requests any.
+  (`chart/templates/core.yaml`). One pod, on Pilot's node, one at a time (`Recreate`), with no
+  volume and no service account token. Its init container `migrate` applies the migrations of Core's
+  own [database](#the-databases); `backend`, on the same image, is its Flask API on port 3521, which
+  signs Pilot's people in ([`sign-in.md`](../apps/core/docs/sign-in.md)); and `ui`, an nginx on port
+  3520, is the page server that the site's address leads to ([below](#the-sites-door)). `backend`
+  runs with `STAGE`, `HOMELAB_INTERNAL` and the shutdown budget that Pilot's has, a `SECRET_KEY` and
+  a `DRAIN_AUTH_KEY` of its own, its database's settings and the sign-in's: `BASEURL` the stage's
+  site, `OIDC_ENABLED` `true`, `OIDC_ISSUER_URL` the realm, and `OIDC_CLIENT_ID` and
+  `OIDC_CLIENT_SECRET` from the Secret `keycloak-client` ([below](#secrets)). It refuses to start
+  without the sign-in's, and `migrate` gets none of them. `ui` requests a tenth of a core, `cpu:
+  100m`, since every request to Pilot passes it, and no other of the pod's containers requests any.
 - **Deployment `pilot-status-matrix`**, the status-matrix glue (`pvginkel/PilotStatusMatrix`), which
   draws Pilot's board on the LED displays on the operator's desk, rendered only where the stage's
   `statusMatrix.image` is set, production's alone (`chart/templates/status-matrix.yaml`). One pod,
@@ -472,7 +496,8 @@ objects into each stage's namespace, and the status-matrix glue into production'
   the cause. No PilotApp build pins its image and the promotion retags nothing of it: the pin is a
   build of the Jenkins job `PilotStatusMatrix`, a new one is a commit by hand on PilotDeploy's
   `main`, and production takes it at the next promotion.
-- **Service `pilot-core`**, port 80 to Core's `ui`, rendered with Core, is the site's: its annotation
+- **Service `pilot-core`**, port 80 to Core's `ui`, rendered with Core, is the site's, and today's
+  backend and `mcp` call Core's API by its name: its annotation
   `nginx.webathome.org/server-name` is the stage's host. Production's `nginx.webathome.org/is-public:
   "true"` has the estate's front door serve it as a public site, over HTTPS with a Let's Encrypt
   certificate. Dev's `is-public: "false"` and `enable-ssl: "yes"` have the front door serve
@@ -482,7 +507,8 @@ objects into each stage's namespace, and the status-matrix glue into production'
   collector and YouTrack's webhook, inside the cluster, call it by its name, past Core. Prometheus
   scrapes the backend's `/metrics` on port 3501 by its annotations. It has the front door's only on a
   stage whose values leave out either of Core's images: the chart renders nothing of Core there, and
-  the site's address leads to the UI (`chart/templates/service.yaml`).
+  the site's address leads to the UI (`chart/templates/service.yaml`). No such stage works: today's
+  backend has no `CORE_URL` there and does not start. So emptying Core's pins is no way back.
 - **Service `pilot-mcp`**, port 80 to `mcp`, its `server-name` the stage's `mcp.host`,
   `pilot-dev-mcp.home` or `pilot-mcp.home`, with `is-public: "false"` and `enable-ssl: "yes"` on
   both stages: the front door serves it as an internal site over HTTPS from the homelab step-ca, and
@@ -495,17 +521,19 @@ objects into each stage's namespace, and the status-matrix glue into production'
 ### The site's door
 
 Every request to the site comes to Core's page server, the nginx of `apps/core/frontend/nginx.conf`,
-which stands in front of the apps and passes on what is theirs (D416). Today's app is the one behind
-it, at the UI's nginx, `http://pilot`.
+which stands in front of the apps and passes on what is theirs (D416). Behind it are Core's own backend,
+in the same pod, and today's app, at the UI's nginx, `http://pilot`.
 
-- **It passes on every address but the few it answers itself:** the API under `/api/projects/`, the
-  page with each file of it, and the editors under `/code/`.
+- **What is under `/api/core/` is Core's API**, and goes to that backend ([the
+  addresses](../apps/core/docs/api.md)).
+- **It passes every other address on to today's app but the few it answers itself:** the API under
+  `/api/projects/`, the page with each file of it, and the editors under `/code/`.
 - **It answers two things itself:** `/health`, its own health check, and a JSON `404`, `No app has
-  this address`, for `/api/projects` with nothing behind it and for whatever is under `/api/` and not
-  under `/api/projects/`. An address under `/api/projects/` that no route has gets the backend's
+  this address`, for `/api/core` and `/api/projects` with nothing behind them and for whatever else is
+  under `/api/`. An address under one of the two that no route has gets that app's backend's
   `404`, `Resource not found`.
-- **It leads to nothing of Core's own.** No address leads to Core's backend, which asks for no
-  sign-in, or to Core's page, which the image carries.
+- **Of Core's backend its API is all that an address leads to**, and never its health, its metrics
+  or its drain. To Core's page, which the image carries, none does.
 - **What it passes on goes through as it is.** The answer gets no header of Core's and is compressed
   only where the UI's nginx did, a stream comes line by line, and an editor's WebSocket may be quiet
   for an hour, as at the UI's nginx.
@@ -529,9 +557,9 @@ other containers and `/code/` answers the UI's nginx's own `502`. The UI's nginx
 pod's loopback, so it has no Service, and neither the front door nor Core's page server knows
 anything of it.
 
-- **The sign-in** is the backend's, always on (`OIDC_ENABLED` `true`): `BASEURL` the stage's site,
-  `OIDC_ISSUER_URL` the realm, and `OIDC_CLIENT_ID` from the Secret `keycloak-client`. It gets no
-  client secret.
+- **The sign-in** it checks by itself, always on (`OIDC_ENABLED` `true`), with Keycloak's own keys
+  and not by what Core gives: `BASEURL` the stage's site, `OIDC_ISSUER_URL` the realm, and
+  `OIDC_CLIENT_ID` from the Secret `keycloak-client`. It gets no client secret.
 - **The controller** is the backend's too: `CONTROLLER_URL`, `CONTROLLER_TOKEN` from the Secret
   `pilot-kubecoder`, and `CONTROLLER_CA_FILE`, the homelab root on a read-only mount. So dev's site
   publishes the editors of `kubecoder-dev`'s environments and production's site production's.
@@ -642,10 +670,11 @@ the projects surface's token, through the `openbao-prd` store.
 
 - **The Keycloak clients' ids and secrets** are no OpenBao leaf: the stage's Terraform, which
   declares the clients, writes each one's (`client_id`, `client_secret`) into the namespace
-  (`terraform/keycloak.tf`). The Secret `keycloak-client` is the sign-in client's, for the backend,
-  and its id alone for `codeproxy`; `keycloak-client-service` is the service user's
-  ([below](#sign-in)), for `mcp` alone. On production `keycloak-client-status-matrix` is the
-  status-matrix glue's, which reads its secret there and has its id from the values.
+  (`terraform/keycloak.tf`). The Secret `keycloak-client` is the sign-in client's, for Core's
+  backend, and its id alone for `codeproxy`; the chart hands it to today's backend too, which reads
+  none of it. `keycloak-client-service` is the service user's ([below](#sign-in)), for `mcp` alone.
+  On production `keycloak-client-status-matrix` is the status-matrix glue's, which reads its secret
+  there and has its id from the values.
 - **The KubeCoder controller's token**, Pilot's named client credential on the stage's KubeCoder,
   is the operator's to write, to the stage's `kubecoder` leaf (`token`): production's is for
   `https://kubecoder.home`, dev's for `https://kubecoder-dev.home`. The ExternalSecret
@@ -706,19 +735,21 @@ in each `config/<stage>/values.yaml`; one nothing outside the pod depends on is 
 Keycloak at `https://auth.ginbov.nl`, realm `homelab`. Production's client is `pilot-app`; dev has a
 client of its own in the same realm, which registers `https://pilot-dev.home/*` as a redirect URI
 and `https://pilot-dev.home` as a web origin, and whose `editor` role is granted apart from
-production's. Who gets in is in [`sign-in.md`](../apps/projects/docs/sign-in.md). Each stage's service user, the party
-`pilot-projects` calls the API as, has a client of its own in the realm, confidential, with service
-accounts its one flow and its service account holding the stage client's `editor`:
-`pilot-app-service` on production, `pilot-app-dev-service` on dev. Its row is made once the client
-exists, by the backend's command, `cexec iac kubectl --kubeconfig ~/.kube/config-prd-write --context
-prd -n pilot-prd exec deploy/pilot -c backend -- python -m app.cli create-service-user --handle
-<handle> --name <name> --subject <subject>`, `-n pilot-dev` on dev, after a roll only once
-[the new pod is ready](../apps/projects/docs/store-update.md#the-command). On dev the testing route
-`POST /api/projects/testing/service-users` makes it too. Its subject is the `sub` the backend logs at the
+production's. Core signs people in under it ([its page](../apps/core/docs/sign-in.md)), and who gets
+in is in today's app's [`sign-in.md`](../apps/projects/docs/sign-in.md). Each stage's service user,
+the party `pilot-projects` calls the API as, has a client of its own in the realm, confidential,
+with service accounts its one flow and its service account holding the stage client's `editor`:
+`pilot-app-service` on production, `pilot-app-dev-service` on dev. Core gets it its token. Its row
+is made once the client exists, by the backend's command, `cexec iac kubectl --kubeconfig
+~/.kube/config-prd-write --context prd -n pilot-prd exec deploy/pilot -c backend -- python -m
+app.cli create-service-user --handle <handle> --name <name> --subject <subject>`, `-n pilot-dev` on
+dev, after a roll only once [the new pod is
+ready](../apps/projects/docs/store-update.md#the-command). On dev the testing route `POST
+/api/projects/testing/service-users` makes it too. Its subject is the `sub` the backend logs at the
 client's first call, which until then reads and is refused every write
-([`sign-in.md`](../apps/projects/docs/sign-in.md#the-service-user)). A slice's Acceptance signs in on dev as a test account
-that holds dev's `editor` role alone; its credentials are catalog secrets, in no commit
-([`slice-test-deployed.md`](slice-test-deployed.md)).
+([`sign-in.md`](../apps/projects/docs/sign-in.md#the-service-user)). A slice's Acceptance signs in
+on dev as a test account that holds dev's `editor` role alone; its credentials are catalog secrets,
+in no commit ([`slice-test-deployed.md`](slice-test-deployed.md)).
 
 ## The architecture model
 
@@ -728,12 +759,13 @@ Three producers publish Pilot into the estate's architecture model, all register
 - **`pilot-app`** is this repo's hand-authored `docs/architecture/architecture.yaml`: the products
   `app:pilot`, `app:pilot-ui`, `app:pilot-collector` and `app:pilot-codeproxy`, and
   `app:pilot-core`, one for Core whichever of its two images a container runs, the services they
-  expose and what they consume, the collector the API's `/api/projects/collector` routes, the editors'
-  proxy Keycloak and KubeCoder's controller, Core a database and the UI's nginx, which its page server
-  passes on to. The lint of the component `docs:root` validates it; `AaC/PilotApp` validates and
-  archives it on every push to `main`. A change to what the app exposes or consumes updates it. Every
-  product carries `logo: pilot`, the Pilot mark from the Architecture repo's logo library, which the model stamps onto every instance, service and
-  interface behind them.
+  expose and what they consume, the collector the API's `/api/projects/collector` routes, the
+  editors' proxy Keycloak and KubeCoder's controller, Core Keycloak, a database and the UI's nginx,
+  which its page server passes on to. The lint of the component `docs:root` validates it;
+  `AaC/PilotApp` validates and archives it on every push to `main`. The central architecture update
+  in `pvginkel/Architecture` brings it in line with the code. Every product carries `logo: pilot`,
+  the Pilot mark from the Architecture repo's logo library, which the model stamps onto every
+  instance, service and interface behind them.
 - **`pilot-deploy`** is production's, generated from PilotDeploy's chart with `config/prd/` by
   `AaC/PilotDeploy`, with the judgment layer in PilotDeploy's `architecture.yaml`. The job builds
   PilotDeploy's `prd`, so it runs on every promotion that moves `prd`, and a change on `main` to

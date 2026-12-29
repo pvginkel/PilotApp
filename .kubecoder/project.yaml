@@ -40,8 +40,8 @@ projects:
 
   core:backend:
     description: >-
-      Core, the app that Pilot's other apps stand on — Flask backend, with a
-      health check and nothing else yet.
+      Core, the app that Pilot's other apps stand on — Flask backend, which signs
+      people in.
     cwd: apps/core/backend
     setup:
       - cexec modern-app uv sync --locked
@@ -247,6 +247,14 @@ projects:
   # from one can break a link in another. The look for a committed transcript is the
   # root suite's, on the whole repository too: a change of docs alone runs no other
   # before it is public, since its gate has no suite and its build skips its work.
+  docs:core:
+    description: >-
+      Core's docs, a page per subject.
+    cwd: apps/core/docs
+    lint:
+      - cexec modern-app uv run --project ../../.. python ../../../scripts/check-doc-links.py
+      - cexec modern-app uv run --project ../../.. pytest ../../../scripts/tests/test_no_transcript_file.py
+
   docs:projects:
     description: >-
       The docs of today's app, a page per subject.

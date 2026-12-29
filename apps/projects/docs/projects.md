@@ -325,12 +325,12 @@ that carries the auto pilot switch that Pilot finishes and archives the project 
 
 The testing endpoints make what the UI cannot. The record's own, `backend/app/api/testing_record.py`
 and, for Pilot's work, passes, chat's acts and waits, `testing_record_pilot.py`, whose blueprint is
-nested in the first's, sit on the API blueprint, behind its sign-in and the `editor`
-role as every route is, and answer on every `STAGE` but `prd`, whatever `FLASK_ENV` says (D027), so
-that the dev stage's deployed check makes its invented record through them. On `prd`, which an unset
-`STAGE` resolves to outside testing and development, each answers `400` "The record's testing
-endpoints are not available on prd". Every other testing endpoint, the test sign-in among them,
-answers only in testing mode ([`sign-in.md`](sign-in.md)).
+nested in the first's, sit on the API blueprint, behind its sign-in and the `editor` role as every
+route is, and answer on every `STAGE` but `prd`, whatever `FLASK_ENV` says (D027), so that the dev
+stage's deployed check makes its invented record through them. On `prd`, which an unset `STAGE`
+resolves to outside testing and development, each answers `400` "The record's testing endpoints are
+not available on prd". Every other testing endpoint answers only in testing mode, and so does the
+test sign-in, which is Core's ([`sign-in.md`](sign-in.md#testing-it)).
 
 - `POST /api/projects/testing/people` `{handle, name?}` puts a person on the record as the handle step does,
   under a subject no one signs in with, and answers `201` `{handle, name, avatar_slot}`; it refuses

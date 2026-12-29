@@ -79,14 +79,14 @@ outside its limits, before calling.
 | `PILOT_MCP_HOST`, `PILOT_MCP_PORT` | `0.0.0.0`, 3502 | where it listens |
 | `PILOT_MCP_LOG_LEVEL` | `INFO` | |
 | `PILOT_MCP_PROJECTS_TOKEN` | none | the projects surface's shared token, its callers' bearer |
-| `PILOT_MCP_TOKEN_URL` | none | the token endpoint of the service user's Keycloak client |
-| `PILOT_MCP_SERVICE_CLIENT_ID`, `PILOT_MCP_SERVICE_CLIENT_SECRET` | none | that client |
+| `PILOT_MCP_CORE_URL` | none | where Core answers, which gives the service user's token |
+| `PILOT_MCP_SERVICE_CLIENT_ID`, `PILOT_MCP_SERVICE_CLIENT_SECRET` | none | the service user's client, whose name and secret Core gives it for |
 
 The last four are the projects surface's: while one of them is unset or empty, the surface refuses
 every call and the rest of the process serves. It needs no database or `FLASK_ENV`. In each stage's
 pod it is the container `mcp`, behind its own intranet host, the surface's settings from the stage's
-Secrets ([`deployment.md`](../../../docs/deployment.md)). The dev stack runs none: `Procfile.dev`
-starts the backend and Vite alone.
+Secrets, but for Core's address ([`deployment.md`](../../../docs/deployment.md)). The dev stack runs
+none.
 
 ## Handed to every session
 
@@ -655,15 +655,17 @@ effect.
   surface refuses every call: <settings> unset" at its start.
 - **The credential** (`credential.py`, `ServiceCredential`). Behind the door no tool calls under the
   caller's bearer (D207): each makes one call to the API's routes under `/api/projects`, never to
-  one of the screen's, at `PILOT_MCP_API_URL`, under a client-credentials token of the stage's
-  service-user client, minted at `PILOT_MCP_TOKEN_URL` from `PILOT_MCP_SERVICE_CLIENT_ID` and
-  `PILOT_MCP_SERVICE_CLIENT_SECRET`, held, and minted again 30 s before it expires; calls that come
-  at once wait for one mint. The token passes the API's sign-in gate as a person's does and names
-  the service user's row by its subject ([`sign-in.md`](sign-in.md)). A token endpoint that does not
-  answer, refuses the client or answers no token is the tool's error, "Cannot call Pilot because its
-  sign-in service …", which never carries the secret; the API's refusal is the tool's error, its
-  `error` whole, as the other surfaces' are, and an API that does not answer is "Cannot call
-  pilot-projects because Pilot's API at <url> did not answer (<error>)".
+  one of the screen's, at `PILOT_MCP_API_URL`, under a token of the stage's service user, which Core
+  at `PILOT_MCP_CORE_URL` gives for `PILOT_MCP_SERVICE_CLIENT_ID` and
+  `PILOT_MCP_SERVICE_CLIENT_SECRET` ([Core's page](../../core/docs/sign-in.md#an-apps-own-token)).
+  Core's client package keeps it until 30 s before it expires, and calls that come at once wait for
+  one asking ([its page](../../core/docs/client-package.md#an-apps-own-token)). The token passes the
+  API's sign-in gate as a person's does and names the service user's row by its subject
+  ([`sign-in.md`](sign-in.md)). A Core that does not answer, refuses the client, gives no token at
+  this moment, as while Keycloak is away, or answers something else is the tool's error, "Cannot
+  call Pilot because its sign-in service …", which never carries the secret; the API's refusal is
+  the tool's error, its `error` whole, as the other surfaces' are, and an API that does not answer
+  is "Cannot call pilot-projects because Pilot's API at <url> did not answer (<error>)".
 - **The caller** (`api.py`, `Caller`): the call's `X-Pilot-Environment` and `X-Pilot-Session`, the
   id of the environment it calls from and its session's name there, an empty one none. Both travel
   on to the API's route under the same names. New project's create names the environment in a call's
@@ -830,8 +832,8 @@ surface's settings and without them. The projects surface is `TestTheProjectsSur
 `TestTheProjectsDoor` in `server/`, each tool's served schema and words `PROJECTS_SURFACE`
 there, and its tools `TestListProjects` to `TestDescribeData` in `tools/`, a held
 `get_response` on the API client's clock, the suite's `SteppedClock`
-(`backend/tests/support/pilot_mcp.py`), whose sleep takes no time, through the OIDC app's gate under a token the fake endpoint, `TokenEndpoint`,
-signs with the suite's key. The data tools read `supper`, an invented scenario
+(`backend/tests/support/pilot_mcp.py`), whose sleep takes no time, through the gate of the app with
+the sign-in on, under a token of the suite's real Core ([`sign-in.md`](sign-in.md#testing-it)). The data tools read `supper`, an invented scenario
 (`pilot_scenario`) written on one project, and its Pilot session alone written again on that
 project and on a second, so that a Pilot session has one peer in its project and two
 among every project's: each tool's answers, their baselines and addresses, and its refusals word for

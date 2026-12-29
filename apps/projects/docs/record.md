@@ -719,7 +719,8 @@ keeps the environment it was placed in by name.
 invented record into it, `TestDataService.load_all()` in
 `backend/app/services/test_data_service.py`; it refuses to run on `STAGE=prd`, production's stage.
 Playwright's global setup builds its seed database with the same command and analyses it
-(`ANALYZE`), and each worker clones it, PostgreSQL's statistics included.
+(`ANALYZE`), and each worker clones it, PostgreSQL's statistics included. Beside it, by Core's own
+command of that name, it builds one for the Core that each worker runs (`loadAppSeeds()`).
 The documents, the record's writes and the plan go through the engine's own operations, so the seed
 is a record the engine could have produced, and its times are those of the run:
 

@@ -227,18 +227,18 @@ both in the screens' box, the centre `.away` and inert under it.
   names. A view's arrow back, as the list's Finished and Archived views on a phone have, is no
   arrow to the home and carries none.
 - **A dropped connection** (`ConnectionTint`, `components/shell/connection-tint.tsx`, drawn in
-  `_shell.tsx` after both frames). While the browser's connection to Pilot's server is down or
-  slow, the whole page, the top bar and the gold bar included, lies under the scrim, fading in as
-  the drawer's darkening does, over a dialog and under a toast, and takes every press, an open
-  dialog's or menu's outside-press close among them, which neither acts nor closes under it. A
-  badge in its middle, the gold badge's shape in the page's colours, shows Lucide's loader turning
-  in the primary before "Connecting…", or "Retrying…" once an attempt to open the stream has failed.
-  Down is the live stream gone for more than 3 s since it stood, or not up 3 s after the launch, or
-  the browser offline; slow is a request of the generated client under way for more than 8 s
-  (`lateRequest`, `src/lib/late-request.ts`, timed by the fetch `generate-api.js` gives the client),
-  but the analysis dashboard's, under `/api/projects/ui/dashboard/`, whose reads run up to its engine's timeout
-  by design ([`dashboard.md`](dashboard.md#the-bounds)).
-  The tint lifts at once when the connection is back, and the stream's return reads everything again
+  `_shell.tsx` after both frames). While the browser's connection to Pilot's server is down or slow,
+  the whole page, the top bar and the gold bar included, lies under the scrim, fading in as the
+  drawer's darkening does, over a dialog and under a toast, and takes every press, an open dialog's
+  or menu's outside-press close among them, which neither acts nor closes under it. A badge in its
+  middle, the gold badge's shape in the page's colours, shows Lucide's loader turning in the primary
+  before "Connecting…", or "Retrying…" once an attempt to open the stream has failed. Down is the
+  live stream gone for more than 3 s since it stood, or not up 3 s after the launch, or the browser
+  offline; slow is a request of the page's API clients under way for more than 8 s, its wait for the
+  sign-in included ([`sign-in.md`](sign-in.md#the-page-and-its-sign-in); `src/lib/late-request.ts`),
+  but the analysis dashboard's, under `/api/projects/ui/dashboard/`, whose reads run up to its
+  engine's timeout by design ([`dashboard.md`](dashboard.md#the-bounds)). The tint lifts at once
+  when the connection is back, and the stream's return reads everything again
   ([`timeline.md`](timeline.md)). The stream is opened again for as long as it takes, and a stream
   that died silently is found by its heartbeat ([`sign-in.md`](sign-in.md)). The gold bar is the
   server saying the controller is unreachable to a browser still connected, and under the tint it
@@ -863,17 +863,18 @@ sets the three `theme-color`s of the browser's bar (above), in the template-owne
 `registerServiceWorker()` (`src/lib/service-worker.ts`) registers the worker when the shell's module
 loads, on any page, before sign-in too, wherever the browser offers service workers (a secure
 context). The worker shows the server's pushes and opens the app at a tap on one
-([`notifications.md`](notifications.md)), and caches nothing. It answers only a navigation the
-network does not, with one line, "Pilot is unreachable. Try again when you are back on the
-network.", and never a request under `/api/`, where sign-in, its callback and sign-out are, or under
-`/code/`, where an environment's editor that cannot be reached shows the browser's own error. The
-UI's nginx caches the build's hashed `/assets/` for a year and has the browser revalidate the root's
-files — the icons, the logo, the manifest, the worker — on every load, so a changed icon shows under
-its name. It hands every path under `/api/` to the backend, whatever its extension, so the cache
-rule never answers one from the static root, the sync's `/api/projects/sync/files/*.json` among them, and
-every path under `/code/` to the editors' proxy, with none of the headers it puts on the app's own
-answers ([`codeproxy.md`](codeproxy.md#a-requests-way)). All of it is in the template-owned
-`nginx.conf`, which `src/nginx.test.ts` pins.
+([`notifications.md`](notifications.md)), and caches nothing. It answers a navigation the network
+does not, with one line, "Pilot is unreachable. Try again when you are back on the network.", and an
+attachment whose sign-in ran out ([`sign-in.md`](sign-in.md#the-page-and-its-sign-in)), but no other
+request under `/api/`, and none under `/code/`, where an editor that cannot be reached shows the
+browser's own error. The UI's nginx caches the build's hashed `/assets/` for a year and has the
+browser revalidate the root's files — the icons, the logo, the manifest, the worker — on every load,
+so a changed icon shows under its name. It hands every path under `/api/` to the backend, whatever
+its extension, so the cache rule never answers one from the static root, the sync's
+`/api/projects/sync/files/*.json` among them, and every path under `/code/` to the editors' proxy,
+with none of the headers it puts on the app's own answers
+([`codeproxy.md`](codeproxy.md#a-requests-way)). All of it is in the template-owned `nginx.conf`,
+which `src/nginx.test.ts` pins.
 
 ## Testing it
 
@@ -892,25 +893,24 @@ test verb builds it with `VITE_TEST_MODE=true pnpm build-fast`, the lint verb ru
 `pnpm build` adds, and `run-suite` with `VITE_TEST_MODE=true pnpm build`, its check included; then
 each runs the suite once on it under `PLAYWRIGHT_PREVIEW_MODE=true`, the whole suite, or for
 `run-suite` the selection `--frontend-args` gives it, its report `frontend.xml`. Under that setting
-each worker's frontend is `vite preview` on `dist/`
-(`frontend/scripts/testing-server.sh`), which refuses a `dist/` without the Playwright bridges that
-`VITE_TEST_MODE` puts into the bundle; the image's own build stays plain. The build and the run are
-one statement of the verb, so that a failed build runs no test on the `dist/` an earlier build left.
-The statement before it builds the editors' proxy and the fake editor, which every worker runs
-beside its backend and its frontend (`startAppServices()`,
-[`codeproxy.md`](codeproxy.md#testing-it)); a run that finds either missing ends before its first
-test. A phase's gate, and every gate after the full test run, has it run a selection of the suite on
-the same build, at as many workers: the tests a phase named and, where the work changed a file of
-the app's, the specs it changed, those that read a changed file and the core, the tests tagged
-`@core`, one a spec at most and at least one in every folder of screens
-([`suites.md`](../../../docs/suites.md#the-tests-a-gate-selects)). A direct `pnpm playwright test`, as on one
-spec, stays on the Vite dev server and builds nothing, the two programs included:
-`cexec go apps/projects/codeproxy/scripts/build.sh`, from the root, comes before the first such run and after a
-change to `codeproxy/`. The build is the lighter load: at four workers a run peaks at 4.0 to 4.3 GiB
-on it, at 6.0 to 6.3 on the dev servers. What the dev server alone shows, a direct run alone sees:
+each worker's frontend is `vite preview` on `dist/` (`frontend/scripts/testing-server.sh`), which
+refuses a `dist/` without the Playwright bridges that `VITE_TEST_MODE` puts into the bundle; the
+image's own build stays plain. The build and the run are one statement of the verb, so that a failed
+build runs no test on the `dist/` an earlier build left. The statement before it builds the editors'
+proxy and the fake editor, which every worker runs beside its backend and its frontend
+(`startAppServices()`, [`codeproxy.md`](codeproxy.md#testing-it)), as it does a
+[Core](sign-in.md#testing-it); a run that finds a program missing ends before its first test. A
+phase's gate, and every gate after the full test run, has it run a selection of the suite on the
+same build, at as many workers: the tests a phase named and, where the work changed a file of the
+app's, the specs it changed, those that read a changed file and the core, the tests tagged `@core`,
+one a spec at most and at least one in every folder of screens
+([`suites.md`](../../../docs/suites.md#the-tests-a-gate-selects)). A direct `pnpm playwright test`,
+as on one spec, stays on the Vite dev server and builds nothing, the two programs included: `cexec
+go apps/projects/codeproxy/scripts/build.sh`, from the root, comes before the first such run and
+after a change to `codeproxy/`. The build is the lighter load: at four workers a run peaks at 4.8 to
+4.9 GiB on it, at 7.3 on the dev servers. What the dev server alone shows, a direct run alone sees:
 React's StrictMode is inert in the build, so its development warnings never reach a spec's console
-check. A test that needs the
-build, the SharedWorker's, carries the `@preview` tag and skips on the dev server.
+check. One that needs the build, the SharedWorker's, is tagged `@preview` and skips on that server.
 
 The Playwright suite's fixtures (`frontend/tests/support/fixtures.ts`):
 
@@ -962,9 +962,9 @@ The Playwright suite's fixtures (`frontend/tests/support/fixtures.ts`):
   network goes on beside it. The SharedWorker keeps a clock of its own. A
   spec that holds a request for more than 8 s tints the page, and a press under the tint lands on
   it; one that holds a read of the dashboard as long leaves it untinted.
-- `routeGuard` stands over every test and fails one whose page asked the API at an address that no
-  route has, or at another than the screen's
-  ([`suites.md`](../../../docs/suites.md#what-a-tests-teardown-checks)).
+- `auth` works the worker's Core and that Core's Keycloak ([`sign-in.md`](sign-in.md#testing-it)).
+- `routeGuard` stands over every test and fails one whose page asked the API at an address that [no
+  route has, or that is not the page's](../../../docs/suites.md#what-a-tests-teardown-checks).
 - **A phone in a spec** is its window: headless Chromium's device media features read the screen
   Playwright emulates, which the runner sets to the window, `page.setViewportSize` included, so a
   window under 600px high reads as a phone's, a phone on its side with no option of its own.

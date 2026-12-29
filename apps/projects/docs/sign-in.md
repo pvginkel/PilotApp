@@ -1,58 +1,105 @@
 # Sign-in and access
 
-Pilot signs its users in through Keycloak with the template's OIDC login, and admits only an account
-that holds one role: `editor`, a client role of its stage's Keycloak client in the realm `homelab`
-at `https://auth.ginbov.nl`: production's client is `pilot-app`, and the dev stage has one of its
-own ([`deployment.md`](../../../docs/deployment.md#sign-in)). PilotDeploy's Terraform declares each stage's client
-and grants its `editor` to the users the stage's configuration names. The role is the whole of
-access control: every holder sees and works every project and opens every environment's editor
-([below](#what-the-editors-proxy-checks)), and an account without it cannot use Pilot.
+Pilot's people sign in at Core, through Keycloak ([Core's page](../../core/docs/sign-in.md)).
+Today's app renews no sign-in and knows nothing of Keycloak: its backend checks each call by what
+Core gives it, and its page asks Core. Only an account that holds one role gets in: `editor`, a
+client role of its stage's Keycloak client in the realm `homelab` at `https://auth.ginbov.nl`:
+production's client is `pilot-app`, and the dev stage has one of its own
+([`deployment.md`](../../../docs/deployment.md#sign-in)). PilotDeploy's Terraform declares each
+stage's client and grants its `editor` to the users the stage's configuration names. The role is the
+whole of access control: every holder sees and works every project and opens every environment's
+editor ([below](#what-the-editors-proxy-checks)), and an account without it cannot use Pilot.
 
 Keycloak keeps no handle, the short name that stands for a person in Pilot's files, so a person
 chooses theirs at their first sign-in, before the app opens, and is on Pilot's record from then
-(below).
+([below](#the-person-on-the-record)).
 
 ## What the backend checks
 
-`AuthService` is wired with `editor` as both its read and its write role, and no admin role
-(`backend/app/services/container_process.py`). With sign-in on (`OIDC_ENABLED`, as in both deployed stages):
+`AuthService` (`backend/app/services/auth_service.py`) checks a token by [Core's client
+package](../../core/docs/client-package.md), with no call to anyone: it reads what a sign-in is checked
+with from Core at the server's start, every five minutes after that, and for a key it doesn't know.
+`CORE_URL` says where Core answers, and turns the sign-in on: without it sign-in is off, and a server in
+production doesn't start.
 
 - **Every endpoint on the API blueprint needs `editor`**, reads included: the template's and every
-  one `register_blueprints()` in `backend/app/startup.py` adds. A request with no valid token
-  answers `401`; a valid token without the role, `403`.
-- **The sign-in routes are public**: the screen's under `/api/projects/ui/auth/`, `self`, `login` and
-  `logout`, and the way back from Keycloak, `/api/projects/public/auth/callback`.
-  `/api/projects/ui/auth/self` answers `401` with no valid session and `403` to a signed-in account
-  without `editor`; the UI shows its "No Access" screen on that `403`, with signing out the only
-  action.
-- **Roles come from the token's realm roles and its client roles** for the audience
-  (`resource_access.<audience>`; with `OIDC_AUDIENCE` unset the audience is the client id). A realm
-  role named `editor` passes too.
+  one `register_blueprints()` in `backend/app/startup.py` adds. The token is the access cookie's or,
+  with no cookie, that of `Authorization: Bearer`. A request with no valid token answers `401`, one
+  that has run out among them; a valid token without the role, `403`.
+- **Whether a token lets somebody in is Core's to say**: the role, and where in a token it counts, the
+  realm's roles and those of the stage's client, come with what Core gives. So a realm role named
+  `editor` passes too.
+- **Until Core has answered once, every such call is a `503`** with the code `SIGN_IN_UNAVAILABLE`,
+  with a token or without one, and never a `401`, which would send the page to sign in. After that
+  the backend goes on with what it read last, however long Core is away. Its readiness check `core`
+  isn't critical: with Core away it reads `error` and the status `degraded`, and the pod stays in
+  its Service.
+- **No answer sets or clears a cookie of the sign-in.** Only Core renews one.
 - **The event stream has the same gate**, at the browser's address, `/api/projects/ui/sse/stream`,
   and at another program's, `/api/projects/sse/stream`, one handler for both. The backend serves it,
-  and the UI's nginx proxies it with the rest of `/api/`. It reads the token from the access-token
-  cookie, the one an `EventSource` sends, or, with no cookie, from `Authorization: Bearer`, as the
-  rest of the API does, so that a client outside the browser opens it with the token it calls the
-  API with; and it refreshes an expired one from the refresh cookie. It is the one `@public` route
-  that reads the header (`@reads_bearer`, `backend/app/utils/auth.py`): every other leaves it
-  unread, so that a route checking a bearer of its own keeps it to itself. It refuses in the stream,
-  since an `EventSource` does not reconnect a non-`200`: a `200` with one `rejected` event, status
-  `401` with no valid token and `403` to a token without `editor`, the cookie's and the bearer's
-  alike, and the stream ends, never registered. The check runs only when a stream opens, so a stream
-  already open stays open after its token expires.
-- **Four surfaces are not a person's, and sit outside the API blueprint**, where the OIDC gate
-  never sees them: the store's sync routes, behind the store's bearer ([`sync.md`](sync.md)); the
-  collector's routes, behind the collector's bearer ([`collection.md`](collection.md)); the
-  tools' routes, the worker's `/tools/pilot-work/` and the brain's `/tools/pilot-store/`, behind the
-  bearer Pilot minted for the session that calls ([`mcp.md`](mcp.md)), which no site reaches; and
-  the tracker-events endpoint, `/api/projects/tracker-events/<tracker>`, behind the tracker's own token,
-  YouTrack's `X-YouTrack-Token` ([`waits.md`](waits.md)).
+  and the UI's nginx proxies it with the rest of `/api/`. It is the one route of the API that the gate
+  lets through to check its caller itself (`@public`, `backend/app/utils/auth.py`), since it refuses in
+  the stream: an `EventSource` does not reconnect a non-`200`. A refusal is a `200` with one `rejected`
+  event, status `401` with no valid token, one that has run out among them, and `403` to a token
+  without `editor`, the cookie's and the bearer's alike, and the stream ends, never registered. A
+  client outside the browser opens it with the bearer it calls the API with (`@reads_bearer`). The
+  check runs only when a stream opens, so a stream already open stays open after its token expires.
+  Before Core has answered, a connect fails with the `503`, and the browser tries again.
+- **Four surfaces are not a person's, and sit outside the API blueprint**, where the sign-in's gate
+  never sees them, and work without Core: the store's sync routes, behind the store's bearer
+  ([`sync.md`](sync.md)); the collector's routes, behind the collector's bearer
+  ([`collection.md`](collection.md)); the tools' routes, the worker's `/tools/pilot-work/` and the
+  brain's `/tools/pilot-store/`, behind the bearer Pilot minted for the session that calls
+  ([`mcp.md`](mcp.md)), which no site reaches; and the tracker-events endpoint,
+  `/api/projects/tracker-events/<tracker>`, behind the tracker's own token, YouTrack's
+  `X-YouTrack-Token` ([`waits.md`](waits.md)).
 
-On a `rejected` event the UI closes the stream and asks `/api/projects/ui/auth/self`, which refreshes an
-expired token: on `200` it opens a new stream, on `401` it goes to the login page, and on anything
-else it opens a new one after the backoff below, which checks the session again should it be
-refused; nothing asks for a reload. The shared worker and the plain `EventSource` that a browser
-without `SharedWorker` and the Vite dev server use both recover this way.
+## The page and its sign-in
+
+**Today's page asks Core for all that a sign-in needs**: who is signed in, the way to sign in, the
+sign-out and the renewal, and nothing else of Core's (D468). By Pilot's design the shell alone renews a
+sign-in and a screen calls its own app alone; until the shell is there, the page does both. An access
+token lasts five minutes, so an open page renews it again and again (`frontend/src/lib/sign-in.ts`):
+
+- **Ahead of the end while the page is in use**: at the page's beat, every thirty seconds while it
+  is visible and had input in the last two minutes ([`notifications.md`](notifications.md#online)),
+  once the time has come that Core's last answer named, a minute before the end. Nothing shows of
+  it.
+- **When a call comes too late.** A call that gets a `401`, as after a laptop's sleep, waits for a
+  renewal and is sent once more, its body with it (`appFetch`,
+  `frontend/src/lib/api/fetch-extensions.ts`). All that wait at that moment wait for the same renewal.
+  A second `401` right after one is the call's own answer.
+- **While nobody can say whether the sign-in is good**, since Keycloak, Core or the network is away, the
+  page asks again, after 1, 2, 4 and then every 5 seconds. What was opened or pressed waits, the page
+  lies under the tint of a slow connection ([`ui.md`](ui.md)), and it goes on by itself. A call that the
+  backend answers with the `503` of a check that it can't make yet is sent again in the same way.
+- **Only a refusal leads to the sign-in**: Core's `401`, that the sign-in is over. The browser then goes
+  to Keycloak's form and comes back to the address it had, its hash with it.
+- **An open page stays open** where the read of who is signed in alone fails later on.
+
+A page that nobody uses asks for nothing, so its sign-in runs out: at the next call it is renewed,
+for as long as Keycloak keeps the session, and after that the page leads to the form.
+
+**An attachment as a picture, or in a tab of its own**, is asked for by the browser and by no code
+of the page's. The service worker does the same for it (`frontend/public/sw.js`): after a `401` it
+has the sign-in renewed and asks again, and once the sign-in is over it leads the tab to the form
+and back to the attachment. A browser without Pilot's service worker shows the `401`.
+
+`auth/self`'s `403`, for an account without `editor`, shows the "No Access" screen, with signing out the
+only action. Signing out first takes the browser off the notifications, by today's backend
+([`notifications.md`](notifications.md)), and then goes to Core's sign-out.
+
+The types of these calls come from a copy of the description of Core's screen's API,
+`frontend/openapi-core/ui.json` ([Core's page](../../core/docs/api.md#the-two-descriptions)).
+
+## The event stream
+
+On a `rejected` event the UI closes the stream and asks Core who is signed in, which has an expired
+sign-in renewed as any call of the page's: on `200` it opens a new stream, on `401` the page is on
+its way to the form, and on anything else it opens a new one after the backoff below, which checks
+the session again should it be refused; nothing asks for a reload. The shared worker and the plain
+`EventSource` that a browser without `SharedWorker` and the Vite dev server use both recover this
+way.
 
 An accepted stream opens with the named event `ready`, its data the heartbeat's cadence,
 `{"heartbeat": <seconds>}`, and only then is the page connected; it sends the named event
@@ -69,9 +116,9 @@ tints at most 13 s after its last frame.
 
 Everything under `/code/`, each environment's VS Code, is outside the backend and its gate. The
 editors' proxy lets in who the backend would, by the same access cookie, the same rules and the same
-role, at every request and every WebSocket's opening
+role, at every request and every WebSocket's opening, by Keycloak's keys, which it reads itself
 ([`codeproxy.md`](codeproxy.md#who-gets-in)). It reads that cookie alone and no bearer, which is how
-the service user calls, and it renews nothing: only a call of the API renews an expired sign-in. It
+the service user calls, and it renews nothing: only the page does, by asking Core. It
 answers `401` to whoever it refuses, a signed-in account without `editor` included.
 
 ## The person on the record
@@ -80,9 +127,9 @@ A person is a `users` row of kind `person` ([`record.md`](record.md)), keyed by 
 subject, made when they choose their handle. The endpoints are `backend/app/api/people.py`, on
 `PeopleService` (`backend/app/services/people_service.py`).
 
-- **`GET /api/projects/ui/people/self`** answers the signed-in person, `{handle, handle_prefill, name, initials,
-  avatar_slot, alarms, join_calls}`, and is the sign-in on the record too, since the
-  template's OIDC callback has no hook for the app: for a person with a row it refreshes the email
+- **`GET /api/projects/ui/people/self`** answers the signed-in person, `{handle, handle_prefill,
+  name, initials, avatar_slot, alarms, join_calls}`, and is the sign-in on the record too, since
+  Core, where people sign in, writes nothing here: for a person with a row it refreshes the email
   (the token's, or none), the last seen time, and the name, which a token without one leaves as it
   was. Before the row, `handle`, `avatar_slot`, `alarms` and `join_calls` are null, and
   `handle_prefill` is what the handle step offers: the name's first word, case-folded, folded to
@@ -124,11 +171,11 @@ switches stand; what this browser's switch shows is the browser's own.
 
 A session outside Pilot calls it through `pilot-projects` ([`mcp.md`](mcp.md)) as the stage's
 service user: a `users` row of kind `service` ([`record.md`](record.md)), whose subject is the
-service account of the stage's service-user Keycloak client, which holds the stage client's
-`editor` ([`deployment.md`](../../../docs/deployment.md#sign-in)). Pilot's MCP process calls under that client's
-client-credentials token, and the API's gate takes it unchanged, as it takes a
-person's: the stage's client in its audience and `editor` among its client roles. The token maps
-to the row by its subject alone.
+service account of the stage's service-user Keycloak client, which holds the stage client's `editor`
+([`deployment.md`](../../../docs/deployment.md#sign-in)). Pilot's MCP process calls under that
+client's own token, which [Core gives it](../../core/docs/sign-in.md#an-apps-own-token), and the
+API's gate takes it unchanged, as it takes a person's: the stage's client in its audience and
+`editor` among its client roles. The token maps to the row by its subject alone.
 
 - **The row** is made by the command `create-service-user --handle <handle> --name <name> --subject
   <subject>` (`backend/app/service_user_cli.py`, on `PeopleService.make_service_user`), and on every
@@ -160,17 +207,36 @@ to the row by its subject alone.
 
 ## Without sign-in
 
-With `OIDC_ENABLED` false, the default and the dev stack's setting, a request with no test session
-is not gated, `/api/projects/ui/auth/self` answers a fixed local user, and the event stream is opened for that
-user. The editors' proxy checks nobody where it is told the same, as the dev stack and the browser
-suite tell it; its own default is on ([`codeproxy.md`](codeproxy.md#settings)). The local user,
-`Local Admin` with the subject `local-user`, meets the handle step as anyone does; the dev seed does
-not hold it, so recreating the database takes its handle with it.
+With no `CORE_URL`, as in the dev stack, every request is the local user's, `Local Admin` with the
+subject `local-user`, and so is the event stream. Core's backend in that stack has its sign-in off
+too and gives the page the same person ([Core's page](../../core/docs/sign-in.md#the-settings)). The
+editors' proxy checks nobody where it is told the same, as the dev stack and the browser suite tell
+it; its own default is on ([`codeproxy.md`](codeproxy.md#settings)). The local user meets the handle
+step as anyone does; the dev seed does not hold it, so recreating the database takes its handle with
+it.
 
-In testing mode a test session (`POST /api/projects/testing/auth/session`) is checked like a token,
-by the API and the event stream alike: it passes only if its roles include `editor`. The Playwright
-suite's `auth.createSession()` gives a session no roles unless told, so a test that signs in passes
-`roles: ['editor']`. A spec that swaps a signed-in page's session for one without the role, to see a
+## Testing it
+
+**A test that needs somebody signed in signs them in at a real Core**, in its test mode, in which
+the Keycloak is a fake that Core serves itself ([Core's
+page](../../core/docs/sign-in.md#the-test-mode)). The backend checks those tokens as it does on a
+stage, and has no way of its own to let a test in.
+
+- **The backend's suite** ([`suites.md`](../../../docs/suites.md#the-core-beside-a-suite)): most of
+  its apps have the sign-in off. `sign_in(client, …)` (`backend/tests/support/sign_in.py`) turns it
+  on at the app of that client for the rest of the test, and gives the client somebody's access
+  cookie; whoever calls without one is a `401` from then on. The fixtures `oidc_app` and
+  `oidc_client` have it on from the start, `coreless_app` has a Core that isn't there, and `core`
+  gives a token of a person or a service.
+- **The browser suite**: `auth.createSession()` signs somebody in at the worker's Core
+  (`POST /api/core/testing/auth/session`), with no roles unless told, so a test that signs in passes
+  `roles: ['editor']`. `auth.keycloakAway()`, `keycloakBack()` and `endSignIns()` have that Keycloak not
+  answer, answer again and refuse to renew, and `people.signInRanOut()` is somebody whose access token
+  has run out. `tests/shell/sign-in.spec.ts` is a sign-in that runs out under an open page, against that
+  Core, and `frontend/src/lib/sign-in.test.ts` when the page renews and what a call does with each
+  answer.
+
+A spec that swaps a signed-in page's session for one without the role, to see a
 read refused, does it through `people.withoutRole()`, which waits for the page's fetches under the
 old session to land, swaps the session, then waits for every fetch sent during the swap
 (`PageFetches`, `frontend/tests/support/network.ts`), a fetch whose end goes unreported counted as
@@ -182,6 +248,6 @@ connect `503`, with `?silent=true` the open streams sending nothing either, unti
 /api/projects/testing/sse/outage` (the `outage` fixture, [`ui.md`](ui.md)); the direct path's
 `heartbeat` is the test event `heartbeat` of `streamId` `connection`.
 
-A test session writes no person row: a spec gets a person with a handle the way production does,
-through `POST /api/projects/ui/people/self/handle` (the suite's `people.signIn()`, [`ui.md`](ui.md)), and
+A sign-in writes no person row: a spec gets a person with a handle the way production does, through
+`POST /api/projects/ui/people/self/handle` (the suite's `people.signIn()`, [`ui.md`](ui.md)), and
 another person through `POST /api/projects/testing/people` ([`projects.md`](projects.md)).

@@ -18,10 +18,10 @@ collector, which reads the fleet's Claude Code transcripts. It is built on the M
 stack (Flask on PostgreSQL, React + Vite, Playwright), with Vitest for the frontend's unit tests. It
 is one of two apps in this repository, in `apps/projects/`. The other is Core, in `apps/core/`, the
 app that Pilot's other apps are to stand on, from the same stack: its page server, an nginx, stands
-in front of the app, where Pilot's address leads, and passes the site on to it, and its Flask backend
-has a health check and no feature. CI builds both and Argo CD
-deploys them: every green build, but one of docs or environment configuration alone, to the dev
-stage at `https://pilot-dev.home`, and production at `https://pilot.ginbov.nl` when the operator
-promotes one ([`docs/deployment.md`](docs/deployment.md)). The topic docs under
-[`apps/projects/docs/`](apps/projects/docs/) describe each part of the app as built, and those under
-[`docs/`](docs/) the whole repository.
+in front of the app, where Pilot's address leads, and passes the site on to it, and its Flask
+backend signs people in, through Keycloak. CI builds both and Argo CD deploys them: every green
+build, but one of docs or environment configuration alone, to the dev stage at
+`https://pilot-dev.home`, and production at `https://pilot.ginbov.nl` when the operator promotes one
+([`docs/deployment.md`](docs/deployment.md)). The topic docs under
+[`apps/projects/docs/`](apps/projects/docs/) and [`apps/core/docs/`](apps/core/docs/) describe each
+part of the two apps as built, and those under [`docs/`](docs/) the whole repository.

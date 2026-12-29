@@ -136,7 +136,7 @@ Each push starts its repo's jobs, and each is followed to its end:
 
 | Push to | Starts |
 |---------|--------|
-| PilotApp | `PilotApp/Build-Main` (`Jenkinsfile`: the suites and the images of [each app that changed](deployment.md#the-parts-a-build-runs), and the root's suite where the root did; once all of it is green, seven images at `dev-<n>`, those of an app that did not change tagged again, their `dev-latest` moved and the pin commit of six for both stages made) and `AaC/PilotApp` (`Jenkinsfile.architecture`: validates and archives `docs/architecture/*.yaml`) |
+| PilotApp | `PilotApp/Build-Main` (`Jenkinsfile`: the suites and the images of [each part that what changed asks for](deployment.md#the-parts-a-build-runs); once all of it is green, seven images at `dev-<n>`, those of a part that did not run tagged again, their `dev-latest` moved and the pin commit of six for both stages made) and `AaC/PilotApp` (`Jenkinsfile.architecture`: validates and archives `docs/architecture/*.yaml`) |
 | PilotDeploy's `main`, the build's pin commits included | `AaC/PilotDeployDev` (`Jenkinsfile.architecture-dev`: generates and publishes the `pilot-dev-deploy` model, the dev stage's), and `pilot-dev` rolls it |
 | PilotDeploy's `prd`, which a promotion moves | `AaC/PilotDeploy` (generates and publishes the `pilot-deploy` model, production's) |
 | Architecture | `AaC/Architecture` |
@@ -272,14 +272,14 @@ the list, and with a red that has none, is the plugin's `docs/run-loop.md`'s to 
 Playwright's retries in CI passed is not red there, and is in no list.
 
 **The list is all that is red, or there is none**, since the driver takes a part for the whole.
-There is none where a stage beside those three suites is red (Core's two suites, the root's, the
-look for a transcript, the sidecar's tests, the editors' proxy's, the collector's, an image, or
-`Build codeproxy`, after which no suite runs), where a red suite reported no failed test, as one
-that ran out of its time does, where Playwright or the unit suite met an error that belongs to no
-test, as a file that does not load, and where `AaC/PilotApp` is known to be red too. The output says
-why, and the test-fixer goes by it and by the logs in the command's folder: the build's console, and
-the output of each red Job's suites, Core's too, which the console does not have. A stage of a part
-that the build did not run is no red one.
+There is none where a stage beside those three suites is red (Core's two suites, its client
+package's, the root's, the look for a transcript, the sidecar's tests, the editors' proxy's, the
+collector's, an image, or `Build codeproxy`, after which no suite runs), where a red suite reported
+no failed test, as one that ran out of its time does, where Playwright or the unit suite met an
+error that belongs to no test, as a file that does not load, and where `AaC/PilotApp` is known to be
+red too. The output says why, and the test-fixer goes by it and by the logs in the command's folder:
+the build's console, and the output of each red Job's suites, Core's too, which the console does not
+have. A stage of a part that the build did not run is no red one.
 
 ## The roll check
 

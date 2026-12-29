@@ -70,14 +70,16 @@ among the realm's roles or the client's. It differs in four ways:
 
 - **It reads the cookie alone**, never a bearer, which is how a service user and a session call.
 - **It renews nothing.** The access cookie lasts as long as Keycloak's access token, minutes, and
-  only a call of Pilot's API renews it, which nothing makes for someone who works in an editor
-  alone. Their open WebSockets carry on, and the first load after the cookie has lapsed reads the
+  only Core renews it, when a page of Pilot's in use asks it to
+  ([`sign-in.md`](sign-in.md#the-page-and-its-sign-in)), which nothing does for someone who works in an
+  editor alone. Their open WebSockets carry on, and the first load after the cookie has lapsed reads the
   sign-in line, whose *Open Pilot* brings the sign-in back.
 - **A WebSocket opens from Pilot's own origin alone**, since another site's page could open one
   under the person's cookies.
 - **A token with no expiry is refused.**
 
-Keycloak's keys (`keys.go`) are read through the realm's discovery document at the first token that
+The proxy goes by Keycloak itself and not by what Core gives the apps (D469). Keycloak's keys
+(`keys.go`) are read through the realm's discovery document at the first token that
 needs one, and held in memory. They are read again once they are 5 minutes old, or when a token
 names a key not held, at most once in 10 seconds. A read that fails leaves the keys held as they
 are, so a sign-in still valid passes while Keycloak is down; with no keys at all, everyone is
@@ -194,10 +196,10 @@ fake controller, by the recipe in `Procfile.dev`.
   the fake one (`internal/proxy/stage_test.go`, `keycloak_test.go`).
 - **The browser suite.** Every Playwright worker runs a proxy and a fake editor of its own
   (`startAppServices()`, `frontend/tests/support/app-services-extensions.ts`) on its backend's fake
-  controller, the sign-in unchecked as the backend's is. `tests/code/editors.spec.ts` opens editors
-  through them, with the fixture `editors` ([`ui.md`](ui.md#testing-it)). A direct Playwright run
-  builds neither program: `cexec go apps/projects/codeproxy/scripts/build.sh` comes before it, and again after a
-  change to `codeproxy/`, since a run ends with that line where a program is missing and says
-  nothing where one is old.
+  controller, the sign-in unchecked, though the backend's is on. `tests/code/editors.spec.ts` opens
+  editors through them, with the fixture `editors` ([`ui.md`](ui.md#testing-it)). A direct
+  Playwright run builds neither program: `cexec go apps/projects/codeproxy/scripts/build.sh` comes
+  before it, and again after a change to `codeproxy/`, since a run ends with that line where a
+  program is missing and says nothing where one is old.
 - **The page servers.** `frontend/src/nginx.test.ts` pins the two locations of the UI's nginx, and
   Core's `tests/nginx.spec.ts` that its page server passes them on, a WebSocket's hour with them.
