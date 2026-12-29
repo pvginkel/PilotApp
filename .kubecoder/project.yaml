@@ -1,9 +1,11 @@
 projects:
   # A component of an app's is named <app>:<component>, <app> being its folder in
-  # apps/. `root` is the repository's own. `docs` is a group and no app: docs:<app>
-  # is an app's docs/, and docs:root the repository's. The build goes by what
-  # stands before the colon: each such group but `docs` has a part in the Jenkinsfile
-  # (`parts`), which a change in the folder of one of its components runs
+  # apps/. `root` is the repository's own. Beside the apps there are two kinds of
+  # groups. <app>-libs:<library> is a library in an app's libs/, by itself so that a
+  # gate on a change of it runs its tests and none of the app's. docs:<app> is an
+  # app's docs/, and docs:root the repository's. The build goes by what stands before
+  # the colon: each such group but `docs` has a part in the Jenkinsfile (`parts`),
+  # which a change in the folder of one of its components runs
   # (scripts/build-parts.py).
   root:
     description: >-
@@ -83,6 +85,20 @@ projects:
     lint:
       - cexec modern-app sh -c 'pnpm generate:api:build && pnpm generate:routes && pnpm check'
       - cexec modern-app uv run --project ../../.. python ../../../scripts/check-app-imports.py .
+
+  core-libs:client:
+    description: >-
+      pilot-core-client, Core's API for the other apps — a Python package, a uv project
+      of its own.
+    cwd: apps/core/libs/client
+    setup: cexec modern-app uv sync --locked
+    test: cexec modern-app uv run pytest
+    lint:
+      - cexec modern-app uv run ruff check .
+      - cexec modern-app uv run ruff format --check .
+      - cexec modern-app uv run mypy .
+      - cexec modern-app uv run vulture src/ --min-confidence 80
+      - cexec modern-app uv run --project ../../../.. python ../../../../scripts/check-app-imports.py .
 
   projects:backend:
     description: >-

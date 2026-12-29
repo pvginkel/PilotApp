@@ -6,6 +6,7 @@
 //     sidecar, the editors' proxy and the collector; and the pilot, pilot-ui, pilot-sync,
 //     pilot-collector and pilot-codeproxy images.
 //   - Core's: its two suites in one Job, and the pilot-core and pilot-core-ui images.
+//   - Core's libraries': in the pod, the tests of its client package, and no image.
 //   - The root's: in the pod, the tests of the repository's own scripts.
 //
 // A part runs, whole, where something of it changed since the last green build, or a library that it
@@ -111,6 +112,7 @@ void buildImage(Map args) {
 Map<String, List<String>> parts = [
     projects: ['pilot', 'pilot-ui', 'pilot-sync', 'pilot-collector', 'pilot-codeproxy'],
     core: ['pilot-core', 'pilot-core-ui'],
+    'core-libs': [],
 ]
 String images = parts.values().sum().join(' ')
 
@@ -130,7 +132,8 @@ pipeline {
             yamlMergeStrategy merge()
             // golang runs the image this environment's `go` tool runs (.kubecoder/config.yaml), so a
             // failure of the sidecar's or the editors' proxy's tests here is one there too.
-            // modern-app-toolchain, the validation Jobs' image, runs the collector's and the root's.
+            // modern-app-toolchain, the validation Jobs' image, runs the collector's, the client
+            // package's and the root's.
             yaml podYaml(templates: ['k8s', 'modern-app-toolchain'], images: [
                 [image: 'registry:5000/kube-coder-go-toolchain:latest', name: 'golang'],
             ])
@@ -421,6 +424,25 @@ pipeline {
                             withEnv(['UV_PROJECT_ENVIRONMENT=/tmp/collector-venv', 'PYTHONDONTWRITEBYTECODE=1']) {
                                 sh '''
                                     cd apps/projects/collector
+                                    uv sync --locked
+                                    uv run --no-sync pytest -p no:cacheprovider
+                                '''
+                            }
+                        }
+                    }
+                }
+
+                // Those of Core's client package need no service either, and leave the tree as the
+                // collector's do.
+                stage('Test core-client') {
+                    when {
+                        expression { plan.parts.contains('core-libs') }
+                    }
+                    steps {
+                        container('modern-app-toolchain') {
+                            withEnv(['UV_PROJECT_ENVIRONMENT=/tmp/core-client-venv', 'PYTHONDONTWRITEBYTECODE=1']) {
+                                sh '''
+                                    cd apps/core/libs/client
                                     uv sync --locked
                                     uv run --no-sync pytest -p no:cacheprovider
                                 '''

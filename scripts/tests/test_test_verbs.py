@@ -1,10 +1,10 @@
 """What the `test:` verbs of `.kubecoder/project.yaml` run by the driver's
 variables: a gate's selection is on as many workers as the whole suite, and so
 takes the test suite lock, and a list of tests alone is on one process and takes
-none. The frontend's unit suite, Core's two and the root's own never take it, and run
+none. The frontend's unit suite, Core's own and the root's never take it, and run
 whole. And the folders of the components: the names in such a list begin with them,
-and a selection goes by the folder of its app. The docs' folders are components of a
-group that is no app."""
+and a selection goes by the folder of its app. An app's libraries are components of a
+group beside the app, and the docs' folders of one that is no app."""
 
 import re
 import subprocess
@@ -115,7 +115,11 @@ def test_the_roots_own_suite_is_one_command_whatever_the_driver_says_and_waits_f
 
 @pytest.mark.parametrize(
     ("component", "command"),
-    [("core:backend", "uv run pytest"), ("core:frontend", "pnpm playwright test")],
+    [
+        ("core:backend", "uv run pytest"),
+        ("core:frontend", "pnpm playwright test"),
+        ("core-libs:client", "uv run pytest"),
+    ],
 )
 @pytest.mark.parametrize(
     "variables", [{}, {"DEV_CHANGED_FILES": "/changed"}, {"DEV_RERUN_TESTS": "/red"}]
@@ -174,14 +178,17 @@ def test_the_lint_of_every_docs_folder_looks_for_a_committed_transcript() -> Non
         assert command in components[name]["lint"], name
 
 
-def test_a_component_of_an_app_has_its_app_before_the_colon() -> None:
+def test_a_component_has_its_app_or_that_apps_libs_before_the_colon() -> None:
     components = _components()
     del components["root"]
     for name in _docs():
         del components[name]
 
+    # By the app's own name a full test run on a library would run all of the app.
+    folders = {name: Path(made["cwd"]).parts for name, made in components.items()}
     assert {name: name.partition(":")[0] for name in components} == {
-        name: Path(made["cwd"]).parts[1] for name, made in components.items()
+        name: f"{app}-libs" if within == "libs" else app
+        for name, (_, app, within, *_) in folders.items()
     }
 
 
@@ -196,4 +203,7 @@ def test_a_component_of_an_app_is_in_the_folder_of_its_name() -> None:
 
     # A second suite in the frontend's folder.
     assert folders.pop("projects:frontend-unit") == folders["projects:frontend"]
-    assert folders == {name: f"apps/{name.replace(':', '/')}" for name in folders}
+    assert folders == {
+        name: f"apps/{name.replace('-libs:', '/libs/').replace(':', '/')}"
+        for name in folders
+    }

@@ -179,19 +179,22 @@ def test_a_components_tests_run_in_its_groups_part_and_in_the_roots_for_one_of_n
     assert folder in tested
 
 
-def test_the_tests_of_a_part_are_those_of_its_own_folder() -> None:
-    folders = {
-        stage.part: _tested(name)
-        for name, stage in STAGES.items()
-        if name.startswith("Test ") and stage.part
+def test_the_tests_of_a_part_are_those_of_its_own_group(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    judgment = load("build-parts", monkeypatch)
+    groups = {
+        made.get("cwd", "."): judgment.group_of(name)
+        for name, made in _components().items()
     }
 
-    assert folders.pop("root") == {"."}
+    # A library's are not the app's that it is in, and an app's are no other's.
     assert [
-        (app, folder)
-        for app, tested in folders.items()
-        for folder in tested
-        if not folder.startswith(f"apps/{app}/")
+        (stage.part, folder)
+        for name, stage in STAGES.items()
+        if name.startswith("Test ") and stage.part
+        for folder in _tested(name)
+        if groups.get(folder) != stage.part
     ] == []
 
 
@@ -218,7 +221,7 @@ def test_the_look_for_a_transcript_runs_in_every_build_with_work() -> None:
     assert (ROOT / looked).exists()
     # Two stages that make one environment at once would be in each other's way.
     environments = re.findall(r"UV_PROJECT_ENVIRONMENT=([^']+)'", PIPELINE)
-    assert len(environments) == len(set(environments)) == 3
+    assert len(environments) == len(set(environments)) == 4
 
 
 # -- the suites ---------------------------------------------------------------
