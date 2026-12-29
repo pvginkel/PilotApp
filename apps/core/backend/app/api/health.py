@@ -22,10 +22,11 @@ def readyz(
 ) -> Any:
     """Readiness probe endpoint for Kubernetes.
 
-    Reports every registered check. Returns 503 when the application is
-    shutting down or a critical check fails, which signals Kubernetes to
-    remove the pod from service endpoints; a failing non-critical check
-    leaves it in service (status "degraded").
+    Reports every registered check, and every problem that a part of the app
+    has. Returns 503 when the application is shutting down or a critical check
+    fails, which signals Kubernetes to remove the pod from service endpoints; a
+    failing non-critical check and a problem leave it in service (status
+    "degraded").
     """
     result, status = health_service.check_readyz()
     return jsonify(result), status

@@ -214,6 +214,8 @@ def create_app(
 
         start_background_services(container)
 
+        container.health_service().start_watching(app)
+
         # Initialize request diagnostics if enabled
         from app.services.diagnostics_service import DiagnosticsService
 

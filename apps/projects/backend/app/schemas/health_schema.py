@@ -34,11 +34,12 @@ class ReadinessCheckSchema(BaseModel):
 
 
 class ReadyzResponse(BaseModel):
-    """Readiness response: the overall verdict and every check."""
+    """Readiness response: the overall verdict, every check and every problem."""
 
     status: Literal["ok", "degraded", "not_ready", "shutting_down"] = Field(
         description=(
-            "ok: every check passed. degraded: a non-critical check failed (200). "
+            "ok: every check passed. degraded: a non-critical check failed, or a "
+            "part of the app reports a problem (200). "
             "not_ready: a critical check failed (503). shutting_down: draining (503)."
         )
     )
@@ -50,4 +51,12 @@ class ReadyzResponse(BaseModel):
     )
     checks: dict[str, ReadinessCheckSchema] = Field(
         description="Every registered check by name; empty while shutting down"
+    )
+    problems: dict[str, str] | None = Field(
+        default=None,
+        description=(
+            "Every problem that a part of the app reports, in words by its name, "
+            "until it is over; absent while there is none. None makes the service "
+            "not ready"
+        ),
     )

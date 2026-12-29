@@ -1,4 +1,4 @@
-"""Readiness checks, registered by the services that own the dependencies.
+"""Readiness checks, problems that parts of the app report, and the time without trouble.
 
 A service that depends on an external system registers a check for it with
 ``HealthService.register_check()``, saying whether the app can serve without
@@ -12,6 +12,16 @@ a recovery shows at the next probe. A check that outlives its timeout keeps
 running in its own thread, and later requests wait on that same run instead of
 starting another: the timeout bounds how long readyz waits, not how long the
 check may take, and a hung dependency costs one thread per check.
+
+A part of the app that has a problem of its own, such as a lost connection that
+it is opening again, reports it with ``HealthService.report_problem()``, and with
+``end_problem()`` that it is over. Meanwhile readyz reports it beside the checks
+and answers 200: a 503 would take the pod out of service with all that works.
+
+A failing check and a reported problem are trouble, and
+``seconds_without_trouble()`` says for how long the app has had none. An app that
+serves therefore looks at the checks by itself as well, on the thread that
+``start_watching()`` starts, since it may be that nobody asks for readyz.
 """
 
 import logging
@@ -27,7 +37,7 @@ from flask import Flask, current_app
 from prometheus_client import Histogram
 
 from app.config import Settings
-from app.utils.lifecycle_coordinator import LifecycleCoordinatorProtocol
+from app.utils.lifecycle_coordinator import LifecycleCoordinatorProtocol, LifecycleEvent
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +53,11 @@ CACHE_TTL_SECONDS = 30.0
 # How long readyz waits for a check by default. Kubernetes readiness probes
 # time out after 1 s unless the deployment says otherwise.
 DEFAULT_CHECK_TIMEOUT_SECONDS = 0.8
+
+# How long the watch waits from one look at the checks to the next. A check that
+# begins to fail is found out within this, CACHE_TTL_SECONDS and its own timeout
+# together, which stay under a minute.
+WATCH_INTERVAL_SECONDS = 10.0
 
 
 class CheckStatus(StrEnum):
@@ -81,7 +96,8 @@ class _CachedResult:
 
 
 class HealthService:
-    """Liveness, readiness and drain, behind the health endpoints."""
+    """Liveness, readiness and drain, behind the health endpoints, and for how long
+    the app has been without trouble."""
 
     def __init__(
         self,
@@ -95,6 +111,12 @@ class HealthService:
         self._cache: dict[str, _CachedResult] = {}
         self._running: dict[str, Future[CheckResult]] = {}
         self._last_status: dict[str, CheckStatus] = {}
+        # The trouble there is: the checks that failed when they were last looked
+        # at, and the problems reported, each in words by its name.
+        self._failing: set[str] = set()
+        self._problems: dict[str, str] = {}
+        # When the app started, or the latest trouble ended. time.perf_counter()
+        self._without_trouble_since = time.perf_counter()
 
     def register_check(
         self,
@@ -121,6 +143,60 @@ class HealthService:
             self._cache.pop(name, None)
             self._running.pop(name, None)
 
+    def report_problem(self, name: str, detail: str) -> None:
+        """Report a problem that a part of the app has, until ``end_problem()``.
+
+        Args:
+            name: Key of the problem in the readyz response. Reported again under
+                its name, it is the same problem in other words.
+            detail: What is wrong, in words.
+        """
+        with self._lock:
+            previous = self._problems.get(name)
+            self._problems[name] = detail
+        if detail != previous:
+            logger.warning("Problem %s: %s", name, detail)
+
+    def end_problem(self, name: str) -> None:
+        """Report that a problem is over. One that wasn't reported is none."""
+        with self._lock:
+            if self._problems.pop(name, None) is None:
+                return
+            self._without_trouble_since = time.perf_counter()
+        logger.info("Problem %s is over", name)
+
+    def seconds_without_trouble(self) -> float | None:
+        """For how long the app has been without trouble, and None while it has any.
+
+        It counts from zero when the app starts and after any trouble, by what the
+        latest look at the checks found.
+        """
+        with self._lock:
+            if self._failing or self._problems:
+                return None
+            return time.perf_counter() - self._without_trouble_since
+
+    def start_watching(self, app: Flask) -> None:
+        """Look at the checks now and then, on a thread of its own that ends with the
+        app, so that a failing one is found out while nobody asks for readyz."""
+        stopped = threading.Event()
+        watch = threading.Thread(
+            target=self._watch, args=(app, stopped), name="health-watch", daemon=True
+        )
+
+        def stop_watching(event: LifecycleEvent) -> None:
+            if event == LifecycleEvent.SHUTDOWN:
+                stopped.set()
+                watch.join(timeout=5)
+
+        self.lifecycle_coordinator.register_lifecycle_notification(stop_watching)
+        watch.start()
+
+    def _watch(self, app: Flask, stopped: threading.Event) -> None:
+        # It waits first: the app, and what starts beside it, is still coming up.
+        while not stopped.wait(WATCH_INTERVAL_SECONDS):
+            self._look(app)
+
     def clear_cache(self) -> None:
         """Forget cached results, so the next readyz runs every check."""
         with self._lock:
@@ -131,7 +207,7 @@ class HealthService:
         return {"status": "alive", "ready": True}, 200
 
     def check_readyz(self) -> tuple[dict[str, Any], int]:
-        """Run the readiness checks.
+        """Run the readiness checks, and say what they and the app's parts report.
 
         Must be called inside an app context; the checks run in one.
 
@@ -149,37 +225,17 @@ class HealthService:
             }, 503
 
         app: Flask = current_app._get_current_object()  # type: ignore[attr-defined]
-        started = time.monotonic()
+        looked = self._look(app)
         with self._lock:
-            checks = list(self._checks.values())
-            outcomes = {
-                check.name: self._cached_or_started(check, app, started)
-                for check in checks
-            }
-
-        results: dict[str, CheckResult] = {}
-        for check in checks:
-            outcome = outcomes[check.name]
-            if isinstance(outcome, CheckResult):
-                results[check.name] = outcome
-                continue
-            # Every run started before this loop, so waiting for each in turn
-            # until its own deadline waits for all of them concurrently.
-            remaining = started + check.timeout - time.monotonic()
-            try:
-                results[check.name] = outcome.result(timeout=max(0.0, remaining))
-            except TimeoutError:
-                results[check.name] = CheckResult(
-                    CheckStatus.ERROR, f"timed out after {check.timeout:g} s"
-                )
+            problems = dict(self._problems)
 
         critical_failed = any(
-            check.critical and not results[check.name].passed for check in checks
+            check.critical and not result.passed for check, result in looked
         )
-        any_failed = any(not result.passed for result in results.values())
+        any_failed = any(not result.passed for _, result in looked)
         if critical_failed:
             status = "not_ready"
-        elif any_failed:
+        elif any_failed or problems:
             status = "degraded"
         else:
             status = "ok"
@@ -189,10 +245,46 @@ class HealthService:
             "ready": not critical_failed,
             "stage": stage,
             "checks": {
-                check.name: _describe(check, results[check.name]) for check in checks
+                check.name: _describe(check, result) for check, result in looked
             },
         }
+        if problems:
+            body["problems"] = problems
         return body, 503 if critical_failed else 200
+
+    def _look(self, app: Flask) -> list[tuple[_Check, CheckResult]]:
+        """Every check with its result, once each has one or ran out of time."""
+        started = time.monotonic()
+        with self._lock:
+            outcomes = [
+                (check, self._cached_or_started(check, app, started))
+                for check in self._checks.values()
+            ]
+
+        looked: list[tuple[_Check, CheckResult]] = []
+        for check, outcome in outcomes:
+            if isinstance(outcome, CheckResult):
+                looked.append((check, outcome))
+                continue
+            # Every run started before this loop, so waiting for each in turn
+            # until its own deadline waits for all of them concurrently.
+            remaining = started + check.timeout - time.monotonic()
+            try:
+                result = outcome.result(timeout=max(0.0, remaining))
+            except TimeoutError:
+                result = CheckResult(
+                    CheckStatus.ERROR, f"timed out after {check.timeout:g} s"
+                )
+            looked.append((check, result))
+
+        with self._lock:
+            for check, result in looked:
+                if not result.passed:
+                    self._failing.add(check.name)
+                elif check.name in self._failing:
+                    self._failing.remove(check.name)
+                    self._without_trouble_since = time.perf_counter()
+        return looked
 
     def _cached_or_started(
         self, check: _Check, app: Flask, now: float

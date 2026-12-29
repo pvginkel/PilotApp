@@ -24836,7 +24836,7 @@
         "type": "object"
       },
       "ReadyzResponse.d817ae2": {
-        "description": "Readiness response: the overall verdict and every check.",
+        "description": "Readiness response: the overall verdict, every check and every problem.",
         "properties": {
           "checks": {
             "additionalProperties": {
@@ -24845,6 +24845,22 @@
             "description": "Every registered check by name; empty while shutting down",
             "title": "Checks",
             "type": "object"
+          },
+          "problems": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Every problem that a part of the app reports, in words by its name, until it is over; absent while there is none. None makes the service not ready",
+            "title": "Problems"
           },
           "ready": {
             "description": "Whether the service takes traffic; false exactly when readyz answers 503",
@@ -24861,7 +24877,7 @@
             "type": "string"
           },
           "status": {
-            "description": "ok: every check passed. degraded: a non-critical check failed (200). not_ready: a critical check failed (503). shutting_down: draining (503).",
+            "description": "ok: every check passed. degraded: a non-critical check failed, or a part of the app reports a problem (200). not_ready: a critical check failed (503). shutting_down: draining (503).",
             "enum": [
               "ok",
               "degraded",
@@ -53371,7 +53387,7 @@
     },
     "/health/readyz": {
       "get": {
-        "description": "Reports every registered check. Returns 503 when the application is shutting down or a critical check fails, which signals Kubernetes to remove the pod from service endpoints; a failing non-critical check leaves it in service (status \"degraded\").",
+        "description": "Reports every registered check, and every problem that a part of the app has. Returns 503 when the application is shutting down or a critical check fails, which signals Kubernetes to remove the pod from service endpoints; a failing non-critical check and a problem leave it in service (status \"degraded\").",
         "operationId": "get__health_readyz",
         "parameters": [],
         "responses": {
