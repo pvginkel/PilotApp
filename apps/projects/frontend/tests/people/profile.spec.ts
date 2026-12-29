@@ -2,11 +2,12 @@
  * The profile page (F134), opened from the profile menu (F126), what it shows
  * src/components/people/profile-page.browser.test.tsx's; that menu's Sign out, in a browser with no
  * subscription; the switch of this browser's notifications, its subscription from the worker's fake push
- * service (F146.1), which Sign out removes (F146.3), and the offer over the page, which goes with it and
- * stays away (F146.2); the alarms switch, the person's on every browser (F142.1); and the switch *Join
+ * service (F146.1), which Sign out removes (F146.3) and without that signs nobody out, and the offer over
+ * the page, which goes with it and stays away (F146.2); the alarms switch, the person's on every browser (F142.1); and the switch *Join
  * projects started on my behalf* (F134.2).
  */
 
+import { randomUUID } from 'node:crypto';
 import type { Page, Request } from '@playwright/test';
 import { isRequestTo } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
@@ -170,6 +171,49 @@ test.describe("The profile page's notifications switch", () => {
     await unsubscribed;
     await signOut;
     expect(sent).toEqual([`DELETE ${SUBSCRIPTIONS}`, `GET ${SIGN_OUT}`]);
+  });
+
+  test("Sign out where the server refuses to delete the browser's subscription says so, and signs nobody out until it is deleted", { tag: '@auth' }, async ({
+    page,
+    people,
+    shell,
+    profile,
+    browserPush,
+    toastHelper,
+    frontendUrl,
+  }) => {
+    const subject = randomUUID();
+    await browserPush.install();
+    await people.signIn({ subject });
+    await shell.open('/profile');
+    await profile.turnDevice();
+    const { endpoint } = (await browserPush.subscription())!;
+    const sent: string[] = [];
+    page.on('request', (request) => {
+      const { pathname } = new URL(request.url());
+      if (pathname === SUBSCRIPTIONS || pathname === SIGN_OUT) sent.push(`${request.method()} ${pathname}`);
+    });
+    const signIn = async () => (await page.context().cookies(frontendUrl)).map(({ name }) => name).sort();
+
+    // Without the editor role the API refuses the delete.
+    await people.withoutRole({ subject });
+    const refused = subscriptionWrite(page, 'DELETE');
+    await shell.user.click();
+    await shell.signOut.click();
+
+    expect((await (await refused).response())?.status()).toBe(403);
+    await toastHelper.waitForToastWithText('No recognized role -- access denied');
+    expect((await browserPush.subscription())?.endpoint).toBe(endpoint);
+    expect(await signIn()).toEqual(['access_token', 'id_token', 'refresh_token']);
+    await toastHelper.waitForToastViewportDismissed();
+
+    // The same page, on which the next Sign out goes through, the role there again.
+    await people.firstSignIn({ subject });
+    const signOut = page.waitForRequest(isRequestTo(SIGN_OUT));
+    await shell.user.click();
+    await shell.signOut.click();
+    await signOut;
+    expect(sent).toEqual([`DELETE ${SUBSCRIPTIONS}`, `DELETE ${SUBSCRIPTIONS}`, `GET ${SIGN_OUT}`]);
   });
 });
 
