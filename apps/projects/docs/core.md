@@ -83,8 +83,9 @@ Both backends run with the sign-in off, and this one has Core's address (`Procfi
 Core there as on a stage, and calls it without a token. A browser is the local admin in both, and a User
 once it has chosen its handle at Core.
 
-The dev seed has the people of Core's seed, with the same ids and values, Pilot among them
-(`backend/app/services/test_data_service.py`), so the two databases fit however they were loaded.
+The dev seed has the people of Core's seed with the same ids and values, and Pilot under the id that it
+has in every new database of Core's (`backend/app/services/test_data_service.py`). So the two databases
+fit, whichever of them was loaded first.
 
 ## Testing it
 
