@@ -9,7 +9,7 @@ core-backend and core-frontend, since its frontend has no unit suite.
 Flow, one app after the other, each step for the suites that need it. A suite
 of today's app's stands here for Core's of the same kind too:
   1. backend, frontend: install the backend (uv), and for today's app's
-     frontend Core's backend too, which each of its Playwright workers runs
+     two Core's backend too, which the processes of both run
   2. backend, frontend: wait for services, when the backend has a
      scripts/wait-for-services.py
   3. backend: run pytest
@@ -483,7 +483,6 @@ def _test_app(args, report_dir, app, extra_args, results):
     backend_installed = False
     if {app.backend, app.frontend}.intersection(args.suites):
         backend_installed = all_ok = _install_backend(app, results)
-    if app.frontend in args.suites:
         for other in app.beside:
             all_ok = _install_backend(other, results) and all_ok
 

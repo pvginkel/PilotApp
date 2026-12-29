@@ -17,7 +17,7 @@ class App(NamedTuple):
     """None where its frontend has no unit suite."""
     frontend: str
     beside: tuple["App", ...] = ()
-    """The apps whose backends its Playwright suite runs beside its own."""
+    """The apps whose backends its backend's suite and its Playwright suite run."""
 
 
 _CORE = App(REPO_ROOT / "apps" / "core", "core-backend", None, "core-frontend")
