@@ -51,7 +51,7 @@ from sqlalchemy.pool import NullPool
 from app import create_app
 from app.app_config import AppSettings
 from app.config import TEST_DB_POOL_MAX_OVERFLOW, TEST_DB_POOL_SIZE, Settings
-from app.database import upgrade_database
+from app.database import scoped_session, upgrade_database
 from app.exceptions import AuthenticationException, SignInUnavailableException
 from app.extensions import db
 from app.services.auth_service import AuthService
@@ -62,9 +62,11 @@ from app.utils.lifecycle_coordinator import LifecycleCoordinator
 from tests.support.core import (
     RunningCore,
     a_port_where_nobody_answers,
+    as_the_app_of,
     migrate_core,
     start_core,
 )
+from tests.support.people import in_the_copy, put_pilot
 from tests.support.sign_in import Gate, the_tests
 from tests.worker_database import WorkerDatabase
 
@@ -326,6 +328,8 @@ class RunDatabases:
     def __init__(self) -> None:
         self.prefix = f"{_DATABASE_PREFIX}{uuid.uuid4().hex[:8]}"
         self.template = f"{self.prefix}_tpl"
+        # Whom a deploy leaves in a new database, by their handles.
+        self.of_a_deploy: set[str] | None = None
         self._numbers = itertools.count(1)
         self._engine = create_engine(
             _admin_url(),
@@ -377,7 +381,8 @@ class RunDatabases:
         """Create the template and build it as ``cli upgrade-db`` does.
 
         That is the revisions, then the app's ``post_migration_hook``. A
-        revision that fails stops the run here.
+        revision that fails stops the run here. Pilot's own row comes on top,
+        which a deploy leaves to Core.
         """
         self._connection.execute(
             text(
@@ -392,15 +397,28 @@ class RunDatabases:
             with template_app.app_context():
                 upgrade_database()
                 post_migration_hook(template_app)
+                with scoped_session(template_app.container) as session:
+                    self.of_a_deploy = set(in_the_copy(session))
+                    put_pilot(session)
         finally:
             # A database cannot be cloned while it has connections.
             _dispose_app(template_app)
 
     def clone(self, name: str | None = None) -> str:
         """Create a database from the template, and return its URL."""
+        return self._create_from(self.template, name)
+
+    def copy(self, url: str) -> str:
+        """Create a database from one of the run's that nobody is connected to,
+        and return its URL."""
+        source = make_url(url).database
+        assert source is not None
+        return self._create_from(source, None)
+
+    def _create_from(self, source: str, name: str | None) -> str:
         database = f"{self.prefix}_{name or next(self._numbers)}"
         self._connection.execute(
-            text(f'CREATE DATABASE "{database}" TEMPLATE "{self.template}"')
+            text(f'CREATE DATABASE "{database}" TEMPLATE "{source}"')
         )
         return _database_url(database)
 
@@ -701,11 +719,17 @@ def runner(app: Flask):
 
 
 @pytest.fixture(scope="session")
-def core_database(run_databases: RunDatabases) -> str:
-    """The database of the Cores that this test process runs."""
+def new_core_database(run_databases: RunDatabases) -> str:
+    """A database of Core's as it is when it is new, to copy: no Core runs on it."""
     url = run_databases.empty("core")
     migrate_core(url)
     return url
+
+
+@pytest.fixture(scope="session")
+def core_database(run_databases: RunDatabases, new_core_database: str) -> str:
+    """The database of the Cores that this test process runs."""
+    return run_databases.copy(new_core_database)
 
 
 @pytest.fixture(scope="session")
@@ -741,7 +765,7 @@ def gate(core: RunningCore, test_settings: Settings) -> Generator[Gate]:
     with sign-in off make, by the process's Core."""
     coordinator = LifecycleCoordinator(graceful_shutdown_timeout=0)
     check = AuthService(
-        core.url, HealthService(coordinator, test_settings), coordinator
+        core.url, True, HealthService(coordinator, test_settings), coordinator
     )
     check.startup()
     wait_for_the_sign_in_check(check)
@@ -774,7 +798,7 @@ def gated_app_of(
             update={"database_url": app.config["SQLALCHEMY_DATABASE_URI"]}
         )
         gated = _create_test_app(
-            settings, test_app_settings.model_copy(update={"core_url": core_url})
+            settings, test_app_settings.model_copy(update=as_the_app_of(core_url))
         )
         made.append(gated)
         gated.container.session_maker.override(_TestSessionMaker(session))
