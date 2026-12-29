@@ -4,7 +4,7 @@ gap that the rolls of a push make, of either Deployment or of both. The stage is
 that of the check's other tests."""
 
 from collections.abc import Callable, Generator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -54,6 +54,10 @@ def check(
 
 def _at(clock: str) -> datetime:
     return datetime.fromisoformat(f"2026-12-23T{clock}Z").astimezone(UTC)
+
+
+def _ago(seconds: int) -> datetime:
+    return datetime.now(UTC) - timedelta(seconds=seconds)
 
 
 either = pytest.mark.parametrize("cores", [False, True], ids=["today's", "Core's"])
@@ -204,6 +208,26 @@ class TestTheTwoPods:
         assert gap(stands, late) == (_at("11:50:03"), _at("11:50:50"))
         assert gap(late, early) == (_at("11:50:01"), _at("11:50:50"))
         assert gap(late, leaves) == (_at("11:50:02"), None)
+
+    @pytest.mark.parametrize(
+        ("others", "over"),
+        [
+            pytest.param({"opened": None}, True, id="alone"),
+            pytest.param({"ready": True}, True, id="and the other's"),
+            pytest.param({"ready": False}, False, id="and the other's to come"),
+        ],
+    )
+    def test_are_watched_until_each_that_rolled_is_ready(
+        self, script: ModuleType, others: dict[str, Any], over: bool
+    ) -> None:
+        def roll(**has: Any) -> Any:
+            opened = {"opened": _ago(60)} | has
+            return script.Roll("pilot", "pilot-old", "5d8f", set(), _ago(90), **opened)
+
+        back = dict.fromkeys(script.PROBES, _ago(script.SETTLE + 1))
+        rolls = script.Rolls([roll(ready=True), roll(**others)])
+
+        assert rolls.over(script.Reads(returns=back)) == over
 
 
 class TestAnOldPodThatEndsOutsideARoll:
