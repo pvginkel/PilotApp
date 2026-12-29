@@ -143,9 +143,6 @@ export async function startBackend(
     streamLogs: options.streamLogs === true,
     env: {
       ...process.env,
-      // The sign-in routes of the backend's own, which the page has no use for, stay off whatever a
-      // developer's .env says.
-      OIDC_ENABLED: 'false',
       ...(options.frontendVersionUrl
         ? { FRONTEND_VERSION_URL: options.frontendVersionUrl }
         : {}),

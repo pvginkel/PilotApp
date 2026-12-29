@@ -84,10 +84,6 @@ async function runScript(
       env: {
         ...process.env,
         ...options.env,
-        // Same override the per-worker backends get in process/servers.ts:
-        // without it, OIDC_ENABLED=true from a developer's .env sends the
-        // seed off to a Keycloak that tests never need.
-        OIDC_ENABLED: 'false',
       },
     });
 

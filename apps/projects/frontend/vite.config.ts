@@ -76,12 +76,12 @@ function backendProxyStatusPlugin(target: string): Plugin {
   }
 }
 
-// The backend builds absolute URLs, such as the OIDC redirect URIs, from the
-// origin the browser used: its ProxyFix trusts one hop's X-Forwarded-Proto and
-// X-Forwarded-Host. changeOrigin rewrites Host to the backend's, so this hop
-// sends both. Values from a proxy in front (the KubeCoder front door, which
-// terminates TLS) win, as in nginx's proxy.conf. Vite's `xfwd` won't do: it
-// appends this hop's `http` to X-Forwarded-Proto, and ProxyFix reads the last.
+// The backend builds absolute URLs from the origin the browser used: its
+// ProxyFix trusts one hop's X-Forwarded-Proto and X-Forwarded-Host.
+// changeOrigin rewrites Host to the backend's, so this hop sends both. Values
+// from a proxy in front (the KubeCoder front door, which terminates TLS) win,
+// as in nginx's proxy.conf. Vite's `xfwd` won't do: it appends this hop's
+// `http` to X-Forwarded-Proto, and ProxyFix reads the last.
 const forwardOrigin: ProxyOptions['configure'] = (proxy) => {
   proxy.on('proxyReq', (proxyReq, req) => {
     if (!req.headers['x-forwarded-host'] && req.headers.host) {
