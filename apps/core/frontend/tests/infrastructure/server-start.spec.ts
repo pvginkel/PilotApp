@@ -176,8 +176,8 @@ test.describe('A backend refused its port', () => {
 
       expect(backendLogs.getBufferedLines().join('\n')).toContain(`Port ${port} is taken; starting on another`);
       expect(services.backend.port).not.toBe(port);
-      const direct = await fetch(`${services.backend.url}/api/ui-setup`);
-      const proxied = await fetch(`${services.frontend.url}/api/ui-setup`);
+      const direct = await fetch(`${services.backend.url}/api/core/ui/ui-setup`);
+      const proxied = await fetch(`${services.frontend.url}/api/core/ui/ui-setup`);
       expect(direct.status).toBe(200);
       expect(proxied.status).toBe(200);
       expect(await proxied.text()).toBe(await direct.text());

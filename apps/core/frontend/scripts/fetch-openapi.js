@@ -11,12 +11,13 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const CACHE_DIR = path.join(__dirname, '../openapi-cache');
-const CACHE_FILE = path.join(CACHE_DIR, 'openapi.json');
+// The description of the API of Core's own screen, beside that of its external API
+const CACHE_FILE = path.join(CACHE_DIR, 'ui.json');
 
 // Primary and fallback URLs for fetching OpenAPI spec
 const BACKEND_PORT = process.env.PORT || '3521';
 const OPENAPI_URLS = [
-  `http://localhost:${BACKEND_PORT}/api/docs/openapi.json`
+  `http://localhost:${BACKEND_PORT}/api/core/ui/docs/openapi.json`
 ];
 
 /**

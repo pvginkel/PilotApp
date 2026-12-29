@@ -11,5 +11,5 @@
 export function buildLoginUrl(): string {
   const currentPath = window.location.pathname + window.location.search + window.location.hash;
   const encodedRedirect = encodeURIComponent(currentPath);
-  return `/api/auth/login?redirect=${encodedRedirect}`;
+  return `/api/core/ui/auth/login?redirect=${encodedRedirect}`;
 }

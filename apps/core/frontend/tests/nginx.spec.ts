@@ -129,10 +129,13 @@ test.describe('The page server', () => {
       '/api/items',
       '/api/projects-of-old',
       '/api/sse/stream',
-      // Core's own backend has these.
-      '/api/ui-setup',
-      '/api/tasks/1/status',
-      ...withExtensions('/api/docs/openapi'),
+      // Core's own backend has these, or would have what is under them.
+      '/api/core',
+      '/api/core/',
+      '/api/core/ui/ui-setup',
+      '/api/core/ui/tasks/1/status',
+      ...withExtensions('/api/core/docs/openapi'),
+      ...withExtensions('/api/core/ui/docs/openapi'),
     ];
 
     for (const path of paths) expect(served(path), path).toEqual([`include ${NO_ADDRESS}`]);

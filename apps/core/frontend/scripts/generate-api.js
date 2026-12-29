@@ -34,7 +34,7 @@ function generateTypes() {
   console.log('🔄 Generating TypeScript types...');
 
   // Write spec to temporary file for openapi-typescript
-  const specFile = path.join(__dirname, '..', 'openapi-cache', 'openapi.json');
+  const specFile = path.join(__dirname, '..', 'openapi-cache', 'ui.json');
 
   try {
     // Run openapi-typescript to generate types.
@@ -322,9 +322,10 @@ function transformOperationId(operationId) {
   // Extract parameters
   const parameters = extractParameters(operationId);
 
-  // Replace parameter patterns with single underscore and remove __api
+  // Replace parameter patterns with single underscore and remove __api_core_ui,
+  // the screen's address, which every operation of its description is under
   let baseName = operationId.replace(/\{[^}]+\}/g, '_');
-  baseName = baseName.replace(/__api/g, '');
+  baseName = baseName.replace(/__api_core_ui/g, '');
 
   // Replace hyphens and dots with underscores
   baseName = baseName.replace(/[-\.]/g, '_');

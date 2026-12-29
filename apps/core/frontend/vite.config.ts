@@ -119,7 +119,7 @@ export default defineConfig({
     allowedHosts: true,
     proxy: {
       ...loadAppProxies(),
-      '/api': {
+      '/api/core/': {
         target: backendProxyTarget,
         changeOrigin: true,
         secure: false,
@@ -131,7 +131,7 @@ export default defineConfig({
   preview: {
     proxy: {
       ...loadAppProxies(),
-      '/api': {
+      '/api/core/': {
         target: backendProxyTarget,
         changeOrigin: true,
         secure: false,

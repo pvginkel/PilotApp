@@ -174,7 +174,7 @@ export const infrastructureFixtures = base.extend<InfrastructureFixtures, Intern
             return;
           }
 
-          // Allow 400 errors (e.g. /api/auth/login when OIDC is disabled in test mode)
+          // Allow 400 errors (e.g. /api/core/ui/auth/login when OIDC is disabled in test mode)
           if (text.includes('400') || text.includes('BAD REQUEST')) {
             return;
           }
@@ -184,9 +184,9 @@ export const infrastructureFixtures = base.extend<InfrastructureFixtures, Intern
             return;
           }
 
-          // Allow auth-related errors scoped to /api/auth/ endpoints.
+          // Allow auth-related errors scoped to /api/core/ui/auth/ endpoints.
           // These are expected during auth gate error/retry tests and OIDC flows.
-          if (text.includes('/api/auth/')) {
+          if (text.includes('/api/core/ui/auth/')) {
             return;
           }
 
@@ -259,7 +259,7 @@ export const infrastructureFixtures = base.extend<InfrastructureFixtures, Intern
 
     auth: async ({ _serviceManager, page }, use) => {
       // Use frontend URL so cookies are set on the correct origin.
-      // The /api/* routes are proxied to the backend.
+      // The /api/core/* routes are proxied to the backend.
       // Uses page.request to share cookies with the browser context.
       const factory = new AuthFactory(_serviceManager.frontendUrl, page);
       await use(factory);

@@ -31,11 +31,11 @@ type ServicesOptions = {
 };
 
 /**
- * The app's own services, then a worker's frontend, then its backend. The frontend's proxy sends /api,
- * the SSE stream included, to the backend's port, so that port is picked first, and the app's
- * services are told it as the frontend is; the backend is told the frontend's origin, the stage's
- * address its links are on, since the frontend may start on another port than its first pick. The
- * backend binds its port only once its app is built, seconds after the pick: in between another
+ * The app's own services, then a worker's frontend, then its backend. The frontend's proxy sends
+ * /api/core/, the SSE stream included, to the backend's port, so that port is picked first, and the
+ * app's services are told it as the frontend is; the backend is told the frontend's origin, the
+ * stage's address its links are on, since the frontend may start on another port than its first pick.
+ * The backend binds its port only once its app is built, seconds after the pick: in between another
  * process can take it, another worker's backend or an outgoing connection. A backend refused its
  * port stops its frontend and the app's services, and all start again, the backend on a fresh pick,
  * up to `BACKEND_PORT_ATTEMPTS` ports.
@@ -141,7 +141,7 @@ export async function startBackend(
     env: {
       ...process.env,
       // Disable real OIDC in tests — the testing service endpoints
-      // (/api/testing/auth/*) provide auth simulation regardless of this flag.
+      // (/api/core/testing/auth/*) provide auth simulation regardless of this flag.
       // Without this override, OIDC_ENABLED=true from .env causes the
       // before_request hook to attempt real token validation → 401.
       OIDC_ENABLED: 'false',

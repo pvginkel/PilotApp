@@ -2,7 +2,7 @@
  * Toast diagnostics tests
  *
  * An exception toast swaps its icon for a button that copies the error's
- * diagnostics, where GET /api/ui-setup reports expose_internals. Playwright's
+ * diagnostics, where GET /api/core/ui/ui-setup reports expose_internals. Playwright's
  * backends run under FLASK_ENV=testing, a local stage, which exposes them.
  */
 
@@ -10,7 +10,7 @@ import { test, expect } from '../../support/fixtures'
 
 test.describe('Toast diagnostics', () => {
   test('an exception toast copies its diagnostics', { tag: '@wire' }, async ({ page, context, backendUrl }) => {
-    const response = await page.request.get(`${backendUrl}/api/ui-setup`)
+    const response = await page.request.get(`${backendUrl}/api/core/ui/ui-setup`)
     expect(response.ok()).toBe(true)
     const { expose_internals: exposeInternals } = (await response.json()) as { expose_internals: boolean }
     expect(exposeInternals).toBe(true)

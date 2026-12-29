@@ -1,5 +1,5 @@
 /**
- * The backend's UI setup, from GET /api/ui-setup: the deployment stage, and
+ * The backend's UI setup, from GET /api/core/ui/ui-setup: the deployment stage, and
  * whether the UI may show internal detail (the internals fact: true when the
  * stage isn't `prd`, or when the backend runs with HOMELAB_INTERNAL).
  */

@@ -24,7 +24,7 @@ RUN STORE="$(pnpm store path)" && mkdir -p "$STORE" && \
         | tar -xzf - -C "$STORE" || echo "No pnpm store in the build cache"; } && \
     pnpm install --frozen-lockfile
 
-# The backend's cached OpenAPI document, which the frontend's openapi-cache links to
+# The backend's cached OpenAPI documents, which the frontend's openapi-cache links to
 COPY apps/core/backend/openapi-cache /src/apps/core/backend/openapi-cache
 
 # Copy source code and configuration files
