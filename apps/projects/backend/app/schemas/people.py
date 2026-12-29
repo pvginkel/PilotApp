@@ -80,13 +80,14 @@ class AlarmsSwitchSchema(BaseModel):
 
 
 class JoinCallsSwitchSchema(BaseModel):
-    """Where a person turns their switch *Join projects started on my
-    behalf* (F134.2)."""
+    """Where a person's switch *Join projects started on my behalf* stands,
+    or is turned to (F134.2)."""
 
     join_calls: bool = Field(
         description=(
-            "On: the person is a member of every project a call starts from now "
-            "on; off: of none but one whose call names them"
+            "On, as it is until they turn it: the person is a member of every "
+            "project a call starts, from its start; off: of none but one whose "
+            "call names them"
         ),
         examples=[False],
     )

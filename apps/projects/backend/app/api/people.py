@@ -260,15 +260,47 @@ def switch_alarms(
     return self_response(person).model_dump()
 
 
+@people_bp.route("/self/join-calls", methods=["GET"])
+@api.validate(
+    resp=SpectreeResponse(
+        HTTP_200=JoinCallsSwitchSchema,
+        HTTP_401=ApiErrorResponseSchema,
+        HTTP_403=ApiErrorResponseSchema,
+        HTTP_409=ApiErrorResponseSchema,
+        HTTP_503=ApiErrorResponseSchema,
+    )
+)
+@inject
+def get_join_calls(
+    people_service: PeopleService = Provide[ServiceContainer.people_service],
+) -> Any:
+    """Read where the signed-in person's switch *Join projects started on my
+    behalf* stands (F134.2), which is this app's own: Core, which has the
+    rest of the person, knows nothing of it.
+
+    Returns:
+        200: The switch
+        401: No one is signed in
+        403: The caller lacks the editor role
+        409: The caller has not chosen a handle
+        503: Core does not say who the caller is
+    """
+    person = people_service.require_person(
+        caller(), "read your switch for projects started on your behalf"
+    )
+    return JoinCallsSwitchSchema(join_calls=person.join_calls).model_dump()
+
+
 @people_bp.route("/self/join-calls", methods=["PUT"])
 @api.validate(
     json=JoinCallsSwitchSchema,
     resp=SpectreeResponse(
-        HTTP_200=SelfResponseSchema,
+        HTTP_200=JoinCallsSwitchSchema,
         HTTP_400=ApiErrorResponseSchema,
         HTTP_401=ApiErrorResponseSchema,
         HTTP_403=ApiErrorResponseSchema,
         HTTP_409=ApiErrorResponseSchema,
+        HTTP_503=ApiErrorResponseSchema,
     ),
 )
 @inject
@@ -283,15 +315,16 @@ def switch_join_calls(
     call started before the turn keeps its members.
 
     Returns:
-        200: The person, with the switch as turned
+        200: The switch as turned
         400: The switch is not true or false
         401: No one is signed in
         403: The caller lacks the editor role
         409: The caller has not chosen a handle
+        503: Core does not say who the caller is
     """
     choice = JoinCallsSwitchSchema.model_validate(request.get_json())
     person = people_service.require_person(
         caller(), "turn your switch for projects started on your behalf"
     )
     people_service.switch_join_calls(person, choice.join_calls)
-    return self_response(person).model_dump()
+    return choice.model_dump()

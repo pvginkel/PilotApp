@@ -8,10 +8,11 @@ from typing import Any
 
 import pytest
 from flask.testing import FlaskClient
-from sqlalchemy import select
+from sqlalchemy import insert, select
 from sqlalchemy.orm import Session
 
 from app.models import (
+    FOLLOWED_APPS,
     Document,
     Environment,
     Item,
@@ -149,6 +150,30 @@ class TestCreatePerson:
         assert response.get_json()["error"] == (
             "Cannot choose the handle 'ada' because another person has it"
         )
+
+
+class TestReadPeople:
+    def test_whom_the_copy_has_before_it_took_core_as_a_whole(
+        self, client: FlaskClient, person: User
+    ) -> None:
+        response = client.get(PEOPLE)
+
+        assert (response.status_code, response.get_json()) == (
+            200,
+            {"up_to_event": None, "handles": ["ada", "agent"]},
+        )
+
+    def test_the_last_event_of_cores_that_was_handled(
+        self, client: FlaskClient, session: Session, service_user: User
+    ) -> None:
+        followed = FOLLOWED_APPS.table
+        session.execute(insert(followed).values(name="another", last_event=7))
+        session.execute(insert(followed).values(name="core", last_event=41))
+
+        assert client.get(PEOPLE).get_json() == {
+            "up_to_event": 41,
+            "handles": ["agent", "fleet"],
+        }
 
 
 class TestCreateEnvironment:

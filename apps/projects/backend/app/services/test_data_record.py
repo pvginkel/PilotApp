@@ -29,6 +29,7 @@ from app.exceptions import (
     ValidationException,
 )
 from app.models import (
+    FOLLOWED_APPS,
     Attachment,
     Document,
     Environment,
@@ -51,6 +52,7 @@ from app.models.reference import (
     UserKind,
 )
 from app.schemas.testing_record import (
+    CopiedPeopleSchema,
     InventedFileSchema,
     InventedNoteSchema,
     InventedPlanSaveSchema,
@@ -58,6 +60,7 @@ from app.schemas.testing_record import (
     InventedTaskSchema,
 )
 from app.services.auth_service import AuthContext
+from app.services.core_following import CORE
 from app.services.environment_store import STORE_REPOSITORY, recorded_store
 from app.services.job_service import JobService
 from app.services.people_service import PeopleService
@@ -131,6 +134,18 @@ class RecordLayer:
                 subject=f"invented-{uuid.uuid4()}", email=None, name=name, roles=set()
             ),
             handle,
+        )
+
+    def copied_people(self) -> CopiedPeopleSchema:
+        """Whom the copy of Core's Users has, and the last event of Core's that was
+        handled, read first: whom that event brought is there."""
+        followed = FOLLOWED_APPS.table.c
+        up_to_event = self.db.scalar(
+            select(followed.last_event).where(followed.name == CORE)
+        )
+        return CopiedPeopleSchema(
+            up_to_event=up_to_event,
+            handles=list(self.db.scalars(select(User.handle).order_by(User.handle))),
         )
 
     def environment(

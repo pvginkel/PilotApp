@@ -57,6 +57,22 @@ class InventedPersonSchema(BaseModel):
     )
 
 
+class CopiedPeopleSchema(BaseModel):
+    """Whom this app's copy of Core's Users has, and how far it follows Core."""
+
+    up_to_event: int | None = Field(
+        description=(
+            "The last event of Core's that this app handled; null until it has taken "
+            "Core's Users as a whole"
+        ),
+        examples=[41, None],
+    )
+    handles: list[str] = Field(
+        description="The handle of each User, Pilot's among them, in their order",
+        examples=[["ada", "agent", "ben"]],
+    )
+
+
 class ServiceUserSchema(BaseModel):
     """A service user as `create-service-user` makes its row (DB 338)."""
 

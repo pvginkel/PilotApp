@@ -1,7 +1,7 @@
 """Testing endpoints that make the record's states the UI cannot make
 (TEST-6): people who never signed in, a service user's row as
-`create-service-user` makes it (DB 338), environments, the store the record
-names among them, projects in every
+`create-service-user` makes it (DB 338), and a read of whom the app has of
+Core's Users; environments, the store the record names among them, projects in every
 standing, with members, a plan, their opening and open items, an agent's
 later save of that plan, which removes a step and strikes a note, every project
 the list shows archived at once by its flag alone and brought back so, the items a
@@ -49,6 +49,7 @@ from app.exceptions import RouteNotAvailableException
 from app.models.reference import DocumentRole
 from app.schemas.common import ApiErrorResponseSchema
 from app.schemas.testing_record import (
+    CopiedPeopleSchema,
     InventedAdoptedProjectSchema,
     InventedArchivedSchema,
     InventedAttachmentsCreateSchema,
@@ -134,6 +135,28 @@ def create_person(
     return InventedPersonSchema(
         handle=person.handle, name=person.name, avatar_slot=person.avatar_slot
     ).model_dump(), 201
+
+
+@testing_record_bp.route("/people", methods=["GET"])
+@api.validate(
+    resp=SpectreeResponse(
+        HTTP_200=CopiedPeopleSchema,
+        HTTP_400=ApiErrorResponseSchema,
+    )
+)
+@inject
+def read_people(
+    test_data_service: TestDataService = Provide[ServiceContainer.test_data_service],
+) -> Any:
+    """Read whom this app has of Core's Users. One who is made at Core and never
+    calls here comes by Core's event alone, so whoever made them waits on this
+    before naming them in the record.
+
+    Returns:
+        200: Their handles, and the last event of Core's that was handled
+        400: The stage is prd
+    """
+    return test_data_service.copied_people().model_dump()
 
 
 @testing_record_bp.route("/service-users", methods=["POST"])

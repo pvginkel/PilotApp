@@ -371,6 +371,48 @@ class TestSwitchAlarms:
         assert oidc_client.put(ALARMS, json={"alarms": False}).status_code == 401
 
 
+class TestGetJoinCalls:
+    def test_the_callers_switch_alone_on_until_they_turn_it(
+        self, client: FlaskClient, person: User, session: Session
+    ) -> None:
+        _sign_in(client, subject="subject-ada")
+
+        unturned = client.get(JOIN_CALLS)
+
+        assert (unturned.status_code, unturned.get_json()) == (
+            200,
+            {"join_calls": True},
+        )
+
+        person.join_calls = False
+        session.flush()
+
+        assert client.get(JOIN_CALLS).get_json() == {"join_calls": False}
+
+    def test_before_the_handle_it_is_refused(self, client: FlaskClient) -> None:
+        _sign_in(client)
+
+        response = client.get(JOIN_CALLS)
+
+        assert response.status_code == 409
+        assert _error(response) == (
+            "Cannot read your switch for projects started on your behalf because"
+            " you have not chosen your handle yet"
+        )
+
+    def test_without_editor_it_is_refused(
+        self, client: FlaskClient, person: User
+    ) -> None:
+        _sign_in(client, subject="subject-ada", roles=())
+
+        assert client.get(JOIN_CALLS).status_code == 403
+
+    def test_without_a_token_it_is_unauthenticated(
+        self, oidc_client: FlaskClient
+    ) -> None:
+        assert oidc_client.get(JOIN_CALLS).status_code == 401
+
+
 class TestSwitchJoinCalls:
     def test_off_and_on_again(
         self, client: FlaskClient, person: User, session: Session
@@ -379,14 +421,13 @@ class TestSwitchJoinCalls:
 
         off = client.put(JOIN_CALLS, json={"join_calls": False})
 
-        assert off.status_code == 200
-        assert (off.get_json()["join_calls"], off.get_json()["alarms"]) == (False, True)
+        assert (off.status_code, off.get_json()) == (200, {"join_calls": False})
         session.refresh(person)
         assert (person.join_calls, person.alarms) == (False, True)
 
         on = client.put(JOIN_CALLS, json={"join_calls": True})
 
-        assert on.get_json()["join_calls"] is True
+        assert on.get_json() == {"join_calls": True}
         session.refresh(person)
         assert person.join_calls is True
 

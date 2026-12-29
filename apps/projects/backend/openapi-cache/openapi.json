@@ -3858,6 +3858,48 @@
         "title": "ConversationTurnSchema",
         "type": "object"
       },
+      "CopiedPeopleSchema.6d6b324": {
+        "description": "Whom this app's copy of Core's Users has, and how far it follows Core.",
+        "properties": {
+          "handles": {
+            "description": "The handle of each User, Pilot's among them, in their order",
+            "examples": [
+              [
+                "ada",
+                "agent",
+                "ben"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Handles",
+            "type": "array"
+          },
+          "up_to_event": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last event of Core's that this app handled; null until it has taken Core's Users as a whole",
+            "examples": [
+              41,
+              null
+            ],
+            "title": "Up To Event"
+          }
+        },
+        "required": [
+          "up_to_event",
+          "handles"
+        ],
+        "title": "CopiedPeopleSchema",
+        "type": "object"
+      },
       "CountsQuerySchema.b67cf98": {
         "description": "A view's state, and the stream the page asks its count on.",
         "properties": {
@@ -13059,10 +13101,10 @@
         "type": "object"
       },
       "JoinCallsSwitchSchema.d1d9f70": {
-        "description": "Where a person turns their switch *Join projects started on my\nbehalf* (F134.2).",
+        "description": "Where a person's switch *Join projects started on my behalf* stands,\nor is turned to (F134.2).",
         "properties": {
           "join_calls": {
-            "description": "On: the person is a member of every project a call starts from now on; off: of none but one whose call names them",
+            "description": "On, as it is until they turn it: the person is a member of every project a call starts, from its start; off: of none but one whose call names them",
             "examples": [
               false
             ],
@@ -41431,6 +41473,41 @@
       }
     },
     "/api/projects/testing/people": {
+      "get": {
+        "description": "Returns:     200: Their handles, and the last event of Core's that was handled     400: The stage is prd",
+        "operationId": "get__api_projects_testing_people",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopiedPeopleSchema.6d6b324"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Read whom this app has of Core's Users. One who is made at Core and never calls here comes by Core's event alone, so whoever made them waits on this before naming them in the record.",
+        "tags": [],
+        "x-required-role": "editor"
+      },
       "post": {
         "description": "Returns:     201: The person, with the avatar slot they took     400: The handle is not lower-case letters, digits and hyphens     409: The handle is Pilot's or another person's",
         "operationId": "post__api_projects_testing_people",
@@ -50139,8 +50216,83 @@
       }
     },
     "/api/projects/ui/people/self/join-calls": {
+      "get": {
+        "description": "Returns:     200: The switch     401: No one is signed in     403: The caller lacks the editor role     409: The caller has not chosen a handle     503: Core does not say who the caller is",
+        "operationId": "get__api_projects_ui_people_self_join-calls",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinCallsSwitchSchema.d1d9f70"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Read where the signed-in person's switch *Join projects started on my behalf* stands (F134.2), which is this app's own: Core, which has the rest of the person, knows nothing of it.",
+        "tags": [],
+        "x-required-role": "editor"
+      },
       "put": {
-        "description": "On makes them a member of every project a call starts from now on; off keeps them out of those, but for one whose call names them. A project a call started before the turn keeps its members.\n\nReturns:     200: The person, with the switch as turned     400: The switch is not true or false     401: No one is signed in     403: The caller lacks the editor role     409: The caller has not chosen a handle",
+        "description": "On makes them a member of every project a call starts from now on; off keeps them out of those, but for one whose call names them. A project a call started before the turn keeps its members.\n\nReturns:     200: The switch as turned     400: The switch is not true or false     401: No one is signed in     403: The caller lacks the editor role     409: The caller has not chosen a handle     503: Core does not say who the caller is",
         "operationId": "put__api_projects_ui_people_self_join-calls",
         "parameters": [],
         "requestBody": {
@@ -50158,7 +50310,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SelfResponseSchema.d1d9f70"
+                  "$ref": "#/components/schemas/JoinCallsSwitchSchema.d1d9f70"
                 }
               }
             },
@@ -50203,6 +50355,16 @@
               }
             },
             "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "security": [
