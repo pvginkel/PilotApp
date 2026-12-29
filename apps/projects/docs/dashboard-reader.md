@@ -29,7 +29,7 @@ main area takes another width (`use-selected-row.ts`).
 
 ## The list
 
-The items of the row, else of every row, in the view's time and scope (`GET /api/dashboard/items`).
+The items of the row, else of every row, in the view's time and scope (`GET /api/projects/ui/dashboard/items`).
 Its head names the By with the row, or All, and an opened item; under it stand how many items there
 are and the grain, every grain the catalogue has, the state's or the engine's own where none is
 picked.

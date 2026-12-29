@@ -218,7 +218,7 @@ open, and a run that gave none shows nothing. Every value in it, a section's
 name, a round, a role, a why, is the workflow's, shown as given; Pilot groups and counts the entries
 and reads nothing else of the workflow's shape from them (D159).
 
-**`GET /api/items/<id>/debrief`** (`TimelineService.debrief`) answers `{debrief, sections}`: the
+**`GET /api/projects/ui/items/<id>/debrief`** (`TimelineService.debrief`) answers `{debrief, sections}`: the
 stage session's words, and the entries in their sections, `{name, rounds, duration, entries}`,
 each entry `{round, role, duration, words, passed, why}`, every value as given. A section is a run
 of consecutive entries of one section's name, compared exactly, in the order given, so that the same
@@ -343,7 +343,7 @@ live read of the timeline and an overlay opened over it, and the box is drawn cl
 and after Read and its Undo. It folds as any open item, and Discuss quotes it by its title, the
 brain reading Pilot's lines from its row in `timeline.json`.
 
-**Its Read** is a member's alone: Read in the app (`POST /api/items/<id>/read`), or the brain's
+**Its Read** is a member's alone: Read in the app (`POST /api/projects/ui/items/<id>/read`), or the brain's
 `mark` `read` with `for` them, on their word ([`mcp.md`](mcp.md)). It is done `marked` by them,
 places no job and is consumed by no session, so its Undo stands, which opens the same notice again.
 Pilot never reads one on its own ("Pilot reads a debrief's notice only on a member's word"); Done,

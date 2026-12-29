@@ -2,7 +2,7 @@
 
 The store environment's tree ([`projection.md`](projection.md)) is kept a live projection of the
 record, in both directions, by `pilot-sync`: a Go sidecar in the store's pod that talks to the
-backend's sync routes under `/api/sync`. An agent's save of a file goes up through the engine's
+backend's sync routes under `/api/projects/sync`. An agent's save of a file goes up through the engine's
 ingest ([`engine.md`](engine.md)), and a file whose tree hash moves in the record is written down.
 This page is the protocol and the sidecar as built: the routes in `backend/app/api/sync.py`, with
 `SyncService` and `SyncStreamService` behind them, and the Go module in `sidecar/`.
@@ -47,11 +47,11 @@ file must hold ([`projection.md`](projection.md)). Every route answers the gate'
 
 | Route | Takes | Answers |
 |---|---|---|
-| `PUT /api/sync/files/<path>` | the file's bytes, at most `SYNC_PUT_MAX_BYTES`; `X-Pilot-Base-Hash`, the hash the sidecar last synced for the path, or `none`; `X-Pilot-Session`, the Session whose save the bytes are, left out for none | `204` when the file needs no change, `200` with the bytes it must now hold when it does |
-| `GET /api/sync/files/<path>` | | `200` with the bytes the path must hold, and `X-Pilot-Hash` |
-| `POST /api/sync/manifest` | `{"tree", "shadow"}` | the reconcile, below |
-| `GET /api/sync/events` | | the change stream, below |
-| `POST /api/sync/check` | `{"folder", "wait_seconds"}` | the check, below |
+| `PUT /api/projects/sync/files/<path>` | the file's bytes, at most `SYNC_PUT_MAX_BYTES`; `X-Pilot-Base-Hash`, the hash the sidecar last synced for the path, or `none`; `X-Pilot-Session`, the Session whose save the bytes are, left out for none | `204` when the file needs no change, `200` with the bytes it must now hold when it does |
+| `GET /api/projects/sync/files/<path>` | | `200` with the bytes the path must hold, and `X-Pilot-Hash` |
+| `POST /api/projects/sync/manifest` | `{"tree", "shadow"}` | the reconcile, below |
+| `GET /api/projects/sync/events` | | the change stream, below |
+| `POST /api/projects/sync/check` | `{"folder", "wait_seconds"}` | the check, below |
 
 The put is the engine's ingest of the save, its Save Errors under the store's Environment. The
 save is a Session's when `X-Pilot-Session` names a brain session, a chat's, a conversation's or a
@@ -73,7 +73,7 @@ is not 64 lowercase hex digits included, is a `400`.
 
 ## The change stream
 
-`GET /api/sync/events` is a `text/event-stream` of named events, each with one line of JSON:
+`GET /api/projects/sync/events` is a `text/event-stream` of named events, each with one line of JSON:
 
 - `hello`, first: `{"protocol": {"min": 1, "max": 1}, "manifest_hash": "<hash>"}`. The manifest
   hash is the sha256 of the manifest in path order, each entry its path, a NUL, its tree hash, a
@@ -100,7 +100,7 @@ every project that is not archived — its documents, `timeline.json`, `chat.md`
 attachments and its work items' briefs — each with its tree hash and whether it is read-only.
 `reference.json`, `timeline.json`, `chat.md`, the attachments and the briefs are.
 
-`POST /api/sync/manifest` takes the hash of every file on disk, `tree`, and of every path as the
+`POST /api/projects/sync/manifest` takes the hash of every file on disk, `tree`, and of every path as the
 sidecar last synced it, `shadow`, each a map of path to hash. It answers `{"manifest", "send_up",
 "write_down", "delete"}`, each list in path order and a manifest entry `{"path", "hash",
 "readonly"}`:
@@ -125,7 +125,7 @@ and its `parse` Save Errors go with the save that raised them, in every environm
 
 ## The check
 
-`POST /api/sync/check` is the check of a project folder after a tool call that can write it: the
+`POST /api/projects/sync/check` is the check of a project folder after a tool call that can write it: the
 sidecar posts it from a hook's release (below), once it has flushed the folder. It takes `folder`,
 the project folder's name at the tree's root (lowercase letters, digits and hyphens), and
 `wait_seconds`, how long the flush took (at least 0). It answers the folder's whole list, never
@@ -230,7 +230,7 @@ once every directory is watched again; its walk of the tree is the rescan.
 
 1. It walks the tree, and every file whose hash is not its shadow's goes up; the reconcile waits for
    each.
-2. It posts the tree's hashes and the shadow's to `/api/sync/manifest`.
+2. It posts the tree's hashes and the shadow's to `/api/projects/sync/manifest`.
 3. It writes each `write_down` path down, gives every read-only path of the manifest the mode 0444,
    and deletes each `delete` path with the directories that leaves empty.
 
@@ -381,12 +381,14 @@ production's store.
   The engine's tests use it too.
 - **The sidecar.** `kc project test --project projects:sidecar` runs `go test -race ./...`. The
   tests play the routes from an `httptest` server over a record of their own, on a temporary tree and
-  data directory, and serve the hooks' endpoint on a free port. `retrying(sidecar)` (`server_test.go`)
+  data directory, and serve the hooks' endpoint on a free port. `internal/protocol/routes_test.go`
+  holds each address that the sidecar calls to the backend's committed description of its API,
+  `backend/openapi-cache/openapi.json`. `retrying(sidecar)` (`server_test.go`)
   makes the waits before a retry the test's.
 - **Live.** `scripts/sync-live-proof.py` runs the binary against the dev stack
   ([`live-checks.md`](live-checks.md#the-syncs-live-proof)). Two testing endpoints set off there what only
   the record can, and answer `400` `ROUTE_NOT_AVAILABLE` unless the server runs with
-  `FLASK_ENV=testing` on a `STAGE` other than `prd`: `POST /api/testing/sync/answer`, `{"path",
+  `FLASK_ENV=testing` on a `STAGE` other than `prd`: `POST /api/projects/testing/sync/answer`, `{"path",
   "block", "answer", "user"}`, a person's answer to a block (`user` a handle), answered `{"path",
   "hash"}`, `404` for no such document or person and `409` when the record refuses it; and
-  `POST /api/testing/sync/manifest`, which raises `manifest` and answers `204`.
+  `POST /api/projects/testing/sync/manifest`, which raises `manifest` and answers `204`.

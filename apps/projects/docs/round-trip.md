@@ -278,7 +278,7 @@ operator: leave it to them`, and the continuation's message names them
 
 ## Stop and take over
 
-**`POST /api/items/<id>/take-over`**, no body, answers `204` (`ItemService.take_over`): the
+**`POST /api/projects/ui/items/<id>/take-over`**, no body, answers `204` (`ItemService.take_over`): the
 signed-in person's Stop and take over of a document that is Pilot's, which stops what of Pilot's
 work holds it, by the person, so that it is theirs at once: the pass's job, its clarification run,
 the job after the writer's reply, or what of the run holding its blocks is in flight
@@ -314,7 +314,7 @@ documents, `also_closes`, which the page's question names before the Cancel is m
 ([`documents.md`](documents.md)). It is the one way to call off a run's document: the chat's
 `cancel_ask` refuses one ([`mcp.md`](mcp.md)).
 
-**`POST /api/items/<id>/cancel`**, no body, answers `204` (`ItemService.cancel`): under the
+**`POST /api/projects/ui/items/<id>/cancel`**, no body, answers `204` (`ItemService.cancel`): under the
 project's row, every open registered document of the run is done at once by the person, Done Cause
 `cancelled` (`RecordService.cancel`), which offers no undo, cuts no Version, owes no write-back and
 continues nothing, as Finish's close does (D049). Once one of its documents is closed so, the run

@@ -20,32 +20,35 @@ chooses theirs at their first sign-in, before the app opens, and is on Pilot's r
 - **Every endpoint on the API blueprint needs `editor`**, reads included: the template's and every
   one `register_blueprints()` in `backend/app/startup.py` adds. A request with no valid token
   answers `401`; a valid token without the role, `403`.
-- **The sign-in routes under `/api/auth/` are public.** `/api/auth/self` answers `401` with no
-  valid session and `403` to a signed-in account without `editor`; the UI shows its "No Access"
-  screen on that `403`, with signing out the only action.
+- **The sign-in routes are public**: the screen's under `/api/projects/ui/auth/`, `self`, `login` and
+  `logout`, and the way back from Keycloak, `/api/projects/public/auth/callback`.
+  `/api/projects/ui/auth/self` answers `401` with no valid session and `403` to a signed-in account
+  without `editor`; the UI shows its "No Access" screen on that `403`, with signing out the only
+  action.
 - **Roles come from the token's realm roles and its client roles** for the audience
   (`resource_access.<audience>`; with `OIDC_AUDIENCE` unset the audience is the client id). A realm
   role named `editor` passes too.
-- **The event stream `/api/sse/stream` has the same gate.** The backend serves it, and the UI's
-  nginx proxies it with the rest of `/api/`. It reads the token from the access-token cookie, the
-  one an `EventSource` sends, or, with no cookie, from `Authorization: Bearer`, as the rest of the
-  API does, so that a client outside the browser opens it with the token it calls the API with; and
-  it refreshes an expired one from the refresh cookie. It is the one `@public` route that reads the
-  header (`@reads_bearer`, `backend/app/utils/auth.py`): every other leaves it unread, so that a
-  route checking a bearer of its own keeps it to itself. It refuses in the stream, since an
-  `EventSource` does not reconnect a non-`200`: a `200` with one `rejected` event, status `401` with
-  no valid token and `403` to a token without `editor`, the cookie's and the bearer's alike, and the
-  stream ends, never registered. The check runs only when a stream opens, so a stream already open
-  stays open after its token expires.
+- **The event stream has the same gate**, at the browser's address, `/api/projects/ui/sse/stream`,
+  and at another program's, `/api/projects/sse/stream`, one handler for both. The backend serves it,
+  and the UI's nginx proxies it with the rest of `/api/`. It reads the token from the access-token
+  cookie, the one an `EventSource` sends, or, with no cookie, from `Authorization: Bearer`, as the
+  rest of the API does, so that a client outside the browser opens it with the token it calls the
+  API with; and it refreshes an expired one from the refresh cookie. It is the one `@public` route
+  that reads the header (`@reads_bearer`, `backend/app/utils/auth.py`): every other leaves it
+  unread, so that a route checking a bearer of its own keeps it to itself. It refuses in the stream,
+  since an `EventSource` does not reconnect a non-`200`: a `200` with one `rejected` event, status
+  `401` with no valid token and `403` to a token without `editor`, the cookie's and the bearer's
+  alike, and the stream ends, never registered. The check runs only when a stream opens, so a stream
+  already open stays open after its token expires.
 - **Four surfaces are not a person's, and sit outside the API blueprint**, where the OIDC gate
   never sees them: the store's sync routes, behind the store's bearer ([`sync.md`](sync.md)); the
   collector's routes, behind the collector's bearer ([`collection.md`](collection.md)); the
   tools' routes, the worker's `/tools/pilot-work/` and the brain's `/tools/pilot-store/`, behind the
   bearer Pilot minted for the session that calls ([`mcp.md`](mcp.md)), which no site reaches; and
-  the tracker-events endpoint, `/api/tracker-events/<tracker>`, behind the tracker's own token,
+  the tracker-events endpoint, `/api/projects/tracker-events/<tracker>`, behind the tracker's own token,
   YouTrack's `X-YouTrack-Token` ([`waits.md`](waits.md)).
 
-On a `rejected` event the UI closes the stream and asks `/api/auth/self`, which refreshes an
+On a `rejected` event the UI closes the stream and asks `/api/projects/ui/auth/self`, which refreshes an
 expired token: on `200` it opens a new stream, on `401` it goes to the login page, and on anything
 else it opens a new one after the backoff below, which checks the session again should it be
 refused; nothing asks for a reload. The shared worker and the plain `EventSource` that a browser
@@ -77,7 +80,7 @@ A person is a `users` row of kind `person` ([`record.md`](record.md)), keyed by 
 subject, made when they choose their handle. The endpoints are `backend/app/api/people.py`, on
 `PeopleService` (`backend/app/services/people_service.py`).
 
-- **`GET /api/people/self`** answers the signed-in person, `{handle, handle_prefill, name, initials,
+- **`GET /api/projects/ui/people/self`** answers the signed-in person, `{handle, handle_prefill, name, initials,
   avatar_slot, alarms, join_calls}`, and is the sign-in on the record too, since the
   template's OIDC callback has no hook for the app: for a person with a row it refreshes the email
   (the token's, or none), the last seen time, and the name, which a token without one leaves as it
@@ -86,7 +89,7 @@ subject, made when they choose their handle. The endpoints are `backend/app/api/
   ASCII and stripped of everything but lower-case letters, digits and hyphens ("Émile" gives
   `emile`), or empty. `name` and `initials` are null for a token with no name or a blank one. Once
   the handle is chosen, `handle_prefill` is null.
-- **`POST /api/people/self/handle`** `{handle}` makes the row and answers `201` with the same body.
+- **`POST /api/projects/ui/people/self/handle`** `{handle}` makes the row and answers `201` with the same body.
   A handle is lower-case letters, digits and hyphens (else `400`), not `agent`, which is Pilot's,
   not another person's, and chosen once: each of those is a `409`. The refusal's reason is the
   error envelope's `error`, worded to be shown. The row takes the token's name, or the handle when
@@ -129,7 +132,7 @@ to the row by its subject alone.
 
 - **The row** is made by the command `create-service-user --handle <handle> --name <name> --subject
   <subject>` (`backend/app/service_user_cli.py`, on `PeopleService.make_service_user`), and on every
-  stage but prd by `POST /api/testing/service-users` too ([`projects.md`](projects.md)), never at a
+  stage but prd by `POST /api/projects/testing/service-users` too ([`projects.md`](projects.md)), never at a
   sign-in step. Each refuses a handle that is not lower-case letters, digits and hyphens, a blank
   name or subject, Pilot's handle, a taken handle and a subject a row holds, writing nothing; the
   command exits 1. The subject is the token's `sub`, which the backend logs at every authenticated
@@ -158,26 +161,27 @@ to the row by its subject alone.
 ## Without sign-in
 
 With `OIDC_ENABLED` false, the default and the dev stack's setting, a request with no test session
-is not gated, `/api/auth/self` answers a fixed local user, and the event stream is opened for that
+is not gated, `/api/projects/ui/auth/self` answers a fixed local user, and the event stream is opened for that
 user. The editors' proxy checks nobody where it is told the same, as the dev stack and the browser
 suite tell it; its own default is on ([`codeproxy.md`](codeproxy.md#settings)). The local user,
 `Local Admin` with the subject `local-user`, meets the handle step as anyone does; the dev seed does
 not hold it, so recreating the database takes its handle with it.
 
-In testing mode a test session (`POST /api/testing/auth/session`) is checked like a token, by the
-API and the event stream alike: it passes only if its roles include `editor`. The Playwright suite's
-`auth.createSession()` gives a session no roles unless told, so a test that signs in passes
-`roles: ['editor']`. A spec that swaps a signed-in page's session for one without the role, to see
-a read refused, does it through `people.withoutRole()`, which waits for the page's fetches under the
+In testing mode a test session (`POST /api/projects/testing/auth/session`) is checked like a token,
+by the API and the event stream alike: it passes only if its roles include `editor`. The Playwright
+suite's `auth.createSession()` gives a session no roles unless told, so a test that signs in passes
+`roles: ['editor']`. A spec that swaps a signed-in page's session for one without the role, to see a
+read refused, does it through `people.withoutRole()`, which waits for the page's fetches under the
 old session to land, swaps the session, then waits for every fetch sent during the swap
 (`PageFetches`, `frontend/tests/support/network.ts`), a fetch whose end goes unreported counted as
-landed 10 s past its response; a page that marks a chat seen is first left
-to make its mark (`chat.acted('read')`), whose answer reads the page's queries again. `POST /api/testing/sse/force-callback-error?status=401` (or `403`) makes the
-next stream's connect callback refuse it, once, and `POST /api/testing/sse/outage` answers every
-stream's connect `503`, with `?silent=true` the open streams sending nothing either, until
-`DELETE /api/testing/sse/outage` (the `outage` fixture, [`ui.md`](ui.md)); the direct path's
+landed 10 s past its response; a page that marks a chat seen is first left to make its mark
+(`chat.acted('read')`), whose answer reads the page's queries again. `POST
+/api/projects/testing/sse/force-callback-error?status=401` (or `403`) makes the next stream's
+connect callback refuse it, once, and `POST /api/projects/testing/sse/outage` answers every stream's
+connect `503`, with `?silent=true` the open streams sending nothing either, until `DELETE
+/api/projects/testing/sse/outage` (the `outage` fixture, [`ui.md`](ui.md)); the direct path's
 `heartbeat` is the test event `heartbeat` of `streamId` `connection`.
 
 A test session writes no person row: a spec gets a person with a handle the way production does,
-through `POST /api/people/self/handle` (the suite's `people.signIn()`, [`ui.md`](ui.md)), and
-another person through `POST /api/testing/people` ([`projects.md`](projects.md)).
+through `POST /api/projects/ui/people/self/handle` (the suite's `people.signIn()`, [`ui.md`](ui.md)), and
+another person through `POST /api/projects/testing/people` ([`projects.md`](projects.md)).

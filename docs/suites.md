@@ -401,7 +401,25 @@ frame of the backend's own code that sends it is in `app/` or `pilot_mcp/`: a te
 migration test's read of the schema among them, is let be, and a test that has the app send one on
 purpose drains it from the cap the `statement_cap` fixture hands it. A Playwright test fails the
 same way on any statement of its worker's backend, which runs the cap under `STATEMENT_CAP`, the
-`statementCap` fixture taking what it kept from `POST /api/testing/statement-cap/take`.
+`statementCap` fixture taking what it kept from `POST /api/projects/testing/statement-cap/take`.
+
+**A test fails, too, on a request to an address that no route has**, since such a request answers `404`
+as a thing that is gone does, and a test that expects a `404`, or looks at no answer, would go on
+passing on an address that moved. A backend test errors at its teardown for one that the app took,
+by the test client or over HTTP, the test's own or that of a thread a test before it left running
+(`backend/tests/support/unrouted_requests.py`). A test that is about such an address takes the fixture
+`unrouted_requests` and drains it, `drain()`, or, where the address only holds something that is no id
+in an id's place, `expect_no_id("camp")`.
+
+A Playwright test fails at its end for one that a page of its made, and for a page's request outside
+the screen's own address, `/api/projects/ui/`: the fixture `routeGuard`
+(`frontend/tests/support/route-guard.ts`) holds each to its method and its path in the committed
+description of the API, `openapi-cache/openapi.json`. A spec whose page gets something that is no id in an
+id's place says so, `routeGuard.givenForAnId('no-such-chat')`. The guard sees no request of the
+SharedWorker's, whose stream's address `tests/infrastructure/sse/sse-connectivity.spec.ts` reads off
+the backend's request metrics. A spec names an address of the API's by `apiPath()`, `apiParts()` or
+`isRequestTo()` (`frontend/tests/support/api-routes.ts`), which throw where no route has it, so that one
+that says a request was not made cannot pass on an address that is gone.
 
 ## A spec red only under load
 

@@ -27,6 +27,37 @@ Ids are minted by the server: an item's and an attachment's are GUIDs, and a blo
 from its item's id and its local id, a draft's from its file's path, `project.md`, which has no
 item. Every surface addresses by them.
 
+## The API's addresses
+
+The API is under `/api/projects`, and who calls a route decides where under it the route stands
+(`apps/projects/backend/app/api/__init__.py`, D450, D451):
+
+| Address | Who calls it | Registered on |
+|---|---|---|
+| `/api/projects/ui` | the app's own screen | `ui_bp` |
+| `/api/projects` | another program: Pilot's MCP server, the collector, the store's sidecar, the tracker, the status-matrix glue | `api_bp`, or the app itself where the route checks a bearer of its own ([`sign-in.md`](sign-in.md#what-the-backend-checks)) |
+| `/api/projects/public` | anyone, with no credential: the way back from a sign-in, and nothing else | `public_bp` |
+| `/api/projects/testing` | the suites, and the checks on `pilot-dev` | none of it answers on production |
+
+- **What the screen and another program both call stands at the address of each**, one handler with a
+  decorator of both blueprints. There are four: the project list, one project's head, the start of a
+  project and the event stream.
+- **A new route of another program's is a line in `apps/projects/backend/tests/api/test_addresses.py`**,
+  which lists them all and is red without it.
+- **A caller at the wrong address fails its test**, though the answer would be the same: a page's
+  request outside `/api/projects/ui/` its Playwright test ([`ui.md`](ui.md#testing-it)), and one of the
+  MCP server's inside it its backend test. The server itself refuses neither.
+- **A request to an address that no route has fails its test too**, in the backend's suite and in
+  Playwright's ([`suites.md`](../../../docs/suites.md#what-a-tests-teardown-checks)). The
+  server answers one with a JSON `404`, `Resource not found`.
+- **The names in the frontend's generated client come from the addresses**
+  (`apps/projects/frontend/scripts/generate-api.js`): a screen's by what follows `/api/projects/ui`,
+  another program's by what follows `/api`. So a route that moves renames its hook, its query key and
+  its types.
+
+What the site's page servers pass on is in
+[`deployment.md`](../../../docs/deployment.md#the-sites-door).
+
 ## The surfaces
 
 Pilot's MCP tools, the sidecar protocol, the collector's protocol and its reading, the REST

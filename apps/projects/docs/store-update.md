@@ -280,7 +280,7 @@ with the backoff, as any act is, the hold standing meanwhile: a store its new po
 
 ## Testing it
 
-**`POST /api/testing/store-update`** `{lift?}` is one of the record's testing routes, open on
+**`POST /api/projects/testing/store-update`** `{lift?}` is one of the record's testing routes, open on
 every stage but `prd` ([`projects.md`](projects.md)). With no `lift` it makes an update as the
 command does, `201`. With `{"lift": true}` it asks the unlifted update's lift, `200`. It answers
 `409` in the service's words for what the command refuses, and `400` for an invalid body and on

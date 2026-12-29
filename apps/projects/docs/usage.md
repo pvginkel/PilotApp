@@ -143,7 +143,7 @@ unused: …`.
 Each halt that holds is a condition of the conditions service, `week_halt` and `five_hour_halt`,
 after the outage and the store's update ([`store-update.md`](store-update.md)), the week's first, with its `since`, its `share`, the reading's `taken_at`,
 whether it is `stale` and its `setting`, its window's halt setting, and the week's with the
-overrule it offers (`GET /api/conditions`,
+overrule it offers (`GET /api/projects/ui/conditions`,
 [`ui.md`](ui.md)); the week's halt alarms too, its notification standing until an overrule is made
 after it began, and the five-hour halt shows on the gold bar alone
 ([`notifications.md`](notifications.md)).
@@ -159,7 +159,7 @@ target the wall, the whole quota. At the wall, a week's share of 1 or over, it o
 runs there, and a run-out made there would be spent at the watcher's next decision, the halt back at
 once (D101). The five-hour halt offers none.
 
-**`POST /api/quota-overrules`** `{kind}`, `allowance` or `run_out`, behind the API's `editor` gate
+**`POST /api/projects/ui/quota-overrules`** `{kind}`, `allowance` or `run_out`, behind the API's `editor` gate
 (`QuotaOverruleService.make`), makes it as the signed-in person and answers `201` `{id, kind,
 target, made_at}`, `target` a fraction for the allowance and null for run-out. It answers `400` for
 a kind that is no overrule's, and `409` when the caller has no handle, an overrule holds already,
@@ -193,14 +193,14 @@ Nothing is offered while the week's halt holds, while the quota is being run out
 reading shows the week's share as it stands: none came, the latest leaves the week out, or its week
 counts as reset. The five-hour halt keeps none from being made.
 
-- **It is made** by `POST /api/quota-overrules` `{kind, ahead_of}`, `ahead_of` the share the halt it
+- **It is made** by `POST /api/projects/ui/quota-overrules` `{kind, ahead_of}`, `ahead_of` the share the halt it
   is for would come at. It must be the next halt's, compared exactly, so that a press on a page
   whose halt has come or moved since is refused: `409`, "Cannot pre-approve the week's allowance
   because the week's next halt is at 95%, not at 90%", as is one where nothing or only the other is
   offered.
 - **It waits**, with no `took_hold_at`, one at a time, also behind an allowance that holds: making
   another ends it. Whoever wants takes it back, whoever made it:
-  **`POST /api/quota-overrules/<id>/take-back`** answers `204`, `404` for an id no overrule has, and
+  **`POST /api/projects/ui/quota-overrules/<id>/take-back`** answers `204`, `404` for an id no overrule has, and
   `409` when the caller has no handle, it has taken hold or it waits no longer.
 - **It takes hold in the halt's place** at the reading that would bring the halt, its `took_hold_at`
   that reading's `received_at`: the halt never holds, so no start is held, no halt file written, no
@@ -217,7 +217,7 @@ to take hold.
 
 ## The week's usage
 
-**`GET /api/usage`** (`WeekUsageService`) answers the week's usage as the usage ring, its popover
+**`GET /api/projects/ui/usage`** (`WeekUsageService`) answers the week's usage as the usage ring, its popover
 and its buttons show it ([`ui.md`](ui.md#the-shell)), `{share, stops_at, as_of, limits, products,
 ahead}`, all of the latest reading and every share a fraction:
 
@@ -550,14 +550,14 @@ shares, taken now, a window given none left out, and with `answer`, by default a
 lists those shares (`usageAnswer()`, `frontend/tests/support/usage-answer.ts`). It returns once the
 backend's halts are those the shares make at the default limits (`conditions.halts(codes)`), the
 week's none with `weekLifted`, for a share at or over the first limit that an overrule lifts, and
-once `GET /api/usage`, which `conditions.usage()` reads, has the week's share, fresh. `usageStale()`
+once `GET /api/projects/ui/usage`, which `conditions.usage()` reads, has the week's share, fresh. `usageStale()`
 has the latest poll fail, the figures going stale. After a spec that set the usage, `restore()` puts
 both shares at 0.1, under every limit, which also ends an overrule the spec left holding, and leaves
 nothing made ahead. A spec that makes one ahead sets the usage first, so that it is restored.
 `fileText(env, '/work/.quota-limit-halt-requested')` reads the halt file, `""` while it is written
 and null once deleted. Playwright's backends run the five-hour halt as the hard stop and the week's
 as the cooperative stop (`loadAppBackendEnv()`, [`controller.md`](controller.md)). A spec that needs
-another setting sets it on the running backend through `PUT /api/testing/halt-settings`
+another setting sets it on the running backend through `PUT /api/projects/testing/halt-settings`
 `{week_halt?, five_hour_halt?}`, in testing mode alone, which sets both holders of the setting,
 `UsageHalts` and `HaltFileService`, a setting left out the one the app booted with: before the
 reading that makes the halt, and back again once the usage is under the limits. None does: how a

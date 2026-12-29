@@ -27,7 +27,7 @@ start, as does a port that is taken, and a home with no `projects` folder ends i
 
 | Setting | Default | |
 |---|---|---|
-| `COLLECTOR_PILOT_URL` | none | where Pilot's backend answers, with no path: the `/api/collector` routes are under it |
+| `COLLECTOR_PILOT_URL` | none | where Pilot's backend answers, with no path: the `/api/projects/collector` routes are under it |
 | `COLLECTOR_TOKEN` | none | the bearer, the backend's `COLLECTOR_TOKEN`, at least one character: the collector's calls carry it, and a call for a reading is refused without it |
 | `COLLECTOR_HOME` | none | the fleet's home as the collector sees it: the folder that holds `projects`, Claude Code's `.claude` |
 | `COLLECTOR_PORT` | `3503` | the port the readings are served on; `0` takes one that is free |
@@ -89,7 +89,7 @@ its turn, and its transcripts wait for the next walk, their carries as they were
 
 A file's time is compared cut to the microsecond, as Pilot holds it. A transcript Pilot holds and
 the home lacks is left alone, and so is what Pilot holds of it. After its last publication the walk
-tells Pilot it ended, `POST /api/collector/walks`, whether it published or not
+tells Pilot it ended, `POST /api/projects/collector/walks`, whether it published or not
 ([`collection.md`](collection.md#a-walks-end)). Walks run one after another on the walker's thread,
 so no two walk at a time. A walk starts the interval after the start of the one before, or at once
 after a walk that took longer; before a first inventory has given the interval, it is 30 s.
@@ -524,7 +524,7 @@ and its `plugins`. Four verbs are called:
   collector keeps in its memory. A conversation on the home that the inventory lacks is handed with
   no Sessions and no Documents. The answer names the labeller's version, a digest of its
   declarations, a digest of its file rules and each transcript's stamp.
-- **`vocabularies`**, which the collector declares to Pilot, `PUT /api/collector/vocabularies`
+- **`vocabularies`**, which the collector declares to Pilot, `PUT /api/projects/collector/vocabularies`
   ([`collection.md`](collection.md#the-labellers-vocabularies)), once after it starts and again
   whenever the stamps come from another version or name another digest of the declarations than
   those it last declared, before it publishes labels under another version than the one last
@@ -552,7 +552,7 @@ whole; a plugin release that leaves the labeller's version alone relabels nothin
 version is its own, not its plugin's. A transcript behind for its labels alone, held at its file's
 size and time, read under the collector's version and not due its replay at rest, is read and
 labelled whole, its carry kept as a whole publication's, and only its labels are sent,
-`POST /api/collector/labels`, built on its file as the reading read it
+`POST /api/projects/collector/labels`, built on its file as the reading read it
 ([`collection.md`](collection.md#a-publication)). Pilot refusing them as not building on what it
 holds, or not fitting it, `409` `LABELS_NOT_ALONE`, the same reading and labels are published whole
 in the same walk, logged at `INFO`, "The transcript <session_id>[/<agent_id>], <file>, is published

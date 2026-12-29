@@ -26,7 +26,7 @@ and logged, as the consumer leaves out a status it does not know. `tell_every_pe
 session of its own; the start's end uses it too, and a project's events, which go to every service
 user's connections as well ([`timeline.md`](timeline.md#live)).
 
-- `GET /api/environments` → `{read, environments}`: `read` false until Pilot's first read of the
+- `GET /api/projects/ui/environments` → `{read, environments}`: `read` false until Pilot's first read of the
   fleet since it started; each environment `env_id`, `name`, `repo` (`owner/Name`), `ref`,
   `profile`, `managed_by`, `status`, `mode`, `status_reason`, `issues` (`severity`, `title`,
   `detail`, `time`), `setup` (`overall`, `steps` of `command`, `status`, `output_tail`) or null,
@@ -56,13 +56,13 @@ its own words. A request that fails is the global handler's toast.
 
 | Route | Answers |
 |---|---|
-| `GET /api/environments` | the fleet, above |
-| `POST /api/environments/<env_id>/start` | Pilot's start for a person: `{env_id, state, reason, status, title, detail}` (below) |
-| `GET /api/environments/<env_id>/folders` | the folders a session there may launch in: `{folders, reason, detail}` (below) |
-| `POST /api/environments/<env_id>/stop`, `/kill`, `/restart`, `/reset`, `/rename` `{name}`; `DELETE /api/environments/<env_id>` | the act passed to the controller: `{done, reason, detail}` |
-| `POST /api/environments` `{repo}` | a create no client manages: `{env_id, reason, detail}`, `env_id` null where it was refused |
-| `GET /api/environments/repositories?q=` | `{repositories, reason, detail}`: with no `q`, or an empty one, KubeCoder's recent ones, the latest first; with one, its search's for it, the best first; null with the read's failure |
-| `GET /api/environments/<env_id>/warnings` | `{running, waiting, store}`, Pilot's warnings' facts (below) |
+| `GET /api/projects/ui/environments` | the fleet, above |
+| `POST /api/projects/ui/environments/<env_id>/start` | Pilot's start for a person: `{env_id, state, reason, status, title, detail}` (below) |
+| `GET /api/projects/ui/environments/<env_id>/folders` | the folders a session there may launch in: `{folders, reason, detail}` (below) |
+| `POST /api/projects/ui/environments/<env_id>/stop`, `/kill`, `/restart`, `/reset`, `/rename` `{name}`; `DELETE /api/projects/ui/environments/<env_id>` | the act passed to the controller: `{done, reason, detail}` |
+| `POST /api/projects/ui/environments` `{repo}` | a create no client manages: `{env_id, reason, detail}`, `env_id` null where it was refused |
+| `GET /api/projects/ui/environments/repositories?q=` | `{repositories, reason, detail}`: with no `q`, or an empty one, KubeCoder's recent ones, the latest first; with one, its search's for it, the best first; null with the read's failure |
+| `GET /api/projects/ui/environments/<env_id>/warnings` | `{running, waiting, store}`, Pilot's warnings' facts (below) |
 
 **The start.** `state` is `running` where the start has ended with the environment running, at
 once for one found running; `failed` where it failed before KubeCoder accepted it, refused, deleted

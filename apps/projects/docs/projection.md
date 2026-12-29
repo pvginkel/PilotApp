@@ -77,15 +77,15 @@ whatever its state, an archived one's and an adopted one's included, which the s
 out; and a folder is one a file's path runs through. A refusal's reason ends with the name
 KubeCoder's fleet adapter gives it, in brackets.
 
-- **`GET /api/tree/entries?path=`** answers `{entries: [{path, is_directory}]}`, what the folder at
+- **`GET /api/projects/tree/entries?path=`** answers `{entries: [{path, is_directory}]}`, what the folder at
   the path holds, folders first and then files, each group in case-insensitive name order, every
   path from the root and a folder's ending with `/`. A file's path is a `409` `[not-a-directory]`,
   and a path nothing is at a `404`, "Folder '<path>' was not found [not-found]".
-- **`GET /api/tree/matches?pattern=`** answers `{paths}`, the files whose path matches the glob, in
+- **`GET /api/projects/tree/matches?pattern=`** answers `{paths}`, the files whose path matches the glob, in
   path order (`PathGlob`, `backend/app/utils/path_glob.py`, KubeCoder's ported): `*` any characters
   but `/`, `**` any path segments, `?` one character, `{a,b}` either alternative, with no nesting.
   Any other glob syntax is a `400` `[validation-error]` naming it.
-- **`GET /api/tree/text?path=&start_line=&end_line=&tail_lines=`** answers `{content, sha256,
+- **`GET /api/projects/tree/text?path=&start_line=&end_line=&tail_lines=`** answers `{content, sha256,
   total_count, limit_hit, line_cut}`: the file's lines, each `<number>: <line>`, `sha256` the hash
   of the whole file's bytes and `total_count` its lines. Read whole, a file over 128 KB is a `409`
   `[file-too-large]` giving its size and line count; a line range, 1-based and inclusive, or a tail,

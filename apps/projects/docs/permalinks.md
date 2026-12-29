@@ -63,7 +63,7 @@ and a run's own ids have no link and stay as written.
 
 ## Reading a link
 
-**`POST /api/permalinks/read`** `{links}` answers what each link names, as the record stands, in
+**`POST /api/projects/ui/permalinks/read`** `{links}` answers what each link names, as the record stands, in
 the order asked (`backend/app/api/permalinks.py`, `PermalinkService.named`): a read, though a
 `POST`, since a text's links are too many for a query string, open to an editor, who reads every
 project. Each kind of thing is read in one query for every link of the read, and nothing is stored:
@@ -260,6 +260,6 @@ flash (`src/components/timeline/item.browser.test.tsx`).
 Each Playwright backend's `BASEURL` is its frontend's origin, so that the links a spec reads are on
 the page's stage. `projects.linkAt(address)` (`tests/support/projects.ts`) reads the full link of what
 an address names, as a spec pins the bar. The `linkReads` fixture holds every read of links on the
-worker's backend, through `PUT /api/testing/permalink-reads`, until `linkReads.hold(false)` or the
+worker's backend, through `PUT /api/projects/testing/permalink-reads`, until `linkReads.hold(false)` or the
 spec's end, for a spec that sees the page before a read answers; `projects.savePlan` saves
-`plan.json` again through `POST /api/testing/projects/<id>/plan/saves`.
+`plan.json` again through `POST /api/projects/testing/projects/<id>/plan/saves`.

@@ -15,7 +15,12 @@ projects too.
 
 ## Reading them
 
-- **`GET /api/projects`** answers `{projects: [tab]}`, the unarchived projects in the order they
+The project list, one project's head and the start of a project answer at two addresses each, by one
+handler: under `/api/projects/ui`, as they are named here, for the screen, and under `/api/projects`
+for another program, `/api/projects/projects` and `/api/projects/projects/<id>`
+([`change-rules.md`](change-rules.md#the-apis-addresses)).
+
+- **`GET /api/projects/ui/projects`** answers `{projects: [tab]}`, the unarchived projects in the order they
   were created (`Project.number`); with `?archived=true`, the archived ones, in the same shape. A
   tab is `{id, address, name, ticket, state, finished_at, status, member, progress, badge}`.
   `address` is the project's address, the name its pages' URLs take ([`projects-screen.md`](projects-screen.md#the-project-list)):
@@ -35,14 +40,14 @@ projects too.
   of them is urgent; `folded` how many of them are folded on the timeline
   ([`timeline.md`](timeline.md)). The three read one set, so an item Pilot is working on, a
   document under its pass among them, neither counts nor tints until that work ends.
-- **`GET /api/projects/lookup?address=<address>`** answers `{id, address}`, the project an address
+- **`GET /api/projects/ui/projects/lookup?address=<address>`** answers `{id, address}`, the project an address
   names and the address its pages take now (`ProjectService.at_address`). An address that reads as
   an id is one; else a `draft-<number>` names the project by its `number`, which is never handed
   out again, so that it goes on naming a project Create project has given its slug, and is
   answered with that slug; else it is a slug. It reads an archived project too. No project at the
   address is a `404`, "Project <address> was not found", and no address a `400`.
-- **`GET /api/projects/head?address=<address>`** answers the head of the project an address names,
-  as `lookup` resolves it, and **`GET /api/projects/items?address=<address>&open=&kind=`** answers
+- **`GET /api/projects/projects/head?address=<address>`** answers the head of the project an address names,
+  as `lookup` resolves it, and **`GET /api/projects/projects/items?address=<address>&open=&kind=`** answers
   `{items}`, the index of its items as its `timeline.json` holds it ([`projection.md`](projection.md)),
   in `seq` order, each `{seq, kind, title, path, created_at, done_cause, for_handle, urgent, folded,
   awaiting_read, pilots_work}`, its `path` from the root of the projects' files and null for an item
@@ -53,7 +58,7 @@ projects too.
   beside its rows (`TimelineService.marks`). No screen reads either route: they are the routes
   behind `pilot-projects`' `get_project` and `list_items` ([`mcp.md`](mcp.md#the-projects-surface)),
   whose `project` is an id or a folder, and which hand back only the fields listed there.
-- **`GET /api/projects/<id>`** answers the project's head: `{id, address, name, ticket, repo, state,
+- **`GET /api/projects/ui/projects/<id>`** answers the project's head: `{id, address, name, ticket, repo, state,
   archived, autopilot, unattended, finished_with, status, member, members, creator, progress, tasks,
   notes, running_work, stopped_work, estimate, open_items, autopilot_may_take, create_refusal, url}`.
   A member is `{handle, name, initials, avatar_slot}`, in the order they joined, `avatar_slot` the
@@ -107,7 +112,7 @@ status as it stands. A work item held or starting is not running.
 
 ## Changing them
 
-**`POST /api/projects`** `{words}` starts a new project with the caller's first message to it
+**`POST /api/projects/ui/projects`** `{words}` starts a new project with the caller's first message to it
 (D174) and answers `201` with the draft's head, `state` `draft` and `name` null: in one
 transaction, the draft (`ProjectService.create`), the caller its one member, its draft,
 `project.md`, born empty ([`engine.md`](engine.md)), and no transition; then the words sent to it
@@ -123,33 +128,34 @@ project with a title, for a person, with auto pilot or unattended because a call
 them"; a switch `false` is as one not named.
 
 **By a call.** Called as a service user ([`sign-in.md`](sign-in.md)), as `pilot-projects`'
-`start_project` calls it ([`mcp.md`](mcp.md#the-projects-surface)), `POST /api/projects` `{words,
-title?, for?, autopilot?, unattended?}` makes a call's draft (`ProjectService.create_by_call`): the service user its creator
-and no member of it; its members, from its creation, the person `for` names and every person whose
-switch *Join projects started on my behalf* is on, in handle order, and nobody where there is
-neither; `title`, one line, in the draft's front matter, so that it names the project at once until
-Pilot writes its own; `autopilot` true writes `autopilot_on`, and `unattended` true `unattended_on`,
-in that order, by the service user at the draft's creation, so that the draft is born with auto
-pilot on, or unattended ([below](#an-unattended-project)). The words are the call's brief, sent as the service user's message, the first
-Turn of the draft's definition chat under the brief by a call ([`chats.md`](chats.md)). The request's
-`X-Pilot-Environment`, the id of the environment the call came from, is named for the brief by
-Pilot's own Environment row, else by the controller's report, else by the id itself, and no row is
-written for it ([`controller.md`](controller.md)). A `for` that is no person's handle, the service
-user's own among them, is a `404`, "Person <handle> was not found", and nothing is started. A call
-with `unattended` whose draft would have no member, no `for` and nobody's switch on, is a `409`,
-"Cannot start an unattended project because it has nobody to reach: name a person for it, or start
-it attended", and nothing is written. The create's other refusals refuse the call. At Create project the opening is the service user's, its
-words the brief.
+`start_project` calls it ([`mcp.md`](mcp.md#the-projects-surface)), `POST /api/projects/projects`
+`{words, title?, for?, autopilot?, unattended?}` makes a call's draft
+(`ProjectService.create_by_call`): the service user its creator and no member of it; its members,
+from its creation, the person `for` names and every person whose switch *Join projects started on my
+behalf* is on, in handle order, and nobody where there is neither; `title`, one line, in the draft's
+front matter, so that it names the project at once until Pilot writes its own; `autopilot` true
+writes `autopilot_on`, and `unattended` true `unattended_on`, in that order, by the service user at
+the draft's creation, so that the draft is born with auto pilot on, or unattended
+([below](#an-unattended-project)). The words are the call's brief, sent as the service user's
+message, the first Turn of the draft's definition chat under the brief by a call
+([`chats.md`](chats.md)). The request's `X-Pilot-Environment`, the id of the environment the call
+came from, is named for the brief by Pilot's own Environment row, else by the controller's report,
+else by the id itself, and no row is written for it ([`controller.md`](controller.md)). A `for` that
+is no person's handle, the service user's own among them, is a `404`, "Person <handle> was not
+found", and nothing is started. A call with `unattended` whose draft would have no member, no `for`
+and nobody's switch on, is a `409`, "Cannot start an unattended project because it has nobody to
+reach: name a person for it, or start it attended", and nothing is written. The create's other
+refusals refuse the call. At Create project the opening is the service user's, its words the brief.
 
 **The switch** *Join projects started on my behalf*, on the profile page under "Projects"
 ([`sign-in.md`](sign-in.md)), is the person's `join_calls`, on by default ([`record.md`](record.md)).
-**`PUT /api/people/self/join-calls`** `{join_calls}` turns it and answers `200` with the person, as
+**`PUT /api/projects/ui/people/self/join-calls`** `{join_calls}` turns it and answers `200` with the person, as
 the self read does; it refuses a caller without a handle and the service user, `409`. On, the person
 is a member of every draft a call starts from then on; off, only of one whose `for` names them. A
 draft a call started before the turn keeps its members. Its note reads "A member, from its start, of
 every project a session outside Pilot starts here. Off, only of one started for you by name."
 
-**`POST /api/projects/<id>/transitions`** `{kind, answer_confirmations?}` makes a transition as the
+**`POST /api/projects/ui/projects/<id>/transitions`** `{kind, answer_confirmations?}` makes a transition as the
 caller, now, and answers `201` with the head as it then stands. A transition is a
 `project_transitions` row, and the project's cache it changes (`state_code`, `archived`, `autopilot`,
 `paused` or `unattended`) is written with it:
@@ -259,7 +265,7 @@ on the project's row at `FOR NO KEY UPDATE` while they stop its sessions: the qu
 its place under that hold and its close holds the question's document row alone, so that a chat's
 send under way never deadlocks with them.
 
-**`POST /api/projects/<id>/membership`** joins the project as the caller (`201`), and **`DELETE`**
+**`POST /api/projects/ui/projects/<id>/membership`** joins the project as the caller (`201`), and **`DELETE`**
 on the same path leaves it (`200`), each answering the head. Joining opens a `project_members`
 row, so a rejoin is a new row; leaving closes the open one (`left_at`). Each is refused with `409`
 on an archived project, an adopted one with its own reason, to a caller without a handle, to a
@@ -326,17 +332,17 @@ that the dev stage's deployed check makes its invented record through them. On `
 endpoints are not available on prd". Every other testing endpoint, the test sign-in among them,
 answers only in testing mode ([`sign-in.md`](sign-in.md)).
 
-- `POST /api/testing/people` `{handle, name?}` puts a person on the record as the handle step does,
+- `POST /api/projects/testing/people` `{handle, name?}` puts a person on the record as the handle step does,
   under a subject no one signs in with, and answers `201` `{handle, name, avatar_slot}`; it refuses
   what the handle step refuses.
-- `POST /api/testing/service-users` `{handle, name, subject}` makes a service user's row as
+- `POST /api/projects/testing/service-users` `{handle, name, subject}` makes a service user's row as
   `create-service-user` does ([`deployment.md`](../../../docs/deployment.md)), on a stage where no one runs the
   command, and answers `201` with the same body; it refuses what the command refuses.
-- `POST /api/testing/environments` `{id, name, store?}` puts an environment on the record (`409` for a
+- `POST /api/projects/testing/environments` `{id, name, store?}` puts an environment on the record (`409` for a
   taken id); with `"store": true` it is the store the record names, Pilot's own of use `store`
   created from PilotProjects' repository and exempt, as the store's update records the store it
   creates (`409` where the record names a store already).
-- `POST /api/testing/projects` makes a project in the standing given and answers `201` `{id,
+- `POST /api/projects/testing/projects` makes a project in the standing given and answers `201` `{id,
   folder}`, `folder` its folder in the store's tree, `draft-<number>` for a draft, else its slug:
   `name`, `state` (`draft`, `open` or `finished`, `open` by default), `archived`, `autopilot`,
   `paused`, `unattended` (in any state, its `unattended_on` the first transition), `members` (handles, at least one, the first the creator, joining in that order),
@@ -351,12 +357,12 @@ answers only in testing mode ([`sign-in.md`](sign-in.md)).
   open notices. A finished project with auto pilot on, a paused project that is not open, a member
   named twice, open items without an environment and a plan with a fault are each a `400`; a handle
   that is no person's, `agent` included, and an unknown environment a `404`.
-- `POST /api/testing/projects/archive`, no body, archives every project the list shows in one
-  statement and answers `200` `{projects}`, their ids; `POST /api/testing/projects/bring-back`
+- `POST /api/projects/testing/projects/archive`, no body, archives every project the list shows in one
+  statement and answers `200` `{projects}`, their ids; `POST /api/projects/testing/projects/bring-back`
   `{projects}` lists those projects again and answers `204`, an id that names no project a `404`
   with none brought back. Both set and clear the flag alone: no transition is written and none of
   Archive's or Bring back's effects run, so a project brought back is exactly as it was.
-- `POST /api/testing/projects/<id>/work` `{repo | environment, title, brief, cwd, step?, claims?,
+- `POST /api/projects/testing/projects/<id>/work` `{repo | environment, title, brief, cwd, step?, claims?,
   researches?}` places a work item by the repository `repo`, `owner/Name`, or in the environment
   `environment` by name, exactly one of them, else a `400`, its session to run in `cwd`, and starts
   its session through the gate, as every work item's starts ([`sessions.md`](sessions.md)): once the
@@ -371,7 +377,7 @@ answers only in testing mode ([`sign-in.md`](sign-in.md)).
   refuses, no controller configured, the store's environment, or a finished or an archived project,
   a `409`. A work item is created by its own Session, so once one has started, the routes below that act by the project's
   session started last act by it.
-- `POST /api/testing/projects/<id>/items` `{kind, title, text, by_pilot?}` adds a prose item as
+- `POST /api/projects/testing/projects/<id>/items` `{kind, title, text, by_pilot?}` adds a prose item as
   Pilot adds one, born through the engine's `bear_item` by the project's session started last, and
   answers `201` `{id}`. `kind` is a prose kind but the opening; the text, front matter and blocks
   included, says the rest ([`block-dsl.md`](block-dsl.md)). With `by_pilot` true, a job of Pilot's
@@ -379,30 +385,30 @@ answers only in testing mode ([`sign-in.md`](sign-in.md)).
   item, but a notice's Read, places the job after it ([`work.md`](work.md)); an item added by the
   project's session, a worker's in the test data, places none. A project with no session, unless
   `by_pilot`, or a text with a fault, is a `409`.
-- `POST /api/testing/items/<id>/saves` `{text}` ingests an agent's save of the item's file by that
+- `POST /api/projects/testing/items/<id>/saves` `{text}` ingests an agent's save of the item's file by that
   session, in a Turn of it in flight, opened when it has none, on the tree's current hash, as the
   store's sync does, and answers `200` `{held, faults: [{line, message}]}`. A held save leaves the
   item a concept until a clean one.
-- `POST /api/testing/projects/<id>/plan/saves` takes a save of the project's `plan.json` as the
+- `POST /api/projects/testing/projects/<id>/plan/saves` takes a save of the project's `plan.json` as the
   store's sync does, a step left out removed and a note left out struck, and answers `204`, or
   `400` for a save with a fault, which changes nothing ([`projection.md`](projection.md#planjson));
   it tells no page of the change, so a spec that needs the page to hear it places an item after it
   (`projects.savePlan`).
-- `POST /api/testing/projects/<id>/draft/saves`, `…/handbook/saves` and `…/journal/saves` `{text}`
+- `POST /api/projects/testing/projects/<id>/draft/saves`, `…/handbook/saves` and `…/journal/saves` `{text}`
   ingest a save of the project document, the handbook or the journal by the project's session, as
   an item's does, with the same answer. An unknown or archived project, and a draft's handbook or
   journal, are a `404`; a project with no session a `409`.
-- `POST /api/testing/projects/<id>/turn-ends`, no body, ends the turn of the project's session
+- `POST /api/projects/testing/projects/<id>/turn-ends`, no body, ends the turn of the project's session
   started last as the relay does ([`engine.md`](engine.md)), its Turns in flight with it, and
   answers `204`: Pilot's writing flag cleared on every document the session was saving, each
   raising `project_changed`, and a `turn` Version cut of each whose text moved. An unknown project
   is a `404`, one with no session a `409`.
-- `POST /api/testing/items/<id>/done`, no body, marks a document Done as Pilot does one it settled
+- `POST /api/projects/testing/items/<id>/done`, no body, marks a document Done as Pilot does one it settled
   or deferred whole, by the project's session, and answers `204`: cause `settled`, a `done` Version
   cut, a registered document of one block taken as Pilot's `mark` takes it ([`mcp.md`](mcp.md)). An
   unknown item is a `404`; a project with no session, an item Pilot's Done does not take or one
   done, and a block unanswered a `409`.
-- `POST /api/testing/items/<id>/attachments` `{files: [{title, filename, content_type, content}]}`,
+- `POST /api/projects/testing/items/<id>/attachments` `{files: [{title, filename, content_type, content}]}`,
   `content` base64, hangs the files on the item as the project's session attaches them in one call,
   and answers `201` `{batch, ids}`, the ids in the files' order: one batch, the project's next,
   after the item's own attachments, each copied from `<session's folder>/<filename>` and kept
@@ -410,12 +416,12 @@ answers only in testing mode ([`sign-in.md`](sign-in.md)).
   segment (empty, `.`, `..`, or holding a slash or NUL) or is named twice, content that is not
   base64, and a file over 16 MiB are a `400`; an unknown item a `404`; a project with no session a
   `409`.
-- `POST /api/testing/projects/<id>/attachments` `{files}`, as above, copies the files into a draft
+- `POST /api/projects/testing/projects/<id>/attachments` `{files}`, as above, copies the files into a draft
   as its definition chat's `attach_file` with no `to` copies them: one batch, the project's next,
   hung on nothing until Create hangs it on the opening. It answers `201` `{batch, ids}` and refuses
   the files the item's route refuses; an unknown project is a `404`, and a project that is no draft
   or has no session a `409`.
-- `POST /api/testing/items/<id>/registrations` `{path, tool_use_id?}` registers the document the
+- `POST /api/projects/testing/items/<id>/registrations` `{path, tool_use_id?}` registers the document the
   work item `<id>`'s session wrote at `path` in its environment, as its worker's
   `register_document` does ([`mcp.md`](mcp.md)): the file read through the stage's controller and
   parsed now, and read again once the turn that ends its run commits
@@ -424,13 +430,13 @@ answers only in testing mode ([`sign-in.md`](sign-in.md)).
   no environment yet or a file that cannot be registered a `409` with the reason, and the
   controller's own failure a `502`. A minted one is the effect of the call `tool_use_id` names,
   while the session has a turn in flight.
-- `POST /api/testing/items/<id>/worker-attachments` `{path, to?, tool_use_id?}` attaches the file or
+- `POST /api/projects/testing/items/<id>/worker-attachments` `{path, to?, tool_use_id?}` attaches the file or
   the folder the work item `<id>`'s session wrote at `path`, as its worker's `attach_file` does: one
   batch, hung on the item `to` names, else on the work item, the effect of the call `tool_use_id`
   names while its turn is in flight. It answers `201` `{ids}`; an unknown work item or a `to` of no
   item of its project is a `404`, a session with no environment yet or a file that cannot be copied
   a `409`, and the controller's own failure a `502`.
-- `POST /api/testing/items/<id>/progress` `{steps: [{code, label, state?, why?, kind?, marked?,
+- `POST /api/projects/testing/items/<id>/progress` `{steps: [{code, label, state?, why?, kind?, marked?,
   conversations?, duration?}]}` replaces the work item `<id>`'s list of steps as its worker's
   `set_progress` does ([`mcp.md`](mcp.md)), a step's kind, mark, conversations and duration taken
   as that tool takes them, its timing left with them, its status moved on every browser through
@@ -438,7 +444,7 @@ answers only in testing mode ([`sign-in.md`](sign-in.md)).
   with no turn running is a `403`, an unknown work item a `404`, a session with no environment yet,
   a repeated code or a duration on a step the call leaves not done a `409`, and a body outside the
   limits a `400`.
-- `POST /api/testing/items/<id>/debrief` `{debrief, entries, subject?, completes?, figures?}` gives
+- `POST /api/projects/testing/items/<id>/debrief` `{debrief, entries, subject?, completes?, figures?}` gives
   the work item `<id>`'s debrief as its worker's `register_debrief` does ([`mcp.md`](mcp.md)),
   while its session's turn is in flight; its done line carries the Debrief once the turn ends, and
   the end of the pass after that turn places the debrief's notice where the debrief completes
@@ -446,27 +452,27 @@ answers only in testing mode ([`sign-in.md`](sign-in.md)).
   `201` `{entries}`, the number stored; a session with no turn running is a `403`, an unknown work
   item a `404`, a session with no environment yet or a debrief given already a `409`, and a body
   outside the limits a `400`.
-- `POST /api/testing/items/<id>/notable` `{text}` writes Pilot's lines on the work item `<id>`'s
+- `POST /api/projects/testing/items/<id>/notable` `{text}` writes Pilot's lines on the work item `<id>`'s
   debrief as the pass's `write_notable` does ([`mcp.md`](mcp.md)), with no pass and no turn
   running, before its notice is placed or after, replacing lines that stand there; the notice
   that carries the work item shows them. It answers `200` `{outcome}`, `written` or `replaced`;
   lines blank or over 16,000 characters are a `400`, an unknown work item a `404`, and one that
   gave no debrief a `409`.
-- `POST /api/testing/items/<id>/writer-questions` `{questions: [{block, question}]}` asks the writer
+- `POST /api/projects/testing/items/<id>/writer-questions` `{questions: [{block, question}]}` asks the writer
   of the registered document `<id>` about its blocks, by their local ids, as the pre-ruling pass's
   `ask_writer` does, in one turn of a job's session of its project placed for it and ended once
   they are asked, nothing started. It answers `201` `{blocks}`, the blocks its writer is asked
   about; an unknown item or block is a `404`, and an item that is no registered document or is
   done, or a block answered or asked about already, a `409`.
-- `POST /api/testing/items/<id>/notes` `{block?, text?, suggested_answer?, suggested_note?,
+- `POST /api/projects/testing/items/<id>/notes` `{block?, text?, suggested_answer?, suggested_note?,
   offer?}` puts Pilot's note on a block of the open prose item `<id>`, by its local id, or without
   `block` on the item as a whole, as `note` does ([`mcp.md`](mcp.md)), in one turn of a job's
   session of its project placed for it and ended once it is written, nothing started; a body with
-  none of the four takes the standing note off. `POST /api/testing/items/<id>/alerts` `{text,
+  none of the four takes the standing note off. `POST /api/projects/testing/items/<id>/alerts` `{text,
   awaits}` puts Pilot's alert on it the same way, as `alert` does, and a body with neither takes it
   off. Each answers `200` `{outcome}`; an unknown item or block is a `404`, and what the tool
   refuses a `409` with its reason.
-- `POST /api/testing/items/<id>/clarification` `{reply?}` places the clarification run of the pass
+- `POST /api/projects/testing/items/<id>/clarification` `{reply?}` places the clarification run of the pass
   that asked about the registered document `<id>` (`writer-questions` first), on the conversation of
   the run that registered it, as a pass's end places it ([`round-trip.md`](round-trip.md)), and
   answers `201` `{id}`, the run's. The pass that asked stands done, an ended job ([`work.md`](work.md)); with a `reply`,
@@ -474,7 +480,7 @@ answers only in testing mode ([`sign-in.md`](sign-in.md)).
   the gate and its turn's end records the reply. An unknown item is a `404`; an item whose writer was asked
   nothing, a pass with its clarification run already, and, with no reply, a finished or an archived
   project, a `409`.
-- `POST /api/testing/projects/<id>/chat/answers` `{block, value, for, note?, to?, tool_use_id?}`
+- `POST /api/projects/testing/projects/<id>/chat/answers` `{block, value, for, note?, to?, tool_use_id?}`
   records the person `for` names' answer to the block `<item id>/<local id>`, or a draft's
   `project.md/<local id>` in its definition chat, through the project's
   open chat, as its brain's `answer` does ([`mcp.md`](mcp.md)): the effect of the call
@@ -482,31 +488,31 @@ answers only in testing mode ([`sign-in.md`](sign-in.md)).
   ([`chats.md`](chats.md)). It answers `201` `{effect}`, the effect's line; an unknown project,
   block or handle is a `404`, and a project with no chat open, a chat with no turn in flight or an
   answer the record refuses a `409`.
-- `POST /api/testing/projects/<id>/chat/finish` `{archive?, tool_use_id?}` finishes the project
+- `POST /api/projects/testing/projects/<id>/chat/finish` `{archive?, tool_use_id?}` finishes the project
   through its open chat as its brain's `finish` does, with `archive` a Finish and archive, the
   archive under the author of the chat's turn in flight. It answers `201` `{effect}`; an unknown
   project is a `404`, and a project with no chat open, a chat with no turn in flight or a finish the
   record refuses a `409`.
-- `POST /api/testing/store-update` `{lift?}` makes the store's update, `201`, or with `{"lift":
+- `POST /api/projects/testing/store-update` `{lift?}` makes the store's update, `201`, or with `{"lift":
   true}` asks the unlifted one's lift, `200`, as `update-store` does; each answers the update's row,
   and a second make or a lift with none under way is a `409`
   ([`store-update.md`](store-update.md)).
-- `POST /api/testing/standalone-chats/<id>/close`, no body, closes a chat on no project's open run
+- `POST /api/projects/testing/standalone-chats/<id>/close`, no body, closes a chat on no project's open run
   now as the close timer closes one, and answers `204`; a chat stopped already or with a turn in
   flight is a `409`, an unknown one a `404` ([`standalone-chats.md`](standalone-chats.md#testing-it)).
-- `POST /api/testing/projects/<id>/waits`, `/api/testing/tracker-events/<tracker>`,
-  `/api/testing/waits/due`, `/api/testing/waits/<id>/run` and `/api/testing/waits/<id>/close` add a
+- `POST /api/projects/testing/projects/<id>/waits`, `/api/projects/testing/tracker-events/<tracker>`,
+  `/api/projects/testing/waits/due`, `/api/projects/testing/waits/<id>/run` and `/api/projects/testing/waits/<id>/close` add a
   wait by the project's session, deliver a card's change of state past the endpoint's token, run the
   waits' timer's tick, place a wait's run past its quiet window and close a wait as Pilot's `mark`
   does ([`waits.md`](waits.md)).
-- `POST /api/testing/scenarios` `{scenario, projects}` loads an invented scenario, `supper` or
+- `POST /api/projects/testing/scenarios` `{scenario, projects}` loads an invented scenario, `supper` or
   `tally`, its conversations
   published through the collector's publication service, and answers `201` `{transcripts}`
   ([`collection.md`](collection.md#testing-it)).
-- `POST /api/testing/walks` ends a walk as a collector tells its end, through the same service,
+- `POST /api/projects/testing/walks` ends a walk as a collector tells its end, through the same service,
   and answers `201` `{ended_at, announced}`, `announced` whether its `collection_changed` is sent
   ([`collection.md`](collection.md#testing-it)).
-- `GET /api/testing/projects/<id>/sightings?handle=<handle>` answers `{item_ids}`, the items the
+- `GET /api/projects/testing/projects/<id>/sightings?handle=<handle>` answers `{item_ids}`, the items the
   person's open membership of the project was alerted of, which the reconcile's push writes off the
   request that made each wait ([`notifications.md`](notifications.md)); no person with the handle,
   or no open membership of theirs, is a `404`.

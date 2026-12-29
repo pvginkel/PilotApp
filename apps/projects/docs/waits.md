@@ -47,12 +47,12 @@ timed wait fires at the first tick after Bring back. Each firing moves the proje
 
 ### A card's change of state
 
-**`POST /api/tracker-events/<tracker>`** takes a tracker's delivery. It is registered on the app,
+**`POST /api/projects/tracker-events/<tracker>`** takes a tracker's delivery. It is registered on the app,
 outside the API blueprint, so the OIDC gate never sees it ([`sign-in.md`](sign-in.md)). `youtrack`
 is the one tracker; any other name answers `404` and is not counted.
 
 YouTrack's Webhook Triggers app posts every card update, its `issueUpdated` event, to production's
-Service at `http://pilot.pilot-prd.svc.cluster.local/api/tracker-events/youtrack` (D129). The app's
+Service at `http://pilot.pilot-prd.svc.cluster.local/api/projects/tracker-events/youtrack` (D129). The app's
 configuration lives in the operator's YouTrack configuration, not here, and there is no workflow
 rule and no bearer of Pilot's own. Each delivery carries the instance's one shared webhook token in
 the header `X-YouTrack-Token`. The backend compares it, in constant time, with
@@ -103,7 +103,7 @@ once. The unique index `uq_wait_firings_due` stands behind the check.
 
 ### A person's request
 
-**`POST /api/items/<id>/request`** records a `requested` firing by the caller
+**`POST /api/projects/ui/items/<id>/request`** records a `requested` firing by the caller
 ([`timeline.md`](timeline.md)): *Check now* on a card wait, *Skip wait* on a timed wait. It reads
 the wait under its Project's row, held shared, and then the Wait's. It refuses with `409` and the
 reason, checked in this order:
@@ -240,21 +240,21 @@ waits' firings`.
 Five of the record's testing routes, open on every stage but `prd` (D027,
 [`projects.md`](projects.md)), drive the waits:
 
-- `POST /api/testing/projects/<id>/waits` `{kind, title, cards, states}` or `{kind, title, due_at}`,
+- `POST /api/projects/testing/projects/<id>/waits` `{kind, title, cards, states}` or `{kind, title, due_at}`,
   with an optional `placed_at`, adds a wait by the project's session as `add_item` adds one, and
   answers `201` `{id}`. A `placed_at` before now makes the wait read as added then, the add's
   refusals holding as of then: "Due 5 minutes ago" is a `due_at` five minutes back and a
   `placed_at` before it. It answers `400` for a field of the other kind, `404` for an unknown
   project, and `409` for a project with no session, a `placed_at` ahead, or the add's refusal.
-- `POST /api/testing/tracker-events/<tracker>` delivers its body as the endpoint takes it, past the
+- `POST /api/projects/testing/tracker-events/<tracker>` delivers its body as the endpoint takes it, past the
   token and the count of deliveries received, and answers `200` `{fired}`. It answers `400` for a
   body the adapter cannot read and `404` for an unknown tracker. The body is YouTrack's
   `issueUpdated`.
-- `POST /api/testing/waits/due` runs the timer's tick now and answers `200` `{fired}`.
-- `POST /api/testing/waits/<id>/run` places the wait's run now, as the batcher places it once the
+- `POST /api/projects/testing/waits/due` runs the timer's tick now and answers `200` `{fired}`.
+- `POST /api/projects/testing/waits/<id>/run` places the wait's run now, as the batcher places it once the
   window has passed, and answers `201` `{id}`, the run's. It answers `409` where no run is due, or
   with no controller configured or no store.
-- `POST /api/testing/waits/<id>/close` `{note}` closes the open wait as `mark` does, by the wait's
+- `POST /api/projects/testing/waits/<id>/close` `{note}` closes the open wait as `mark` does, by the wait's
   latest run briefed, else by the project's session, and answers `204`. It answers `409` where the
   wait has no run briefed and its project no session, where the project is archived, or where the
   wait is done.

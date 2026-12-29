@@ -12,7 +12,7 @@ Chat tab, and Discuss in an opened document's head, are [`chats.md`](chats.md)'s
 
 ## Reading a document on its own
 
-- **`GET /api/items/<item_id>/document`** answers the item's timeline entry, every field of it
+- **`GET /api/projects/ui/items/<item_id>/document`** answers the item's timeline entry, every field of it
   ([`timeline.md`](timeline.md)), `project_id`, and `text`, the text the read is drawn from as
   written, front matter, prose and blocks, null for the opening and for a registered document with
   no text. A document done by Done, a person's (cause
@@ -22,7 +22,7 @@ Chat tab, and Discuss in an opened document's head, are [`chats.md`](chats.md)'s
   Version's. Only Done cuts that Version, so an open item, and one done any other way (an answer, Read, Reviewed, or Finish's
   close, a Done undone before it included), reads as last published. An unknown id, a work item and
   a wait answer `404` "Document of item <id> was not found".
-- **`GET /api/projects/<project_id>/draft`**, **`…/handbook`** and **`…/journal`** answer the
+- **`GET /api/projects/ui/projects/<project_id>/draft`**, **`…/handbook`** and **`…/journal`** answer the
   project document, `project.md`, the handbook, `handbook.md`, and the journal, `journal.md`, as
   last published: `{title, body, writing}`, `title` the text's own, from its front matter or its
   first heading, else null, and `body` its parts as the timeline gives them, `[]` for a text with
@@ -40,9 +40,9 @@ A draft's `project.md` has no item, so a person answers its asks in place, in th
 through routes of the draft's own (`DraftService`, `backend/app/services/draft_service.py`), each
 the record's own write into `project.md`, by the caller, now:
 
-- **`POST /api/projects/<id>/draft/blocks/<local id>/answer`** `{answer, note?}` answers an ask as
+- **`POST /api/projects/ui/projects/<id>/draft/blocks/<local id>/answer`** `{answer, note?}` answers an ask as
   an item's block route answers one ([`timeline.md`](timeline.md));
-- **`POST /api/projects/<id>/draft/blocks/<local id>/done`** `{note?}` marks an action without
+- **`POST /api/projects/ui/projects/<id>/draft/blocks/<local id>/done`** `{note?}` marks an action without
   options Done, the note its paste-back.
 
 Each answers `204`. Neither takes an Undo, and answering again replaces the answer. An ask the draft
@@ -66,7 +66,7 @@ record, which an Item Attachment holding it refuses. Every other read leaves the
 session, a chat's, and a definition chat's with no `to`, copy files in with `attach_file`
 ([`mcp.md`](mcp.md)), and the record's testing routes alike.
 
-**`GET /api/attachments/<attachment_id>`** streams the bytes (`AttachmentService.served`), behind
+**`GET /api/projects/ui/attachments/<attachment_id>`** streams the bytes (`AttachmentService.served`), behind
 the sign-in and the `editor` role, `404` for an unknown id. It sends `Content-Length`, a
 `Content-Disposition` carrying the attachment's `filename` (RFC 5987 beyond ASCII), and
 `X-Content-Type-Options: nosniff`, and serves the bytes by the type they were stored with:

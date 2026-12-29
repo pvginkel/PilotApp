@@ -70,7 +70,7 @@ reading its chat's kind where the two differ ([`sessions.md`](sessions.md#a-sess
 
 ## A chat's first Send
 
-`POST /api/standalone-chats` `{kind, environment_id?, cwd?, model?, reasoning_effort?, words}` makes
+`POST /api/projects/ui/chat` `{kind, environment_id?, cwd?, model?, reasoning_effort?, words}` makes
 a chat with the signed-in person's first message, in one transaction: the chat, its first run, the
 run's Session and its first Turn, its `send` record in its place, the Turn's cause `person`; the
 Session then passes the gate as a start does ([`sessions.md`](sessions.md#the-session-start)). A
@@ -82,7 +82,7 @@ with Pilot names neither. It answers `201` the chat. A refused Send writes nothi
   A Send that names none takes the brain's, `BRAIN_MODEL` and `BRAIN_REASONING_EFFORT` as deployed,
   for both kinds of chat, one default for every new chat with nothing of Chat's own to deploy
   (D331). A value off its list is refused "'<value>' is no model on the list", or "no effort". Both
-  stay the chat's for good, each run's Session taking a copy. **`GET /api/standalone-chats/offer`**
+  stay the chat's for good, each run's Session taking a copy. **`GET /api/projects/ui/chat/offer`**
   answers the two lists and the defaults, `{models, reasoning_efforts, default_model,
   default_reasoning_effort}`.
 - **A chat in an environment's** environment row is made from the controller's report on Pilot's
@@ -101,7 +101,7 @@ with Pilot names neither. It answers `201` the chat. A refused Send writes nothi
 
 ## A later message
 
-**`POST /api/standalone-chats/<id>/messages`** `{words}`, as the signed-in person, whoever started
+**`POST /api/projects/ui/chat/<id>/messages`** `{words}`, as the signed-in person, whoever started
 the chat, is taken under the chat's row's lock, held to the commit, so of two people's messages at
 once the first is taken and the second meets its turn in flight. With the chat's run open, the
 message is a Turn of it, sent as `RelayService.send` sends one, which re-creates a controller
@@ -140,7 +140,7 @@ state, no handbook and no switch. A run that resumes the conversation is sent no
 
 ## Stop
 
-**`POST /api/standalone-chats/<id>/stop`**, no body, as the signed-in person, whoever sent the
+**`POST /api/projects/ui/chat/<id>/stop`**, no body, as the signed-in person, whoever sent the
 message, ends the chat's turn in flight where it is, under the chat's row's lock, through the path a
 project chat's Stop takes (`SessionStartService.stop_chat`, [`sessions.md`](sessions.md)): a turn
 running is interrupted once the request commits, its run left open and its conversation kept, and a
@@ -229,7 +229,7 @@ none in flight, at the fleet stream's report of the stop (`EnvironmentStops`,
 its environment's deletion ended fails, "It was deleted". A restart under a turn closes nothing: the
 relay carries the turn on once the environment is back.
 
-**The pick.** **`PUT /api/standalone-chats/<id>/environment`** `{environment_id}` binds a stopped
+**The pick.** **`PUT /api/projects/ui/chat/<id>/environment`** `{environment_id}` binds a stopped
 chat whose environment is gone to another environment of the same repository, running or not, in
 its own folder, for everyone, under the chat's row's lock, and tells `bound`. It starts nothing: the
 next message resumes the chat there. The environment's row is made on Pilot's first touch as the
@@ -259,12 +259,12 @@ a new store binds every chat bound to the store it replaces to the new one, in i
 
 ## The list and a chat
 
-**`GET /api/standalone-chats?find=&offset=&limit=`** answers `{chats, more}`: the chats Chat's first
+**`GET /api/projects/ui/chat?find=&offset=&limit=`** answers `{chats, more}`: the chats Chat's first
 Send made, everyone's, by `last_message_at`, newest first, `limit` (20 by default, 1 to 200) after
 the first `offset`, and `more`, how many the list holds after the page. No project's chat,
 conversation or session, and no session started elsewhere, is one of them. `find`, case-blind,
 matches the title, the environment's repository or name, and, where its text is part of "pilot", a
-chat with Pilot. **`GET /api/standalone-chats/<id>`** answers one chat, `404` for an unknown id.
+chat with Pilot. **`GET /api/projects/ui/chat/<id>`** answers one chat, `404` for an unknown id.
 
 A chat reads as `{id, kind, title, running, answering, unread, people, environment, cwd, model,
 reasoning_effort, last_message_at}`: `running` while it has an open run; `answering` while that
@@ -274,17 +274,17 @@ gone}` as above, null for a chat with Pilot.
 
 **Unread and the read mark.** A chat is unread for a person only while they are among its people
 and a Turn of it ended after their read mark, or, with none, after their first message to it.
-**`GET /api/standalone-chats/unread`** answers `{unread}`, whether any chat is unread for the
+**`GET /api/projects/ui/chat/unread`** answers `{unread}`, whether any chat is unread for the
 signed-in person, over every chat by that rule, whatever page of the list a browser holds, for
 Chat's tab; false for a caller with no handle.
-**`PUT /api/standalone-chats/<id>/read`**, no body, writes their mark, one per person and chat, at
+**`PUT /api/projects/ui/chat/<id>/read`**, no body, writes their mark, one per person and chat, at
 now, and answers `{read_at, unread}`; their own connections alone are told `read`, so that their
 other devices drop the dot at once. It is a `409` for a caller with no handle, `404` for an unknown
 chat.
 
 ## The transcript and live frames
 
-**`GET /api/standalone-chats/<id>/records?run=&after=&limit=`** answers `{runs, records, more}`:
+**`GET /api/projects/ui/chat/<id>/records?run=&after=&limit=`** answers `{runs, records, more}`:
 every run of the chat, in order, each `{id, opened_at, closed_at, resumes}`; and up to `limit` (200
 by default, 1 to 1,000) records after the position, the run `run`, the chat's first where none is
 given, and the record number `after` in it, across the runs in order, each `{run, record}`, the
@@ -295,7 +295,7 @@ Session's `started_at` set: a resume closed at a failed start or by a Stop befor
 nothing. A chat's runs go in their Sessions' `created_at` order. An unknown chat, or a run not the
 chat's, is a `404`.
 
-**`POST /api/standalone-chats/<id>/stream`** `{request_id, view}` opens a view of the chat's live
+**`POST /api/projects/ui/chat/<id>/stream`** `{request_id, view}` opens a view of the chat's live
 frames on the caller's connection, across its runs: its latest run's and those with a Turn in flight
 from now on, then each new run's once the transaction that made it commits, before the browsers
 hear of the turn it began. They travel as every Session's frames do, the SSE event `session`, its
@@ -336,7 +336,7 @@ The labeller is handed a run's conversation as a Session of Kind `standalone`, i
 
 ## Testing it
 
-**`POST /api/testing/standalone-chats/<id>/close`**, no body, one of the record's testing routes
+**`POST /api/projects/testing/standalone-chats/<id>/close`**, no body, one of the record's testing routes
 ([`projects.md`](projects.md)), closes the chat's open run now as the close timer closes one,
 `timeout`, for the dev stage's checks, which cannot wait out the timer: `204`, `409` "Cannot close
 the chat because it is stopped" or "… because a turn is in flight", `404` for an unknown chat, `502`

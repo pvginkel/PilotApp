@@ -24,7 +24,8 @@ sits, `start_project`, which starts a draft, the tools of a conversation
 with Pilot about one ([`conversations.md`](conversations.md)), and `load_workflow_views`, the
 workflow plugin's load of its views and ratios into the dashboard
 ([`dashboard.md`](dashboard.md#the-workflows-load)). Its callers present one
-shared token, and its tools call the API's own routes under `/api/` as Pilot's service user
+shared token, and its tools call the API's routes for other programs, under `/api/projects`
+([`change-rules.md`](change-rules.md#the-apis-addresses)), as Pilot's service user
 ([below](#the-projects-surface)).
 
 ## The process
@@ -144,23 +145,25 @@ controller creates, never sees Pilot's tools.
 
 `backend/app/api/pilot_work.py`, the blueprint `pilot_work` at `/tools/pilot-work/`, is registered
 on the app (`register_root_blueprints`), not on the API's blueprint, so the OIDC gate never sees it;
-and it is outside `/api/` and `/code/`, the two prefixes the UI's nginx forwards, so neither stage's
-site reaches it and only the pod's loopback does, where the MCP server calls it (D048). Every call
-passes its gate first, `PilotWorkService.admit` (`backend/app/services/pilot_work_service.py`): the bearer's sha256
-matched against `sessions.token_hash`, `401` with no bearer or one no Session has, and `403` for a
-Session whose kind's surface is not `pilot-work` or that is no work item's, and for one whose turn
-is not running, "Cannot call pilot-work because session <id> has no turn running", as `pilot-store`'s
-gate answers: a bearer acts only while its turn does, so the bearer of a run Finish or Archive
-stopped, or of one that has ended, adds nothing to the record. A call that reads its Session with
-no turn running is read again once a send under way has committed (`turn_running`,
+and it is outside `/api/` and `/code/`, the two prefixes the UI's nginx forwards. Core's page
+server, in front of it, passes such a path on as any other, and the UI's nginx answers it itself. So
+neither stage's site reaches it and only the pod's loopback does, where the MCP server calls it
+(D048). Every call passes its gate first, `PilotWorkService.admit`
+(`backend/app/services/pilot_work_service.py`): the bearer's sha256 matched against
+`sessions.token_hash`, `401` with no bearer or one no Session has, and `403` for a Session whose
+kind's surface is not `pilot-work` or that is no work item's, and for one whose turn is not running,
+"Cannot call pilot-work because session <id> has no turn running", as `pilot-store`'s gate answers:
+a bearer acts only while its turn does, so the bearer of a run Finish or Archive stopped, or of one
+that has ended, adds nothing to the record. A call that reads its Session with no turn running is
+read again once a send under way has committed (`turn_running`,
 `backend/app/services/pilot_server.py`): the gate waits for the Session's send lock shared, which
-the start loop's send holds from before the controller's call to its commit, then takes the rows
-its use takes ahead of its Session's, the project's row, `FOR UPDATE`, which a chat's send holds shared to its commit, in a savepoint it
-rolls back, so it holds neither after ([`sessions.md`](sessions.md)). So a call the turn makes as
-soon as the controller has accepted it reads the Session `running`; one with no send under way is
-refused. Both gates read it so. An answer outside 2xx is
-the API's error envelope, its `error` the reason whole. A controller that does not answer, or that
-refuses for a reason of its own, is a `502`.
+the start loop's send holds from before the controller's call to its commit, then takes the rows its
+use takes ahead of its Session's, the project's row, `FOR UPDATE`, which a chat's send holds shared
+to its commit, in a savepoint it rolls back, so it holds neither after
+([`sessions.md`](sessions.md)). So a call the turn makes as soon as the controller has accepted it
+reads the Session `running`; one with no send under way is refused. Both gates read it so. An answer
+outside 2xx is the API's error envelope, its `error` the reason whole. A controller that does not
+answer, or that refuses for a reason of its own, is a `502`.
 
 ### `register_document(path)`
 
@@ -651,16 +654,16 @@ effect.
   serve them", while the two other servers and the probes serve on; the process logs "The projects
   surface refuses every call: <settings> unset" at its start.
 - **The credential** (`credential.py`, `ServiceCredential`). Behind the door no tool calls under the
-  caller's bearer (D207): each makes one call to the API's own routes under `/api/`, at
-  `PILOT_MCP_API_URL`, under a client-credentials token of the stage's service-user client, minted
-  at `PILOT_MCP_TOKEN_URL` from `PILOT_MCP_SERVICE_CLIENT_ID` and `PILOT_MCP_SERVICE_CLIENT_SECRET`,
-  held, and minted again 30 s before it expires; calls that come at once wait for one mint. The
-  token passes the API's sign-in gate as a person's does and names the service user's row by its
-  subject ([`sign-in.md`](sign-in.md)). A token endpoint that does not answer, refuses the client
-  or answers no token is the tool's error, "Cannot call Pilot because its sign-in service …", which
-  never carries the secret; the API's refusal is the tool's error, its `error` whole, as the other
-  surfaces' are, and an API that does not answer is "Cannot call pilot-projects because Pilot's API
-  at <url> did not answer (<error>)".
+  caller's bearer (D207): each makes one call to the API's routes under `/api/projects`, never to
+  one of the screen's, at `PILOT_MCP_API_URL`, under a client-credentials token of the stage's
+  service-user client, minted at `PILOT_MCP_TOKEN_URL` from `PILOT_MCP_SERVICE_CLIENT_ID` and
+  `PILOT_MCP_SERVICE_CLIENT_SECRET`, held, and minted again 30 s before it expires; calls that come
+  at once wait for one mint. The token passes the API's sign-in gate as a person's does and names
+  the service user's row by its subject ([`sign-in.md`](sign-in.md)). A token endpoint that does not
+  answer, refuses the client or answers no token is the tool's error, "Cannot call Pilot because its
+  sign-in service …", which never carries the secret; the API's refusal is the tool's error, its
+  `error` whole, as the other surfaces' are, and an API that does not answer is "Cannot call
+  pilot-projects because Pilot's API at <url> did not answer (<error>)".
 - **The caller** (`api.py`, `Caller`): the call's `X-Pilot-Environment` and `X-Pilot-Session`, the
   id of the environment it calls from and its session's name there, an empty one none. Both travel
   on to the API's route under the same names. New project's create names the environment in a call's
@@ -680,26 +683,26 @@ folder, and names no project. Each tool is one call (`tools_projects.py`, `regis
 
 | Tool | Route | Answers |
 |---|---|---|
-| `list_projects(archived?)` | `GET /api/projects` | `{projects}`, a row per project, `{id, folder, name, state, status}`, the unarchived ones, or with `archived` the archived alone, in the order they were started |
-| `get_project(project)` | `GET /api/projects/head?address=` | `{id, folder, name, state, archived, status, autopilot, unattended, members, progress, running_work, open_items, url}`: `autopilot` and `unattended` the live switches, a finished project's as they stood at its finish (the head's `finished_with`), the members by handle, each running work item `{seq, title, environment, in_progress, eta}`, its steps in progress and the time it still takes as the app's badge says it ([`projects-screen.md`](projects-screen.md#the-time-its-work-still-takes)), and no step of the plan, note or file |
-| `list_items(project, open?, kind?, offset, limit)` | `GET /api/projects/items?address=` | `{items, totalCount, limitHit}`: a row per item in `seq` order, `{seq, kind, title, path, created_at, done_cause, for, urgent}`, a field that is none or false left out; the open items alone unless `open` is false, of `kind` alone where one is given |
-| `list_files(path?, offset, limit)` | `GET /api/tree/entries?path=` | `{files: [{path, isDirectory}], totalCount, limitHit}`, folders first |
-| `find_files(path_pattern, offset, limit)` | `GET /api/tree/matches?pattern=` | `{pattern, files, totalCount, limitHit}`, the paths in path order |
-| `read_file(path, start_line?, end_line?, tail_lines?)` | `GET /api/tree/text?path=` | `{content, sha256, totalCount, limitHit, lineCut}` |
-| `find_repositories(text?)` | `GET /api/repositories[?q=]` | `{repositories, unprojectable}`, the index, or with `text` the repositories whose `owner/Name` holds it, field for field the route's ([`controller.md`](controller.md#where-each-repository-sits)); an empty `text` is refused before any call |
-| `start_project(brief, title?, for?, autopilot?, unattended?)` | `POST /api/projects` `{words, title?, for?, autopilot?, unattended?}` | `{id, folder, url}`, the draft |
-| `start_conversation(project, text)` | `POST /api/conversations` `{address, words}` | the conversation, its first turn running |
-| `send(conversation, text)` | `POST /api/conversations/<id>/messages` `{words}` | `{turn}`, the message's Turn's `seq` |
-| `get_response(conversation, wait_ms?)` | `GET /api/conversations/<id>`, then `GET …/response` | `{turn, state, text}`, held (below) |
-| `get_conversation(conversation)` | `GET /api/conversations/<id>` | the conversation |
-| `list_conversations(project?)` | `GET /api/conversations[?address=]` | `{conversations}`, the calling environment's, in the order they opened |
-| `interrupt(conversation)` | `POST /api/conversations/<id>/interrupt` | the conversation |
-| `end_conversation(conversation)` | `POST /api/conversations/<id>/end` | the conversation, closed |
-| `load_workflow_views(views, ratios)` | `PUT /api/dashboard/workflow` `{views, ratios}` | `{views, ratios, notes}`, each of the two `{added, changed, removed}` |
-| `find_work(words, kind?, project?)` | `GET /api/dashboard/things` | `{words, as_of, things, total, notes, cut}`, at most ten things found by name, card or number ([below](#the-data-tools)) |
-| `read_work(thing, sections?, gap_min?)` | `GET /api/dashboard/digest` | `{thing, kind, kind_name, name, project, as_of, now, figures, timeline, problems, cut}`, a thing's digest |
-| `read_view(state, things?, rows?)` | `GET /api/dashboard/words` | `{address, as_of, shown, presentation, scope, window, by, order, measures, rows, total_rows, color, markers, notes, cut}`, what a view shows |
-| `describe_data(part, keys?, dimension?, state?, words?)` | `GET /api/dashboard/master-data` | `{part, as_of, …, notes, cut}`, one part of the master data, the others none |
+| `list_projects(archived?)` | `GET /api/projects/projects` | `{projects}`, a row per project, `{id, folder, name, state, status}`, the unarchived ones, or with `archived` the archived alone, in the order they were started |
+| `get_project(project)` | `GET /api/projects/projects/head?address=` | `{id, folder, name, state, archived, status, autopilot, unattended, members, progress, running_work, open_items, url}`: `autopilot` and `unattended` the live switches, a finished project's as they stood at its finish (the head's `finished_with`), the members by handle, each running work item `{seq, title, environment, in_progress, eta}`, its steps in progress and the time it still takes as the app's badge says it ([`projects-screen.md`](projects-screen.md#the-time-its-work-still-takes)), and no step of the plan, note or file |
+| `list_items(project, open?, kind?, offset, limit)` | `GET /api/projects/projects/items?address=` | `{items, totalCount, limitHit}`: a row per item in `seq` order, `{seq, kind, title, path, created_at, done_cause, for, urgent}`, a field that is none or false left out; the open items alone unless `open` is false, of `kind` alone where one is given |
+| `list_files(path?, offset, limit)` | `GET /api/projects/tree/entries?path=` | `{files: [{path, isDirectory}], totalCount, limitHit}`, folders first |
+| `find_files(path_pattern, offset, limit)` | `GET /api/projects/tree/matches?pattern=` | `{pattern, files, totalCount, limitHit}`, the paths in path order |
+| `read_file(path, start_line?, end_line?, tail_lines?)` | `GET /api/projects/tree/text?path=` | `{content, sha256, totalCount, limitHit, lineCut}` |
+| `find_repositories(text?)` | `GET /api/projects/repositories[?q=]` | `{repositories, unprojectable}`, the index, or with `text` the repositories whose `owner/Name` holds it, field for field the route's ([`controller.md`](controller.md#where-each-repository-sits)); an empty `text` is refused before any call |
+| `start_project(brief, title?, for?, autopilot?, unattended?)` | `POST /api/projects/projects` `{words, title?, for?, autopilot?, unattended?}` | `{id, folder, url}`, the draft |
+| `start_conversation(project, text)` | `POST /api/projects/conversations` `{address, words}` | the conversation, its first turn running |
+| `send(conversation, text)` | `POST /api/projects/conversations/<id>/messages` `{words}` | `{turn}`, the message's Turn's `seq` |
+| `get_response(conversation, wait_ms?)` | `GET /api/projects/conversations/<id>`, then `GET …/response` | `{turn, state, text}`, held (below) |
+| `get_conversation(conversation)` | `GET /api/projects/conversations/<id>` | the conversation |
+| `list_conversations(project?)` | `GET /api/projects/conversations[?address=]` | `{conversations}`, the calling environment's, in the order they opened |
+| `interrupt(conversation)` | `POST /api/projects/conversations/<id>/interrupt` | the conversation |
+| `end_conversation(conversation)` | `POST /api/projects/conversations/<id>/end` | the conversation, closed |
+| `load_workflow_views(views, ratios)` | `PUT /api/projects/dashboard/workflow` `{views, ratios}` | `{views, ratios, notes}`, each of the two `{added, changed, removed}` |
+| `find_work(words, kind?, project?)` | `GET /api/projects/dashboard/things` | `{words, as_of, things, total, notes, cut}`, at most ten things found by name, card or number ([below](#the-data-tools)) |
+| `read_work(thing, sections?, gap_min?)` | `GET /api/projects/dashboard/digest` | `{thing, kind, kind_name, name, project, as_of, now, figures, timeline, problems, cut}`, a thing's digest |
+| `read_view(state, things?, rows?)` | `GET /api/projects/dashboard/words` | `{address, as_of, shown, presentation, scope, window, by, order, measures, rows, total_rows, color, markers, notes, cut}`, what a view shows |
+| `describe_data(part, keys?, dimension?, state?, words?)` | `GET /api/projects/dashboard/master-data` | `{part, as_of, …, notes, cut}`, one part of the master data, the others none |
 
 The routes answer a list whole and the process pages it (`_page`): `offset`, and a `limit` of 100
 by default and 1,000 at most for `list_items` and `list_files`, 50 and 200 for `find_files`, a
@@ -788,7 +791,7 @@ conversation, so that the end of one closed already says how it closed. A send w
 the API is held for it. It holds until no turn of the conversation is in flight or `wait_ms` is
 over, `WAIT_MS_DEFAULT`, 900000 (15 min), where the call gives none, and `WAIT_MS_MAX`, 3600000
 (60 min), at most, a larger ask clamped and a negative one refused; 0 answers at once. Meanwhile it
-asks `GET /api/conversations/<id>` where the conversation stands every `POLL_SECONDS`, 2 s, each
+asks `GET /api/projects/conversations/<id>` where the conversation stands every `POLL_SECONDS`, 2 s, each
 ask answered at once under a 20 s timeout, and once no turn is in flight, or the wait is over, reads
 the reply once from `GET …/response`; a reply read `running` before the wait is over, a turn
 started between the ask and the read, is waited on. Every `PROGRESS_SECONDS`, 30 s, read after an
@@ -848,7 +851,7 @@ its blueprint's rules, and `tests/services/pilot_store/`, each tool's served sch
 `tests/services/test_session_scope.py` and each use's (`test_project_uses.py`, `test_job_use.py`, …), the effects `tests/services/test_effect_service.py`; the
 copies `tests/engine/test_attachments.py`. The fake controller serves the file routes
 ([`controller.md`](controller.md)), and the record's testing routes `POST
-/api/testing/items/<id>/registrations`, `…/worker-attachments`, `…/progress` and `…/debrief`
+/api/projects/testing/items/<id>/registrations`, `…/worker-attachments`, `…/progress` and `…/debrief`
 register a document, attach a file, replace the list of steps, each step's kind, mark,
 conversations and duration with it, and give the debrief as the worker's tools do; no testing route
 seeds timings, which a spec writes by `…/progress`'s steps going done; `…/writer-questions` asks a

@@ -33,7 +33,7 @@ new project's definition chat with nothing behind it on the server (D174; `NewPr
 `new-project.tsx`): the draft's head, "New project" and its Draft chip, the chat's empty state and
 its composer, the focus in its field, and beside them the side panel's Draft and Documents, both
 empty; on a phone a draft's tabs. Its words are kept in the browser until sent. Leaving it leaves
-nothing behind. Its first message is the draft's start (`useStartProject`, `POST /api/projects`,
+nothing behind. Its first message is the draft's start (`useStartProject`, `POST /api/projects/ui/projects`,
 [`projects.md`](projects.md#changing-them)), so that a message the server refuses makes nothing, its words back in the field. Sent, it
 stands at once as the person's message, a stand-in ([`chats.md`](chats.md)), on the new project's
 screen until the draft's chats are read and then on the draft's until its chat has streamed it;
@@ -114,7 +114,7 @@ a draft; there the project's own address takes their place in the entry once its
 rest of the path and the entry's state kept, on the same screen. `/projects/draft-new` is
 New project's, naming no project. The project's route resolves the address to the project's id
 (`useProjectIdAt`, `hooks/use-project-address.ts`): an id as it stands, else from the project
-lists' reads, else `GET /api/projects/lookup` ([`projects.md`](projects.md#reading-them)), read once; each resolution is kept for the
+lists' reads, else `GET /api/projects/ui/projects/lookup` ([`projects.md`](projects.md#reading-them)), read once; each resolution is kept for the
 page's life. The API and what the browser keeps name the project by that id, every link by the
 address (`useShownProject()`). The bare address is a phone's home (below); off a phone it opens the
 project the browser remembers while that project is in the list, else the list's first in the order
@@ -292,7 +292,7 @@ not, "Its run marks this step as in trouble: it may be stuck.", either sentence 
 left. " where the badge keeps the time; and `kind`, the running step's kind as its run published it, the first of
 several. None of the badge's figures on hover or press goes with it.
 
-**`GET /api/projects/<id>/estimates`** answers `{estimate, work_items: [{id, estimate}]}`, the time
+**`GET /api/projects/ui/projects/<id>/estimates`** answers `{estimate, work_items: [{id, estimate}]}`, the time
 the project's running work still takes as it reads now: the head's `estimate`, and each open work
 item's whose Session runs and that shows a badge, in timeline order (`ProjectService.estimates`). It
 reads no item's body, no timeline and no plan; an unknown id answers `404`. `useEstimates`

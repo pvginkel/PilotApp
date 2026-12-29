@@ -125,7 +125,7 @@ The errors alone are drawn until a person chooses otherwise in Options, where th
 *Error events* and *Other events*, each with its sign. The kinds, their order and which are errors
 are the answer's; a kind the page has no sign for, as one the labeller declares, has a dot.
 
-The events are a read of their own, `GET /api/dashboard/series/events`, asked once the series stands
+The events are a read of their own, `GET /api/projects/ui/dashboard/series/events`, asked once the series stands
 and never holding it up (`use-series-events.ts`). The strip's room is kept while they are on their
 way. A scope with no event says so in the strip's place. Where the read fails the strip is left out,
 and the line under the chart, Options and the banner, with its Retry, say so. A weekday's or an

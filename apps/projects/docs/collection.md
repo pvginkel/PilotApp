@@ -17,20 +17,20 @@ everyone signed in, the operator's own sessions included.
 
 ## The door
 
-The collector's routes are nine, under `/api/collector` (`backend/app/api/collector.py`):
+The collector's routes are nine, under `/api/projects/collector` (`backend/app/api/collector.py`):
 
-- **`GET /api/collector/inventory`**, what Pilot holds, which a walk asks for as it starts
+- **`GET /api/projects/collector/inventory`**, what Pilot holds, which a walk asks for as it starts
   ([below](#the-inventory));
-- **`POST /api/collector/publications`**, one transcript's publication, written in the request's
+- **`POST /api/projects/collector/publications`**, one transcript's publication, written in the request's
   transaction (`PublicationService.publish` in `backend/app/services/publication_service.py`);
-- **`POST /api/collector/labels`**, one transcript's labels alone, written the same way
+- **`POST /api/projects/collector/labels`**, one transcript's labels alone, written the same way
   (`PublicationService.publish_labels`, [below](#a-publication));
-- **`PUT /api/collector/vocabularies`**, the labeller's lists ([below](#the-labellers-vocabularies));
-- **`GET /api/collector/repositories`** and **`POST /api/collector/commits`**, the cursor of the
+- **`PUT /api/projects/collector/vocabularies`**, the labeller's lists ([below](#the-labellers-vocabularies));
+- **`GET /api/projects/collector/repositories`** and **`POST /api/projects/collector/commits`**, the cursor of the
   repositories' histories and one read of them ([below](#a-repositorys-commits));
-- **`GET /api/collector/files`** and **`PUT /api/collector/classes`**, the Files and the classes the
+- **`GET /api/projects/collector/files`** and **`PUT /api/projects/collector/classes`**, the Files and the classes the
   labeller gives them ([below](#the-files-classes));
-- **`POST /api/collector/walks`**, a walk's end, which a walk tells after its last publication
+- **`POST /api/projects/collector/walks`**, a walk's end, which a walk tells after its last publication
   ([below](#a-walks-end)).
 
 Their blueprint is registered on the app, not on the API blueprint, so the OIDC gate never sees
@@ -98,7 +98,7 @@ it.
 
 ## The inventory
 
-**`GET /api/collector/inventory`** answers `200` `{walk_interval_seconds, settling_seconds,
+**`GET /api/projects/collector/inventory`** answers `200` `{walk_interval_seconds, settling_seconds,
 transcripts, conversations}` (`InventorySchema` in `pilot_collection.inventory`,
 `PublicationService.inventory`), whole at every call. `transcripts` is every transcript Pilot
 holds, in one read, ordered by `session_id`, a main thread before its sub-agents'. Each transcript is
@@ -130,7 +130,7 @@ Pilot's ran, is not handed. The inventory's read is five statements however much
 
 ## A walk's end
 
-**`POST /api/collector/walks`**, with no body, stamps a Walk at that moment and answers `204`
+**`POST /api/projects/collector/walks`**, with no body, stamps a Walk at that moment and answers `204`
 (`WalkService.end`, `backend/app/services/walk_service.py`). The record keeps the latest 20 Walks,
 `walks` (`id`, `ended_at`), pruned at each end. A walk's end that never arrives loses nothing: the
 next compares against the last Walk kept. The collector's version is not kept with a Walk: a walk's
@@ -216,7 +216,7 @@ call's first was begun at <UTC ISO time>", and the same for `prompt` with "recei
 it carries again, and a time the collector reads must read the same at every walk of a file that
 only grew, or each growth costs a whole publication.
 
-**A call of its labels alone**, `POST /api/collector/labels` (`LabelsPublicationSchema` in
+**A call of its labels alone**, `POST /api/projects/collector/labels` (`LabelsPublicationSchema` in
 `pilot_collection.publication`), is a transcript Pilot holds as the collector read it, that only the
 labeller's version or stamp makes differ: its `session_id` and `agent_id`, `builds_on` as an
 appended call's, its `labelling`, the labeller's labels of the whole transcript, and a main thread's
@@ -275,7 +275,7 @@ names it (below).
 
 ## The labeller's vocabularies
 
-**`PUT /api/collector/vocabularies`** takes the labeller's lists whole, as the labeller declares
+**`PUT /api/projects/collector/vocabularies`** takes the labeller's lists whole, as the labeller declares
 them (`VocabulariesSchema` in `pilot_collection.vocabularies`, `VocabularyService.declare` in
 `backend/app/services/vocabulary_service.py`): `version`, the labeller's own version that declared
 them; `lists`, one field per list a label takes its value from, named after the reference entity it
@@ -411,11 +411,11 @@ A commit's lines are read from its repository's own history, which the collector
 ([`collector.md`](collector.md#the-clones)), and Pilot is the cursor
 (`RepositoryService`, `backend/app/services/repository_service.py`):
 
-- **`GET /api/collector/repositories`** answers `200` `{repositories}` (`RepositoriesSchema` in
+- **`GET /api/projects/collector/repositories`** answers `200` `{repositories}` (`RepositoriesSchema` in
   `pilot_collection.repositories`): every Repository Pilot holds by name, `{name, read}`, `read`
   the whole hash of every Commit a read of it gave, in hash order. A commit of its history not in
   `read` is one Pilot lacks; a Repository with none is read whole.
-- **`POST /api/collector/commits`** `{repository, read_at, commits}`, what one read gave: each
+- **`POST /api/projects/collector/commits`** `{repository, read_at, commits}`, what one read gave: each
   commit `{sha, made_at, subject, files}`, its whole hash, its author's time, which a rebase keeps,
   its subject as `%s` gives it, and its lines per file, `{path, lines_added, lines_removed}`, none
   for a merge commit; `read_at`, when the lines were read. Its `204`: each commit Pilot does not
@@ -445,10 +445,10 @@ publication beside the others, so that what a read ties no publication holds or 
 A File's class is the labeller's, from its repository's name and its path alone, the classes the
 labeller's declared File Classes, each with whether it counts:
 
-- **`GET /api/collector/files`** answers `200` `{files}` (`FilesSchema` in `pilot_collection.files`),
+- **`GET /api/projects/collector/files`** answers `200` `{files}` (`FilesSchema` in `pilot_collection.files`),
   every File Pilot holds by its Repository's name and its path, `{repository, path}`, in that
   order; with `unclassed=true`, those with no class. An `unclassed` that is no boolean is a `400`.
-- **`PUT /api/collector/classes`** `{classes}`, each `{repository, path, file_class}`: its `204` has
+- **`PUT /api/projects/collector/classes`** `{classes}`, each `{repository, path, file_class}`: its `204` has
   each File named hold the class named, only those that differed written and their number logged,
   "Took the classes of 412 files: 3 of them differed"; a File the call does not name keeps its
   class. A `400` is a File given twice, one Pilot does not hold, or a class the labeller does not
@@ -681,7 +681,7 @@ Test Runs and Suites, the groups and the conversations each adopts, and a reposi
 rules ahead of its starting list. `Builder.vocabularies()` is the declaration a collector sends
 ([above](#the-labellers-vocabularies)).
 
-**Its load.** `POST /api/testing/scenarios` `{scenario, projects}`, one of the record's testing
+**Its load.** `POST /api/projects/testing/scenarios` `{scenario, projects}`, one of the record's testing
 routes ([`projects.md`](projects.md#testing-it)), loads `supper`, `tally`, `weeks` or `long` on the
 projects given for those the scenario's sessions of Pilot's are on, by the scenario's name of each
 (`{"recipe-box": <a project's id>}`, none for `long`), its last moment the transaction's `now()`,
@@ -701,7 +701,7 @@ writing nothing. The fake collector serves each scenario loaded. A Playwright sp
 with `collection.loadScenario(scenario, projects)`, then ends a walk with `collection.walk()`
 (`frontend/tests/support/collection.ts`); a backend test takes the `service_user` fixture.
 
-**A walk's end.** `POST /api/testing/walks`, with no body, for a signed-in editor on every stage but
+**A walk's end.** `POST /api/projects/testing/walks`, with no body, for a signed-in editor on every stage but
 prd, as the record's testing routes are, ends a walk through the same service and answers `201`
 `{ended_at, announced}`, `announced` whether its `collection_changed` is sent. A spec that loaded a
 scenario posts it and waits for the event; a second post with no load between raises none. On a

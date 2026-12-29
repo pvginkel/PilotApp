@@ -57,14 +57,14 @@ A browser's subscription is a row of `push_subscriptions` ([`record.md`](record.
 them. The endpoints (`backend/app/api/web_push.py`, `backend/app/api/people.py`,
 `PushSubscriptionService`):
 
-- **`GET /api/web-push`** answers `{"public_key"}`, the stage's public key in base64url, which a
+- **`GET /api/projects/ui/web-push`** answers `{"public_key"}`, the stage's public key in base64url, which a
   browser subscribes with, or `null` where the deployment pushes nothing.
-- **`POST /api/people/self/push-subscriptions`**, its body `PushSubscription.toJSON()`, writes the
+- **`POST /api/projects/ui/people/self/push-subscriptions`**, its body `PushSubscription.toJSON()`, writes the
   browser's subscription for the caller and answers `204`; its `expirationTime` is not read. An
   endpoint that is no absolute http(s) URL, or keys that are not a P-256 public key and a 16-octet
   secret in base64url, are a `400`. An endpoint another person holds becomes the caller's, with
   these keys, as if turned on now.
-- **`DELETE /api/people/self/push-subscriptions?endpoint=<url>`** deletes the caller's
+- **`DELETE /api/projects/ui/people/self/push-subscriptions?endpoint=<url>`** deletes the caller's
   subscription of the endpoint and answers `204`; another person's of it stays.
 
 Both writes refuse a caller with no handle with `409` ([`sign-in.md`](sign-in.md)). Neither asks
@@ -96,7 +96,7 @@ handle:
   in the site settings takes at the next tap.
 - *Send me alarms*, a switch, the person's on every browser of theirs and on by default, whatever
   this browser's notifications. Its note names what alarms: KubeCoder out of reach for five
-  minutes, or the week's usage limit halting the work. **`PUT /api/people/self/alarms`**
+  minutes, or the week's usage limit halting the work. **`PUT /api/projects/ui/people/self/alarms`**
   `{alarms}` turns it and answers `200` with the person ([`sign-in.md`](sign-in.md)); it writes the
   switch alone. Off pushes the person no alarm; on again, a condition begun after their last alarm
   alerts at the alarms' next reconcile ([below](#the-alarms)).
@@ -161,7 +161,7 @@ once the week's halt held at the last end or after it, at the reading latest the
 later. The readings never change, so each process keeps what it read of those since that end, and a
 later read reads only the readings received since.
 
-**`GET /api/people/self/standing-notifications`** answers `{"tags", "read_at"}`; a caller with no
+**`GET /api/projects/ui/people/self/standing-notifications`** answers `{"tags", "read_at"}`; a caller with no
 handle is `409`.
 
 **A device closes** every notification of Pilot's whose `tag` the tags do not name and whose
@@ -199,12 +199,12 @@ beats with none ([`ui.md`](ui.md#the-shell)). Hidden, or two minutes without inp
 beacon, at once, or once a beat in flight is answered, so that it gets out as the page hides. A beat
 the network lost is a beat missed, and the next goes at its time.
 
-- **`POST /api/people/self/app-pages`** `{"project_id": <uuid> | null}` is a page's first beat: it
+- **`POST /api/projects/ui/people/self/app-pages`** `{"project_id": <uuid> | null}` is a page's first beat: it
   writes the page, showing the project or none, and answers `201` `{"id"}`.
-- **`PUT /api/people/self/app-pages/<id>`**, the same body, is each beat after it and answers
+- **`PUT /api/projects/ui/people/self/app-pages/<id>`**, the same body, is each beat after it and answers
   `204`. A page that has ended, by its away or its beat's ninety seconds, or another person's, is
   `404`, and the page then beats afresh with the first beat's POST.
-- **`POST /api/people/self/app-pages/<id>/away`** deletes the page and answers `204`; its body is
+- **`POST /api/projects/ui/people/self/app-pages/<id>/away`** deletes the page and answers `204`; its body is
   not read, so that `navigator.sendBeacon` carries it. A page that has ended is nothing to delete.
 
 An unknown project on either beat is `404`, and all three refuse a caller with no handle with
@@ -373,7 +373,7 @@ transaction, the reads let go before the pushes, and take no spacing.
 | `OUTAGE_ALARM_AFTER_SECONDS` | 300 | how long the controller stays unreachable before its alarm is due; 0 or more |
 
 With no key, nothing is pushed: the jobs `notification` and `alarm` and the timer `alarm-due` are
-not registered, `GET /api/web-push` answers `null`, and no browser can turn notifications on. A
+not registered, `GET /api/projects/ui/web-push` answers `null`, and no browser can turn notifications on. A
 page's beat and the switches still move the record. The two seconds between a member's pushes and a
 page's ninety seconds are constants, `NOTIFICATION_SPACING_SECONDS` and `EXPIRY_SECONDS`. Each
 deployed stage's key is in [`deployment.md`](../../../docs/deployment.md); the dev stack runs with none.
@@ -409,7 +409,7 @@ subscription in `PushSubscription.toJSON()`'s shape, its endpoint the fake's; `p
   and `web_push_service` makes the real service under it the container's (`web_push_of`). The
   served fake's `on_push` runs once, after it took the next push and before it answers it, a push
   in flight, and `hold(pushes)` holds each push in flight until that many are at once.
-- **For Playwright**, it is mounted at `/api/testing/push-service`
+- **For Playwright**, it is mounted at `/api/projects/testing/push-service`
   (`backend/app/api/testing_push_service.py`), which answers only with `FLASK_ENV=testing` on a
   `STAGE` other than `prd`: the subscriptions it issues have their endpoints under the mount, and
   its verbs are `POST …/fake/<verb>` with their keyword arguments as the JSON body. `unanswered`
@@ -432,6 +432,6 @@ subscription in `PushSubscription.toJSON()`'s shape, its endpoint the fake's; `p
   the notifications standing there, with the `read_at` each push carried, and sets the page's
   visibility (`hide()`, `foreground()`); a push shows only in a file under `test.use({ channel:
   'chromium', permissions: ['notifications'] })`, Chromium's full build. The record's testing read
-  `GET /api/testing/projects/<id>/sightings?handle=<handle>` ([`projects.md`](projects.md)) says
+  `GET /api/projects/testing/projects/<id>/sightings?handle=<handle>` ([`projects.md`](projects.md)) says
   what a member was alerted of, which the reconcile's push writes off the request that made the
   item wait.

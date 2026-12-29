@@ -1,21 +1,22 @@
 # The data tools' answers
 
 What the projects' work cost and how it went, in words: four routes of the dashboard's query engine
-([`dashboard.md`](dashboard.md)), under `/api/dashboard` beside the screen's, which the projects
-surface's four data tools call, one each ([`mcp.md`](mcp.md#the-data-tools)). No control of the
-screen calls them. Each reads the catalogue and the facts the screen's routes read, its reads of
-the facts under the engine's bounds, and answers in the words a session outside Pilot reads: what a
-view shows, the master data a view's state is written from, things found by words, and the digest
-of one thing. They read every project and write nothing, and no answer holds a transcript's text. As every route of the engine's, they
-answer a signed-in editor alone, `401` and `403` otherwise ([`sign-in.md`](sign-in.md)), and a read
-past the engine's bounds is its `409` ([`dashboard.md`](dashboard.md#the-bounds)).
+([`dashboard.md`](dashboard.md)), under `/api/projects/dashboard`, which the projects surface's four
+data tools call, one each ([`mcp.md`](mcp.md#the-data-tools)). No control of the screen calls them,
+and the screen's own are under `/api/projects/ui/dashboard`. Each reads the catalogue and the facts
+the screen's routes read, its reads of the facts under the engine's bounds, and answers in the words
+a session outside Pilot reads: what a view shows, the master data a view's state is written from,
+things found by words, and the digest of one thing. They read every project and write nothing, and no
+answer holds a transcript's text. As every route of the engine's, they answer a signed-in editor
+alone, `401` and `403` otherwise ([`sign-in.md`](sign-in.md)), and a read past the engine's bounds is
+its `409` ([`dashboard.md`](dashboard.md#the-bounds)).
 
 | Route | Tool | Answers |
 |---|---|---|
-| `GET /api/dashboard/words?state=&things=&rows=&budget=` | `read_view` | what a view shows ([below](#a-view-in-words); `words.py`, `WordsService`) |
-| `GET /api/dashboard/master-data?part=&keys=&dimension=&state=&words=&budget=` | `describe_data` | one part of the master data ([below](#the-master-data); `master_data.py`, `MasterDataService`) |
-| `GET /api/dashboard/things?words=&kind=&project=&budget=` | `find_work` | things found by words ([below](#things-found); `search.py`, `SearchService`) |
-| `GET /api/dashboard/digest?thing=&sections=&gap_min=&budget=` | `read_work` | a thing's digest ([below](#the-digest); `digest.py`, `DigestService`) |
+| `GET /api/projects/dashboard/words?state=&things=&rows=&budget=` | `read_view` | what a view shows ([below](#a-view-in-words); `words.py`, `WordsService`) |
+| `GET /api/projects/dashboard/master-data?part=&keys=&dimension=&state=&words=&budget=` | `describe_data` | one part of the master data ([below](#the-master-data); `master_data.py`, `MasterDataService`) |
+| `GET /api/projects/dashboard/things?words=&kind=&project=&budget=` | `find_work` | things found by words ([below](#things-found); `search.py`, `SearchService`) |
+| `GET /api/projects/dashboard/digest?thing=&sections=&gap_min=&budget=` | `read_work` | a thing's digest ([below](#the-digest); `digest.py`, `DigestService`) |
 
 `things`, `keys` and `sections` are repeated, one value each.
 
@@ -84,7 +85,7 @@ it. The tools send no `budget`.
 
 ## A view in words
 
-`GET /api/dashboard/words` reads the state as the screen does and tells it as its presentation
+`GET /api/projects/dashboard/words` reads the state as the screen does and tells it as its presentation
 draws it (`WordsService.view`): rows and a table through `RowsService.answer`, a series in order or
 over time through `SeriesService.answer`, the lanes through `LanesService.answer`, every row of the
 view read and the answer choosing what it tells. A state with faults is the engine's refusal
@@ -145,7 +146,7 @@ view read and the answer choosing what it tells. A state with faults is the engi
 
 ## The master data
 
-`GET /api/dashboard/master-data` answers one `part` of what a state may name, as it stands at the
+`GET /api/projects/dashboard/master-data` answers one `part` of what a state may name, as it stands at the
 call (`MasterDataService.part`), so that no tutorial lists it. The page reads its catalogue through
 its own route, whole ([`dashboard.md`](dashboard.md#the-catalogue)), and this one reads the same
 catalogue in the outside's words, within the cap:
@@ -182,7 +183,7 @@ Cannot list the values of "projct" because it is no dimension. Did you mean "pro
 
 ## Things found
 
-`GET /api/dashboard/things` searches every part that has things, in the catalogue's order, naming
+`GET /api/projects/dashboard/things` searches every part that has things, in the catalogue's order, naming
 none: the project, the Pilot session and each Work Unit Kind's part (`SearchService.find`). A
 part's `Thing` declares what a thing of it is found by: its `name`, its `texts` (a project's folder,
 a unit's key), its `card` (a project's ticket, a unit's card) and its `number` (a work item's
@@ -218,7 +219,7 @@ Cannot find work of the kind "erand" because no thing is of that kind. Did you m
 
 ## The digest
 
-`GET /api/dashboard/digest` reads one `thing` as the entry `f=<thing>` reads it
+`GET /api/projects/dashboard/digest` reads one `thing` as the entry `f=<thing>` reads it
 ([`dashboard.md`](dashboard.md#a-views-state)), in the `sections` asked for, of `now`, `figures`,
 `timeline` and `problems`, every one where none is named (`DigestService.read`). A part no view
 opens on, a key no thing of it has, or a token with `&` in it, is refused as a focus is, `400`

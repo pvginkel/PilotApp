@@ -11,10 +11,12 @@ Nothing in the app links to an editor: a person opens one at its address.
 
 ## A request's way
 
-The UI's nginx hands everything under `/code/` to the proxy over the pod's loopback, on port 3504,
-whatever the path's extension (`frontend/nginx.conf`). An editor's answer gets none of the headers
-nginx puts on Pilot's own pages, and nginx changes it in one way, its compression. A WebSocket may
-be quiet for an hour before nginx ends it. `/code` with no slash is the app's, as any path it does
+A request to the site comes to Core's page server, which passes it on to the UI's nginx as it is
+([`deployment.md`](../../../docs/deployment.md#the-sites-door)). The UI's nginx hands everything under
+`/code/` to the proxy over the pod's loopback, on port 3504, whatever the path's extension
+(`frontend/nginx.conf`). An editor's answer gets none of the headers that either puts on pages of its
+own, and is changed in one way, its compression, by the UI's nginx. A WebSocket may be quiet for an
+hour before either ends it. `/code` with no slash is the app's, as any path it does
 not know. In the dev stack and the browser suite Vite's proxy stands in nginx's place
 (`frontend/vite-proxy-extensions.ts`). Pilot's service worker answers nothing under `/code/`, so a
 page load there that the network fails shows the browser's own error ([`ui.md`](ui.md#the-pwa)).
@@ -197,4 +199,5 @@ fake controller, by the recipe in `Procfile.dev`.
   builds neither program: `cexec go apps/projects/codeproxy/scripts/build.sh` comes before it, and again after a
   change to `codeproxy/`, since a run ends with that line where a program is missing and says
   nothing where one is old.
-- **The page server.** `frontend/src/nginx.test.ts` pins its two locations.
+- **The page servers.** `frontend/src/nginx.test.ts` pins the two locations of the UI's nginx, and
+  Core's `tests/nginx.spec.ts` that its page server passes them on, a WebSocket's hour with them.

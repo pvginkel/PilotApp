@@ -375,7 +375,7 @@ end's, which holds the project's row: titled `title`, with no trigger Item, its 
 row naming the pass ([`record.md`](record.md)). It refuses as `continue_run` does in a finished or
 an archived project.
 
-**The testing route.** The record's `POST /api/testing/projects/<id>/work`, open on every stage but
+**The testing route.** The record's `POST /api/projects/testing/projects/<id>/work`, open on every stage but
 `prd`, places a work item through `start_work`, or by name through `start_work_in`
 ([`projects.md`](projects.md)), and the fleet's live check drives it
 ([`live-checks.md`](live-checks.md#the-fleets-live-check)).
@@ -609,7 +609,7 @@ Each is a work item's, by its id, which is its Session's, behind the API's `edit
 answers `200` with the item's work status as the timeline reads it ([`work.md`](work.md)), or `404`
 for an unknown Session.
 
-**`POST /api/sessions/<id>/stop`**, no body (`SessionStartService.stop`), stops it where it is, as
+**`POST /api/projects/ui/sessions/<id>/stop`**, no body (`SessionStartService.stop`), stops it where it is, as
 the signed-in person: the Session `stopped`, `stopped_at` now, `stopped_by_user_id` the person, no
 current line, its environment, when it has one, handed to the shutdown timer as a failed start's is
 (above), and a work item's slot given back. A usage halt's hard stop stops a running work item
@@ -637,7 +637,7 @@ take over ([`round-trip.md`](round-trip.md)), for one neither running, starting,
 turn has ended", "it is stopped already", "it has failed", "its session has ended"), and for a caller
 with no handle.
 
-**`POST /api/sessions/<id>/resume`**, no body (`SessionStartService.resume`), carries a stopped or
+**`POST /api/projects/ui/sessions/<id>/resume`**, no body (`SessionStartService.resume`), carries a stopped or
 failed work item on: a Turn of the server's own, `continue`, or the latest Turn's message while the
 Session has no conversation (D037), so that a failed start's Resume carries its brief, or while no
 Turn of it has gone out, so that a continuation's carries its message. Its Session's `error` and
@@ -669,7 +669,7 @@ start waits at the gate", "it is starting", "it is running", "its turn has ended
 ended"), for one whose stopped turn is
 still ending, until the interrupt's `result` is recorded, and in a finished or an archived project.
 
-**`POST /api/sessions/<id>/close`**, no body (`SessionStartService.close`), closes a worker's item
+**`POST /api/projects/ui/sessions/<id>/close`**, no body (`SessionStartService.close`), closes a worker's item
 for good, as the signed-in person ([`work.md`](work.md#closed-for-good)): one open and `stopped`,
 whoever stopped it, or `failed`, and one waiting on its documents, done at its turn's end, the latest
 run of its conversation, while a registered document of that conversation is open, whatever its
@@ -693,7 +693,7 @@ ended" and "its session has ended". The brain's `stop_work` with a `reason`, and
 `replaces`, make the same close, by Pilot, first stopping, by Pilot, one that runs, starts or is
 held, or is idle with its nudge owed ([`mcp.md`](mcp.md)).
 
-**`POST /api/sessions/<id>/retry`**, no body (`JobService.retry`), is a job's in Resume's place: for
+**`POST /api/projects/ui/sessions/<id>/retry`**, no body (`JobService.retry`), is a job's in Resume's place: for
 a job of Pilot's own that `failed` or is `stopped`, whoever stopped it, its work item open and not
 retried, it places a fresh job for the same trigger, trigger item and title, in a fresh
 conversation, at the project's next place, behind every job of the project already waiting, its
@@ -720,7 +720,7 @@ close of the open items and before each one's close of the chat and the conversa
 alone (D068). The project's open chat's Session and every open conversation's are locked first, whatever
 their state, since a message's send moves one under that lock alone ([`chats.md`](chats.md),
 [`conversations.md`](conversations.md)). The chat's own Stop,
-`POST /api/projects/<id>/chat/stop`, stops its Session as Stop stops a work item's, by any person
+`POST /api/projects/ui/projects/<id>/chat/stop`, stops its Session as Stop stops a work item's, by any person
 (`stop_chat`, [`chats.md`](chats.md)). The brain's `stop_work` stops a work item as Stop does, by
 Pilot, or with a `reason` closes it for good (above), and is refused a job's as Stop is
 ([`mcp.md`](mcp.md)). Finish and Archive stop a job as they
@@ -844,26 +844,26 @@ it.
 
 ## The stream
 
-A browser follows a Session on the one SSE connection it holds, `/api/sse/stream?request_id=<id>`
+A browser follows a Session on the one SSE connection it holds, `/api/projects/ui/sse/stream?request_id=<id>`
 ([`sign-in.md`](sign-in.md)), and reads its history by REST. A view subscribes first, then reads the
 records by page: what it subscribed after comes live, what came before it reads, and a record it
 gets both ways is the same `seq`. The routes are behind the API's `editor` gate and the Session's
 use's reader check (`SessionRecordService.require_reader`, `SessionUse.admit_reader`), which the
 project's uses pass for whoever the gate admits, and each answers `404` for an unknown Session.
 
-- `GET /api/sessions/<id>/records?after=<seq>&limit=<n>` answers `{records, ended}`: the records
+- `GET /api/projects/ui/sessions/<id>/records?after=<seq>&limit=<n>` answers `{records, ended}`: the records
   after `after` (0 by default), at most `limit` (200 by default, 1 to 1,000), in order. `ended` is
   true when the page holds the last record and the Session is `ended` or `failed`.
-- `GET /api/sessions/<id>/turns` answers `{turns}`, the Session's Turns in order, each `{turn, at,
+- `GET /api/projects/ui/sessions/<id>/turns` answers `{turns}`, the Session's Turns in order, each `{turn, at,
   author, message}`: its number from 1, when it was sent (its `started_at`), its author's handle,
   null for the server's own, and what was sent, the server's own message, such as a work item's
   brief or its continuation, or a person's words as the agent read them. No record carries what a
   Turn of the server's own was sent; the session log reads it here ([`work.md`](work.md)).
-- `POST /api/sessions/<id>/stream` `{request_id, view}` opens a view of the Session's live frames on
+- `POST /api/projects/ui/sessions/<id>/stream` `{request_id, view}` opens a view of the Session's live frames on
   the caller's connection: `204`; `409` `NOT_CONNECTED` when this process holds no connection under
   `request_id`, the browser's stream just dropped and its next not open yet, to retry; `403` for
   another user's connection.
-- `DELETE /api/sessions/<id>/stream`, the same body, closes the view, `204`, and the connection
+- `DELETE /api/projects/ui/sessions/<id>/stream`, the same body, closes the view, `204`, and the connection
   leaves the Session's channel once it holds no view of it; `403` for another user's connection, and
   a request id with no connection answers `204`.
 

@@ -18,8 +18,10 @@ it is [`dashboard-screen.md`](dashboard-screen.md), with its charts
 ([`dashboard-charts.md`](dashboard-charts.md)) and its drawer and reader
 ([`dashboard-reader.md`](dashboard-reader.md)).
 
-Every route is under `/api/dashboard` (`dashboard.py`, `dashboard_charts.py`, `dashboard_items.py`,
-`dashboard_data.py` and `dashboard_store.py` in `backend/app/api/`), for a signed-in editor ([`sign-in.md`](sign-in.md)):
+The routes that the screen calls are under `/api/projects/ui/dashboard` (`dashboard.py`,
+`dashboard_charts.py`, `dashboard_items.py` and `dashboard_store.py` in `backend/app/api/`), and the
+five that Pilot's MCP server calls, the data tools' four (`dashboard_data.py`) and the workflow's
+load, under `/api/projects/dashboard`. Each is for a signed-in editor ([`sign-in.md`](sign-in.md)):
 `401` with no one signed in and `403` without the role, on every route below.
 
 ## The catalogue
@@ -146,7 +148,7 @@ only where what it names reads under the rest of the catalogue, its measures, it
 amount's figure, and a ratio only under a key no built-in ratio has: one that does not is left out,
 so a state naming it drops it with a note.
 
-**`GET /api/dashboard/catalogue?part=`** answers one part: `dimensions`, each with its closed list
+**`GET /api/projects/ui/dashboard/catalogue?part=`** answers one part: `dimensions`, each with its closed list
 of values where it has one and the markers; `measures`, the facts, figures, aggregates, grains and
 ratios; `time`, the ranges, the zone, the sitting's gap and `quota_weeks`, every quota week the
 record holds, newest first, read from the record at each call: each its `starts_at`, the key a
@@ -222,7 +224,7 @@ written, its case aside, by the edits between them, a swap of two neighbouring l
 one: within a third of its length, at least one edit and at most three, the nearest three at most.
 A dimension, a measure, an aggregate, a value and a thing's key are matched alike.
 
-**`GET /api/dashboard/address?state=&fix_time=`** answers `{address, look, notes}`: the view's
+**`GET /api/projects/ui/dashboard/address?state=&fix_time=`** answers `{address, look, notes}`: the view's
 address, `#dash/` and the state in its normal form, the state taken with `#dash/` before it or
 without, its look-only parts as that form writes them, and the notes. `fix_time` writes the time
 range as it stands now (`planner.fixed`): a range of days as its two dates, a range of quota weeks
@@ -270,16 +272,16 @@ text: the page writes them.
 
 | Route | Answers |
 |---|---|
-| `GET /api/dashboard/rows` | each measure on every row of the By and on the All row, split by the color, in the view's sort; each row with its `next`, the By a click on it moves to, one of the four parts that carry an instant with its `at`, and a Call's with its `conversation` (`rows.py`) |
-| `GET /api/dashboard/series` | a view in order or over time: its latest points along the axis, with how many there are, each measure as a panel with its dots, outliers, rolling band and median, the points' colors and the markers (`series.py`) |
-| `GET /api/dashboard/series/events` | a series' events strip: each point's events by kind and how many are errors, apart from the series so that it never holds the chart up (`strip.py`) |
-| `GET /api/dashboard/lanes` | a lane per row of the By that holds Calls, with each measure, its runs, its waits and its events, and `run_color`, what the runs are colored by (`lanes.py`) |
-| `GET /api/dashboard/items` | the items of the row selected, else of every row, at the view's grain, or an opened item's calls (`items.py`) |
-| `GET /api/dashboard/conversations/<transcript_id>/calls` | every Call of one thread over all time, in its file's order, each with its events and whether the view's window and scope hold it; `404` for a thread the record lacks |
-| `GET /api/dashboard/values?dimension=&search=` | one attribute's values for a filter's pane, at once ([below](#the-two-counts)) |
-| `POST /api/dashboard/counts/attributes`, `…/counts/quick-filters` | `202`: By's counts and the quick filters' counts, each a task ([below](#the-two-counts)) |
-| `GET /api/dashboard/conversations/<transcript_id>/reading`, `…/reading/texts`, `…/reading/block` | a conversation in the reader ([below](#a-conversations-reading)) |
-| `GET /api/dashboard/words`, `…/master-data`, `…/things`, `…/digest` | the data tools' answers: a view in words, the master data, things found and a thing's digest, which no control of the screen calls ([`data-tools.md`](data-tools.md)) |
+| `GET /api/projects/ui/dashboard/rows` | each measure on every row of the By and on the All row, split by the color, in the view's sort; each row with its `next`, the By a click on it moves to, one of the four parts that carry an instant with its `at`, and a Call's with its `conversation` (`rows.py`) |
+| `GET /api/projects/ui/dashboard/series` | a view in order or over time: its latest points along the axis, with how many there are, each measure as a panel with its dots, outliers, rolling band and median, the points' colors and the markers (`series.py`) |
+| `GET /api/projects/ui/dashboard/series/events` | a series' events strip: each point's events by kind and how many are errors, apart from the series so that it never holds the chart up (`strip.py`) |
+| `GET /api/projects/ui/dashboard/lanes` | a lane per row of the By that holds Calls, with each measure, its runs, its waits and its events, and `run_color`, what the runs are colored by (`lanes.py`) |
+| `GET /api/projects/ui/dashboard/items` | the items of the row selected, else of every row, at the view's grain, or an opened item's calls (`items.py`) |
+| `GET /api/projects/ui/dashboard/conversations/<transcript_id>/calls` | every Call of one thread over all time, in its file's order, each with its events and whether the view's window and scope hold it; `404` for a thread the record lacks |
+| `GET /api/projects/ui/dashboard/values?dimension=&search=` | one attribute's values for a filter's pane, at once ([below](#the-two-counts)) |
+| `POST /api/projects/ui/dashboard/counts/attributes`, `…/counts/quick-filters` | `202`: By's counts and the quick filters' counts, each a task ([below](#the-two-counts)) |
+| `GET /api/projects/ui/dashboard/conversations/<transcript_id>/reading`, `…/reading/texts`, `…/reading/block` | a conversation in the reader ([below](#a-conversations-reading)) |
+| `GET /api/projects/dashboard/words`, `…/master-data`, `…/things`, `…/digest` | the data tools' answers: a view in words, the master data, things found and a thing's digest, which no control of the screen calls ([`data-tools.md`](data-tools.md)) |
 
 - **The rows.** A row is a value of the By any statement reads, `n` its items with a value. A ratio
   is its two sides divided in the process, none over none or zero. The rows that hold the focus come
@@ -417,8 +419,8 @@ Every read of the engine runs inside `Bounds.read` (`bounds.py`, the container's
   `DASHBOARD_STATEMENT_TIMEOUT_SECONDS` from the moment the state's check begins, and every read of
   one answer shares it, an entry's read and the answer's own: before each statement is sent its
   `statement_timeout` is set, `SET LOCAL`, to what is left. So the wait for a slot and the
-  statements together end within the timeout, by default below the 60 s the proxies in front of
-  `/api/` wait for an answer. Both are per transaction, as the pooler in transaction mode requires
+  statements together end within the timeout, by default below the 60 s that the UI's nginx waits for
+  an answer under `/api/`. Both are per transaction, as the pooler in transaction mode requires
   ([`deployment.md`](../../../docs/deployment.md#the-databases)).
 - **`work_mem` is never raised**: every statement runs at the cluster's own.
 - **A view's reads parallel, a count's serial**: a view's read, the one a person waits on, runs at
@@ -474,10 +476,10 @@ holds, to the caller alone, as `task_event`. A task is held to the engine's time
 time, never whole, so no count is refused for the task's length. Both POSTs take `request_id`, the
 stream the page asks on: the task is cancelled once that stream ends, nobody then listening for its
 answer, and a stream this process does not hold is a `409` `NOT_CONNECTED`. Its caller cancels it
-too, `POST /api/tasks/<task_id>/cancel`. A cancelled task stops at the statement it runs, reads no
+too, `POST /api/projects/ui/tasks/<task_id>/cancel`. A cancelled task stops at the statement it runs, reads no
 further and never answers; one cancelled before a worker takes it never runs.
 
-- **By's counts**, `POST /api/dashboard/counts/attributes`, asked when By's panel opens: each
+- **By's counts**, `POST /api/projects/ui/dashboard/counts/attributes`, asked when By's panel opens: each
   dimension's count of values in the view's scope, none counting as one, under every chip, its own
   included, so that a drilled project reads one; an order dimension counts as its part. Each
   dimension is counted on the first fact that offers it: one whose values are open in a statement
@@ -485,12 +487,12 @@ further and never answers; one cancelled before a worker takes it never runs.
   statement, those with a closed list together, and a fact's own part with its first statement.
   Each statement's counts come as a `progress_update` whose `data` holds them alone, then every
   count as the task's result.
-- **The quick filters' counts and amounts**, `POST /api/dashboard/counts/quick-filters`, asked with
+- **The quick filters' counts and amounts**, `POST /api/projects/ui/dashboard/counts/quick-filters`, asked with
   the view: each quick filter's count of what it keeps and its amount's figure summed over it, in
   the view's scope and under the quick filters that are on, so that one that is on narrows the
   others'. One on the By's rows, the outlier rows' or a threshold's, counts the By's rows it keeps.
   Its result comes whole.
-- **A filter's pane**, `GET /api/dashboard/values?state=&dimension=&search=`, answers at once: one
+- **A filter's pane**, `GET /api/projects/ui/dashboard/values?state=&dimension=&search=`, answers at once: one
   attribute's values in the view's scope without the attribute's own chips, so that its other
   values show, each with its rows and their cost, the largest cost first, a time's in its order, at
   most 200 with the count of all; `search` keeps those whose label or key holds its words.
@@ -596,14 +598,14 @@ a note. The server holds no view tab and nothing of a By's look.
 
 | Route | |
 |---|---|
-| `POST /api/dashboard/saved-views` `{name, state, note?}` | save a view, `201` made or `200` replaced, with the notes |
-| `PATCH`, `DELETE /api/dashboard/saved-views/<id>` | rename, remove a saved view |
-| `PUT`, `DELETE /api/dashboard/saved-views/<id>/star` | the caller's star |
-| `GET /api/dashboard/favourites` | the caller's stars and favourite dimensions |
-| `POST /api/dashboard/favourites/dimensions` `{menu, dimension}`, `DELETE` with the two as its query | a favourite in By's list (`by`) or Color's (`color`) |
-| `POST /api/dashboard/quick-filters` `{label, chip, amount?, note?}`, `DELETE …/<id>` | make, remove a quick filter |
-| `POST /api/dashboard/custom-ratios` `{name, numerator, denominator, format, note?}`, `PUT`, `DELETE …/<id>` | make, change, remove a person's ratio |
-| `PUT /api/dashboard/workflow` `{views, ratios}` | the workflow's load, the service user's alone ([below](#the-workflows-load)) |
+| `POST /api/projects/ui/dashboard/saved-views` `{name, state, note?}` | save a view, `201` made or `200` replaced, with the notes |
+| `PATCH`, `DELETE /api/projects/ui/dashboard/saved-views/<id>` | rename, remove a saved view |
+| `PUT`, `DELETE /api/projects/ui/dashboard/saved-views/<id>/star` | the caller's star |
+| `GET /api/projects/ui/dashboard/favourites` | the caller's stars and favourite dimensions |
+| `POST /api/projects/ui/dashboard/favourites/dimensions` `{menu, dimension}`, `DELETE` with the two as its query | a favourite in By's list (`by`) or Color's (`color`) |
+| `POST /api/projects/ui/dashboard/quick-filters` `{label, chip, amount?, note?}`, `DELETE …/<id>` | make, remove a quick filter |
+| `POST /api/projects/ui/dashboard/custom-ratios` `{name, numerator, denominator, format, note?}`, `PUT`, `DELETE …/<id>` | make, change, remove a person's ratio |
+| `PUT /api/projects/dashboard/workflow` `{views, ratios}` | the workflow's load, the service user's alone ([below](#the-workflows-load)) |
 
 A state, a chip or a ratio's side with faults is the refusal's `400`, every fault of both sides of
 a ratio named at once. A write of a quick filter or a ratio drops the process's catalogue once it
@@ -622,7 +624,7 @@ seed's load.
 The workflow's system views and its ratios, those that name a declared kind or value, come from a
 file the workflow's plugin keeps; Pilot's image holds nothing of it. The plugin's command reads the
 file and hands its entries to the tool `load_workflow_views` on the projects surface
-([`mcp.md`](mcp.md#the-projects-surface)), which calls **`PUT /api/dashboard/workflow`** as the
+([`mcp.md`](mcp.md#the-projects-surface)), which calls **`PUT /api/projects/dashboard/workflow`** as the
 service user (D272); a person calling it is a `409`. After a load the workflow's views and ratios
 are the entries, each by its key: an entry a row holds changes that row in place, a view keeping its
 stars; a new key is added; a row whose key the entries no longer hold is removed, a view's stars with
@@ -715,7 +717,7 @@ proved on the suite's PostgreSQL, a statement held running behind a table's lock
 (`tests/support/dashboard.py`, `locked`), a view's read under Waitress serving the app, its client
 gone.
 
-**The bounds on a running backend.** `PUT /api/testing/dashboard-bounds`, in testing mode alone
+**The bounds on a running backend.** `PUT /api/projects/testing/dashboard-bounds`, in testing mode alone
 (`backend/app/api/testing_dashboard_bounds.py`), takes, each left out what the app booted with, for
 the reads that start from then on:
 
@@ -736,7 +738,7 @@ collector's readings route as the collector does, its bearer, its version's `426
 `TRANSCRIPT_GONE`, `304` and the gzipped reading with its `ETag`, so that no suite asks a collector.
 Under pytest the fixture `fake_collector` serves it on a free port and `readings_service` reads it
 into the test's `tmp_path` (`tests/conftest.py`, `tests/support/fake_collector.py`). For Playwright
-it is mounted at `/api/testing/collector`, in testing mode on a stage other than prd, and each
+it is mounted at `/api/projects/testing/collector`, in testing mode on a stage other than prd, and each
 backend's `COLLECTOR_URL` and `COLLECTOR_TOKEN` point at its own mount
 (`frontend/tests/support/backend-env-extensions.ts`). It serves the readings of the scenario a load
 handed it, each the collector's own reading of the scenario's files, so a reading's calls are the

@@ -8,7 +8,7 @@ and its session log; its progress, the time it still takes, its debrief and the 
 
 The brain places one with `add_item`, started on add by its repository or in an environment it
 names ([`mcp.md`](mcp.md), [`sessions.md`](sessions.md)), and the record's testing route
-`POST /api/testing/projects/<id>/work` places one so, on every stage but
+`POST /api/projects/testing/projects/<id>/work` places one so, on every stage but
 `prd` ([`projects.md`](projects.md)). The app places one itself as a run's continuation:
 the close that leaves none of the documents a work item's run registered open places the work item
 that continues its conversation, titled as the run, on its plan task while the plan still has it,
@@ -209,7 +209,7 @@ A worker's run nobody will carry on is closed for good (D313): one open and `sto
 stopped it, or `failed`; and one waiting on its documents, done at its turn's end, the latest run
 of its conversation, while a registered document that a run of that conversation registered is
 open (`waiting_on_documents`, above), whatever its Session's state. A person's Close calls
-`POST /api/sessions/<id>/close` ([`sessions.md`](sessions.md)): beside an open one's Resume (above),
+`POST /api/projects/ui/sessions/<id>/close` ([`sessions.md`](sessions.md)): beside an open one's Resume (above),
 and among the actions of a waiting one's done line (D314, below). Pilot closes one through
 `stop_work` with a `reason`, a run it replaced or one a person dropped, and through `add_item`'s
 `replaces` with a `reason`, which closes the run it names in the call that adds the one taking its
@@ -442,7 +442,7 @@ Past it, after a run that failed or was stopped, and for a Retry, the run is fre
 brief. A resume the controller refuses fails the run at its create ([`waits.md`](waits.md)).
 
 **Retry.** A job `failed` or `stopped`, whoever stopped it, its work item open, offers Retry (D078,
-`POST /api/sessions/<id>/retry`, [`sessions.md`](sessions.md)): a fresh job for the same trigger,
+`POST /api/projects/ui/sessions/<id>/retry`, [`sessions.md`](sessions.md)): a fresh job for the same trigger,
 trigger item or Pilot Note, and title, at the project's next place, behind every job already waiting, briefed as it
 starts from the record as it then stands. Its brief reads its trigger's instant from the first job
 of its chain, so a retried setup still says when the project was created, and an `item_done`
@@ -581,7 +581,7 @@ the session on the browser's SSE connection, reads the records by page from the 
 the frames that came meanwhile, a record it got both ways once ([`sessions.md`](sessions.md) has the
 routes). A read or a subscribe that fails drops the stream, which reopens after its last record, and
 so does a new SSE connection. The stream's `end` ends nothing here: the tail follows `work`. What
-each turn was sent is read apart, from `GET /api/sessions/<id>/turns` (`useSessionTurns`,
+each turn was sent is read apart, from `GET /api/projects/ui/sessions/<id>/turns` (`useSessionTurns`,
 `hooks/use-session-turns.ts`), since no record carries a server's turn's message, and read again once
 a record names a turn the last read did not hold, at each move of the work item's state, whose event
 follows the commit that stores a held Turn, and at every open of the log; the log merges the two by

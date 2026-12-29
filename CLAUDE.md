@@ -55,9 +55,10 @@ The databases stay as they are. This section goes once no environment has the ol
   orchestrator (`tools/suite_runner/`, CI's entry point to the apps' suites); the `Procfile.dev` dev
   stack and its `scripts/dev.py` launcher; the `Jenkinsfile`; and the `Jenkinsfile.architecture`
   that publishes the hand-authored model in `docs/architecture/`.
-- **`apps/core/`** — Core, the app that Pilot's other apps are to stand on: its `backend/`, on a
-  database of its own, and its `frontend/`, with a health check, one page and no feature. A path
-  into it is written from the root.
+- **`apps/core/`** — Core, the app that Pilot's other apps are to stand on: its `frontend/`, whose
+  nginx is the page server that Pilot's address leads to, passing the site on to today's app, and its
+  `backend/`, on a database of its own, with a health check and no feature. A path into it is written
+  from the root.
 - **`apps/projects/`** — today's app, in the five folders below, and its docs, in
   `apps/projects/docs/`; `docs/` has those on the whole repository. A path in either, or further down
   this file, that begins with one of the five, as `backend/app/`, counts from here. A command has the
@@ -122,7 +123,7 @@ template-owned file to add app behaviour; use the extension points instead:
 
 | Need | Put it in |
 |------|-----------|
-| New API endpoints | `apps/projects/backend/app/api/`, registered in `register_blueprints()` in `apps/projects/backend/app/startup.py` |
+| New API endpoints | `apps/projects/backend/app/api/`, registered in `register_blueprints()` in `apps/projects/backend/app/startup.py`, on the blueprint of [who calls it](apps/projects/docs/change-rules.md#the-apis-addresses) |
 | New services | `apps/projects/backend/app/services/`, wired in `apps/projects/backend/app/services/container.py` |
 | New screens | a route under `apps/projects/frontend/src/routes/_shell/`; tokens in `apps/projects/frontend/src/styles/app-theme.css` ([`apps/projects/docs/ui.md`](apps/projects/docs/ui.md)) |
 | Side effects after a request's commit | `after_commit()` from `apps/projects/backend/app/utils/after_commit.py` |
@@ -234,7 +235,7 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 
 - [`docs/change-discipline.md`](docs/change-discipline.md): the rules every change obeys, which
   layer a test belongs in and what an app may take from another among them.
-- [`apps/projects/docs/change-rules.md`](apps/projects/docs/change-rules.md): the app's own rules for a change beside those: its server's jobs, its projection, engine and ids, its surfaces, and the dashboard kept apart.
+- [`apps/projects/docs/change-rules.md`](apps/projects/docs/change-rules.md): the app's own rules for a change beside those: its server's jobs, its projection, engine and ids, its API's addresses, its surfaces, and the dashboard kept apart.
 - [`apps/projects/docs/unit-tests.md`](apps/projects/docs/unit-tests.md): the frontend's unit suite and how a test is written for it.
 - [`docs/suites.md`](docs/suites.md): the gate and the suites: what a phase's gate runs, how a test is named, a run by hand, the lock, flaky tests.
 - [`docs/slice-delivery.md`](docs/slice-delivery.md): how a slice is pushed, its build and its rollout on `pilot-dev`.

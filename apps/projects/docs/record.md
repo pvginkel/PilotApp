@@ -630,7 +630,7 @@ row a `set_progress` or `seed_step_timings` call writes when it first names the 
 ([`mcp.md`](mcp.md)).
 
 The labeller's lists are tables too, sixteen, and no revision writes them either: the labeller
-declares them, through the collector, by `PUT /api/collector/vocabularies`
+declares them, through the collector, by `PUT /api/projects/collector/vocabularies`
 ([`collection.md`](collection.md#the-labellers-vocabularies)), so that Pilot's code names none of
 their values. Fourteen are its own: `work_unit_kinds`, `unit_outcomes`, `rework_kinds`,
 `unit_measures` (with `unit`, what it counts), `segment_kinds`, `wait_causes`, `call_classes`,

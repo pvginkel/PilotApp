@@ -31,7 +31,7 @@ conversation's column (`chats.conversation`): the chat its address names, or a n
 Chat's tab in the top bar ([`ui.md`](ui.md#the-shell)) is message-square-text, "Chat" its tooltip,
 and goes to `#chat/` at the app's path (`chatScreenHref`). Its dot, on the icon's corner, stands
 while any chat holds a reply the signed-in person has not seen (`useChatTabDot`,
-`frontend/src/hooks/use-chat-tab-dot.ts`): `GET /api/standalone-chats/unread`, read from the page's
+`frontend/src/hooks/use-chat-tab-dot.ts`): `GET /api/projects/ui/chat/unread`, read from the page's
 load whether Chat has shown or not, so the same on every device of the person's and each person's
 own. It is read again on `standalone_chat_changed` (a turn's end and a chat made, which every person
 hears, and the person's own read mark, which their own connections hear), as the stream comes up,
@@ -61,7 +61,7 @@ with the rows: the find field, "Find a chat" ([`ui.md`](ui.md#the-shared-pieces)
 `chats.list.new`), which opens the picker's modal; and KubeCoder's icon (`chats.list.envs`), which
 opens the Environments popup, pressed while it is open.
 
-Its rows are the chats as `GET /api/standalone-chats` reads them (`useChatList`,
+Its rows are the chats as `GET /api/projects/ui/chat` reads them (`useChatList`,
 `frontend/src/hooks/use-chat-list.ts`), everyone's, by their last message, newest first, twenty to
 a page, then the ghost button "<n> more", which reads the next twenty; with find text the server's
 matches over every chat, paged the same way, a change of the text starting again at one page, the
@@ -105,7 +105,7 @@ between alone, the page taking the width once the drag ends. A press that moved 
 ## A conversation
 
 `ChatConversation` (`frontend/src/components/chats/chat-conversation.tsx`) draws the chat at
-`#chat/<id>`, from `GET /api/standalone-chats/<id>` (`useOpenChat`, `use-open-chat.ts`), read
+`#chat/<id>`, from `GET /api/projects/ui/chat/<id>` (`useOpenChat`, `use-open-chat.ts`), read
 again on the chat's `standalone_chat_changed`, on `fleet_changed`, as the stream comes up and as
 the window regains the focus.
 
@@ -135,7 +135,7 @@ nothing stands in the column but this page's messages on their way, and "The cha
 stands while the latest read of either failed.
 
 **Seen.** Shown at its end, the page visible and Chat in view, the chat is marked seen whenever the
-server says it unread (`PUT /api/standalone-chats/<id>/read`; `useChatSeen` and `useChatRowDot`,
+server says it unread (`PUT /api/projects/ui/chat/<id>/read`; `useChatSeen` and `useChatRowDot`,
 `use-chat-acts.ts`), by the seen rule a project's chat shares (`useSeen`, `use-seen.ts`, keyed here
 by the chat); the answer goes into the open chat and every list page, and the server tells the
 person's other devices (`read`). A failed mark is made again once the chat shows at its end again.
@@ -143,7 +143,7 @@ person's other devices (`read`). A failed mark is made again once the chat shows
 **Its composer** (`ChatComposer`, `chat-composer.tsx`) lies over the column's foot once the chat is
 read: the shared composer ([`chats.md`](chats.md#the-chat-tab)), its party the chat's, at its foot's
 right the chat's own model and effort, fixed at its first Send, with no `…` menu. Its message goes
-to the chat whoever started it, `POST /api/standalone-chats/<id>/messages`, a stopped chat's
+to the chat whoever started it, `POST /api/projects/ui/chat/<id>/messages`, a stopped chat's
 resuming it. A message stands at the transcript's end from its Send, in the latest run while that is
 open, else after the last run, until its record takes its place, and Send takes the column back to
 its end. While the party answers Stop stands in Send's place in every viewer's composer, whoever
@@ -173,7 +173,7 @@ land, its start asked then.
 
 **The start.** An environment and a folder landing on the line, the one folder a read takes at
 once among them, ask Pilot's start for a person of the environment, whatever its status (`POST
-/api/environments/<env_id>/start`, [`controller.md`](controller.md#the-start-for-a-person)), so
+/api/projects/ui/environments/<env_id>/start`, [`controller.md`](controller.md#the-start-for-a-person)), so
 that it comes up while the first message is written (D360). The start goes on in the background and
 the new chat shows nothing of it (D361): nothing waits on its answer, a start that fails shows
 nothing, and only a request that fails is the query client's toast. Nothing else is recorded at the
@@ -183,13 +183,13 @@ with its reason, the chat made and stopped
 ([`standalone-chats.md`](standalone-chats.md#chats-use)).
 
 **The model and effort.** At the foot's left the `…` menu (`RunsOnMenu`, `runs-on-menu.tsx`, "The
-chat’s menu"), from `GET /api/standalone-chats/offer`: *Model* (Sonnet, Opus, Fable) and *Effort*
+chat’s menu"), from `GET /api/projects/ui/chat/offer`: *Model* (Sonnet, Opus, Fable) and *Effort*
 (Low, Medium, High, Extra, Max), in the offer's order, a check on the one chosen, the server's
 default while none is, and "Default" beside it. It opens upward over the chat, flush with the box's
 left edge; a pick keeps it open, so that both can be set, and a press outside it or Esc closes it,
 the focus back in the field. What is picked shows at the foot's right.
 
-**The first Send** makes the chat on the pick, the model and the effort (`POST /api/standalone-chats`,
+**The first Send** makes the chat on the pick, the model and the effort (`POST /api/projects/ui/chat`,
 `useStartChat`): the message stands at once at the column's end, its words out of the field, which
 takes the next meanwhile. Made, the chat's answer is the open chat's read, the message stands on
 under the chat's key with what was typed since, and the pick and the model and effort are reset;
@@ -213,7 +213,7 @@ its `repo` switch ([`environments.md`](environments.md#the-environment-picker)):
 managed ones behind the swap row, no Pilot row and no folder screen, a pick the environment alone,
 taken at once, whether it runs or not, with no start. One modal stands at a time, New chat's or
 this one, which closes too as another chat opens and as the chat's environment is no longer gone.
-A pick closes it and binds the chat, `PUT /api/standalone-chats/<id>/environment` (`useBindChat`),
+A pick closes it and binds the chat, `PUT /api/projects/ui/chat/<id>/environment` (`useBindChat`),
 to that environment in its own folder for everyone; the composer takes the focus once it is bound,
 and the next message resumes the conversation there. The server refuses a pick while the chat's run
 is still open, a toast. Where the chat's folder is missing in the environment picked, the next

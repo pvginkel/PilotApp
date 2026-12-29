@@ -32,7 +32,7 @@ All are in `backend/app/services/`; `chat.md` is the engine's `ViewService.chat`
 
 ## A message
 
-**`POST /api/projects/<id>/chat/messages`** `{words}`, behind the API's `editor` gate, sends Pilot a
+**`POST /api/projects/ui/projects/<id>/chat/messages`** `{words}`, behind the API's `editor` gate, sends Pilot a
 message as the signed-in person, the words verbatim, and answers `201` `{chat, seq, state, error}`:
 the chat's id, which is its Session's, the message's Turn's number in it, the Session's state, and
 the error of a send the controller failed, the Turn ended with it ([`sessions.md`](sessions.md)).
@@ -400,7 +400,7 @@ draft then waits for a member's Create, which takes it over as any person's Crea
 
 ## Stopping Pilot's answer
 
-**`POST /api/projects/<id>/chat/stop`**, no body, stops Pilot's answer in the project's open chat
+**`POST /api/projects/ui/projects/<id>/chat/stop`**, no body, stops Pilot's answer in the project's open chat
 where it is, as the signed-in person, whoever sent the message: one conversation, one turn
 (`ChatService.stop`, `SessionStartService.stop_chat`, a work item's Stop's own path,
 [`sessions.md`](sessions.md)). A turn in flight is interrupted once the request commits, the
@@ -460,13 +460,13 @@ open and its close move `chat.md` and raise `ProjectChanged` ([`engine.md`](engi
 
 ## The chats read
 
-**`GET /api/projects/<id>/chats`** answers `{chats, runs_on, read_at, unread}`: the project's chats, the
+**`GET /api/projects/ui/projects/<id>/chats`** answers `{chats, runs_on, read_at, unread}`: the project's chats, the
 definition chats first, where the project has had any, then its other chats, each in the order they
 opened, each `{id, kind, opened_at, closed_at, close_cause, answering}`, open or closed with its
 cause; `runs_on`, `{model, reasoning_effort}`, what a message to the project's chat runs on, its open
 chat's, fixed when it opened, else the brain's as deployed, which the chat the message opens takes;
 and the caller's place in them, `read_at` null for a caller with no handle.
-**`GET /api/projects/chat-model`** answers the brain's `{model, reasoning_effort}` as deployed, what a
+**`GET /api/projects/ui/projects/chat-model`** answers the brain's `{model, reasoning_effort}` as deployed, what a
 new project's first message runs on. `answering` is
 whether Pilot is answering in the chat, its Session `held`, `starting` or `running`, the states the
 Stop ends: false once that ends, however it ends, and for a closed chat; each move of it raises
@@ -475,7 +475,7 @@ records are its Session's, read and followed as any Session's are ([`sessions.md
 No conversation is among the chats: the project's timeline carries them
 ([`conversations.md`](conversations.md#on-the-timeline)).
 
-**`PUT /api/projects/<id>/chat/read`**, no body, says the signed-in person has seen the project's
+**`PUT /api/projects/ui/projects/<id>/chat/read`**, no body, says the signed-in person has seen the project's
 chat to its end now, on whichever device: their Chat Read, one per person and project, written at
 the transaction's start, the records' own clock. It answers `{read_at, unread}`, and is a `409` for
 a caller who has not chosen a handle. `unread` is whether Pilot replied after `read_at`, or at all
@@ -617,7 +617,7 @@ at the foot's right the model and effort the chat runs on, "Opus · Extra" (`run
 "Extra", one with no name there shown as it is set), its tooltip "The model and effort of your
 next message", then Send, "Send (Ctrl+Enter)", or Stop in its place. The project chat's and the
 definition chat's foot reads the chats read's `runs_on`, a new project's `GET
-/api/projects/chat-model`; nothing stands at the foot's left, the project chat having no menu. It lies over the transcript's foot, across it, with no divider, the
+/api/projects/ui/projects/chat-model`; nothing stands at the foot's left, the project chat having no menu. It lies over the transcript's foot, across it, with no divider, the
 transcript's drawn scrollbar ([`ui.md`](ui.md)) ending at its top: the transcript scrolls under its frosted glass, three backdrop blurs, each masked to a
 band, over a tint, the glass the composer's box, in a draft the column's width alone (`ChatColumn`,
 `.composer .glass` in `panel.css`). The transcript is padded at its foot by the composer's height
@@ -763,7 +763,7 @@ reply seen in `src/hooks/use-sticky-bottom.browser.test.tsx`, `use-kept-line.bro
 
 The Playwright backends start every chat in the store environment of their own fake,
 `playwright-store`, which `recordStore()` (`frontend/tests/support/chats.ts`) puts there, running
-and exempt, and records as the store the backend's record names (`POST /api/testing/environments`
+and exempt, and records as the store the backend's record names (`POST /api/projects/testing/environments`
 with `store`), once per backend before its first test. `stock()` puts the store repo on its tree, on
 every call, since the store's update's reset clears the tree
 ([`store-update.md`](store-update.md)), and `stocked()` says whether it is there. `chats.start(project, words, other?)` sends a message and answers

@@ -41,7 +41,7 @@ while it shows, the gold bar across the page's top, and under it the centre, whi
 the bare address or a screen opened from it (below). A screen whose phone
 use differs draws a phone component of its own under the same address, as a project's does
 ([`projects-screen.md`](projects-screen.md)). The shell reads the signed-in person through `useSelf()` (`GET
-/api/people/self`), and runs `useAppPage`, the page's beat, and `useNotificationClosing`, its
+/api/projects/ui/people/self`), and runs `useAppPage`, the page's beat, and `useNotificationClosing`, its
 closing of the device's notifications ([`notifications.md`](notifications.md)); the phone's frame
 draws nothing until the
 person is read. Until they have a handle, the
@@ -143,7 +143,7 @@ both in the screens' box, the centre `.away` and inert under it.
     week's words for the five-hour window, "… of the five-hour window's quota is used …", with no
     overrule.
 
-  **`GET /api/conditions`** answers `{conditions: [{code, since, share, taken_at, stale, setting,
+  **`GET /api/projects/ui/conditions`** answers `{conditions: [{code, since, share, taken_at, stale, setting,
   offer, target}]}`: `code` `outage`, `store_update`, `week_halt` or `five_hour_halt`, the outage first,
   then the store's update, then the week's halt, then the five-hour halt; `since` when it began, as
   this server met the controller, as the update was made, or as it received the readings; a halt's
@@ -156,7 +156,7 @@ both in the screens' box, the centre `.away` and inert under it.
   `useConditions()` (`src/hooks/use-conditions.ts`), read once in `_shell.tsx` for both the badges
   and the lines, reads it, writes each event over the read, and reads it again at every rise of the
   stream's `isConnected` (`useToldRead()`, `src/hooks/use-told-read.ts`). The overrule posts
-  `POST /api/quota-overrules` `{kind: offer}` ([`usage.md`](usage.md)).
+  `POST /api/projects/ui/quota-overrules` `{kind: offer}` ([`usage.md`](usage.md)).
 - **The usage ring** (`components/shell/usage-ring.tsx`, `shell.usage`) is the week's share of the
   subscription's quota ([`usage.md`](usage.md#the-weeks-usage)), right before the avatar: off a
   phone in the top bar, on every screen, and on a phone in the home's head alone. It is drawn for a
@@ -191,7 +191,7 @@ both in the screens' box, the centre `.away` and inert under it.
     `src/hooks/use-usage-ahead.ts`); one that lands shows no toast, and a refusal is the query
     client's.
 
-  `useUsage()` (`src/hooks/use-usage.ts`) reads `GET /api/usage`. `useUsageTold()`, called in
+  `useUsage()` (`src/hooks/use-usage.ts`) reads `GET /api/projects/ui/usage`. `useUsageTold()`, called in
   `_shell.tsx`, writes each `usage_changed` over the read, whichever screen shows, and reads it
   again at every rise of the stream's `isConnected`, so that a phone's ring stands at the new figure
   from the moment the home is back.
@@ -222,7 +222,7 @@ both in the screens' box, the centre `.away` and inert under it.
   button, at its icon's corner (`.list-dot`, `shell.home-button.dot` and `shell.drawer-toggle.dot`),
   while any unarchived project's badge is tinted ([`projects-screen.md`](projects-screen.md#the-project-list)), in
   the badge's urgent colour, ringed in the top bar's blue there. It reads the list's own query,
-  `GET /api/projects` (`useListTinted()`, `src/hooks/use-projects.ts`), from any screen; a badge
+  `GET /api/projects/ui/projects` (`useListTinted()`, `src/hooks/use-projects.ts`), from any screen; a badge
   that is a ring is not tinted, and brings none. It is drawn, not announced: the buttons keep their
   names. A view's arrow back, as the list's Finished and Archived views on a phone have, is no
   arrow to the home and carries none.
@@ -236,7 +236,7 @@ both in the screens' box, the centre `.away` and inert under it.
   Down is the live stream gone for more than 3 s since it stood, or not up 3 s after the launch, or
   the browser offline; slow is a request of the generated client under way for more than 8 s
   (`lateRequest`, `src/lib/late-request.ts`, timed by the fetch `generate-api.js` gives the client),
-  but the analysis dashboard's, under `/api/dashboard/`, whose reads run up to its engine's timeout
+  but the analysis dashboard's, under `/api/projects/ui/dashboard/`, whose reads run up to its engine's timeout
   by design ([`dashboard.md`](dashboard.md#the-bounds)).
   The tint lifts at once when the connection is back, and the stream's return reads everything again
   ([`timeline.md`](timeline.md)). The stream is opened again for as long as it takes, and a stream
@@ -809,7 +809,7 @@ unset, and unset leaves its text unlinked. A template without `{id}`, or a base 
 http(s) address, stops the app at boot; a base's trailing slash is dropped. Each deployed stage's
 values are in PilotDeploy ([`deployment.md`](../../../docs/deployment.md)), and both keep the default pattern
 (D017): a list of the tracker's keys would have to follow its projects by hand, so a word shaped
-like an id, `SHA-256`, links too. **`GET /api/links`** answers them with the
+like an id, `SHA-256`, links too. **`GET /api/projects/ui/links`** answers them with the
 record's environments: `{ticket_id_pattern, ticket_url_template, environment_link_base_url,
 environments: [{id, name}]}`, the environments by name, then id.
 
@@ -830,7 +830,7 @@ The pattern is compiled as a JavaScript `RegExp` as well, so a pattern only Pyth
 text under the shell.
 
 **`<LinkedText text={…} />`** renders the record's words under the shell's `LinksProvider`, which
-reads `GET /api/links` once; until it answers, text shows unlinked. A link of Pilot's own in them,
+reads `GET /api/projects/ui/links` once; until it answers, text shows unlinked. A link of Pilot's own in them,
 found as the server finds one, is drawn first, as a `Reference`, the thing's icon and name
 ([`permalinks.md`](permalinks.md#a-reference)). A link is an `<a
 class="mention">` that opens in a new tab, in the colour of the text around it and underlined under
@@ -870,7 +870,7 @@ network.", and never a request under `/api/`, where sign-in, its callback and si
 UI's nginx caches the build's hashed `/assets/` for a year and has the browser revalidate the root's
 files — the icons, the logo, the manifest, the worker — on every load, so a changed icon shows under
 its name. It hands every path under `/api/` to the backend, whatever its extension, so the cache
-rule never answers one from the static root, the sync's `/api/sync/files/*.json` among them, and
+rule never answers one from the static root, the sync's `/api/projects/sync/files/*.json` among them, and
 every path under `/code/` to the editors' proxy, with none of the headers it puts on the app's own
 answers ([`codeproxy.md`](codeproxy.md#a-requests-way)). All of it is in the template-owned
 `nginx.conf`, which `src/nginx.test.ts` pins.
@@ -952,8 +952,8 @@ The Playwright suite's fixtures (`frontend/tests/support/fixtures.ts`):
   ([`codeproxy.md`](codeproxy.md#the-fake-editor)).
 - `outage`: `drop()` has every attempt to open the page's stream answer `503`, and `silence()` has
   the streams that are open send nothing too, their heartbeat included, as a connection that died
-  without saying so, through `POST /api/testing/sse/outage` (`?silent=true`), which
-  `DELETE /api/testing/sse/outage` ends after the spec ([`sign-in.md`](sign-in.md));
+  without saying so, through `POST /api/projects/testing/sse/outage` (`?silent=true`), which
+  `DELETE /api/projects/testing/sse/outage` ends after the spec ([`sign-in.md`](sign-in.md));
   `tests/shell/connection.spec.ts` pins the tint's coming and going, its SharedWorker cases under
   the `@preview` tag, which run on the build alone, and
   `src/components/shell/connection-tint.browser.test.tsx` the tint over an open dialog or menu. It
@@ -962,6 +962,9 @@ The Playwright suite's fixtures (`frontend/tests/support/fixtures.ts`):
   network goes on beside it. The SharedWorker keeps a clock of its own. A
   spec that holds a request for more than 8 s tints the page, and a press under the tint lands on
   it; one that holds a read of the dashboard as long leaves it untinted.
+- `routeGuard` stands over every test and fails one whose page asked the API at an address that no
+  route has, or at another than the screen's
+  ([`suites.md`](../../../docs/suites.md#what-a-tests-teardown-checks)).
 - **A phone in a spec** is its window: headless Chromium's device media features read the screen
   Playwright emulates, which the runner sets to the window, `page.setViewportSize` included, so a
   window under 600px high reads as a phone's, a phone on its side with no option of its own.
@@ -987,9 +990,9 @@ The Playwright suite's fixtures (`frontend/tests/support/fixtures.ts`):
   worker's fake push service, and reads the pushes it took; `device` hands a push to the page's
   service worker and reads what stands on the device ([`notifications.md`](notifications.md)).
 - `links`: `set({ticket_url_template?, environment_link_base_url?})` sets the link settings for the
-  spec, a setting left out unset, and unsets both after it, through `PUT /api/testing/links`, which
+  spec, a setting left out unset, and unsets both after it, through `PUT /api/projects/testing/links`, which
   answers only in testing mode and refuses what the boot refuses; `environment(id, name)` puts an
-  environment on the record through `POST /api/testing/environments` ([`projects.md`](projects.md)).
+  environment on the record through `POST /api/projects/testing/environments` ([`projects.md`](projects.md)).
 - The page objects `handleStep`, `profile`, `projectList`, `projectHead`, `phoneTabs`, `timeline`,
   `overlay`, `sessionLog`, `docTabs`, `panel` and `chat`, and `projects`, `chats` and `waits`
   ([`projects.md`](projects.md), [`timeline.md`](timeline.md), [`work.md`](work.md),

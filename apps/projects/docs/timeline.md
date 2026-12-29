@@ -2,7 +2,7 @@
 
 A project's timeline as a signed-in person reads and answers it: the read, the writes on its items,
 the live event, and the screen under the project's head. The read is `GET
-/api/projects/<id>/timeline` in `backend/app/api/projects.py` on `TimelineService`
+/api/projects/ui/projects/<id>/timeline` in `backend/app/api/projects.py` on `TimelineService`
 (`backend/app/services/timeline_service.py`); the writes are `backend/app/api/items.py` on
 `ItemService`, which calls the engine's `RecordService` ([`engine.md`](engine.md)); the screen is
 `frontend/src/components/timeline/`. The texts are written in the block DSL
@@ -12,7 +12,7 @@ attachments and the side panel are [`documents.md`](documents.md)'s.
 
 ## Reading it
 
-**`GET /api/projects/<id>/timeline`** answers the timeline whole, `{finished_at, archive_question,
+**`GET /api/projects/ui/projects/<id>/timeline`** answers the timeline whole, `{finished_at, archive_question,
 items, conversations, ready_after, unhung_attachments}`, and `404` for an unknown project, built from the rows at
 every read: no cache holds what Pilot is working on, which it carries, so it is never cached whole
 (D162), and the texts it shows are parsed once ([`block-dsl.md`](block-dsl.md)). `finished_at` is
@@ -182,7 +182,7 @@ session, null where the call named none; `answering` whether Pilot answers in it
 
 ## Answering it
 
-Ten routes under `/api/items/<item_id>`, each the record's own write, as the caller, now, through
+Ten routes under `/api/projects/ui/items/<item_id>`, each the record's own write, as the caller, now, through
 the app, answering `204` with no body:
 
 | Route | Body | Does |
@@ -920,9 +920,10 @@ offer?})` and `projects.alert(itemId, {text, awaits})` write as the pass does
 (`tests/timeline/pilots-note.spec.ts`, `send-alert.spec.ts`); `slowNetwork`
 (`tests/support/network.ts`) holds a write on its way, to see what shows while it saves, or a read,
 until the call it returns, which lands it at once: made as soon as the held state is seen, it has the
-spec wait for no delay. `holdAnswers`, beside it, holds the answers of the addresses that match a
-pattern and lets every other request pass, for a spec that sees one answer come and the next not
-yet: a delay for that would be one to beat, which a busy host loses. A request held for over 8 s, the
+spec wait for no delay. `holdAnswers`, beside it, holds the answers of one address of the API's, `*`
+in it standing for any part, or of the requests there with one query, and lets every other request
+pass, for a spec that sees one answer come and the next not yet: a delay for that would be one to
+beat, which a busy host loses. A request held for over 8 s, the
 dashboard's aside, brings the connection's tint over the page, which takes every click, so what a
 spec presses while it holds one it presses by the keyboard; and a wait for one of the page's test
 events has 10 s from its call, so it is made just before the held answers are let go.

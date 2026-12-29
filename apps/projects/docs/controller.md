@@ -184,7 +184,7 @@ the start service releases the held starts at the off, and `ConditionService`
 (`backend/app/services/condition_service.py`) starts its loop `conditions` ([`jobs.md`](jobs.md)),
 whose run, `tell()`, tells its own listeners, the alarms' reconcile among them
 ([`notifications.md`](notifications.md)), then sends the conditions to the browsers, the gold
-bar's (`GET /api/conditions`, [`ui.md`](ui.md)). A turn during the loop's run has it run once more,
+bar's (`GET /api/projects/ui/conditions`, [`ui.md`](ui.md)). A turn during the loop's run has it run once more,
 so a blip's two turns may be told as its last alone, the state that stands. A listener subscribes
 with `ConditionService.subscribe(listener)` and runs in the thread that told: the loop
 `conditions` for the outage's turn, and for a halt's and the store update's turn the thread that
@@ -691,7 +691,7 @@ and the collector's.
   repository not answered may sit. With `text`, the repositories whose key holds it, case-blind,
   the slash included, each with all its holders; none where it matches nothing.
 
-`GET /api/repositories` (`backend/app/api/repositories.py`), with `q` for the text, answers it to
+`GET /api/projects/repositories` (`backend/app/api/repositories.py`), with `q` for the text, answers it to
 any caller the API's sign-in gate admits ([`sign-in.md`](sign-in.md)), the projects surface's
 service user among them: it is what `find_repositories` reads
 ([`mcp.md`](mcp.md#the-projects-surface)), and no screen reads it. With no controller configured it
@@ -796,10 +796,10 @@ roots, none unboxed, and its `create_body` the create's fields as sent.
   `committed_controller_client`, for `committed_app`) makes the real client on it the container's.
   `client_of(container, fake)` does the same for any served fake, a subclass that hooks a route
   included.
-- **For Playwright**, it is mounted at `/api/testing/controller/<path>`
+- **For Playwright**, it is mounted at `/api/projects/testing/controller/<path>`
   (`backend/app/api/testing_controller.py`), which answers `400` `ROUTE_NOT_AVAILABLE` unless the
   server runs with `FLASK_ENV=testing` on a `STAGE` other than `prd`: a backend whose
-  `CONTROLLER_URL` is its own `/api/testing/controller` drives the fake with no process added.
+  `CONTROLLER_URL` is its own `/api/projects/testing/controller` drives the fake with no process added.
   Playwright's backends do: `loadAppBackendEnv()`
   (`frontend/tests/support/backend-env-extensions.ts`) sets each one's `CONTROLLER_URL` so, with an
   invented `CONTROLLER_TOKEN`, which the fake checks, and no `STORE_ENVIRONMENT_ID`: each worker's

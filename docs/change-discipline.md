@@ -11,9 +11,10 @@ whole repository beside this one.
 
 **These rules are every app's. An app has rules of its own beside them, on a page of its own, and they
 bind as these do.** Today's app's are in [`change-rules.md`](../apps/projects/docs/change-rules.md):
-the jobs its server has, its projection, its engine and its ids, its surfaces and who is written
-against them, and that the dashboard's code and the main app's import nothing of each other. Whoever
-plans, writes or reviews a change under `apps/projects/` reads that page with this one.
+the jobs its server has, its projection, its engine and its ids, where a route of its API stands, its
+surfaces and who is written against them, and that the dashboard's code and the main app's import
+nothing of each other. Whoever plans, writes or reviews a change under `apps/projects/` reads that
+page with this one.
 
 ## The design record is binding
 

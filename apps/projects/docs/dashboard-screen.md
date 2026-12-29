@@ -251,7 +251,7 @@ a look, a row selected, an item opened or a call stepped to asks no rows, no ser
 no counts again; Rows and Table draw one answer; the band's length asks the series alone, and a
 color, a sort or a focus no count. Each read takes the query's signal, so one superseded is
 cancelled; none goes stale by age. A state from outside the page is read through `GET
-/api/dashboard/address` first; a normal form, once read, is its own, and one the page wrote by
+/api/projects/ui/dashboard/address` first; a normal form, once read, is its own, and one the page wrote by
 changing the look, the band's length or the drawer alone is known as one, so that none is asked. The
 previous answer stays drawn while the next is on its way, but for the drawer's list, whose head
 names the new row at once.

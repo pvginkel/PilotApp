@@ -57,13 +57,13 @@ Turns, and `in_flight` whether one is in flight, when it takes no message.
 
 | Route | Does |
 |---|---|
-| `POST /api/conversations` `{address, words}` | opens one on the project at the address, `201` the conversation, its first turn in flight |
-| `GET /api/conversations[?address=]` | `{conversations}`: those the calling environment opened, open and closed, in the order they opened, of the one project an address names where it names one |
-| `GET /api/conversations/<id>` | the conversation |
-| `POST /api/conversations/<id>/messages` `{words}` | its next message, `201` `{conversation, seq, error}`, the Turn's number in it and the error of a send the controller failed |
-| `GET /api/conversations/<id>/response` | the reply to the latest message as it stands, `{turn, state, text}` (below) |
-| `POST /api/conversations/<id>/interrupt` | stops the turn in flight, the conversation kept |
-| `POST /api/conversations/<id>/end` | closes it, `ended` |
+| `POST /api/projects/conversations` `{address, words}` | opens one on the project at the address, `201` the conversation, its first turn in flight |
+| `GET /api/projects/conversations[?address=]` | `{conversations}`: those the calling environment opened, open and closed, in the order they opened, of the one project an address names where it names one |
+| `GET /api/projects/conversations/<id>` | the conversation |
+| `POST /api/projects/conversations/<id>/messages` `{words}` | its next message, `201` `{conversation, seq, error}`, the Turn's number in it and the error of a send the controller failed |
+| `GET /api/projects/conversations/<id>/response` | the reply to the latest message as it stands, `{turn, state, text}` (below) |
+| `POST /api/projects/conversations/<id>/interrupt` | stops the turn in flight, the conversation kept |
+| `POST /api/projects/conversations/<id>/end` | closes it, `ended` |
 
 An opening is a `400` with no words, no address or no environment header, a `404` for no project
 at the address, and a `409` for a draft ("its project is a draft"), an archived project ("its
@@ -256,7 +256,7 @@ no conversation of the project, or a read that failed, reads "The conversation d
 
 ## Its Stop
 
-**`POST /api/projects/<id>/conversations/<conversation id>/stop`**, no body, is a chat's Stop of
+**`POST /api/projects/ui/projects/<id>/conversations/<conversation id>/stop`**, no body, is a chat's Stop of
 Pilot's answer in the conversation, by the signed-in person (`ConversationService.stop`, which
 locks the project's row before `stop_chat` locks the Session's), and answers the conversation as
 `{id, environment: {id, name}, session, opened_at, closed_at, close_cause, answering}`, `answering`
