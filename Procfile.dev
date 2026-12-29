@@ -1,8 +1,10 @@
 # One-command dev startup: `scripts/dev.py` (honcho launcher — clean child cleanup +
 # per-service logs under logs/). Lower-level: `uv run honcho -f Procfile.dev start`.
-# The backend restarts on a code change (apps/projects/backend/scripts/dev-watch.sh,
-# under watchmedo). The frontend dev server proxies API calls, the SSE
-# stream included, to the backend on :3501 (override with BACKEND_URL).
+# `backend` and `frontend` are today's app's, and `core-backend` is Core's, which
+# signs people in, beside it. Each backend restarts on a change of its own code
+# (scripts/dev-watch.sh in its folder, under watchmedo). The frontend dev server
+# proxies API calls, the SSE stream included, to the backend on :3501 (override
+# with BACKEND_URL), and those under /api/core/ to Core's on :3521 (CORE_URL).
 # It proxies /code/, the environments' VS Codes, to the editors' proxy on :3504.
 # That proxy and the fake editor on :3505 are Go, built into
 # apps/projects/codeproxy/bin/ by apps/projects/codeproxy/scripts/build.sh, which
@@ -11,9 +13,10 @@
 # dev container has neither uv nor pnpm, and every service needs that
 # container anyway), so these lines run there natively — no cexec.
 # honcho runs from the root project's venv and children inherit VIRTUAL_ENV;
-# `uv run` in apps/projects/backend/ uses the .venv there regardless, but warns
+# `uv run` in a backend's folder uses the .venv there regardless, but warns
 # about the mismatch. Clear it.
 backend:  cd apps/projects/backend && env -u VIRTUAL_ENV PORT=3501 scripts/dev-watch.sh
+core-backend: cd apps/core/backend && env -u VIRTUAL_ENV PORT=3521 scripts/dev-watch.sh
 frontend: cd apps/projects/frontend && pnpm dev
 # The editors' proxy on the backend's own fake controller, which the backend serves in
 # testing mode alone; until then every editor "does not answer". To open one, set
@@ -22,7 +25,7 @@ frontend: cd apps/projects/frontend && pnpm dev
 #   FAKE=http://localhost:3501/api/projects/testing/controller/fake
 #   curl --json '{"env_id": "example-1", "repo": "example/Example", "status": "running"}' $FAKE/add-environment
 #   curl --json '{"env_id": "example-1", "address": "127.0.0.1:3505", "token": "dev-fake-editor"}' $FAKE/set-editor
-# It opens at http://localhost:3500/code/example-1. The sign-in is unchecked, as the
-# backend's is here, and the tokens and the key's secret are invented.
+# It opens at http://localhost:3500/code/example-1. The sign-in is unchecked, as both
+# backends' is here, and the tokens and the key's secret are invented.
 codeproxy: PORT=3504 OIDC_ENABLED=false CONTROLLER_URL=http://localhost:3501/api/projects/testing/controller CONTROLLER_TOKEN=dev-fake-controller EXTENSIONS_KEY_SECRET=dev-extensions-key apps/projects/codeproxy/bin/pilot-codeproxy
 fake-editor: PORT=3505 FAKE_EDITOR_TOKEN=dev-fake-editor apps/projects/codeproxy/bin/fake-editor

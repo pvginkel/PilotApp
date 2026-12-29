@@ -58,6 +58,27 @@ def test_the_editors_proxy_calls_the_fake_controller_where_the_backend_has_it() 
     assert "/api/projects/testing/controller/{path}" in paths
 
 
+def test_the_dev_stacks_page_finds_each_backend_where_the_stack_starts_it() -> None:
+    procfile = (ROOT / "Procfile.dev").read_text()
+    frontend = ROOT / "apps/projects/frontend"
+    settings = "".join(
+        (frontend / name).read_text()
+        for name in ("vite.config.ts", "vite-proxy-extensions.ts")
+    )
+
+    started = re.findall(r"cd apps/(\w+)/backend && .*PORT=(\d+)", procfile)
+    found = re.findall(
+        r"process\.env\.(\w+)_URL \|\| 'http://localhost:(\d+)'", settings
+    )
+
+    assert dict(started) == {"projects": "3501", "core": "3521"}
+    assert dict(found) == {
+        "BACKEND": dict(started)["projects"],
+        "CORE": dict(started)["core"],
+        "CODE_PROXY": "3504",
+    }
+
+
 def test_the_roll_check_reads_an_address_that_no_route_has(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -6,11 +6,11 @@ Usage:
     ./scripts/dev.py backend frontend   # start a subset (positional; honcho's -e is --env, not --except)
     ./scripts/dev.py stop               # stop a running stack from another shell
 
-Reads the repo-root Procfile.dev. Per-service logs (ANSI-stripped) are written
-to logs/<service>.log. Ctrl-C stops everything cleanly, and so does SIGINT or
-SIGTERM sent to this script from another shell (what `stop` does): the signal
-is forwarded to honcho as a Ctrl-C through the PTY. The script's pid is in
-logs/dev.pid while it runs.
+Reads the repo-root Procfile.dev: today's app, and Core's backend, which it
+stands on. Per-service logs (ANSI-stripped) are written to logs/<service>.log.
+Ctrl-C stops everything cleanly, and so does SIGINT or SIGTERM sent to this
+script from another shell (what `stop` does): the signal is forwarded to honcho
+as a Ctrl-C through the PTY. The script's pid is in logs/dev.pid while it runs.
 
 honcho runs inside the modern-app tool container: the dev container has neither
 uv nor honcho, and every service needs that container anyway, so the
