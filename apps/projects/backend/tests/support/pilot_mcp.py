@@ -134,6 +134,16 @@ class ApiRoutes(httpx.AsyncBaseTransport):
         self.calls.append((request, response))
         return response
 
+    def expect_none_of_the_screens(self) -> None:
+        """Fails the test where the MCP process called a route at the screen's own
+        address: one that both call answers there too, and looks right."""
+        screens = [
+            f"{request.method} {request.url.path}"
+            for request, _ in self.calls
+            if request.url.path.startswith("/api/projects/ui/")
+        ]
+        assert screens == []
+
 
 def service_token(
     settings: Settings, private_key: Any, subject: str, roles: tuple[str, ...]

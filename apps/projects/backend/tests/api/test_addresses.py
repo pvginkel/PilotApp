@@ -1,0 +1,203 @@
+"""Where the API answers, by who calls a route (`app/api/__init__.py`): another
+program under `/api/projects`, the screen under `/api/projects/ui`, and anyone,
+with no credential, under `/api/projects/public`."""
+
+import uuid
+from typing import Any
+
+import pytest
+from flask import Flask
+from flask.testing import FlaskClient
+
+from app.models import User
+from tests.api.projects.support import _make
+from tests.support.unrouted_requests import UnroutedRequests
+
+API = "/api/projects"
+
+BOTH = {
+    "GET /projects",
+    "POST /projects",
+    "GET /projects/<uuid:project_id>",
+    "GET /sse/stream",
+}
+"""What the screen and another program both call, under the address of each."""
+
+EXTERNAL = BOTH | {
+    "GET /collector/files",
+    "GET /collector/inventory",
+    "GET /collector/repositories",
+    "GET /conversations",
+    "GET /conversations/<uuid:conversation_id>",
+    "GET /conversations/<uuid:conversation_id>/response",
+    "GET /dashboard/digest",
+    "GET /dashboard/master-data",
+    "GET /dashboard/things",
+    "GET /dashboard/words",
+    "GET /projects/head",
+    "GET /projects/items",
+    "GET /repositories",
+    "GET /sync/events",
+    "GET /sync/files/<path:path>",
+    "GET /tree/entries",
+    "GET /tree/matches",
+    "GET /tree/text",
+    "POST /collector/commits",
+    "POST /collector/labels",
+    "POST /collector/publications",
+    "POST /collector/walks",
+    "POST /conversations",
+    "POST /conversations/<uuid:conversation_id>/end",
+    "POST /conversations/<uuid:conversation_id>/interrupt",
+    "POST /conversations/<uuid:conversation_id>/messages",
+    "POST /sync/check",
+    "POST /sync/manifest",
+    "POST /tracker-events/<tracker>",
+    "PUT /collector/classes",
+    "PUT /collector/vocabularies",
+    "PUT /dashboard/workflow",
+    "PUT /sync/files/<path:path>",
+}
+"""What another program calls: Pilot's MCP server, the collector, the store's
+sidecar, the tracker and the LED board, each written against these addresses."""
+
+
+def _operations(app: Flask) -> dict[str, str]:
+    """Each operation of the API, as its method and its rule, with the endpoint
+    that answers it; the API's description of itself is none."""
+    return {
+        f"{method} {rule.rule}": rule.endpoint
+        for rule in app.url_map.iter_rules()
+        if rule.rule.startswith("/api") and not rule.rule.startswith(f"{API}/docs")
+        for method in (rule.methods or set()) - {"HEAD", "OPTIONS"}
+    }
+
+
+def _under(operations: dict[str, str], address: str) -> dict[str, str]:
+    """The operations under an address, each without it."""
+    return {
+        operation.replace(f" {address}/", " /"): endpoint
+        for operation, endpoint in operations.items()
+        if f" {address}/" in operation
+    }
+
+
+class TestTheAddresses:
+    def test_no_route_of_the_api_is_outside_the_apps_own_address(
+        self, app: Flask
+    ) -> None:
+        rules = {rule.rule for rule in app.url_map.iter_rules()}
+
+        assert [
+            rule
+            for rule in sorted(rules)
+            if rule.startswith("/api") and not rule.startswith(f"{API}/")
+        ] == []
+
+    def test_another_programs_are_these_and_no_other(self, app: Flask) -> None:
+        inside = ("ui", "public", "testing")
+
+        external = {
+            operation
+            for operation in _under(_operations(app), API)
+            if operation.split("/")[1] not in inside
+        }
+
+        assert external == EXTERNAL
+
+    def test_the_way_back_from_a_sign_in_alone_asks_for_no_credential(
+        self, app: Flask
+    ) -> None:
+        assert set(_under(_operations(app), f"{API}/public")) == {"GET /auth/callback"}
+
+    def test_the_four_that_both_call_are_at_both_addresses_by_one_handler(
+        self, app: Flask
+    ) -> None:
+        operations = _operations(app)
+        external = _under(operations, API)
+        screens = _under(operations, f"{API}/ui")
+
+        assert external.keys() & screens.keys() == BOTH
+        for operation in BOTH:
+            ours, theirs = screens[operation], external[operation]
+            assert ours != theirs
+            assert app.view_functions[ours] is app.view_functions[theirs]
+
+
+@pytest.mark.parametrize("address", [API, f"{API}/ui"], ids=["external", "the-screens"])
+class TestWhatBothCall:
+    """The three on projects, behind the sign-in's gate at both addresses; the
+    stream, which checks its caller itself, is `tests/test_sse_stream.py`'s."""
+
+    @pytest.fixture
+    def project_id(self, oidc_app: Flask, person: User) -> uuid.UUID:
+        return _make(oidc_app.container)
+
+    @pytest.fixture
+    def signed_in(self, oidc_client: FlaskClient, generate_test_jwt: Any) -> Any:
+        """Signs in to `oidc_client` with the roles given."""
+
+        def sign_in(*roles: str) -> None:
+            token = generate_test_jwt(subject="subject-ada", roles=list(roles))
+            oidc_client.set_cookie("access_token", token, path="/")
+
+        return sign_in
+
+    def test_the_list_and_one_project_are_read(
+        self,
+        address: str,
+        oidc_client: FlaskClient,
+        signed_in: Any,
+        project_id: uuid.UUID,
+    ) -> None:
+        signed_in("editor")
+
+        listed = oidc_client.get(f"{address}/projects")
+        head = oidc_client.get(f"{address}/projects/{project_id}")
+
+        assert (listed.status_code, head.status_code) == (200, 200)
+        assert [row["id"] for row in listed.get_json()["projects"]] == [str(project_id)]
+        assert head.get_json()["id"] == str(project_id)
+
+    def test_a_start_is_read_by_the_same_rules(
+        self, address: str, oidc_client: FlaskClient, signed_in: Any
+    ) -> None:
+        signed_in("editor")
+
+        response = oidc_client.post(f"{address}/projects", json={"words": " "})
+
+        assert response.status_code == 400
+
+    @pytest.mark.parametrize(
+        ("roles", "refusal"), [(None, 401), (["reader"], 403)], ids=["no-one", "reader"]
+    )
+    def test_the_gate_refuses_who_may_not(
+        self,
+        address: str,
+        oidc_client: FlaskClient,
+        signed_in: Any,
+        project_id: uuid.UUID,
+        roles: list[str] | None,
+        refusal: int,
+    ) -> None:
+        if roles is not None:
+            signed_in(*roles)
+
+        answers = [
+            oidc_client.get(f"{address}/projects"),
+            oidc_client.get(f"{address}/projects/{project_id}"),
+            oidc_client.post(f"{address}/projects", json={"words": "Hi"}),
+        ]
+
+        assert [answer.status_code for answer in answers] == [refusal] * 3
+
+
+@pytest.mark.parametrize("path", [API, "/api/items", f"{API}/none"])
+def test_an_address_that_no_route_has_is_not_found_in_json(
+    client: FlaskClient, unrouted_requests: UnroutedRequests, path: str
+) -> None:
+    response = client.get(path)
+
+    assert response.status_code == 404
+    assert response.get_json()["error"] == "Resource not found"
+    assert [request.path for request in unrouted_requests.drain()] == [path]

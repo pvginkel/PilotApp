@@ -28,7 +28,7 @@
  * before the worker's first test. `poolGuard` fails a test where a thread of
  * the worker's backend checked out a second connection of its pool while it held one, and
  * `statementCap` one where the worker's backend sent a statement over its bound. `routeGuard` fails
- * one whose page asked the API for a path that no route has.
+ * one whose page asked the API for a path that no route has, or that is not the screen's.
  */
 
 /* eslint-disable react-hooks/rules-of-hooks */
@@ -290,7 +290,7 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
       await use();
       const request = await playwright.request.newContext({ baseURL: backendUrl });
       try {
-        const response = await request.post('/api/testing/pool-guard/take');
+        const response = await request.post('/api/projects/testing/pool-guard/take');
         expect(response.ok(), await response.text()).toBe(true);
         const { nestings } = (await response.json()) as { nestings: string[] };
         expect(nestings, nestings.join('\n\n')).toEqual([]);
@@ -308,7 +308,7 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
       await use();
       const request = await playwright.request.newContext({ baseURL: backendUrl });
       try {
-        const response = await request.post('/api/testing/statement-cap/take');
+        const response = await request.post('/api/projects/testing/statement-cap/take');
         expect(response.ok(), await response.text()).toBe(true);
         const { statements } = (await response.json()) as { statements: string[] };
         expect(statements, statements.join('\n\n')).toEqual([]);

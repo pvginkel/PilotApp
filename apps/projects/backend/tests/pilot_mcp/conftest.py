@@ -2,6 +2,7 @@
 a work item's or a chat's running Session whose bearer is `TOKEN`, and the app
 with its projects surface configured, whose API is behind the sign-in gate."""
 
+from collections.abc import Generator
 from datetime import UTC, datetime
 from typing import Any
 
@@ -32,8 +33,10 @@ from tests.support.supervisor import Supervise
 
 
 @pytest.fixture
-def routes(client: FlaskClient) -> ApiRoutes:
-    return ApiRoutes(client)
+def routes(client: FlaskClient) -> Generator[ApiRoutes]:
+    routes = ApiRoutes(client)
+    yield routes
+    routes.expect_none_of_the_screens()
 
 
 @pytest.fixture
@@ -48,10 +51,12 @@ def mcp_app(routes: ApiRoutes) -> Starlette:
 
 
 @pytest.fixture
-def gated_routes(oidc_client: FlaskClient) -> ApiRoutes:
+def gated_routes(oidc_client: FlaskClient) -> Generator[ApiRoutes]:
     """The API behind its sign-in gate: the OIDC app's routes, which admit a
     token signed with the suite's key."""
-    return ApiRoutes(oidc_client)
+    routes = ApiRoutes(oidc_client)
+    yield routes
+    routes.expect_none_of_the_screens()
 
 
 @pytest.fixture
