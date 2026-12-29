@@ -23,6 +23,7 @@
  */
 
 import type { Page, Request } from '@playwright/test';
+import { apiParts } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import { makeUnique, waitForUiState } from '../support/helpers';
 import { slowNetwork } from '../support/network';
@@ -37,9 +38,9 @@ const stem = () => makeUnique('env').toLowerCase();
 /** The environments whose start the page asks from now on, in order. */
 function starts(page: Page): string[] {
   const asked: string[] = [];
+  const startOf = apiParts('/api/environments/*/start');
   page.on('request', (request: Request) => {
-    const path = new URL(request.url()).pathname;
-    if (request.method() === 'POST' && /^\/api\/environments\/[^/]+\/start$/.test(path)) asked.push(path.split('/')[3]);
+    if (request.method() === 'POST') asked.push(...(startOf(new URL(request.url()).pathname) ?? []));
   });
   return asked;
 }

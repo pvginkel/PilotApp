@@ -13,6 +13,7 @@
 
 import type { Locator, Page, Request } from '@playwright/test';
 import type { components } from '@/lib/api/generated/types';
+import { apiPath } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
 import { NONE_LEFT } from '../support/dashboard-bounds';
@@ -66,9 +67,10 @@ async function placesOf(dashboard: DashboardPage, path: Locator, count: number):
 /** The paths the page asks the dashboard of from the call on, each with its state; read by the answer. */
 function asked(page: Page): () => [string, string][] {
   const reads: [string, string][] = [];
+  const paths = [EVENTS, '/api/dashboard/series', '/api/dashboard/address'].map(apiPath);
   page.on('request', (request) => {
     const url = new URL(request.url());
-    if ([EVENTS, '/api/dashboard/series', '/api/dashboard/address'].includes(url.pathname)) reads.push([url.pathname, url.searchParams.get('state') ?? '']);
+    if (paths.includes(url.pathname)) reads.push([url.pathname, url.searchParams.get('state') ?? '']);
   });
   return () => reads;
 }

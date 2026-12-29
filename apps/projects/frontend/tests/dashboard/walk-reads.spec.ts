@@ -8,7 +8,8 @@
  * tally's, on projects of the spec's own.
  */
 
-import type { Page, Request } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { apiPath, isRequestTo } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import { TALLY, type Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
@@ -46,9 +47,7 @@ const pathOf = (read: string) => read.split(' ')[0];
 /** A read's state, as `dashboard.dashboardReads()` records it. */
 const stateIn = (read: string) => read.split(' ')[1];
 
-const isEngine = (read: string) => ENGINE.includes(pathOf(read));
-
-const isAt = (path: string) => (request: Request) => new URL(request.url()).pathname === path;
+const isEngine = (read: string) => ENGINE.map(apiPath).includes(pathOf(read));
 
 /** The walk's event heard by the page. */
 const walkHeard = (page: Page) => waitForSseEvent(page, { streamId: 'collection_changed', phase: 'message', event: 'collection_changed' });
@@ -164,14 +163,15 @@ test.describe('One walk', () => {
     await fetches.landed();
     const cancelled: string[] = [];
     page.on('requestfailed', (request) => {
-      if (ENGINE.includes(new URL(request.url()).pathname)) cancelled.push(`${new URL(request.url()).pathname} ${request.failure()?.errorText}`);
+      const { pathname } = new URL(request.url());
+      if (isEngine(pathname)) cancelled.push(`${pathname} ${request.failure()?.errorText}`);
     });
     const reads = dashboard.dashboardReads();
     const cancels = dashboard.cancels();
     await more();
-    const land = await holdAnswers(page, '*://*:*/api/dashboard/*\\?*by%3Dcall*');
-    const underWay = Promise.all([page.waitForRequest(isAt(ROWS)), page.waitForRequest(isAt(COUNTS))]);
-    const started = page.waitForResponse((response) => isAt(COUNTS)(response.request()) && response.url().includes('by%3Dcall'));
+    const land = await holdAnswers(page, '/api/dashboard/*', '*by%3Dcall*');
+    const underWay = Promise.all([page.waitForRequest(isRequestTo(ROWS)), page.waitForRequest(isRequestTo(COUNTS))]);
+    const started = page.waitForResponse((response) => isRequestTo(COUNTS)(response.request()) && response.url().includes('by%3Dcall'));
     expect((await collection.walk()).announced).toBe(true);
     await underWay;
 

@@ -77,7 +77,7 @@ test.describe('A new version', () => {
 
     // The console closes on the block's Send, before the page has its answer's, which is held until the
     // page has said that the reload waits for it.
-    const land = await holdAnswers(page, '*://*:*/api/items/*/blocks/*/answer');
+    const land = await holdAnswers(page, '/api/items/*/blocks/*/answer');
     await block.answerSend.click();
     await expect(block.console).toHaveCount(0);
     await held(page, 'write');

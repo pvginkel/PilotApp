@@ -12,6 +12,7 @@
  */
 
 import type { Locator, Page } from '@playwright/test';
+import { apiPath } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
 import { NONE_LEFT } from '../support/dashboard-bounds';
@@ -242,7 +243,7 @@ test.describe('The list', () => {
     await dashboard.lineTabs.first().click();
     await expect(dashboard.drawerItems).toHaveCount(32);
     await expect.poll(async () => (await dashboard.drawerScroll()).top).toBe(180);
-    expect(reads().filter((read) => read.startsWith(ITEMS))).toEqual([]);
+    expect(reads().filter((read) => read.startsWith(apiPath(ITEMS)))).toEqual([]);
     await dragLine(page, dashboard.drawerDivider, 100);
     await expect(dashboard.drawerDivider).toHaveAttribute('aria-valuenow', '540');
     await page.reload();

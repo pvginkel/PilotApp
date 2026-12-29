@@ -4,6 +4,7 @@
  */
 
 import type { Page, Request } from '@playwright/test';
+import { apiPath } from './api-routes';
 
 /** Every request the page sends waits `latency` milliseconds longer, until the returned call. */
 export async function slowNetwork(page: Page, latency: number): Promise<() => Promise<void>> {
@@ -22,17 +23,19 @@ export async function slowNetwork(page: Page, latency: number): Promise<() => Pr
 const PAST_THE_TEST = 600_000;
 
 /**
- * The answers to the page's requests whose address matches `address`, an absolute URL pattern
- * (https://urlpattern.spec.whatwg.org/), are held in the browser until the returned call, which lands them at
- * once; every other request passes meanwhile. The server is asked and answers as ever. For a spec that has to
- * see one answer come and the next not yet: no delay is there to beat, however busy the host.
+ * The answers to the page's requests to `path`, an address of the API's, are held in the browser until the
+ * returned call, which lands them at once; every other request passes meanwhile. With `search`, those alone
+ * whose query it is. In both `*` stands for any text, as in a URL pattern (https://urlpattern.spec.whatwg.org/).
+ * The server is asked and answers as ever. For a spec that has to see one answer come and the next not yet: no
+ * delay is there to beat, however busy the host.
  */
-export async function holdAnswers(page: Page, address: string): Promise<() => Promise<void>> {
+export async function holdAnswers(page: Page, path: string, search?: string): Promise<() => Promise<void>> {
+  const urlPattern = `*://*:*${apiPath(path)}${search === undefined ? '' : `\\?${search}`}`;
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Network.enable');
   await cdp.send('Network.emulateNetworkConditionsByRule', {
     offline: false,
-    matchedNetworkConditions: [{ urlPattern: address, latency: PAST_THE_TEST, downloadThroughput: -1, uploadThroughput: -1 }],
+    matchedNetworkConditions: [{ urlPattern, latency: PAST_THE_TEST, downloadThroughput: -1, uploadThroughput: -1 }],
   });
   return async () => {
     await cdp.send('Network.emulateNetworkConditionsByRule', { offline: false, matchedNetworkConditions: [] });

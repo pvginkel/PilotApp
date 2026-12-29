@@ -12,6 +12,7 @@
 
 import type { Page } from '@playwright/test';
 import type { components } from '@/lib/api/generated/types';
+import { apiParts } from '../../support/api-routes';
 import { test, expect } from '../../support/fixtures';
 import { expectConsoleError, makeUnique } from '../../support/helpers';
 import type { Chats } from '../../support/chats';
@@ -43,9 +44,9 @@ async function closedThenOpen(
 /** The chats the page sets out to draw from the call on, each by a request for its stream or its records; read by the answer. */
 function chatsDrawn(page: Page): () => string[] {
   const drawn = new Set<string>();
+  const drawings = ['/api/sessions/*/stream', '/api/sessions/*/records'].map(apiParts);
   page.on('request', (request) => {
-    const chat = /^\/api\/sessions\/([^/]+)\/(?:stream|records)$/.exec(new URL(request.url()).pathname)?.[1];
-    if (chat !== undefined) drawn.add(chat);
+    for (const chatOf of drawings) chatOf(new URL(request.url()).pathname)?.forEach((chat) => drawn.add(chat));
   });
   return () => [...drawn];
 }

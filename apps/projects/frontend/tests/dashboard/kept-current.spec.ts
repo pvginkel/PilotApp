@@ -8,7 +8,8 @@
  * the new figures show.
  */
 
-import type { Page, Request } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { isRequestTo } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import { TALLY, type Collection } from '../support/collection';
 import { NONE_LEFT } from '../support/dashboard-bounds';
@@ -35,7 +36,7 @@ async function fourProjects(people: People, projects: Projects, collection: Coll
   };
 }
 
-const isRows = (request: Request) => new URL(request.url()).pathname === '/api/dashboard/rows';
+const ROWS = '/api/dashboard/rows';
 
 /** The walk's event heard by the page. */
 const walkHeard = (page: Page) => waitForSseEvent(page, { streamId: 'collection_changed', phase: 'message', event: 'collection_changed' });
@@ -61,9 +62,9 @@ test.describe('The dashboard kept current', () => {
     await dashboard.main.evaluate((main) => (main.scrollTop = 150));
     const left = await dashboard.scrollTop();
     await more();
-    const land = await holdAnswers(page, '*://*:*/api/dashboard/rows?*');
+    const land = await holdAnswers(page, ROWS, '*');
     const reads = dashboard.rowsReads();
-    const read = page.waitForRequest(isRows);
+    const read = page.waitForRequest(isRequestTo(ROWS));
 
     expect((await collection.walk()).announced).toBe(true);
 
@@ -97,7 +98,7 @@ test.describe('The dashboard kept current', () => {
     await expect(dashboard.screen).toBeHidden();
     await more();
     const reads = dashboard.rowsReads();
-    const read = page.waitForResponse((response) => isRows(response.request()));
+    const read = page.waitForResponse((response) => isRequestTo(ROWS)(response.request()));
 
     await collection.walk();
 
@@ -114,13 +115,14 @@ test.describe('The dashboard kept current', () => {
     await deploymentSse.ensureConnected();
     await expect(dashboard.rows).toHaveCount(2);
     const log: string[] = [];
+    const isRows = isRequestTo(ROWS);
     page.on('request', (request) => isRows(request) && log.push('sent'));
     page.on('requestfinished', (request) => isRows(request) && log.push('landed'));
     page.on('requestfailed', (request) => isRows(request) && log.push('cancelled'));
     await more();
     // The read stays under way until its answer is let go.
-    const land = await holdAnswers(page, '*://*:*/api/dashboard/rows?*');
-    const underWay = page.waitForRequest(isRows);
+    const land = await holdAnswers(page, ROWS, '*');
+    const underWay = page.waitForRequest(isRequestTo(ROWS));
     const firstHeard = walkHeard(page);
     await collection.walk();
     await firstHeard;
@@ -160,7 +162,7 @@ test.describe('The dashboard kept current', () => {
     await device.foreground();
 
     await page.evaluate(() => undefined);
-    await expect(page.waitForRequest(isRows, { timeout: 2_000 })).rejects.toThrow();
+    await expect(page.waitForRequest(isRequestTo(ROWS), { timeout: 2_000 })).rejects.toThrow();
     expect(reads()).toHaveLength(1);
     await dashboardBounds.set({});
     await dashboard.retry.click();
@@ -204,8 +206,8 @@ test.describe('The dashboard kept current', () => {
     const state = `t=all&by=project&m=cost.sum&${chip}`;
     await shell.open(`${projectAddress(first)}${dashboardAddress(state)}`);
     await expect(dashboard.rows).toHaveCount(2);
-    const land = await holdAnswers(page, '*://*:*/api/dashboard/rows?*by%3Dcall*');
-    const superseded = page.waitForRequest((request) => isRows(request) && request.url().includes('by%3Dcall'));
+    const land = await holdAnswers(page, ROWS, '*by%3Dcall*');
+    const superseded = page.waitForRequest((request) => isRequestTo(ROWS)(request) && request.url().includes('by%3Dcall'));
 
     await dashboard.go(dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`));
     const request = await superseded;

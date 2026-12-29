@@ -266,11 +266,13 @@ export class Projects {
   /**
    * Stops the work items the spec started that still run, so that the worker's database keeps none
    * for a later spec's usage hard stop to stop first, in created order, ahead of that spec's own.
-   * What cannot be stopped (already ended, its person signed out) is left as it is.
+   * What cannot be stopped (already ended, its person signed out) is left as it is, and a `404` is
+   * neither: the backend holds each of them.
    */
   async settle(): Promise<void> {
     for (const id of this.started.splice(0)) {
-      await this.page.request.post(`${this.backendUrl}/api/sessions/${id}/stop`).catch(() => undefined);
+      const response = await this.page.request.post(`${this.backendUrl}/api/sessions/${id}/stop`).catch(() => undefined);
+      expect(response?.status(), await response?.text()).not.toBe(404);
     }
   }
 

@@ -11,6 +11,7 @@
  */
 
 import type { Page } from '@playwright/test';
+import { apiPath } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import { TALLY, type Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
@@ -97,7 +98,7 @@ test.describe('A change of the view', () => {
     await dashboard.settled();
     await fetches.landed();
     const reads = dashboard.dashboardReads();
-    const figures = () => reads().filter((read) => [ROWS, COUNTS].includes(pathOf(read)));
+    const figures = () => reads().filter((read) => [ROWS, COUNTS].map(apiPath).includes(pathOf(read)));
 
     await dashboard.tablePresentation.click();
     await expect(dashboard.tableRows).toHaveCount(TALLY.calls);

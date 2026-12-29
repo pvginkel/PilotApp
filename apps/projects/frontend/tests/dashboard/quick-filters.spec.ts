@@ -68,7 +68,8 @@ test.describe('The quick filters', () => {
     const response = await page.request.get(`${backendUrl}/api/dashboard/catalogue?part=stored`);
     const { quick_filters } = (await response.json()) as { quick_filters: { id: string; label: string }[] };
     for (const made of quick_filters.filter((each) => each.label.startsWith(MADE))) {
-      await page.request.delete(`${backendUrl}/api/dashboard/quick-filters/${made.id}`);
+      const removed = await page.request.delete(`${backendUrl}/api/dashboard/quick-filters/${made.id}`);
+      expect(removed.status(), await removed.text()).toBe(204);
     }
   });
 

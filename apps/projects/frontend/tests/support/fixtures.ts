@@ -27,7 +27,8 @@
  * backend before its first test, and `warmFrontend` has the worker's dev server serve the app once
  * before the worker's first test. `poolGuard` fails a test where a thread of
  * the worker's backend checked out a second connection of its pool while it held one, and
- * `statementCap` one where the worker's backend sent a statement over its bound.
+ * `statementCap` one where the worker's backend sent a statement over its bound. `routeGuard` fails
+ * one whose page asked the API for a path that no route has.
  */
 
 /* eslint-disable react-hooks/rules-of-hooks */
@@ -65,6 +66,7 @@ import { TimelinePage } from './page-objects/timeline-page';
 import { UsagePage } from './page-objects/usage-page';
 import { People } from './people';
 import { Projects } from './projects';
+import { RouteGuard } from './route-guard';
 import { SavedViews } from './saved-views';
 import { StandaloneChats } from './standalone-chats';
 import { StoreUpdate } from './store-update';
@@ -109,6 +111,7 @@ interface DomainFixtures {
   customRatios: CustomRatios;
   poolGuard: void;
   statementCap: void;
+  routeGuard: RouteGuard;
 }
 
 interface DomainWorkerFixtures {
@@ -312,6 +315,18 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
       } finally {
         await request.dispose();
       }
+    },
+    { auto: true },
+  ],
+  // The requests of every page of the test's to the API, one in another browser context with them, held
+  // to its routes (route-guard.ts).
+  routeGuard: [
+    async ({ browser, frontendUrl }, use) => {
+      const routeGuard = new RouteGuard(frontendUrl);
+      browser.on('context', routeGuard.watch);
+      await use(routeGuard);
+      browser.off('context', routeGuard.watch);
+      routeGuard.expectRouted();
     },
     { auto: true },
   ],

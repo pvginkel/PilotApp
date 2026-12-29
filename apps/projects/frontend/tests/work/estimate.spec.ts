@@ -15,6 +15,7 @@
  */
 
 import type { Locator, Page } from '@playwright/test';
+import { apiPath, isRequestTo } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import type { People } from '../support/people';
@@ -123,8 +124,9 @@ test.describe('The time a running work item still takes', () => {
     await expect(item.work.eta).toHaveCount(0);
     await expect(projectHead.eta).toHaveCount(0);
     let reads = 0;
+    const isRead = isRequestTo(`/api/projects/${project}/timeline`);
     page.on('request', (request) => {
-      if (request.url().includes(`/api/projects/${project}/timeline`)) reads += 1;
+      if (isRead(request)) reads += 1;
     });
 
     // The step that runs and one not begun, at ten minutes each.
@@ -197,7 +199,7 @@ test.describe('The time a running work item still takes', () => {
     await expect.poll(async () => (await projects.estimates(project)).estimate?.longer_than_usual).toBe('outrun');
     await expect(item.work.eta).toHaveText('5 min');
     const read: string[] = [];
-    const reads = ['', '/timeline', '/estimates'].map((under) => `/api/projects/${project}${under}`);
+    const reads = ['', '/timeline', '/estimates'].map((under) => apiPath(`/api/projects/${project}${under}`));
     page.on('request', (request) => {
       const path = new URL(request.url()).pathname;
       if (reads.includes(path)) read.push(path);

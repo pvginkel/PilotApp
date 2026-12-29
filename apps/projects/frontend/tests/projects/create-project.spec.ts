@@ -19,7 +19,8 @@
  * src/hooks/use-work-acts.test.ts's.
  */
 
-import type { Page } from '@playwright/test';
+import type { Page, Request } from '@playwright/test';
+import { isRequestTo } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import type { Chats } from '../support/chats';
 import type { Controller } from '../support/controller';
@@ -104,7 +105,7 @@ test.describe('Create project', () => {
     await timeline.open(other);
 
     // The switch keeps the screen it leaves until the draft's chats are read (H5): they alone are held on their way.
-    const land = await holdAnswers(page, `*://*:*/api/projects/${id}/chats`);
+    const land = await holdAnswers(page, `/api/projects/${id}/chats`);
     const asked = page.waitForRequest(`**/api/projects/${id}/chats`);
     await projectList.tab(title).click();
     await asked;
@@ -209,7 +210,8 @@ test.describe('Create project', () => {
     await chat.expectWords('Which stove?');
     // The tab, opened at the draft's name and not showing at Create, is at the slug: no lookup.
     const lookups: string[] = [];
-    const looked = (request: { url(): string }) => void (request.url().includes('/api/projects/lookup') && lookups.push(request.url()));
+    const isLookup = isRequestTo('/api/projects/lookup');
+    const looked = (request: Request) => void (isLookup(request) && lookups.push(request.url()));
     page.on('request', looked);
     await docTabs.attachment(packing).show.click();
     await expect(page).toHaveURL(await projects.linkAt(`/projects/${slug}/attachments/${packing}`));

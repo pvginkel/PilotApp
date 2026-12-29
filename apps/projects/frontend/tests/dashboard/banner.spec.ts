@@ -7,8 +7,9 @@
  * src/components/dashboard/banner-reads.browser.test.tsx's.
  */
 
-import type { Page, Request, Response } from '@playwright/test';
+import type { Page, Response } from '@playwright/test';
 import type { SseTestEvent } from '@/lib/test/test-events';
+import { isRequestTo } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
 import { NONE_LEFT } from '../support/dashboard-bounds';
@@ -34,8 +35,6 @@ const declareRefusals = (page: Page) => expectConsoleError(page, /409/);
 
 /** The chip's projects named, their lookups answered before the engine refuses every read. */
 const labelled = (dashboard: DashboardPage) => expect(dashboard.chipWords(dashboard.chips)).toHaveText(/Recipes-.*Bikes-|Bikes-.*Recipes-/);
-
-const isCounts = (request: Request) => new URL(request.url()).pathname === '/api/dashboard/counts/quick-filters';
 
 /** The rows next answered. */
 const rowsAnswered = (page: Page) =>
@@ -144,7 +143,7 @@ test.describe('The dashboard’s banner', () => {
 
     await failed;
     // The query client's default asks a failed read again a second after it failed.
-    await expect(page.waitForRequest(isCounts, { timeout: 3_000 })).rejects.toThrow();
+    await expect(page.waitForRequest(isRequestTo('/api/dashboard/counts/quick-filters'), { timeout: 3_000 })).rejects.toThrow();
     expect(counts()).toHaveLength(1);
     await expect(dashboard.bannerText).toContainText(TIMED_OUT);
     await expect(misses).toHaveText('2');

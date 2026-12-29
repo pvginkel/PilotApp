@@ -118,7 +118,7 @@ test.describe('Live updates', () => {
 
     // The timeline's answers are held, so that the second change's event comes while the read the
     // first change's sent is under way.
-    const land = await holdAnswers(page, `*://*:*/api/projects/${id}/timeline`);
+    const land = await holdAnswers(page, `/api/projects/${id}/timeline`);
     [most, sent] = [0, 0];
     const read = page.waitForRequest(isRead);
     const one = await projects.place(id, { kind: 'notice', title: 'One', text: 'One.\n' });

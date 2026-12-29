@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, type Request } from '@playwright/test';
+import { apiParts, apiPath, isRequestTo } from '../api-routes';
 import { DashboardReader } from './dashboard-reader';
 
 /** A dashboard address of a view tab and its view's state, after the app's path (F160.3). */
@@ -654,9 +655,10 @@ export class DashboardPage {
   /** The tasks the page cancels from the call on, by their ids, each `POST /api/tasks/<id>/cancel`; read by the answer. */
   cancels(): () => string[] {
     const tasks: string[] = [];
+    const cancelled = apiParts('/api/tasks/*/cancel');
     this.page.on('request', (request) => {
-      const cancel = /^\/api\/tasks\/([^/]+)\/cancel$/.exec(new URL(request.url()).pathname);
-      if (cancel !== null && request.method() === 'POST') tasks.push(cancel[1]);
+      const cancel = cancelled(new URL(request.url()).pathname);
+      if (cancel !== null && request.method() === 'POST') tasks.push(cancel[0]);
     });
     return () => tasks;
   }
@@ -672,9 +674,10 @@ export class DashboardPage {
    */
   dashboardReads(): () => string[] {
     const reads: string[] = [];
+    const dashboards = apiPath('/api/dashboard/*').slice(0, -1);
     this.page.on('request', (request) => {
       const url = new URL(request.url());
-      if (!url.pathname.startsWith('/api/dashboard/')) return;
+      if (!url.pathname.startsWith(dashboards)) return;
       const dimension = url.searchParams.get('dimension');
       reads.push(`${url.pathname} ${url.searchParams.get('state') ?? ''}${dimension === null ? '' : ` ${dimension}`}`);
     });
@@ -733,9 +736,10 @@ export class DashboardPage {
   /** The states of the requests to `path` from the call on, each as it is sent, or as its answer ends. */
   private reads(path: string, at: 'request' | 'requestfinished' = 'request'): () => string[] {
     const states: string[] = [];
+    const isRead = isRequestTo(path);
     const seen = (request: Request) => {
       const url = new URL(request.url());
-      if (url.pathname === path) states.push(url.searchParams.get('state') ?? '');
+      if (isRead(request)) states.push(url.searchParams.get('state') ?? '');
     };
     if (at === 'request') this.page.on('request', seen);
     else this.page.on('requestfinished', seen);

@@ -9,6 +9,7 @@
  */
 
 import type { Page } from '@playwright/test';
+import { apiPath } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import { projectAddress } from '../support/projects';
@@ -31,9 +32,10 @@ const WORDS = Array.from({ length: 160 }, (_, index) => `word${index}`).join(' '
 /** The page's reads of the project's own API from the call on; read by the answer. */
 function projectReads(page: Page, project: string): () => string[] {
   const reads: string[] = [];
+  const own = apiPath(`/api/projects/${project}`);
   page.on('request', (request) => {
     const path = new URL(request.url()).pathname;
-    if (path.startsWith(`/api/projects/${project}`)) reads.push(path);
+    if (path.startsWith(own)) reads.push(path);
   });
   return () => reads;
 }

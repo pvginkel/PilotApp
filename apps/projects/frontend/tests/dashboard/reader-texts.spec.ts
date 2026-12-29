@@ -69,7 +69,7 @@ function batches(page: Page, conversation: { id: string }): string[] {
 }
 
 /** The batches of the texts of `conversation` held on their way until the returned call, but the one that comes first, whose read names none. */
-const holdOthers = (page: Page, conversation: { id: string }) => holdAnswers(page, `*://*:*/api/dashboard/conversations/${conversation.id}/reading?*batch=*`);
+const holdOthers = (page: Page, conversation: { id: string }) => holdAnswers(page, `/api/dashboard/conversations/${conversation.id}/reading`, '*batch=*');
 
 test('A call has what came in with it and what it put out under its bar: a brief says who sent it, a result stands on the call it came in with, a tool call and the harness’s entries are a line each, and the rail says what each call did', { tag: ['@core', '@wire'] }, async ({
   people,

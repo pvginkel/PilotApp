@@ -14,6 +14,7 @@
 import type { Locator, Page } from '@playwright/test';
 import type { components } from '@/lib/api/generated/types';
 import { figure } from '@/lib/dashboard/figures';
+import { isRequestTo } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import { TALLY, type Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
@@ -149,8 +150,6 @@ test('The presentation’s control turns the view in order, over time, by the we
 });
 
 test.describe('A series’ read', () => {
-  const isSeries = (path: string) => path === '/api/dashboard/series';
-
   test('is its own, keyed without the look: a look asks nothing, the walk’s event reads it again in place, a tab out of sight holds it, and no rows are asked', { tag: '@cache' }, async ({
     page,
     people,
@@ -208,8 +207,8 @@ test.describe('A series’ read', () => {
     const state = `t=all&by=pturn&p=table&m=cost.sum&${chip}&col=none`;
     await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
     await expect(dashboard.tableRows).toHaveCount(TALLY.turns);
-    const land = await holdAnswers(page, '*://*:*/api/dashboard/series?*');
-    const asked = page.waitForRequest((request) => isSeries(new URL(request.url()).pathname));
+    const land = await holdAnswers(page, '/api/dashboard/series', '*');
+    const asked = page.waitForRequest(isRequestTo('/api/dashboard/series'));
 
     await dashboard.orderPresentation.click();
 

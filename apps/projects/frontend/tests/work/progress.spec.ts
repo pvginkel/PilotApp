@@ -8,6 +8,7 @@
  * their steps, off a phone and on one, src/components/shared/steps-button.browser.test.tsx's.
  */
 
+import { isRequestTo } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 
@@ -33,8 +34,9 @@ test.describe('The progress button', () => {
     await expect(item.running).toBeVisible();
     await expect(item.row).toHaveCount(0);
     let reads = 0;
+    const isRead = isRequestTo(`/api/projects/${project}/timeline`);
     page.on('request', (request) => {
-      if (request.url().includes(`/api/projects/${project}/timeline`)) reads += 1;
+      if (isRead(request)) reads += 1;
     });
 
     await projects.setProgress(work, [step('a', 'done'), step('b', 'active'), step('c')]);

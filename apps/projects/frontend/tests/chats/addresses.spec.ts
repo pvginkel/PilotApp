@@ -107,6 +107,7 @@ test.describe("Chat's addresses", () => {
     chatScreen,
     standaloneChats,
     toastHelper,
+    routeGuard,
   }) => {
     await people.signIn();
     const { chat, session } = await standaloneChats.pilot(makeUnique('Which lake?'));
@@ -124,6 +125,7 @@ test.describe("Chat's addresses", () => {
     // The chat last open, for an id Pilot does not hold and for one that is no id at all.
     await chatScreen.list.row(chat.id).click();
     await expect(chatScreen.chat.texts).toHaveText(['The blue one.']);
+    routeGuard.givenForAnId('no-such-chat');
     for (const named of [randomUUID(), 'no-such-chat']) {
       entries = await historyLength(page);
       await typeHash(page, `#chat/${named}`);

@@ -8,6 +8,7 @@
  */
 
 import type { Page, Request } from '@playwright/test';
+import { isRequestTo } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import { waitForUiState } from '../support/helpers';
 
@@ -105,8 +106,9 @@ test.describe("The profile page's notifications switch", () => {
     await people.signIn();
     await shell.open('/profile');
     const writes: string[] = [];
+    const isSubscriptions = isRequestTo(SUBSCRIPTIONS);
     page.on('request', (request) => {
-      if (new URL(request.url()).pathname === SUBSCRIPTIONS) writes.push(request.method());
+      if (isSubscriptions(request)) writes.push(request.method());
     });
 
     const refused = await profile.turnDevice('error');

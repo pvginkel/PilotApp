@@ -12,6 +12,7 @@
 
 import type { Locator, Page, Request } from '@playwright/test';
 import type { components } from '@/lib/api/generated/types';
+import { apiPath } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
 import { NONE_LEFT } from '../support/dashboard-bounds';
@@ -83,7 +84,7 @@ test.describe('A row’s ring', () => {
     await expect(dashboard.ring(dashboard.rows)).toHaveCount(0);
     expect(new Set(rows()).size).toBe(1);
     // The thing's name is the row's: it is not looked up.
-    expect(reads().filter((read) => read.startsWith('/api/dashboard/values') && read.endsWith(' psession'))).toEqual([]);
+    expect(reads().filter((read) => read.startsWith(apiPath('/api/dashboard/values')) && read.endsWith(' psession'))).toEqual([]);
 
     await page.goBack();
     await expect(dashboard.labels).toHaveCount(3);
@@ -202,7 +203,7 @@ test.describe('A row’s ring', () => {
 
     await page.goBack();
     await expect(dashboard.labels).toHaveCount(3);
-    const land = await holdAnswers(page, '*://*:*/api/dashboard/address?state=f%3D*');
+    const land = await holdAnswers(page, '/api/dashboard/address', 'state=f%3D*');
     const isOpening = (request: Request) => new URL(request.url()).searchParams.get('state')?.startsWith('f=') === true;
     /** A press on the row's ring, whose read, on its way, the page cancels as `overtake` moves on. */
     const overtaken = async (overtake: () => Promise<unknown>) => {

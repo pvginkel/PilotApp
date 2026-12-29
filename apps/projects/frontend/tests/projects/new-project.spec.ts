@@ -179,7 +179,7 @@ test.describe('New project', () => {
     const opened = await chats.openingNew();
     await definitionChat.field.fill('Let us plan the summer trip.');
     // The draft's chats are held on their way while New project is pressed.
-    const land = await holdAnswers(page, '*://*:*/api/projects/*/chats');
+    const land = await holdAnswers(page, '/api/projects/*/chats');
     const created = projectList.created();
     const reading = page.waitForRequest((request) => request.method() === 'GET' && /^\/api\/projects\/[^/]+\/chats$/.test(new URL(request.url()).pathname));
     await definitionChat.send.click();

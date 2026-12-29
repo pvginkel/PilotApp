@@ -10,6 +10,7 @@
  */
 
 import type { Locator, Page } from '@playwright/test';
+import { apiParts } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
 import { NONE_LEFT } from '../support/dashboard-bounds';
@@ -33,10 +34,11 @@ async function tally(people: People, projects: Projects, collection: Collection)
 /** What the page asks of a conversation's texts whole from now on: all of them, `texts`, or a block, by its place. */
 function wholes(page: Page): string[] {
   const read: string[] = [];
+  const [texts, block] = ['texts', 'block'].map((part) => apiParts(`/api/dashboard/conversations/*/reading/${part}`));
   page.on('request', (request) => {
     const url = new URL(request.url());
-    if (url.pathname.endsWith('/reading/texts')) read.push('texts');
-    if (url.pathname.endsWith('/reading/block')) read.push(`${url.searchParams.get('part')} ${url.searchParams.get('index')}`);
+    if (texts(url.pathname) !== null) read.push('texts');
+    if (block(url.pathname) !== null) read.push(`${url.searchParams.get('part')} ${url.searchParams.get('index')}`);
   });
   return read;
 }

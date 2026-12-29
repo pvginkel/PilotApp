@@ -12,6 +12,7 @@
 
 import type { Page } from '@playwright/test';
 import type { components } from '@/lib/api/generated/types';
+import { apiPath, isRequestTo } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
 import { NONE_LEFT } from '../support/dashboard-bounds';
@@ -233,8 +234,8 @@ test('A Call’s dot in a series reads the call’s conversation at it, asked si
   expect((await dashboard.tipLines()).at(-1)).toBe('A click reads its conversation, at this call');
 
   // A move made while the call is asked for lets the opening go.
-  const land = await holdAnswers(page, '*://*:*/api/dashboard/items?*by%3Dcall*');
-  const asked = page.waitForRequest((request) => request.url().includes('/api/dashboard/items?'));
+  const land = await holdAnswers(page, '/api/dashboard/items', '*by%3Dcall*');
+  const asked = page.waitForRequest(isRequestTo('/api/dashboard/items'));
   await page.mouse.click(...spot);
   const opening = await asked;
   await expect(dashboard.card).toHaveAttribute('aria-busy', 'true');
@@ -287,7 +288,7 @@ test('A Call’s dot in a series reads the call’s conversation at it, asked si
 
   await expect(dashboard.drawerTitle).toHaveText('Items of Pilot session, in the order created #2 Sort the spices');
   await expect(dashboard.drawerItems).not.toHaveCount(0);
-  expect(ordered().filter((read) => read.startsWith('/api/dashboard/values'))).toEqual([]);
+  expect(ordered().filter((read) => read.startsWith(apiPath('/api/dashboard/values')))).toEqual([]);
 });
 
 test.describe('The rail', () => {
