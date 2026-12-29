@@ -31,7 +31,7 @@ _NOBODY_ELSES = {
 _WHAT_TO_DO = (
     "Nothing of it was taken, and this app goes on with the people that it has. One of"
     " the two databases was lost, made anew or set back. On a stage, stop both apps and"
-    " put Core's Users back from this app's with the script that moves the users. In a"
+    " put Core's Users back from this app's, by PilotApp's docs/data-moves.md. In a"
     " development environment, make both databases anew"
 )
 
