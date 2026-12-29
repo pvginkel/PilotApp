@@ -16,7 +16,9 @@ from app.utils.sse_utils import create_sse_response, format_sse_event
 
 logger = logging.getLogger(__name__)
 
-testing_logs_bp = Blueprint("testing_logs", __name__, url_prefix="/api/testing/logs")
+testing_logs_bp = Blueprint(
+    "testing_logs", __name__, url_prefix="/api/projects/testing/logs"
+)
 
 # Module-level sentinel pushed onto a stream's queue on PREPARE_SHUTDOWN to
 # break the generator loop cleanly. Compared by identity, so it cannot collide

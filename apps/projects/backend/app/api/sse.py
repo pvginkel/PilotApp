@@ -1,10 +1,11 @@
-"""The browser's SSE stream, ``GET /api/sse/stream?request_id=<id>``.
+"""The SSE stream, the browser's at ``GET /api/projects/ui/sse/stream?request_id=<id>``
+and another program's at ``GET /api/projects/sse/stream``.
 
 The backend serves the stream itself, on the request thread, which stays with
 the stream until it ends: a browser holds one (the frontend's SharedWorker),
 so the threads it takes are the browsers, not the tabs. The connection
 manager delivers events to it in-process. A client outside the browser opens
-it too, with the bearer token it calls the rest of the API with.
+its own, with the bearer token it calls the rest of the API with.
 
 The wire protocol, which the frontend's SSE worker and provider read:
 
@@ -17,7 +18,7 @@ The wire protocol, which the frontend's SSE worker and provider read:
   ``SSE_HEARTBEAT_INTERVAL`` seconds idle, so that no two frames are further
   apart: a browser that has heard nothing for longer counts the stream as
   gone, and a browser that has gone is noticed when the write fails.
-- In testing, ``POST /api/testing/sse/outage`` fails every connect with a
+- In testing, ``POST /api/projects/testing/sse/outage`` fails every connect with a
   ``503`` until it ends, and with ``silent`` keeps the open streams from
   sending anything, their heartbeat included.
 - A refusal answers ``200`` too, with one named event ``rejected``,
@@ -62,7 +63,9 @@ from app.utils.sse_utils import create_sse_response
 
 logger = logging.getLogger(__name__)
 
+# The browser's, and another program's.
 sse_bp = Blueprint("sse", __name__, url_prefix="/sse")
+external_sse_bp = Blueprint("sse", __name__, url_prefix="/sse")
 
 HEARTBEAT_FRAME = "event: heartbeat\ndata:\n\n"
 
@@ -226,6 +229,7 @@ def _stream(
 
 
 @sse_bp.route("/stream", methods=["GET"])
+@external_sse_bp.route("/stream", methods=["GET"])
 # Public and without the gate's role check, so the OIDC gate never answers in
 # place of the route: it resolves the caller (refreshing an expired token),
 # from the cookie or a bearer token, and the route checks it and answers a

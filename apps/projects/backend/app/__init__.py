@@ -28,9 +28,10 @@ def create_app(
     is injected through functions in app/startup.py:
     - configure_engine(): takes the app's engine, for its event listeners
     - create_container(): builds the DI container with app-specific providers
-    - register_blueprints(): registers domain resource blueprints on /api
+    - register_blueprints(): registers domain resource blueprints on /api/projects
     - register_error_handlers(): registers app-specific error handlers
-    - register_root_blueprints(): registers blueprints directly on the app (not under /api)
+    - register_root_blueprints(): registers blueprints directly on the app (not on
+      api_bp)
     """
     app = App(__name__)
 
@@ -162,7 +163,7 @@ def create_app(
         "database", _database_module.check_readiness, critical=True
     )
 
-    # Register main API blueprint (includes auth hooks and auth_bp)
+    # Register main API blueprint (includes auth hooks and the auth blueprints)
     from app.api import api_bp
 
     # --- Hook 3: App-specific blueprint registrations ---
@@ -172,7 +173,7 @@ def create_app(
 
     app.register_blueprint(api_bp)
 
-    # Register template blueprints directly on the app (not under /api)
+    # Register template blueprints directly on the app (not on api_bp)
     # These are for internal cluster use only and should not be publicly proxied
     from app.api.health import health_bp
     from app.api.metrics import metrics_bp
@@ -180,7 +181,7 @@ def create_app(
     app.register_blueprint(health_bp)
     app.register_blueprint(metrics_bp)
 
-    # --- Hook 4: App-specific root-level blueprints (not under /api) ---
+    # --- Hook 4: App-specific root-level blueprints (not on api_bp) ---
     from app.startup import register_root_blueprints
 
     register_root_blueprints(app)

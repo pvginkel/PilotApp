@@ -120,7 +120,7 @@ def _coerce_status_int(value: object) -> object:
 
 
 class SSEOutageQuerySchema(BaseModel):
-    """Query parameters for POST /api/testing/sse/outage."""
+    """Query parameters for POST /api/projects/testing/sse/outage."""
 
     silent: bool = Field(
         default=False,
@@ -132,7 +132,7 @@ class SSEOutageQuerySchema(BaseModel):
 
 
 class ForceSSECallbackErrorQuerySchema(BaseModel):
-    """Query parameters for /api/testing/sse/force-callback-error."""
+    """Query parameters for /api/projects/testing/sse/force-callback-error."""
 
     status: Annotated[Literal[401, 403], BeforeValidator(_coerce_status_int)] = Field(
         ...,

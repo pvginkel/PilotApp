@@ -59,7 +59,7 @@ def configure_spectree(app: Flask) -> SpecTree:
         title=API_TITLE,
         version="1.0.0",
         description=API_DESCRIPTION,
-        path="api/docs",  # OpenAPI docs available at /api/docs
+        path="api/projects/docs",  # OpenAPI docs available at /api/projects/docs
         validation_error_status=400,
         security_schemes=[bearer_scheme],
     )
@@ -70,10 +70,10 @@ def configure_spectree(app: Flask) -> SpecTree:
     # Add redirect routes for convenience
     from flask import redirect
 
-    @app.route("/api/docs")
-    @app.route("/api/docs/")
+    @app.route("/api/projects/docs")
+    @app.route("/api/projects/docs/")
     def docs_redirect() -> Any:
-        return redirect("/api/docs/swagger/", code=302)
+        return redirect("/api/projects/docs/swagger/", code=302)
 
     return api
 

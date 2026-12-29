@@ -1,6 +1,6 @@
 """The browsers' SSE connections, and event delivery to them, in-process.
 
-Each browser holds one stream, ``GET /api/sse/stream`` (``app/api/sse.py``),
+Each browser holds one stream, ``GET /api/projects/ui/sse/stream`` (``app/api/sse.py``),
 on a request thread of its own. The route registers the stream here as an
 ``SSEConnection`` and writes out what arrives on the connection's queue;
 ``send_event`` formats an event once and queues it, without blocking, on
@@ -71,7 +71,7 @@ class Target:
     - ``Target.subject(subject)``: every connection bound to that OIDC
       subject, plus the local admin's connections. The local admin (OIDC off,
       subject ``local-user``) sees every subject's events, as it owns every
-      task through ``/api/tasks``.
+      task through ``/api/projects/ui/tasks``.
     - ``Target.channel(name)``: every connection subscribed to the channel
       (``subscribe``). The local admin gets no channel's events unsubscribed.
     - ``LOCAL_ADMIN_TARGET``: only the local admin's connections, so nobody

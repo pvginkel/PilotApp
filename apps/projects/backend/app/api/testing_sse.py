@@ -42,7 +42,7 @@ from app.utils.spectree_config import api
 
 logger = logging.getLogger(__name__)
 
-testing_sse_bp = Blueprint("testing_sse", __name__, url_prefix="/api/testing")
+testing_sse_bp = Blueprint("testing_sse", __name__, url_prefix="/api/projects/testing")
 
 
 @testing_sse_bp.before_request
@@ -252,7 +252,7 @@ def force_sse_callback_error(
 def start_sse_outage(
     testing_service: TestingService = Provide[ServiceContainer.testing_service],
 ) -> tuple[str, int]:
-    """Take the browser's stream down until DELETE /api/testing/sse/outage.
+    """Take the browser's stream down until DELETE /api/projects/testing/sse/outage.
 
     Every stream connect answers 503 meanwhile, which the browser counts as
     a failed attempt. With ``silent``, the streams that are open send

@@ -26,7 +26,7 @@ def authenticate_api_request(
     testing_service: TestingService,
     config: Settings,
 ) -> None | tuple[dict[str, str], int]:
-    """Authenticate the current /api request.
+    """Authenticate the current /api/projects request.
 
     Runs ``authenticate_request`` for the endpoint: tolerant for a ``@public``
     one, throwing for any other. Maps AuthenticationException to 401 and
@@ -64,12 +64,15 @@ def authenticate_api_request(
         return {"error": str(e)}, 403
 
 
-def register_oidc_hooks(api_bp: Blueprint) -> None:
+def register_oidc_hooks(
+    api_bp: Blueprint, ui_bp: Blueprint, public_bp: Blueprint
+) -> None:
     """Register OIDC authentication hooks on the API blueprint.
 
     This sets up before_request authentication and after_request cookie
-    refresh on the given blueprint. Also registers the auth blueprint
-    for login/logout/callback endpoints.
+    refresh on `api_bp`, and so on what is nested in it. Also registers the
+    auth blueprints: the screen's self/login/logout endpoints on `ui_bp`, and
+    the sign-in's way back on `public_bp`.
     """
 
     @api_bp.before_request
@@ -82,7 +85,7 @@ def register_oidc_hooks(api_bp: Blueprint) -> None:
         testing_service: TestingService = Provide[ServiceContainer.testing_service],
         config: Settings = Provide[ServiceContainer.config],
     ) -> None | tuple[dict[str, str], int]:
-        """Authenticate every request to an /api endpoint before it is handled.
+        """Authenticate every request to an endpoint of `api_bp` before it is handled.
 
         A ``@public`` endpoint still resolves a signed-in caller (refreshing an
         expired access token), but a request that fails to authenticate
@@ -103,7 +106,7 @@ def register_oidc_hooks(api_bp: Blueprint) -> None:
     ) -> Response:
         """Set refreshed auth cookies on response if tokens were refreshed.
 
-        This hook runs after every request to endpoints under the /api blueprint.
+        This hook runs after every request to endpoints of `api_bp`.
         If tokens were refreshed during authentication, it sets the new cookies
         on the response.
 
@@ -155,10 +158,11 @@ def register_oidc_hooks(api_bp: Blueprint) -> None:
 
         return response
 
-    # Register auth blueprint (OIDC login/logout/callback endpoints)
-    from app.api.auth import auth_bp
+    # Register auth blueprints (OIDC login/logout and callback endpoints)
+    from app.api.auth import auth_bp, public_auth_bp
 
-    api_bp.register_blueprint(auth_bp)
+    ui_bp.register_blueprint(auth_bp)
+    public_bp.register_blueprint(public_auth_bp)
 
 
 def _clear_auth_cookies(response: Response, config: Settings) -> None:

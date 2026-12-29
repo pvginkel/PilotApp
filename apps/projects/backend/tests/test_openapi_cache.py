@@ -1,7 +1,7 @@
 """The frontend's committed OpenAPI cache matches the backend's document.
 
 The frontend generates its API client from frontend/openapi-cache/openapi.json,
-a committed copy of this backend's /api/docs/openapi.json. An API change that
+a committed copy of this backend's /api/projects/docs/openapi.json. An API change that
 is committed without refreshing the cache leaves the client describing the old
 API, and nothing else fails. This test does.
 
@@ -38,9 +38,9 @@ import sys
 from app import create_app
 
 app = create_app(skip_background_services=True)
-response = app.test_client().get("/api/docs/openapi.json")
+response = app.test_client().get("/api/projects/docs/openapi.json")
 if response.status_code != 200:
-    sys.exit(f"GET /api/docs/openapi.json answered {response.status_code}")
+    sys.exit(f"GET /api/projects/docs/openapi.json answered {response.status_code}")
 with open(sys.argv[1], "w", encoding="utf-8") as f:
     json.dump(response.get_json(), f)
 """

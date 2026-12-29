@@ -135,9 +135,9 @@ def no_role_check(func: Callable[..., Any]) -> Callable[..., Any]:
     role inference, ``@allow_roles`` and the 403 for a caller with none of
     the app's roles.
 
-    This is meant for the auth-flow endpoints only (``/api/auth/login``,
-    ``/api/auth/callback`` and ``/api/auth/logout``), which must stay
-    reachable for a signed-in caller who holds none of the app's roles, so
+    This is meant for the auth-flow endpoints only (``/api/projects/ui/auth/login``,
+    ``/api/projects/public/auth/callback`` and ``/api/projects/ui/auth/logout``), which
+    must stay reachable for a signed-in caller who holds none of the app's roles, so
     that they can still log out. On any other endpoint it silently removes
     the role gate.
 
@@ -366,8 +366,8 @@ def authenticate_request(
 ) -> None:
     """Authenticate the current request and store auth context in flask.g.
 
-    The single entry point for /api authentication, called by the
-    before_request hook for every /api request. It resolves the caller with
+    The single entry point for the API's authentication, called by the
+    before_request hook for every request to `api_bp`. It resolves the caller with
     ``resolve_auth_identity``, and when the access token has expired and a
     refresh token cookie is present, it refreshes the tokens and stores them
     in ``g.pending_token_refresh`` for the after_request hook to set as
@@ -625,7 +625,8 @@ def validate_redirect_url(redirect_url: str) -> None:
     a scheme or host (``https://evil.com``, ``//evil.com``); backslashes and
     control characters, because browsers read a backslash as a slash and
     drop tabs and newlines, so both can turn a path into ``//evil.com``; and
-    paths without a leading slash, which would resolve against ``/api/auth/``.
+    paths without a leading slash, which would resolve against
+    ``/api/projects/ui/auth/``.
 
     Args:
         redirect_url: URL to validate

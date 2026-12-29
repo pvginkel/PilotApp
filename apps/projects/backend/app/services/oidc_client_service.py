@@ -67,7 +67,7 @@ def callback_uri(origin: str) -> str:
 
     The IdP must have it registered for every hostname the app is served on.
     """
-    return f"{origin}/api/auth/callback"
+    return f"{origin}/api/projects/public/auth/callback"
 
 
 class OidcClientService:
@@ -237,7 +237,7 @@ class OidcClientService:
             state_value: Value for the OAuth ``state`` query parameter
                 (typically the encrypted auth state blob)
             origin: The origin (scheme://host) the login came in on; the
-                ``redirect_uri`` is its ``/api/auth/callback``
+                ``redirect_uri`` is its ``/api/projects/public/auth/callback``
 
         Returns:
             Full authorization URL to redirect the user to

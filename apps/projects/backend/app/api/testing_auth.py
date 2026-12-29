@@ -24,7 +24,9 @@ from app.utils.spectree_config import api
 
 logger = logging.getLogger(__name__)
 
-testing_auth_bp = Blueprint("testing_auth", __name__, url_prefix="/api/testing")
+testing_auth_bp = Blueprint(
+    "testing_auth", __name__, url_prefix="/api/projects/testing"
+)
 
 
 @testing_auth_bp.before_request
@@ -128,7 +130,7 @@ def clear_test_session(
 def force_auth_error(
     testing_service: TestingService = Provide[ServiceContainer.testing_service],
 ) -> tuple[str, int]:
-    """Configure /api/auth/self to return an error on the next request.
+    """Configure /api/projects/ui/auth/self to return an error on the next request.
 
     This is a single-shot error - subsequent requests resume normal behavior.
 

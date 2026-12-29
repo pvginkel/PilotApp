@@ -40,7 +40,7 @@ def task_event_target(caller_subject: str | None) -> Target:
 
     A task without a subject sends to the local admin only: with OIDC off
     that is every connection without a test session, and with OIDC on it is
-    nobody. This matches who may read the task through ``/api/tasks``.
+    nobody. This matches who may read the task through ``/api/projects/ui/tasks``.
     """
     if caller_subject is None:
         return LOCAL_ADMIN_TARGET
@@ -178,7 +178,7 @@ class TaskService:
                 Task events go to SSE connections bound to this subject,
                 and to the local admin's (OIDC off). The subject also owns
                 the task: only that caller can read, cancel or remove it
-                through ``/api/tasks``. When None, the task belongs to
+                through ``/api/projects/ui/tasks``. When None, the task belongs to
                 nobody with OIDC on, so its events go to nobody; with OIDC
                 off they go to the local admin. Events are never broadcast.
             **kwargs: Task-specific parameters

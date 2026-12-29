@@ -370,7 +370,7 @@ class Settings(BaseModel):
         """Whether the app may show internal detail: STAGE is not prd, or HOMELAB_INTERNAL.
 
         It decides whether a 500 response carries the exception text, and the
-        frontend reads it from GET /api/ui-setup.
+        frontend reads it from GET /api/projects/ui/ui-setup.
         """
         return self.stage != "prd" or self.homelab_internal
 

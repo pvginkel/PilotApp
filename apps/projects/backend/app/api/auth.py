@@ -29,7 +29,10 @@ from app.utils.spectree_config import api
 
 logger = logging.getLogger(__name__)
 
+# The screen's: who is signed in, the way out to Keycloak and the sign-out.
 auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
+# Keycloak's way back, which comes with no credential.
+public_auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
 
 
 class UserInfoResponseSchema(BaseModel):
@@ -147,7 +150,7 @@ def login(
     return redirect(authorization_url)
 
 
-@auth_bp.route("/callback", methods=["GET"])
+@public_auth_bp.route("/callback", methods=["GET"])
 @public
 @no_role_check
 @inject
