@@ -4,16 +4,14 @@ Spectree configuration with Pydantic v2 compatibility.
 
 import logging
 import re
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from flask import Flask
 from spectree import SecurityScheme, SecuritySchemeData, SpecTree
 from spectree.models import SecureType
 
 from app.consts import API_DESCRIPTION, API_TITLE
-
-if TYPE_CHECKING:
-    from app.services.auth_service import AuthService
+from app.services.auth_service import EDITOR
 
 logger = logging.getLogger(__name__)
 
@@ -81,10 +79,10 @@ def configure_spectree(app: Flask) -> SpecTree:
 def annotate_openapi_security(app: Any) -> None:
     """Post-process the OpenAPI spec to add per-endpoint security annotations.
 
-    Iterates all registered routes, determines the effective required role
-    for each operation, and injects ``security`` and ``x-required-role``
-    into the Spectree spec.  Also stores the per-endpoint role map on the
-    app as ``app.openapi_role_map`` for programmatic consumption.
+    Injects ``security`` and ``x-required-role``, the one role that lets
+    somebody in, into the Spectree spec for each registered route that asks
+    for it.  Also stores the per-endpoint role map on the app as
+    ``app.openapi_role_map`` for programmatic consumption.
 
     This function is best-effort: if the spec annotation fails it logs a
     warning and continues rather than crashing the app.
@@ -94,22 +92,20 @@ def annotate_openapi_security(app: Any) -> None:
     """
     try:
         with app.app_context():
-            auth_service: AuthService = app.container.auth_service()
-
             # Build a role map: {openapi_path: {method: role_label}}
             # This is independent of Spectree's spec and works regardless
             # of global SpecTree instance state.
-            role_map = _role_map(app, auth_service)
+            role_map = _role_map(app)
 
             # Store the role map on the app for tests and frontend consumption
             app.openapi_role_map = role_map
 
             # Build the role configuration summary for the spec root
             auth_roles: dict[str, Any] = {
-                "read": auth_service.read_role,
-                "write": auth_service.write_role,
-                "admin": auth_service.admin_role,
-                "hierarchy": auth_service.role_hierarchy,
+                "read": EDITOR,
+                "write": EDITOR,
+                "admin": None,
+                "hierarchy": {},
             }
             app.openapi_auth_roles = auth_roles
 
@@ -133,9 +129,9 @@ def annotate_openapi_security(app: Any) -> None:
         )
 
 
-def _role_map(app: Any, auth_service: "AuthService") -> dict[str, dict[str, str]]:
-    """The effective required role of each operation under /api/ that is not
-    public: ``{openapi_path: {method: role_label}}``."""
+def _role_map(app: Any) -> dict[str, dict[str, str]]:
+    """The required role of each operation under /api/ that is not public:
+    ``{openapi_path: {method: role}}``."""
     role_map: dict[str, dict[str, str]] = {}
 
     for rule in app.url_map.iter_rules():
@@ -156,16 +152,7 @@ def _role_map(app: Any, auth_service: "AuthService") -> dict[str, dict[str, str]
             if method_lower in ("options", "head"):
                 continue
 
-            required = auth_service.resolve_required_role(method, view_func)
-            if required is None:
-                continue
-
-            if isinstance(required, set):
-                role_label = ", ".join(sorted(required))
-            else:
-                role_label = required
-
-            role_map.setdefault(openapi_path, {})[method_lower] = role_label
+            role_map.setdefault(openapi_path, {})[method_lower] = EDITOR
 
     return role_map
 

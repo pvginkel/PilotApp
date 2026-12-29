@@ -2,10 +2,11 @@
 back to, and what it leaves in the browser."""
 
 from http.cookies import Morsel, SimpleCookie
-from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 from flask.testing import FlaskClient
+
+from tests.support.core import RunningCore
 
 LOGIN = "/api/projects/ui/auth/login"
 LOGOUT = "/api/projects/ui/auth/logout"
@@ -42,11 +43,10 @@ class TestLogin:
 
 class TestGetCurrentUser:
     def test_it_is_who_signed_in_by_the_cookie_that_the_sign_in_left(
-        self, oidc_client: FlaskClient, generate_test_jwt: Any
+        self, oidc_client: FlaskClient, core: RunningCore
     ) -> None:
         assert oidc_client.get(SELF).status_code == 401
-        token = generate_test_jwt(subject="subject-ada", roles=["editor"])
-        oidc_client.set_cookie("access_token", token, path="/")
+        oidc_client.set_cookie("access_token", core.token("subject-ada"), path="/")
 
         response = oidc_client.get(SELF)
 

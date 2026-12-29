@@ -21,8 +21,7 @@ api_bp.register_blueprint(ui_bp)
 public_bp = Blueprint("public", __name__, url_prefix="/public")
 api_bp.register_blueprint(public_bp)
 
-# Register OIDC authentication hooks (before_request, after_request) and the
-# auth blueprints
+# Register the OIDC authentication hook (before_request) and the auth blueprints
 from app.api.oidc_hooks import register_oidc_hooks  # noqa: E402
 
 register_oidc_hooks(api_bp, ui_bp, public_bp)

@@ -156,6 +156,14 @@ def require_pilot_server(container: "ServiceContainer") -> None:
         raise ConfigurationError("MCP_SERVER_URL must be set in production")
 
 
+def require_core(container: "ServiceContainer") -> None:
+    """Production refuses to start without Core's address: with none sign-in is
+    off, and every caller would be the local admin. It starts while Core is away.
+    The CLI never gets here, as `start_controller_client` says."""
+    if container.config().is_production and container.app_config().core_url is None:
+        raise ConfigurationError("CORE_URL must be set in production")
+
+
 class ProcessLayer(containers.DeclarativeContainer):
     """The process's settings, the systems it reaches and the supervisor's jobs.
 
@@ -272,6 +280,17 @@ class ProcessLayer(containers.DeclarativeContainer):
         contact=config.provided.baseurl,
     )
     register_for_background_startup(lambda c: require_vapid_key(c))
+
+    # Who a call is from, checked with what Core gives; its address's check, too,
+    # starts no thread.
+    auth_service = providers.Singleton(
+        AuthService,
+        core_url=app_config.provided.core_url,
+        health_service=health_service,
+        lifecycle_coordinator=lifecycle_coordinator,
+    )
+    register_for_background_startup(lambda c: require_core(c))
+    register_for_background_startup(lambda c: c.auth_service().startup())
 
     # The controller's fake, served under /api/projects/testing/controller in testing
     # mode
@@ -416,10 +435,7 @@ class ProcessLayer(containers.DeclarativeContainer):
         lifecycle_coordinator=lifecycle_coordinator,
     )
 
-    # Auth services - OIDC authentication
-    auth_service = providers.Singleton(
-        AuthService, config=config, read_role="editor", write_role="editor"
-    )
+    # Keycloak, for the sign-in's own routes
     oidc_client_service = providers.Singleton(OidcClientService, config=config)
 
     # SSE connection manager (always included - TaskService depends on it)

@@ -81,17 +81,17 @@ class TestPilotStoreRoutes:
 
     def test_the_routes_are_outside_the_oidc_gate(
         self,
-        oidc_app: Flask,
-        oidc_client: FlaskClient,
+        coreless_app: Flask,
+        coreless_client: FlaskClient,
         session: DbSession,
         project: Project,
         environment: Environment,
     ) -> None:
-        assert oidc_app.container.config().oidc_enabled
+        assert coreless_app.container.auth_service().enabled
         run = _brain(session, project, environment)
-        item = _decision(oidc_app.container, project, run)
+        item = _decision(coreless_app.container, project, run)
 
-        response = oidc_client.post(
+        response = coreless_client.post(
             MARKS,
             json={"item": str(item.id), "mark": "read", "for": "ada"},
             headers=_bearer(),

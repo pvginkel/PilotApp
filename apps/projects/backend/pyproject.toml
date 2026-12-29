@@ -24,6 +24,7 @@ dependencies = [
     "cryptography>=46.0.4,<47",
     "httpx>=0.28.1,<0.29",
     "pilot-collection",
+    "pilot-core-client",
     "pilot-dsl",
     "pilot-scenario",
     # FastMCP, as in KubeCoder and Fieldnotes: mcp 2 renamed it MCPServer and
@@ -36,14 +37,16 @@ dependencies = [
 # The block DSL, a package of its own that PilotProjects takes from git
 # (design 3 §7), the invented scenario with its builder, which the testing
 # route loads on every stage but prd (F122.2, F122.6), and the shapes that pass
-# between a collector and Pilot, which the collector takes too (F152.1).
+# between a collector and Pilot, which the collector takes too (F152.1). And Core's
+# client package, a library of another app's, with the check of a sign-in.
 # Editable: uv reinstalls a path dependency installed whole only when its
 # pyproject.toml changes, never its source. The collector is the dev group's:
 # the suite walks a home with it against Pilot's routes (F152.2), and the
-# image, whose build context lacks it, installs no dev group.
+# image installs no dev group.
 [tool.uv.sources]
 pilot-collection = { path = "packages/pilot-collection", editable = true }
 pilot-collector = { path = "../collector", editable = true }
+pilot-core-client = { path = "../../core/libs/client", editable = true }
 pilot-dsl = { path = "packages/pilot-dsl", editable = true }
 pilot-scenario = { path = "packages/pilot-scenario", editable = true }
 

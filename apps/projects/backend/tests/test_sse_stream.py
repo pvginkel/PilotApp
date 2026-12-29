@@ -22,10 +22,8 @@ import json
 import time
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
-from typing import Any
 from unittest.mock import MagicMock, patch
 
-import jwt
 import pytest
 from flask import Flask
 from sqlalchemy.orm import Session as DbSession
@@ -37,6 +35,7 @@ from app.models import Project, Session, User
 from app.services.project_event_service import ProjectEventService
 from app.services.sse_connection_manager import SSEConnectionManager
 from app.utils.after_commit import clear_after_commit_callbacks
+from tests.support.core import RunningCore, tampered
 
 HEARTBEAT = "event: heartbeat\ndata:\n\n"
 REJECTED = {
@@ -138,17 +137,33 @@ def local(app: Flask) -> Generator[_Streams]:
 class TestWithOidc:
     @pytest.mark.parametrize("roles", [[], ["admin"], ["reader"]])
     def test_token_without_editor_is_refused_403(
-        self, oidc: _Streams, generate_test_jwt: Any, roles: list[str]
+        self, oidc: _Streams, core: RunningCore, roles: list[str]
     ) -> None:
-        oidc.assert_refused("req-role", generate_test_jwt(roles=roles))
+        oidc.assert_refused("req-role", core.token(roles=roles))
 
     def test_editor_token_is_accepted_and_bound(
-        self, oidc: _Streams, generate_test_jwt: Any
+        self, oidc: _Streams, core: RunningCore
     ) -> None:
-        token = generate_test_jwt(subject="editor-user", roles=["editor"])
+        token = core.token("editor-user")
 
         assert oidc.subject_of("req-ok", token) == "editor-user"
         oidc.on_connect.assert_called_once()
+
+    def test_an_open_stream_outlives_its_token(
+        self, oidc: _Streams, core: RunningCore, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Just over its end, which is good for as long as two clocks may be apart.
+        token = core.token("editor-user", expires_in=-5)
+
+        with oidc.open("req-long", token) as frames:
+            assert next(frames) == oidc.ready
+            monkeypatch.setattr("pilot_core_client.tokens.LEEWAY_SECONDS", 0)
+            asked = oidc.app.test_client().get(
+                "/api/projects/ui/people/self",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            assert asked.status_code == 401
+            assert next(frames) == HEARTBEAT
 
     def test_test_session_without_editor_is_refused_403(self, oidc: _Streams) -> None:
         oidc.assert_refused("req-ts", oidc.session_token(roles=["admin"]))
@@ -159,27 +174,6 @@ class TestWithOidc:
         token = oidc.session_token(roles=["editor"], subject="session-editor")
 
         assert oidc.subject_of("req-ts-ok", token) == "session-editor"
-
-
-def _client_credentials_token(
-    settings: Settings, generate_test_jwt: Any, subject: str, roles: list[str]
-) -> str:
-    """A client-credentials token of a service user's client: the app's
-    audience, its client roles, and no name or email."""
-    now = int(time.time())
-    return jwt.encode(
-        {
-            "sub": subject,
-            "iss": settings.oidc_issuer_url,
-            "aud": settings.oidc_audience,
-            "iat": now,
-            "exp": now + 3600,
-            "resource_access": {settings.oidc_audience: {"roles": roles}},
-        },
-        generate_test_jwt.private_key,
-        algorithm="RS256",
-        headers={"kid": "test-key-id"},
-    )
 
 
 class TestABearer:
@@ -195,13 +189,9 @@ class TestABearer:
         yield from _streams(oidc_app, request.param)
 
     @pytest.fixture
-    def fleet(
-        self, test_settings: Settings, generate_test_jwt: Any, service_user: User
-    ) -> str:
+    def fleet(self, core: RunningCore, service_user: User) -> str:
         assert service_user.subject is not None
-        return _client_credentials_token(
-            test_settings, generate_test_jwt, service_user.subject, ["editor"]
-        )
+        return core.service_token(service_user.subject)
 
     def test_a_service_users_token_is_accepted_and_bound(
         self, oidc: _Streams, fleet: str, service_user: User
@@ -210,9 +200,9 @@ class TestABearer:
         oidc.on_connect.assert_called_once()
 
     def test_a_persons_token_is_accepted_and_bound(
-        self, oidc: _Streams, generate_test_jwt: Any
+        self, oidc: _Streams, core: RunningCore
     ) -> None:
-        token = generate_test_jwt(subject="editor-user", roles=["editor"])
+        token = core.token("editor-user")
 
         assert oidc.subject_of("req-person", bearer=token) == "editor-user"
 
@@ -221,40 +211,30 @@ class TestABearer:
 
         assert oidc.subject_of("req-ts", bearer=token) == "session-editor"
 
-    @pytest.mark.parametrize(
-        "flaw", ["expired", "invalid_signature", "invalid_issuer", "invalid_audience"]
-    )
     def test_a_token_the_api_would_not_authenticate_is_refused_401(
-        self, oidc: _Streams, generate_test_jwt: Any, flaw: str
+        self, oidc: _Streams, core: RunningCore
     ) -> None:
-        token = generate_test_jwt(roles=["editor"], **{flaw: True})
-
-        oidc.assert_refused("req-401", bearer=token, status=401)
+        for flawed in (core.token(expires_in=-60), tampered(core.token())):
+            oidc.assert_refused("req-401", bearer=flawed, status=401)
 
     def test_a_service_users_token_without_editor_is_refused_403(
-        self,
-        oidc: _Streams,
-        test_settings: Settings,
-        generate_test_jwt: Any,
-        service_user: User,
+        self, oidc: _Streams, core: RunningCore, service_user: User
     ) -> None:
         assert service_user.subject is not None
-        token = _client_credentials_token(
-            test_settings, generate_test_jwt, service_user.subject, ["reader"]
-        )
+        token = core.service_token(service_user.subject, ["reader"])
 
         oidc.assert_refused("req-403", bearer=token)
 
     @pytest.mark.parametrize("roles", [[], ["admin"], ["reader"]])
     def test_a_token_without_editor_is_refused_403(
-        self, oidc: _Streams, generate_test_jwt: Any, roles: list[str]
+        self, oidc: _Streams, core: RunningCore, roles: list[str]
     ) -> None:
-        oidc.assert_refused("req-role", bearer=generate_test_jwt(roles=roles))
+        oidc.assert_refused("req-role", bearer=core.token(roles=roles))
 
     def test_the_cookie_comes_before_the_bearer(
-        self, oidc: _Streams, generate_test_jwt: Any, fleet: str
+        self, oidc: _Streams, core: RunningCore, fleet: str
     ) -> None:
-        cookie = generate_test_jwt(subject="cookie-user", roles=["editor"])
+        cookie = core.token("cookie-user")
 
         assert oidc.subject_of("req-both", cookie, bearer=fleet) == "cookie-user"
 

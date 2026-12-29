@@ -6,6 +6,7 @@ import threading
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import httpx
 import pytest
 from flask import Flask
 from sqlalchemy import select
@@ -22,6 +23,7 @@ from app.services.container import ServiceContainer
 from app.services.container_process import (
     install_pool_guard,
     install_statement_cap,
+    require_core,
     require_pilot_server,
     require_vapid_key,
     start_controller_client,
@@ -39,12 +41,15 @@ from tests.conftest_infrastructure import (
     _clear_prometheus_registry,
     _create_test_app,
     _dispose_app,
+    wait_for_the_sign_in_check,
 )
+from tests.support.core import RunningCore
 from tests.support.environments import store_environment
 from tests.support.fake_controller import ServedFakeController, client_of
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.supervisor import WAIT_SECONDS, metric_value, wait_until
 from tests.support.tls import invent_ca
+from tests.worker_database import WorkerDatabase
 
 
 def _container(settings: Settings, app_settings: AppSettings) -> ServiceContainer:
@@ -337,6 +342,99 @@ class TestRequirePilotServer:
                     controller_token="a-token",
                 ),
             )
+
+
+class TestRequireCore:
+    def test_production_refuses_to_start_without_cores_address(
+        self, test_settings: Settings
+    ) -> None:
+        container = _container(
+            test_settings.model_copy(update={"flask_env": "production"}), AppSettings()
+        )
+
+        with pytest.raises(ConfigurationError, match="CORE_URL must be set"):
+            require_core(container)
+
+    def test_production_starts_with_the_address_of_a_core_that_is_not_there(
+        self, test_settings: Settings
+    ) -> None:
+        container = _container(
+            test_settings.model_copy(update={"flask_env": "production"}),
+            AppSettings(core_url="http://core.example"),
+        )
+
+        require_core(container)
+
+        assert container.auth_service().enabled
+
+    def test_outside_production_the_app_runs_without_one(
+        self, test_settings: Settings
+    ) -> None:
+        container = _container(test_settings, AppSettings())
+
+        require_core(container)
+
+        assert not container.auth_service().enabled
+
+    def test_an_app_that_serves_starts_to_read_from_core_by_itself(
+        self,
+        core: RunningCore,
+        worker_database: WorkerDatabase,
+        test_settings: Settings,
+    ) -> None:
+        with worker_database.lend() as url:
+            _clear_prometheus_registry()
+            app = create_app(
+                test_settings.model_copy(update={"database_url": url}),
+                app_settings=AppSettings(core_url=core.url),
+            )
+            try:
+                wait_for_the_sign_in_check(app)
+            finally:
+                _dispose_app(app)
+
+    @pytest.fixture
+    def production(self, app: Flask, test_settings: Settings) -> Settings:
+        """A stage's, with the settings of Keycloak that a stage still has."""
+        return test_settings.model_copy(
+            update={
+                "database_url": app.config["SQLALCHEMY_DATABASE_URI"],
+                "flask_env": "production",
+                "oidc_enabled": True,
+                "oidc_issuer_url": "https://sign-in.example.com/realms/example",
+                "oidc_client_id": "example-app",
+                "oidc_client_secret": "a-secret",
+            }
+        )
+
+    def test_a_production_server_with_all_but_core_does_not_start(
+        self,
+        production: Settings,
+        fake_controller: ServedFakeController,
+        vapid_key: str,
+    ) -> None:
+        _clear_prometheus_registry()
+
+        with pytest.raises(ConfigurationError, match="CORE_URL must be set"):
+            create_app(
+                production,
+                app_settings=AppSettings(
+                    controller_url=fake_controller.url,
+                    controller_token="a-token",
+                    mcp_server_url="https://pilot-mcp.example.com/mcp",
+                    vapid_private_key=vapid_key,
+                ),
+            )
+
+    def test_a_command_runs_without_core_and_asks_keycloak_nothing(
+        self, production: Settings, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        asked: list[object] = []
+        monkeypatch.setattr(httpx, "get", lambda *args, **_: asked.append(args))
+
+        _dispose_app(_create_test_app(production, AppSettings()))
+
+        assert asked == []
 
 
 class TestSupervisorWiring:

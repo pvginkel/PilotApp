@@ -13,6 +13,7 @@ from flask import Flask, g
 from flask.testing import FlaskClient
 
 from app.utils.auth import authenticate_request, public, reads_bearer
+from tests.support.core import RunningCore
 
 
 @public
@@ -43,9 +44,9 @@ class TestReadsBearer:
         ("view", "subject"), [(_bearer_view, "editor-user"), (_public_view, None)]
     )
     def test_the_tolerant_gate_reads_the_bearer_for_it_alone(
-        self, oidc_app: Flask, generate_test_jwt: Any, view: Any, subject: str | None
+        self, oidc_app: Flask, core: RunningCore, view: Any, subject: str | None
     ) -> None:
-        token = generate_test_jwt(subject="editor-user", roles=["editor"])
+        token = core.token("editor-user")
         container = oidc_app.container
 
         with oidc_app.test_request_context(
@@ -54,22 +55,20 @@ class TestReadsBearer:
             authenticate_request(
                 container.auth_service(),
                 container.config(),
-                "GET",
-                container.oidc_client_service(),
                 view,
+                container.testing_service(),
                 throw_on_error=False,
-                testing_service=container.testing_service(),
             )
             context = getattr(g, "auth_context", None)
 
         assert (context.subject if context else None) == subject
 
     def test_another_public_route_leaves_a_bearer_unread(
-        self, oidc_client: FlaskClient, generate_test_jwt: Any
+        self, oidc_client: FlaskClient, core: RunningCore
     ) -> None:
         """The self read answers 401 to a caller it resolved no one for, and
         200 to the same token as the cookie."""
-        token = generate_test_jwt(subject="editor-user", roles=["editor"])
+        token = core.token("editor-user")
 
         by_bearer = oidc_client.get(
             "/api/projects/ui/auth/self", headers={"Authorization": f"Bearer {token}"}

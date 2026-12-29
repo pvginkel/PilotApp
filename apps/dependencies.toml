@@ -6,4 +6,4 @@
 # the code to it, in the lint of every component of an app's.
 
 core = []
-projects = []
+projects = ["core"]

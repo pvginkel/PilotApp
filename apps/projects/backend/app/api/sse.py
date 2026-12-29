@@ -28,6 +28,8 @@ The wire protocol, which the frontend's SSE worker and provider read:
   ``request_id`` that is missing or holds a colon is a 400, a caller the API
   would not authenticate a 401, one it would not serve a GET a 403, whether
   its token came as the cookie or as the bearer.
+- While no sign-in can be checked yet, since Core hasn't answered, a connect
+  fails with a ``503``, as in an outage, and the browser tries again.
 """
 
 import json
@@ -47,17 +49,16 @@ from app.exceptions import (
     BusinessLogicException,
     ValidationException,
 )
-from app.services.auth_service import AuthService
+from app.services.auth_service import LOCAL_ADMIN
 from app.services.container import ServiceContainer
 from app.services.sse_connection_manager import SSEConnection, SSEConnectionManager
 from app.services.testing_service import TestingService
 from app.utils.auth import (
-    LOCAL_USER_SUBJECT,
     check_authorization,
-    get_auth_context,
     no_role_check,
     public,
     reads_bearer,
+    require_auth_context,
 )
 from app.utils.sse_utils import create_sse_response
 
@@ -110,56 +111,53 @@ def _rejected_stream(status: int) -> Generator[str]:
     yield _rejected_frame(status)
 
 
-def _connection_identity(
-    request_id: str, auth_service: AuthService, settings: Settings
-) -> _AcceptedIdentity:
+def _connection_identity(request_id: str) -> _AcceptedIdentity:
     """Check the identity the API's gate resolved for the stream.
 
     The route is ``@public``, so the gate ran tolerant: it resolved the
     caller as ``resolve_auth_identity`` does, from the access token cookie
     (an ``EventSource`` sends no headers) or, without one, the
     ``Authorization: Bearer`` token of a client outside the browser
-    (``@reads_bearer``), for a test session, the local admin with OIDC off,
-    or the validated JWT. When the access token had
-    expired and a refresh cookie came with it, the gate refreshed the tokens
-    and sets the new cookies on this response, so the stream is accepted at
-    once. A caller it could not authenticate has no auth context. ``@no_role_check`` keeps the gate from answering a
-    role refusal itself; the role check a GET gets is done here, so that it
-    answers in-stream, and the local admin skips it.
+    (``@reads_bearer``), for a test session, the local admin with sign-in off,
+    or the token Core's check finds good. A caller it could not authenticate
+    has no auth context. ``@no_role_check`` keeps the gate from answering a
+    role refusal itself; the role check is done here, so that it answers
+    in-stream.
 
     Returns:
         The identity of the accepted connection
 
     Raises:
-        AuthenticationException: The token is missing or invalid, or the
-            refresh failed (401)
+        AuthenticationException: The token is missing or invalid, or has run
+            out (401)
         AuthorizationException: The API would refuse the caller (403)
+        SignInUnavailableException: No sign-in can be checked yet, which is no
+            refusal: the connect fails with 503, and the browser comes back
     """
-    auth_context = get_auth_context()
-    if auth_context is None:
+    try:
+        auth_context = require_auth_context()
+    except AuthenticationException as e:
         raise AuthenticationException(
             f"SSE connect {request_id} refused: not authenticated"
-        )
-
-    if not settings.oidc_enabled and auth_context.subject == LOCAL_USER_SUBJECT:
-        return _AcceptedIdentity(auth_context.subject, local_admin=True)
+        ) from e
 
     try:
-        check_authorization(auth_context, auth_service, "GET")
+        check_authorization(auth_context)
     except AuthorizationException as e:
         raise AuthorizationException(
             f"SSE connect {request_id} refused for subject {auth_context.subject} "
             f"with roles {sorted(auth_context.roles)}: {e.message}"
         ) from e
 
-    return _AcceptedIdentity(auth_context.subject, local_admin=False)
+    return _AcceptedIdentity(
+        auth_context.subject, local_admin=auth_context is LOCAL_ADMIN
+    )
 
 
 def _accept(
     request_id: str,
     settings: Settings,
     testing_service: TestingService,
-    auth_service: AuthService,
 ) -> _AcceptedIdentity:
     """Check a stream request; return who it is for.
 
@@ -167,6 +165,7 @@ def _accept(
         ValidationException: 400, the request_id is missing or has a colon
         AuthenticationException: 401, no or an invalid token
         AuthorizationException: 403, a caller the API would not serve a GET
+        SignInUnavailableException: no sign-in can be checked yet
     """
     if not request_id:
         raise ValidationException("SSE connect has no request_id")
@@ -191,7 +190,7 @@ def _accept(
                 f"SSE connect {request_id} refused by the testing hook"
             )
 
-    return _connection_identity(request_id, auth_service, settings)
+    return _connection_identity(request_id)
 
 
 def _stream(
@@ -231,9 +230,8 @@ def _stream(
 @sse_bp.route("/stream", methods=["GET"])
 @external_sse_bp.route("/stream", methods=["GET"])
 # Public and without the gate's role check, so the OIDC gate never answers in
-# place of the route: it resolves the caller (refreshing an expired token),
-# from the cookie or a bearer token, and the route checks it and answers a
-# refusal in-stream
+# place of the route: it resolves the caller, from the cookie or a bearer
+# token, and the route checks it and answers a refusal in-stream
 @public
 @reads_bearer
 @no_role_check
@@ -244,7 +242,6 @@ def stream(
     ],
     settings: Settings = Provide[ServiceContainer.config],
     testing_service: TestingService = Provide[ServiceContainer.testing_service],
-    auth_service: AuthService = Provide[ServiceContainer.auth_service],
 ) -> Response:
     """The browser's SSE stream, and a client's outside the browser.
 
@@ -266,12 +263,7 @@ def stream(
         return Response(status=503)
 
     try:
-        identity = _accept(
-            request_id,
-            settings,
-            testing_service,
-            auth_service,
-        )
+        identity = _accept(request_id, settings, testing_service)
     except BusinessLogicException as e:
         status = _refusal_status(e)
         if status is None:

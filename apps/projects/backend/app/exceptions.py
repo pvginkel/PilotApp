@@ -86,6 +86,16 @@ class ValidationException(BusinessLogicException):
         super().__init__(message, error_code="VALIDATION_FAILED")
 
 
+class SignInUnavailableException(BusinessLogicException):
+    """Raised while nothing can be said of a sign-in, since Core gave nothing yet to
+    check one with; answered with 503. It says nothing against who is signed in."""
+
+    def __init__(self, operation: str, cause: str) -> None:
+        super().__init__(
+            f"Cannot {operation} because {cause}", error_code="SIGN_IN_UNAVAILABLE"
+        )
+
+
 class StateRefusedException(ValidationException):
     """Raised when a view's state of the dashboard has faults; its message is
     the refusal's text, which names every fault and ends on a correct example

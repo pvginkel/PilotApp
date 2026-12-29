@@ -152,6 +152,18 @@ class TestAppSettings:
         assert settings.controller_token == ""
         assert settings.controller_ca_file is None
 
+    def test_load_reads_where_core_is_from_the_environment(self) -> None:
+        settings = AppSettings.load(
+            AppEnvironment(_env_file=None, CORE_URL="http://core.example")
+        )
+
+        assert settings.core_url == "http://core.example"
+
+    def test_an_empty_address_of_core_is_none(self) -> None:
+        settings = AppSettings.load(AppEnvironment(_env_file=None, CORE_URL=""))
+
+        assert settings.core_url is None
+
     def test_load_reads_the_vapid_key_from_the_environment(self) -> None:
         pem = mint_vapid_key()
 
@@ -662,6 +674,7 @@ class TestAppSettings:
             "sync_heartbeat_seconds": "15.0",
             "ticket_url_template": "None",
             "environment_link_base_url": "None",
+            "core_url": "None",
             "controller_url": "None",
             "controller_token": "***",
             "controller_ca_file": "None",
@@ -782,6 +795,7 @@ class TestAppSettings:
             "sync_heartbeat_seconds": "15.0",
             "ticket_url_template": repr("https://tracker.example.com/{id}"),
             "environment_link_base_url": "None",
+            "core_url": "None",
             "controller_url": "None",
             "controller_token": "***",
             "controller_ca_file": repr(None),

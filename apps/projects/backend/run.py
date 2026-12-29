@@ -37,6 +37,9 @@ def main() -> None:
         ExtraFieldFormatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s")
     )
     logging.basicConfig(level=resolve_log_level(settings.log_level), handlers=[handler])
+    # It logs every answered request at INFO, and Core is asked every two seconds
+    # until it says what a sign-in is checked with.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
 
     # What this process booted with, secrets shown as ***
     for key, value in settings.dump_for_logging().items():

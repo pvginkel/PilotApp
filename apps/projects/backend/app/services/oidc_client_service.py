@@ -19,11 +19,6 @@ OIDC_TOKEN_EXCHANGE_TOTAL = Counter(
     "Total authorization code exchange outcomes",
     ["status"],
 )
-AUTH_TOKEN_REFRESH_TOTAL = Counter(
-    "auth_token_refresh_total",
-    "Total token refresh outcomes",
-    ["status"],
-)
 
 logger = logging.getLogger(__name__)
 
@@ -345,63 +340,4 @@ class OidcClientService:
 
             raise AuthenticationException(
                 f"Failed to exchange authorization code: {error_detail}"
-            ) from e
-
-    def refresh_access_token(self, refresh_token: str) -> TokenResponse:
-        """Refresh access token using refresh token.
-
-        Args:
-            refresh_token: Refresh token from previous token exchange
-
-        Returns:
-            TokenResponse with new access token
-
-        Raises:
-            AuthenticationException: If token refresh fails
-        """
-        # Prepare refresh request
-        data = {
-            "grant_type": "refresh_token",
-            "refresh_token": refresh_token,
-            "client_id": self.config.oidc_client_id,
-            "client_secret": self.config.oidc_client_secret,
-        }
-
-        try:
-            logger.debug("Refreshing access token")
-
-            response = httpx.post(
-                self.endpoints.token_endpoint,
-                data=data,
-                headers={"Content-Type": "application/x-www-form-urlencoded"},
-                timeout=10.0,
-            )
-            response.raise_for_status()
-
-            token_data = response.json()
-
-            access_token = token_data.get("access_token")
-            if not access_token:
-                raise AuthenticationException("Token response missing access_token")
-
-            # Record successful refresh
-            AUTH_TOKEN_REFRESH_TOTAL.labels(status="success").inc()
-
-            logger.info("Successfully refreshed access token")
-
-            return TokenResponse(
-                access_token=str(access_token),
-                id_token=token_data.get("id_token"),
-                refresh_token=token_data.get("refresh_token", refresh_token),
-                token_type=token_data.get("token_type", "Bearer"),
-                expires_in=int(token_data.get("expires_in", 300)),
-            )
-
-        except httpx.HTTPError as e:
-            # Record failed refresh
-            AUTH_TOKEN_REFRESH_TOTAL.labels(status="failed").inc()
-
-            logger.error("Token refresh failed: %s", str(e))
-            raise AuthenticationException(
-                f"Failed to refresh access token: {str(e)}"
             ) from e

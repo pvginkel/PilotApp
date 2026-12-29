@@ -4,7 +4,6 @@ with its projects surface configured, whose API is behind the sign-in gate."""
 
 from collections.abc import Generator
 from datetime import UTC, datetime
-from typing import Any
 
 import pytest
 from dependency_injector import providers
@@ -14,19 +13,18 @@ from sqlalchemy.orm import Session as DbSession
 from starlette.applications import Starlette
 
 from app import models
-from app.config import Settings
 from app.models import Environment, Project, Turn, User
 from app.models.reference import TurnCause
 from app.services.container import ServiceContainer
 from pilot_mcp.api import PilotStoreApi, PilotWorkApi
 from pilot_mcp.server import build_app
+from tests.support.core import RunningCore
 from tests.support.pilot_mcp import (
     API_URL,
     ApiRoutes,
     TokenEndpoint,
     app_with_projects,
     running_session,
-    service_token,
 )
 from tests.support.starts import configured_starts
 from tests.support.supervisor import Supervise
@@ -53,26 +51,19 @@ def mcp_app(routes: ApiRoutes) -> Starlette:
 @pytest.fixture
 def gated_routes(oidc_client: FlaskClient) -> Generator[ApiRoutes]:
     """The API behind its sign-in gate: the OIDC app's routes, which admit a
-    token signed with the suite's key."""
+    token of the suite's Core."""
     routes = ApiRoutes(oidc_client)
     yield routes
     routes.expect_none_of_the_screens()
 
 
 @pytest.fixture
-def token_endpoint(
-    test_settings: Settings, generate_test_jwt: Any, service_user: User
-) -> TokenEndpoint:
+def token_endpoint(core: RunningCore, service_user: User) -> TokenEndpoint:
     """The token endpoint, issuing the service user's token with the `editor`
-    role."""
-    return TokenEndpoint(
-        lambda: service_token(
-            test_settings,
-            generate_test_jwt.private_key,
-            service_user.subject,
-            ("editor",),
-        )
-    )
+    role, a new one of Core's each time."""
+    subject = service_user.subject
+    assert subject is not None
+    return TokenEndpoint(lambda: core.service_token(subject))
 
 
 @pytest.fixture

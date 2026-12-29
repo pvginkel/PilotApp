@@ -39733,7 +39733,7 @@
     },
     "/api/projects/public/auth/callback": {
       "get": {
-        "description": "Exchanges authorization code for tokens and sets access token cookie.\n\nQuery Parameters:     code: Authorization code from OIDC provider     state: CSRF token from OIDC provider\n\nReturns:     302: Redirect to original redirect URL with access token cookie set     400: Invalid or missing callback parameters     401: Token exchange failed",
+        "description": "Exchanges authorization code for tokens and sets access token cookie.\n\nQuery Parameters:     code: Authorization code from OIDC provider     state: CSRF token from OIDC provider\n\nReturns:     302: Redirect to original redirect URL with access token cookie set     400: Invalid or missing callback parameters     401: Token exchange failed     503: No sign-in can be checked yet",
         "operationId": "get__api_projects_public_auth_callback",
         "parameters": [],
         "responses": {},
@@ -44395,7 +44395,7 @@
     },
     "/api/projects/ui/auth/self": {
       "get": {
-        "description": "This endpoint is @public, so the request hook resolves the caller (refreshing an expired access token) without answering 401 itself, and the handler answers 401 when no one is signed in. A caller with none of the app's roles gets 403 from the hook. With OIDC disabled, the caller is the local admin.\n\nReturns:     200: User information     401: No valid token provided or token invalid     403: User authenticated but has none of the app's roles",
+        "description": "This endpoint is @public, so the request hook resolves the caller without answering 401 itself, and the handler answers 401 when no one is signed in. A caller without the role gets 403 from the hook. With sign-in off, the caller is the local admin.\n\nReturns:     200: User information     401: No valid token provided, or it is invalid or has run out     403: User authenticated but without the role that lets somebody in     503: No sign-in can be checked yet",
         "operationId": "get__api_projects_ui_auth_self",
         "parameters": [],
         "responses": {

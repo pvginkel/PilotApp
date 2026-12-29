@@ -5,15 +5,12 @@ projects surface with its token endpoint, a fake of Keycloak's."""
 
 import asyncio
 import re
-import time
-import uuid
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import Any
 from urllib.parse import parse_qsl
 
 import httpx
-import jwt
 from flask.testing import FlaskClient
 from mcp.client.session import ClientSession
 from mcp.client.streamable_http import streamable_http_client
@@ -22,7 +19,6 @@ from sqlalchemy.orm import Session as DbSession
 from starlette.applications import Starlette
 
 from app import models
-from app.config import Settings
 from app.models import Environment, Project
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
@@ -143,31 +139,6 @@ class ApiRoutes(httpx.AsyncBaseTransport):
             if request.url.path.startswith("/api/projects/ui/")
         ]
         assert screens == []
-
-
-def service_token(
-    settings: Settings, private_key: Any, subject: str, roles: tuple[str, ...]
-) -> str:
-    """A client-credentials token of the service user's client as Keycloak
-    issues one: the client's service account its subject, the stage's client
-    its audience, `roles` that client's, and no name or email. Signed with
-    the suite's key, which the OIDC app's JWKS holds."""
-    now = int(time.time())
-    token: str = jwt.encode(
-        {
-            "sub": subject,
-            "iss": settings.oidc_issuer_url,
-            "aud": settings.oidc_audience,
-            "iat": now,
-            "exp": now + 300,
-            "jti": uuid.uuid4().hex,
-            "resource_access": {settings.oidc_audience: {"roles": list(roles)}},
-        },
-        private_key,
-        algorithm="RS256",
-        headers={"kid": "test-key-id"},
-    )
-    return token
 
 
 class TokenEndpoint(httpx.AsyncBaseTransport):

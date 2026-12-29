@@ -15,14 +15,21 @@ Hook points called by CLI command handlers:
 
 from __future__ import annotations
 
+import logging
+
 import click
-from flask import Blueprint, Flask
+from flask import Blueprint, Flask, g
+from flask.wrappers import Response
 from sqlalchemy import Connection, Engine, event
 
 from app.app import App
 from app.database import scoped_session
+from app.exceptions import SignInUnavailableException
 from app.services.container import ServiceContainer
 from app.services.price_service import read_price_file
+from app.utils.flask_error_handlers import build_error_response
+
+logger = logging.getLogger(__name__)
 
 
 def configure_engine(engine: Engine) -> None:
@@ -120,7 +127,20 @@ def register_blueprints(api_bp: Blueprint, app: Flask) -> None:
 
 def register_error_handlers(app: Flask) -> None:
     """Register app-specific error handlers."""
-    pass
+
+    @app.errorhandler(SignInUnavailableException)
+    def handle_sign_in_unavailable(
+        error: SignInUnavailableException,
+    ) -> tuple[Response, int]:
+        # A request that is refused writes nothing (close_session, app/__init__.py).
+        g.needs_rollback = True
+        logger.warning("Sign-in unavailable: %s", error.message)
+        return build_error_response(
+            error.message,
+            {"message": "The sign-in cannot be checked at this moment"},
+            code=error.error_code,
+            status_code=503,
+        )
 
 
 def register_root_blueprints(app: Flask) -> None:

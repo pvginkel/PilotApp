@@ -85,8 +85,9 @@ void testBackend(String job, String half) {
         ],
         env: [
             STAGE: 'tst',
-            // Three processes (pytest-xdist) for the pod's 2.4 cores, at a peak of 3.1 GiB with the
-            // database. pytest reads the variable itself, --half with it.
+            // Three processes (pytest-xdist) for the pod's 2.4 cores, at a peak of 2.5 GiB with the
+            // database and with the Core that each runs for the tests that need somebody signed in.
+            // pytest reads the variable itself, --half with it.
             PYTEST_ADDOPTS: "-n 3 --half ${half}",
         ],
         secrets: [],
@@ -494,6 +495,9 @@ pipeline {
                         expression { ofMain }
                     }
                     stages {
+                        // The context is the repository's root: the backend takes Core's client
+                        // package by path from apps/core/libs. The Dockerfile.dockerignore beside its
+                        // Dockerfile keeps the context to what the image copies.
                         stage('Build pilot image') {
                             when {
                                 expression { plan.parts.contains('projects') }
@@ -503,7 +507,7 @@ pipeline {
                                     script {
                                         buildImage(
                                             dockerfile: 'apps/projects/backend/Dockerfile',
-                                            context: 'apps/projects/backend',
+                                            context: '.',
                                             destinations: ["registry:5000/pilot:dev-${currentBuild.number}"],
                                             trackingTag: 'dev-latest',
                                         )
@@ -548,9 +552,8 @@ pipeline {
                             }
                         }
 
-                        // The context is the repository's root: the collector takes packages by
-                        // path from apps/projects/backend/packages. The Dockerfile.dockerignore beside its
-                        // Dockerfile keeps the context to what the image copies.
+                        // The root is the context of this one too: the collector takes packages by path
+                        // from apps/projects/backend/packages.
                         stage('Build pilot-collector image') {
                             when {
                                 expression { plan.parts.contains('projects') }

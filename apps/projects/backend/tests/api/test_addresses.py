@@ -11,6 +11,7 @@ from flask.testing import FlaskClient
 
 from app.models import User
 from tests.api.projects.support import _make
+from tests.support.core import RunningCore
 from tests.support.unrouted_requests import UnroutedRequests
 
 API = "/api/projects"
@@ -134,11 +135,11 @@ class TestWhatBothCall:
         return _make(oidc_app.container)
 
     @pytest.fixture
-    def signed_in(self, oidc_client: FlaskClient, generate_test_jwt: Any) -> Any:
+    def signed_in(self, oidc_client: FlaskClient, core: RunningCore) -> Any:
         """Signs in to `oidc_client` with the roles given."""
 
         def sign_in(*roles: str) -> None:
-            token = generate_test_jwt(subject="subject-ada", roles=list(roles))
+            token = core.token("subject-ada", roles)
             oidc_client.set_cookie("access_token", token, path="/")
 
         return sign_in

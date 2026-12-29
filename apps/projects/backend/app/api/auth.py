@@ -4,7 +4,7 @@ import logging
 from typing import Any
 
 from dependency_injector.wiring import Provide, inject
-from flask import Blueprint, g, make_response, redirect, request
+from flask import Blueprint, make_response, redirect, request
 from pydantic import BaseModel, Field
 from spectree import Response as SpectreeResponse
 
@@ -16,12 +16,12 @@ from app.services.oidc_client_service import OidcClientService
 from app.services.testing_service import TestingService
 from app.utils.auth import (
     deserialize_auth_state,
-    get_auth_context,
     get_cookie_kwargs,
     get_request_origin,
     get_token_expiry_seconds,
     no_role_check,
     public,
+    require_auth_context,
     serialize_auth_state,
     validate_redirect_url,
 )
@@ -54,16 +54,16 @@ def get_current_user(
 ) -> tuple[dict[str, Any], int]:
     """Get current authenticated user information.
 
-    This endpoint is @public, so the request hook resolves the caller
-    (refreshing an expired access token) without answering 401 itself, and
-    the handler answers 401 when no one is signed in. A caller with none of
-    the app's roles gets 403 from the hook. With OIDC disabled, the caller
-    is the local admin.
+    This endpoint is @public, so the request hook resolves the caller without
+    answering 401 itself, and the handler answers 401 when no one is signed
+    in. A caller without the role gets 403 from the hook. With sign-in off,
+    the caller is the local admin.
 
     Returns:
         200: User information
-        401: No valid token provided or token invalid
-        403: User authenticated but has none of the app's roles
+        401: No valid token provided, or it is invalid or has run out
+        403: User authenticated but without the role that lets somebody in
+        503: No sign-in can be checked yet
     """
     # In testing mode, a forced error comes first (single-shot)
     if config.is_testing:
@@ -75,9 +75,7 @@ def get_current_user(
                 "message": "Simulated error for testing",
             }, forced_error
 
-    auth_context = get_auth_context()
-    if auth_context is None:
-        raise AuthenticationException("No valid token provided")
+    auth_context = require_auth_context()
 
     user_info = UserInfoResponseSchema(
         subject=auth_context.subject,
@@ -173,6 +171,7 @@ def callback(
         302: Redirect to original redirect URL with access token cookie set
         400: Invalid or missing callback parameters
         401: Token exchange failed
+        503: No sign-in can be checked yet
     """
     # Check if OIDC is enabled
     if not config.oidc_enabled:
@@ -203,7 +202,7 @@ def callback(
     )
 
     # Validate access token
-    auth_context = auth_service.validate_token(token_response.access_token)
+    auth_context = auth_service.caller_of(token_response.access_token)
 
     logger.info(
         "OIDC callback completed: subject=%s redirecting to %s",
@@ -275,11 +274,6 @@ def logout(
         302: Redirect to OIDC logout endpoint (or direct redirect if OIDC disabled)
         400: Invalid redirect parameter
     """
-    # The after_request hook clears the auth cookies. Set before anything
-    # else, so that a token refresh the request hook just made cannot put
-    # fresh cookies back on the response.
-    g.clear_auth_cookies = True
-
     # Get redirect parameter (default to /)
     redirect_url = request.args.get("redirect", "/")
 
@@ -332,4 +326,8 @@ def logout(
         final_redirect_url = redirect_url
         logger.info("User logged out: redirecting to %s", redirect_url)
 
-    return make_response(redirect(final_redirect_url))
+    response = make_response(redirect(final_redirect_url))
+    cookie_kw = get_cookie_kwargs(config)
+    for name in (config.oidc_cookie_name, config.oidc_refresh_cookie_name, "id_token"):
+        response.set_cookie(name, "", max_age=0, **cookie_kw)
+    return response

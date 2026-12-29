@@ -158,12 +158,12 @@ class TestPostTrackerEvent:
         assert response.status_code == 404
 
     def test_the_endpoint_is_outside_the_oidc_gate(
-        self, oidc_app: Flask, oidc_client: FlaskClient
+        self, coreless_app: Flask, coreless_client: FlaskClient
     ) -> None:
-        assert oidc_app.container.config().oidc_enabled
-        _configure(oidc_app.container)
+        assert coreless_app.container.auth_service().enabled
+        _configure(coreless_app.container)
 
-        response = _post(oidc_client, youtrack_delivery())
+        response = _post(coreless_client, youtrack_delivery())
 
         assert response.status_code == 200
         assert response.get_json() == {"fired": 0}

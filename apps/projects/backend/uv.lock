@@ -963,6 +963,7 @@ dependencies = [
     { name = "mcp" },
     { name = "paste" },
     { name = "pilot-collection" },
+    { name = "pilot-core-client" },
     { name = "pilot-dsl" },
     { name = "pilot-scenario" },
     { name = "prometheus-flask-exporter" },
@@ -1008,6 +1009,7 @@ requires-dist = [
     { name = "mcp", specifier = ">=1.28,<2" },
     { name = "paste", specifier = ">=3.10.1,<4" },
     { name = "pilot-collection", editable = "packages/pilot-collection" },
+    { name = "pilot-core-client", editable = "../../core/libs/client" },
     { name = "pilot-dsl", editable = "packages/pilot-dsl" },
     { name = "pilot-scenario", editable = "packages/pilot-scenario" },
     { name = "prometheus-flask-exporter", specifier = ">=0.23.0,<0.24" },
@@ -1083,6 +1085,31 @@ dev = [
     { name = "pytest", specifier = ">=9.0.0,<10" },
     { name = "ruff", specifier = ">=0.15.0,<0.16" },
     { name = "types-waitress", specifier = ">=3.0.1.20250801,<4" },
+    { name = "vulture", specifier = ">=2.14,<3" },
+]
+
+[[package]]
+name = "pilot-core-client"
+version = "0.1.0"
+source = { editable = "../../core/libs/client" }
+dependencies = [
+    { name = "httpx" },
+    { name = "pydantic" },
+    { name = "pyjwt", extra = ["crypto"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "httpx", specifier = ">=0.28.1,<0.29" },
+    { name = "pydantic", specifier = ">=2.5.0,<3" },
+    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.11.0,<3" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "mypy", specifier = ">=1.8.0,<2" },
+    { name = "pytest", specifier = ">=9.0.0,<10" },
+    { name = "ruff", specifier = ">=0.15.0,<0.16" },
     { name = "vulture", specifier = ">=2.14,<3" },
 ]
 

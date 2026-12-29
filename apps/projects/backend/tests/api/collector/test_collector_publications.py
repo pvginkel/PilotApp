@@ -564,12 +564,12 @@ class TestPublishLabels:
         assert wrote == {}
 
     def test_the_route_is_outside_the_oidc_gate(
-        self, session: DbSession, oidc_app: Flask, oidc_client: FlaskClient
+        self, session: DbSession, coreless_app: Flask, coreless_client: FlaskClient
     ) -> None:
-        assert oidc_app.container.config().oidc_enabled
-        assert _post(oidc_client, _body(_camp())).status_code == 204
+        assert coreless_app.container.auth_service().enabled
+        assert _post(coreless_client, _body(_camp())).status_code == 204
 
-        assert self._post(oidc_client, _relabelled()).status_code == 204
+        assert self._post(coreless_client, _relabelled()).status_code == 204
 
     def test_a_body_over_the_cap_is_413(
         self,

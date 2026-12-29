@@ -240,13 +240,6 @@ class Environment(BaseSettings):
     OIDC_SCOPES: str = Field(
         default="openid profile email", description="Space-separated OIDC scopes"
     )
-    OIDC_AUDIENCE: str | None = Field(
-        default=None,
-        description="Expected 'aud' claim in JWT (defaults to client_id if not set)",
-    )
-    OIDC_CLOCK_SKEW_SECONDS: int = Field(
-        default=30, description="Clock skew tolerance for token validation"
-    )
     OIDC_COOKIE_NAME: str = Field(
         default="access_token", description="Cookie name for storing JWT access token"
     )
@@ -344,10 +337,6 @@ class Settings(BaseModel):
     oidc_client_id: str | None = None
     oidc_client_secret: Annotated[str | None, Sensitive] = None
     oidc_scopes: str = "openid profile email"
-    oidc_audience: str | None = (
-        None  # Resolved: falls back to oidc_client_id via load()
-    )
-    oidc_clock_skew_seconds: int = 30
     oidc_cookie_name: str = "access_token"
     oidc_cookie_secure: bool = False  # Resolved: inferred from baseurl via load()
     oidc_cookie_samesite: str = "Lax"
@@ -453,9 +442,6 @@ class Settings(BaseModel):
         if env is None:
             env = Environment()
 
-        # Resolve OIDC audience: fall back to client_id if not explicitly set
-        oidc_audience = env.OIDC_AUDIENCE or env.OIDC_CLIENT_ID
-
         # Resolve OIDC cookie secure: explicit setting takes priority, else infer from baseurl
         if env.OIDC_COOKIE_SECURE is not None:
             oidc_cookie_secure = env.OIDC_COOKIE_SECURE
@@ -519,8 +505,6 @@ class Settings(BaseModel):
             oidc_client_id=env.OIDC_CLIENT_ID,
             oidc_client_secret=env.OIDC_CLIENT_SECRET,
             oidc_scopes=env.OIDC_SCOPES,
-            oidc_audience=oidc_audience,
-            oidc_clock_skew_seconds=env.OIDC_CLOCK_SKEW_SECONDS,
             oidc_cookie_name=env.OIDC_COOKIE_NAME,
             oidc_cookie_secure=oidc_cookie_secure,
             oidc_cookie_samesite=env.OIDC_COOKIE_SAMESITE,

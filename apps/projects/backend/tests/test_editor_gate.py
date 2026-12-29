@@ -11,20 +11,18 @@ browser sends it, never from an Authorization header, so the token tests send it
 """
 
 import logging
-import time
 from collections.abc import Generator
 from typing import Any
 
-import jwt
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
 from pydantic import BaseModel
 from werkzeug.test import TestResponse
 
-from app.config import Settings
 from app.schemas.task_schema import TaskStatus
 from app.services.base_task import BaseTask, ProgressHandle
+from tests.support.core import RunningCore
 
 SUBJECT = "someone"
 
@@ -112,88 +110,49 @@ class TestTestingSessions:
 
 
 class TestOidcTokens:
-    """A real token's role is the client role of the app's own audience."""
-
-    @pytest.fixture
-    def token(self, test_settings: Settings, generate_test_jwt: Any) -> Any:
-        def _token(claims: dict[str, Any]) -> str:
-            now = int(time.time())
-            payload = {
-                "sub": SUBJECT,
-                "iss": test_settings.oidc_issuer_url,
-                "aud": test_settings.oidc_audience,
-                "iat": now,
-                "exp": now + 3600,
-                **claims,
-            }
-            return jwt.encode(
-                payload,
-                generate_test_jwt.private_key,
-                algorithm="RS256",
-                headers={"kid": "test-key-id"},
-            )
-
-        return _token
+    """A real token's role is the one that Core lets somebody in by."""
 
     @staticmethod
     def _bearer(token: str) -> dict[str, str]:
         return {"Authorization": f"Bearer {token}"}
 
     @staticmethod
-    def _self(client: FlaskClient, token: str, settings: Settings) -> TestResponse:
-        client.set_cookie(settings.oidc_cookie_name, token)
+    def _self(client: FlaskClient, token: str) -> TestResponse:
+        client.set_cookie("access_token", token)
         return client.get("/api/projects/ui/auth/self")
 
-    @pytest.mark.parametrize(
-        "claims",
-        [
-            pytest.param({}, id="no-roles"),
-            pytest.param(
-                {"resource_access": {"test-backend": {"roles": []}}},
-                id="no-client-role",
-            ),
-            pytest.param(
-                {"resource_access": {"another-client": {"roles": ["editor"]}}},
-                id="another-clients-editor",
-            ),
-            pytest.param({"realm_access": {"roles": ["admin"]}}, id="realm-admin"),
-        ],
-    )
+    @pytest.mark.parametrize("roles", [[], ["admin"], ["reader"]])
     def test_token_without_editor_is_refused(
         self,
         oidc_app: Flask,
         oidc_client: FlaskClient,
         oidc_task_id: str,
-        token: Any,
-        test_settings: Settings,
-        claims: dict[str, Any],
+        core: RunningCore,
+        roles: list[str],
     ) -> None:
-        jwt_token = token(claims)
-        headers = self._bearer(jwt_token)
+        token = core.token(SUBJECT, roles)
+        headers = self._bearer(token)
 
         assert _read(oidc_client, oidc_task_id, headers=headers).status_code == 403
         assert _write(oidc_client, oidc_task_id, headers=headers).status_code == 403
         assert _task_status(oidc_app, oidc_task_id) != TaskStatus.CANCELLED
-        assert self._self(oidc_client, jwt_token, test_settings).status_code == 403
+        assert self._self(oidc_client, token).status_code == 403
 
-    def test_token_with_the_clients_editor_role_is_served(
+    def test_token_with_the_editor_role_is_served(
         self,
         oidc_app: Flask,
         oidc_client: FlaskClient,
         oidc_task_id: str,
-        token: Any,
-        test_settings: Settings,
+        core: RunningCore,
     ) -> None:
-        jwt_token = token(
-            {"resource_access": {test_settings.oidc_audience: {"roles": ["editor"]}}}
-        )
-        headers = self._bearer(jwt_token)
+        token = core.token(SUBJECT)
+        headers = self._bearer(token)
 
         assert _read(oidc_client, oidc_task_id, headers=headers).status_code == 200
         assert _write(oidc_client, oidc_task_id, headers=headers).status_code == 200
         assert _task_status(oidc_app, oidc_task_id) == TaskStatus.CANCELLED
 
-        me = self._self(oidc_client, jwt_token, test_settings)
+        me = self._self(oidc_client, token)
         assert me.status_code == 200
         assert me.get_json()["roles"] == ["editor"]
 
@@ -201,26 +160,20 @@ class TestOidcTokens:
         self,
         oidc_client: FlaskClient,
         oidc_task_id: str,
-        token: Any,
-        test_settings: Settings,
+        core: RunningCore,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         email = "ada.logged@example.com"
-        jwt_token = token(
-            {
-                "email": email,
-                "resource_access": {test_settings.oidc_audience: {"roles": ["editor"]}},
-            }
-        )
+        token = core.token(SUBJECT, email=email)
 
         with caplog.at_level(logging.INFO):
             assert (
                 _read(
-                    oidc_client, oidc_task_id, headers=self._bearer(jwt_token)
+                    oidc_client, oidc_task_id, headers=self._bearer(token)
                 ).status_code
                 == 200
             )
-            assert self._self(oidc_client, jwt_token, test_settings).status_code == 200
+            assert self._self(oidc_client, token).status_code == 200
 
         messages = [record.getMessage() for record in caplog.records]
         for expected in (

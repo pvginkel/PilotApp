@@ -1,0 +1,18 @@
+# What the image of the backend takes of its build context, the repository's root:
+# everything is left out but what the Dockerfile beside this file copies. The builder
+# goes by this file, by its name.
+*
+!apps/projects/backend/pyproject.toml
+!apps/projects/backend/uv.lock
+!apps/projects/backend/run.py
+!apps/projects/backend/alembic.ini
+!apps/projects/backend/alembic
+!apps/projects/backend/app
+!apps/projects/backend/pilot_mcp
+!apps/projects/backend/packages
+!apps/projects/collector/pyproject.toml
+!apps/core/libs/client/pyproject.toml
+!apps/core/libs/client/src
+apps/projects/backend/packages/*/tests
+**/__pycache__
+**/.venv

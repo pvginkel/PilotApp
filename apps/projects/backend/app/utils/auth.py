@@ -3,7 +3,6 @@
 import logging
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
 from typing import Any
 
 import jwt
@@ -14,28 +13,20 @@ from app.config import Settings
 from app.exceptions import (
     AuthenticationException,
     AuthorizationException,
+    SignInUnavailableException,
     ValidationException,
 )
-from app.services.auth_service import AuthContext, AuthService
-from app.services.oidc_client_service import AuthState, OidcClientService
+from app.services.auth_service import EDITOR, LOCAL_ADMIN, AuthContext, AuthService
+from app.services.oidc_client_service import AuthState
 from app.services.testing_service import TestingService
 
 logger = logging.getLogger(__name__)
 
-# Subject of the identity every request carries when OIDC is disabled.
-LOCAL_USER_SUBJECT = "local-user"
+# The cookie that a sign-in leaves its access token in.
+ACCESS_TOKEN_COOKIE = "access_token"
 
 # Prefix of every test session token (TestingService.create_session).
 TEST_SESSION_PREFIX = "test-session-"
-
-
-@dataclass
-class PendingTokenRefresh:
-    """Tokens to be set on response after successful refresh."""
-
-    access_token: str
-    refresh_token: str | None
-    access_token_expires_in: int
 
 
 def get_token_expiry_seconds(token: str) -> int | None:
@@ -69,15 +60,15 @@ def public(func: Callable[..., Any]) -> Callable[..., Any]:
     """Decorator to mark an endpoint as publicly accessible (no authentication required).
 
     Authentication becomes optional, not skipped: the request hook still
-    resolves a signed-in caller from the session cookie, refreshing an
-    expired access token, so the handler sees them through
-    ``get_auth_context()``. When that fails, the request proceeds without an
-    auth context instead of answering 401. The Authorization header is not
-    read, so an endpoint that checks a bearer token of its own keeps it to
-    itself; ``@reads_bearer`` is the exception.
+    resolves a signed-in caller from the session cookie, so the handler sees
+    them through ``get_auth_context()``. When that fails, the request proceeds
+    without an auth context instead of being refused, and a handler that needs
+    a caller all the same takes them by ``require_auth_context()``. The
+    Authorization header is not read, so an endpoint that checks a bearer token
+    of its own keeps it to itself; ``@reads_bearer`` is the exception.
 
-    Role checks still apply to a caller who did sign in: one with none of the
-    app's roles gets 403. The auth-flow endpoints add ``@no_role_check``.
+    The role check still applies to a caller who did sign in: one without the
+    role gets 403. The auth-flow endpoints add ``@no_role_check``.
 
     Usage:
         @some_bp.route("/health")
@@ -110,36 +101,17 @@ def reads_bearer(func: Callable[..., Any]) -> Callable[..., Any]:
     return func
 
 
-def safe_query(func: Callable[..., Any]) -> Callable[..., Any]:
-    """Decorator to mark a POST endpoint as a read-only query.
-
-    By default, POST endpoints require write_role. This decorator overrides
-    method-based inference so the endpoint only requires read_role, which is
-    appropriate for POST-as-query endpoints that accept a JSON body for
-    filtering but do not mutate data.
-
-    Usage:
-        @some_bp.route("/query", methods=["POST"])
-        @safe_query
-        def search_items():
-            return {"results": [...]}
-    """
-    func.is_safe_query = True  # type: ignore[attr-defined]
-    return func
-
-
 def no_role_check(func: Callable[..., Any]) -> Callable[..., Any]:
-    """Decorator to exempt an endpoint from every role check.
+    """Decorator to exempt an endpoint from the role check.
 
-    Authentication still runs; only authorization is skipped: method-based
-    role inference, ``@allow_roles`` and the 403 for a caller with none of
-    the app's roles.
+    Authentication still runs; only authorization is skipped, the 403 for a
+    caller without the role that lets somebody in.
 
-    This is meant for the auth-flow endpoints only (``/api/projects/ui/auth/login``,
+    This is meant for the auth-flow endpoints (``/api/projects/ui/auth/login``,
     ``/api/projects/public/auth/callback`` and ``/api/projects/ui/auth/logout``), which
-    must stay reachable for a signed-in caller who holds none of the app's roles, so
-    that they can still log out. On any other endpoint it silently removes
-    the role gate.
+    must stay reachable for a signed-in caller without the role, so that they can
+    still log out, and for the event stream, which makes the check itself. On any
+    other endpoint it silently removes the role gate.
 
     Usage:
         @auth_bp.route("/logout")
@@ -152,30 +124,6 @@ def no_role_check(func: Callable[..., Any]) -> Callable[..., Any]:
     return func
 
 
-def allow_roles(*roles: str) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
-    """Decorator to restrict endpoint access to specific roles.
-
-    This is a complete override of method-based role inference. The user must
-    have at least one of the listed roles regardless of HTTP method. Role
-    names are validated at startup against AuthService.configured_roles.
-
-    Args:
-        *roles: Role names that are allowed to access this endpoint
-
-    Usage:
-        @some_bp.route("/admin")
-        @allow_roles("admin")
-        def admin_endpoint():
-            return {"status": "admin only"}
-    """
-
-    def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
-        func.allowed_roles = set(roles)  # type: ignore[attr-defined]
-        return func
-
-    return decorator
-
-
 def get_auth_context() -> AuthContext | None:
     """Get the current authentication context from flask.g.
 
@@ -185,22 +133,33 @@ def get_auth_context() -> AuthContext | None:
     return getattr(g, "auth_context", None)
 
 
-def extract_token_from_request(
-    config: Settings, *, include_header: bool = True
-) -> str | None:
+def require_auth_context() -> AuthContext:
+    """Get the caller of a ``@public`` endpoint that needs one all the same.
+
+    Raises:
+        AuthenticationException: No one is signed in
+        SignInUnavailableException: Whether anyone is can't be said yet
+    """
+    auth_context = get_auth_context()
+    if auth_context is None:
+        refusal: AuthenticationException | SignInUnavailableException = g.auth_refusal
+        raise refusal
+    return auth_context
+
+
+def extract_token_from_request(*, include_header: bool = True) -> str | None:
     """Extract JWT token from request cookie or Authorization header.
 
     Checks cookie first, then Authorization header with Bearer prefix.
 
     Args:
-        config: Application settings for cookie name
         include_header: Whether to fall back to the Authorization header
 
     Returns:
         JWT token string or None if not found
     """
     # Check cookie first (takes precedence)
-    token = request.cookies.get(config.oidc_cookie_name)
+    token = request.cookies.get(ACCESS_TOKEN_COOKIE)
     if token:
         logger.debug("Token extracted from cookie")
         return token
@@ -219,114 +178,48 @@ def extract_token_from_request(
     return None
 
 
-def check_authorization(
-    auth_context: AuthContext,
-    auth_service: AuthService,
-    http_method: str,
-    view_func: Callable[..., Any] | None = None,
-) -> None:
-    """Check if user has required authorization for the current request.
+def check_authorization(auth_context: AuthContext) -> None:
+    """Check that the caller has the role that lets somebody in, which every
+    endpoint asks for, whatever its method.
 
-    Authorization uses method-based role inference by default:
-      - GET/HEAD -> read_role
-      - POST/PUT/PATCH/DELETE -> write_role
-      - @safe_query on POST -> read_role (override)
-      - @allow_roles -> explicit role set (complete override)
-      - @no_role_check -> no role check at all (auth-flow endpoints only)
-
-    Before the per-tier lookup, a caller holding none of the configured
-    roles gets a blanket 403, also on endpoints with no role gate (a GET
-    when read_role is unset). This lets the frontend tell "not logged in"
-    (401) from "logged in but no access" (403).
-
-    Args:
-        auth_context: Authenticated user context (roles already hierarchy-expanded)
-        auth_service: AuthService for role resolution
-        http_method: The HTTP method of the request (e.g. "GET", "POST")
-        view_func: The view function being called (checked for decorator attributes)
+    Its 403 lets the frontend tell "logged in but no access" from "not logged
+    in" (401).
 
     Raises:
-        AuthorizationException: If user lacks required permissions
+        AuthorizationException: The caller doesn't have it
     """
-    if view_func is not None and getattr(view_func, "is_no_role_check", False):
-        logger.debug("@no_role_check endpoint - skipping authorization")
-        return
-
-    # Blanket 403 for a caller with none of the configured roles
-    configured = auth_service.configured_roles
-    if configured and not (auth_context.roles & configured):
-        logger.debug(
-            "No recognized role: user_roles=%s, configured_roles=%s",
-            auth_context.roles,
-            configured,
-        )
+    if not auth_context.let_in:
+        logger.debug("Not let in: user_roles=%s", auth_context.roles)
         raise AuthorizationException("No recognized role -- access denied")
-
-    # Resolve the required role(s) for this request
-    required = auth_service.resolve_required_role(http_method, view_func)
-
-    if required is None:
-        # No role gate for this tier — any authenticated user passes
-        logger.debug("No role gate configured for this endpoint — access granted")
-        return
-
-    # Normalize to a set for uniform checking
-    required_roles: set[str] = required if isinstance(required, set) else {required}
-
-    # Check if user has at least one of the required roles
-    if auth_context.roles & required_roles:
-        logger.debug(
-            "User authorized: has %s, requires one of %s",
-            auth_context.roles & required_roles,
-            required_roles,
-        )
-        return
-
-    # User is recognized (checked above) but lacks the specific required role
-    logger.debug(
-        "Insufficient permissions: user_roles=%s, required_roles=%s",
-        auth_context.roles,
-        required_roles,
-    )
-    raise AuthorizationException(
-        f"Insufficient permissions - requires one of: {', '.join(sorted(required_roles))}"
-    )
 
 
 def resolve_auth_identity(
     token: str | None,
     auth_service: AuthService,
     config: Settings,
-    testing_service: TestingService | None = None,
-) -> AuthContext | None:
+    testing_service: TestingService,
+) -> AuthContext:
     """Resolve the caller's identity from a token.
 
-    The one identity-resolution path, in priority order:
+    The one identity-resolution path: a test session, in testing mode only,
+    for a token with the ``test-session-`` prefix that names a live session,
+    and else whoever ``AuthService.caller_of`` says.
 
-    1. A test session, in testing mode only, for a token with the
-       ``test-session-`` prefix that names a live session.
-    2. With OIDC disabled, the local admin (subject ``local-user``).
-    3. With OIDC enabled, the validated JWT.
-
-    This resolves identity only: it checks no roles and touches neither the
+    This resolves identity only: it checks no role and touches neither the
     request nor ``flask.g``.
 
     Args:
         token: The access token from the request, or None
-        auth_service: AuthService for token validation and role expansion
+        auth_service: AuthService for the check of a token
         config: Application settings
         testing_service: TestingService for test sessions (testing mode only)
 
-    Returns:
-        The caller's AuthContext, or None when OIDC is enabled and there is
-        no token
-
     Raises:
-        AuthenticationException: If the token is invalid or expired
+        AuthenticationException: There is no token, or it isn't good
+        SignInUnavailableException: Nothing can be said of anyone yet
     """
     if (
         config.is_testing
-        and testing_service is not None
         and token is not None
         and token.startswith(TEST_SESSION_PREFIX)
     ):
@@ -336,149 +229,78 @@ def resolve_auth_identity(
                 subject=test_session.subject,
                 email=test_session.email,
                 name=test_session.name,
-                roles=auth_service.expand_roles(set(test_session.roles)),
+                roles=set(test_session.roles),
+                let_in=EDITOR in test_session.roles,
             )
         # A cleared or unknown test session falls through
 
-    if not config.oidc_enabled:
-        return AuthContext(
-            subject=LOCAL_USER_SUBJECT,
-            email="admin@local",
-            name="Local Admin",
-            roles=auth_service.expand_roles({"admin"}),
-        )
-
-    if token is None:
-        return None
-
-    return auth_service.validate_token(token)
+    return auth_service.caller_of(token)
 
 
 def authenticate_request(
     auth_service: AuthService,
     config: Settings,
-    http_method: str,
-    oidc_client_service: OidcClientService | None = None,
-    view_func: Callable[..., Any] | None = None,
+    view_func: Callable[..., Any] | None,
+    testing_service: TestingService,
     *,
     throw_on_error: bool,
-    testing_service: TestingService | None = None,
 ) -> None:
     """Authenticate the current request and store auth context in flask.g.
 
     The single entry point for the API's authentication, called by the
-    before_request hook for every request to `api_bp`. It resolves the caller with
-    ``resolve_auth_identity``, and when the access token has expired and a
-    refresh token cookie is present, it refreshes the tokens and stores them
-    in ``g.pending_token_refresh`` for the after_request hook to set as
-    cookies.
+    before_request hook for every request to `api_bp`. It resolves the caller
+    with ``resolve_auth_identity``. A sign-in that has run out is refused as any
+    other that isn't good: only Core renews one, and the page asks it to.
 
     Two modes:
 
-    - Throwing (``throw_on_error=True``, for endpoints without ``@public``): every
-      authentication failure raises AuthenticationException.
-    - Tolerant (``throw_on_error=False``, for ``@public`` endpoints): an
-      authentication failure returns without setting ``g.auth_context``. The
-      access token is read from the cookie only, never from the
-      Authorization header, unless the endpoint is ``@reads_bearer``.
+    - Throwing (``throw_on_error=True``, for endpoints without ``@public``): it
+      raises whatever keeps the caller from being known.
+    - Tolerant (``throw_on_error=False``, for ``@public`` endpoints): it leaves
+      that in ``g.auth_refusal``, for ``require_auth_context()``, and returns
+      without setting ``g.auth_context``. The access token is read from the
+      cookie only, never from the Authorization header, unless the endpoint is
+      ``@reads_bearer``.
 
-    In both modes an authorization failure raises AuthorizationException,
-    and ``g.clear_auth_cookies`` is set only when a refresh was attempted
-    and failed: never for a request without tokens, nor for an access token
-    that fails validation for any reason other than expiry.
-
-    With OIDC disabled, every request carries the local admin identity, and
-    no role check applies to it.
+    In both modes an authorization failure raises AuthorizationException.
 
     Args:
-        auth_service: AuthService instance for token validation
+        auth_service: AuthService instance for the check of a token
         config: Application settings
-        http_method: The HTTP method of the request (e.g. "GET", "POST")
-        oidc_client_service: OidcClientService for token refresh (optional)
         view_func: The view function being called (checked for decorator attributes)
-        throw_on_error: False for tolerant mode
         testing_service: TestingService for test sessions (testing mode only)
+        throw_on_error: False for tolerant mode
 
     Raises:
         AuthenticationException: If token is missing, invalid, or expired
             (throwing mode only)
+        SignInUnavailableException: If no token can be checked yet (throwing
+            mode only)
         AuthorizationException: If user lacks required permissions
     """
-    reads_header = throw_on_error or bool(
-        view_func is not None and getattr(view_func, "reads_bearer", False)
-    )
-    access_token = extract_token_from_request(config, include_header=reads_header)
+    reads_header = throw_on_error or getattr(view_func, "reads_bearer", False)
+    access_token = extract_token_from_request(include_header=reads_header)
 
     try:
         auth_context = resolve_auth_identity(
             access_token, auth_service, config, testing_service
         )
-    except AuthenticationException as e:
-        if "expired" not in str(e).lower():
-            # Not an expiry issue: no refresh, no cookie clearing
-            if throw_on_error:
-                raise
-            logger.debug("Ignoring invalid token on public endpoint: %s", e)
-            return
-        logger.debug("Access token expired, attempting refresh")
-        auth_context = None
-
-    if auth_context is not None:
-        g.auth_context = auth_context
-
-        if not config.oidc_enabled and auth_context.subject == LOCAL_USER_SUBJECT:
-            logger.debug("OIDC disabled - local admin, no role check")
-            return
-
-        check_authorization(auth_context, auth_service, http_method, view_func)
-        logger.info(
-            "Request authenticated: subject=%s roles=%s",
-            auth_context.subject,
-            auth_context.roles,
-        )
+    except (AuthenticationException, SignInUnavailableException) as e:
+        if throw_on_error:
+            raise
+        logger.debug("No caller on public endpoint: %s", e)
+        g.auth_refusal = e
         return
 
-    # No identity: no access token, or an expired one. Try a refresh.
-    refresh_token = request.cookies.get(config.oidc_refresh_cookie_name)
-
-    if not refresh_token:
-        if not throw_on_error:
-            return
-        if access_token is not None:
-            raise AuthenticationException("Token has expired")
-        raise AuthenticationException("No valid token provided")
-
-    if not oidc_client_service:
-        # No OIDC client service available - can't refresh
-        if not throw_on_error:
-            return
-        raise AuthenticationException("Session expired, please login again")
-
-    try:
-        new_tokens = oidc_client_service.refresh_access_token(refresh_token)
-        logger.info("Successfully refreshed access token")
-    except AuthenticationException as e:
-        # Refresh failed - signal to clear cookies
-        g.clear_auth_cookies = True
-        if not throw_on_error:
-            return
-        raise AuthenticationException("Session expired, please login again") from e
-
-    # Validate the new access token
-    auth_context = auth_service.validate_token(new_tokens.access_token)
     g.auth_context = auth_context
+    if auth_context is LOCAL_ADMIN:
+        logger.debug("Sign-in is off - local admin")
+        return
 
-    # Store tokens for after_request to set cookies
-    g.pending_token_refresh = PendingTokenRefresh(
-        access_token=new_tokens.access_token,
-        refresh_token=new_tokens.refresh_token,
-        access_token_expires_in=new_tokens.expires_in,
-    )
-
-    check_authorization(auth_context, auth_service, http_method, view_func)
-
+    if not getattr(view_func, "is_no_role_check", False):
+        check_authorization(auth_context)
     logger.info(
-        "Request authenticated (after refresh): subject=%s roles=%s",
+        "Request authenticated: subject=%s roles=%s",
         auth_context.subject,
         auth_context.roles,
     )
@@ -576,32 +398,6 @@ def get_cookie_kwargs(config: Settings) -> dict[str, Any]:
         "samesite": config.oidc_cookie_samesite,
         "partitioned": config.oidc_cookie_partitioned,
     }
-
-
-def validate_allow_roles_at_startup(app: Any, auth_service: AuthService) -> None:
-    """Validate that all @allow_roles decorators reference configured roles.
-
-    Called once at startup after all blueprints are registered and the
-    container is wired. Raises ValueError to prevent the app from starting
-    with misconfigured role names (catches typos early).
-
-    Args:
-        app: The Flask application instance
-        auth_service: AuthService with configured_roles
-
-    Raises:
-        ValueError: If any endpoint uses an unrecognized role name
-    """
-    configured = auth_service.configured_roles
-    for endpoint_name, view_func in app.view_functions.items():
-        allowed: set[str] = getattr(view_func, "allowed_roles", set())
-        unknown = allowed - configured
-        if unknown:
-            raise ValueError(
-                f"Endpoint '{endpoint_name}' uses @allow_roles with "
-                f"unrecognized roles: {sorted(unknown)}. "
-                f"Configured roles are: {sorted(configured)}"
-            )
 
 
 def get_request_origin() -> str:

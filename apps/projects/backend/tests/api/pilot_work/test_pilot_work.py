@@ -66,19 +66,21 @@ class TestPilotWorkRoutes:
 
     def test_the_routes_are_outside_the_oidc_gate(
         self,
-        oidc_app: Flask,
-        oidc_client: FlaskClient,
+        coreless_app: Flask,
+        coreless_client: FlaskClient,
         session: DbSession,
         fake_controller: ServedFakeController,
         project: Project,
         environment: Environment,
     ) -> None:
-        assert oidc_app.container.config().oidc_enabled
-        client_of(oidc_app.container, fake_controller)
-        _session(session, oidc_app.container, project, environment)
+        assert coreless_app.container.auth_service().enabled
+        client_of(coreless_app.container, fake_controller)
+        _session(session, coreless_app.container, project, environment)
         _file(fake_controller, environment)
 
-        response = oidc_client.post(DOCUMENTS, json={"path": PATH}, headers=_bearer())
+        response = coreless_client.post(
+            DOCUMENTS, json={"path": PATH}, headers=_bearer()
+        )
 
         assert response.status_code == 201
 

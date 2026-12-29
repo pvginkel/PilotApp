@@ -18,6 +18,7 @@ from app.services.container import ServiceContainer
 from pilot_mcp.api import ENVIRONMENT_HEADER, SESSION_HEADER
 from pilot_mcp.server import PROJECTS_PATH
 from tests.pilot_mcp.tools.support import _adopted, _ask, _ask_each, _make, _refusal
+from tests.support.core import RunningCore, tampered
 from tests.support.estimates import listed, timed
 from tests.support.pilot_mcp import (
     API_URL,
@@ -32,7 +33,6 @@ from tests.support.pilot_mcp import (
     error_text,
     mcp_session,
     running_session,
-    service_token,
 )
 
 pytestmark = pytest.mark.usefixtures("store")
@@ -205,31 +205,26 @@ class TestListProjects:
         assert SESSION_HEADER not in request.headers
 
     @pytest.mark.parametrize(
-        ("roles", "signed_by_the_issuer", "refusal"),
+        ("roles", "as_core_signed_it", "refusal"),
         [
             ((), True, 403),
             (("editor",), False, 401),
         ],
-        ids=["no-editor-role", "another-issuers-key"],
+        ids=["no-editor-role", "another-signature"],
     )
     async def test_a_token_the_gate_refuses_is_the_tools_error(
         self,
         gated_routes: ApiRoutes,
-        test_settings: Settings,
-        generate_test_jwt: Any,
+        core: RunningCore,
         roles: tuple[str, ...],
-        signed_by_the_issuer: bool,
+        as_core_signed_it: bool,
         refusal: int,
     ) -> None:
         """The call is behind the sign-in gate (F150.13): the door's token
         opens nothing there."""
-        token = (
-            service_token(
-                test_settings, generate_test_jwt.private_key, "subject-fleet", roles
-            )
-            if signed_by_the_issuer
-            else generate_test_jwt(roles=list(roles), invalid_signature=True)
-        )
+        token = core.service_token("subject-fleet", roles)
+        if not as_core_signed_it:
+            token = tampered(token)
         app = app_with_projects(gated_routes, TokenEndpoint(lambda: token))
 
         result = await _ask(app, "list_projects", {})

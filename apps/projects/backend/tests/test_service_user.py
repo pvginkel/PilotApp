@@ -9,11 +9,9 @@ which `tests/api/conversations/` and `tests/pilot_mcp/tools/`,
 `TestStartConversation` on, pin."""
 
 import secrets
-import time
 import uuid
 from typing import Any
 
-import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 from flask.testing import FlaskClient
@@ -21,7 +19,6 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import models
-from app.config import Settings
 from app.models import (
     AppPage,
     ChatRead,
@@ -38,6 +35,7 @@ from app.models import (
 )
 from app.services.web_push import point
 from app.utils.base64url import b64
+from tests.support.core import RunningCore
 
 NO_ROW = uuid.UUID("00000000-0000-4000-8000-000000000000")
 PHONE = "https://push.example.com/send/phone-of-fleet"
@@ -71,24 +69,9 @@ class TestTheGate:
     """A client-credentials token of the service user's client, as a bearer."""
 
     @pytest.fixture
-    def bearer(
-        self, test_settings: Settings, generate_test_jwt: Any, service_user: User
-    ) -> dict[str, str]:
-        now = int(time.time())
-        token = jwt.encode(
-            {
-                "sub": service_user.subject,
-                "iss": test_settings.oidc_issuer_url,
-                "aud": test_settings.oidc_audience,
-                "iat": now,
-                "exp": now + 3600,
-                "resource_access": {test_settings.oidc_audience: {"roles": ["editor"]}},
-            },
-            generate_test_jwt.private_key,
-            algorithm="RS256",
-            headers={"kid": "test-key-id"},
-        )
-        return {"Authorization": f"Bearer {token}"}
+    def bearer(self, core: RunningCore, service_user: User) -> dict[str, str]:
+        assert service_user.subject is not None
+        return {"Authorization": f"Bearer {core.service_token(service_user.subject)}"}
 
     def test_its_token_is_admitted_by_the_role_and_the_subject(
         self, oidc_client: FlaskClient, bearer: dict[str, str], project: Project

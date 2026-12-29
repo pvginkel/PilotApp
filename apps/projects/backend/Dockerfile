@@ -1,28 +1,33 @@
+# The pilot image: the backend, and Pilot's MCP server. Its build context is the
+# repository's root, not this folder, so that it can take the libraries of the apps
+# that this one depends on (apps/dependencies.toml) and those of the top-level libs/.
+# Each one gets a COPY here and its lines in Dockerfile.dockerignore.
+
 # The build image (DockerImages, modern-app-backend-build) carries Python 3.13,
 # uv, the -dev packages wheels compile against, and uv's settings: the image's
 # own Python, never a downloaded one, and copy mode.
 FROM registry:5000/modern-app-backend-build AS build
 
-WORKDIR /app
+# The environment is built where the runtime image holds it: its scripts name
+# their interpreter by that path.
+ENV UV_PROJECT_ENVIRONMENT=/app/.venv
 
-# --- Reproduce the environment ---
-COPY pyproject.toml uv.lock /app/
-# The block DSL, the scenario and the collection's shapes, path dependencies the
-# sync below installs.
-COPY packages /app/packages
+# The backend's place in the repository, so that the path to a library in its
+# pyproject.toml and its lock leads to the same place here.
+WORKDIR /src/apps/projects/backend
 
-# Install project deps into .venv. --frozen: the lock names the collector, a
-# path dependency of the dev group's outside this build context, which
-# --locked would read to check the lock; the suite's `uv sync --locked` checks
-# it before any image is built.
-RUN uv sync --frozen --no-dev --no-install-project
+# Core's client package, and the backend's own: the block DSL, the scenario and the
+# collection's shapes.
+COPY apps/core/libs/client /src/apps/core/libs/client
+COPY apps/projects/backend/packages ./packages
+# The lock names the collector by path, the dev group's, so `uv sync --locked` reads
+# its pyproject.toml and does not install it.
+COPY apps/projects/collector/pyproject.toml /src/apps/projects/collector/pyproject.toml
+COPY apps/projects/backend/pyproject.toml apps/projects/backend/uv.lock ./
 
-# copy your source (no re-resolution needed)
-COPY *.py /app/
-COPY alembic.ini /app/
-COPY alembic /app/alembic
-COPY app /app/app
-COPY pilot_mcp /app/pilot_mcp
+# --no-editable: a package is installed whole into the environment, where an
+# editable install links back into /src, which the runtime image does not hold.
+RUN uv sync --locked --no-dev --no-editable --no-install-project
 
 # The runtime image (DockerImages, modern-app-backend) carries tini, netcat and
 # the shared libraries: libmagic, the image codecs and libpq.
@@ -33,11 +38,18 @@ EXPOSE 3501
 WORKDIR /app
 
 COPY --from=build /app/.venv /app/.venv
-COPY --from=build /app /app
+COPY apps/projects/backend/run.py apps/projects/backend/alembic.ini /app/
+COPY apps/projects/backend/alembic /app/alembic
+COPY apps/projects/backend/app /app/app
+COPY apps/projects/backend/pilot_mcp /app/pilot_mcp
 
 ENV PATH="/app/.venv/bin:${PATH}" \
     DATA_PATH=/app/data \
     FLASK_ENV=production
+
+# Fails the build where the image cannot load one of its two processes: a package left
+# out of the environment, or linked into the build stage's tree.
+RUN python -c "import run, pilot_mcp.__main__"
 
 ENTRYPOINT ["tini", "--"]
 

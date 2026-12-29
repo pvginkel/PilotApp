@@ -205,11 +205,11 @@ class TestCollectorGate:
         assert response.status_code == 401
 
     def test_the_route_is_outside_the_oidc_gate(
-        self, session: DbSession, oidc_app: Flask, oidc_client: FlaskClient
+        self, session: DbSession, coreless_app: Flask, coreless_client: FlaskClient
     ) -> None:
-        assert oidc_app.container.config().oidc_enabled
+        assert coreless_app.container.auth_service().enabled
 
-        response = _post(oidc_client, _body(_camp()))
+        response = _post(coreless_client, _body(_camp()))
 
         assert response.status_code == 204
         assert session.scalars(select(Transcript.session_id)).all() == [CAMP]
@@ -424,11 +424,11 @@ class TestInventory:
         }
 
     def test_the_route_is_outside_the_oidc_gate(
-        self, oidc_app: Flask, oidc_client: FlaskClient
+        self, coreless_app: Flask, coreless_client: FlaskClient
     ) -> None:
-        assert oidc_app.container.config().oidc_enabled
+        assert coreless_app.container.auth_service().enabled
 
-        response = oidc_client.get(INVENTORY, headers=collector_headers())
+        response = coreless_client.get(INVENTORY, headers=collector_headers())
 
         assert response.status_code == 200
         assert response.json["transcripts"] == []
@@ -548,11 +548,11 @@ class TestEndWalk:
         assert wrote == {}
 
     def test_the_route_is_outside_the_oidc_gate(
-        self, oidc_app: Flask, oidc_client: FlaskClient
+        self, coreless_app: Flask, coreless_client: FlaskClient
     ) -> None:
-        assert oidc_app.container.config().oidc_enabled
+        assert coreless_app.container.auth_service().enabled
 
-        response = oidc_client.post(WALKS, headers=collector_headers())
+        response = coreless_client.post(WALKS, headers=collector_headers())
 
         assert response.status_code == 204
 
@@ -699,11 +699,11 @@ class TestDeclareVocabularies:
         assert wrote == {}
 
     def test_the_route_is_outside_the_oidc_gate(
-        self, session: DbSession, oidc_app: Flask, oidc_client: FlaskClient
+        self, session: DbSession, coreless_app: Flask, coreless_client: FlaskClient
     ) -> None:
-        assert oidc_app.container.config().oidc_enabled
+        assert coreless_app.container.auth_service().enabled
 
-        response = self._put(oidc_client, declared())
+        response = self._put(coreless_client, declared())
 
         assert response.status_code == 204
         assert session.get(WorkUnitKind, "menu") is not None

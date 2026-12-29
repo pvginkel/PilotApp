@@ -264,11 +264,11 @@ class TestSyncGate:
         assert (environment.name, environment.exempt) == ("Example-1", False)
 
     def test_the_routes_are_outside_the_oidc_gate(
-        self, oidc_app: Flask, oidc_client: FlaskClient
+        self, coreless_app: Flask, coreless_client: FlaskClient
     ) -> None:
-        assert oidc_app.container.config().oidc_enabled
+        assert coreless_app.container.auth_service().enabled
 
-        response = oidc_client.get(ROUTES[1][1], headers=sync_headers())
+        response = coreless_client.get(ROUTES[1][1], headers=sync_headers())
 
         assert response.status_code == 200
 

@@ -4,7 +4,8 @@
 # signs people in, beside it. Each backend restarts on a change of its own code
 # (scripts/dev-watch.sh in its folder, under watchmedo). The frontend dev server
 # proxies API calls, the SSE stream included, to the backend on :3501 (override
-# with BACKEND_URL), and those under /api/core/ to Core's on :3521 (CORE_URL).
+# with BACKEND_URL), and those under /api/core/ to Core's on :3521 (CORE_URL, which
+# `backend` reads too: with it, it asks for a sign-in of that Core's).
 # It proxies /code/, the environments' VS Codes, to the editors' proxy on :3504.
 # That proxy and the fake editor on :3505 are Go, built into
 # apps/projects/codeproxy/bin/ by apps/projects/codeproxy/scripts/build.sh, which

@@ -30,11 +30,11 @@ import itertools
 import os
 import time
 import uuid
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 from dependency_injector import wiring
@@ -52,9 +52,19 @@ from app import create_app
 from app.app_config import AppSettings
 from app.config import TEST_DB_POOL_MAX_OVERFLOW, TEST_DB_POOL_SIZE, Settings
 from app.database import upgrade_database
+from app.exceptions import AuthenticationException, SignInUnavailableException
 from app.extensions import db
 from app.services.container import ServiceContainer
 from app.startup import create_container, post_migration_hook
+from tests.support.core import (
+    CLIENT_ID,
+    CLIENT_SECRET,
+    RunningCore,
+    a_port_where_nobody_answers,
+    keycloak_of,
+    migrate_core,
+    start_core,
+)
 from tests.worker_database import WorkerDatabase
 
 # .env holds the base configuration and .env.test overrides it for tests: the
@@ -74,6 +84,9 @@ _DEFAULT_ADMIN_URL = "postgresql+psycopg://postgres:postgres@localhost:5432/post
 
 # Every database the suite creates is named <prefix><run id>_<name>.
 _DATABASE_PREFIX = "pilot_test_"
+
+# How long an app waits for a Core that answers.
+_CORE_SECONDS = 30
 
 # How long the connections to a database that is taken from a test have to end.
 _SHUT_OUT_SECONDS = 5
@@ -191,19 +204,8 @@ def _build_test_settings() -> Settings:
         # SSE
         sse_heartbeat_interval=1,
         frontend_version_url="http://localhost:3500/version.json",
-        # OIDC Authentication (disabled for most tests)
+        # Sign-in is off for most tests: `oidc_app` has it on.
         baseurl="http://localhost:3500",
-        oidc_enabled=False,
-        oidc_issuer_url="https://auth.example.com/realms/test",
-        oidc_client_id="test-backend",
-        oidc_client_secret=None,
-        oidc_scopes="openid profile email",
-        oidc_audience="test-backend",
-        oidc_clock_skew_seconds=30,
-        oidc_cookie_name="access_token",
-        oidc_cookie_secure=False,
-        oidc_cookie_samesite="Lax",
-        oidc_refresh_cookie_name="refresh_token",
     )
 
 
@@ -398,6 +400,14 @@ class RunDatabases:
         database = f"{self.prefix}_{name or next(self._numbers)}"
         self._connection.execute(
             text(f'CREATE DATABASE "{database}" TEMPLATE "{self.template}"')
+        )
+        return _database_url(database)
+
+    def empty(self, name: str) -> str:
+        """Create a database with nothing in it, and return its URL."""
+        database = f"{self.prefix}_{name}"
+        self._connection.execute(
+            text(f'CREATE DATABASE "{database}" TEMPLATE template0 {_DATABASE_LOCALE}')
         )
         return _database_url(database)
 
@@ -689,161 +699,97 @@ def runner(app: Flask):
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture
-def mock_oidc_discovery() -> dict[str, Any]:
-    """Mock OIDC discovery document for authentication tests."""
-    return {
-        "issuer": "https://auth.example.com/realms/test",
-        "authorization_endpoint": "https://auth.example.com/realms/test/protocol/openid-connect/auth",
-        "token_endpoint": "https://auth.example.com/realms/test/protocol/openid-connect/token",
-        "end_session_endpoint": "https://auth.example.com/realms/test/protocol/openid-connect/logout",
-        "jwks_uri": "https://auth.example.com/realms/test/protocol/openid-connect/certs",
-    }
+@pytest.fixture(scope="session")
+def core_database(run_databases: RunDatabases) -> str:
+    """The database of the Cores that this test process runs."""
+    url = run_databases.empty("core")
+    migrate_core(url)
+    return url
+
+
+@pytest.fixture(scope="session")
+def core(
+    core_database: str, tmp_path_factory: pytest.TempPathFactory
+) -> Generator[RunningCore]:
+    """The real Core, with sign-in on, once for this test process and only where a
+    test needs it. A test that stops one, or has its Keycloak do other than answer,
+    runs a Core of its own."""
+    running = start_core(core_database, tmp_path_factory.mktemp("core"))
+    try:
+        yield running
+    finally:
+        running.stop()
+
+
+def wait_for_the_sign_in_check(app: Flask) -> None:
+    """Wait until the app has read from Core what it checks a sign-in with."""
+    deadline = time.perf_counter() + _CORE_SECONDS
+    while True:
+        try:
+            app.container.auth_service().caller_of(None)
+        except AuthenticationException:
+            return
+        except SignInUnavailableException:
+            assert time.perf_counter() < deadline
+            time.sleep(0.005)
 
 
 @pytest.fixture
-def mock_jwks() -> dict[str, Any]:
-    """Mock JWKS (JSON Web Key Set) for authentication tests."""
-    return {
-        "keys": [
-            {
-                "kid": "test-key-id",
-                "kty": "RSA",
-                "use": "sig",
-                "n": "test-modulus",
-                "e": "AQAB",
-            }
-        ]
-    }
-
-
-@pytest.fixture
-def generate_test_jwt(test_settings: Settings) -> Any:
-    """Factory fixture to generate test JWT tokens.
-
-    Returns a callable that generates JWT tokens with configurable claims.
-    The public_key and private_key are available as attributes on the returned callable.
-    """
-    import time
-
-    import jwt
-    from cryptography.hazmat.primitives.asymmetric import rsa
-
-    # Generate RSA keypair for testing
-    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    public_key = private_key.public_key()
-
-    def _generate(
-        subject: str = "test-user",
-        email: str | None = "test@example.com",
-        name: str | None = "Test User",
-        roles: list[str] | None = None,
-        expired: bool = False,
-        invalid_signature: bool = False,
-        invalid_issuer: bool = False,
-        invalid_audience: bool = False,
-    ) -> str:
-        """Generate a test JWT token.
-
-        Args:
-            subject: Subject claim (sub)
-            email: Email claim
-            name: Name claim
-            roles: List of roles (stored in realm_access.roles)
-            expired: Whether token should be expired
-            invalid_signature: Whether to use wrong key for signing
-            invalid_issuer: Whether to use wrong issuer
-            invalid_audience: Whether to use wrong audience
-
-        Returns:
-            JWT token string
-        """
-        if roles is None:
-            roles = ["admin"]
-
-        now = int(time.time())
-        exp = now - 3600 if expired else now + 3600
-
-        payload = {
-            "sub": subject,
-            "iss": "https://wrong.example.com"
-            if invalid_issuer
-            else test_settings.oidc_issuer_url,
-            "aud": "wrong-client-id"
-            if invalid_audience
-            else test_settings.oidc_client_id,
-            "exp": exp,
-            "iat": now,
-            "realm_access": {"roles": roles},
-        }
-
-        if email:
-            payload["email"] = email
-        if name:
-            payload["name"] = name
-
-        # Use wrong key if invalid_signature requested
-        signing_key = (
-            rsa.generate_private_key(public_exponent=65537, key_size=2048)
-            if invalid_signature
-            else private_key
-        )
-
-        token = jwt.encode(
-            payload, signing_key, algorithm="RS256", headers={"kid": "test-key-id"}
-        )
-        return token
-
-    # Attach keys for test verification
-    _generate.public_key = public_key  # type: ignore[attr-defined]
-    _generate.private_key = private_key  # type: ignore[attr-defined]
-
-    return _generate
-
-
-@pytest.fixture
-def oidc_app(
+def gated_app_of(
     app: Flask,
     session: Session,
     test_settings: Settings,
     test_app_settings: AppSettings,
-    mock_oidc_discovery: dict[str, Any],
-    generate_test_jwt: Any,
-) -> Generator[Flask]:
-    """Create Flask app with OIDC enabled, on the session app's database.
+) -> Generator[Callable[[str], Flask]]:
+    """Creates an app with sign-in on, by the Core at an address, which may not be
+    there. It is on the session app's database, and its requests get the test's
+    ``session``, so what they write is rolled back with the rest. As an app that serves
+    does, it starts to read from Core what it checks a sign-in with."""
+    made: list[Flask] = []
 
-    Its requests get the test's ``session``, so what they write is rolled back
-    with the rest. Keeps httpx.get and PyJWKClient mocks active so that
-    AuthService can discover endpoints and validate tokens throughout the test.
-    """
-    settings = test_settings.model_copy(
-        update={
-            "database_url": app.config["SQLALCHEMY_DATABASE_URI"],
-            "oidc_enabled": True,
-            "oidc_client_secret": "test-secret",
-        }
-    )
+    def create(core_url: str) -> Flask:
+        settings = test_settings.model_copy(
+            update={
+                "database_url": app.config["SQLALCHEMY_DATABASE_URI"],
+                # Core's Keycloak is that of the app's own sign-in routes too.
+                "oidc_enabled": True,
+                "oidc_issuer_url": keycloak_of(core_url),
+                "oidc_client_id": CLIENT_ID,
+                "oidc_client_secret": CLIENT_SECRET,
+            }
+        )
+        gated = _create_test_app(
+            settings, test_app_settings.model_copy(update={"core_url": core_url})
+        )
+        made.append(gated)
+        gated.container.session_maker.override(_TestSessionMaker(session))
+        gated.container.auth_service().startup()
+        return gated
 
-    with patch("httpx.get") as mock_get:
-        mock_response = MagicMock()
-        mock_response.json.return_value = mock_oidc_discovery
-        mock_response.raise_for_status = MagicMock()
-        mock_get.return_value = mock_response
+    yield create
+    for gated in made:
+        _dispose_app(gated)
 
-        with patch("app.services.auth_service.PyJWKClient") as mock_jwk_client_class:
-            mock_jwk_client = MagicMock()
-            mock_signing_key = MagicMock()
-            mock_signing_key.key = generate_test_jwt.public_key
-            mock_jwk_client.get_signing_key_from_jwt.return_value = mock_signing_key
-            mock_jwk_client_class.return_value = mock_jwk_client
 
-            oidc_flask_app = _create_test_app(settings, test_app_settings)
-            oidc_flask_app.container.session_maker.override(_TestSessionMaker(session))
+@pytest.fixture
+def oidc_app(core: RunningCore, gated_app_of: Callable[[str], Flask]) -> Flask:
+    """Create Flask app with sign-in on, by the real Core."""
+    gated = gated_app_of(core.url)
+    wait_for_the_sign_in_check(gated)
+    return gated
 
-            try:
-                yield oidc_flask_app
-            finally:
-                _dispose_app(oidc_flask_app)
+
+@pytest.fixture
+def coreless_app(gated_app_of: Callable[[str], Flask]) -> Generator[Flask]:
+    """An app with sign-in on whose Core is not there, nor its Keycloak."""
+    with a_port_where_nobody_answers() as port:
+        yield gated_app_of(f"http://127.0.0.1:{port}")
+
+
+@pytest.fixture
+def coreless_client(coreless_app: Flask) -> Any:
+    """Create test client for the app whose Core is not there."""
+    return coreless_app.test_client()
 
 
 @pytest.fixture

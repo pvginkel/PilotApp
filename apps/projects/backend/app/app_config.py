@@ -127,6 +127,13 @@ class AppEnvironment(BaseSettings):
             "Code; unset, environments show unlinked (F93)"
         ),
     )
+    CORE_URL: str = Field(
+        default="",
+        description=(
+            "Where Core answers, which says what a sign-in is checked with; empty "
+            "turns sign-in off, and every caller is the local admin"
+        ),
+    )
     CONTROLLER_URL: str = Field(
         default="",
         description="The KubeCoder controller's base URL; empty runs the app with no controller",
@@ -473,6 +480,10 @@ class AppSettings(BaseModel):
             raise ValueError("ENVIRONMENT_LINK_BASE_URL must be an http(s) address")
         return base.rstrip("/")
 
+    core_url: str | None = None
+    """Where Core answers: what a sign-in is checked with is read there. None turns
+    sign-in off, and production refuses to start so."""
+
     controller_url: str | None = None
     """The KubeCoder controller's base URL (design 2 §14); None runs the app with
     no controller, and production refuses to start so."""
@@ -683,6 +694,7 @@ class AppSettings(BaseModel):
             sync_heartbeat_seconds=env.SYNC_HEARTBEAT_SECONDS,
             ticket_url_template=env.TICKET_URL_TEMPLATE or None,
             environment_link_base_url=env.ENVIRONMENT_LINK_BASE_URL or None,
+            core_url=env.CORE_URL or None,
             controller_url=env.CONTROLLER_URL or None,
             controller_token=env.CONTROLLER_TOKEN,
             controller_ca_file=(

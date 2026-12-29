@@ -3,7 +3,6 @@ that nothing in them runs in the app's origin (F28.5, F36; TD §8)."""
 
 import uuid
 from datetime import UTC, datetime
-from typing import Any
 
 import pytest
 from flask import Flask
@@ -12,6 +11,7 @@ from flask.testing import FlaskClient
 from app.models import Attachment, Project
 from app.models.reference import AttachmentSource
 from app.services.container import ServiceContainer
+from tests.support.core import RunningCore
 
 _PNG = b"\x89PNG\r\n\x1a\n" + bytes(range(256))
 
@@ -138,9 +138,9 @@ class TestTheSignIn:
         assert oidc_client.get(_path(uuid.uuid4())).status_code == 401
 
     def test_without_editor_it_is_refused(
-        self, oidc_client: FlaskClient, generate_test_jwt: Any
+        self, oidc_client: FlaskClient, core: RunningCore
     ) -> None:
-        token = generate_test_jwt(roles=["reader"])
+        token = core.token(roles=["reader"])
 
         response = oidc_client.get(
             _path(uuid.uuid4()), headers={"Authorization": f"Bearer {token}"}
@@ -149,9 +149,9 @@ class TestTheSignIn:
         assert response.status_code == 403
 
     def test_an_editor_is_answered(
-        self, oidc_app: Flask, oidc_client: FlaskClient, generate_test_jwt: Any
+        self, oidc_app: Flask, oidc_client: FlaskClient, core: RunningCore
     ) -> None:
-        token = generate_test_jwt(roles=["editor"])
+        token = core.token(roles=["editor"])
 
         response = oidc_client.get(
             _path(uuid.uuid4()), headers={"Authorization": f"Bearer {token}"}

@@ -87,6 +87,7 @@ from tests.api.testing_record.support import (
     _worker_attachments_path,
     _writer_questions_path,
 )
+from tests.support.core import RunningCore
 from tests.support.environments import chat_run, store_environment
 from tests.support.store_updates import hold, lift
 from tests.support.youtrack import youtrack_delivery
@@ -713,11 +714,11 @@ class TestTheSignIn:
     def test_without_editor_every_endpoint_is_refused(
         self,
         oidc_client: FlaskClient,
-        generate_test_jwt: Any,
+        core: RunningCore,
         path: str,
         body: dict[str, Any],
     ) -> None:
-        token = generate_test_jwt(roles=["reader"])
+        token = core.token(roles=["reader"])
 
         response = oidc_client.post(
             path, json=body, headers={"Authorization": f"Bearer {token}"}
@@ -726,9 +727,9 @@ class TestTheSignIn:
         assert response.status_code == 403
 
     def test_an_editor_is_answered(
-        self, oidc_client: FlaskClient, generate_test_jwt: Any, session: Session
+        self, oidc_client: FlaskClient, core: RunningCore, session: Session
     ) -> None:
-        token = generate_test_jwt(roles=["editor"])
+        token = core.token(roles=["editor"])
 
         response = oidc_client.post(
             PEOPLE,
