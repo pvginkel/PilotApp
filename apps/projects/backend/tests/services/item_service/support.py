@@ -6,17 +6,13 @@ from sqlalchemy.orm import Session as DbSession
 from app.models import Document, Item
 from app.services.auth_service import AuthContext
 
-ADA = AuthContext(
-    subject="subject-ada", email=None, name="Ada Example", roles={"editor"}
-)
+ADA = AuthContext(subject="subject-ada", roles={"editor"})
 
 
 """The `person` fixture, signed in."""
 
 
-NEWCOMER = AuthContext(
-    subject="subject-newcomer", email=None, name="Nia Newcomer", roles={"editor"}
-)
+NEWCOMER = AuthContext(subject="subject-newcomer", roles={"editor"})
 
 
 """A person at their first sign-in, with no handle yet."""

@@ -37,17 +37,13 @@ from app.services.session_scope import STORE_REPO
 from tests.support.adoption import FIRST_MENUS
 from tests.support.people import put_person
 
-ADA = AuthContext(
-    subject="subject-ada", email=None, name="Ada Example", roles={"editor"}
-)
+ADA = AuthContext(subject="subject-ada", roles={"editor"})
 
 
 """The `person` fixture, signed in."""
 
 
-NEWCOMER = AuthContext(
-    subject="subject-newcomer", email=None, name="Nia Newcomer", roles={"editor"}
-)
+NEWCOMER = AuthContext(subject="subject-newcomer", roles={"editor"})
 
 
 """A person at their first sign-in, with no handle yet."""

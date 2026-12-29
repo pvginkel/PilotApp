@@ -736,9 +736,7 @@ class TestUnattendedDefinitionChat:
         called: Project,
         service_user: User,
     ) -> None:
-        ada = AuthContext(
-            subject="subject-ada", email=None, name="Ada Example", roles={"editor"}
-        )
+        ada = AuthContext(subject="subject-ada", roles={"editor"})
         container.project_service().transition(
             ada, called.id, TransitionKind.UNATTENDED_OFF
         )

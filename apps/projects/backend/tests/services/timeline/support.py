@@ -58,9 +58,7 @@ HALTS = UsageHalts(
 """The slot of the defaults: the work items these tests place leave it room."""
 
 
-ADA = AuthContext(
-    subject="subject-ada", email=None, name="Ada Example", roles={"editor"}
-)
+ADA = AuthContext(subject="subject-ada", roles={"editor"})
 
 
 """The `person` fixture, signed in."""

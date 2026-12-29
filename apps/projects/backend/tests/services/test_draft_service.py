@@ -15,14 +15,10 @@ from app.services.auth_service import AuthContext
 from app.services.container import ServiceContainer
 from app.services.draft_service import DraftService
 
-ADA = AuthContext(
-    subject="subject-ada", email=None, name="Ada Example", roles={"editor"}
-)
+ADA = AuthContext(subject="subject-ada", roles={"editor"})
 """The `person` fixture, signed in."""
 
-NEWCOMER = AuthContext(
-    subject="subject-newcomer", email=None, name="Nia Newcomer", roles={"editor"}
-)
+NEWCOMER = AuthContext(subject="subject-newcomer", roles={"editor"})
 """A person at their first sign-in, with no handle yet."""
 
 DRAFT = """---

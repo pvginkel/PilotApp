@@ -37,9 +37,7 @@ from app.services.session_scope import STORE_REPO
 from tests.api.projects.support import PROJECTS, _adopted, _make, _run, _sign_in
 from tests.support.fake_sidecar import FakeSidecar
 
-ADA = AuthContext(
-    subject="subject-ada", email=None, name="Ada Example", roles={"editor"}
-)
+ADA = AuthContext(subject="subject-ada", roles={"editor"})
 
 
 """The person `_sign_in` signs in, as a service reads them."""

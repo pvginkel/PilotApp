@@ -435,9 +435,7 @@ class TestTheProjectsStateClosesItsChat:
         assert fake.sent == []
 
 
-ADA = AuthContext(
-    subject="subject-ada", email=None, name="Ada Example", roles={"editor"}
-)
+ADA = AuthContext(subject="subject-ada", roles={"editor"})
 
 
 """The `person` fixture, signed in."""

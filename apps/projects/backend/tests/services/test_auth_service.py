@@ -32,17 +32,15 @@ class TestCallerOf:
 
         assert auth_service.caller_of(token) == AuthContext(
             subject="subject-ada",
-            email="ada@example.com",
-            name="Ada",
             roles={"editor", "baker"},
             let_in=True,
         )
 
-    def test_a_service_has_no_name_and_no_email(
+    def test_a_service_is_known_by_its_own_token(
         self, auth_service: AuthService, core: RunningCore
     ) -> None:
         assert auth_service.caller_of(core.service_token("the-ferry")) == AuthContext(
-            subject="the-ferry", email=None, name=None, roles={"editor"}, let_in=True
+            subject="the-ferry", roles={"editor"}, let_in=True
         )
 
     def test_whom_core_does_not_let_in_is_known_and_not_let_in(

@@ -180,9 +180,7 @@ class TestRecordServiceRowLock:
             ] == [None, None]
 
 
-ADA = AuthContext(
-    subject="subject-ada", email=None, name="Ada Example", roles={"editor"}
-)
+ADA = AuthContext(subject="subject-ada", roles={"editor"})
 
 
 """The person `_committed_run` commits, signed in."""

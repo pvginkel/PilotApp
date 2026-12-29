@@ -15,9 +15,7 @@ class TestCaller:
     def test_the_caller_the_auth_hook_resolved(self, app: Flask) -> None:
         from app.api.caller import caller
 
-        signed_in = AuthContext(
-            subject="subject-ada", email=None, name="Ada Example", roles={"editor"}
-        )
+        signed_in = AuthContext(subject="subject-ada", roles={"editor"})
 
         with app.test_request_context():
             g.auth_context = signed_in

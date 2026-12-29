@@ -530,9 +530,7 @@ class TestHeldLoop:
         coordinator.fire_startup()
         run_id = _committed_work(starts, container, project_id)
         assert _committed(container, run_id).state_code == SessionState.HELD
-        ada = AuthContext(
-            subject="subject-ada", email=None, name="Ada Example", roles={"editor"}
-        )
+        ada = AuthContext(subject="subject-ada", roles={"editor"})
 
         container.session_start_service.override(providers.Object(starts))
         try:

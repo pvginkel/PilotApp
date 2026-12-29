@@ -65,9 +65,7 @@ def _bear(
 def _ben(container: ServiceContainer) -> AuthContext:
     """A second person, signed in."""
     ben = put_person(container, "ben", "Ben Example")
-    return AuthContext(
-        subject=ben.subject, email=None, name="Ben Example", roles={"editor"}
-    )
+    return AuthContext(subject=ben.subject, roles={"editor"})
 
 
 def _work(

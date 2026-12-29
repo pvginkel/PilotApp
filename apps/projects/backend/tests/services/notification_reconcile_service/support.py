@@ -101,7 +101,7 @@ def _person_id(container: ServiceContainer, handle: str) -> uuid.UUID:
 
 def _auth(person: User) -> AuthContext:
     assert person.subject is not None
-    return AuthContext(subject=person.subject, email=None, name=None, roles=set())
+    return AuthContext(subject=person.subject, roles=set())
 
 
 def _subscribe(

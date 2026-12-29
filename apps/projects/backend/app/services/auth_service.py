@@ -46,8 +46,6 @@ class AuthContext:
     """Who a request is from."""
 
     subject: str
-    email: str | None
-    name: str | None
     roles: set[str]
     let_in: bool = False
     """Whether they have the role that lets somebody in, by whoever checked them."""
@@ -55,8 +53,6 @@ class AuthContext:
 
 LOCAL_ADMIN = AuthContext(
     subject="local-user",
-    email="admin@local",
-    name="Local Admin",
     roles={"admin"},
     let_in=True,
 )
@@ -130,8 +126,6 @@ class AuthService:
         )
         return AuthContext(
             subject=caller.subject,
-            email=caller.email,
-            name=caller.name,
             roles=set(caller.roles),
             let_in=caller.let_in,
         )

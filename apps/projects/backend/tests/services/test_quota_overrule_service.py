@@ -26,18 +26,12 @@ from tests.services.usage_halts.support import HALTS
 from tests.support.locks import in_thread
 from tests.support.supervisor import wait_until
 
-ADA = AuthContext(
-    subject="subject-ada", email=None, name="Ada Example", roles={"editor"}
-)
+ADA = AuthContext(subject="subject-ada", roles={"editor"})
 """The `person` fixture, signed in."""
 
-BEN = AuthContext(
-    subject="subject-ben", email=None, name="Ben Example", roles={"editor"}
-)
+BEN = AuthContext(subject="subject-ben", roles={"editor"})
 
-NEWCOMER = AuthContext(
-    subject="subject-newcomer", email=None, name="Nia Newcomer", roles={"editor"}
-)
+NEWCOMER = AuthContext(subject="subject-newcomer", roles={"editor"})
 """A person at their first sign-in, with no handle yet."""
 
 ALLOWANCE = OverruleKind.ALLOWANCE

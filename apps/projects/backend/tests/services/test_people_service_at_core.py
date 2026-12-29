@@ -88,7 +88,7 @@ def test_a_service_user_is_known_at_its_first_call(
 def test_whom_core_does_not_know_either_is_refused_as_ever(
     asking: Flask, core: RunningCore
 ) -> None:
-    fleet = AuthContext("subject-fleet", None, None, {"editor"})
+    fleet = AuthContext("subject-fleet", {"editor"})
 
     assert _refusal(_browser(asking, core, ADA).get(MINE)) == (
         409,

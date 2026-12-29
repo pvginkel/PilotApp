@@ -21,7 +21,7 @@ from tests.support.estimates import listed, timed
 
 pytestmark = pytest.mark.usefixtures("store")
 
-FLEET = AuthContext(subject="subject-fleet", email=None, name=None, roles={"editor"})
+FLEET = AuthContext(subject="subject-fleet", roles={"editor"})
 
 
 """The `service_user` fixture, calling with its client's token."""

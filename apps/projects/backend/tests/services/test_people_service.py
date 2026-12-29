@@ -12,7 +12,7 @@ from app.services.people_service import PeopleService, initials
 
 
 def _auth(subject: str = "subject-ben") -> AuthContext:
-    return AuthContext(subject=subject, email=None, name=None, roles={"editor"})
+    return AuthContext(subject=subject, roles={"editor"})
 
 
 @pytest.fixture
@@ -102,7 +102,7 @@ class TestSwitchJoinCalls:
         assert person.join_calls is True
 
 
-FLEET = AuthContext(subject="subject-fleet", email=None, name=None, roles={"editor"})
+FLEET = AuthContext(subject="subject-fleet", roles={"editor"})
 """What a token of the service user's client carries."""
 
 

@@ -305,9 +305,7 @@ class TestWhatWaits:
     the project's status and the project's notification follow it, live
     (F94.5, F1.4; DB 225)."""
 
-    ADA = AuthContext(
-        subject="subject-ada", email=None, name="Ada Example", roles={"editor"}
-    )
+    ADA = AuthContext(subject="subject-ada", roles={"editor"})
 
     def _waits(
         self, camp: Camp, person: User
@@ -657,9 +655,7 @@ class TestReading:
     rows once, however much of what Pilot is working on the read shows (DB
     decision 71)."""
 
-    ADA = AuthContext(
-        subject="subject-ada", email=None, name="Ada Example", roles={"editor"}
-    )
+    ADA = AuthContext(subject="subject-ada", roles={"editor"})
 
     def _holds_read(self, camp: Camp, read: Callable[[], object]) -> int:
         """How often `read` sends the holds query, the statement that
