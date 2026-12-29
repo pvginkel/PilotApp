@@ -306,5 +306,9 @@ def test_every_suite_of_the_build_is_one_it_keeps_the_output_of(
     }
 
     assert suites == script.SUITES
-    # Core's suites take no list of tests, so a red one of theirs gives none.
-    assert script.SUITES.keys() - script.NAMES.keys() == {"Test core"}
+    # Core's suites and pilot-platform's take no list of tests, so a red one of theirs
+    # gives none.
+    assert script.SUITES.keys() - script.NAMES.keys() == {
+        "Test core",
+        "Test pilot-platform",
+    }

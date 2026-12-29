@@ -44,10 +44,10 @@ The tests that failed in a red PilotApp/Build-Main go into the file
 DEV_FAILED_TESTS names, one a line, by the names `kc project test` takes in
 DEV_RERUN_TESTS (docs/suites.md § A test's name). They are the whole of what is
 red or there is no list: none is written where a stage that is no suite is red, or
-Core's, whose suites `kc project test` runs whole alone, where a red suite reported
-no failed test, as one that was killed or never started, where Playwright or the
-unit suite met an error that belongs to no test, or where AaC/PilotApp is known to
-be red too. Then the logs say what failed, which are in DEV_DELIVERY_DIR, a red
+Core's or pilot-platform's, whose suites `kc project test` runs whole alone, where
+a red suite reported no failed test, as one that was killed or never started, where
+Playwright or the unit suite met an error that belongs to no test, or where
+AaC/PilotApp is known to be red too. Then the logs say what failed, which are in DEV_DELIVERY_DIR, a red
 suite's own among them.
 
 Exit status:
@@ -149,10 +149,11 @@ SUITES = {
     "Test frontend": "pilot-frontend-validation",
     "Test frontend-unit": "pilot-frontend-unit-validation",
     "Test core": "pilot-core-validation",
+    "Test pilot-platform": "pilot-platform-validation",
 }
 """The stages of the Jenkinsfile whose suites report to Jenkins, each with the
-Job that names its artifacts' folder. The root's, the sidecar's, the collector's
-and the editors' proxy's do not."""
+Job that names its artifacts' folder. The tests of the repository's own scripts,
+the sidecar's, the collector's and the editors' proxy's do not."""
 
 LEFT_OUT = "NOT_EXECUTED"
 """What Jenkins gives of a stage that its `when` left out: one of a part that the build
@@ -528,7 +529,7 @@ NAMES = {
     "Test frontend-unit": _unit_name,
 }
 """How a failed test is named, by the stage of its suite, where `kc project test`
-runs such a test alone. Core's suites it runs whole."""
+runs such a test alone. Core's suites and pilot-platform's it runs whole."""
 
 
 def _red_stages(build: str) -> set[str]:
