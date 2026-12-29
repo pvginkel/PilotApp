@@ -22,7 +22,7 @@ from flask import Blueprint, Flask, g
 from flask.wrappers import Response
 from sqlalchemy import Engine
 
-from app.exceptions import SignInUnavailableException
+from app.exceptions import SignInUnavailableException, TokenRefusedException
 from app.services.container import ServiceContainer
 from app.utils.flask_error_handlers import build_error_response
 
@@ -64,6 +64,14 @@ def register_error_handlers(app: Flask) -> None:
             code=error.error_code,
             status_code=503,
         )
+
+    @app.errorhandler(TokenRefusedException)
+    def handle_token_refused(
+        error: TokenRefusedException,
+    ) -> tuple[dict[str, str], int]:
+        g.needs_rollback = True
+        logger.warning("Token refused: %s", error.message)
+        return error.refusal.model_dump(), error.status_code
 
 
 def register_root_blueprints(app: Flask) -> None:

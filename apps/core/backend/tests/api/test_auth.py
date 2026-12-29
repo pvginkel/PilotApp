@@ -7,14 +7,19 @@ from collections.abc import Callable
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-import httpx
 import jwt
 import pytest
 from flask.testing import FlaskClient
 from werkzeug.test import TestResponse
 
 from app.services.fake_keycloak import Person
-from tests.support.signing_core import CLIENT, SECRET, SigningCore, cookies_set
+from tests.support.signing_core import (
+    AWAY,
+    CLIENT,
+    SECRET,
+    SigningCore,
+    cookies_set,
+)
 
 LOGIN = "/api/core/ui/auth/login"
 LOGOUT = "/api/core/ui/auth/logout"
@@ -25,9 +30,6 @@ SIGN_IN = "/api/core/public/sign-in"
 
 COOKIES = ("access_token", "refresh_token", "id_token")
 """What a sign-in leaves in the browser."""
-
-AWAY = ("there is none", "it is silent", "it answers an error")
-"""How Keycloak is away: no connection, no answer in time, or an error of its own."""
 
 ADA = {
     "subject": "subject-ada",
@@ -211,13 +213,13 @@ class TestCallback:
     ) -> None:
         browser = signing_core.browser()
         back = _fill_in(browser, _to_the_form(browser))
-        _take_away(signing_core, away)
+        signing_core.take_keycloak_away(away)
 
         answer = browser.get(back)
 
         assert answer.status_code == 503
         assert not cookies_set(answer)
-        _bring_back(signing_core, away)
+        signing_core.bring_keycloak_back()
 
     def test_a_refusal_of_cores_own_client_is_none_of_the_persons(
         self, signing_core: SigningCore
@@ -419,14 +421,14 @@ class TestRenew:
     ) -> None:
         browser = signing_core.signed_in()
         before = _kept(browser)
-        _take_away(signing_core, away)
+        signing_core.take_keycloak_away(away)
 
         answer = browser.post(RENEW)
 
         assert answer.status_code == 503
         assert not cookies_set(answer)
         assert _kept(browser) == before
-        _bring_back(signing_core, away)
+        signing_core.bring_keycloak_back()
         assert browser.post(RENEW).status_code == 200
 
     def test_a_refusal_of_cores_own_client_signs_nobody_out(
@@ -583,22 +585,6 @@ class TestGetSignInCheck:
 
     def test_with_sign_in_off_it_does_not_say_so(self, client: FlaskClient) -> None:
         assert client.get(SIGN_IN).status_code == 503
-
-
-def _take_away(core: SigningCore, away: str) -> None:
-    if away == "there is none":
-        core.stop()
-        return
-    core.keycloak.start_outage(silent=away == "it is silent")
-    # What is no answer in time comes sooner than on a stage.
-    core.container.oidc_client_service()._http.timeout = httpx.Timeout(0.5)
-
-
-def _bring_back(core: SigningCore, away: str) -> None:
-    if away == "there is none":
-        core.start_again()
-    else:
-        core.keycloak.end_outage()
 
 
 def _tokens_left(answer: TestResponse) -> tuple[tuple[str, str], ...]:

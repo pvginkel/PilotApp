@@ -8,7 +8,11 @@ import pytest
 from flask import Flask, request
 from pilot_core_client.errors import UnavailableError
 
-from app.exceptions import AuthenticationException, SignInUnavailableException
+from app.exceptions import (
+    AuthenticationException,
+    SignInUnavailableException,
+    TokenRefusedException,
+)
 from app.services.fake_keycloak import Person
 from app.services.health_service import CheckStatus
 from app.services.oidc_client_service import OidcClientService
@@ -151,6 +155,59 @@ class TestRefreshAccessToken:
 
         assert "a-token-of-adas" not in f"{refused.value} {refused.value.__cause__}"
         assert refresh_token not in caplog.text
+
+
+class TestAppToken:
+    @pytest.mark.parametrize(
+        "answer",
+        [
+            ({"error": "unauthorized_client", "error_description": "It is off"}, 401),
+            ({"error": "invalid_client"}, 400),
+            ({"error": "a-newer-kind", "error_description": "Said later"}, 400),
+        ],
+    )
+    def test_a_refusal_is_told_in_keycloaks_words(
+        self, keycloak: OidcClientService, said: Said, answer: tuple[Any, int]
+    ) -> None:
+        said[TOKEN] = answer
+
+        with pytest.raises(TokenRefusedException) as refused:
+            keycloak.app_token("the-ferry", "its-secret")
+
+        told = refused.value.refusal.model_dump(exclude_unset=True)
+        assert (told, refused.value.status_code) == answer
+
+    @pytest.mark.parametrize(
+        "answer",
+        [
+            ("Unauthorized", 401),
+            ({"error": "invalid_request", "error_description": "HTTPS required"}, 403),
+            ({"error": "Realm does not exist"}, 404),
+            ({"error": "slow_down"}, 429),
+            ({"error": "server_error"}, 500),
+            ({"error": "invalid_client"}, 502),
+            ("<html>", 200),
+            ({"access_token": "a-token"}, 200),
+        ],
+    )
+    def test_nothing_else_is_a_refusal(
+        self, keycloak: OidcClientService, said: Said, answer: tuple[Any, int]
+    ) -> None:
+        said[TOKEN] = answer
+
+        with pytest.raises(SignInUnavailableException):
+            keycloak.app_token("the-ferry", "its-secret")
+
+    def test_an_answer_that_cannot_be_read_is_not_told(
+        self, keycloak: OidcClientService, said: Said
+    ) -> None:
+        said[TOKEN] = ({"access_token": "a-token-of-the-ferrys"}, 200)
+
+        with pytest.raises(SignInUnavailableException) as failed:
+            keycloak.app_token("the-ferry", "its-secret")
+
+        told = f"{failed.value} {failed.value.__cause__!r}"
+        assert "a-token-of-the-ferrys" not in told
 
 
 class TestCheckReadiness:

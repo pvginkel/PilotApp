@@ -6,6 +6,7 @@ from collections.abc import Callable, Iterable
 from http.cookies import Morsel, SimpleCookie
 from typing import Any
 
+import httpx
 from flask import Flask
 from flask.testing import FlaskClient
 from werkzeug.serving import BaseWSGIServer, make_server
@@ -17,6 +18,9 @@ from app.services.fake_keycloak import FakeKeycloak
 
 CLIENT = "example-app"
 SECRET = "the-secret-of-the-example-app"
+
+AWAY = ("there is none", "it is silent", "it answers an error")
+"""How Keycloak is away: no connection, no answer in time, or an error of its own."""
 
 type Json = dict[str, Any]
 
@@ -68,11 +72,26 @@ class SigningCore:
         assert answer.status_code == 201, answer.get_data(as_text=True)
         return browser
 
+    def take_keycloak_away(self, how: str) -> None:
+        """`how` is one of `AWAY`."""
+        if how == "there is none":
+            self.stop()
+            return
+        self.keycloak.start_outage(silent=how == "it is silent")
+        # What is no answer in time comes sooner than on a stage.
+        self.container.oidc_client_service()._http.timeout = httpx.Timeout(0.5)
+
+    def bring_keycloak_back(self) -> None:
+        self.keycloak.end_outage()
+        if self._stopped:
+            self.start_again()
+
     def stop(self) -> None:
         """Nothing answers at `url` from here on."""
         self._server.shutdown()
         self._thread.join()
         self._server.server_close()
+        self._stopped = True
 
     def start_again(self) -> None:
         self._server = _server(self._server.port, self.app)
@@ -83,6 +102,7 @@ class SigningCore:
             target=self._server.serve_forever, args=(0.01,), daemon=True
         )
         self._thread.start()
+        self._stopped = False
 
 
 def _server(port: int, app: Any) -> BaseWSGIServer:

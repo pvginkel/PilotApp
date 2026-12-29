@@ -1,10 +1,9 @@
-"""The gate of the API: how a route's caller is checked goes by the address it is at."""
+"""The gate of the API: how a route's caller is checked goes by the address it is at.
+What every route of the app answers to whom is in `test_every_route.py`."""
 
-import re
 from collections.abc import Callable
 
 import pytest
-from flask import Flask
 from flask.testing import FlaskClient
 
 from app.utils.auth import get_auth_context, public
@@ -14,14 +13,6 @@ SCREENS = "/api/core/ui/ships"
 SERVICES = "/api/core/ships"
 ANYONES = "/api/core/public/ships"
 PLANTED = {"api.ui.ships": SCREENS, "api.ships": SERVICES, "api.public.ships": ANYONES}
-
-OPEN_TO_ANYONE = {
-    "GET /api/core/public/auth/callback",
-    "GET /api/core/public/sign-in",
-    "GET /api/core/ui/auth/login",
-    "GET /api/core/ui/auth/logout",
-}
-"""What answers a caller who brings nothing, but for the suites' own."""
 
 
 @pytest.fixture
@@ -157,20 +148,6 @@ class TestWhatAnyoneMayCall:
 
             assert answer.get_json() == {"subject": None, "app": None}
 
-    def test_no_other_route_of_the_app_answers_a_caller_who_brings_nothing(
-        self, signing_core: SigningCore
-    ) -> None:
-        browser = signing_core.browser()
-
-        open_to_anyone = {
-            f"{method} {rule}"
-            for method, rule in _routes(signing_core.app)
-            if browser.open(re.sub("<.*?>", "none", rule), method=method).status_code
-            != 401
-        }
-
-        assert open_to_anyone == OPEN_TO_ANYONE
-
 
 class TestBeforeKeycloakAnswered:
     def test_nobody_is_let_in_and_nobody_is_told_to_sign_in(
@@ -199,17 +176,3 @@ class TestWithSignInOff:
             answer = core.browser().get(rule)
 
             assert answer.get_json() == {"subject": "local-user", "app": None}
-
-
-def _routes(app: Flask) -> list[tuple[str, str]]:
-    """Every route of the app's API but the suites' and those of this module, each by
-    its method and its rule; the descriptions' pages are none."""
-    left_out = re.compile(
-        r"/api/core/((ui/)?docs(/|$)|testing/|((ui|public)/)?ships(/|$))"
-    )
-    return [
-        (method, rule.rule)
-        for rule in app.url_map.iter_rules()
-        if rule.rule.startswith("/api") and not left_out.match(rule.rule)
-        for method in (rule.methods or set()) - {"HEAD", "OPTIONS"}
-    ]

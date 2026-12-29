@@ -64,6 +64,70 @@
         "title": "ApiErrorDetailsSchema",
         "type": "object"
       },
+      "AppTokenRequestSchema.2114624": {
+        "description": "What an app asks its token with, sent as a form.",
+        "properties": {
+          "client_id": {
+            "description": "The app's name",
+            "examples": [
+              "example-service"
+            ],
+            "title": "Client Id",
+            "type": "string"
+          },
+          "client_secret": {
+            "description": "The app's secret",
+            "title": "Client Secret",
+            "type": "string"
+          },
+          "grant_type": {
+            "const": "client_credentials",
+            "description": "The kind of the token: one of the app's own",
+            "title": "Grant Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "grant_type",
+          "client_id",
+          "client_secret"
+        ],
+        "title": "AppTokenRequestSchema",
+        "type": "object"
+      },
+      "AppTokenSchema.2114624": {
+        "description": "An app's token, and how long it is good.",
+        "properties": {
+          "access_token": {
+            "description": "The token, for the Authorization header of a call to another app",
+            "title": "Access Token",
+            "type": "string"
+          },
+          "expires_in": {
+            "description": "Seconds until it ends",
+            "examples": [
+              300
+            ],
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "token_type": {
+            "default": "Bearer",
+            "description": "How it is sent",
+            "examples": [
+              "Bearer"
+            ],
+            "title": "Token Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "access_token",
+          "expires_in"
+        ],
+        "title": "AppTokenSchema",
+        "type": "object"
+      },
       "SignInCheckSchema.f935181": {
         "description": "All that a token has to say to be a valid sign-in, and what its signature is\nchecked with. Its `keys` make it a JSON Web Key Set (RFC 7517) too.",
         "properties": {
@@ -259,6 +323,33 @@
         "title": "SigningKeySchema",
         "type": "object"
       },
+      "TokenRefusalSchema.2114624": {
+        "description": "Why there is no token, nor would be by asking again (RFC 6749, 5.2).",
+        "properties": {
+          "error": {
+            "description": "The kind of the refusal, as RFC 6749 names it",
+            "examples": [
+              "invalid_client"
+            ],
+            "title": "Error",
+            "type": "string"
+          },
+          "error_description": {
+            "default": "",
+            "description": "The refusal in words",
+            "examples": [
+              "Invalid client or Invalid client credentials"
+            ],
+            "title": "Error Description",
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "title": "TokenRefusalSchema",
+        "type": "object"
+      },
       "ValidationError.6a07bef": {
         "description": "Model of a validation error response.",
         "items": {
@@ -371,6 +462,67 @@
           }
         },
         "summary": "Return what a sign-in is checked with: all that a valid token says, and the keys that it may be signed with.",
+        "tags": []
+      }
+    },
+    "/api/core/token": {
+      "post": {
+        "description": "Another app that is called with the token checks it as it checks a person's, and reads in it which app is calling. The form, as application/x-www-form-urlencoded, and the answers are those of Keycloak's own token endpoint for the grant client_credentials. This endpoint is @public because the name and the secret are what the caller is checked by.\n\nReturns:     200: The token     400: Refused for another reason than the name and the secret, such as another         grant_type     401: There is no such name, or the secret isn't its own     503: There is none to be had at this moment: ask again",
+        "operationId": "post__api_core_token",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AppTokenRequestSchema.2114624"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppTokenSchema.2114624"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenRefusalSchema.2114624"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenRefusalSchema.2114624"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Give an app a token of its own, for its name and its secret.",
         "tags": []
       }
     }

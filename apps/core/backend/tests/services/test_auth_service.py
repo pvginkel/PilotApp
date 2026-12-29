@@ -83,3 +83,31 @@ class TestCheck:
 
         with pytest.raises(AuthenticationException, match="Invalid token signature"):
             signing_core.container.auth_service().check(f"{said}.{signature}")
+
+
+class TestCheckNew:
+    def test_core_knows_the_key_of_the_token_from_then_on(
+        self, signing_core: SigningCore
+    ) -> None:
+        auth_service = signing_core.container.auth_service()
+        signing_core.keycloak.change_key()
+
+        caller = auth_service.check_new(_token(signing_core), "renew the sign-in")
+
+        assert caller.subject == "subject-ada"
+        published = signing_core.keycloak.published_keys()["keys"]
+        assert [key.kid for key in auth_service.given.keys] == [
+            key["kid"] for key in published
+        ]
+
+    def test_one_that_is_no_good_says_nothing_against_who_asks(
+        self, signing_core: SigningCore
+    ) -> None:
+        with pytest.raises(
+            SignInUnavailableException,
+            match="Cannot renew the sign-in because Keycloak gave a token that is no"
+            " good: Token has expired",
+        ):
+            signing_core.container.auth_service().check_new(
+                _token(signing_core, -60), "renew the sign-in"
+            )

@@ -1,23 +1,31 @@
 """What Core asks Keycloak for: its description of itself with the keys that it signs
-with, the way to its sign-in form, a sign-in's tokens and their renewal, and the
-sign-out."""
+with, the way to its sign-in form, a sign-in's tokens and their renewal, the sign-out,
+and the token of an app that signs in as itself."""
 
 import base64
 import hashlib
 import logging
 import secrets
 from dataclasses import dataclass
-from typing import Any
 from urllib.parse import urlencode
 
 import httpx
+from pilot_core_client.app_token import (
+    AppTokenRequestSchema,
+    AppTokenSchema,
+    TokenRefusalSchema,
+)
 from pilot_core_client.errors import UnavailableError
 from pilot_core_client.sign_in import SignInCheckSchema, SigningKeySchema
 from prometheus_client import Counter
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from app.config import Settings
-from app.exceptions import AuthenticationException, SignInUnavailableException
+from app.exceptions import (
+    AuthenticationException,
+    SignInUnavailableException,
+    TokenRefusedException,
+)
 from app.services.health_service import CheckResult, CheckStatus, HealthService
 
 # OIDC metrics, their status one of success, refused and unavailable
@@ -31,6 +39,11 @@ AUTH_TOKEN_REFRESH_TOTAL = Counter(
     "Total token refresh outcomes",
     ["status"],
 )
+AUTH_APP_TOKEN_TOTAL = Counter(
+    "auth_app_token_total",
+    "Total outcomes of the calls for an app's own token",
+    ["status"],
+)
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +51,10 @@ _TIMEOUT = httpx.Timeout(10.0, connect=5.0)
 
 # The signature algorithms that count.
 _ALGORITHMS = ["RS256", "RS384", "RS512"]
+
+# How Keycloak refuses a call for tokens (RFC 6749, 5.2). Any other error is one of its
+# own, or of whatever stands before it, and says nothing of what it was asked with.
+_REFUSALS = (400, 401)
 
 # What Keycloak calls its refusal of a code or of a refresh token (RFC 6749, 5.2).
 # Any other refusal is of what Core said or of Core itself, and none of the person's.
@@ -83,9 +100,10 @@ class AuthState:
 class _Refused(Exception):
     """Keycloak refused a call for tokens, by an error of its protocol."""
 
-    def __init__(self, error: str, description: str) -> None:
-        self.error = error
-        super().__init__(f"{error}: {description}")
+    def __init__(self, status_code: int, refusal: TokenRefusalSchema) -> None:
+        self.status_code = status_code
+        self.refusal = refusal
+        super().__init__(f"{refusal.error}: {refusal.error_description}")
 
 
 def callback_uri(origin: str) -> str:
@@ -245,19 +263,42 @@ class OidcClientService:
         form = {"grant_type": "refresh_token", "refresh_token": refresh_token}
         return self._sign_ins_tokens(operation, form, AUTH_TOKEN_REFRESH_TOTAL)
 
+    def app_token(self, client_id: str, client_secret: str) -> AppTokenSchema:
+        """The token of the app that has this name and this secret, a client of its own
+        at Keycloak.
+
+        Raises:
+            TokenRefusedException: Keycloak refuses the name or the secret
+            SignInUnavailableException: Keycloak gives no token for another reason
+        """
+        asked = AppTokenRequestSchema(
+            grant_type="client_credentials",
+            client_id=client_id,
+            client_secret=client_secret,
+        )
+        try:
+            return self._tokens(
+                "give an app its token",
+                asked.model_dump(),
+                AppTokenSchema,
+                AUTH_APP_TOKEN_TOTAL,
+            )
+        except _Refused as e:
+            AUTH_APP_TOKEN_TOTAL.labels(status="refused").inc()
+            raise TokenRefusedException(client_id, e.refusal, e.status_code) from e
+
     def _sign_ins_tokens(
         self, operation: str, form: dict[str, str], outcomes: Counter
     ) -> TokenResponse:
         """The tokens for the form of a sign-in, with Core's own client in it."""
-        endpoint = self._known_endpoints(operation).token_endpoint
         client = {
             "client_id": self.config.oidc_client_id,
             "client_secret": self.config.oidc_client_secret,
         }
         try:
-            tokens = self._tokens(endpoint, {**form, **client})
+            return self._tokens(operation, {**form, **client}, TokenResponse, outcomes)
         except _Refused as e:
-            if e.error == _INVALID_GRANT:
+            if e.refusal.error == _INVALID_GRANT:
                 outcomes.labels(status="refused").inc()
                 raise AuthenticationException(
                     f"Cannot {operation} because Keycloak refuses it: {e}"
@@ -266,30 +307,34 @@ class OidcClientService:
             raise SignInUnavailableException(
                 operation, f"Keycloak refuses Core's own call: {e}"
             ) from e
+
+    def _tokens[Given: BaseModel](
+        self,
+        operation: str,
+        form: dict[str, str | None],
+        shape: type[Given],
+        outcomes: Counter,
+    ) -> Given:
+        """What Keycloak gives for the form, and the count of its outcome but for a
+        refusal, which is the caller's to tell.
+
+        Raises:
+            _Refused: Keycloak refuses what the form says
+            SignInUnavailableException: Keycloak gives nothing for another reason
+        """
+        endpoint = self._known_endpoints(operation).token_endpoint
+        try:
+            answer = self._http.post(endpoint, data=form)
+            if answer.status_code in _REFUSALS:
+                refusal = TokenRefusalSchema.model_validate_json(answer.content)
+                raise _Refused(answer.status_code, refusal)
+            answer.raise_for_status()
+            given = shape.model_validate_json(answer.content)
         except (httpx.HTTPError, ValidationError) as e:
             outcomes.labels(status="unavailable").inc()
             raise SignInUnavailableException(operation, _why_unavailable(e)) from e
         outcomes.labels(status="success").inc()
-        return tokens
-
-    def _tokens(self, endpoint: str, form: dict[str, Any]) -> TokenResponse:
-        answer = self._http.post(endpoint, data=form)
-        if answer.is_client_error:
-            raise _Refused(*_refusal(answer))
-        answer.raise_for_status()
-        return TokenResponse.model_validate_json(answer.content)
-
-
-class _RefusalSchema(BaseModel):
-    """How a call for tokens is refused (RFC 6749, 5.2)."""
-
-    error: str
-    error_description: str = ""
-
-
-def _refusal(answer: httpx.Response) -> tuple[str, str]:
-    refusal = _RefusalSchema.model_validate_json(answer.content)
-    return refusal.error, refusal.error_description
+        return given
 
 
 def _why_unavailable(error: httpx.HTTPError | ValidationError) -> str:

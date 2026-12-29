@@ -46,6 +46,11 @@ ui_bp.register_blueprint(auth_bp)
 public_bp.register_blueprint(public_auth_bp)
 public_bp.register_blueprint(sign_in_bp)
 
+# How an app signs in as itself (under /api/core/token)
+from app.api.app_token import app_token_bp  # noqa: E402
+
+api_bp.register_blueprint(app_token_bp)
+
 # Register task management sub-blueprint (under /api/core/ui/tasks)
 from app.api.tasks import tasks_bp  # noqa: E402
 

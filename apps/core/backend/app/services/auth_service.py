@@ -91,6 +91,24 @@ class AuthService:
                 "check the sign-in", "Keycloak hasn't answered since Core started"
             ) from e
 
+    def check_new(self, token: str, operation: str) -> Caller:
+        """Who a token is of that Keycloak gave just now, before it goes to anyone. By
+        it Core reads Keycloak's keys again where the token names a new one, so that it
+        has that key by the time an app meets the token and asks for it.
+
+        Args:
+            operation: What the token was asked for
+
+        Raises:
+            SignInUnavailableException: It is no good, or can't be checked
+        """
+        try:
+            return self.check(token)
+        except AuthenticationException as e:
+            raise SignInUnavailableException(
+                operation, f"Keycloak gave a token that is no good: {e}"
+            ) from e
+
     def _on_lifecycle_event(self, event: LifecycleEvent) -> None:
         if event == LifecycleEvent.SHUTDOWN:
             self._check.stop()

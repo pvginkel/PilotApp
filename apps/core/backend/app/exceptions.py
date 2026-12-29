@@ -4,6 +4,8 @@ These are template-provided base exceptions that all apps need. Add
 app-specific exceptions below these base classes.
 """
 
+from pilot_core_client.app_token import TokenRefusalSchema
+
 
 class ConfigurationError(Exception):
     """Raised when application configuration is invalid."""
@@ -88,4 +90,21 @@ class SignInUnavailableException(BusinessLogicException):
     def __init__(self, operation: str, cause: str) -> None:
         super().__init__(
             f"Cannot {operation} because {cause}", error_code="SIGN_IN_UNAVAILABLE"
+        )
+
+
+class TokenRefusedException(BusinessLogicException):
+    """Raised where an app gets no token of its own, nor would by asking again; answered
+    in the words of its refusal (RFC 6749, 5.2), as Keycloak answers it."""
+
+    def __init__(
+        self, client_id: str, refusal: TokenRefusalSchema, status_code: int
+    ) -> None:
+        self.refusal = refusal
+        self.status_code = status_code
+        # The name is whatever the caller sent, so it is quoted and cut short.
+        super().__init__(
+            f"Cannot give {client_id!r:.80} a token because of {refusal.error}:"
+            f" {refusal.error_description}",
+            error_code="TOKEN_REFUSED",
         )

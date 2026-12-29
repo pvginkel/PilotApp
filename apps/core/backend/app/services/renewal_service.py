@@ -8,7 +8,6 @@ from collections.abc import Callable
 from concurrent.futures import Future
 from dataclasses import dataclass, field
 
-from app.exceptions import AuthenticationException, SignInUnavailableException
 from app.services.auth_service import AuthService
 from app.services.oidc_client_service import OidcClientService, TokenResponse
 
@@ -77,14 +76,7 @@ class RenewalService:
 
     def _ask(self, refresh_token: str) -> TokenResponse:
         tokens = self._oidc_client_service.refresh_access_token(refresh_token)
-        try:
-            # By it Core reads Keycloak's keys again where the token names a new one, so
-            # that it has that key by the time an app meets the token and asks for it.
-            self._auth_service.check(tokens.access_token)
-        except AuthenticationException as e:
-            raise SignInUnavailableException(
-                "renew the sign-in", f"Keycloak gave a token that is no good: {e}"
-            ) from e
+        self._auth_service.check_new(tokens.access_token, "renew the sign-in")
         return tokens
 
     def _forget(self) -> None:
