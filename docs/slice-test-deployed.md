@@ -79,8 +79,8 @@ page](data-moves.md) and nothing else. Its `summary` has:
   what is pasted back.
 
 `paste_back` asks for four things: the whole log of the Job's container `move`; what step 5 of the
-page showed; since when the stage was held down and when it answered again; and what each step of
-the slice's own came to.
+page showed; when the first of the steps began and when the stage answered again; and what each step
+of the slice's own came to.
 
 **The next round finds that in the plan's rulings.** It is right when the last line of the Job's log
 is `Moved.`, both columns of its first table have the same numbers, and today's app took as many
