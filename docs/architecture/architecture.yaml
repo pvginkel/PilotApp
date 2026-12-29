@@ -3,10 +3,10 @@
 # and its ids are minted once. The running instances, their hosts and the Specialization edges to
 # the products below are `pilot-deploy`'s (pvginkel/PilotDeploy).
 #
-# The UI is the product a person opens, so it carries the app's own name: the launcher titles a
-# tile with the label of the product behind the host. Every product carries the Pilot mark, which
-# the model stamps onto every instance, service and interface behind them, the launcher's tiles
-# too.
+# The launcher titles a tile with the label of the product behind the host, so each product that a
+# stage's host can lead to carries the app's own name: the UI, and Core, whose page server stands in
+# front of it. Every product carries the Pilot mark, which the model stamps onto every instance,
+# service and interface behind them, the launcher's tiles too.
 schemaVersion: "0.1"
 producer: pilot-app
 
@@ -55,11 +55,11 @@ applicationComponents:
     stats:
       image: registry:5000/pilot-codeproxy
 
-  # Core, the second app: one entry for the app, whichever of its two images a container runs. It
-  # publishes no service yet: nothing leads to it.
+  # Core, the second app: one entry for the app, whichever of its two images a container runs. The
+  # one service it publishes is its page server's; nothing leads to its backend.
   - id: app:pilot-core,b39a2247-ece4-4e7f-9939-bf70f00232da
-    label: Pilot Core
-    summary: The app that Pilot's other apps stand on, empty yet — a Flask backend on a PostgreSQL database of its own that answers a health check, and a React single-page web app served as static assets by NGINX.
+    label: Pilot
+    summary: Core, the app that Pilot's other apps stand on — an NGINX page server that is the door to Pilot and passes on what is another app's, and a Flask backend on a PostgreSQL database of its own that answers a health check.
     introduced: 2026-12-27
     lifecycle: active
     stereotype: SoftwareProduct
@@ -82,6 +82,12 @@ applicationServices:
     introduced: 2026-10-14
     lifecycle: active
 
+  - id: svc:pilot-core-web,a6ac10d8-7d1d-4122-ba82-1d425213ee80
+    label: Pilot Core Web
+    summary: Pilot at its one address, over HTTP — Core's page server, which passes the web UI, the API under /api/projects and the editors under /code/ on to the UI's page server.
+    introduced: 2026-12-29
+    lifecycle: active
+
 applicationInterfaces:
   - id: if:pilot-api-spa,172747fa-7c45-4482-a45c-471bb2ecbf44
     label: Pilot API (SPA)
@@ -93,6 +99,12 @@ applicationInterfaces:
     label: Pilot Web UI (browser)
     summary: HTTP surface delivering the SPA to the browser.
     introduced: 2026-10-14
+    lifecycle: active
+
+  - id: if:pilot-core-browser,1fc14a72-0b40-485c-adef-2828286b04bc
+    label: Pilot Core Web (browser)
+    summary: HTTP surface of Core's page server, the door to Pilot.
+    introduced: 2026-12-29
     lifecycle: active
 
 relations:
@@ -115,6 +127,16 @@ relations:
   - id: rel:pilot-ui-browser-interface
     source: if:pilot-ui-browser,125ea23d-0c89-48b1-934f-fe871b9f9afc
     target: svc:pilot-ui-web,f9841510-a606-4ec5-a417-4c1b96735ee3
+    type: Assignment
+
+  - id: rel:pilot-core-realizes-web
+    source: app:pilot-core,b39a2247-ece4-4e7f-9939-bf70f00232da
+    target: svc:pilot-core-web,a6ac10d8-7d1d-4122-ba82-1d425213ee80
+    type: Realization
+
+  - id: rel:pilot-core-browser-interface
+    source: if:pilot-core-browser,1fc14a72-0b40-485c-adef-2828286b04bc
+    target: svc:pilot-core-web,a6ac10d8-7d1d-4122-ba82-1d425213ee80
     type: Assignment
 
   # --- What the frontend consumes ---
@@ -163,8 +185,15 @@ relations:
     type: Association
     boundBy: "env:OIDC_ISSUER_URL"
 
-  # --- What Core consumes: a recipe the deployer resolves ---
-  # Its backend's, on a database of Core's own. The page server's container sets no DATABASE_URL.
+  # --- What Core consumes ---
+  # Its page server passes on to the UI's, whose address is in its NGINX configuration.
+  - id: rel:pilot-core-consumes-ui-web
+    source: app:pilot-core,b39a2247-ece4-4e7f-9939-bf70f00232da
+    target: svc:pilot-ui-web,f9841510-a606-4ec5-a417-4c1b96735ee3
+    type: Association
+
+  # A recipe the deployer resolves, its backend's, on a database of Core's own. The page server's
+  # container sets no DATABASE_URL.
   - id: rel:pilot-core-consumes-relational-database
     source: app:pilot-core,b39a2247-ece4-4e7f-9939-bf70f00232da
     target: cap:relational-database
