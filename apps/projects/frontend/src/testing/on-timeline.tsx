@@ -24,7 +24,7 @@ export const AT_PROJECT = `/projects/${PROJECT.address}`;
 export const ADA: TimelineUser = { kind: 'person', handle: 'ada', name: 'Ada Example', initials: 'AE', avatar_slot: 1 };
 export const BEN: TimelineUser = { kind: 'person', handle: 'ben', name: 'Ben Example', initials: 'BE', avatar_slot: 2 };
 
-const SELF = { handle: ADA.handle, handle_prefill: null, name: ADA.name, initials: ADA.initials, avatar_slot: 1, alarms: false, join_calls: false };
+const SELF = { handle: ADA.handle, handle_prefill: null, name: ADA.name, initials: ADA.initials, avatar_slot: 1, alarms: false };
 
 interface InProjectProps {
   discuss?: (link: string) => void;

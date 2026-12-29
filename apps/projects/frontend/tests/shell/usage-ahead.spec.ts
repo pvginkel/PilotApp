@@ -38,7 +38,7 @@ async function opened(page: Page, path: string): Promise<{ page: Page; shell: Sh
 async function anotherPerson(browser: Browser, frontendUrl: string, backendUrl: string) {
   const context = await browser.newContext({ baseURL: frontendUrl });
   const page = await context.newPage();
-  await new People(page, new AuthFactory(frontendUrl, page), backendUrl).signIn();
+  await new People(page, new AuthFactory(frontendUrl, page), backendUrl, frontendUrl).signIn();
   return { ...(await opened(page, '/profile')), close: () => context.close() };
 }
 

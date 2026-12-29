@@ -2,7 +2,7 @@
  * The requests that a test's pages make to the API, held to its routes (api-routes.ts): one to a path that no
  * route has fails the test, whatever the test is about. What a page asks of a thing that is gone is none, since
  * its route answers that. So does one that is not the page's to make, outside the screen's own address and what it
- * asks Core for the sign-in: what the screen and another program both call answers at the address of each, so a
+ * asks Core for the sign-in and the person: what the screen and another program both call answers at the address of each, so a
  * page that asks at the other's would look right. The service worker's requests are held to the same. No request of
  * a SharedWorker's is seen here (infrastructure/sse/sse-connectivity.spec.ts has the address of its stream).
  */
@@ -38,6 +38,6 @@ export class RouteGuard {
     const unrouted = this.asked.filter(({ method, path }) => !isRouted(method, withIds(path))).map(({ method, path }) => `${method} ${path}`);
     expect(unrouted, `No route of the API has: ${unrouted.join(', ')}`).toEqual([]);
     const elsewhere = this.asked.filter(({ method, path }) => !isThePages(method, path)).map(({ method, path }) => `${method} ${path}`);
-    expect(elsewhere, `Neither at the screen's own address nor of Core for the sign-in: ${elsewhere.join(', ')}`).toEqual([]);
+    expect(elsewhere, `Neither at the screen's own address nor of Core for the sign-in or the person: ${elsewhere.join(', ')}`).toEqual([]);
   }
 }

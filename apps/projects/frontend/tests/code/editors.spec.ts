@@ -97,16 +97,16 @@ test.describe("An environment's editor", () => {
   test('runs its scripts as Pilot’s page does: they call Pilot’s API with the person’s sign-in', { tag: '@auth' }, async ({ editors, page, people, shell }) => {
     const person = await people.signIn();
     await shell.open('/profile');
-    const pilots = await call(page, 'GET', '/api/projects/ui/people/self');
+    const pilots = await call(page, 'GET', '/api/core/ui/people/self');
     expect(pilots).toEqual({ status: 200, answer: expect.objectContaining({ handle: person.handle }) });
     const { path } = await editors.running();
     await page.goto(path);
 
-    const asked = page.waitForRequest('**/api/projects/ui/people/self');
-    expect(await call(page, 'GET', '/api/projects/ui/people/self')).toEqual(pilots);
+    const asked = page.waitForRequest('**/api/core/ui/people/self');
+    expect(await call(page, 'GET', '/api/core/ui/people/self')).toEqual(pilots);
     expect(cookieNames([(await (await asked).allHeaders()).cookie]).sort()).toEqual(SIGN_IN_COOKIES);
 
-    const switched = await call(page, 'PUT', '/api/projects/ui/people/self/alarms', { alarms: false });
+    const switched = await call(page, 'PUT', '/api/core/ui/people/self/alarms', { alarms: false });
     expect(switched).toEqual({ status: 200, answer: expect.objectContaining({ handle: person.handle, alarms: false }) });
   });
 });

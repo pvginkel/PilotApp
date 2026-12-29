@@ -1,5 +1,5 @@
 /**
- * The fetch the API clients, the generated one (`scripts/generate-api.js`) and Core's (`self.ts`), send
+ * The fetch the API clients, the generated one (`scripts/generate-api.js`) and Core's (`core.ts`), send
  * every request through: the browser's, kept signed in (`sign-in.ts`), each request that tells the
  * connection's speed timed on its way (`late-request.ts`).
  */

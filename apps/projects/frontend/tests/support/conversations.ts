@@ -16,6 +16,7 @@ import type { components } from '@/lib/api/generated/types';
 import type { Chats } from './chats';
 import { createSession } from './helpers/auth-factory';
 import { makeUniqueToken } from './helpers';
+import type { People } from './people';
 
 type Conversation = components['schemas']['ConversationSchema.38a7d5c'];
 type Timeline = components['schemas']['TimelineSchema.1fdd8ae'];
@@ -78,6 +79,7 @@ export class Conversations {
     private readonly backendUrl: string,
     private readonly frontendUrl: string,
     private readonly chats: Chats,
+    private readonly people: People,
     private readonly playwright: PlaywrightWorkerArgs['playwright'],
   ) {}
 
@@ -91,10 +93,7 @@ export class Conversations {
     const placed = await this.page.request.post(`${this.backendUrl}/api/projects/testing/environments`, { data: { id: environment, name } });
     expect(placed.status(), await placed.text()).toBe(201);
     const subject = `service-${randomUUID()}`;
-    const made = await this.page.request.post(`${this.backendUrl}/api/projects/testing/service-users`, {
-      data: { handle: `fleet-${token}`, name: 'KubeCoder fleet', subject },
-    });
-    expect(made.status(), await made.text()).toBe(201);
+    await this.people.serviceUser(`fleet-${token}`, 'KubeCoder fleet', subject);
     const request = await this.playwright.request.newContext({
       baseURL: this.backendUrl,
       extraHTTPHeaders: { 'X-Pilot-Environment': environment, ...(session === undefined ? {} : { 'X-Pilot-Session': session }) },

@@ -1,5 +1,5 @@
 /**
- * The profile page (F134, opened from the profile menu, F126), its three switches' writes held here
+ * The profile page (F134, opened from the profile menu, F126), its three switches' reads and writes held here
  * and drawn by profile-page.tsx. On a phone it lies over the home, the arrow to the home alone at
  * its top-left.
  */
@@ -22,7 +22,7 @@ function Profile() {
   const phone = usePhone();
   const home = useOverHome(phone);
   const device = useDeviceNotifications(person.handle);
-  const { turnAlarms, turnJoinCalls } = useProfileSwitches();
+  const { turnAlarms, joinCalls, turnJoinCalls } = useProfileSwitches();
   return (
     <>
       {phone && (
@@ -30,7 +30,7 @@ function Profile() {
           <HomeButton onHome={home} />
         </div>
       )}
-      <ProfilePage person={person} device={device} onTurnAlarms={turnAlarms} onTurnJoinCalls={turnJoinCalls} />
+      <ProfilePage person={person} device={device} onTurnAlarms={turnAlarms} joinCalls={joinCalls} onTurnJoinCalls={turnJoinCalls} />
     </>
   );
 }

@@ -39,7 +39,7 @@ export class ProfilePage {
     await ended;
   }
 
-  /** Turns the switch *Join projects started on my behalf*; returns once the page reads the person again, the switch turned. */
+  /** Turns the switch *Join projects started on my behalf*; returns once the page reads it again, turned. */
   async turnJoinCalls(): Promise<void> {
     const ended = this.formEvent('people.join-calls', 'success');
     await this.joinCalls.click();

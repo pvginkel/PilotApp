@@ -17,10 +17,12 @@ interface ProfilePageProps {
   /** This browser's notifications, for the person. */
   device: DeviceNotifications;
   onTurnAlarms: (on: boolean) => void;
+  /** Where *Join projects started on my behalf* stands; null until it is read. */
+  joinCalls: boolean | null;
   onTurnJoinCalls: (on: boolean) => void;
 }
 
-export function ProfilePage({ person, device, onTurnAlarms, onTurnJoinCalls }: ProfilePageProps) {
+export function ProfilePage({ person, device, onTurnAlarms, joinCalls, onTurnJoinCalls }: ProfilePageProps) {
   const page = useRef<HTMLDivElement>(null);
   return (
     <div className="scroll-frame">
@@ -49,7 +51,7 @@ export function ProfilePage({ person, device, onTurnAlarms, onTurnJoinCalls }: P
             </dd>
             <dt>Projects</dt>
             <dd>
-              <JoinCallsSwitch on={person.join_calls} onTurn={onTurnJoinCalls} />
+              <JoinCallsSwitch on={joinCalls} onTurn={onTurnJoinCalls} />
             </dd>
           </dl>
         </section>

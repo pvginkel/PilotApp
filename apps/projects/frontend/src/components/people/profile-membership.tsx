@@ -3,11 +3,20 @@
  * member of every project a call to Pilot starts.
  */
 
-/** The switch, on by default; `onTurn` turns it. */
-export function JoinCallsSwitch({ on, onTurn }: { on: boolean; onTurn: (on: boolean) => void }) {
+import { cn } from '@/lib/utils';
+
+/** The switch, on by default; `onTurn` turns it. Until it is read, `on` null, its place stands empty: it would be wrong on or off. */
+export function JoinCallsSwitch({ on, onTurn }: { on: boolean | null; onTurn: (on: boolean) => void }) {
   return (
     <>
-      <button type="button" className="switch" role="switch" aria-checked={on} onClick={() => onTurn(!on)} data-testid="profile.join-calls">
+      <button
+        type="button"
+        className={cn('switch', on === null && 'invisible')}
+        role="switch"
+        aria-checked={on === true}
+        onClick={() => onTurn(!on)}
+        data-testid="profile.join-calls"
+      >
         <span className="track">
           <span className="knob" />
         </span>

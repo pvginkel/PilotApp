@@ -1,6 +1,6 @@
 /**
  * The routes of the API, by the description the backend commits (openapi-cache/openapi.json), which a test of the
- * backend's holds to them, and of the API of Core's own screen, where the page signs in, by its copy
+ * backend's holds to them, and of the API of Core's own screen, where the page signs in and has its person, by its copy
  * (openapi-core/ui.json), which a test of Core's backend holds to Core's. An address that has moved answers
  * `404`, as a thing that is gone does, and a look at the page's requests for one at such an address finds none.
  * So every request a page makes to an API is held to the routes and to those that are the page's to ask
@@ -29,8 +29,19 @@ const DESCRIPTIONS = ['openapi-cache/openapi.json', 'openapi-core/ui.json'].map(
 /** Where the API answers the screen. */
 const SCREENS = '/api/projects/ui/';
 
-/** All that the page asks of Core: the way to sign in and the way out, who is signed in, and a renewal. */
-const OF_CORE = ['GET /api/core/ui/auth/login', 'GET /api/core/ui/auth/logout', 'GET /api/core/ui/auth/self', 'POST /api/core/ui/auth/renew'];
+/**
+ * All that the page asks of Core: the way to sign in and the way out, who is signed in, and a renewal; and the person
+ * on the record, with the handle they choose and their alarms switch.
+ */
+const OF_CORE = [
+  'GET /api/core/ui/auth/login',
+  'GET /api/core/ui/auth/logout',
+  'GET /api/core/ui/auth/self',
+  'POST /api/core/ui/auth/renew',
+  'GET /api/core/ui/people/self',
+  'POST /api/core/ui/people/self/handle',
+  'PUT /api/core/ui/people/self/alarms',
+];
 
 const ANY = /^.+$/;
 

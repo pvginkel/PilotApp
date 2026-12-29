@@ -1,10 +1,10 @@
-/** Who is signed in, invented, as the API answers it, each test's own fields over it. */
+/** Who is signed in, invented, as Core answers it, each test's own fields over it. */
 
 import type { Self, usePerson } from '@/hooks/use-self';
 
 type Person = ReturnType<typeof usePerson>;
 
-/** Ada, on the record, her two switches on as a new person's are. */
+/** Ada, on the record, her alarms switch on as a new person's is. */
 export const person = (over: Partial<Person> = {}): Person => ({
   handle: 'ada',
   handle_prefill: null,
@@ -12,7 +12,6 @@ export const person = (over: Partial<Person> = {}): Person => ({
   initials: 'AE',
   avatar_slot: 1,
   alarms: true,
-  join_calls: true,
   ...over,
 });
 
@@ -24,6 +23,5 @@ export const newcomer = (over: Partial<Self> = {}): Self => ({
   initials: 'AE',
   avatar_slot: null,
   alarms: null,
-  join_calls: null,
   ...over,
 });

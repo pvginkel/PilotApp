@@ -23,13 +23,13 @@
  * `savedViews` saves and removes its views through the API and `customRatios` makes its ratios.
  * `chatScreen` is the Chat screen: its head, its list, the open chat's column and the pickers and
  * the Environments popup it opens.
- * `conditions`, the worker's, reads what the gold bar reads, `store` puts the store on the worker's
- * backend before its first test, and `warmFrontend` has the worker's dev server serve the app once
+ * `conditions`, the worker's, reads what the gold bar reads, `coresPeople` has the worker's backend take
+ * the people of its Core before its first test, `store` puts the store on that backend, and `warmFrontend` has the worker's dev server serve the app once
  * before the worker's first test. `poolGuard` fails a test where a thread of
  * the worker's backend checked out a second connection of its pool while it held one, and
  * `statementCap` one where the worker's backend sent a statement over its bound. `routeGuard` fails
  * one whose page asked the API for a path that no route has, or that is not the screen's, or asked Core
- * for more than the sign-in.
+ * for more than the sign-in and the person.
  */
 
 /* eslint-disable react-hooks/rules-of-hooks */
@@ -67,7 +67,7 @@ import { SessionLogPage } from './page-objects/session-log-page';
 import { ShellPage } from './page-objects/shell-page';
 import { TimelinePage } from './page-objects/timeline-page';
 import { UsagePage } from './page-objects/usage-page';
-import { People } from './people';
+import { People, tookCoresPeople } from './people';
 import { Projects } from './projects';
 import { RouteGuard } from './route-guard';
 import { SavedViews } from './saved-views';
@@ -119,13 +119,14 @@ interface DomainFixtures {
 
 interface DomainWorkerFixtures {
   conditions: Conditions;
+  coresPeople: void;
   store: void;
   warmFrontend: void;
 }
 
 export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFixtures>({
-  people: async ({ page, auth, backendUrl }, use) => {
-    await use(new People(page, auth, backendUrl));
+  people: async ({ page, auth, backendUrl, frontendUrl }, use) => {
+    await use(new People(page, auth, backendUrl, frontendUrl));
   },
   projects: async ({ page, backendUrl }, use) => {
     const projects = new Projects(page, backendUrl);
@@ -168,6 +169,14 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
       await conditions.outage(false);
       await use(conditions);
       await conditions.dispose();
+    },
+    { scope: 'worker', auto: true },
+  ],
+  // The worker's backend follows its Core, and is ready once it has begun to (people.ts).
+  coresPeople: [
+    async ({ playwright, _serviceManager }, use) => {
+      await tookCoresPeople(playwright, _serviceManager.backendUrl, _serviceManager.frontendUrl);
+      await use();
     },
     { scope: 'worker', auto: true },
   ],
@@ -254,8 +263,8 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
   conversation: async ({ page }, use) => {
     await use(new ConversationPage(page));
   },
-  conversations: async ({ page, backendUrl, frontendUrl, chats, playwright }, use) => {
-    const conversations = new Conversations(page, backendUrl, frontendUrl, chats, playwright);
+  conversations: async ({ page, backendUrl, frontendUrl, chats, people, playwright }, use) => {
+    const conversations = new Conversations(page, backendUrl, frontendUrl, chats, people, playwright);
     await use(conversations);
     await conversations.dispose();
   },

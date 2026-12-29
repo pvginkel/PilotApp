@@ -54,6 +54,7 @@ const profile = (
       person={person()}
       device={{ unavailable: null, on: false, blocked: false, busy: false, turnOn: nothing, turnOff: nothing }}
       onTurnAlarms={nothing}
+      joinCalls
       onTurnJoinCalls={nothing}
     />
   </>

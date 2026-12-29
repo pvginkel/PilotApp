@@ -13,11 +13,12 @@ import { person } from '@/testing/people';
 /** A browser that blocks Pilot's notifications. */
 const BLOCKED: DeviceNotifications = { unavailable: null, on: false, blocked: true, busy: false, turnOn: vi.fn(), turnOff: vi.fn() };
 
-/** The page of the person by its parts, in a browser that blocks Pilot's notifications. */
-async function profileOf(who = person()) {
-  const screen = await mount(<ProfilePage person={who} device={BLOCKED} onTurnAlarms={vi.fn()} onTurnJoinCalls={vi.fn()} />);
+/** The page of the person by its parts, in a browser that blocks Pilot's notifications, the switch for joining as `joinCalls` has it. */
+async function profileOf(who = person(), joinCalls: boolean | null = true) {
+  const page = (joins: boolean | null) => <ProfilePage person={who} device={BLOCKED} onTurnAlarms={vi.fn()} joinCalls={joins} onTurnJoinCalls={vi.fn()} />;
+  const screen = await mount(page(joinCalls));
   const root = screen.getByTestId('profile');
-  return { root, part: (name: string) => screen.getByTestId(`profile.${name}`) };
+  return { root, part: (name: string) => screen.getByTestId(`profile.${name}`), joins: (now: boolean) => screen.rerender(page(now)) };
 }
 
 test('it shows the person and their handle, and nothing on it is typed into', async () => {
@@ -49,7 +50,7 @@ test('its alarms switch is on for a person whose alarms are, whatever this brows
 });
 
 test('its third switch, under the alarms switch, joins projects started on the person’s behalf, on for one whose switch is, and says whose projects it joins', async () => {
-  const { root, part } = await profileOf(person({ join_calls: true }));
+  const { root, part } = await profileOf(person(), true);
   const switches = root.getByRole('switch');
   await expect.element(switches).toHaveLength(3);
   await expect.element(switches.nth(1)).toHaveAccessibleName('Send me alarms');
@@ -61,4 +62,23 @@ test('its third switch, under the alarms switch, joins projects started on the p
   await expect.element(part('join-calls.note')).toHaveTextContent(
     'A member, from its start, of every project a session outside Pilot starts here. Off, only of one started for you by name.',
   );
+});
+
+test('the page stands before the third switch is read, whose place is empty then: once it is read it says how it stands, and nothing has moved', async () => {
+  const { root, part, joins } = await profileOf(person({ handle: 'ada' }), null);
+  const joinCalls = part('join-calls');
+  const note = part('join-calls.note');
+  await expect.element(part('handle')).toHaveTextContent('ada');
+  await expect.element(part('alarms')).toBeVisible();
+  await expect.element(note).toBeVisible();
+  await expect.element(joinCalls).not.toBeVisible();
+  expect(root.getByRole('switch').elements()).toHaveLength(2);
+  const place = () => [joinCalls, note].map((each) => each.element().getBoundingClientRect().toJSON());
+  const before = place();
+
+  await joins(false);
+
+  await expect.element(joinCalls).toBeVisible();
+  await expect.element(joinCalls).toHaveAttribute('aria-checked', 'false');
+  expect(place()).toEqual(before);
 });

@@ -23,6 +23,7 @@ import { expect, type APIRequestContext, type Page, type PlaywrightWorkerArgs } 
 import type { components } from '@/lib/api/generated/types';
 import type { Controller } from './controller';
 import { createSession } from './helpers/auth-factory';
+import { chooseHandle } from './people';
 import { slugOf } from './projects';
 
 type Sent = components['schemas']['ChatTurnSchema.f9d9b43'];
@@ -70,8 +71,7 @@ export class OtherPerson {
   static async signIn(playwright: PlaywrightWorkerArgs['playwright'], backendUrl: string, frontendUrl: string, name: string, handle: string): Promise<OtherPerson> {
     const request = await playwright.request.newContext({ baseURL: backendUrl });
     await createSession(request, frontendUrl, { subject: `other-${randomUUID()}`, name, roles: ['editor'] });
-    const chosen = await request.post('/api/projects/ui/people/self/handle', { data: { handle } });
-    expect(chosen.status(), await chosen.text()).toBe(201);
+    await chooseHandle(request, backendUrl, frontendUrl, handle);
     return new OtherPerson(request, handle);
   }
 

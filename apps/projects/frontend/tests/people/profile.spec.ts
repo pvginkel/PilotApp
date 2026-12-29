@@ -12,9 +12,11 @@ import type { Page, Request } from '@playwright/test';
 import { isRequestTo } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import { waitForUiState } from '../support/helpers';
+import { holdAnswers } from '../support/network';
 
 const SUBSCRIPTIONS = '/api/projects/ui/people/self/push-subscriptions';
 const SIGN_OUT = '/api/core/ui/auth/logout';
+const JOIN_CALLS = '/api/projects/ui/people/self/join-calls';
 
 /** The next write of this browser's subscription, by method. */
 function subscriptionWrite(page: Page, method: 'POST' | 'DELETE'): Promise<Request> {
@@ -235,19 +237,27 @@ test.describe("The profile page's alarms switch", () => {
 });
 
 test.describe("The profile page's switch Join projects started on my behalf", () => {
-  test('turns off and on again, stays as turned, and leaves the alarms switch as it stood', { tag: '@persist' }, async ({ page, people, shell, profile }) => {
-    await people.signIn();
+  test('turns off and on again, stays as turned, and leaves the alarms switch as it stood; the page stands before the switch is read', { tag: '@persist' }, async ({ page, people, shell, profile }) => {
+    const me = await people.signIn();
     await shell.open('/profile');
 
     await profile.turnJoinCalls();
     await expect(profile.joinCalls).toHaveAttribute('aria-checked', 'false');
     await expect(profile.alarms).toHaveAttribute('aria-checked', 'true');
-    expect(await people.self()).toMatchObject({ join_calls: false, alarms: true });
+    expect(await people.joinsCalls()).toBe(false);
+    expect((await people.self()).alarms).toBe(true);
+    // Core has the person, by whom the app opens, and the backend the switch, for which the page doesn't wait.
+    const switchIsRead = await holdAnswers(page, JOIN_CALLS);
     await page.reload();
+    await expect(profile.handle).toHaveText(me.handle!);
+    await expect(profile.alarms).toHaveAttribute('aria-checked', 'true');
+    await expect(profile.joinCalls).toBeHidden();
+    await switchIsRead();
+    await expect(profile.joinCalls).toBeVisible();
     await expect(profile.joinCalls).toHaveAttribute('aria-checked', 'false');
 
     await profile.turnJoinCalls();
     await expect(profile.joinCalls).toHaveAttribute('aria-checked', 'true');
-    expect((await people.self()).join_calls).toBe(true);
+    expect(await people.joinsCalls()).toBe(true);
   });
 });

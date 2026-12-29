@@ -103,10 +103,10 @@ test.describe('The PWA shell', () => {
     await device.controlled();
 
     expect((await page.goto('/profile'))!.fromServiceWorker()).toBe(true);
-    expect((await page.goto('/api/projects/ui/people/self'))!.fromServiceWorker()).toBe(false);
+    expect((await page.goto('/api/core/ui/people/self'))!.fromServiceWorker()).toBe(false);
 
     await goOffline(page, context);
-    await expect(page.goto('/api/projects/ui/people/self')).rejects.toThrow('net::ERR_INTERNET_DISCONNECTED');
+    await expect(page.goto('/api/core/ui/people/self')).rejects.toThrow('net::ERR_INTERNET_DISCONNECTED');
   });
 
   test('never answers a request under /code/, an editor’s page load or its frame’s', { tag: '@platform' }, async ({ context, editors, page, device }) => {

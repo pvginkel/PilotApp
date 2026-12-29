@@ -25,12 +25,15 @@ describe('A request to the API', () => {
 });
 
 describe('A page', () => {
-  test('asks Core for what signing in takes, each of it a route of Core’s', () => {
+  test('asks Core for what signing in takes and for the person, each of it a route of Core’s', () => {
     const asked = [
       ['GET', '/api/core/ui/auth/login'],
       ['GET', '/api/core/ui/auth/logout'],
       ['GET', '/api/core/ui/auth/self'],
       ['POST', '/api/core/ui/auth/renew'],
+      ['GET', '/api/core/ui/people/self'],
+      ['POST', '/api/core/ui/people/self/handle'],
+      ['PUT', '/api/core/ui/people/self/alarms'],
     ] as const;
     for (const [method, path] of asked) expect([isRouted(method, path), isThePages(method, path)], path).toEqual([true, true]);
   });
