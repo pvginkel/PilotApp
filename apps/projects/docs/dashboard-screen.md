@@ -89,10 +89,12 @@ toolbar.
 **A tab out of sight keeps its answers** for as long as it is open: it holds its view's queries
 without reading them, so the walk's event leaves them stale and they are read again as the tab is
 brought back. Its scroll is kept 200 ms after a scroll and as it leaves, and set back as what the
-box shows is drawn, the box growing to it (`use-kept-scroll.ts`). Rows and Table take nothing of
-each other's. A view drawn in another place, by a new time, By, drill, filter, presentation or
-focus, starts at its top, and Back finds the scroll that was left there; and so do another list and
-another conversation in the drawer.
+box shows is drawn, the box growing to it (`use-kept-scroll.ts`). Until it stands there the browser's
+scroll anchoring is off in the box, so that a line that comes over the rows, the quick filters' as
+their counts come, moves the rows and not the box; the person's own scroll ends that as well. Rows
+and Table take nothing of each other's. A view drawn in another place, by a new time, By, drill,
+filter, presentation or focus, starts at its top, and Back finds the scroll that was left there; and
+so do another list and another conversation in the drawer.
 
 **The new tab's panel** (`views-panel.tsx`) has no chart, its block centred in the panel's height:
 a head row that stays, with a find field, which filters both lists on the name, Esc clearing it,

@@ -211,6 +211,11 @@
   .dash .dash-body { flex: 1; min-height: 0; display: flex; }
   .dash .dash-main { flex: 1; min-width: 0; overflow-y: auto; padding: 0 24px 40px; }
 
+  /* A box being set back to where it was left (use-kept-scroll.ts): what comes over its content moves
+     the content, never the box. The rows held in the main area turn the anchoring off by a style of
+     their own (use-selected-row.ts), so that it is on where neither asks for it off. */
+  .dash [data-returning] { overflow-anchor: none; }
+
   /* The scope, above the card: the drill path, the chips and the filter picker in one line, which
      wraps as a long row of chips does. */
   .dash .dash-scope { display: flex; flex-direction: column; gap: 8px; padding: 14px 0 2px; }

@@ -4,7 +4,10 @@
  * sideways, as its view is drawn, the view growing to it, until the person scrolls it: until it stands
  * there and the box is no longer being filled, which it says as `aria-busy`. Content that grows shorter
  * meanwhile, as in a drawer that takes its width, moves the box to its end, which is no scroll of theirs.
- * Where it is scrolled to is kept a moment after a scroll, and as the box or the tab leaves the screen.
+ * Nor is one of the browser's own anchoring, which would move the box after a line that comes over what
+ * stands in it: that is off while the box is being set back, `data-returning` (`dashboard.css`), and on
+ * again from there, and from the person's own scroll. Where it is scrolled to is kept a moment after a
+ * scroll, and as the box or the tab leaves the screen.
  *
  * A box shows one thing after another, the drawer its lists and its conversations, the main area and the
  * table the view in one place after another, and says which, `shows`: where the tab was left is that of
@@ -82,7 +85,11 @@ export function useKeptScroll(id: string, box: ScrollBox, shows: string | null |
       const at = (): Spot => ({ top: element.scrollTop, left: element.scrollLeft });
       let last = left.get(shows) ?? (shows === first ? leftAt(id, box) : AT_TOP);
       const to = last.at;
-      owed.current = to.top > 0 || to.left > 0;
+      const owe = (still: boolean) => {
+        owed.current = still;
+        element.toggleAttribute('data-returning', still);
+      };
+      owe(to.top > 0 || to.left > 0);
       let set: Spot | null = null;
       // Found again only as the box's content changes, so that a scroll costs what is open alone.
       const open = element.getElementsByClassName('stands-open') as HTMLCollectionOf<HTMLElement>;
@@ -94,7 +101,7 @@ export function useKeptScroll(id: string, box: ScrollBox, shows: string | null |
         element.scrollTop = to.top;
         element.scrollLeft = to.left;
         set = at();
-        owed.current = owed.current && (element.ariaBusy === 'true' || !same(set, to));
+        owe(owed.current && (element.ariaBusy === 'true' || !same(set, to)));
       };
       restore();
       const growing = new ResizeObserver(() => {
@@ -105,14 +112,14 @@ export function useKeptScroll(id: string, box: ScrollBox, shows: string | null |
       const onScroll = () => {
         const now = at();
         if (owed.current && set !== null && heldAt(now.top, set.top, element.scrollHeight - element.clientHeight) && heldAt(now.left, set.left, element.scrollWidth - element.clientWidth)) return;
-        owed.current = false;
+        owe(false);
         last = { at: now, kept: { top: now.top - foldsAway(element, open), left: now.left } };
         clearTimeout(timer);
         timer = setTimeout(keep, 200);
       };
       element.addEventListener('scroll', onScroll, { passive: true });
       return () => {
-        owed.current = false;
+        owe(false);
         growing.disconnect();
         element.removeEventListener('scroll', onScroll);
         clearTimeout(timer);
