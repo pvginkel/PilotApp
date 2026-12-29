@@ -26,6 +26,8 @@ import pytest
 
 _BACKEND_DIR = Path(__file__).resolve().parent.parent
 _CACHE_DIR = _BACKEND_DIR / "openapi-cache"
+_APPS_DIR = _BACKEND_DIR.parents[1]
+_COPY = _APPS_DIR / "projects" / "frontend" / "openapi-core" / "ui.json"
 
 _DOCUMENTS = {
     "external.json": "/api/core/docs/openapi.json",
@@ -100,5 +102,16 @@ def test_the_openapi_cache_matches_the_backend(documents: Path, name: str) -> No
             f"{_DOCUMENTS[name]}. Run scripts/regenerate-openapi.py --app core from "
             "the repository root, and commit the cache.\n"
             + "\n".join(_differences(cached, current)),
+            pytrace=False,
+        )
+
+
+def test_the_copy_that_todays_page_is_made_with_is_the_committed_file() -> None:
+    if _COPY.read_bytes() != (_CACHE_DIR / "ui.json").read_bytes():
+        pytest.fail(
+            f"apps/{_COPY.relative_to(_APPS_DIR)} is not "
+            "apps/core/backend/openapi-cache/ui.json. Run "
+            "scripts/regenerate-openapi.py --app core from the repository root, and "
+            "commit both.",
             pytrace=False,
         )

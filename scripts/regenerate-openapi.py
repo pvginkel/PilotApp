@@ -2,7 +2,8 @@
 """Regenerate an app's OpenAPI cache, and its frontend's API client.
 
 Picks a free port, starts the app's backend, waits for each of its OpenAPI
-documents, stops the backend and writes them to the backend's `openapi-cache/`.
+documents, stops the backend and writes them to the backend's `openapi-cache/`,
+and to each app that has a copy of one (`COPIES`), since its page calls that API too.
 With `--frontend` it then runs `pnpm generate:api:build` in the app's frontend,
 which generates the client from the cache.
 
@@ -46,6 +47,11 @@ DOCUMENTS = {
 }
 """Where each app's backend answers its OpenAPI documents, by the app's folder in
 apps/ and by the file in `openapi-cache/` that each is written to."""
+
+COPIES = {"core": {"ui.json": ["projects/frontend/openapi-core/ui.json"]}}
+"""The copies of a document that other apps have, by the same two keys, each by its path
+in apps/: the page of today's app signs in by the API of Core's own screen."""
+
 READY_TIMEOUT_S = 120
 
 STRINGIFY = """
@@ -171,8 +177,10 @@ def main() -> int:
     finally:
         stop_backend(dev_proc)
     for name, document in documents.items():
-        write_cache(document, cache_dir / name)
-        print(f"Wrote {(cache_dir / name).relative_to(ROOT)}", flush=True)
+        copies = COPIES.get(args.app, {}).get(name, [])
+        for file in [cache_dir / name, *(APPS_DIR / copy for copy in copies)]:
+            write_cache(document, file)
+            print(f"Wrote {file.relative_to(ROOT)}", flush=True)
 
     if args.frontend:
         print("pnpm generate:api:build", flush=True)
