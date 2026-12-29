@@ -3,8 +3,8 @@ import { access } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { FullConfig } from '@playwright/test';
-import { loadAppGlobalSetup } from './global-setup-extensions';
-import { analyzeSeed, databaseUrl, openRun, RUN_PREFIX_VARIABLE } from './helpers/pg-admin';
+import { loadAppGlobalSetup, loadAppSeeds } from './global-setup-extensions';
+import { analyzeSeed, BACKEND_SEED, createSeed, databaseUrl, openRun, RUN_PREFIX_VARIABLE, type Seed } from './helpers/pg-admin';
 
 async function globalSetup(config: FullConfig) {
   // External services mode has been removed. All tests now use per-worker managed services.
@@ -23,18 +23,19 @@ async function globalSetup(config: FullConfig) {
   // Before the seed, so that a run the app's setup ends has created nothing. The run's resolved
   // config, its --workers included, which only the runner's setup is given.
   await loadAppGlobalSetup(config);
-  await initializeSeedDatabase();
+  await initializeSeedDatabases();
   console.log('⏭️  Worker fixtures will boot backend and frontend on demand');
 }
 
 export default globalSetup;
 
 /**
- * Create the run's seed database and load the backend's test data into it.
- * Each worker's backend serves a clone of it (fixtures-infrastructure.ts),
- * and global teardown drops them all.
+ * Create the run's seed databases, the backend's and the app's own
+ * (global-setup-extensions.ts), each with its backend's test data loaded into
+ * it. Each worker's backend serves a clone of the first
+ * (fixtures-infrastructure.ts), and global teardown drops them all.
  */
-async function initializeSeedDatabase(): Promise<void> {
+async function initializeSeedDatabases(): Promise<void> {
   const repoRoot = getRepoRoot();
   const backendRoot = resolve(repoRoot, process.env.BACKEND_ROOT || '../backend');
 
@@ -48,21 +49,27 @@ async function initializeSeedDatabase(): Promise<void> {
     return;
   }
 
-  const { prefix, seed } = await openRun();
-  // Workers clone the seed. Global teardown drops the run's databases, after
+  const prefix = await openRun();
+  // Workers clone the seeds. Global teardown drops the run's databases, after
   // a failed setup too.
   process.env[RUN_PREFIX_VARIABLE] = prefix;
+
+  await Promise.all([{ ...BACKEND_SEED, backendRoot }, ...loadAppSeeds()].map(seed => loadSeed(prefix, seed)));
+}
+
+async function loadSeed(prefix: string, seed: Seed): Promise<void> {
+  const name = await createSeed(prefix, seed);
 
   // load-test-data recreates the database with the revisions, then loads the
   // app's test data.
   await runScript('uv', ['run', 'cli', 'load-test-data', '--yes-i-am-sure'], {
-    cwd: backendRoot,
-    env: { DATABASE_URL: databaseUrl(seed) },
+    cwd: seed.backendRoot,
+    env: { DATABASE_URL: databaseUrl(name) },
   });
   // Before any clone, which takes the seed's statistics along.
-  await analyzeSeed(prefix);
+  await analyzeSeed(name);
 
-  console.log(`🗃️  Seeded Playwright database: ${seed}`);
+  console.log(`🗃️  Seeded Playwright database: ${name}`);
 }
 
 async function runScript(

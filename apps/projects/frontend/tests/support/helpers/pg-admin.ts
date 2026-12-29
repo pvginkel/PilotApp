@@ -3,7 +3,8 @@
  *
  * Global setup builds a seed database with the backend's `load-test-data`,
  * each worker's backend serves a clone of it, and global teardown drops them
- * all. They live on the server the backend's pytest suite uses
+ * all. A backend that a worker runs beside its own has a seed of its own, and
+ * a clone of that. They live on the server the backend's pytest suite uses
  * (`TEST_DATABASE_ADMIN_URL`, the environment's postgres sidecar by default),
  * named `<prefix><run id>_<name>`. pytest's databases have a prefix of their
  * own (`<database_name>_test_`), so neither suite's sweep touches the other's.
@@ -26,8 +27,17 @@ const DATABASE_LOCALE =
 // PostgreSQL's SQLSTATE for a database that still has connections.
 const OBJECT_IN_USE = '55006';
 
+/** The seed of the backend the workers serve. */
+export const BACKEND_SEED = { name: 'seed' };
+
 /** Global setup publishes the run's prefix to the workers and teardown here. */
 export const RUN_PREFIX_VARIABLE = 'PLAYWRIGHT_DATABASE_PREFIX';
+
+/** What a run clones databases from, `<prefix>_<name>`, with the test data of the backend in `backendRoot`. */
+export interface Seed {
+  readonly name: string;
+  readonly backendRoot: string;
+}
 
 // The run's own connection, held from openRun() to closeRun().
 let runConnection: Client | undefined;
@@ -40,31 +50,40 @@ export function databaseUrl(name: string): string {
 }
 
 /**
- * Start a run: drop what dead runs left behind, and create the seed database,
- * empty. Returns the run's prefix and the seed's name.
+ * Start a run: drop what dead runs left behind. Returns the run's prefix.
  *
  * The run holds one connection to the server for as long as it lasts, with
  * its prefix as the connection's application_name. That is how a run tells
  * another live run's databases, which it must leave alone, from the ones a
  * run that died left behind.
  */
-export async function openRun(): Promise<{ prefix: string; seed: string }> {
+export async function openRun(): Promise<string> {
   const prefix = `${DATABASE_PREFIX}${randomBytes(4).toString('hex')}`;
   runConnection = await connect({ applicationName: prefix });
   await sweep(runConnection);
-  const seed = `${prefix}_seed`;
-  await runConnection.query(`CREATE DATABASE "${seed}" TEMPLATE template0 ${DATABASE_LOCALE}`);
-  return { prefix, seed };
+  return prefix;
+}
+
+/** Create a seed database of the run's, empty, and return its name. */
+export async function createSeed(prefix: string, seed: Pick<Seed, 'name'>): Promise<string> {
+  const name = `${prefix}_${seed.name}`;
+  const client = await connect();
+  try {
+    await client.query(`CREATE DATABASE "${name}" TEMPLATE template0 ${DATABASE_LOCALE}`);
+  } finally {
+    await client.end();
+  }
+  return name;
 }
 
 /**
- * Gather the statistics of the run's seed, which a database cloned from it
+ * Gather the statistics of a seed of the run's, which a database cloned from it
  * takes along. PostgreSQL gathers a table's by itself only once more than 50
  * of its rows have changed, and counts a clone's changes from the clone on.
  * The connection is closed again: a database that has one cannot be cloned.
  */
-export async function analyzeSeed(prefix: string): Promise<void> {
-  await queryDatabase(`${prefix}_seed`, 'ANALYZE');
+export async function analyzeSeed(name: string): Promise<void> {
+  await queryDatabase(name, 'ANALYZE');
 }
 
 /** Run one statement on one of the run's databases, and return its rows. */
@@ -103,17 +122,22 @@ export async function closeRun(prefix: string): Promise<void> {
 }
 
 /**
- * Create a database from the run's seed, `<prefix>_<suffix>`, and return its
- * name: a worker's, its suffix `w<parallel index>`, or a spec's own.
+ * Create a database from a seed of the run's, the backend's by default,
+ * `<prefix>_<suffix>`, and return its name: a worker's, its suffix
+ * `w<parallel index>`, or a spec's own.
  */
-export async function cloneSeed(prefix: string, suffix: string): Promise<string> {
+export async function cloneSeed(
+  prefix: string,
+  suffix: string,
+  seed: Pick<Seed, 'name'> = BACKEND_SEED
+): Promise<string> {
   const name = `${prefix}_${suffix}`;
   const client = await connect();
   try {
     // A worker that replaces a failed one gets its parallel index, and may
     // find its predecessor's database.
     await client.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
-    await client.query(`CREATE DATABASE "${name}" TEMPLATE "${prefix}_seed"`);
+    await client.query(`CREATE DATABASE "${name}" TEMPLATE "${prefix}_${seed.name}"`);
   } finally {
     await client.end();
   }
