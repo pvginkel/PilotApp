@@ -263,10 +263,10 @@ pipeline {
                                     suites: ['frontend'],
                                     // This Job, the backend's two and Core's have a PostgreSQL each to
                                     // create and drop their databases on, at the default
-                                    // TEST_DATABASE_ADMIN_URL, Playwright's for the backend it boots per
-                                    // worker. It starts with the suite, so the suite runner waits for it
-                                    // (the backend's scripts/wait-for-services.py). Its major version is
-                                    // production's, in all four.
+                                    // TEST_DATABASE_ADMIN_URL, Playwright's for the backend and the Core
+                                    // it boots per worker. It starts with the suite, so the suite runner
+                                    // waits for it (the backend's scripts/wait-for-services.py). Its major
+                                    // version is production's, in all four.
                                     services: [
                                         [name: 'postgres', image: 'postgres:18-trixie', env: [
                                             POSTGRES_PASSWORD: 'postgres',

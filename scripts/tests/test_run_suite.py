@@ -127,6 +127,32 @@ def test_cores_two_are_run_with_what_they_need_and_nothing_of_todays_app(
     ]
 
 
+CORES_ENVIRONMENT = "apps/core/backend: uv sync --locked"
+
+
+@pytest.mark.parametrize(
+    ("suite", "times"), [("frontend", 1), ("frontend-unit", 0), ("backend", 0)]
+)
+def test_todays_browser_suite_alone_is_run_with_cores_environment_there(
+    runner: Runner, suite: str, times: int
+) -> None:
+    assert runner.ends("--suite", suite) == 0
+
+    calls = runner.calls()
+    assert calls.count(CORES_ENVIRONMENT) == times
+    # It runs Core's backend, and none of Core's suites.
+    assert runner.calls("^apps/core/") == [CORES_ENVIRONMENT] * times
+    assert re.search(A_SUITE, calls[-1])
+
+
+def test_todays_browser_suite_without_cores_environment_is_a_red_run(
+    runner: Runner,
+) -> None:
+    runner.reds(CORES_ENVIRONMENT)
+
+    assert runner.ends("--suite", "frontend") == 1
+
+
 @pytest.mark.parametrize(
     "red",
     [
