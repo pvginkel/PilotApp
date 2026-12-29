@@ -2,7 +2,8 @@
 back after the roll's gap, down for too long or not back, the old pod still
 there, the build its push started ended and nothing to roll, red or green with no
 pin written, and each of them with a read that failed outside the gap; no check,
-and a push that failed. The stage and Jenkins are one server of the test's own,
+and a push that failed. Today's app's pod is the one that rolls here, Core's
+standing beside it (test_roll_check_pods.py has the two). The stage and Jenkins are one server of the test's own,
 the pods a file, and the push a real one, to a repository beside. A check that is
 run as a process has `cexec` or its pods as a command of the test's own."""
 
@@ -24,35 +25,31 @@ from typing import Any
 import pytest
 
 from scripts.tests.rolled import (
-    AGAIN,
-    AGAIN_STARTING,
-    COMPLETED,
-    CRASHING,
+    BACKENDS,
+    CORES,
     DOWN,
-    EVICTED,
     GAP,
     LEAVING,
+    NEVER,
     NEWER,
+    NO_ROUTE,
+    NOT_PASSED_ON,
     PIN_LINE,
     READY,
     ROLL,
     SECOND_ROLL,
     SERVING,
     STARTING,
-    STUCK,
     SUMMARY,
     SWAPPED,
     UI_ALONE,
-    UP,
     Stage,
     Step,
+    checking,
+    probes,
 )
 from scripts.tests.serving import Serving
 from scripts.tests.support import ROOT, Command, ends, git, load, run, says
-
-NEVER = 30
-"""Seconds the check may watch where the test expects it to end by itself, and
-that a command takes which hangs."""
 
 
 @pytest.fixture
@@ -69,43 +66,8 @@ def script(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
 def check(
     stage: Stage, script: ModuleType, monkeypatch: pytest.MonkeyPatch
 ) -> Generator[Callable[..., int]]:
-    """The check of a push, on the stage: its exit status. It waits for a site to
-    come back, and to settle, until the stage's steps are over."""
-    served = Serving(stage)
-    monkeypatch.setenv("JENKINS_URL", served.url)
-    monkeypatch.setenv("JENKINS_USER", "ada")
-    monkeypatch.setenv("JENKINS_TOKEN", "a-token")
-    monkeypatch.setattr(script, "ROOT", stage.checkout)
-    monkeypatch.setattr(script, "OUT", stage.out)
-    monkeypatch.setattr(
-        script,
-        "PROBES",
-        {f"{served.url}/": 200, f"{served.url}/api/auth/self": 401},
-    )
-    monkeypatch.setattr(script, "LIST_PODS", stage.list_pods())
-    monkeypatch.setattr(script, "PROBE_INTERVAL", 0.01)
-    monkeypatch.setattr(script, "LIST_INTERVAL", 0.01)
-    monkeypatch.setattr(script, "SETTLE", NEVER)
-
-    def over() -> None:
-        vars(script).update(SETTLE=0, BACK_WITHIN=0)
-
-    stage.over = over
-
-    def run(
-        tracker: list[str] | None = None,
-        push: list[str] | None = None,
-        window: int = NEVER,
-    ) -> int:
-        monkeypatch.setattr(script, "TRACK_BUILD", tracker or ["false"])
-        to_main = ["git", "-C", str(stage.checkout), "push", "-q", "origin", "main"]
-        arguments = ["--timeout", str(window), "--", *(push or to_main)]
-        monkeypatch.setattr(sys, "argv", ["roll-check.py", *arguments])
-        status: int = script.main()
-        return status
-
-    yield run
-    served.close()
+    with checking(stage, script, monkeypatch) as check:
+        yield check
 
 
 def _now() -> datetime:
@@ -147,7 +109,7 @@ def test_a_green_build_that_pinned_is_watched_until_the_site_is_back(
     assert ("reads failed outside a roll's gap" in printed) == bool(failed)
     down = re.search(r"site was down for \d+\.\d s, from \S+ to (\S+)$", printed, re.M)
     assert down is not None
-    assert f"\n{down[1]} 401 " in (stage.out / "probes").read_text()
+    assert f"\n{down[1]} {BACKENDS} " in (stage.out / "probes").read_text()
     assert (stage.out / "new").read_text() == "pilot-new\n"
     assert f"--hash {stage.pushed}" in stage.tracked.read_text()
 
@@ -212,10 +174,17 @@ def test_a_gap_over_the_limit_has_its_own_exit(
 @pytest.mark.parametrize(
     ("end", "lack"),
     [
-        pytest.param([], "no new pod got ready", id="no pod ready"),
-        pytest.param([Step(STARTING)], "no new pod got ready", id="none listed so"),
+        pytest.param([], "no new pod of pilot got ready", id="no pod ready"),
+        pytest.param(
+            [Step(STARTING)], "no new pod of pilot got ready", id="none listed so"
+        ),
         pytest.param(
             [Step(READY, UI_ALONE)], "the site did not come back", id="the API down"
+        ),
+        pytest.param(
+            [Step(READY, NOT_PASSED_ON)],
+            "the site did not come back",
+            id="the API passed on to no app",
         ),
     ],
 )
@@ -260,7 +229,7 @@ def test_a_roll_in_which_no_read_failed_was_no_time_down(
 
     assert check() == 0
 
-    assert "no read failed in the roll's gap" in capsys.readouterr().out
+    assert "no read failed in the gap" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(
@@ -276,84 +245,15 @@ def test_the_gap_opens_two_seconds_before_the_old_pod_stops_serving(
 ) -> None:
     leaving = LEAVING.replace("2026-12-23T11:51:19Z", deletion or "")
     then = [script._pod(leaving)] if deletion else []
-    roll = script.Roll("pilot-old", "5d8f", {"pilot-old"}, standing=_at("11:49:00"))
+    roll = script.Roll(
+        "pilot", "pilot-old", "5d8f", {"pilot-old"}, standing=_at("11:49:00")
+    )
 
     roll.listed([script._pod(SERVING)], _at("11:50:01"), _at("11:50:02"))
     assert roll.opened is None
     roll.listed(then, _at("11:50:12"), _at("11:50:13"))
 
     assert roll.opened == _at(opened)
-
-
-class TestAnOldPodThatEndsOutsideARoll:
-    """Its ReplicaSet makes another of the same template, which is no roll's."""
-
-    ends = pytest.mark.parametrize(
-        "end",
-        [
-            [SERVING.replace("Running", "Failed"), AGAIN_STARTING, AGAIN],
-            [AGAIN],
-            [LEAVING + AGAIN_STARTING, LEAVING + AGAIN, AGAIN],
-        ],
-        ids=["evicted", "evicted between two listings", "deleted"],
-    )
-
-    @ends
-    @pytest.mark.parametrize(
-        ("site", "failed"), [(UP, 0), (DOWN, 1)], ids=["up", "down"]
-    )
-    def test_gives_its_place_to_that_one_until_the_roll(
-        self,
-        stage: Stage,
-        check: Callable[..., int],
-        capsys: pytest.CaptureFixture[str],
-        end: list[str],
-        site: dict[str, str],
-        failed: int,
-    ) -> None:
-        roll = [
-            Step((step.pods or "").replace("pilot-old", "pilot-again"), step.site)
-            for step in ROLL
-        ]
-        stage.play(Step(SERVING), *(Step(pods, site) for pods in end), *roll)
-
-        assert check() == 0 + failed
-
-        printed = capsys.readouterr().out
-        assert printed.count("pilot-old ended outside a roll") == 1
-        assert "pilot-again is gone; the new pod: pilot-new" in printed
-        assert (stage.out / "new").read_text() == "pilot-new\n"
-
-    @ends
-    def test_opens_no_gap(
-        self, stage: Stage, check: Callable[..., int], end: list[str]
-    ) -> None:
-        stage.play(Step(SERVING), *(Step(pods, DOWN) for pods in end), Step(AGAIN))
-        stands = "tail -n 1 pods | grep -q 'pilot-again .* True'"
-        tracker = stage.tracker(1, "FAILURE")
-        waits = f"cd {stage.out}; until {stands}; do sleep 0.01; done"
-        tracker[2] = f"{waits}; {tracker[2]}"
-
-        assert check(tracker) == 7
-
-    @pytest.mark.parametrize(
-        ("then", "end"),
-        [
-            ([Step(LEAVING + AGAIN), Step(AGAIN), Step(""), Step(STARTING)], 12),
-            ([Step(LEAVING + AGAIN_STARTING), *GAP[1:], Step(READY)], 0),
-        ],
-        ids=["the new pod not ready", "a roll before it was gone"],
-    )
-    def test_is_neither_the_new_one_nor_gone_before_it_is(
-        self,
-        stage: Stage,
-        check: Callable[..., int],
-        then: list[Step],
-        end: int,
-    ) -> None:
-        stage.play(Step(SERVING), *then)
-
-        assert check() == end
 
 
 def test_a_roll_that_has_started_is_watched_past_the_window(
@@ -503,12 +403,32 @@ def test_a_push_that_leaves_main_alone_follows_no_build(
 
 
 class TestARead:
-    def test_is_good_with_its_own_urls_status_alone(
-        self, stage: Stage, check: Callable[..., int]
+    @pytest.mark.parametrize(
+        "site",
+        [
+            pytest.param(SWAPPED, id="the other's"),
+            pytest.param(NOT_PASSED_ON, id="that of Core's page server"),
+        ],
+    )
+    def test_is_good_with_its_own_urls_answer_alone(
+        self, stage: Stage, check: Callable[..., int], site: dict[str, str]
     ) -> None:
-        stage.play(Step(SERVING, SWAPPED), Step(SERVING))
+        stage.play(Step(SERVING, site), Step(SERVING))
 
         assert check(stage.tracker(1, "FAILURE")) == 7
+
+    @pytest.mark.parametrize(
+        ("path", "answer"),
+        [("/", "200"), (NO_ROUTE, CORES)],
+        ids=["a page", "an error in JSON"],
+    )
+    def test_has_its_status_and_the_error_that_the_answer_names(
+        self, stage: Stage, script: ModuleType, path: str, answer: str
+    ) -> None:
+        stage.play(Step(SERVING, NOT_PASSED_ON))
+
+        with closing(Serving(stage)) as served:
+            assert script._answer(f"{served.url}{path}") == answer
 
     def test_follows_no_redirect(self, script: ModuleType) -> None:
         def moved(_: Any, start_response: Any) -> list[bytes]:
@@ -516,14 +436,14 @@ class TestARead:
             return []
 
         with closing(Serving(moved)) as served:
-            assert script._status(served.url) == "302"
+            assert script._answer(served.url) == "302"
 
     def test_that_no_answer_comes_to_ends(self, script: ModuleType) -> None:
         vars(script).update(PROBE_TIMEOUT=0.1)
         with socket.create_server(("127.0.0.1", 0)) as silent:
             url = f"http://127.0.0.1:{silent.getsockname()[1]}/"
 
-            assert script._status(url) == "000"
+            assert script._answer(url) == "000"
 
     def test_counts_by_when_it_began(self, stage: Stage, script: ModuleType) -> None:
         def at(second: int) -> datetime:
@@ -531,16 +451,16 @@ class TestARead:
 
         ui, api = script.PROBES
         answers = [
-            script.Read(at(began), at(ended), status, url)
-            for began, ended, status, url in [
+            script.Read(at(began), at(ended), answer, url)
+            for began, ended, answer, url in [
                 (9, 11, "000", ui),
                 (12, 17, "000", ui),
                 (13, 14, "502", api),
                 (19, 21, "200", ui),
                 (22, 23, "502", ui),
                 (30, 31, "200", ui),
-                (40, 42, "401", api),
-                (43, 44, "401", api),
+                (40, 42, BACKENDS, api),
+                (43, 44, BACKENDS, api),
             ]
         ]
         stage.out.mkdir()
@@ -553,10 +473,10 @@ class TestARead:
         assert reads.outside == answers[:1]
         assert (reads.back, reads.down) == (at(42), 30)
 
-        vars(script).update(_status=lambda _: probes.stop.set() or _now())
+        vars(script).update(_answer=lambda _: probes.stop.set() or _now())
         probes._read(ui)
 
-        assert probes.answers[-1].began <= probes.answers[-1].status
+        assert probes.answers[-1].began <= probes.answers[-1].answer
 
 
 class TestAListing:
@@ -574,10 +494,10 @@ class TestAListing:
             return [script._pod(listing)]
 
         vars(script).update(_pods=pods)
-        roll = script.Roll("pilot-old", "5d8f", {"pilot-old"}, standing=None)
+        roll = script.Roll("pilot", "pilot-old", "5d8f", {"pilot-old"}, standing=None)
         log = io.StringIO()
         while listings:
-            script._list(roll, log)
+            script._list(script.Rolls([roll]), log)
 
         assert roll.opened == roll.standing <= asked[0]
         assert asked[1] <= roll.gone <= asked[2]
@@ -586,8 +506,11 @@ class TestAListing:
     def test_asks_for_the_columns_a_pod_is_read_from(self, script: ModuleType) -> None:
         assert " ".join(script.LIST_PODS) == (
             "cexec iac kubectl -n pilot-dev get pods"
-            " -l app.kubernetes.io/name=pilot --no-headers --request-timeout=10s"
-            " -o custom-columns=NAME:.metadata.name,PHASE:.status.phase,"
+            " -l app.kubernetes.io/name in (pilot,pilot-core)"
+            " --no-headers --request-timeout=10s"
+            " -o custom-columns=NAME:.metadata.name,"
+            r"DEPLOYMENT:.metadata.labels.app\.kubernetes\.io/name,"
+            "PHASE:.status.phase,"
             "CONTAINERS:.status.containerStatuses[*].ready,"
             'READY:.status.conditions[?(@.type=="Ready")].status,'
             "DELETION:.metadata.deletionTimestamp,"
@@ -611,68 +534,11 @@ class TestAListing:
         self, script: ModuleType, columns: str, ready: bool, since: str | None
     ) -> None:
         name, phase = "pilot-5d8f-x7k2p", columns.split()[0]
-        line = "   ".join([name, *columns.split(), "5d8f"])
+        line = "   ".join([name, "pilot", *columns.split(), "5d8f"])
 
         assert script._pod(line) == script.Pod(
-            line, name, phase, ready, since and _at(since), "5d8f"
+            line, name, "pilot", phase, ready, since and _at(since), "5d8f"
         )
-
-
-class TestThePodToWatch:
-    """The first listing, in each state that a Deployment of one replica under
-    `Recreate` can be in."""
-
-    @pytest.mark.parametrize(
-        ("pods", "watched"),
-        [
-            pytest.param(SERVING, "pilot-old", id="one that is ready"),
-            pytest.param(EVICTED + SERVING, "pilot-old", id="beside an evicted one"),
-            pytest.param(COMPLETED + SERVING, "pilot-old", id="beside a completed one"),
-            pytest.param(STUCK + SERVING, "pilot-old", id="beside a terminating one"),
-            pytest.param(CRASHING, "pilot-old", id="one that crashes"),
-            pytest.param(EVICTED + CRASHING, "pilot-old", id="an evicted one, too"),
-            pytest.param(STARTING, "pilot-new", id="one that never starts"),
-            pytest.param(STUCK, "pilot-stuck", id="one that terminates"),
-        ],
-    )
-    def test_is_the_one_that_serves_or_the_only_one_there_is(
-        self, stage: Stage, check: Callable[..., int], pods: str, watched: str
-    ) -> None:
-        stage.play(Step(pods))
-
-        check(stage.tracker(1, "FAILURE"))
-
-        assert git(stage.origin, "rev-parse", "main") == stage.pushed
-        assert (stage.out / "old").read_text() == f"{watched}\n"
-
-    @pytest.mark.parametrize(
-        "pods",
-        [
-            pytest.param(None, id="the listing failed"),
-            pytest.param("", id="no pod"),
-            pytest.param(EVICTED, id="an evicted one"),
-            pytest.param(COMPLETED, id="a completed one"),
-            pytest.param(STUCK + STARTING, id="one that terminates and its successor"),
-        ],
-    )
-    def test_is_missing_and_nothing_is_pushed(
-        self, stage: Stage, check: Callable[..., int], pods: str | None
-    ) -> None:
-        stage.play(Step(pods))
-
-        assert check() == 4
-
-        assert git(stage.origin, "rev-parse", "main") != stage.pushed
-
-    def test_gives_way_to_a_new_one_that_no_pod_beside_it_is_taken_for(
-        self, stage: Stage, check: Callable[..., int]
-    ) -> None:
-        beside = EVICTED + STUCK
-        stage.play(*(Step(beside + (step.pods or ""), step.site) for step in GAP))
-
-        assert check() == 12
-
-        assert (stage.out / "new").read_text() == "pilot-new\n"
 
 
 class TestWhateverHangs:
@@ -687,7 +553,7 @@ class TestWhateverHangs:
         assert time.monotonic() - began < NEVER
         assert git(stage.origin, "rev-parse", "main") != stage.pushed
 
-    @pytest.mark.parametrize("hangs", ["", "/api/auth/self"], ids=["both", "one"])
+    @pytest.mark.parametrize("hangs", ["", NO_ROUTE], ids=["both", "one"])
     def test_the_sites_first_read_is_no_check(
         self,
         stage: Stage,
@@ -759,8 +625,8 @@ def test_what_it_reads_and_follows_and_for_how_long(
     script: ModuleType, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     assert script.PROBES == {
-        "https://pilot-dev.home/": 200,
-        "https://pilot-dev.home/api/auth/self": 401,
+        "https://pilot-dev.home/": "200",
+        "https://pilot-dev.home/api/projects/no-such-address": BACKENDS,
     }
     assert " ".join(script.TRACK_BUILD) == (
         "track_build.py PilotApp/Build-Main --appear-timeout 120"
@@ -788,10 +654,12 @@ def test_a_gap_is_watched_until_the_site_settled_or_had_its_time(
     def ago(seconds: int | None) -> datetime | None:
         return None if seconds is None else _now() - timedelta(seconds=seconds)
 
-    roll = script.Roll("pilot-old", "5d8f", set(), _now(), ago(opened), ready=ready)
+    roll = script.Roll(
+        "pilot", "pilot-old", "5d8f", set(), _now(), ago(opened), ready=ready
+    )
     returns = {} if back is None else dict.fromkeys(script.PROBES, ago(back))
 
-    assert roll.over(script.Reads(returns=returns)) == over
+    assert script.Rolls([roll]).over(script.Reads(returns=returns)) == over
 
 
 class TestAsAProcess:
@@ -815,12 +683,12 @@ class TestAsAProcess:
         assert not (tmp_path / "pushed").exists()
 
     def test_ended_from_outside_it_leaves_what_it_said_and_read(
-        self, tmp_path: Path, stage: Stage
+        self, tmp_path: Path, stage: Stage, script: ModuleType
     ) -> None:
         served = Serving(stage)
         patches = {
             "LIST_PODS": stage.list_pods(),
-            "PROBES": {f"{served.url}/": 200, f"{served.url}/api/auth/self": 401},
+            "PROBES": probes(served, script),
         }
         runner = tmp_path / "check.py"
         runner.write_text(_RUNNER.format(patches=patches))
@@ -838,9 +706,10 @@ class TestAsAProcess:
 
         assert check.wait() == -signal.SIGTERM
         lines = (tmp_path / "said").read_text()
-        assert "the old pod is pilot-old" in lines
+        assert "the old pods are pilot-old and pilot-core-old" in lines
         assert "measuring since" in lines
-        assert f" 401 {served.url}/api/auth/self" in (stage.out / "probes").read_text()
+        read = f" {BACKENDS} {served.url}{NO_ROUTE}\n"
+        assert read in (stage.out / "probes").read_text()
 
 
 _RUNNER = f"""\

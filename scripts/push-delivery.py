@@ -12,16 +12,17 @@ scanned, to DEV_PUSH_BRANCH of DEV_PUSH_REPO. A session that pushes by hand
 sets none of them, and pushes the head of the repository's `main`.
 
 1. A roll under way ends first. The push waits, eleven minutes at most, until a
-   ready pod stands for the check to watch. After that it watches the only pod
-   there is, however that one is. With none, or with one that does not end
-   beside its successor, nothing serves and nothing is watched. So no state of
-   the stage holds back the push that may mend it.
-2. Whether the push rolls the pod. One of PilotApp's does, or its build ends the
+   ready pod stands for the check to watch in each of the two Deployments that
+   the site needs, `pilot` and `pilot-core`. After that it watches the only pod
+   there is of either, however that one is. Where one of the two has none, or one
+   that does not end beside its successor, nothing serves and nothing is watched.
+   So no state of the stage holds back the push that may mend it.
+2. Whether the push rolls a pod. One of PilotApp's does, or its build ends the
    check (scripts/roll-check.py). One of PilotDeploy's does where the chart,
-   rendered for the dev stage as Argo CD renders it, gives the Deployment
-   `pilot` another pod than the commit the stage last synced gives it: nothing
-   else in that repository replaces the pod. For one that does not, the check
-   would wait for a roll that never comes.
+   rendered for the dev stage as Argo CD renders it, gives either Deployment
+   another pod than the commit the stage last synced gives it: nothing else in
+   that repository replaces the pod. For one that does not, the check would wait
+   for a roll that never comes.
 3. The roll check makes the push, and its files are in `roll` in the folder
    DEV_DELIVERY_DIR names. With nothing to watch, or nothing that rolls, it is a
    plain `git push`, and the output says so.
@@ -46,6 +47,7 @@ import sys
 import tarfile
 import tempfile
 import time
+from collections.abc import Sequence
 from pathlib import Path
 from types import ModuleType
 from typing import Any, NamedTuple
@@ -117,8 +119,8 @@ def _push() -> Push:
     return Push(Path(repo), branch, commit)
 
 
-def _pod_template(repo: Path, commit: str) -> Any:
-    """The pod the chart gives the Deployment `pilot` on the dev stage."""
+def _pod_templates(repo: Path, commit: str) -> dict[str, Any]:
+    """The pod the chart gives each Deployment on the dev stage, by its name."""
     # In /tmp, which the tool containers share with this one.
     with tempfile.TemporaryDirectory(prefix="pilot-render.", dir="/tmp") as folder:
         archive = _out(["git", "-C", str(repo), "archive", "--format=tar", commit])
@@ -127,26 +129,28 @@ def _pod_template(repo: Path, commit: str) -> Any:
         _out([*CHART_DEPS, folder])
         values = f"{folder}/config/dev/values.yaml"
         rendered = _out([*RENDER, "--values", values, f"{folder}/chart"])
-    for thing in yaml.safe_load_all(rendered):
-        if thing and (thing["kind"], thing["metadata"]["name"]) == (
-            "Deployment",
-            "pilot",
-        ):
-            return thing["spec"]["template"]
-    raise LookupError(f"{commit} renders no Deployment pilot")
+    templates = {
+        thing["metadata"]["name"]: thing["spec"]["template"]
+        for thing in yaml.safe_load_all(rendered)
+        if thing and thing["kind"] == "Deployment"
+    }
+    if "pilot" not in templates:
+        raise LookupError(f"{commit} renders no Deployment pilot")
+    return templates
 
 
-def _rolls(push: Push) -> bool:
-    """Whether a push of PilotDeploy changes the pod."""
+def _rolls(push: Push, deployments: Sequence[str]) -> bool:
+    """Whether a push of PilotDeploy changes the pod of one of the Deployments."""
     synced = json.loads(_out(PILOT_DEV))["status"]["history"][-1]["revision"]
-    rolls: bool = _pod_template(push.repo, synced) != _pod_template(
-        push.repo, push.commit
-    )
+    old = _pod_templates(push.repo, synced)
+    new = _pod_templates(push.repo, push.commit)
+    # The chart renders no Core where the stage's values pin no image of it.
+    rolled = [name for name in deployments if old.get(name) != new.get(name)]
     _say(
-        f"{push.commit[:12]} {'changes' if rolls else 'leaves'} the pod pilot-dev runs"
-        f" since it synced {synced[:12]}"
+        f"{push.commit[:12]} gives {' and '.join(rolled) or 'neither Deployment'}"
+        f" another pod than pilot-dev runs since it synced {synced[:12]}"
     )
-    return rolls
+    return bool(rolled)
 
 
 def _roll_check() -> ModuleType:
@@ -159,10 +163,10 @@ def _roll_check() -> ModuleType:
     return module
 
 
-def _has_a_pod(check: ModuleType) -> bool:
-    """Whether there is a pod to watch, by the last listing that was answered: a
-    ready one as soon as it stands, the only one there is once the wait is
-    over."""
+def _has_pods(check: ModuleType) -> bool:
+    """Whether each Deployment has a pod to watch, by the last listing that was
+    answered: ready ones as soon as they stand, the only one there is of either
+    once the wait is over."""
     deadline = time.monotonic() + STANDS_WITHIN
     answered: list[Any] | None = None
     waiting = False
@@ -173,23 +177,22 @@ def _has_a_pod(check: ModuleType) -> bool:
         except subprocess.SubprocessError:
             if over and answered is None:
                 raise
-        pods = answered or []
-        if any(pod.ready for pod in pods):
-            return True
-        if over:
-            return len(pods) == 1
+        old = check._old_pods(answered or [])
+        stand: bool = len(old) == len(check.WATCHED)
+        if over or (stand and all(pod.ready for pod in old)):
+            return stand
         if not waiting:
-            _say("no ready pod stands: waiting for the roll under way")
+            _say("a pod is not ready: waiting for the roll under way")
             waiting = True
         time.sleep(POD_INTERVAL)
 
 
 def _is_watched(push: Push, check: ModuleType) -> bool:
     """Whether the push goes through the roll check."""
-    if not _has_a_pod(check):
-        _say("pilot-dev has no pod to watch: a plain push, with no roll check")
+    if not _has_pods(check):
+        _say("pilot-dev lacks a pod to watch: a plain push, with no roll check")
         return False
-    if push.repo.name == "PilotDeploy" and not _rolls(push):
+    if push.repo.name == "PilotDeploy" and not _rolls(push, check.WATCHED):
         _say("nothing rolls: a plain push, with no roll check")
         return False
     return True

@@ -4,42 +4,78 @@ pods and its site's answers, until the check has taken them in; Jenkins, on the 
 server; and the checkout the push is made from, with its origin beside it."""
 
 import base64
+import json
+import sys
 import threading
 from collections import Counter
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Generator, Iterable
+from contextlib import contextmanager
+from http import HTTPStatus
 from pathlib import Path
+from types import ModuleType
 from typing import Any, NamedTuple
 
+import pytest
+
+from scripts.tests.serving import Serving
 from scripts.tests.support import git
 
-SERVING = "pilot-old   Running   true,true,true   True   <none>   <none>   5d8f\n"
+NEVER = 30
+"""Seconds the check may watch where the test expects it to end by itself, and
+that a command takes which hangs."""
+
+SERVING = (
+    "pilot-old   pilot   Running   true,true,true   True   <none>   <none>   5d8f\n"
+)
 LEAVES = ("<none>   <none>", "2026-12-23T11:51:19Z   70")
 LEAVING = SERVING.replace(*LEAVES)
-STARTING = "pilot-new   Pending   <none>   <none>   <none>   <none>   77c9\n"
-READY = "pilot-new   Running   true,true,true   True   <none>   <none>   77c9\n"
-NEWER = "pilot-newer   Running   true,true,true   True   <none>   <none>   b6a4\n"
-EVICTED = "pilot-evicted   Failed   <none>   False   <none>   <none>   5d8f\n"
-COMPLETED = EVICTED.replace("evicted   Failed", "completed   Succeeded")
+STARTING = "pilot-new   pilot   Pending   <none>   <none>   <none>   <none>   77c9\n"
+READY = SERVING.replace("pilot-old", "pilot-new").replace("5d8f", "77c9")
+NEWER = SERVING.replace("pilot-old", "pilot-newer").replace("5d8f", "b6a4")
+EVICTED = "pilot-evicted   pilot   Failed   <none>   False   <none>   <none>   5d8f\n"
+COMPLETED = EVICTED.replace("evicted", "completed").replace("Failed", "Succeeded")
 CRASHING = SERVING.replace("true,true,true   True", "false,true,true   False")
 STUCK = LEAVING.replace("pilot-old", "pilot-stuck")
 AGAIN = SERVING.replace("pilot-old", "pilot-again")
 AGAIN_STARTING = STARTING.replace("pilot-new", "pilot-again").replace("77c9", "5d8f")
 SECOND_ROLL = [READY.replace(*LEAVES), "", NEWER]
-"""The pods as `kubectl` lists them for the check: name, phase, its containers'
-readiness, its own, its deletion's time and grace, and its template's hash."""
+"""The pods as `kubectl` lists them for the check: name, Deployment, phase, its
+containers' readiness, its own, its deletion's time and grace, and its template's
+hash."""
 
-UP = {"/": "200 OK", "/api/auth/self": "401 UNAUTHORIZED"}
-UI_ALONE = {"/": "200 OK", "/api/auth/self": "502 BAD GATEWAY"}
-SWAPPED = {"/": "401 UNAUTHORIZED", "/api/auth/self": "200 OK"}
-DOWN = {"/": "502 BAD GATEWAY", "/api/auth/self": "502 BAD GATEWAY"}
+
+def core(pods: str) -> str:
+    """The same pods as Core's Deployment has them."""
+    return pods.replace("pilot-", "pilot-core-").replace(" pilot ", " pilot-core ")
+
+
+NO_ROUTE = "/api/projects/no-such-address"
+BACKENDS = "404 Resource not found"
+CORES = "404 No app has this address"
+"""What the backend says of an address that no route has, and Core's page server of
+one that it passes on to no app."""
+
+UP = {"/": "200", NO_ROUTE: BACKENDS}
+UI_ALONE = {"/": "200", NO_ROUTE: "502"}
+NOT_PASSED_ON = {"/": "200", NO_ROUTE: CORES}
+SWAPPED = {"/": BACKENDS, NO_ROUTE: "200"}
+DOWN = {"/": "502", NO_ROUTE: "502"}
+"""What the site answers, as the check has it: a status, and behind it the error that
+a JSON answer names."""
 
 
 class Step(NamedTuple):
-    """One moment of the stage: the listing of its pods, None for one that fails,
-    and its site's answers."""
+    """One moment of the stage: the listing of today's app's pods, None for one that
+    fails, its site's answers, and Core's pods in that listing."""
 
     pods: str | None
     site: dict[str, str] = UP
+    core: str = core(SERVING)
+
+    @property
+    def swapped(self) -> "Step":
+        """The same moment with the pods of the one Deployment as the other's."""
+        return Step(SERVING, self.site, core(self.pods or ""))
 
 
 GAP = [
@@ -131,7 +167,7 @@ class Stage:
             self.pods.unlink()
         else:
             written = self.pods.with_name("pods.new")
-            written.write_text(step.pods)
+            written.write_text(step.pods + step.core)
             written.replace(self.pods)
         self.asked: Counter[str] = Counter()
         self.listed = self.listings.stat().st_size
@@ -158,7 +194,11 @@ class Stage:
     ) -> Iterable[bytes]:
         path = environ["PATH_INFO"]
         if path in UP:
-            start_response(self._answer(path), [])
+            status, _, error = self._answer(path).partition(" ")
+            kind = "application/json" if error else "text/html"
+            reason = HTTPStatus(int(status)).phrase
+            start_response(f"{status} {reason}", [("Content-Type", kind)])
+            return [json.dumps({"error": error}).encode() if error else b"<p>Words</p>"]
         elif path == "/job/PilotApp/job/Build-Main/326/consoleText":
             return self._console(environ, start_response)
         else:
@@ -178,3 +218,50 @@ class Stage:
             return []
         start_response("200 OK", [])
         return [self.console.encode()]
+
+
+def probes(served: Serving, script: ModuleType) -> dict[str, str]:
+    """What the check reads, at the test's own server."""
+    return {
+        url.replace("https://pilot-dev.home", served.url): answer
+        for url, answer in script.PROBES.items()
+    }
+
+
+@contextmanager
+def checking(
+    stage: Stage, script: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> Generator[Callable[..., int]]:
+    """The check of a push, on the stage: its exit status. It waits for a site to
+    come back, and to settle, until the stage's steps are over."""
+    served = Serving(stage)
+    monkeypatch.setenv("JENKINS_URL", served.url)
+    monkeypatch.setenv("JENKINS_USER", "ada")
+    monkeypatch.setenv("JENKINS_TOKEN", "a-token")
+    monkeypatch.setattr(script, "ROOT", stage.checkout)
+    monkeypatch.setattr(script, "OUT", stage.out)
+    monkeypatch.setattr(script, "PROBES", probes(served, script))
+    monkeypatch.setattr(script, "LIST_PODS", stage.list_pods())
+    monkeypatch.setattr(script, "PROBE_INTERVAL", 0.01)
+    monkeypatch.setattr(script, "LIST_INTERVAL", 0.01)
+    monkeypatch.setattr(script, "SETTLE", NEVER)
+
+    def over() -> None:
+        vars(script).update(SETTLE=0, BACK_WITHIN=0)
+
+    stage.over = over
+
+    def run(
+        tracker: list[str] | None = None,
+        push: list[str] | None = None,
+        window: int = NEVER,
+    ) -> int:
+        monkeypatch.setattr(script, "TRACK_BUILD", tracker or ["false"])
+        to_main = ["git", "-C", str(stage.checkout), "push", "-q", "origin", "main"]
+        arguments = ["--timeout", str(window), "--", *(push or to_main)]
+        monkeypatch.setattr(sys, "argv", ["roll-check.py", *arguments])
+        status: int = script.main()
+        return status
+
+    yield run
+    served.close()

@@ -17,17 +17,21 @@ from types import ModuleType
 
 import pytest
 
+from scripts.tests.rolled import (
+    CRASHING,
+    EVICTED,
+    LEAVING,
+    READY,
+    SERVING,
+    STARTING,
+    core,
+)
 from scripts.tests.support import ROOT, Command, Repo, ends, git, load, run, says
 
-SERVING = "pilot-old   Running   true,true,true   True   <none>   <none>   5d8f\n"
-LEAVING = SERVING.replace("<none>   <none>", "2026-12-23T11:51:19Z   70")
-CRASHING = SERVING.replace("true,true,true   True", "false,true,true   False")
-STARTING = "pilot-new   Pending   <none>   <none>   <none>   <none>   77c9\n"
-READY = "pilot-new   Running   true,true,true   True   <none>   <none>   77c9\n"
-EVICTED = "pilot-evicted   Failed   <none>   False   <none>   <none>   5d8f\n"
-"""The pods as `kubectl` lists them for the roll check."""
-
-PODS = "iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot --no-headers"
+PODS = (
+    "iac kubectl -n pilot-dev get pods"
+    " -l app.kubernetes.io/name in (pilot,pilot-core) --no-headers"
+)
 STAGE = (
     "iac kubectl -n argocd-prd get application pilot-dev --request-timeout=10s -o json"
 )
@@ -49,6 +53,15 @@ spec:
   template:
     spec: {containers: [{name: pilot, image: "IMAGE"}]}
 """
+CORE = """\
+---
+kind: Deployment
+metadata: {name: pilot-core}
+spec:
+  replicas: 1
+  template:
+    spec: {containers: [{name: ui, image: "pilot-core-ui:1"}]}
+"""
 OTHER = """\
 ---
 kind: Deployment
@@ -59,6 +72,7 @@ spec:
 """
 CHART = {
     "chart/templates/deployment.yaml": DEPLOYMENT,
+    "chart/templates/core.yaml": CORE,
     "chart/templates/absent.yaml": "---\n# Nothing on this stage.\n",
     "chart/templates/other.yaml": OTHER,
     "config/dev/values.yaml": "image: pilot:dev-1\n",
@@ -105,7 +119,7 @@ else:
     spec = spec_from_file_location("roll_check", {real!r})
     check = sys.modules["roll_check"] = module_from_spec(spec)
     spec.loader.exec_module(check)
-    if check._old_pod(check._first_listing()) is None:
+    if len(check._old_pods(check._first_listing())) < len(check.WATCHED):
         sys.exit(4)
     Path({asked!r}).write_text(" ".join(sys.argv[1:]))
     subprocess.run(sys.argv[sys.argv.index("--") + 1 :], check=True)
@@ -131,7 +145,7 @@ class Delivery:
         monkeypatch.setattr(script, "POD_INTERVAL", 0)
         monkeypatch.setenv("DEV_DELIVERY_DIR", str(folder / "delivery"))
         self.cexec = Command(folder, "cexec", monkeypatch)
-        self.cexec.answers(PODS, says(SERVING))
+        self.cexec.answers(PODS, says(SERVING + core(SERVING)))
         self.cexec.answers(CHART_DEPS, FILL)
         self.cexec.answers(HELM, RENDER)
 
@@ -248,9 +262,17 @@ class TestAPushOfPilotDeploy:
                 },
                 id="template",
             ),
+            pytest.param(
+                {"chart/templates/core.yaml": CORE.replace("ui:1", "ui:2")},
+                id="Core's alone",
+            ),
+            pytest.param(
+                {"chart/templates/core.yaml": "---\n# No image of it is pinned.\n"},
+                id="Core taken off",
+            ),
         ],
     )
-    def test_that_changes_the_pod_goes_through_the_roll_check_for_a_rolls_time(
+    def test_that_changes_a_pod_goes_through_the_roll_check_for_a_rolls_time(
         self, delivery: Delivery, change: dict[str, str]
     ) -> None:
         commit = delivery.deploy.commit(change)
@@ -282,9 +304,17 @@ class TestAPushOfPilotDeploy:
                 },
                 id="this one outside its pod",
             ),
+            pytest.param(
+                {
+                    "chart/templates/core.yaml": CORE.replace(
+                        "replicas: 1", "replicas: 2"
+                    )
+                },
+                id="Core's outside its pod",
+            ),
         ],
     )
-    def test_that_leaves_the_pod_is_a_plain_push(
+    def test_that_leaves_both_pods_is_a_plain_push(
         self,
         delivery: Delivery,
         monkeypatch: pytest.MonkeyPatch,
@@ -333,9 +363,10 @@ class TestAPushOfPilotDeploy:
         stage.write_text(delivery.synced(delivery.deploy.first))
         delivery.cexec.answers(STAGE, f"cat {stage}; exit 0")
         (delivery.folder / "then").write_text(delivery.synced(synced))
-        lands = f"cp {delivery.folder}/then {stage}; {says(READY)}"
+        lands = f"cp {delivery.folder}/then {stage}; {says(READY + core(READY))}"
+        under_way = says(LEAVING + core(READY))
 
-        assert delivery.push(delivery.deploy, commit, says(LEAVING), lands) == 0
+        assert delivery.push(delivery.deploy, commit, under_way, lands) == 0
 
         assert delivery.deploy.on_origin() == commit
         assert delivery.checked is None
@@ -386,10 +417,20 @@ class TestAPushOfPilotDeploy:
         assert "nothing is pushed" in capsys.readouterr().out
 
 
-class TestAPodToWatch:
-    """Each state that a Deployment of one replica under `Recreate` can be in. A
-    push may be what mends it, so each lets one out at the first try."""
+either = pytest.mark.parametrize("cores", [False, True], ids=["today's", "Core's"])
 
+
+def _listing(pods: str, cores: bool) -> str:
+    """The pods as those of either Deployment, with the other's serving beside."""
+    return says(SERVING + core(pods) if cores else pods + core(SERVING))
+
+
+class TestThePodsToWatch:
+    """Each state that a Deployment of one replica under `Recreate` can be in,
+    either of the two. A push may be what mends it, so each lets one out at the
+    first try."""
+
+    @either
     @pytest.mark.parametrize(
         "beside",
         [
@@ -398,19 +439,23 @@ class TestAPodToWatch:
             pytest.param(LEAVING, id="beside one that terminates"),
         ],
     )
-    def test_that_is_ready_is_watched_at_once(
-        self, delivery: Delivery, beside: str
+    def test_that_are_ready_are_watched_at_once(
+        self, delivery: Delivery, beside: str, cores: bool
     ) -> None:
         commit = delivery.app.commit()
+        listing = _listing(beside + READY, cores)
 
-        assert delivery.push(delivery.app, commit, says(beside + READY)) == 0
+        assert delivery.push(delivery.app, commit, listing) == 0
 
         assert delivery.app.on_origin() == commit
         assert delivery.checked is not None
 
-    def test_is_waited_for_while_a_roll_is_under_way(self, delivery: Delivery) -> None:
+    @either
+    def test_are_waited_for_while_a_roll_is_under_way(
+        self, delivery: Delivery, cores: bool
+    ) -> None:
         roll = [LEAVING, "", STARTING, LEAVING + STARTING, READY]
-        listings = [says("", 1), *map(says, roll)]
+        listings = [says("", 1), *(_listing(pods, cores) for pods in roll)]
         commit = delivery.app.commit()
 
         assert delivery.push(delivery.app, commit, *listings) == 0
@@ -419,6 +464,7 @@ class TestAPodToWatch:
         assert len(delivery.cexec.calls(PODS)) == len(listings) + 1
         assert delivery.checked is not None
 
+    @either
     @pytest.mark.parametrize("evicted", ["", EVICTED], ids=["alone", "evicted beside"])
     @pytest.mark.parametrize(
         ("pods", "watched"),
@@ -430,17 +476,18 @@ class TestAPodToWatch:
             pytest.param(LEAVING + STARTING, False, id="that one and its successor"),
         ],
     )
-    def test_that_never_gets_ready_holds_no_push(
-        self, delivery: Delivery, pods: str, watched: bool, evicted: str
+    def test_of_which_one_never_gets_ready_hold_no_push(
+        self, delivery: Delivery, pods: str, watched: bool, evicted: str, cores: bool
     ) -> None:
         commit = delivery.app.commit()
+        listing = _listing(evicted + pods, cores)
 
-        assert delivery.push(delivery.app, commit, says(evicted + pods), within=0) == 0
+        assert delivery.push(delivery.app, commit, listing, within=0) == 0
 
         assert delivery.app.on_origin() == commit
         assert (delivery.checked is not None) == watched
 
-    def test_that_no_listing_told_of_holds_the_push(
+    def test_that_no_listing_told_of_hold_the_push(
         self, delivery: Delivery, capsys: pytest.CaptureFixture[str]
     ) -> None:
         commit = delivery.app.commit()
@@ -450,8 +497,8 @@ class TestAPodToWatch:
         assert delivery.app.on_origin() == delivery.app.first
         assert "nothing is pushed" in capsys.readouterr().out
 
-    @pytest.mark.parametrize(("pods", "end"), [("", 0), (CRASHING, 4)])
-    def test_is_told_by_the_last_listing_that_answered(
+    @pytest.mark.parametrize(("pods", "end"), [("", 0), (CRASHING + core(SERVING), 4)])
+    def test_are_told_by_the_last_listing_that_answered(
         self, delivery: Delivery, pods: str, end: int
     ) -> None:
         commit = delivery.app.commit()
@@ -570,7 +617,7 @@ class TestAsAProcess:
 
     def test_it_ends_as_the_roll_check_does(self, delivery: Delivery) -> None:
         delivery.asks_for(delivery.app, delivery.app.commit())
-        delivery.cexec.answers(PODS, says(SERVING), says(""))
+        delivery.cexec.answers(PODS, says(SERVING + core(SERVING)), says(""))
 
         ended = ends("push-delivery")
 

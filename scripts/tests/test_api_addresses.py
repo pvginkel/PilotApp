@@ -1,13 +1,15 @@
 """The addresses of today's app that the dev stack and the scripts call: each is
-one of the backend's, by its committed description. Nothing here runs them, and
-each fails on a stale one only once it is run against a backend."""
+one of the backend's, by its committed description, but for the roll check's, which
+none of them is. Nothing here runs them, and each fails on a stale one only once it
+is run against a backend."""
 
 import json
 import re
+from urllib.parse import urlsplit
 
 import pytest
 
-from scripts.tests.support import ROOT
+from scripts.tests.support import ROOT, load
 
 DESCRIPTION = ROOT / "apps/projects/backend/openapi-cache/openapi.json"
 
@@ -54,3 +56,31 @@ def test_the_editors_proxy_calls_the_fake_controller_where_the_backend_has_it() 
 
     assert fakes == {"/api/projects/testing/controller"}
     assert "/api/projects/testing/controller/{path}" in paths
+
+
+def test_the_roll_check_reads_an_address_that_no_route_has(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, probe = load("roll-check", monkeypatch).PROBES
+    address = urlsplit(probe).path
+    paths = json.loads(DESCRIPTION.read_text())["paths"]
+    routes = [re.sub(r"\{\w+\}", "[^/]+", path) for path in paths]
+
+    assert address.startswith("/api/projects/")
+    assert not [route for route in routes if re.fullmatch(route, address)]
+
+
+def test_the_roll_check_tells_the_backends_answer_there_from_cores(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, answer = load("roll-check", monkeypatch).PROBES.values()
+    handlers = ROOT / "apps/projects/backend/app/utils/flask_error_handlers.py"
+    snippet = ROOT / "apps/core/frontend/snippets/no-address.conf"
+    said = re.search(r"^return 404 '(.*)';$", snippet.read_text(), re.M)
+    assert said is not None
+
+    status, _, error = answer.partition(" ")
+
+    assert status == "404"
+    assert f'"{error}"' in handlers.read_text()
+    assert json.loads(said[1])["error"] != error
