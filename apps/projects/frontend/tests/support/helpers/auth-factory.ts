@@ -24,11 +24,11 @@ export class AuthFactory {
 
   /**
    * Create an authenticated session with controllable user fields.
-   * Sets the session cookie that /api/auth/self will recognize.
+   * Sets the session cookie that /api/projects/ui/auth/self will recognize.
    */
   async createSession(options: TestUserOptions = {}): Promise<void> {
     const response = await this.page.request.post(
-      `${this.baseUrl}/api/testing/auth/session`,
+      `${this.baseUrl}/api/projects/testing/auth/session`,
       {
         data: {
           subject: options.subject ?? `test-user-${randomUUID()}`,
@@ -50,7 +50,7 @@ export class AuthFactory {
    */
   async clearSession(): Promise<void> {
     const response = await this.page.request.post(
-      `${this.baseUrl}/api/testing/auth/clear`,
+      `${this.baseUrl}/api/projects/testing/auth/clear`,
     );
 
     if (!response.ok()) {
@@ -61,12 +61,12 @@ export class AuthFactory {
   }
 
   /**
-   * Force /api/auth/self to return a specific error status on the next request.
+   * Force /api/projects/ui/auth/self to return a specific error status on the next request.
    * The error is single-shot — subsequent requests resume normal behavior.
    */
   async forceError(status: number): Promise<void> {
     const response = await this.page.request.post(
-      `${this.baseUrl}/api/testing/auth/force-error?status=${status}`,
+      `${this.baseUrl}/api/projects/testing/auth/force-error?status=${status}`,
     );
 
     if (!response.ok()) {

@@ -2,7 +2,7 @@
  * An exception toast's copy button
  *
  * An exception toast swaps its icon for a button that copies the error's
- * diagnostics, where GET /api/ui-setup reports expose_internals. Playwright's
+ * diagnostics, where GET /api/projects/ui/ui-setup reports expose_internals. Playwright's
  * backends run under FLASK_ENV=testing, a local stage, which exposes them.
  * What a press copies is src/components/primitives/toast-copy.browser.test.tsx's.
  */
@@ -11,7 +11,7 @@ import { test, expect } from '../../support/fixtures'
 
 test.describe('Toast diagnostics', () => {
   test('an exception toast has its copy button where the backend exposes internals', { tag: '@wire' }, async ({ page, backendUrl, testEvents }) => {
-    const response = await page.request.get(`${backendUrl}/api/ui-setup`)
+    const response = await page.request.get(`${backendUrl}/api/projects/ui/ui-setup`)
     expect(response.ok()).toBe(true)
     const { expose_internals: exposeInternals } = (await response.json()) as { expose_internals: boolean }
     expect(exposeInternals).toBe(true)

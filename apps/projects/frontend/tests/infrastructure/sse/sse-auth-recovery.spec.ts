@@ -4,13 +4,13 @@
  * The backend refuses a stream with 401 or 403 in-stream: it opens the
  * stream, sends a named `rejected` event carrying `{status, message}` and
  * ends it. The app must not retry that
- * stream in a loop. It checks the session through /api/auth/self, and then
+ * stream in a loop. It checks the session through /api/projects/ui/auth/self, and then
  * opens a new stream when the session is valid, leaves the redirect to login
  * to the API client on 401, and otherwise opens a new stream after the
  * backoff, which a refusal brings back to the check: no toast asks for a
  * reload, and the page's tint says the stream is down (F149, F112).
  *
- * `POST /api/testing/sse/force-callback-error` makes the next connect refuse
+ * `POST /api/projects/testing/sse/force-callback-error` makes the next connect refuse
  * once, `auth.forceError()` decides the session check, and the test-only
  * `window.__sseForceReconnect()` bridge opens that next stream while the
  * connection is still healthy.
@@ -78,7 +78,7 @@ async function openApp(
 /** Make the next connect refuse with the given status. */
 async function armConnectRefusal(page: Page, backendUrl: string, status: 401 | 403): Promise<void> {
   const response = await page.request.post(
-    `${backendUrl}/api/testing/sse/force-callback-error?status=${status}`
+    `${backendUrl}/api/projects/testing/sse/force-callback-error?status=${status}`
   );
   expect(response.status()).toBe(204);
 }
@@ -143,7 +143,7 @@ for (const path of PATHS) {
 
       // And it delivers events.
       const version = makeUnique('sse-recovery');
-      const response = await page.request.post(`${backendUrl}/api/testing/deployments/version`, {
+      const response = await page.request.post(`${backendUrl}/api/projects/testing/deployments/version`, {
         data: { request_id: requestId, version },
       });
       expect(response.ok()).toBeTruthy();
@@ -170,7 +170,7 @@ for (const path of PATHS) {
 
       await armConnectRefusal(page, backendUrl, 401);
       await auth.forceError(401);
-      const loginRequest = page.waitForRequest(request => request.url().includes('/api/auth/login'));
+      const loginRequest = page.waitForRequest(request => request.url().includes('/api/projects/ui/auth/login'));
 
       await forceReconnect(page);
       await expectRejected(page, 401);

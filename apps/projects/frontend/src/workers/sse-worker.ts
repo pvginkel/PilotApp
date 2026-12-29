@@ -218,7 +218,7 @@ function createEventSource(): void {
   }
 
   const params = new URLSearchParams({ request_id: currentRequestId });
-  const url = `/api/sse/stream?${params.toString()}`;
+  const url = `/api/projects/ui/sse/stream?${params.toString()}`;
 
   console.debug(`SSE worker: Creating EventSource for requestId=${currentRequestId}`);
 
@@ -308,7 +308,7 @@ function createEventSource(): void {
   // (`{"status": <code>, "message": "<text>"}`) when it refused the stream
   // (401/403), then ends the stream. Terminal: close the EventSource, stop
   // retrying, and tell every tab. The tabs refresh the session through
-  // /api/auth/self and send `reconnect` when it is valid.
+  // /api/projects/ui/auth/self and send `reconnect` when it is valid.
   eventSource.addEventListener('rejected', (event) => {
     let status = 0;
     let message = 'Unknown';

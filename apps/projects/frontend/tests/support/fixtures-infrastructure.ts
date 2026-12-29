@@ -179,7 +179,7 @@ export const infrastructureFixtures = base.extend<InfrastructureFixtures, Intern
             return;
           }
 
-          // Allow 400 errors (e.g. /api/auth/login when OIDC is disabled in test mode)
+          // Allow 400 errors (e.g. /api/projects/ui/auth/login when OIDC is disabled in test mode)
           if (text.includes('400') || text.includes('BAD REQUEST')) {
             return;
           }
@@ -189,9 +189,9 @@ export const infrastructureFixtures = base.extend<InfrastructureFixtures, Intern
             return;
           }
 
-          // Allow auth-related errors scoped to /api/auth/ endpoints.
+          // Allow auth-related errors scoped to /api/projects/ui/auth/ endpoints.
           // These are expected during auth gate error/retry tests and OIDC flows.
-          if (text.includes('/api/auth/')) {
+          if (text.includes('/api/projects/ui/auth/')) {
             return;
           }
 

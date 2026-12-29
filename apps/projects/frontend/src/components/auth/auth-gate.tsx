@@ -82,7 +82,7 @@ function getErrorDisplay(status: number | undefined): { title: string; descripti
 
 /**
  * Screen shown when the user is authenticated but has no app roles.
- * The backend returns 403 from /api/auth/self in this case.
+ * The backend returns 403 from /api/projects/ui/auth/self in this case.
  * Offers logout as the only action since nothing else is accessible.
  */
 export function AuthForbidden({ onLogout }: { onLogout: () => void }) {

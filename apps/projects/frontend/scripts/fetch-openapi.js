@@ -16,7 +16,7 @@ const CACHE_FILE = path.join(CACHE_DIR, 'openapi.json');
 // Primary and fallback URLs for fetching OpenAPI spec
 const BACKEND_PORT = process.env.PORT || '3501';
 const OPENAPI_URLS = [
-  `http://localhost:${BACKEND_PORT}/api/docs/openapi.json`
+  `http://localhost:${BACKEND_PORT}/api/projects/docs/openapi.json`
 ];
 
 /**

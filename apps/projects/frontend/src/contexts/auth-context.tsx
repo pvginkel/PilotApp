@@ -21,7 +21,7 @@ export interface AuthContextValue {
   user: UserInfo | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  /** True when /api/auth/self returns 403 — user is authenticated but has no app roles. */
+  /** True when /api/projects/ui/auth/self returns 403 — user is authenticated but has no app roles. */
   isForbidden: boolean;
   error: Error | null;
   logout: () => void;
@@ -50,7 +50,7 @@ interface AuthProviderProps {
  * Perform logout by navigating to the logout endpoint.
  */
 function performLogout(): void {
-  window.location.href = '/api/auth/logout';
+  window.location.href = '/api/projects/ui/auth/logout';
 }
 
 /**

@@ -338,9 +338,12 @@ function transformOperationId(operationId) {
   // Extract parameters
   const parameters = extractParameters(operationId);
 
-  // Replace parameter patterns with single underscore and remove __api
+  // Replace parameter patterns with single underscore and remove __api, with
+  // the screen's own part of it, /api/projects/ui: what the screen calls is
+  // named by what follows. Another program's part, /api/projects, stays in the
+  // name, since an operation at both addresses has the same after it.
   let baseName = operationId.replace(/\{[^}]+\}/g, '_');
-  baseName = baseName.replace(/__api/g, '');
+  baseName = baseName.replace(/__api(_projects_ui(?=_))?/g, '');
 
   // Replace hyphens and dots with underscores
   baseName = baseName.replace(/[-\.]/g, '_');

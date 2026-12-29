@@ -18,7 +18,7 @@ test.describe('Authentication', () => {
       await auth.forceError(401)
 
       const loginRequestPromise = page.waitForRequest(request =>
-        request.url().includes('/api/auth/login')
+        request.url().includes('/api/projects/ui/auth/login')
       )
 
       // Use a path no app redirects: '/' often redirects to a landing page
@@ -80,13 +80,13 @@ test.describe('Authentication', () => {
       await authPage.waitForDropdownOpen()
 
       const logoutRequestPromise = page.waitForRequest(request =>
-        request.url().includes('/api/auth/logout')
+        request.url().includes('/api/projects/ui/auth/logout')
       )
 
       await authPage.clickLogout()
 
       const logoutRequest = await logoutRequestPromise
-      expect(logoutRequest.url()).toContain('/api/auth/logout')
+      expect(logoutRequest.url()).toContain('/api/projects/ui/auth/logout')
     })
   })
 })

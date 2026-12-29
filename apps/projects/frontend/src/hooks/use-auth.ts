@@ -25,7 +25,7 @@ export interface UseAuthResult {
   isLoading: boolean;
   isAuthenticated: boolean;
   isUnauthenticated: boolean;
-  /** True when /api/auth/self returns 403 — user is authenticated but has no app roles. */
+  /** True when /api/projects/ui/auth/self returns 403 — user is authenticated but has no app roles. */
   isForbidden: boolean;
   error: Error | null;
   refetch: () => void;
@@ -49,7 +49,7 @@ function transformUserInfo(data: UserInfoResponseSchema_a535b8c): UserInfo {
  * Hook for fetching and managing authentication state.
  *
  * Key behaviors:
- * - Fetches user info from /api/auth/self on mount
+ * - Fetches user info from /api/projects/ui/auth/self on mount
  * - Distinguishes between 401 (unauthenticated) and other errors
  * - Does not auto-redirect; the client middleware handles 401 redirects
  * - Disables automatic retries for auth check (we handle manually)

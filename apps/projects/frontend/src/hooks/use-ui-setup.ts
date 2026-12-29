@@ -1,5 +1,5 @@
 /**
- * The backend's UI setup, from GET /api/ui-setup: the deployment stage, and
+ * The backend's UI setup, from GET /api/projects/ui/ui-setup: the deployment stage, and
  * whether the UI may show internal detail (the internals fact: true when the
  * stage isn't `prd`, or when the backend runs with HOMELAB_INTERNAL).
  */
@@ -22,7 +22,7 @@ export interface UiSetup {
  */
 export function useUiSetup(): UiSetup | null {
   // The toast container renders outside AuthProvider, so the sign-in state
-  // comes from AuthProvider's /api/auth/self query in the cache. Disabled,
+  // comes from AuthProvider's /api/projects/ui/auth/self query in the cache. Disabled,
   // this observer never fetches it itself. Asking for the UI setup before
   // sign-in would trip the API client's 401-to-login redirect.
   const { isSuccess: isSignedIn } = useGetAuthSelf(undefined, { enabled: false });

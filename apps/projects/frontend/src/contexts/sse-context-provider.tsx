@@ -38,14 +38,14 @@ interface SseTestEventMetadata {
 type SessionProbeOutcome = 'valid' | 'signed-out' | 'failed';
 
 /**
- * Check the session after the backend refused the stream. GET /api/auth/self
+ * Check the session after the backend refused the stream. GET /api/projects/ui/auth/self
  * refreshes the session cookies while the refresh token is good, so `valid`
  * means a new stream will be accepted. On `signed-out` (401) the API client's
  * middleware is already sending the user to login.
  */
 async function probeSession(): Promise<SessionProbeOutcome> {
   try {
-    const { response } = await api.GET('/api/auth/self', {
+    const { response } = await api.GET('/api/projects/ui/auth/self', {
       credentials: 'include',
     });
     if (response.ok) {
@@ -53,7 +53,7 @@ async function probeSession(): Promise<SessionProbeOutcome> {
     }
     return response.status === 401 ? 'signed-out' : 'failed';
   } catch (error) {
-    console.error('SSE recovery: /api/auth/self failed:', error);
+    console.error('SSE recovery: /api/projects/ui/auth/self failed:', error);
     return 'failed';
   }
 }
@@ -634,7 +634,7 @@ export function SseContextProvider({ children }: SseContextProviderProps) {
     const tabRequestId = makeUniqueToken(32);
 
     const params = new URLSearchParams({ request_id: tabRequestId });
-    const url = `/api/sse/stream?${params}`;
+    const url = `/api/projects/ui/sse/stream?${params}`;
 
     const eventSource = new EventSource(url);
     eventSourceRef.current = eventSource;
