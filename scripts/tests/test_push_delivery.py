@@ -32,6 +32,7 @@ PODS = (
     "iac kubectl -n pilot-dev get pods"
     " -l app.kubernetes.io/name in (pilot,pilot-core) --no-headers"
 )
+DEPLOYMENTS = "iac kubectl -n pilot-dev get deployments --no-headers"
 STAGE = (
     "iac kubectl -n argocd-prd get application pilot-dev --request-timeout=10s -o json"
 )
@@ -62,6 +63,11 @@ spec:
   template:
     spec: {containers: [{name: ui, image: "pilot-core-ui:1"}]}
 """
+HELD_DOWN = {
+    "chart/templates/deployment.yaml": DEPLOYMENT.replace("replicas: 1", "replicas: 0"),
+    "chart/templates/core.yaml": CORE.replace("replicas: 1", "replicas: 0"),
+}
+"""The chart of a stage whose values hold it down for a move of data."""
 OTHER = """\
 ---
 kind: Deployment
@@ -78,6 +84,10 @@ CHART = {
     "config/dev/values.yaml": "image: pilot:dev-1\n",
     "config/prd/values.yaml": "image: pilot:dev-1\n",
 }
+
+RUNNING = "lamp         1\npilot        1\npilot-core   1\n"
+"""The stage's Deployments as `kubectl` lists them, each with how many pods it is to
+have."""
 
 FILL = """\
 for folder; do :; done
@@ -146,6 +156,7 @@ class Delivery:
         monkeypatch.setenv("DEV_DELIVERY_DIR", str(folder / "delivery"))
         self.cexec = Command(folder, "cexec", monkeypatch)
         self.cexec.answers(PODS, says(SERVING + core(SERVING)))
+        self.cexec.answers(DEPLOYMENTS, says(RUNNING))
         self.cexec.answers(CHART_DEPS, FILL)
         self.cexec.answers(HELM, RENDER)
 
@@ -266,10 +277,6 @@ class TestAPushOfPilotDeploy:
                 {"chart/templates/core.yaml": CORE.replace("ui:1", "ui:2")},
                 id="Core's alone",
             ),
-            pytest.param(
-                {"chart/templates/core.yaml": "---\n# No image of it is pinned.\n"},
-                id="Core taken off",
-            ),
         ],
     )
     def test_that_changes_a_pod_goes_through_the_roll_check_for_a_rolls_time(
@@ -329,6 +336,46 @@ class TestAPushOfPilotDeploy:
 
         assert delivery.deploy.on_origin() == commit
         assert delivery.checked is None
+
+    @pytest.mark.parametrize(
+        ("change", "down"),
+        [
+            pytest.param(HELD_DOWN, "pilot and pilot-core", id="the stage held down"),
+            pytest.param(
+                HELD_DOWN | {"config/dev/values.yaml": "image: pilot:dev-2\n"},
+                "pilot and pilot-core",
+                id="with another image",
+            ),
+            pytest.param(
+                {"chart/templates/core.yaml": HELD_DOWN["chart/templates/core.yaml"]},
+                "pilot-core",
+                id="Core alone held down",
+            ),
+            pytest.param(
+                {"chart/templates/core.yaml": "---\n# No image of it is pinned.\n"},
+                "pilot-core",
+                id="Core taken off",
+            ),
+        ],
+    )
+    def test_that_takes_the_pods_of_one_away_is_plain_and_at_once(
+        self,
+        delivery: Delivery,
+        capsys: pytest.CaptureFixture[str],
+        change: dict[str, str],
+        down: str,
+    ) -> None:
+        commit = delivery.deploy.commit(change)
+
+        # A roll is under way, which nobody waits for.
+        rolling = says(LEAVING + core(READY))
+        assert delivery.push(delivery.deploy, commit, rolling) == 0
+
+        assert delivery.deploy.on_origin() == commit
+        assert delivery.checked is None
+        assert delivery.cexec.calls(PODS) == []
+        said = capsys.readouterr().out
+        assert f"{commit[:12]} gives {down} no pod on pilot-dev: a plain push" in said
 
     def test_by_hand_is_judged_from_any_folder_of_it(
         self, delivery: Delivery, monkeypatch: pytest.MonkeyPatch
@@ -530,6 +577,58 @@ class TestThePodsToWatch:
         assert "nothing is pushed" in capsys.readouterr().out
 
 
+class TestAStageThatIsHeldDown:
+    """Neither Deployment is to have a pod, so nobody waits for one."""
+
+    @pytest.fixture(params=["held down", "Core alone held down", "with no Core yet"])
+    def held(self, request: pytest.FixtureRequest, delivery: Delivery) -> Delivery:
+        deployments = {
+            "held down": RUNNING.replace("pilot        1", "pilot        0").replace(
+                "pilot-core   1", "pilot-core   0"
+            ),
+            "Core alone held down": RUNNING.replace("core   1", "core   0"),
+            "with no Core yet": RUNNING.replace("pilot-core   1\n", ""),
+        }
+        delivery.cexec.answers(DEPLOYMENTS, says(deployments[request.param]))
+        return delivery
+
+    def test_takes_a_push_of_pilotapp_plainly_and_at_once(
+        self, held: Delivery, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        commit = held.app.commit()
+
+        assert held.push(held.app, commit, says("")) == 0
+
+        assert held.app.on_origin() == commit
+        assert held.checked is None
+        assert held.cexec.calls(PODS) == []
+        said = capsys.readouterr().out
+        assert "pilot-core no pod, as a stage that is held down" in said
+
+    def test_takes_the_push_that_starts_it_plainly_and_at_once(
+        self, held: Delivery
+    ) -> None:
+        held.deploy.commit(HELD_DOWN)
+        git(held.deploy.root, "push", "--quiet", "origin", "main")
+        commit = held.deploy.commit(CHART)
+
+        assert held.push(held.deploy, commit, says("")) == 0
+
+        assert held.deploy.on_origin() == commit
+        assert held.checked is None
+        assert held.cexec.calls(PODS) == []
+
+    def test_is_known_once_the_cluster_answers(self, delivery: Delivery) -> None:
+        commit = delivery.app.commit()
+        none = RUNNING.replace("1", "0")
+        delivery.cexec.answers(DEPLOYMENTS, says("", 1), says(RUNNING), says(none))
+
+        assert delivery.push(delivery.app, commit, says("")) == 0
+
+        assert delivery.app.on_origin() == commit
+        assert len(delivery.cexec.calls(DEPLOYMENTS)) == 3
+
+
 class TestWhateverHangs:
     @pytest.mark.parametrize("asked", [STAGE, CHART_DEPS, HELM])
     def test_before_the_push_holds_it(self, delivery: Delivery, asked: str) -> None:
@@ -563,7 +662,9 @@ class TestWhateverHangs:
         script = load("push-delivery", monkeypatch)
         check = load("roll-check", monkeypatch)
         listing = check.LIST_LIMIT + check.LIST_INTERVAL
-        waits = script.STANDS_WITHIN + listing + check.LIST_LIMIT
+        # Each look is two listings, the Deployments' and that of the pods.
+        look = 2 * check.LIST_LIMIT
+        waits = script.STANDS_WITHIN + look + script.POD_INTERVAL + look
         first = check.FIRST_LISTING_TRIES * check.LIST_LIMIT + check.MEASURING_WITHIN
         pushes = 3 * check.LIMIT
         # The gap opens in the window's last listing, and the site comes back in the
@@ -576,7 +677,7 @@ class TestWhateverHangs:
         in_all = by_hand + waits + first + pushes + opens + ends + reads_end
 
         assert script.POD_INTERVAL == check.LIST_INTERVAL
-        assert in_all == ((2 * 60) + 53) * 60 + 55
+        assert in_all == ((2 * 60) + 54) * 60 + 55
 
     def test_no_wait_is_shorter_than_what_it_waits_for(
         self, delivery: Delivery

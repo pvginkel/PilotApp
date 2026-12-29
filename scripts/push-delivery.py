@@ -11,19 +11,25 @@ no other, whatever the branch has gained since that commit was gated and
 scanned, to DEV_PUSH_BRANCH of DEV_PUSH_REPO. A session that pushes by hand
 sets none of them, and pushes the head of the repository's `main`.
 
-1. A roll under way ends first. The push waits, eleven minutes at most, until a
-   ready pod stands for the check to watch in each of the two Deployments that
-   the site needs, `pilot` and `pilot-core`. After that it watches the only pod
-   there is of either, however that one is. Where one of the two has none, or one
-   that does not end beside its successor, nothing serves and nothing is watched.
-   So no state of the stage holds back the push that may mend it.
-2. Whether the push rolls a pod. One of PilotApp's does, or its build ends the
+1. Whether the site can roll at all. It needs the two Deployments `pilot` and
+   `pilot-core`, and the check waits for a new pod of each. A push of PilotDeploy's
+   by which one of them gets no pod, as where the stage's values hold it down
+   (`heldDown`), brings none. A stage where one of them has none, as one that is
+   held down, has none to watch, whichever repository is pushed. Either push is
+   plain, at once.
+2. A roll under way ends first. The push waits, eleven minutes at most, until a
+   ready pod stands for the check to watch in each of the two. After that it
+   watches the only pod there is of either, however that one is. Where one of the
+   two has none, or one that does not end beside its successor, nothing serves and
+   nothing is watched. So no state of the stage holds back the push that may mend
+   it.
+3. Whether the push rolls a pod. One of PilotApp's does, or its build ends the
    check (scripts/roll-check.py). One of PilotDeploy's does where the chart,
    rendered for the dev stage as Argo CD renders it, gives either Deployment
    another pod than the commit the stage last synced gives it: nothing else in
    that repository replaces the pod. For one that does not, the check would wait
    for a roll that never comes.
-3. The roll check makes the push, and its files are in `roll` in the folder
+4. The roll check makes the push, and its files are in `roll` in the folder
    DEV_DELIVERY_DIR names. With nothing to watch, or nothing that rolls, it is a
    plain `git push`, and the output says so.
 
@@ -60,6 +66,13 @@ PILOT_DEV = [
     "cexec", "iac", "kubectl", "-n", "argocd-prd", "get", "application", "pilot-dev",
     "--request-timeout=10s", "-o", "json",
 ]  # fmt: skip
+
+DEPLOYMENTS = [
+    "cexec", "iac", "kubectl", "-n", "pilot-dev", "get", "deployments",
+    "--no-headers", "--request-timeout=10s",
+    "-o", "custom-columns=NAME:.metadata.name,PODS:.spec.replicas",
+]  # fmt: skip
+"""One line for each of the stage's, with how many pods it is to have."""
 
 CHART_DEPS = ["cexec", "aac-tools", "chart-deps", "--repo"]
 RENDER = [
@@ -119,8 +132,8 @@ def _push() -> Push:
     return Push(Path(repo), branch, commit)
 
 
-def _pod_templates(repo: Path, commit: str) -> dict[str, Any]:
-    """The pod the chart gives each Deployment on the dev stage, by its name."""
+def _deployments(repo: Path, commit: str) -> dict[str, Any]:
+    """What the chart gives each Deployment on the dev stage, by its name."""
     # In /tmp, which the tool containers share with this one.
     with tempfile.TemporaryDirectory(prefix="pilot-render.", dir="/tmp") as folder:
         archive = _out(["git", "-C", str(repo), "archive", "--format=tar", commit])
@@ -129,23 +142,34 @@ def _pod_templates(repo: Path, commit: str) -> dict[str, Any]:
         _out([*CHART_DEPS, folder])
         values = f"{folder}/config/dev/values.yaml"
         rendered = _out([*RENDER, "--values", values, f"{folder}/chart"])
-    templates = {
-        thing["metadata"]["name"]: thing["spec"]["template"]
+    deployments = {
+        thing["metadata"]["name"]: thing["spec"]
         for thing in yaml.safe_load_all(rendered)
         if thing and thing["kind"] == "Deployment"
     }
-    if "pilot" not in templates:
+    if "pilot" not in deployments:
         raise LookupError(f"{commit} renders no Deployment pilot")
-    return templates
+    return deployments
 
 
-def _rolls(push: Push, deployments: Sequence[str]) -> bool:
-    """Whether a push of PilotDeploy changes the pod of one of the Deployments."""
+def _taken_down(new: dict[str, Any], watched: Sequence[str]) -> list[str]:
+    """Those to watch that a commit gives no pod. The chart renders no Core where the
+    stage's values pin no image of it."""
+    return [
+        name for name in watched if name not in new or new[name].get("replicas", 1) == 0
+    ]
+
+
+def _rolls(push: Push, new: dict[str, Any], watched: Sequence[str]) -> bool:
+    """Whether a push of PilotDeploy, by what its commit gives the Deployments, changes
+    the pod of one that is to be watched."""
     synced = json.loads(_out(PILOT_DEV))["status"]["history"][-1]["revision"]
-    old = _pod_templates(push.repo, synced)
-    new = _pod_templates(push.repo, push.commit)
-    # The chart renders no Core where the stage's values pin no image of it.
-    rolled = [name for name in deployments if old.get(name) != new.get(name)]
+    old = _deployments(push.repo, synced)
+    rolled = [
+        name
+        for name in watched
+        if name not in old or old[name]["template"] != new[name]["template"]
+    ]
     _say(
         f"{push.commit[:12]} gives {' and '.join(rolled) or 'neither Deployment'}"
         f" another pod than pilot-dev runs since it synced {synced[:12]}"
@@ -163,16 +187,30 @@ def _roll_check() -> ModuleType:
     return module
 
 
+def _down(check: ModuleType) -> list[str]:
+    """Those to watch that the stage gives no pod, or has not. A listing that fails
+    raises a SubprocessError."""
+    listed = subprocess.run(
+        DEPLOYMENTS, capture_output=True, text=True, check=True, timeout=check.LIST_LIMIT
+    )
+    pods = dict(line.split() for line in listed.stdout.splitlines())
+    return [name for name in check.WATCHED if pods.get(name, "0") == "0"]
+
+
 def _has_pods(check: ModuleType) -> bool:
     """Whether each Deployment has a pod to watch, by the last listing that was
     answered: ready ones as soon as they stand, the only one there is of either
-    once the wait is over."""
+    once the wait is over. Where one is to have none, nobody waits for it."""
     deadline = time.monotonic() + STANDS_WITHIN
     answered: list[Any] | None = None
     waiting = False
     while True:
         over = time.monotonic() >= deadline
         try:
+            if down := _down(check):
+                none = " and ".join(down)
+                _say(f"pilot-dev gives {none} no pod, as a stage that is held down")
+                return False
             answered = check._pods()
         except subprocess.SubprocessError:
             if over and answered is None:
@@ -189,10 +227,19 @@ def _has_pods(check: ModuleType) -> bool:
 
 def _is_watched(push: Push, check: ModuleType) -> bool:
     """Whether the push goes through the roll check."""
+    new = {}
+    if push.repo.name == "PilotDeploy":
+        new = _deployments(push.repo, push.commit)
+        if down := _taken_down(new, check.WATCHED):
+            _say(
+                f"{push.commit[:12]} gives {' and '.join(down)} no pod on pilot-dev:"
+                " a plain push, with no roll to check"
+            )
+            return False
     if not _has_pods(check):
         _say("pilot-dev lacks a pod to watch: a plain push, with no roll check")
         return False
-    if push.repo.name == "PilotDeploy" and not _rolls(push, check.WATCHED):
+    if new and not _rolls(push, new, check.WATCHED):
         _say("nothing rolls: a plain push, with no roll check")
         return False
     return True
