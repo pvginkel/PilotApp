@@ -51,8 +51,8 @@ test.describe('The handle step', () => {
 
   test('refuses a handle off the pattern, Pilot’s and a taken one, with the reason, and stays', { tag: '@wire' }, async ({ page, people, shell, handleStep, usage }) => {
     const taken = makeUnique('taken', 8);
-    await people.other(taken);
     await people.firstSignIn({ name: 'Ada Lovelace' });
+    await people.other(taken);
     await shell.open();
 
     const refusals = [

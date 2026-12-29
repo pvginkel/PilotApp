@@ -2,7 +2,8 @@
  * A page's beat (use-app-page.ts; F147; DB 312): none before its person's first input and before
  * their handle, then at once, every thirty seconds while they are active and at once when what the
  * page shows changes, naming the project it shows, none at an address of none (F147), and none while
- * the dashboard or Chat shows (F160.5, F175.3); after two minutes without input its away.
+ * the dashboard or Chat shows (F160.5, F175.3); after two minutes without input its away. By each of
+ * its beats the page is in use, and by nothing else.
  */
 
 import { expect, test, vi } from 'vitest';
@@ -24,7 +25,9 @@ interface Shown {
 async function page(first: Shown) {
   const sent: unknown[][] = [];
   let opened = 0;
+  const inUse = vi.fn();
   const sends = {
+    inUse,
     open: vi.fn(async (project: string | null) => {
       sent.push(['open', project]);
       return `page-${++opened}`;
@@ -43,6 +46,8 @@ async function page(first: Shown) {
   return {
     /** What it sent since the last look. */
     sent: () => sent.splice(0),
+    /** How often it was in use. */
+    used: () => inUse.mock.calls.length,
     shows: (next: Shown) => screen.rerender(<Page {...next} />),
   };
 }
@@ -122,4 +127,24 @@ test('it beats nothing at the handle step', async () => {
   await input();
   await advance(31_000);
   expect(sent()).toEqual([]);
+});
+
+test('it is in use at each of its beats, and at no moment between them or once it sent its away', async () => {
+  stopClock(undefined, { performance: true });
+  const { used } = await page({});
+  await advance(31_000);
+  expect(used()).toBe(0);
+
+  await input();
+  expect(used()).toBe(1);
+  await input();
+  await advance(29_999);
+  expect(used()).toBe(1);
+  await advance(1);
+  expect(used()).toBe(2);
+
+  await advance(600_000);
+  const last = used();
+  await advance(3_600_000);
+  expect(used()).toBe(last);
 });

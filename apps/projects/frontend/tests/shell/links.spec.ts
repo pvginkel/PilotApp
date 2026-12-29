@@ -22,10 +22,10 @@ test.describe('Links in text', () => {
     projectList,
     links,
   }) => {
+    const me = await people.signIn();
     await links.set({ environment_link_base_url: `${backendUrl}/kubecoder` });
     const lab = { id: makeUnique('env'), name: `${makeUnique('Lab')}-1` };
     await links.environment(lab.id, lab.name);
-    const me = await people.signIn();
     const onScreen = await projects.make({ name: makeUnique('On screen'), members: [me.handle!] });
     const name = `${makeUnique('Port')} to pvginkel/Example`;
     await projects.make({ name, members: [me.handle!], tasks: [{ id: 'a', title: `Restart ${lab.name}`, status: 'in_progress' }] });

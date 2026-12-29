@@ -14,6 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, type APIRequestContext, type Page, type PlaywrightWorkerArgs } from '@playwright/test';
 import type { components } from '@/lib/api/generated/types';
 import type { Chats } from './chats';
+import { createSession } from './helpers/auth-factory';
 import { makeUniqueToken } from './helpers';
 
 type Conversation = components['schemas']['ConversationSchema.38a7d5c'];
@@ -75,6 +76,7 @@ export class Conversations {
   constructor(
     private readonly page: Page,
     private readonly backendUrl: string,
+    private readonly frontendUrl: string,
     private readonly chats: Chats,
     private readonly playwright: PlaywrightWorkerArgs['playwright'],
   ) {}
@@ -97,8 +99,7 @@ export class Conversations {
       baseURL: this.backendUrl,
       extraHTTPHeaders: { 'X-Pilot-Environment': environment, ...(session === undefined ? {} : { 'X-Pilot-Session': session }) },
     });
-    const signedIn = await request.post('/api/projects/testing/auth/session', { data: { subject, name: 'KubeCoder fleet', roles: ['editor'] } });
-    expect(signedIn.ok(), await signedIn.text()).toBe(true);
+    await createSession(request, this.frontendUrl, { subject, name: 'KubeCoder fleet', roles: ['editor'] });
     const caller = new Caller(request, this.chats);
     this.callers.push(caller);
     return { caller, environment };

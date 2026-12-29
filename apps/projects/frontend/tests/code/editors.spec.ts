@@ -3,8 +3,7 @@
  * worker's own editors' proxy to a fake editor: its page and its WebSocket; Pilot's cookies and the
  * gate's token, which go only where they must; a script of the editor's page, which calls Pilot's
  * API as Pilot's own does; and the one line of Pilot's for whoever is not signed in. The workers'
- * proxies check no sign-in, as their backends do not, so that line comes from one more proxy, whose
- * check is on. The lines where an editor cannot answer are codeproxy/internal/proxy/refusal_test.go's.
+ * proxies check no sign-in, so that line comes from one more proxy, whose check is on. The lines where an editor cannot answer are codeproxy/internal/proxy/refusal_test.go's.
  */
 
 import type { BrowserContext, Page, Response } from '@playwright/test';
@@ -12,8 +11,10 @@ import { startCodeProxy, FAKE_EDITOR_TOKEN } from '../support/code-proxy';
 import { expect, test } from '../support/fixtures';
 import { startFrontend } from '../support/process/servers';
 
-/** Pilot's sign-in, the cookie every request to its origin carries (docs/sign-in.md). */
+/** Pilot's sign-in, the cookie that a request to its origin is let in by (docs/sign-in.md). */
 const SIGN_IN = 'access_token';
+/** All that a sign-in leaves in the browser, and that every request to Pilot's origin carries. */
+const SIGN_IN_COOKIES = [SIGN_IN, 'id_token', 'refresh_token'];
 
 /** The names of the cookies in a `Cookie` header's lines. */
 const cookieNames = (lines: string[]) => lines.flatMap((line) => line.split('; ')).map((cookie) => cookie.split('=')[0]);
@@ -103,7 +104,7 @@ test.describe("An environment's editor", () => {
 
     const asked = page.waitForRequest('**/api/projects/ui/people/self');
     expect(await call(page, 'GET', '/api/projects/ui/people/self')).toEqual(pilots);
-    expect(cookieNames([(await (await asked).allHeaders()).cookie])).toEqual([SIGN_IN]);
+    expect(cookieNames([(await (await asked).allHeaders()).cookie]).sort()).toEqual(SIGN_IN_COOKIES);
 
     const switched = await call(page, 'PUT', '/api/projects/ui/people/self/alarms', { alarms: false });
     expect(switched).toEqual({ status: 200, answer: expect.objectContaining({ handle: person.handle, alarms: false }) });
@@ -111,12 +112,13 @@ test.describe("An environment's editor", () => {
 });
 
 test.describe('An editor for someone not signed in', () => {
-  test('is the sign-in line, whose Open Pilot opens the home in the whole window, out of a frame', { tag: '@auth' }, async ({ appLogs, backendUrl, frontendLogs, page, people, shell }) => {
+  test('is the sign-in line, whose Open Pilot opens the home in the whole window, out of a frame', { tag: '@auth' }, async ({ _serviceManager, appLogs, backendUrl, frontendLogs, page, people, shell }) => {
     // Nothing answers as Keycloak, so this proxy has no key to check a sign-in by and refuses everyone.
     const { workerIndex } = test.info();
     const signIn = { issuerUrl: 'http://127.0.0.1:9/realms/example', siteUrl: 'http://127.0.0.1' };
     const proxy = await startCodeProxy({ workerIndex, backendUrl, logs: appLogs, signIn });
-    const frontend = await startFrontend({ workerIndex, backendUrl, logs: frontendLogs, env: { CODE_PROXY_URL: proxy.url } }).catch(
+    const env = { ..._serviceManager.app.frontendEnv, CODE_PROXY_URL: proxy.url };
+    const frontend = await startFrontend({ workerIndex, backendUrl, logs: frontendLogs, env }).catch(
       async (error: unknown) => {
         await proxy.dispose();
         throw error;

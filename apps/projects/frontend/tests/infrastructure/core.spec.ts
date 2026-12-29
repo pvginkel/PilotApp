@@ -1,8 +1,8 @@
 /**
  * The Core that each worker runs beside its backend (tests/support/core.ts), as the page's origin reaches
- * it: someone who signs in there is who its auth/self names, by the cookies of the browser. The page asks
- * nothing of it yet, so the requests are the browser's own, sent beside the page. That a Core refused
- * its port starts on another is server-start.spec.ts's.
+ * it: someone who signs in there is who its auth/self names, by the cookies of the browser. The requests
+ * are the browser's own, sent beside the page; what the page makes of its sign-in is
+ * tests/shell/sign-in.spec.ts's. That a Core refused its port starts on another is server-start.spec.ts's.
  */
 
 import { randomUUID } from 'node:crypto';

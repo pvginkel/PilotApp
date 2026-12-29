@@ -1,9 +1,9 @@
 /**
- * A spec's page as its device (F94, F142, F147): a push handed to its service worker as a push
- * service hands it (CDP `ServiceWorker.deliverPushMessage`), the notifications standing there
- * (`getNotifications()`), and its visibility, which a headless page never changes by itself:
- * `hide()` and `foreground()` set what the page reads of it and tell it, as a browser does. A push
- * shows only in Chromium's full build with the notifications permission granted
+ * A spec's page as its device (F94, F142, F147): its service worker's control of it, a push handed
+ * to that worker as a push service hands it (CDP `ServiceWorker.deliverPushMessage`), the
+ * notifications standing there (`getNotifications()`), and its visibility, which a headless page
+ * never changes by itself: `hide()` and `foreground()` set what the page reads of it and tell it, as
+ * a browser does. A push shows only in Chromium's full build with the notifications permission granted
  * (`test.use({ channel: 'chromium', permissions: ['notifications'] })`): the suite's headless shell
  * keeps the permission denied and shows none.
  */
@@ -43,6 +43,16 @@ export class Device {
   private cdp: Promise<{ session: CDPSession; registrationId: string }> | null = null;
 
   constructor(private readonly page: Page) {}
+
+  /** Resolves once the service worker controls the page. */
+  async controlled(): Promise<void> {
+    await this.page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+      if (!navigator.serviceWorker.controller) {
+        await new Promise((resolve) => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
+      }
+    });
+  }
 
   /**
    * Hands `push` to the page's service worker, resolving once it stands on the device. Headless

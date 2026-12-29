@@ -66,6 +66,7 @@ export const SHARED = [
   'hooks/use-toast',
   'lib/file-size',
   'lib/keys',
+  'lib/sign-in',
   'lib/swallow', // the dashboard's alone to use, and of any drag
   'lib/utils',
   'lib/zoom',

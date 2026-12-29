@@ -29,6 +29,8 @@ async function streamsAnswered(request: APIRequestContext, backendUrl: string): 
 }
 
 test.describe('SSE connectivity', () => {
+  test.beforeEach(({ auth }) => auth.createSession({ roles: ['editor'] }));
+
   test('opens the SharedWorker’s stream at the screen’s own address', { tag: ['@preview', '@build'] }, async ({
     page,
     frontendUrl,

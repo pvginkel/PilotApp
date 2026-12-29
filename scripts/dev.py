@@ -3,7 +3,9 @@
 
 Usage:
     ./scripts/dev.py                    # start all services
-    ./scripts/dev.py backend frontend   # start a subset (positional; honcho's -e is --env, not --except)
+    ./scripts/dev.py core-backend backend frontend
+                                        # start a subset (positional; honcho's -e is --env, not --except):
+                                        # the page signs in at Core's backend
     ./scripts/dev.py stop               # stop a running stack from another shell
 
 Reads the repo-root Procfile.dev: today's app, and Core's backend, which it

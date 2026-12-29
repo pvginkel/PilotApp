@@ -14,6 +14,8 @@ import type { ServerHandle } from './process/service';
 export interface AppServices {
   /** Settings of the worker's frontend server. */
   readonly frontendEnv: NodeJS.ProcessEnv;
+  /** Settings of the worker's backend that only its services know. */
+  readonly backendEnv: NodeJS.ProcessEnv;
   /** Where the fake editor stands, which every environment's editor in the worker's fleet is. */
   readonly fakeEditorUrl: string;
   dispose(): Promise<void>;
@@ -41,6 +43,8 @@ export async function startAppServices(options: {
     const core = await kept(startCore(options));
     return {
       frontendEnv: { CODE_PROXY_URL: codeProxy.url, CORE_URL: core.url },
+      // With it the backend's sign-in is on, and a token is good there that is good at the worker's Core.
+      backendEnv: { CORE_URL: core.url },
       fakeEditorUrl: fakeEditor.url,
       dispose,
     };

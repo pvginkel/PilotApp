@@ -22,9 +22,9 @@ test.describe('A tab’s badge', () => {
     projects,
     projectList,
   }) => {
+    const me = await people.signIn();
     const ben = makeUnique('ben', 8);
     await people.other(ben, 'Ben Example');
-    const me = await people.signIn();
     const name = makeUnique('Badge');
     const id = await projects.makeWithSession({ name, members: [me.handle!, ben] });
     await projects.place(id, { kind: 'question', title: 'Which lake?', text: QUESTION });

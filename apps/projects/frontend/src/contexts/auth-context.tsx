@@ -3,13 +3,15 @@
  * Authentication context and provider.
  * Provides auth state to the component tree with test instrumentation.
  *
- * Note: The openapi-fetch middleware in client.ts is the SOLE authority for
- * 401-to-login redirects. This provider does NOT redirect on 401 --
- * it only surfaces auth state for the AuthGate and other consumers.
+ * Note: The page's sign-in in fetch-extensions.ts, by which every call goes, is
+ * the SOLE authority for redirects to the login. This provider does NOT redirect
+ * on 401 -- it only surfaces auth state for the AuthGate and other consumers.
  */
 
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
-import { useAuth, type UserInfo } from '@/hooks/use-auth';
+import { useAuth } from '@/hooks/use-auth';
+import { LOGOUT_URL } from '@/lib/auth-redirect';
+import type { UserInfo } from '@/lib/auth-state';
 import { isTestMode } from '@/lib/config/test-mode';
 import { emitTestEvent } from '@/lib/test/event-emitter';
 import { TestEventKind, type UiStateTestEvent } from '@/lib/test/test-events';
@@ -21,7 +23,7 @@ export interface AuthContextValue {
   user: UserInfo | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  /** True when /api/projects/ui/auth/self returns 403 — user is authenticated but has no app roles. */
+  /** True when /api/core/ui/auth/self returns 403 — user is authenticated but has no app roles. */
   isForbidden: boolean;
   error: Error | null;
   logout: () => void;
@@ -50,13 +52,13 @@ interface AuthProviderProps {
  * Perform logout by navigating to the logout endpoint.
  */
 function performLogout(): void {
-  window.location.href = '/api/projects/ui/auth/logout';
+  window.location.href = LOGOUT_URL;
 }
 
 /**
  * AuthProvider component.
  * Fetches auth state on mount and provides it via context.
- * Does NOT handle 401 redirects -- that is the middleware's job.
+ * Does NOT handle 401 redirects -- that is the job of the page's sign-in.
  */
 export function AuthProvider({ children }: AuthProviderProps) {
   const { user, isLoading, isAuthenticated, isForbidden, error, refetch } = useAuth();

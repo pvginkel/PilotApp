@@ -11,10 +11,16 @@ const __dirname = path.dirname(__filename);
 
 const OUTPUT_DIR = path.join(__dirname, '../src/lib/api/generated');
 const TYPES_FILE = path.join(OUTPUT_DIR, 'types.ts');
+const CORE_TYPES_FILE = path.join(OUTPUT_DIR, 'core-types.ts');
 const CLIENT_FILE = path.join(OUTPUT_DIR, 'client.ts');
 const HOOKS_FILE = path.join(OUTPUT_DIR, 'hooks.ts');
 const ROLES_FILE = path.join(OUTPUT_DIR, 'roles.ts');
 const ROLE_MAP_FILE = path.join(OUTPUT_DIR, 'role-map.json');
+
+const SPEC_FILE = path.join(__dirname, '..', 'openapi-cache', 'openapi.json');
+// The description of the API of Core's own screen, where this app's page signs in: a copy of Core's
+// committed one, which scripts/regenerate-openapi.py --app core writes with it.
+const CORE_SPEC_FILE = path.join(__dirname, '..', 'openapi-core', 'ui.json');
 
 /**
  * Ensures output directory exists
@@ -28,13 +34,10 @@ function ensureOutputDir() {
 }
 
 /**
- * Generates TypeScript types from OpenAPI spec
+ * Generates the TypeScript types of an OpenAPI spec
  */
-function generateTypes() {
+function generateTypes(specFile, typesFile) {
   console.log('🔄 Generating TypeScript types...');
-
-  // Write spec to temporary file for openapi-typescript
-  const specFile = path.join(__dirname, '..', 'openapi-cache', 'openapi.json');
 
   try {
     // Run openapi-typescript to generate types.
@@ -45,7 +48,7 @@ function generateTypes() {
     // `required` entry; openapi-typescript 7's default would make those
     // request fields required on the TypeScript side.
     execSync(
-      `npx openapi-typescript ${specFile} --default-non-nullable false --output ${TYPES_FILE}`,
+      `npx openapi-typescript ${specFile} --default-non-nullable false --output ${typesFile}`,
       { stdio: 'inherit' },
     );
 
@@ -56,36 +59,21 @@ function generateTypes() {
 }
 
 /**
- * Generates openapi-fetch client with auth middleware
+ * Generates the openapi-fetch client
  */
 function generateClient() {
   console.log('🔄 Generating API client...');
 
   const clientContent = `// Generated API client - do not edit manually
-import createClient, { type Middleware } from 'openapi-fetch';
+import createClient from 'openapi-fetch';
 import type { paths } from './types';
-import { buildLoginUrl } from '@/lib/auth-redirect';
 import { appFetch } from '@/lib/api/fetch-extensions';
-
-// Middleware to intercept 401 responses and redirect to login
-const authMiddleware: Middleware = {
-  async onResponse({ response }) {
-    if (response.status === 401) {
-      // Redirect to login, preserving the current URL
-      window.location.href = buildLoginUrl();
-    }
-    return response;
-  },
-};
 
 // Create the main API client; every request goes through the app's fetch
 export const api = createClient<paths>({
   baseUrl: '',
   fetch: appFetch,
 });
-
-// Register auth middleware
-api.use(authMiddleware);
 
 // Export types for convenience
 export type * from './types';
@@ -609,7 +597,8 @@ async function generateAPI(options = {}) {
     });
 
     // Generate all the files
-    generateTypes();
+    generateTypes(SPEC_FILE, TYPES_FILE);
+    generateTypes(CORE_SPEC_FILE, CORE_TYPES_FILE);
     generateClient();
     generateHooks(spec);
     generateRoles(spec);
@@ -617,6 +606,7 @@ async function generateAPI(options = {}) {
     console.log('✅ API code generation completed successfully!');
     console.log(`   Generated files:`);
     console.log(`   - ${TYPES_FILE}`);
+    console.log(`   - ${CORE_TYPES_FILE}`);
     console.log(`   - ${CLIENT_FILE}`);
     console.log(`   - ${HOOKS_FILE}`);
     console.log(`   - ${ROLES_FILE}`);

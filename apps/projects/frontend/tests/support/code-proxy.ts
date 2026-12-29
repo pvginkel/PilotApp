@@ -73,8 +73,8 @@ export function startFakeEditor(options: ProgramOptions): Promise<ServerHandle> 
 
 /**
  * The editors' proxy on the fake controller of the backend at `backendUrl`, which it asks nothing
- * until it is asked for an editor. Its check of the sign-in is off, as the backend's is, unless
- * `signIn` names the Keycloak that signs one.
+ * until it is asked for an editor. Its check of the sign-in is off, unless `signIn` names the
+ * Keycloak that signs one.
  */
 export function startCodeProxy(
   options: ProgramOptions & { backendUrl: string; signIn?: { issuerUrl: string; siteUrl: string } },

@@ -22,6 +22,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, type APIRequestContext, type Page, type PlaywrightWorkerArgs } from '@playwright/test';
 import type { components } from '@/lib/api/generated/types';
 import type { Controller } from './controller';
+import { createSession } from './helpers/auth-factory';
 import { slugOf } from './projects';
 
 type Sent = components['schemas']['ChatTurnSchema.f9d9b43'];
@@ -66,10 +67,9 @@ export class OtherPerson {
     readonly handle: string,
   ) {}
 
-  static async signIn(playwright: PlaywrightWorkerArgs['playwright'], backendUrl: string, name: string, handle: string): Promise<OtherPerson> {
+  static async signIn(playwright: PlaywrightWorkerArgs['playwright'], backendUrl: string, frontendUrl: string, name: string, handle: string): Promise<OtherPerson> {
     const request = await playwright.request.newContext({ baseURL: backendUrl });
-    const session = await request.post('/api/projects/testing/auth/session', { data: { subject: `other-${randomUUID()}`, name, roles: ['editor'] } });
-    expect(session.ok(), await session.text()).toBe(true);
+    await createSession(request, frontendUrl, { subject: `other-${randomUUID()}`, name, roles: ['editor'] });
     const chosen = await request.post('/api/projects/ui/people/self/handle', { data: { handle } });
     expect(chosen.status(), await chosen.text()).toBe(201);
     return new OtherPerson(request, handle);
@@ -111,17 +111,14 @@ export class OtherPerson {
  * fake controller, then the store its record names (POST /api/projects/testing/environments),
  * through a request context of the harness's own, signed in.
  */
-export async function recordStore(playwright: PlaywrightWorkerArgs['playwright'], backendUrl: string): Promise<void> {
+export async function recordStore(playwright: PlaywrightWorkerArgs['playwright'], backendUrl: string, frontendUrl: string): Promise<void> {
   const request = await playwright.request.newContext({ baseURL: backendUrl });
   try {
     const added = await request.post('/api/projects/testing/controller/fake/add-environment', {
       data: { env_id: STORE_ENVIRONMENT, repo: STORE_REPOSITORY, status: 'running', exempt: true },
     });
     expect(added.status(), await added.text()).toBe(204);
-    const session = await request.post('/api/projects/testing/auth/session', {
-      data: { subject: `harness-${randomUUID()}`, name: 'Harness', roles: ['editor'] },
-    });
-    expect(session.ok(), await session.text()).toBe(true);
+    await createSession(request, frontendUrl, { subject: `harness-${randomUUID()}`, name: 'Harness', roles: ['editor'] });
     const recorded = await request.post('/api/projects/testing/environments', { data: { id: STORE_ENVIRONMENT, name: 'PilotProjects', store: true } });
     expect(recorded.status(), await recorded.text()).toBe(201);
   } finally {
@@ -137,6 +134,7 @@ export class Chats {
   constructor(
     private readonly page: Page,
     private readonly backendUrl: string,
+    private readonly frontendUrl: string,
     private readonly controller: Controller,
     private readonly playwright: PlaywrightWorkerArgs['playwright'],
   ) {}
@@ -326,7 +324,7 @@ export class Chats {
 
   /** Another person, a member or not, signed in on a connection of their own. */
   async other(name: string, handle: string): Promise<OtherPerson> {
-    const person = await OtherPerson.signIn(this.playwright, this.backendUrl, name, handle);
+    const person = await OtherPerson.signIn(this.playwright, this.backendUrl, this.frontendUrl, name, handle);
     this.others.push(person);
     return person;
   }

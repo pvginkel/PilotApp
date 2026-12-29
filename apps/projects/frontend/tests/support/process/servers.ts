@@ -76,6 +76,7 @@ export async function startServices(
         port,
         frontendUrl: frontend.url,
         frontendVersionUrl: `${frontend.url}/version.json`,
+        env: app.backendEnv,
       });
       options.backendLogs.log(`Backend listening on ${backend.url}`);
       return { backend, frontend, app };
@@ -106,6 +107,8 @@ export async function startBackend(
     /** The origin of the frontend it serves, the stage's address its links are on. */
     frontendUrl: string;
     frontendVersionUrl?: string;
+    /** Settings that the app's own services give it. */
+    env?: NodeJS.ProcessEnv;
   }
 ): Promise<BackendServerHandle> {
   const port =
@@ -140,15 +143,14 @@ export async function startBackend(
     streamLogs: options.streamLogs === true,
     env: {
       ...process.env,
-      // Disable real OIDC in tests — the testing service endpoints
-      // (/api/projects/testing/auth/*) provide auth simulation regardless of this flag.
-      // Without this override, OIDC_ENABLED=true from .env causes the
-      // before_request hook to attempt real token validation → 401.
+      // The sign-in routes of the backend's own, which the page has no use for, stay off whatever a
+      // developer's .env says.
       OIDC_ENABLED: 'false',
       ...(options.frontendVersionUrl
         ? { FRONTEND_VERSION_URL: options.frontendVersionUrl }
         : {}),
       ...loadAppBackendEnv(`http://${HOSTNAME}:${port}`, options.frontendUrl),
+      ...options.env,
     },
   });
 }

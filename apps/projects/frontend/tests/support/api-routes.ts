@@ -1,9 +1,11 @@
 /**
  * The routes of the API, by the description the backend commits (openapi-cache/openapi.json), which a test of the
- * backend's holds to them. An address that has moved answers `404`, as a thing that is gone does, and a look at the
- * page's requests for one at such an address finds none. So every request a page makes to the API is held to the
- * routes (route-guard.ts), and a spec that says one was not made, or that holds or picks the page's
- * requests by their path, takes the path from `apiPath()`, which throws where no route has it.
+ * backend's holds to them, and of the API of Core's own screen, where the page signs in, by its copy
+ * (openapi-core/ui.json), which a test of Core's backend holds to Core's. An address that has moved answers
+ * `404`, as a thing that is gone does, and a look at the page's requests for one at such an address finds none.
+ * So every request a page makes to an API is held to the routes and to those that are the page's to ask
+ * (route-guard.ts), and a spec that says one was not made, or that holds or picks the page's requests by their
+ * path, takes the path from `apiPath()`, which throws where no route has it.
  */
 
 import { readFileSync } from 'node:fs';
@@ -22,7 +24,13 @@ interface Route {
   open: boolean;
 }
 
-const DESCRIPTION = resolve(import.meta.dirname, '../../openapi-cache/openapi.json');
+const DESCRIPTIONS = ['openapi-cache/openapi.json', 'openapi-core/ui.json'].map((file) => resolve(import.meta.dirname, '../..', file));
+
+/** Where the API answers the screen. */
+const SCREENS = '/api/projects/ui/';
+
+/** All that the page asks of Core: the way to sign in and the way out, who is signed in, and a renewal. */
+const OF_CORE = ['GET /api/core/ui/auth/login', 'GET /api/core/ui/auth/logout', 'GET /api/core/ui/auth/self', 'POST /api/core/ui/auth/renew'];
 
 const ANY = /^.+$/;
 
@@ -35,7 +43,7 @@ const FORMATS: Record<string, RegExp> = {
 let read: Route[] | undefined;
 
 function routes(): Route[] {
-  read ??= Object.entries((JSON.parse(readFileSync(DESCRIPTION, 'utf8')) as Description).paths).flatMap(([path, operations]) =>
+  read ??= DESCRIPTIONS.flatMap((file) => Object.entries((JSON.parse(readFileSync(file, 'utf8')) as Description).paths)).flatMap(([path, operations]) =>
     Object.entries(operations).map(([method, { parameters = [] }]) => {
       const formats = new Map(parameters.filter((each) => each.in === 'path').map(({ name, schema }) => [`{${name}}`, schema.format ?? '']));
       const parts = path.split('/');
@@ -59,6 +67,11 @@ function takes({ parts, open }: Route, path: string): boolean {
 /** Whether the API has a route for a request of `method` to `path`. */
 export function isRouted(method: string, path: string): boolean {
   return routes().some((route) => route.method === method && takes(route, path));
+}
+
+/** Whether a request of `method` to `path` is the page's to make: at the screen's own address, or one of those to Core. */
+export function isThePages(method: string, path: string): boolean {
+  return path.startsWith(SCREENS) || OF_CORE.includes(`${method} ${path}`);
 }
 
 /** `path`, an address of the API's, `*` in it standing for any one part. Throws where no route has it. */

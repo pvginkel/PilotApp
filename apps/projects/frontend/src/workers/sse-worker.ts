@@ -308,7 +308,7 @@ function createEventSource(): void {
   // (`{"status": <code>, "message": "<text>"}`) when it refused the stream
   // (401/403), then ends the stream. Terminal: close the EventSource, stop
   // retrying, and tell every tab. The tabs refresh the session through
-  // /api/projects/ui/auth/self and send `reconnect` when it is valid.
+  // /api/core/ui/auth/self and send `reconnect` when it is valid.
   eventSource.addEventListener('rejected', (event) => {
     let status = 0;
     let message = 'Unknown';

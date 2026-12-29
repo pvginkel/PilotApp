@@ -30,6 +30,7 @@ import { expect, type APIRequestContext, type APIResponse, type Page, type Playw
 import type { components } from '@/lib/api/generated/types';
 import { FAKE_CONTROLLER_TOKEN } from './backend-env-extensions';
 import { makeUnique } from './helpers';
+import { createSession } from './helpers/auth-factory';
 import { usageAnswer, type Shares, type UsageAnswer } from './usage-answer';
 
 type Usage = components['schemas']['UsageSchema.221d78e'];
@@ -75,6 +76,9 @@ const FLEET_RESTARTS = /^pilot_job_restarts_total\{job="fleet"\} (\S+)$/m;
 
 const BACKEND_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..', process.env.BACKEND_ROOT || '../backend');
 
+// The harness renews no sign-in, so its own outlasts the worker: a day, in seconds.
+const PAST_THE_WORKER = 86_400;
+
 /** An invented turn's lines, as `claude` prints them. */
 export function rawTurn(name: RawTurn): string[] {
   const text = readFileSync(resolve(BACKEND_ROOT, 'tests/fixtures/raw', `${name}.jsonl`), 'utf-8');
@@ -85,12 +89,9 @@ export function rawTurn(name: RawTurn): string[] {
 export class Conditions {
   private constructor(private readonly request: APIRequestContext) {}
 
-  static async open(playwright: PlaywrightWorkerArgs['playwright'], backendUrl: string): Promise<Conditions> {
+  static async open(playwright: PlaywrightWorkerArgs['playwright'], backendUrl: string, frontendUrl: string): Promise<Conditions> {
     const request = await playwright.request.newContext({ baseURL: backendUrl });
-    const response = await request.post('/api/projects/testing/auth/session', {
-      data: { subject: makeUnique('harness'), name: 'Harness', roles: ['editor'] },
-    });
-    expect(response.ok(), await response.text()).toBe(true);
+    await createSession(request, frontendUrl, { subject: makeUnique('harness'), name: 'Harness', roles: ['editor'], expiresIn: PAST_THE_WORKER });
     return new Conditions(request);
   }
 

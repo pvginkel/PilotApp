@@ -2,7 +2,8 @@
  * The PWA shell (F95), its title src/index-html.test.ts's: the manifest the page head names and its icons, with no
  * colour for the browser's bar, the page head's own (layout.spec.ts); and the service worker that
  * caches nothing, answers a navigation the network does not with one line, and never answers a
- * request under /api/, or under /code/, the environments' editors (F194.7).
+ * request under /api/, but an attachment's (sign-in.spec.ts), or under /code/, the environments'
+ * editors (F194.7).
  */
 
 import type { BrowserContext, Page } from '@playwright/test';
@@ -10,18 +11,6 @@ import { test, expect } from '../support/fixtures';
 import { expectConsoleError } from '../support/helpers';
 
 const UNREACHABLE = 'Pilot is unreachable. Try again when you are back on the network.';
-
-/** Resolves once the service worker controls the page. */
-async function controlled(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready;
-    if (!navigator.serviceWorker.controller) {
-      await new Promise((resolve) =>
-        navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }),
-      );
-    }
-  });
-}
 
 /** Takes the network down; a request the page has in flight then fails in its console. */
 async function goOffline(page: Page, context: BrowserContext): Promise<void> {
@@ -80,8 +69,8 @@ test.describe('The PWA shell', () => {
     expect(errors).toEqual([]);
   });
 
-  test('controls the whole app from the root and caches nothing', { tag: '@platform' }, async ({ page, shell }) => {
-    await controlled(page);
+  test('controls the whole app from the root and caches nothing', { tag: '@platform' }, async ({ page, shell, device }) => {
+    await device.controlled();
     const registration = await page.evaluate(async () => {
       const ready = await navigator.serviceWorker.ready;
       return { script: ready.active!.scriptURL, scope: ready.scope };
@@ -97,8 +86,8 @@ test.describe('The PWA shell', () => {
     expect(await page.evaluate(() => caches.keys())).toEqual([]);
   });
 
-  test('answers a navigation with one line while the network is down', { tag: '@platform' }, async ({ context, page, shell }) => {
-    await controlled(page);
+  test('answers a navigation with one line while the network is down', { tag: '@platform' }, async ({ context, page, shell, device }) => {
+    await device.controlled();
 
     await goOffline(page, context);
     await page.reload();
@@ -110,8 +99,8 @@ test.describe('The PWA shell', () => {
     await expect(shell.topBar).toBeVisible();
   });
 
-  test('never answers a request under /api/', { tag: '@platform' }, async ({ context, page }) => {
-    await controlled(page);
+  test('never answers a request under /api/', { tag: '@platform' }, async ({ context, page, device }) => {
+    await device.controlled();
 
     expect((await page.goto('/profile'))!.fromServiceWorker()).toBe(true);
     expect((await page.goto('/api/projects/ui/people/self'))!.fromServiceWorker()).toBe(false);
@@ -120,8 +109,8 @@ test.describe('The PWA shell', () => {
     await expect(page.goto('/api/projects/ui/people/self')).rejects.toThrow('net::ERR_INTERNET_DISCONNECTED');
   });
 
-  test('never answers a request under /code/, an editor’s page load or its frame’s', { tag: '@platform' }, async ({ context, editors, page }) => {
-    await controlled(page);
+  test('never answers a request under /code/, an editor’s page load or its frame’s', { tag: '@platform' }, async ({ context, editors, page, device }) => {
+    await device.controlled();
     const { path } = await editors.running();
 
     const framed = page.waitForResponse((response) => new URL(response.url()).pathname === path);

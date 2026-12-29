@@ -4,7 +4,9 @@
  * stage isn't `prd`, or when the backend runs with HOMELAB_INTERNAL).
  */
 
-import { useGetAuthSelf, useGetUiSetup } from '@/lib/api/generated/hooks';
+import { useQuery } from '@tanstack/react-query';
+import { useGetUiSetup } from '@/lib/api/generated/hooks';
+import { selfQuery } from '@/lib/api/self';
 
 export interface UiSetup {
   /** Deployment stage: `local-dev`, `dev`, `uat`, `prd`, `local-tst` or `tst`. */
@@ -22,12 +24,13 @@ export interface UiSetup {
  */
 export function useUiSetup(): UiSetup | null {
   // The toast container renders outside AuthProvider, so the sign-in state
-  // comes from AuthProvider's /api/projects/ui/auth/self query in the cache. Disabled,
+  // comes from AuthProvider's /api/core/ui/auth/self query in the cache. Disabled,
   // this observer never fetches it itself. Asking for the UI setup before
-  // sign-in would trip the API client's 401-to-login redirect.
-  const { isSuccess: isSignedIn } = useGetAuthSelf(undefined, { enabled: false });
+  // sign-in would lead to the login. Signed in is who was read once, whatever a
+  // later read of them comes to.
+  const { data: self } = useQuery({ ...selfQuery, enabled: false });
   const { data, isSuccess } = useGetUiSetup(undefined, {
-    enabled: isSignedIn,
+    enabled: self !== undefined,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
   });

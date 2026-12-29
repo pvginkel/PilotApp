@@ -13,6 +13,7 @@ import { test, expect } from '../support/fixtures';
 import { waitForUiState } from '../support/helpers';
 
 const SUBSCRIPTIONS = '/api/projects/ui/people/self/push-subscriptions';
+const SIGN_OUT = '/api/core/ui/auth/logout';
 
 /** The next write of this browser's subscription, by method. */
 function subscriptionWrite(page: Page, method: 'POST' | 'DELETE'): Promise<Request> {
@@ -33,7 +34,7 @@ test.describe('The profile page', () => {
 
     // This browser has no subscription to remove.
     await shell.user.click();
-    const signOut = page.waitForRequest((request) => request.url().includes('/api/projects/ui/auth/logout'));
+    const signOut = page.waitForRequest(isRequestTo(SIGN_OUT));
     await shell.signOut.click();
     await signOut;
   });
@@ -154,11 +155,11 @@ test.describe("The profile page's notifications switch", () => {
     const sent: string[] = [];
     page.on('request', (request) => {
       const { pathname } = new URL(request.url());
-      if (pathname === SUBSCRIPTIONS || pathname === '/api/projects/ui/auth/logout') sent.push(`${request.method()} ${pathname}`);
+      if (pathname === SUBSCRIPTIONS || pathname === SIGN_OUT) sent.push(`${request.method()} ${pathname}`);
     });
     const deleted = subscriptionWrite(page, 'DELETE');
     const unsubscribed = page.waitForFunction(() => localStorage.getItem('playwright.push.subscription') === null);
-    const signOut = page.waitForRequest((request) => request.url().includes('/api/projects/ui/auth/logout'));
+    const signOut = page.waitForRequest(isRequestTo(SIGN_OUT));
 
     await shell.user.click();
     await shell.signOut.click();
@@ -168,7 +169,7 @@ test.describe("The profile page's notifications switch", () => {
     expect((await request.response())?.status()).toBe(204);
     await unsubscribed;
     await signOut;
-    expect(sent).toEqual([`DELETE ${SUBSCRIPTIONS}`, 'GET /api/projects/ui/auth/logout']);
+    expect(sent).toEqual([`DELETE ${SUBSCRIPTIONS}`, `GET ${SIGN_OUT}`]);
   });
 });
 

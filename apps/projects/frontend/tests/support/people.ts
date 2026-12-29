@@ -1,6 +1,6 @@
 /**
  * Signing a spec in as a fresh person: at their first sign-in, or with a handle chosen through
- * POST /api/projects/ui/people/self/handle, the path the handle step takes. A test session writes
+ * POST /api/projects/ui/people/self/handle, the path the handle step takes. A sign-in writes
  * no person; the handle puts them on the record, in the lowest free avatar slot. A session without
  * the editor role, for the API's refusals.
  */
@@ -53,6 +53,14 @@ export class People {
     await this.fetches.landed();
     await this.auth.createSession({ subject, name, roles: [] });
     await this.fetches.landed();
+  }
+
+  /**
+   * The access token of `subject`, the person signed in, has run out, as on a page that was left alone for longer
+   * than one lasts: the browser has dropped it, and has the refresh token still.
+   */
+  async signInRanOut({ name = 'Test Person', subject }: { name?: string; subject: string }): Promise<void> {
+    await this.auth.createSession({ subject, name, roles: ['editor'], expiresIn: -1 });
   }
 
   /** A fresh person who has chosen their handle, as the record holds them. */

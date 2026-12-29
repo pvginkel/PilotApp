@@ -82,7 +82,7 @@ function getErrorDisplay(status: number | undefined): { title: string; descripti
 
 /**
  * Screen shown when the user is authenticated but has no app roles.
- * The backend returns 403 from /api/projects/ui/auth/self in this case.
+ * The backend returns 403 from /api/core/ui/auth/self in this case.
  * Offers logout as the only action since nothing else is accessible.
  */
 export function AuthForbidden({ onLogout }: { onLogout: () => void }) {
@@ -175,8 +175,8 @@ export function AuthError({ status, onRetry }: { status: number | undefined; onR
  * States:
  * - Loading: Shows blank screen while checking auth
  * - Forbidden (403): Shows no-access screen with logout button
- * - Error (non-401/403): Shows error screen with retry button
- * - Unauthenticated (401): Middleware handles redirect, gate shows blank
+ * - Error (non-401/403): Shows error screen with retry button, never in the place of an open page
+ * - Unauthenticated (401): The page's sign-in handles redirect, gate shows blank
  * - Authenticated: Renders children
  */
 export function AuthGate({ children }: AuthGateProps) {
@@ -197,7 +197,7 @@ export function AuthGate({ children }: AuthGateProps) {
     return <AuthError status={error instanceof ApiError ? error.status : undefined} onRetry={refetch} />;
   }
 
-  // If not authenticated and no error, redirect is in progress (handled by middleware)
+  // If not authenticated and no error, redirect is in progress (handled by the page's sign-in)
   // Don't render children to prevent flash of content
   if (!isAuthenticated) {
     return <AuthLoading />;

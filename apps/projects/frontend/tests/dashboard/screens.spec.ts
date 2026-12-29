@@ -191,10 +191,8 @@ test.describe('The dashboard beside the Projects screen', () => {
 });
 
 test.describe('A dashboard address signed out', () => {
-  test('is the address sign-in comes back to, its hash with it', { tag: '@auth' }, async ({ page, auth }) => {
-    await auth.clearSession();
-    await auth.forceError(401);
-    const login = page.waitForRequest((request) => request.url().includes('/api/projects/ui/auth/login'));
+  test('is the address sign-in comes back to, its hash with it', { tag: '@auth' }, async ({ page }) => {
+    const login = page.waitForRequest((request) => request.url().includes('/api/core/ui/auth/login'));
 
     await page.goto(`/projects/seed-swap${VIEW}`);
 

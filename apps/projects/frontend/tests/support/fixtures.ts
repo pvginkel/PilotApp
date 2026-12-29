@@ -28,7 +28,8 @@
  * before the worker's first test. `poolGuard` fails a test where a thread of
  * the worker's backend checked out a second connection of its pool while it held one, and
  * `statementCap` one where the worker's backend sent a statement over its bound. `routeGuard` fails
- * one whose page asked the API for a path that no route has, or that is not the screen's.
+ * one whose page asked the API for a path that no route has, or that is not the screen's, or asked Core
+ * for more than the sign-in.
  */
 
 /* eslint-disable react-hooks/rules-of-hooks */
@@ -45,6 +46,8 @@ import { DashboardBounds } from './dashboard-bounds';
 import { Device } from './device';
 import { Editors } from './editors';
 import { infrastructureFixtures } from './fixtures-infrastructure';
+import { makeUnique } from './helpers';
+import { createSession } from './helpers/auth-factory';
 import { LinkReads } from './link-reads';
 import { Links } from './links';
 import { ChatPage } from './page-objects/chat-page';
@@ -159,7 +162,7 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
   },
   conditions: [
     async ({ playwright, _serviceManager }, use) => {
-      const conditions = await Conditions.open(playwright, _serviceManager.backendUrl);
+      const conditions = await Conditions.open(playwright, _serviceManager.backendUrl, _serviceManager.frontendUrl);
       // The backend opens its fleet stream before it listens, so the outage holds from that first
       // failed open until the stream reconnects.
       await conditions.outage(false);
@@ -172,18 +175,20 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
   // switched stage (chats.ts).
   store: [
     async ({ playwright, _serviceManager }, use) => {
-      await recordStore(playwright, _serviceManager.backendUrl);
+      await recordStore(playwright, _serviceManager.backendUrl, _serviceManager.frontendUrl);
       await use();
     },
     { scope: 'worker', auto: true },
   ],
   // The worker's dev server starts on an empty dependency cache (process/servers.ts), so the first
   // page it serves waits for the dependencies' pre-bundling and every module's transform: on a
-  // loaded node, the whole of a 10 s wait armed before that page. Loaded here once, on the
-  // fixture's own timeout, the app is served from the server's cache to every test's page.
+  // loaded node, the whole of a 10 s wait armed before that page. Loaded here once, by somebody
+  // signed in and on the fixture's own timeout, the app is served from the server's cache to every
+  // test's page.
   warmFrontend: [
     async ({ browser, _serviceManager }, use) => {
       const page = await browser.newPage();
+      await createSession(page.request, _serviceManager.frontendUrl, { subject: makeUnique('harness'), roles: ['editor'] });
       await page.goto(_serviceManager.frontendUrl, { waitUntil: 'load' });
       await page.close();
       await use();
@@ -238,8 +243,8 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
   definitionChat: async ({ page }, use) => {
     await use(new ChatPage(page, 'feed'));
   },
-  chats: async ({ page, backendUrl, controller, playwright }, use) => {
-    const chats = new Chats(page, backendUrl, controller, playwright);
+  chats: async ({ page, backendUrl, frontendUrl, controller, playwright }, use) => {
+    const chats = new Chats(page, backendUrl, frontendUrl, controller, playwright);
     await use(chats);
     await chats.dispose();
   },
@@ -249,8 +254,8 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
   conversation: async ({ page }, use) => {
     await use(new ConversationPage(page));
   },
-  conversations: async ({ page, backendUrl, chats, playwright }, use) => {
-    const conversations = new Conversations(page, backendUrl, chats, playwright);
+  conversations: async ({ page, backendUrl, frontendUrl, chats, playwright }, use) => {
+    const conversations = new Conversations(page, backendUrl, frontendUrl, chats, playwright);
     await use(conversations);
     await conversations.dispose();
   },

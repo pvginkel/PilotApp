@@ -64,9 +64,9 @@ test.describe('Finish', () => {
     projectList,
     links,
   }) => {
+    const me = await people.signIn();
     const environment = makeUnique('env');
     await links.environment(environment, `${makeUnique('Lab')}-1`);
-    const me = await people.signIn();
     const name = makeUnique('Finishing');
     const id = await projects.make({ name, members: [me.handle!], autopilot: true, open_items: 2, environment_id: environment });
     await projectList.open(id);
