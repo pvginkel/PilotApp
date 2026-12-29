@@ -1,10 +1,11 @@
 """What the `test:` verbs of `.kubecoder/project.yaml` run by the driver's
 variables: a gate's selection is on as many workers as the whole suite, and so
 takes the test suite lock, and a list of tests alone is on one process and takes
-none. The frontend's unit suite, Core's own and the root's never take it, and run
-whole. And the folders of the components: the names in such a list begin with them,
+none. The frontend's unit suite, Core's own, the root's and its libraries' never take
+it, and run whole. And the folders of the components: the names in such a list begin with them,
 and a selection goes by the folder of its app. An app's libraries are components of a
-group beside the app, and the docs' folders of one that is no app."""
+group beside the app, the top-level ones are the root's, with no colon in their names,
+and the docs' folders are of a group that is no app."""
 
 import re
 import subprocess
@@ -107,10 +108,12 @@ def test_the_unit_suite_is_one_command_whatever_the_driver_says_and_waits_for_no
 @pytest.mark.parametrize(
     "variables", [{}, {"DEV_CHANGED_FILES": "/changed"}, {"DEV_RERUN_TESTS": "/red"}]
 )
-def test_the_roots_own_suite_is_one_command_whatever_the_driver_says_and_waits_for_none(
+def test_the_roots_own_suites_are_one_command_each_whatever_the_driver_says_and_wait_for_none(
     run_verb: Callable[..., str], variables: dict[str, str]
 ) -> None:
     assert run_verb("root", waits="", **variables) == "uv run pytest"
+    for library in _of_the_root():
+        assert run_verb(library, waits="", **variables) == "uv run pytest"
 
 
 @pytest.mark.parametrize(
@@ -178,10 +181,33 @@ def test_the_lint_of_every_docs_folder_looks_for_a_committed_transcript() -> Non
         assert command in components[name]["lint"], name
 
 
+def _of_the_root() -> dict[str, str]:
+    """The components beside `root` that are the root's too, by a name with no colon in
+    it, each with its folder."""
+    return {
+        name: made["cwd"]
+        for name, made in _components().items()
+        if ":" not in name and name != "root"
+    }
+
+
+def test_a_top_level_library_is_a_component_of_the_roots_by_its_own_name() -> None:
+    manifests = [
+        found
+        for name in ("pyproject.toml", "package.json")
+        for found in ROOT.glob(f"libs/*/*/{name}")
+    ]
+
+    assert manifests
+    assert _of_the_root() == {
+        found.parent.name: found.parent.relative_to(ROOT).as_posix()
+        for found in manifests
+    }
+
+
 def test_a_component_has_its_app_or_that_apps_libs_before_the_colon() -> None:
     components = _components()
-    del components["root"]
-    for name in _docs():
+    for name in ["root", *_of_the_root(), *_docs()]:
         del components[name]
 
     # By the app's own name a full test run on a library would run all of the app.

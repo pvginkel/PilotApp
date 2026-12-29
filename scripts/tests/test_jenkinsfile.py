@@ -14,7 +14,7 @@ import yaml
 
 from scripts.tests.pipeline import PARTS, PIPELINE, STAGES
 from scripts.tests.support import ROOT, load
-from tools.suite_runner import ALL_SUITES
+from tools.suite_runner import ALL_SUITES, LIBRARIES
 from tools.suite_runner import APPS as APPS_OF_SUITES
 
 IMAGES = {
@@ -151,6 +151,10 @@ def _tested(stage: str) -> set[str]:
             (app.frontend, "frontend"),
         )
         if suite in suites
+    } | {
+        library.folder.relative_to(ROOT).as_posix()
+        for library in LIBRARIES
+        if library.suite in suites
     }
     return of_suites or {*re.findall(r"^ +cd (\S+)$", text, re.MULTILINE)} or {"."}
 
@@ -245,6 +249,7 @@ def test_only_the_frontends_two_jobs_of_todays_app_are_on_jenkins_nodes() -> Non
         "pilot-frontend-validation": "jenkins",
         "pilot-frontend-unit-validation": "jenkins",
         "pilot-core-validation": "other",
+        "pilot-platform-validation": "other",
     }
     [halves] = re.findall(r"job: job,\n +nodes: '(.+)',", PIPELINE)
     assert halves == "other"

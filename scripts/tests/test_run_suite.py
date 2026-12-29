@@ -1,6 +1,7 @@
 """What `run-suite` runs (`tools/suite_runner/`), the command of the build's Jobs: the
-suites of each app, in the app's own folders. `uv` and `pnpm` stand in for the suites
-here, and leave a report as the suites do."""
+suites of each app, in the app's own folders, and those of the top-level libraries that
+need a service. `uv` and `pnpm` stand in for the suites here, and leave a report as the
+suites do."""
 
 import os
 import re
@@ -12,6 +13,7 @@ from scripts.tests.support import ROOT
 from tools.suite_runner import ALL_SUITES, local
 
 CORE = "core-backend,core-frontend"
+PLATFORM = "libs/python/pilot-platform"
 
 _STAND_IN = """\
 #!/bin/sh
@@ -81,7 +83,7 @@ def runner(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Runner:
     return Runner(tmp_path, monkeypatch)
 
 
-def test_by_default_it_runs_every_suite_each_in_its_apps_folder(
+def test_by_default_it_runs_every_suite_each_in_its_own_folder(
     runner: Runner, capfd: pytest.CaptureFixture[str]
 ) -> None:
     assert runner.ends() == 0
@@ -92,6 +94,7 @@ def test_by_default_it_runs_every_suite_each_in_its_apps_folder(
         "apps/projects/frontend: pnpm playwright test",
         "apps/core/backend: uv run pytest",
         "apps/core/frontend: pnpm playwright test",
+        f"{PLATFORM}: uv run pytest",
     ]
     # What the pipeline library counts them by.
     counted = re.findall(r"^===SUITE_RESULT:(.+)===$", capfd.readouterr().out, re.M)
@@ -105,7 +108,28 @@ def test_a_suite_has_a_name_of_the_pipelines_and_not_its_components() -> None:
         "frontend",
         "core-backend",
         "core-frontend",
+        "pilot-platform",
     ]
+
+
+def test_a_librarys_is_run_with_its_own_environment_and_nothing_of_an_app(
+    runner: Runner,
+) -> None:
+    asked = ["--suite", "pilot-platform", "--retries", "2"]
+    assert runner.ends(*asked) == 0
+
+    assert runner.calls() == [
+        f"{PLATFORM}: uv sync --locked",
+        f"{PLATFORM}: uv run pytest -v --tb=short",
+    ]
+
+
+@pytest.mark.parametrize("red", ["uv sync", "uv run pytest"])
+def test_a_librarys_step_that_fails_is_a_red_run(runner: Runner, red: str) -> None:
+    runner.reds(f"{PLATFORM}: {red}")
+
+    assert runner.ends("--suite", "pilot-platform") == 1
+    assert runner.ends() == 1
 
 
 def test_cores_two_are_run_with_what_they_need_and_nothing_of_todays_app(
@@ -195,6 +219,7 @@ def test_what_is_asked_of_todays_suites_is_not_asked_of_cores(
         " --workers=4 tests/lamp.spec.ts on its preview",
         "apps/core/backend: uv run pytest -v --tb=short",
         "apps/core/frontend: pnpm playwright test --reporter=list,junit on its preview",
+        f"{PLATFORM}: uv run pytest -v --tb=short",
     ]
 
 

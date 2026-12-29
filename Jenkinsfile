@@ -7,7 +7,8 @@
 //     pilot-collector and pilot-codeproxy images.
 //   - Core's: its two suites in one Job, and the pilot-core and pilot-core-ui images.
 //   - Core's libraries': in the pod, the tests of its client package, and no image.
-//   - The root's: in the pod, the tests of the repository's own scripts.
+//   - The root's: in the pod, the tests of the repository's own scripts, and in a Job of its own those
+//     of pilot-platform, the library in libs/python/.
 //
 // A part runs, whole, where something of it changed since the last green build, or a library that it
 // uses, and the build's page says which ones did and why. Any other build than a push's runs them all.
@@ -262,12 +263,13 @@ pipeline {
                                     install: 'uv sync --locked --no-dev',
                                     run: 'uv run --no-sync',
                                     suites: ['frontend'],
-                                    // This Job, the backend's two and Core's have a PostgreSQL each to
-                                    // create and drop their databases on, at the default
-                                    // TEST_DATABASE_ADMIN_URL, Playwright's for the backend and the Core
-                                    // it boots per worker. It starts with the suite, so the suite runner
-                                    // waits for it (the backend's scripts/wait-for-services.py). Its major
-                                    // version is production's, in all four.
+                                    // This Job, the backend's two, Core's and pilot-platform's have a
+                                    // PostgreSQL each to create and drop their databases on, at the
+                                    // default TEST_DATABASE_ADMIN_URL, Playwright's for the backend and
+                                    // the Core it boots per worker. It starts with the suite, so the suite
+                                    // runner waits for it (the backend's scripts/wait-for-services.py), or
+                                    // pilot-platform's suite itself. Its major version is production's, in
+                                    // all five.
                                     services: [
                                         [name: 'postgres', image: 'postgres:18-trixie', env: [
                                             POSTGRES_PASSWORD: 'postgres',
@@ -468,6 +470,34 @@ pipeline {
                                     uv run --no-sync pytest -p no:cacheprovider
                                 '''
                             }
+                        }
+                    }
+                }
+
+                // The library's tests need a PostgreSQL, which the pod has none of, so they are in a Job, off
+                // the Jenkins nodes and as small as Core's. They are of the root's part, and a change of the
+                // library runs the part of each app that uses it too.
+                stage('Test pilot-platform') {
+                    when {
+                        expression { plan.parts.contains('root') }
+                    }
+                    steps {
+                        script {
+                            modernApp.testSuites(
+                                job: 'pilot-platform-validation',
+                                nodes: 'other',
+                                cpu: [request: '100m', limit: '1'],
+                                install: 'uv sync --locked --no-dev',
+                                run: 'uv run --no-sync',
+                                suites: ['pilot-platform'],
+                                services: [
+                                    [name: 'postgres', image: 'postgres:18-trixie', env: [
+                                        POSTGRES_PASSWORD: 'postgres',
+                                    ]],
+                                ],
+                                env: [:],
+                                secrets: [],
+                            )
                         }
                     }
                 }

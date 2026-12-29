@@ -1,10 +1,12 @@
-"""Local suite runner — runs the test suites of the apps' backends and frontends.
+"""Local suite runner — runs the test suites of the apps' backends and frontends, and
+of the top-level libraries that need a service for theirs.
 
 The same command runs locally and in CI (the Jenkinsfile's validation Jobs,
 each with its --suite).
 
-The suites are today's app's, backend, frontend-unit and frontend, and Core's,
-core-backend and core-frontend, since its frontend has no unit suite.
+The suites are today's app's, backend, frontend-unit and frontend, Core's,
+core-backend and core-frontend, since its frontend has no unit suite, and that
+of the library in libs/python/, pilot-platform.
 
 Flow, one app after the other, each step for the suites that need it. A suite
 of today's app's stands here for Core's of the same kind too:
@@ -39,9 +41,12 @@ dist/ a test-mode build; .dockerignore keeps dist/ out of the image, whose
 build stays plain. A direct `pnpm playwright test` stays on the Vite dev
 server.
 
+A library's suite comes after the apps': the library is installed (uv) and its
+pytest run, which waits for its service by itself.
+
 --backend-args, --frontend-args and --workers are for the suites backend and
 frontend alone. Core's two run whole, its Playwright on the config's one
-worker: they are over in seconds.
+worker, and so does a library's: they are over in seconds.
 
 The build cache (--build-cache, or BUILD_CACHE=true, which CI sets) restores
 the frontend's pnpm store before the install and uploads it after a miss,
@@ -74,7 +79,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
-from . import ALL_SUITES, APPS, RESULTS_FILE, SCRIPTS_DIR
+from . import ALL_SUITES, APPS, LIBRARIES, RESULTS_FILE, SCRIPTS_DIR
 from .display import (
     is_full_mode,
     progress_end,
@@ -118,7 +123,7 @@ def parse_args(argv=None):
     parser = argparse.ArgumentParser(
         description=f"Run the {APP_NAME} test suites: each app's backend's, its frontend's unit "
                     "tests, and its Playwright tests, once on a test-mode build under "
-                    "`vite preview`.",
+                    "`vite preview`, and the libraries'.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""\
 examples:
@@ -173,8 +178,8 @@ examples:
 
     args.full = args.output_mode == "full"
 
-    # Absolute: pytest runs in the app's backend/, Vitest and Playwright in its
-    # frontend/.
+    # Absolute: pytest runs in the app's backend/ or the library's folder, Vitest and
+    # Playwright in the app's frontend/.
     if args.junitxml_dir:
         args.junitxml_dir = str(Path(args.junitxml_dir).resolve())
         Path(args.junitxml_dir).mkdir(parents=True, exist_ok=True)
@@ -237,44 +242,43 @@ def _build_cache(action, frontend, store_path):
 
 
 # ---------------------------------------------------------------------------
-# Backend
+# Python: a backend, or a library
 # ---------------------------------------------------------------------------
 
-def _install_backend(app, results):
-    """Install the backend's uv venv and record it. Returns success."""
-    backend = app.folder / "backend"
-    col = progress_start(f"Installing {app.backend} dependencies")
-    if backend.is_dir():
+def _install_python(suite, folder, results):
+    """Install the uv venv of the suite's project and record it. Returns success."""
+    col = progress_start(f"Installing {suite} dependencies")
+    if folder.is_dir():
         cmds = [["uv", "sync", "--locked"] + (["--python", "python3.13"] if HAS_PYTHON313 else [])]
         ok, detail = True, ""
         for cmd in cmds:
-            ok, detail = _install_cmd(cmd, cwd=backend, timeout=600)
+            ok, detail = _install_cmd(cmd, cwd=folder, timeout=600)
             if not ok:
                 break
         progress_end(ok, col)
-        results.append(StepResult(f"{app.backend} install", ok, detail, None))
+        results.append(StepResult(f"{suite} install", ok, detail, None))
         return ok
     progress_end(False, col)
     results.append(
-        StepResult(f"{app.backend} install", False, f"Directory not found: {backend}", None))
+        StepResult(f"{suite} install", False, f"Directory not found: {folder}", None))
     return False
 
 
-def _run_pytest(args, report_dir, app, extra, results):
-    """Run the backend's pytest and record it.
+def _run_pytest(args, report_dir, suite, folder, extra, results):
+    """Run the suite's pytest in its project's folder and record it.
 
     Returns success.
     """
-    col = progress_start(f"Running {app.backend} tests")
-    report = report_dir / f"{app.backend}.xml"
+    col = progress_start(f"Running {suite} tests")
+    report = report_dir / f"{suite}.xml"
     report.unlink(missing_ok=True)
     pytest_cmd = ["uv", "run", "pytest", "-v", "--tb=short", f"--junitxml={report}"]
     if args.max_failures is not None:
         pytest_cmd.append(f"--maxfail={args.max_failures}")
     pytest_cmd.extend(extra)
-    ok, detail, peak_mb = _run_cmd(pytest_cmd, cwd=app.folder / "backend", timeout=2700)
+    ok, detail, peak_mb = _run_cmd(pytest_cmd, cwd=folder, timeout=2700)
     progress_end(ok, col)
-    results.append(StepResult(f"{app.backend} pytest", ok, detail, peak_mb,
+    results.append(StepResult(f"{suite} pytest", ok, detail, peak_mb,
                               failed_tests=_extract_pytest_failures,
                               counts=report_counts(report)))
     return ok
@@ -477,17 +481,17 @@ def _test_app(args, report_dir, app, extra_args, results):
     Returns success.
     """
     all_ok = True
+    backend = app.folder / "backend"
 
     # --- Backend install (for the frontend's Playwright suite too, whose harness
     #     boots the backend per worker) ---
     backend_installed = False
     if {app.backend, app.frontend}.intersection(args.suites):
-        backend_installed = all_ok = _install_backend(app, results)
+        backend_installed = all_ok = _install_python(app.backend, backend, results)
         for other in app.beside:
-            all_ok = _install_backend(other, results) and all_ok
+            all_ok = _install_python(other.backend, other.folder / "backend", results) and all_ok
 
     # --- Service readiness (app hook) ---
-    backend = app.folder / "backend"
     wait_script = backend / "scripts" / "wait-for-services.py"
     if backend_installed and wait_script.is_file():
         col = progress_start(f"Waiting for {app.backend} services")
@@ -504,7 +508,7 @@ def _test_app(args, report_dir, app, extra_args, results):
             _skip([f"{app.backend} pytest"], "install failed", results)
         else:
             extra = extra_args.get(app.backend, [])
-            all_ok = _run_pytest(args, report_dir, app, extra, results) and all_ok
+            all_ok = _run_pytest(args, report_dir, app.backend, backend, extra, results) and all_ok
 
     # --- Frontend ---
     if {app.frontend_unit, app.frontend}.intersection(args.suites):
@@ -512,6 +516,19 @@ def _test_app(args, report_dir, app, extra_args, results):
         all_ok = _test_frontend(args, report_dir, app, extra, results) and all_ok
 
     return all_ok
+
+
+def _test_library(args, report_dir, library, results):
+    """Run the library's suite where it is selected, recording each step.
+
+    Returns success.
+    """
+    if library.suite not in args.suites:
+        return True
+    if not _install_python(library.suite, library.folder, results):
+        _skip([f"{library.suite} pytest"], "install failed", results)
+        return False
+    return _run_pytest(args, report_dir, library.suite, library.folder, [], results)
 
 
 def run_tests(args, report_dir):
@@ -530,6 +547,7 @@ def run_tests(args, report_dir):
         "frontend": workers + shlex.split(args.frontend_args),
     }
     passed = [_test_app(args, report_dir, app, extra_args, results) for app in APPS]
+    passed += [_test_library(args, report_dir, library, results) for library in LIBRARIES]
     return 0 if all(passed) else 1, results
 
 

@@ -25,9 +25,20 @@ APPS = [
     App(REPO_ROOT / "apps" / "projects", "backend", "frontend-unit", "frontend", beside=(_CORE,)),
     _CORE,
 ]
+
+
+class Library(NamedTuple):
+    """A Python library of the top-level libs/ whose suite needs a service, and the name
+    of that suite."""
+
+    folder: Path
+    suite: str
+
+
+LIBRARIES = [Library(REPO_ROOT / "libs" / "python" / "pilot-platform", "pilot-platform")]
 ALL_SUITES = [
     suite
     for app in APPS
     for suite in (app.backend, app.frontend_unit, app.frontend)
     if suite
-]
+] + [library.suite for library in LIBRARIES]
