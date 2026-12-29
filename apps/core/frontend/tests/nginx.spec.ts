@@ -1,15 +1,16 @@
 /**
- * The page server's settings, read from the nginx.conf that the Dockerfile copies: which location
- * nginx picks for a path, by nginx's own rule — an exact `=` match; else the longest prefix, kept if
- * it is `^~`; else the first regex in file order that matches; else that longest prefix. A regex
- * location in front of /api/ would answer its paths from the static root. No browser and no worker's
- * services: the plain test of @playwright/test.
+ * The page server's settings, read from the files that the Dockerfile copies into the image, each
+ * include of theirs followed to its file there: which location nginx picks for a path, by nginx's
+ * own rule — an exact `=` match; else a redirect, where a prefix that passes on is the path with a
+ * slash after it; else the longest prefix, kept if it is `^~`; else the first regex in file order that
+ * matches; else that longest prefix. No browser and no worker's services: the plain test of
+ * @playwright/test.
  */
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { DEFAULT_BACKEND_PORT, DEFAULT_FRONTEND_PORT } from '@/lib/consts';
+import { DEFAULT_FRONTEND_PORT } from '@/lib/consts';
 
 interface Location {
   modifier: string;
@@ -19,21 +20,54 @@ interface Location {
 }
 
 const FRONTEND = resolve(import.meta.dirname, '..');
+const REPOSITORY = resolve(FRONTEND, '../../..');
 
-const settings = readFileSync(resolve(FRONTEND, 'nginx.conf'), 'utf8').replace(/^\s*#.*$/gm, '');
+const SETTINGS = '/etc/nginx/nginx.conf';
+const ROUTES = '/etc/nginx/other-apps/routes.conf';
+const PASS_ON = '/etc/nginx/snippets/pass-on.conf';
+const NO_ADDRESS = '/etc/nginx/snippets/no-address.conf';
+const PROXY = '/etc/nginx/snippets/proxy.conf';
+
+/** The page server's files as the image has them, by their paths there, without their comments. */
+const files = new Map<string, string>();
+for (const [, from, to] of readFileSync(resolve(FRONTEND, 'Dockerfile'), 'utf8').matchAll(/^COPY (\S+) (\/etc\/nginx\/\S+)$/gm)) {
+  const source = resolve(REPOSITORY, from);
+  const copied = statSync(source).isDirectory()
+    ? readdirSync(source).map(name => [resolve(source, name), `${to}/${name}`])
+    : [[source, to]];
+  for (const [path, inImage] of copied) {
+    files.set(inImage, readFileSync(path, 'utf8').replace(/^\s*#.*$/gm, ''));
+  }
+}
+
+function file(path: string): string {
+  const text = files.get(path);
+  if (text === undefined) throw new Error(`The Dockerfile copies no ${path}`);
+  return text;
+}
+
+/** The directives of a text that has no block, each a line without its semicolon. */
+function directives(text: string): string[] {
+  return text.split(/;\s*$/m).map(line => line.trim()).filter(Boolean);
+}
+
+const settings = file(SETTINGS).replace(`include ${ROUTES};`, () => file(ROUTES));
 
 const locations: Location[] = [...settings.matchAll(/^\s*location\s+(?:(=|\^~|~\*?)\s+)?(\S+)\s*\{([^}]*)\}/gm)].map(
-  ([, modifier = '', path, body]) => ({
-    modifier,
-    path,
-    directives: body.split(';').map(line => line.trim()).filter(Boolean),
-  })
+  ([, modifier = '', path, body]) => ({ modifier, path, directives: directives(body) })
 );
+
+function passesOn({ directives }: Location): boolean {
+  return directives.some(each => each.startsWith('proxy_pass '));
+}
 
 /** The directives of the location nginx answers the path from. */
 function served(path: string): string[] {
   const exact = locations.find(each => each.modifier === '=' && each.path === path);
   if (exact) return exact.directives;
+
+  const slashed = locations.find(each => ['', '^~'].includes(each.modifier) && each.path === `${path}/`);
+  if (slashed && passesOn(slashed)) return [`return 301 ${path}/`];
 
   const [longest] = locations
     .filter(each => ['', '^~'].includes(each.modifier) && path.startsWith(each.path))
@@ -46,35 +80,108 @@ function served(path: string): string[] {
   return (regex ?? longest).directives;
 }
 
+/** The path itself, and with each extension that a page server takes for a file of its own page. */
+function withExtensions(path: string): string[] {
+  const extensions = ['js', 'css', 'png', 'jpg', 'jpeg', 'gif', 'ico', 'svg', 'json', 'JSON', 'html', 'txt'];
+  return [path, ...extensions.map(extension => `${path}.${extension}`)];
+}
+
+/** What a location of today's app's holds: the Service of its page server, and the one way to pass on. */
+const TODAYS_APP = ['proxy_pass http://pilot', `include ${PASS_ON}`];
+
 test.describe('The page server', () => {
-  test('passes every path under /api/ on to the backend in its pod, whatever its extension', { tag: '@platform' }, () => {
-    for (const path of ['/api/ui-setup', '/api/docs/openapi.json', '/api/sample.png', '/api/sample.JS']) {
-      expect(served(path), path).toEqual([
-        `proxy_pass http://127.0.0.1:${DEFAULT_BACKEND_PORT}`,
-        'include /etc/nginx/snippets/proxy.conf',
-      ]);
-    }
+  test('passes the API of today’s app on to it, whatever a path’s extension', { tag: '@platform' }, () => {
+    const paths = [
+      '/api/projects/',
+      '/api/projects/projects',
+      '/api/projects/public/auth/callback',
+      '/api/projects/docs/openapi.json',
+      '/api/projects/ui/sse/stream',
+      ...withExtensions('/api/projects/sync/files/acme-rollout/plan'),
+      ...withExtensions('/api/projects/ui/attachments/sample'),
+    ];
+
+    for (const path of paths) expect(served(path), path).toEqual(TODAYS_APP);
   });
 
-  test('passes nothing else on', { tag: '@platform' }, () => {
-    const passing = locations.filter(({ directives }) => directives.some(each => each.startsWith('proxy_pass')));
-    expect(passing.map(({ path }) => path)).toEqual(['/api/']);
+  test('passes on every address outside the API: today’s page, each of its files and the editors', { tag: '@platform' }, () => {
+    const paths = [
+      '/',
+      '/index.html',
+      '/projects/acme-rollout/items/1',
+      '/version.json',
+      ...withExtensions('/assets/index-3f9a1c'),
+      ...readdirSync(resolve(REPOSITORY, 'apps/projects/frontend/public')).map(name => `/${name}`),
+      '/code',
+      '/code/',
+      ...withExtensions('/code/example-environment/stable-0123456789abcdef/static/sample'),
+    ];
+    expect(paths).toContain('/sw.js');
+
+    for (const path of paths) expect(served(path), path).toEqual(TODAYS_APP);
   });
 
-  test('answers every other path with the page, which the browser never keeps', { tag: '@platform' }, () => {
+  test('answers a path under /api/ that no app has with a 404 that a program can read', { tag: '@platform' }, () => {
+    const paths = [
+      // Without a location of its own, it is sent on to /api/projects/ at the page server's own port.
+      '/api/projects',
+      '/api/',
+      '/api/items',
+      '/api/projects-of-old',
+      '/api/sse/stream',
+      // Core's own backend has these.
+      '/api/ui-setup',
+      '/api/tasks/1/status',
+      ...withExtensions('/api/docs/openapi'),
+    ];
+
+    for (const path of paths) expect(served(path), path).toEqual([`include ${NO_ADDRESS}`]);
+
+    const [type, answer, ...others] = directives(file(NO_ADDRESS));
+    expect(others).toEqual([]);
+    expect(type).toBe('default_type application/json');
+    const [, status, body] = answer.match(/^return (\d+) '(.*)'$/)!;
+    expect(status).toBe('404');
+    expect(JSON.parse(body)).toEqual({ error: expect.any(String), details: { message: expect.any(String) } });
+  });
+
+  test('passes nothing on but by the routes to other apps, and to no backend of its own', { tag: '@platform' }, () => {
     expect(settings).toMatch(new RegExp(String.raw`^\s*listen ${DEFAULT_FRONTEND_PORT};$`, 'm'));
-    expect(served('/')).toEqual(['try_files $uri $uri/ /index.html']);
-    expect(served('/any/path')).toEqual(['try_files $uri $uri/ /index.html']);
-    expect(served('/index.html')).toContain('add_header Cache-Control "no-cache, no-store, must-revalidate"');
+
+    const passing = [...files].filter(([, text]) => /^\s*proxy_pass\s/m.test(text));
+    expect(passing.map(([path]) => path)).toEqual([ROUTES]);
+
+    // Nor does it show a page of its own: the rest are the 404 and the health check.
+    const own = locations.filter(each => !passesOn(each));
+    expect(own.map(({ path }) => path).sort()).toEqual(['/api/', '/api/projects', '/health']);
+    expect(served('/health')).toContain(String.raw`return 200 "healthy\n"`);
   });
 
-  test('has the browser keep the build’s hashed assets for a year and ask again for every file of the root', { tag: '@platform' }, () => {
-    expect(served('/assets/index-3f9a1c.js')).toEqual(['expires 1y', 'add_header Cache-Control "public, immutable"']);
+  test('passes on in one way: the answer as it came, and a WebSocket that is quiet for an hour', { tag: '@platform' }, () => {
+    expect(directives(file(PASS_ON))).toEqual([
+      `include ${PROXY}`,
+      'add_header_inherit off',
+      'gzip off',
+      'proxy_read_timeout 1h',
+      'proxy_send_timeout 1h',
+      'send_timeout 1h',
+    ]);
 
-    const files = [...readdirSync(resolve(FRONTEND, 'public')), 'version.json'];
-    expect(files).toContain('favicon.png');
-    for (const file of files) {
-      expect(served(`/${file}`), file).toEqual(['add_header Cache-Control "no-cache"']);
+    const proxy = directives(file(PROXY));
+    for (const line of [
+      'proxy_http_version 1.1',
+      'proxy_set_header Host $http_host',
+      'proxy_set_header X-Forwarded-Proto $proxy_x_forwarded_proto',
+      'proxy_set_header Upgrade $http_upgrade',
+      'proxy_set_header Connection $connection_upgrade',
+      'proxy_buffering off',
+    ]) {
+      expect(proxy).toContain(line);
     }
+    expect(settings).toMatch(/^\s*client_max_body_size 50M;$/m);
+  });
+
+  test('stops within seconds, whatever is still open through it', { tag: '@platform' }, () => {
+    expect(settings).toMatch(/^worker_shutdown_timeout 5s;$/m);
   });
 });

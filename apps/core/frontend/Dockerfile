@@ -1,7 +1,7 @@
-# The image of Core's page server, pilot-core-ui: the frontend's build, served by
-# NGINX. Its build context is the repository's root, not this folder, so that it can
-# take a library of the top-level libs/. Such a library gets a COPY here and a line in
-# Dockerfile.dockerignore.
+# The image of Core's page server, pilot-core-ui: NGINX, which passes on what is another
+# app's, and the frontend's build, which no address leads to. Its build context is the
+# repository's root, not this folder, so that it can take a library of the top-level libs/.
+# Such a library gets a COPY here and a line in Dockerfile.dockerignore.
 
 # The build image (DockerImages, modern-app-frontend-build) carries Node, curl
 # and corepack; corepack runs the pnpm that package.json's packageManager names.
@@ -36,10 +36,10 @@ RUN pnpm build
 # Production stage with NGINX
 FROM nginx:alpine AS production
 
-# Copy custom NGINX configuration and proxy snippet
+# Copy custom NGINX configuration, its snippets and the routes to other apps
 COPY apps/core/frontend/nginx.conf /etc/nginx/nginx.conf
-RUN mkdir -p /etc/nginx/snippets
-COPY apps/core/frontend/snippets/proxy.conf /etc/nginx/snippets/proxy.conf
+COPY apps/core/frontend/snippets /etc/nginx/snippets
+COPY apps/core/frontend/other-apps /etc/nginx/other-apps
 
 # Copy built static assets from build stage
 COPY --from=build /src/apps/core/frontend/dist /usr/share/nginx/html
