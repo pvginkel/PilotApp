@@ -1,13 +1,14 @@
 """The suite's own fixtures in tests/conftest.py: `pool_guard` fails a test
-that leaves a nesting of the app's to it, and `statement_cap` one that leaves
-a statement of the app's over its bound; the detect-flakes mode it registers in
+that leaves a nesting of the app's to it, `statement_cap` one that leaves a
+statement of the app's over its bound, and `unrouted_requests` one that leaves
+a request no route took; the detect-flakes mode it registers in
 a session's run (tests/support/detect_flakes.py); its hook's check that
 PostgreSQL answers; and the filter of pyproject.toml that turns SQLAlchemy's
 warning of a cartesian product into a failure.
 
-Each test of the two fixtures runs one of its own on a pytester run inside this
-one, which takes them as they are, on the guard and the cap this run's session
-fixtures installed. The app's code that nests or sends is a module compiled
+Each test of the three fixtures runs one of its own on a pytester run inside this
+one, which takes them as they are, on the guard, the cap and the notes this run's
+session fixtures installed. The app's code that nests or sends is a module compiled
 as one of app/, none on disk, so that `backend_stack()` reads its frames as
 the app's, on an engine of the inner run's own: that run has no app."""
 
@@ -32,7 +33,11 @@ from collections.abc import Generator
 import pytest
 from sqlalchemy import Engine, create_engine
 
-from tests.conftest import pool_guard, statement_cap  # noqa: F401
+from tests.conftest import (  # noqa: F401
+    pool_guard,
+    statement_cap,
+    unrouted_requests,
+)
 
 
 @pytest.fixture(scope="session")
@@ -43,6 +48,12 @@ def pool_guard_installed() -> Generator[None]:
 
 @pytest.fixture(scope="session")
 def statement_cap_installed() -> Generator[None]:
+    """The run's around this one."""
+    yield
+
+
+@pytest.fixture(scope="session")
+def unrouted_requests_installed() -> Generator[None]:
     """The run's around this one."""
     yield
 
@@ -62,6 +73,7 @@ from pathlib import Path
 from sqlalchemy import Engine
 
 import app
+from app.app import App
 from app.utils.statement_cap import CAP
 
 _APP_CODE = """
@@ -85,6 +97,32 @@ def test_it_leaves_a_nesting(engine: Engine) -> None:
 
 def test_it_leaves_a_long_statement(engine: Engine) -> None:
     the_apps["send"](engine, "SELECT 1 -- " + "-" * CAP)
+
+
+def orchard() -> App:
+    """An app of Pilot's with one route, which holds no tree."""
+    application = App("orchard")
+    application.add_url_rule("/trees/<uuid:tree_id>", "tree", lambda tree_id: ("", 404))
+    return application
+
+
+def test_it_asks_a_path_no_route_has() -> None:
+    assert orchard().test_client().get("/pears").status_code == 404
+
+
+def test_it_asks_for_a_tree_that_is_gone() -> None:
+    path = "/trees/00000000-0000-4000-8000-000000000000"
+    assert orchard().test_client().get(path).status_code == 404
+
+
+def test_it_asks_with_no_id(unrouted_requests) -> None:
+    assert orchard().test_client().get("/trees/plum").status_code == 404
+    unrouted_requests.expect_no_id("plum")
+
+
+def test_it_asks_with_no_id_where_no_route_takes_one(unrouted_requests) -> None:
+    assert orchard().test_client().get("/pears/plum").status_code == 404
+    unrouted_requests.expect_no_id("plum")
 '''
 
 
@@ -159,19 +197,34 @@ _BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 
 @pytest.fixture
-def run_one(
+def run_reports(
     app: Flask, pytester: pytest.Pytester
-) -> Callable[[str], pytest.TestReport]:
+) -> Callable[[str], list[pytest.TestReport]]:
     """Runs the test `name` of `_TESTS` on the session app's database, and
-    gives its teardown's report."""
+    gives its reports, its setup's, its call's and its teardown's."""
     with app.app_context():
         url = db.engine.url.render_as_string(hide_password=False)
     pytester.makeconftest(_CONFTEST.format(url=url))
     pytester.makepyfile(test_faults=_TESTS)
 
+    def run(name: str) -> list[pytest.TestReport]:
+        reprec = pytester.inline_run(
+            "-p", "no:cacheprovider", f"test_faults.py::{name}"
+        )
+        return reprec.getreports("pytest_runtest_logreport")
+
+    return run
+
+
+@pytest.fixture
+def run_one(
+    run_reports: Callable[[str], list[pytest.TestReport]],
+) -> Callable[[str], pytest.TestReport]:
+    """Runs the test `name` of `_TESTS`, which passes up to its teardown, and
+    gives its teardown's report."""
+
     def run(name: str) -> pytest.TestReport:
-        reprec = pytester.inline_run("-p", "no:cacheprovider", "-k", name)
-        reports = reprec.getreports("pytest_runtest_logreport")
+        reports = run_reports(name)
         assert [(r.when, r.outcome) for r in reports[:2]] == [
             ("setup", "passed"),
             ("call", "passed"),
@@ -224,6 +277,33 @@ class TestSuiteFixtures:
             in teardown.longreprtext
         )
         assert "app/faults.py:9 in send" in teardown.longreprtext
+
+    def test_a_request_that_no_route_took_fails_the_test_that_leaves_it(
+        self, run_one: Callable[[str], pytest.TestReport]
+    ) -> None:
+        teardown = run_one("test_it_asks_a_path_no_route_has")
+
+        assert teardown.failed
+        assert teardown.longreprtext == "No route of the app has: GET /pears"
+
+    @pytest.mark.parametrize(
+        "name", ["test_it_asks_for_a_tree_that_is_gone", "test_it_asks_with_no_id"]
+    )
+    def test_a_404_for_what_is_gone_or_for_want_of_an_id_fails_none(
+        self, run_one: Callable[[str], pytest.TestReport], name: str
+    ) -> None:
+        assert run_one(name).passed
+
+    def test_a_test_of_an_id_fails_where_no_route_takes_one(
+        self, run_reports: Callable[[str], list[pytest.TestReport]]
+    ) -> None:
+        [_, call, _] = run_reports("test_it_asks_with_no_id_where_no_route_takes_one")
+
+        assert call.failed
+        assert (
+            "No route of the app has GET /pears/plum with an id for plum"
+            in call.longreprtext
+        )
 
 
 class TestWarningFilters:

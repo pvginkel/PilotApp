@@ -70,6 +70,7 @@ from tests.support.publications import COLLECTOR_TOKEN
 from tests.support.select_tests import selected_tests_of
 from tests.support.suite_lock import HeldLock, hold_suite_lock, suite_lock_file
 from tests.support.supervisor import WAIT_SECONDS, Supervise
+from tests.support.unrouted_requests import UnroutedRequests
 from tests.support.uses import ProbeUse, plug_in
 
 # The run's test suite lock, held while the run's config references it.
@@ -78,6 +79,8 @@ _SUITE_LOCK = pytest.StashKey[HeldLock | None]()
 _POOL_GUARD = PoolGuard()
 
 _STATEMENT_CAP = StatementCap()
+
+_UNROUTED_REQUESTS = UnroutedRequests()
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -172,6 +175,33 @@ def statement_cap(statement_cap_installed: None) -> Generator[StatementCap]:
     statements = _STATEMENT_CAP.drain()
     if statements:
         pytest.fail("\n\n".join(s.describe() for s in statements), pytrace=False)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def unrouted_requests_installed() -> Generator[None]:
+    """The unrouted requests' notes (tests/support/unrouted_requests.py), for
+    the run."""
+    _UNROUTED_REQUESTS.install()
+    try:
+        yield
+    finally:
+        _UNROUTED_REQUESTS.uninstall()
+
+
+@pytest.fixture(autouse=True)
+def unrouted_requests(
+    unrouted_requests_installed: None,
+) -> Generator[UnroutedRequests]:
+    """Fails the test where the app took a request that no route has: in the
+    test, its fixtures, or a thread a test before it left running. A test that
+    is about such a path drains it from the notes this hands it."""
+    yield _UNROUTED_REQUESTS
+    unrouted = _UNROUTED_REQUESTS.drain()
+    if unrouted:
+        pytest.fail(
+            "No route of the app has: " + ", ".join(map(str, unrouted)),
+            pytrace=False,
+        )
 
 
 @pytest.fixture(scope="session")

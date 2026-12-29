@@ -36,6 +36,7 @@ from tests.api.projects.support import (
 )
 from tests.support.estimates import listed, timed
 from tests.support.turns import turn_in_flight
+from tests.support.unrouted_requests import UnroutedRequests
 
 
 def _job(
@@ -783,10 +784,13 @@ class TestGetProject:
         assert response.status_code == 404
         assert response.get_json()["error"] == f"Project {unknown} was not found"
 
-    def test_an_id_that_is_no_uuid_is_not_found(self, client: FlaskClient) -> None:
+    def test_an_id_that_is_no_uuid_is_not_found(
+        self, client: FlaskClient, unrouted_requests: UnroutedRequests
+    ) -> None:
         _sign_in(client)
 
         assert client.get(f"{PROJECTS}/recipe-box").status_code == 404
+        unrouted_requests.expect_no_id("recipe-box")
 
     def test_without_editor_it_is_refused(
         self, client: FlaskClient, container: ServiceContainer

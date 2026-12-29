@@ -11,6 +11,7 @@ from app.models import Environment, Project
 from app.models.reference import DocumentRole
 from app.services.container import ServiceContainer
 from tests.api.projects.support import BASE_URL, PROJECTS, _make, _sign_in
+from tests.support.unrouted_requests import UnroutedRequests
 
 
 @pytest.mark.usefixtures("person")
@@ -99,11 +100,15 @@ class TestGetProjectDocuments:
 
     @pytest.mark.parametrize("document", ["draft", "handbook", "journal"])
     def test_an_id_that_is_no_uuid_is_not_found(
-        self, client: FlaskClient, document: str
+        self,
+        client: FlaskClient,
+        unrouted_requests: UnroutedRequests,
+        document: str,
     ) -> None:
         _sign_in(client)
 
         assert client.get(f"{PROJECTS}/camp/{document}").status_code == 404
+        unrouted_requests.expect_no_id("camp")
 
     @pytest.mark.parametrize("document", ["draft", "handbook", "journal"])
     def test_without_editor_it_is_refused(

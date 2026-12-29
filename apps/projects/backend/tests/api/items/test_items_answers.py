@@ -26,6 +26,7 @@ from tests.api.items.support import (
     _sign_in,
 )
 from tests.support.debriefs import FIGURES
+from tests.support.unrouted_requests import UnroutedRequests
 
 
 @pytest.mark.usefixtures("person")
@@ -137,10 +138,13 @@ class TestGetItemDocument:
         assert response.status_code == 404
         assert _error(response) == f"Document of item {run.id} was not found"
 
-    def test_an_id_that_is_no_uuid_is_not_found(self, client: FlaskClient) -> None:
+    def test_an_id_that_is_no_uuid_is_not_found(
+        self, client: FlaskClient, unrouted_requests: UnroutedRequests
+    ) -> None:
         _sign_in(client)
 
         assert client.get(f"{ITEMS}/camp/document").status_code == 404
+        unrouted_requests.expect_no_id("camp")
 
     def test_without_editor_it_is_refused(
         self,
@@ -279,10 +283,13 @@ class TestGetItemDebrief:
             assert response.status_code == 404
             assert _error(response) == f"Debrief of work item {item_id} was not found"
 
-    def test_an_id_that_is_no_uuid_is_not_found(self, client: FlaskClient) -> None:
+    def test_an_id_that_is_no_uuid_is_not_found(
+        self, client: FlaskClient, unrouted_requests: UnroutedRequests
+    ) -> None:
         _sign_in(client)
 
         assert client.get(f"{ITEMS}/camp/debrief").status_code == 404
+        unrouted_requests.expect_no_id("camp")
 
     def test_without_editor_it_is_refused(
         self,
@@ -390,7 +397,9 @@ class TestAnswerBlock:
         assert response.status_code == 404
         assert _error(response) == f"Item {unknown} was not found"
 
-    def test_an_id_that_is_no_uuid_is_not_found(self, client: FlaskClient) -> None:
+    def test_an_id_that_is_no_uuid_is_not_found(
+        self, client: FlaskClient, unrouted_requests: UnroutedRequests
+    ) -> None:
         _sign_in(client)
 
         response = client.post(
@@ -398,6 +407,7 @@ class TestAnswerBlock:
         )
 
         assert response.status_code == 404
+        unrouted_requests.expect_no_id("tent")
 
     def test_a_block_the_item_lacks_is_not_found(
         self,

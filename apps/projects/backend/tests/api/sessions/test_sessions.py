@@ -23,6 +23,7 @@ from app.services.session_stream_service import STREAM_VIEWS
 from app.services.sse_connection_manager import SSEConnection, SSEConnectionManager
 from tests.api.sessions.support import SUBJECT, sign_in
 from tests.support.supervisor import metric_value
+from tests.support.unrouted_requests import UnroutedRequests
 from tests.support.uses import ProbeUse, probe_session
 
 LOCAL_ADMIN = "local-user"
@@ -226,9 +227,10 @@ class TestGetSessionRecords:
         assert response.status_code == 404
 
     def test_it_answers_404_for_a_path_that_is_no_session_id(
-        self, client: FlaskClient
+        self, client: FlaskClient, unrouted_requests: UnroutedRequests
     ) -> None:
         assert client.get("/api/sessions/not-a-uuid/records").status_code == 404
+        unrouted_requests.expect_no_id("not-a-uuid")
 
 
 class TestGetSessionTurns:
