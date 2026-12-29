@@ -1,12 +1,12 @@
 /**
- * The documents the overlay reads on its own. An item's, as GET /api/items/<id>/document reads it
- * (F28): its timeline entry and its project, with its text as Done fixed it where Done did
- * (F13.3). The project's handbook (F129.4), its journal (F169.4) and its project document,
- * `project.md` (F37.4), as GET /api/projects/<id>/handbook, …/journal and …/draft read them, as
- * last published, the last by the overlay and by a draft's Draft tab (F46.3), each reporting its
- * own read. Each refetches when
- * the window comes back into focus, after the person's own writes, which invalidate every query,
- * and on its project's live event (F80.2; use-project-events.ts).
+ * The documents the overlay reads on its own. An item's, as GET
+ * /api/projects/ui/items/<id>/document reads it (F28): its timeline entry and its project, with its
+ * text as Done fixed it where Done did (F13.3). The project's handbook (F129.4), its journal
+ * (F169.4) and its project document, `project.md` (F37.4), as GET
+ * /api/projects/ui/projects/<id>/handbook, …/journal and …/draft read them, as last published, the
+ * last by the overlay and by a draft's Draft tab (F46.3), each reporting its own read. Each
+ * refetches when the window comes back into focus, after the person's own writes, which invalidate
+ * every query, and on its project's live event (F80.2; use-project-events.ts).
  */
 
 import {

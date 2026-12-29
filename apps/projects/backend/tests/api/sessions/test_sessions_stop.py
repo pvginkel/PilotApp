@@ -33,7 +33,7 @@ class TestStopSession:
         )
         sign_in(client, SUBJECT)
 
-        response = client.post(f"/api/sessions/{run.id}/stop")
+        response = client.post(f"/api/projects/ui/sessions/{run.id}/stop")
 
         assert response.status_code == 200, response.get_json()
         body = response.get_json()
@@ -67,7 +67,7 @@ class TestStopSession:
         )
         sign_in(client, SUBJECT)
 
-        response = client.post(f"/api/sessions/{run.id}/stop")
+        response = client.post(f"/api/projects/ui/sessions/{run.id}/stop")
 
         assert response.status_code == 200, response.get_json()
         assert response.get_json()["progress"] == STEPS
@@ -92,8 +92,8 @@ class TestStopSession:
         run = _work_item(container, session, project, held, SessionState.HELD)
         sign_in(client, SUBJECT)
 
-        response = client.post(f"/api/sessions/{run.id}/stop")
-        records = client.get(f"/api/sessions/{run.id}/records")
+        response = client.post(f"/api/projects/ui/sessions/{run.id}/stop")
+        records = client.get(f"/api/projects/ui/sessions/{run.id}/records")
 
         assert response.status_code == 200, response.get_json()
         body = response.get_json()
@@ -124,7 +124,7 @@ class TestStopSession:
         session.flush()
         sign_in(client, SUBJECT)
 
-        response = client.post(f"/api/sessions/{run.id}/stop")
+        response = client.post(f"/api/projects/ui/sessions/{run.id}/stop")
 
         assert response.status_code == 200, response.get_json()
         body = response.get_json()
@@ -153,7 +153,7 @@ class TestStopSession:
         run = _work_item(container, session, project, project_session, state)
         sign_in(client, SUBJECT)
 
-        response = client.post(f"/api/sessions/{run.id}/stop")
+        response = client.post(f"/api/projects/ui/sessions/{run.id}/stop")
 
         assert response.status_code == 409
         assert response.get_json()["error"] == (
@@ -168,7 +168,7 @@ class TestStopSession:
     ) -> None:
         sign_in(client, SUBJECT)
 
-        response = client.post(f"/api/sessions/{project_session.id}/stop")
+        response = client.post(f"/api/projects/ui/sessions/{project_session.id}/stop")
 
         assert response.status_code == 409
 
@@ -184,7 +184,7 @@ class TestStopSession:
         job = _job(container, session, project, project_session, SessionState.RUNNING)
         sign_in(client, SUBJECT)
 
-        response = client.post(f"/api/sessions/{job.id}/stop")
+        response = client.post(f"/api/projects/ui/sessions/{job.id}/stop")
 
         assert response.status_code == 409
         assert response.get_json()["error"] == (
@@ -205,7 +205,7 @@ class TestStopSession:
         )
         sign_in(client, "subject-newcomer")
 
-        response = client.post(f"/api/sessions/{run.id}/stop")
+        response = client.post(f"/api/projects/ui/sessions/{run.id}/stop")
 
         assert response.status_code == 409
         assert "you have not chosen your handle yet" in response.get_json()["error"]
@@ -213,7 +213,7 @@ class TestStopSession:
     def test_an_unknown_session_is_404(self, client: FlaskClient, person: User) -> None:
         sign_in(client, SUBJECT)
 
-        response = client.post(f"/api/sessions/{uuid.uuid4()}/stop")
+        response = client.post(f"/api/projects/ui/sessions/{uuid.uuid4()}/stop")
 
         assert response.status_code == 404
 
@@ -221,25 +221,25 @@ class TestStopSession:
         self, client: FlaskClient, project_session: models.Session
     ) -> None:
         response = client.post(
-            "/api/testing/auth/session", json={"subject": SUBJECT, "roles": []}
+            "/api/projects/testing/auth/session", json={"subject": SUBJECT, "roles": []}
         )
         assert response.status_code == 201
 
-        response = client.post(f"/api/sessions/{project_session.id}/stop")
+        response = client.post(f"/api/projects/ui/sessions/{project_session.id}/stop")
 
         assert response.status_code == 403
 
     def test_without_a_token_it_is_unauthenticated(
         self, oidc_client: FlaskClient
     ) -> None:
-        response = oidc_client.post(f"/api/sessions/{uuid.uuid4()}/stop")
+        response = oidc_client.post(f"/api/projects/ui/sessions/{uuid.uuid4()}/stop")
 
         assert response.status_code == 401
 
 
 class TestCloseSession:
-    """`POST /api/sessions/<id>/close`: a stopped or failed work item, or one
-    waiting on its documents, closed for good (DB 345 to 350, 651)."""
+    """`POST /api/projects/ui/sessions/<id>/close`: a stopped or failed work item, or
+    one waiting on its documents, closed for good (DB 345 to 350, 651)."""
 
     @pytest.mark.parametrize("state", [SessionState.STOPPED, SessionState.FAILED])
     def test_it_closes_the_work_item_for_good_and_answers_its_status_as_it_stands(
@@ -255,7 +255,7 @@ class TestCloseSession:
         run = _work_item(container, session, project, project_session, state)
         sign_in(client, SUBJECT)
 
-        response = client.post(f"/api/sessions/{run.id}/close")
+        response = client.post(f"/api/projects/ui/sessions/{run.id}/close")
 
         assert response.status_code == 200, response.get_json()
         body = response.get_json()
@@ -264,9 +264,9 @@ class TestCloseSession:
         assert (item.done_cause_code, item.done_by_user_id) == ("cancelled", person.id)
         entry = next(
             entry
-            for entry in client.get(f"/api/projects/{project.id}/timeline").get_json()[
-                "items"
-            ]
+            for entry in client.get(
+                f"/api/projects/ui/projects/{project.id}/timeline"
+            ).get_json()["items"]
             if entry["id"] == str(run.id)
         )
         assert (
@@ -300,7 +300,7 @@ class TestCloseSession:
         run = _work_item(container, session, project, project_session, state)
         sign_in(client, SUBJECT)
 
-        response = client.post(f"/api/sessions/{run.id}/close")
+        response = client.post(f"/api/projects/ui/sessions/{run.id}/close")
 
         assert response.status_code == 409
         assert response.get_json()["error"] == (
@@ -324,12 +324,14 @@ class TestCloseSession:
         project.archived = True
         session.flush()
 
-        archived = client.post(f"/api/sessions/{run.id}/close")
+        archived = client.post(f"/api/projects/ui/sessions/{run.id}/close")
 
         project.archived = False
         session.flush()
-        assert client.post(f"/api/sessions/{run.id}/close").status_code == 200
-        again = client.post(f"/api/sessions/{run.id}/close")
+        assert (
+            client.post(f"/api/projects/ui/sessions/{run.id}/close").status_code == 200
+        )
+        again = client.post(f"/api/projects/ui/sessions/{run.id}/close")
 
         assert (archived.status_code, again.status_code) == (409, 409)
         assert archived.get_json()["error"] == (
@@ -364,12 +366,14 @@ class TestCloseSession:
         sign_in(client, SUBJECT)
 
         def line() -> dict[str, Any]:
-            items = client.get(f"/api/projects/{project.id}/timeline").get_json()
+            items = client.get(
+                f"/api/projects/ui/projects/{project.id}/timeline"
+            ).get_json()
             return next(entry for entry in items["items"] if entry["id"] == str(run.id))
 
         assert line()["work"]["waiting_on_documents"] is True
 
-        response = client.post(f"/api/sessions/{run.id}/close")
+        response = client.post(f"/api/projects/ui/sessions/{run.id}/close")
 
         assert response.status_code == 200, response.get_json()
         body = response.get_json()
@@ -399,7 +403,7 @@ class TestCloseSession:
         session.flush()
         sign_in(client, SUBJECT)
 
-        response = client.post(f"/api/sessions/{run.id}/close")
+        response = client.post(f"/api/projects/ui/sessions/{run.id}/close")
 
         assert response.status_code == 409
         assert response.get_json()["error"] == (
@@ -415,7 +419,7 @@ class TestCloseSession:
     ) -> None:
         sign_in(client, SUBJECT)
 
-        response = client.post(f"/api/sessions/{project_session.id}/close")
+        response = client.post(f"/api/projects/ui/sessions/{project_session.id}/close")
 
         assert response.status_code == 409
 
@@ -431,7 +435,7 @@ class TestCloseSession:
         job = _job(container, session, project, project_session, SessionState.STOPPED)
         sign_in(client, SUBJECT)
 
-        response = client.post(f"/api/sessions/{job.id}/close")
+        response = client.post(f"/api/projects/ui/sessions/{job.id}/close")
 
         assert response.status_code == 409
         assert response.get_json()["error"] == (
@@ -452,7 +456,7 @@ class TestCloseSession:
         )
         sign_in(client, "subject-newcomer")
 
-        response = client.post(f"/api/sessions/{run.id}/close")
+        response = client.post(f"/api/projects/ui/sessions/{run.id}/close")
 
         assert response.status_code == 409
         assert "you have not chosen your handle yet" in response.get_json()["error"]
@@ -461,7 +465,7 @@ class TestCloseSession:
     def test_an_unknown_session_is_404(self, client: FlaskClient, person: User) -> None:
         sign_in(client, SUBJECT)
 
-        response = client.post(f"/api/sessions/{uuid.uuid4()}/close")
+        response = client.post(f"/api/projects/ui/sessions/{uuid.uuid4()}/close")
 
         assert response.status_code == 404
 
@@ -469,17 +473,17 @@ class TestCloseSession:
         self, client: FlaskClient, project_session: models.Session
     ) -> None:
         response = client.post(
-            "/api/testing/auth/session", json={"subject": SUBJECT, "roles": []}
+            "/api/projects/testing/auth/session", json={"subject": SUBJECT, "roles": []}
         )
         assert response.status_code == 201
 
-        response = client.post(f"/api/sessions/{project_session.id}/close")
+        response = client.post(f"/api/projects/ui/sessions/{project_session.id}/close")
 
         assert response.status_code == 403
 
     def test_without_a_token_it_is_unauthenticated(
         self, oidc_client: FlaskClient
     ) -> None:
-        response = oidc_client.post(f"/api/sessions/{uuid.uuid4()}/close")
+        response = oidc_client.post(f"/api/projects/ui/sessions/{uuid.uuid4()}/close")
 
         assert response.status_code == 401

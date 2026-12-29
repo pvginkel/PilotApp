@@ -5,11 +5,12 @@
  * stream is heard from before the task is started, since its events may come before the start's
  * answer.
  *
- * A task the page no longer waits on is cancelled (F154.11), `POST /api/tasks/<id>/cancel`, which
- * stops a count at its running statement: a read cancelled, once its start has answered the task's
- * id, and every task the page still waits on as the page goes away, since the stream it was asked
- * on may stand on for another of the person's tabs (the SharedWorker's one stream,
- * `sse-worker.ts`), and the server cancels a count only as that stream ends.
+ * A task the page no longer waits on is cancelled (F154.11), `POST
+ * /api/projects/ui/tasks/<id>/cancel`, which stops a count at its running statement: a read
+ * cancelled, once its start has answered the task's id, and every task the page still waits on as
+ * the page goes away, since the stream it was asked on may stand on for another of the person's
+ * tabs (the SharedWorker's one stream, `sse-worker.ts`), and the server cancels a count only as
+ * that stream ends.
  */
 
 import type { SseContextValue } from '@/contexts/sse-context-base';
@@ -31,7 +32,7 @@ const waited = new Set<string>();
 
 /** The task `id` cancelled; a request that outlives the page where it is `kept`. */
 function sendCancel(id: string, kept: boolean): void {
-  void api.POST('/api/tasks/{task_id}/cancel', { params: { path: { task_id: id } }, keepalive: kept }).then(({ error, response }) => {
+  void api.POST('/api/projects/ui/tasks/{task_id}/cancel', { params: { path: { task_id: id } }, keepalive: kept }).then(({ error, response }) => {
     // A task that ended meanwhile is no longer found.
     if (error !== undefined && response.status !== 404) throw toApiError(error, response.status);
   });

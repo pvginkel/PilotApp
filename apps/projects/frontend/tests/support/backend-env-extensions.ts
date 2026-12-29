@@ -33,13 +33,14 @@ export function loadAppBackendEnv(backendUrl: string, frontendUrl: string): Node
     // preview serves its commit there, so that a page takes the commit, not the version a spec
     // posts, as the one it runs (tests/shell/new-version.spec.ts).
     STAGE: 'local-tst',
-    // The backend's controller is its own fake, mounted under /api/testing/controller in testing
-    // mode (backend/app/api/testing_controller.py); tests/support/controller.ts drives it.
-    CONTROLLER_URL: `${backendUrl}/api/testing/controller`,
+    // The backend's controller is its own fake, mounted under /api/projects/testing/controller in
+    // testing mode (backend/app/api/testing_controller.py); tests/support/controller.ts drives it.
+    CONTROLLER_URL: `${backendUrl}/api/projects/testing/controller`,
     CONTROLLER_TOKEN: FAKE_CONTROLLER_TOKEN,
-    // The backend's collector is its own fake, mounted under /api/testing/collector in testing mode
-    // (backend/app/api/testing_collector.py), serving the readings of the scenario a spec loads.
-    COLLECTOR_URL: `${backendUrl}/api/testing/collector`,
+    // The backend's collector is its own fake, mounted under /api/projects/testing/collector in
+    // testing mode (backend/app/api/testing_collector.py), serving the readings of the scenario a
+    // spec loads.
+    COLLECTOR_URL: `${backendUrl}/api/projects/testing/collector`,
     COLLECTOR_TOKEN: FAKE_COLLECTOR_TOKEN,
     // A worker's specs share its backend and leave work items running, each spec in projects of
     // its own: the slot across every project never closes, and one project's closes at 3.
@@ -47,7 +48,7 @@ export function loadAppBackendEnv(backendUrl: string, frontendUrl: string): Node
     PROJECT_PARALLELISM_MAX: '3',
     WAIT_QUIET_WINDOW_SECONDS: String(NO_BATCH_SECONDS),
     // The backend's VAPID key, minted for it, as no key is committed. It pushes to subscriptions its
-    // own fake push service issues, mounted under /api/testing/push-service in testing mode
+    // own fake push service issues, mounted under /api/projects/testing/push-service in testing mode
     // (backend/app/api/testing_push_service.py); tests/support/browser-push.ts takes them.
     VAPID_PRIVATE_KEY: generateKeyPairSync('ec', {
       namedCurve: 'P-256',
@@ -58,11 +59,11 @@ export function loadAppBackendEnv(backendUrl: string, frontendUrl: string): Node
     // keeps its default, the cooperative stop.
     FIVE_HOUR_HALT: 'hard_stop',
     // The pool guard on the backend's pool (backend/app/utils/pool_guard.py): fixtures.ts takes its
-    // nestings after each test, under /api/testing/pool-guard, and fails the test on any.
+    // nestings after each test, under /api/projects/testing/pool-guard, and fails the test on any.
     POOL_GUARD: 'true',
     // The statement cap on the backend's engine (backend/app/utils/statement_cap.py): fixtures.ts
-    // takes the statements over it after each test, under /api/testing/statement-cap, and fails the
-    // test on any.
+    // takes the statements over it after each test, under /api/projects/testing/statement-cap, and
+    // fails the test on any.
     STATEMENT_CAP: 'true',
   };
 }

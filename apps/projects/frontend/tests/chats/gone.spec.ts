@@ -44,7 +44,7 @@ async function working(controller: Controller, envId: string): Promise<string> {
 
 /** The environment's status as Pilot's server reads the fleet. */
 async function statusOf(request: APIRequestContext, backendUrl: string, envId: string): Promise<string | undefined> {
-  const response = await request.get(`${backendUrl}/api/environments`);
+  const response = await request.get(`${backendUrl}/api/projects/ui/environments`);
   expect(response.status(), await response.text()).toBe(200);
   const fleet = (await response.json()) as { environments: { env_id: string; status: string }[] };
   return fleet.environments.find((environment) => environment.env_id === envId)?.status;

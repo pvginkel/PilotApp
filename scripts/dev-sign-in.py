@@ -10,12 +10,12 @@ role alone. Its username and password come from PILOT_DEV_TEST_USERNAME and
 PILOT_DEV_TEST_PASSWORD, which this environment projects from its secret
 catalog (.kubecoder/config.yaml). Neither is printed, nor is anything that
 carries one: Keycloak's pages echo the username back, and the email
-/api/auth/self answers is the username, since the realm signs in by email.
+/api/projects/ui/auth/self answers is the username, since the realm signs in by email.
 
 The script walks the app's own flow, as a browser does: the app's login route,
 Keycloak's login form, the form's post, the app's callback. It prints a line
-per step, ending in the roles /api/auth/self reports. The session is the app's
-cookies (access_token, refresh_token, id_token), written to tmp/dev-session/ in
+per step, ending in the roles /api/projects/ui/auth/self reports. The session is the
+app's cookies (access_token, refresh_token, id_token), written to tmp/dev-session/ in
 two forms, both readable by this user alone:
 
 - cookies.txt, curl's cookie jar: `-b` sends it, `-c` keeps the cookies a
@@ -106,12 +106,12 @@ def sign_in(base: str, username: str, password: str) -> http.cookiejar.CookieJar
         urllib.request.HTTPCookieProcessor(jar), NoRedirect
     )
 
-    status, _, _ = request(opener, f"{base}/api/auth/self")
-    print(f"anonymous /api/auth/self: {status}")
+    status, _, _ = request(opener, f"{base}/api/projects/ui/auth/self")
+    print(f"anonymous /api/projects/ui/auth/self: {status}")
     if status != 401:
-        fail(f"an anonymous /api/auth/self answered {status}, not 401")
+        fail(f"an anonymous /api/projects/ui/auth/self answered {status}, not 401")
 
-    status, headers, _ = request(opener, f"{base}/api/auth/login?redirect=/")
+    status, headers, _ = request(opener, f"{base}/api/projects/ui/auth/login?redirect=/")
     authorize = headers.get("Location", "")
     if status != 302 or not authorize:
         fail(f"the login route answered {status}, not a 302 to Keycloak")
@@ -138,7 +138,7 @@ def sign_in(base: str, username: str, password: str) -> http.cookiejar.CookieJar
     callback = headers.get("Location", "")
     if status != 302:
         fail(f"the form's post answered {status} with {keycloak_page(page)}")
-    if not callback.startswith(f"{base}/api/auth/callback?") or "code=" not in callback:
+    if not callback.startswith(f"{base}/api/projects/public/auth/callback?") or "code=" not in callback:
         fail("the form's post redirected elsewhere than the app's callback")
     print("the form's post: 302 to the app's callback, with a code")
 
@@ -150,11 +150,11 @@ def sign_in(base: str, username: str, password: str) -> http.cookiejar.CookieJar
     )
     print(f"callback: 302 to {headers.get('Location')}, cookies {names}")
 
-    status, _, body = request(opener, f"{base}/api/auth/self")
+    status, _, body = request(opener, f"{base}/api/projects/ui/auth/self")
     if status != 200:
-        fail(f"a signed-in /api/auth/self answered {status}, not 200")
+        fail(f"a signed-in /api/projects/ui/auth/self answered {status}, not 200")
     roles = json.loads(body)["roles"]
-    print(f"signed-in /api/auth/self: 200, roles {roles}")
+    print(f"signed-in /api/projects/ui/auth/self: 200, roles {roles}")
     if "editor" not in roles:
         fail("the session holds no editor role")
     return jar

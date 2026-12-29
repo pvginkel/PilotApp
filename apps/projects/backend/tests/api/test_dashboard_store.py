@@ -1,4 +1,4 @@
-"""/api/dashboard's writes of what the dashboard stores (F155): the saved
+"""/api/projects/ui/dashboard's writes of what the dashboard stores (F155): the saved
 views saved, renamed and removed, a system view by no one; a person's stars
 and favourite dimensions; the quick filters made and removed; the ratios a
 person made, made, changed and removed, a loaded one by no one; and the load
@@ -18,12 +18,12 @@ from app.models import CustomRatio, QuickFilter, SavedView, User
 from app.models.reference import Origin, UserKind
 from tests.support import workflow_views
 
-VIEWS = "/api/dashboard/saved-views"
-FAVOURITES = "/api/dashboard/favourites"
-DIMENSIONS = "/api/dashboard/favourites/dimensions"
-QUICK_FILTERS = "/api/dashboard/quick-filters"
-RATIOS = "/api/dashboard/custom-ratios"
-WORKFLOW = "/api/dashboard/workflow"
+VIEWS = "/api/projects/ui/dashboard/saved-views"
+FAVOURITES = "/api/projects/ui/dashboard/favourites"
+DIMENSIONS = "/api/projects/ui/dashboard/favourites/dimensions"
+QUICK_FILTERS = "/api/projects/ui/dashboard/quick-filters"
+RATIOS = "/api/projects/ui/dashboard/custom-ratios"
+WORKFLOW = "/api/projects/dashboard/workflow"
 STATE = "t=d7&by=model&m=cost.sum&col=none"
 OTHER_STATE = "t=qw&by=project&m=cost.sum&col=none"
 EARLIER = datetime(2026, 11, 1, 9, tzinfo=UTC)
@@ -37,7 +37,7 @@ def _sign_in(
     roles: tuple[str, ...] = ("editor",),
 ) -> None:
     response = client.post(
-        "/api/testing/auth/session",
+        "/api/projects/testing/auth/session",
         json={"subject": subject, "name": "Ada Example", "roles": list(roles)},
     )
     assert response.status_code == 201
@@ -49,7 +49,9 @@ def _error(response: Any) -> str:
 
 
 def _stored(client: FlaskClient) -> dict[str, Any]:
-    response = client.get("/api/dashboard/catalogue", query_string={"part": "stored"})
+    response = client.get(
+        "/api/projects/ui/dashboard/catalogue", query_string={"part": "stored"}
+    )
     assert response.status_code == 200
     body: dict[str, Any] = response.get_json()
     return body
@@ -113,7 +115,8 @@ class TestSaveView:
         listed = [one for one in _stored(client)["saved_views"] if not one["system"]]
         assert listed == [view]
         opened = client.get(
-            "/api/dashboard/address", query_string={"state": view["address"]}
+            "/api/projects/ui/dashboard/address",
+            query_string={"state": view["address"]},
         )
         assert opened.get_json()["address"] == view["address"]
 
@@ -568,7 +571,7 @@ class TestCustomRatios:
         ).get_json()
 
         response = client.get(
-            "/api/dashboard/catalogue", query_string={"part": "measures"}
+            "/api/projects/ui/dashboard/catalogue", query_string={"part": "measures"}
         )
 
         assert made["format"] == "count"

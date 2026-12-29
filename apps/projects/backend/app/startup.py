@@ -49,10 +49,13 @@ def create_container() -> ServiceContainer:
 
 
 def register_blueprints(api_bp: Blueprint, app: Flask) -> None:
-    """Register all app-specific blueprints on api_bp (under /api prefix)."""
+    """Register all app-specific blueprints on the API (`app/api/__init__.py`),
+    by who calls them: another program's on api_bp (under /api/projects), the
+    screen's on ui_bp, which is nested in it (under /api/projects/ui)."""
     # api_bp is the process's one; a second app (the tests build several)
     # finds it registered already, with these on it.
     if not api_bp._got_registered_once:
+        from app.api import ui_bp
         from app.api.app_pages import app_pages_bp
         from app.api.attachments import attachments_bp
         from app.api.chats import chats_bp
@@ -62,14 +65,17 @@ def register_blueprints(api_bp: Blueprint, app: Flask) -> None:
         from app.api.dashboard_charts import dashboard_charts_bp
         from app.api.dashboard_data import dashboard_data_bp
         from app.api.dashboard_items import dashboard_items_bp
-        from app.api.dashboard_store import dashboard_store_bp
+        from app.api.dashboard_store import (
+            dashboard_store_bp,
+            external_dashboard_store_bp,
+        )
         from app.api.environments import environments_bp
         from app.api.items import items_bp
         from app.api.links import links_bp
         from app.api.people import people_bp
         from app.api.permalinks import permalinks_bp
         from app.api.project_conversations import project_conversations_bp
-        from app.api.projects import projects_bp
+        from app.api.projects import external_projects_bp, projects_bp
         from app.api.quota_overrules import quota_overrules_bp
         from app.api.repositories import repositories_bp
         from app.api.sessions import sessions_bp
@@ -80,32 +86,36 @@ def register_blueprints(api_bp: Blueprint, app: Flask) -> None:
         from app.api.usage import usage_bp
         from app.api.web_push import web_push_bp
 
-        api_bp.register_blueprint(app_pages_bp)
-        api_bp.register_blueprint(attachments_bp)
-        api_bp.register_blueprint(chats_bp)
-        api_bp.register_blueprint(conditions_bp)
+        ui_bp.register_blueprint(app_pages_bp)
+        ui_bp.register_blueprint(attachments_bp)
+        ui_bp.register_blueprint(chats_bp)
+        ui_bp.register_blueprint(conditions_bp)
+        ui_bp.register_blueprint(dashboard_bp)
+        ui_bp.register_blueprint(dashboard_charts_bp)
+        ui_bp.register_blueprint(dashboard_items_bp)
+        ui_bp.register_blueprint(dashboard_store_bp)
+        ui_bp.register_blueprint(environments_bp)
+        ui_bp.register_blueprint(items_bp)
+        ui_bp.register_blueprint(links_bp)
+        ui_bp.register_blueprint(people_bp)
+        ui_bp.register_blueprint(permalinks_bp)
+        ui_bp.register_blueprint(project_conversations_bp)
+        ui_bp.register_blueprint(projects_bp)
+        ui_bp.register_blueprint(quota_overrules_bp)
+        ui_bp.register_blueprint(sessions_bp)
+        ui_bp.register_blueprint(standalone_chats_bp)
+        ui_bp.register_blueprint(usage_bp)
+        ui_bp.register_blueprint(web_push_bp)
+
         api_bp.register_blueprint(conversations_bp)
-        api_bp.register_blueprint(dashboard_bp)
-        api_bp.register_blueprint(dashboard_charts_bp)
         api_bp.register_blueprint(dashboard_data_bp)
-        api_bp.register_blueprint(dashboard_items_bp)
-        api_bp.register_blueprint(dashboard_store_bp)
-        api_bp.register_blueprint(environments_bp)
-        api_bp.register_blueprint(items_bp)
-        api_bp.register_blueprint(links_bp)
-        api_bp.register_blueprint(people_bp)
-        api_bp.register_blueprint(permalinks_bp)
-        api_bp.register_blueprint(project_conversations_bp)
-        api_bp.register_blueprint(projects_bp)
-        api_bp.register_blueprint(quota_overrules_bp)
+        api_bp.register_blueprint(external_dashboard_store_bp)
+        api_bp.register_blueprint(external_projects_bp)
         api_bp.register_blueprint(repositories_bp)
-        api_bp.register_blueprint(sessions_bp)
-        api_bp.register_blueprint(standalone_chats_bp)
+        api_bp.register_blueprint(tree_bp)
+
         testing_record_bp.register_blueprint(testing_record_pilot_bp)
         api_bp.register_blueprint(testing_record_bp)
-        api_bp.register_blueprint(tree_bp)
-        api_bp.register_blueprint(usage_bp)
-        api_bp.register_blueprint(web_push_bp)
 
 
 def register_error_handlers(app: Flask) -> None:

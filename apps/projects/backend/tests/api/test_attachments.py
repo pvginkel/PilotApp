@@ -1,5 +1,5 @@
-"""GET /api/attachments/<id>: an attachment's bytes, streamed, served so that
-nothing in them runs in the app's origin (F28.5, F36; TD §8)."""
+"""GET /api/projects/ui/attachments/<id>: an attachment's bytes, streamed, served so
+that nothing in them runs in the app's origin (F28.5, F36; TD §8)."""
 
 import uuid
 from datetime import UTC, datetime
@@ -17,7 +17,7 @@ _PNG = b"\x89PNG\r\n\x1a\n" + bytes(range(256))
 
 
 def _path(attachment_id: uuid.UUID | str) -> str:
-    return f"/api/attachments/{attachment_id}"
+    return f"/api/projects/ui/attachments/{attachment_id}"
 
 
 def _kept(

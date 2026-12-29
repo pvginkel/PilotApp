@@ -1,5 +1,5 @@
 """A testing endpoint that holds the reads of links (POST
-/api/permalinks/read) on the running app, so that a spec sees the page
+/api/projects/ui/permalinks/read) on the running app, so that a spec sees the page
 between a link's read and its answer: a landing's, before the address bar
 takes the thing's link (F185.6)."""
 
@@ -16,7 +16,9 @@ from app.utils.read_hold import ReadHold
 from app.utils.spectree_config import api
 
 testing_permalink_reads_bp = Blueprint(
-    "testing_permalink_reads", __name__, url_prefix="/api/testing/permalink-reads"
+    "testing_permalink_reads",
+    __name__,
+    url_prefix="/api/projects/testing/permalink-reads",
 )
 
 

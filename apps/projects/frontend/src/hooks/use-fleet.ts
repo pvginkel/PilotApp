@@ -1,10 +1,11 @@
 /**
- * The fleet's environments, live (F176.3, F177.12), as GET /api/environments reads them: as Pilot
- * last read them, kept while the controller does not answer. The server's `fleet_changed` carries
- * the environments that came or changed, whole, and the ids of those that left, written over the
- * read; one heard while a read is under way reads again, so that the read it lands on holds it.
- * The fleet is read again each time the stream comes up, and as a screen that shows it mounts, so
- * that a change while nothing showed it is not missed. `undefined` until the first read lands.
+ * The fleet's environments, live (F176.3, F177.12), as GET /api/projects/ui/environments reads
+ * them: as Pilot last read them, kept while the controller does not answer. The server's
+ * `fleet_changed` carries the environments that came or changed, whole, and the ids of those that
+ * left, written over the read; one heard while a read is under way reads again, so that the read it
+ * lands on holds it. The fleet is read again each time the stream comes up, and as a screen that
+ * shows it mounts, so that a change while nothing showed it is not missed. `undefined` until the
+ * first read lands.
  */
 
 import { useEffect } from 'react';

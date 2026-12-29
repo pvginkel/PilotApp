@@ -130,7 +130,7 @@ def _assert_in_step(container: ServiceContainer, sidecar: FakeSidecar) -> None:
 
 
 class TestManifest:
-    """`POST /api/sync/manifest` (design 1 §5.1, §5.5)."""
+    """`POST /api/projects/sync/manifest` (design 1 §5.1, §5.5)."""
 
     def test_the_answer_is_the_manifest_and_the_three_lists(
         self,
@@ -187,13 +187,15 @@ class TestManifest:
     def test_a_body_that_is_not_the_two_maps_of_hashes_is_400(
         self, client: FlaskClient, body: dict[str, object]
     ) -> None:
-        response = client.post("/api/sync/manifest", json=body, headers=sync_headers())
+        response = client.post(
+            "/api/projects/sync/manifest", json=body, headers=sync_headers()
+        )
 
         assert response.status_code == 400
 
     def test_a_body_that_is_not_json_is_400(self, client: FlaskClient) -> None:
         response = client.post(
-            "/api/sync/manifest", data=b"tree", headers=sync_headers()
+            "/api/projects/sync/manifest", data=b"tree", headers=sync_headers()
         )
 
         assert response.status_code == 400
@@ -432,7 +434,7 @@ class TestManifestSequences:
 
 
 class TestEvents:
-    """`GET /api/sync/events` (design 1 §5.4)."""
+    """`GET /api/projects/sync/events` (design 1 §5.4)."""
 
     def test_hello_comes_first_with_the_range_and_the_manifest_hash(
         self, container: ServiceContainer, client: FlaskClient, project: Project
@@ -636,7 +638,7 @@ class TestEventsSequences:
             other.archived = True
         assert fake_sidecar.drain() == []
 
-        assert client.post("/api/testing/sync/manifest").status_code == 204
+        assert client.post("/api/projects/testing/sync/manifest").status_code == 204
         fake_sidecar.drain()
 
         archived = f"draft-{other.number}/"

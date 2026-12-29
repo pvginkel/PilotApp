@@ -46,7 +46,7 @@ async function fourProjects(people: People, projects: Projects, collection: Coll
   };
 }
 
-const isRows = (request: Request) => new URL(request.url()).pathname === '/api/dashboard/rows';
+const isRows = (request: Request) => new URL(request.url()).pathname === '/api/projects/ui/dashboard/rows';
 
 /** The tab of the line named `name`, as its tab role. */
 const lineTab = (dashboard: DashboardPage, name: string) => dashboard.lineTab(name).getByRole('tab');
@@ -143,7 +143,7 @@ test.describe('The new tab’s panel', () => {
     await expect(dashboard.byHeading).toHaveText('Project');
     let favourites = 0;
     page.on('request', (request) => {
-      if (new URL(request.url()).pathname === '/api/dashboard/favourites') favourites += 1;
+      if (new URL(request.url()).pathname === '/api/projects/ui/dashboard/favourites') favourites += 1;
     });
     await dashboard.newView.click();
     await expect(dashboard.view(dashboard.savedViews, name)).toBeVisible();

@@ -1,4 +1,5 @@
-"""/api/items: the live event each of the signed-in person's acts sends (F80.2), a person's request of a wait (F27.3), and Stop and take over (F28.9)."""
+"""/api/projects/ui/items: the live event each of the signed-in person's acts sends
+(F80.2), a person's request of a wait (F27.3), and Stop and take over (F28.9)."""
 
 import json
 import uuid
@@ -182,7 +183,8 @@ class TestTheLiveEvent:
         _heard(second_browser)
 
         response = client.post(
-            f"/api/projects/{camp.id}/transitions", json={"kind": "finished"}
+            f"/api/projects/ui/projects/{camp.id}/transitions",
+            json={"kind": "finished"},
         )
 
         assert response.status_code == 201
@@ -534,7 +536,7 @@ class TestWhilePilotWorks:
 
 @pytest.mark.usefixtures("person")
 class TestFold:
-    """`POST /api/items/<id>/fold` and `/unfold` (F12.3; DB 316 to 321)."""
+    """`POST /api/projects/ui/items/<id>/fold` and `/unfold` (F12.3; DB 316 to 321)."""
 
     def test_a_fold_shows_on_the_timeline_and_tells_every_page(
         self,

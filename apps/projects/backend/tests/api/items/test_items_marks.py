@@ -1,4 +1,6 @@
-"""/api/items: what the signed-in person does to a timeline's items — mark an action Done, mark a document Done, a notice Read, a review Reviewed, and undo (F14, F17, F32.4), none of it on a document Pilot is working on or a block it holds (DB 295)."""
+"""/api/projects/ui/items: what the signed-in person does to a timeline's items — mark
+an action Done, mark a document Done, a notice Read, a review Reviewed, and undo (F14,
+F17, F32.4), none of it on a document Pilot is working on or a block it holds (DB 295)."""
 
 import uuid
 from collections.abc import Iterator
@@ -503,19 +505,22 @@ class TestSentAgain:
     ) -> None:
         _sign_in(client)
         response = client.post(
-            f"/api/projects/{camp.id}/transitions", json={"kind": "finished"}
+            f"/api/projects/ui/projects/{camp.id}/transitions",
+            json={"kind": "finished"},
         )
         assert response.status_code == 201
-        timeline = client.get(f"/api/projects/{camp.id}/timeline").get_json()
+        timeline = client.get(
+            f"/api/projects/ui/projects/{camp.id}/timeline"
+        ).get_json()
         answer = f"{ITEMS}/{timeline['items'][-1]['id']}/blocks/D1/answer"
         assert client.post(answer, json={"answer": "Archive"}).status_code == 204
-        before = client.get(f"/api/projects/{camp.id}").get_json()
+        before = client.get(f"/api/projects/ui/projects/{camp.id}").get_json()
 
         response = client.post(answer, json={"answer": "Archive"})
 
         assert response.status_code == 204
         assert response.data == b""
-        after = client.get(f"/api/projects/{camp.id}").get_json()
+        after = client.get(f"/api/projects/ui/projects/{camp.id}").get_json()
         assert (after["state"], after["archived"]) == ("finished", True)
         assert after == before
 

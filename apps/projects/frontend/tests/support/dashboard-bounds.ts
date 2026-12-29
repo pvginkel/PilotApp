@@ -1,6 +1,6 @@
 /**
  * The dashboard engine's timeout (F154.5), its holds and the size of a batch of texts, for a spec: set on the
- * worker's backend through PUT /api/testing/dashboard-bounds, for the reads that start from then on.
+ * worker's backend through PUT /api/projects/testing/dashboard-bounds, for the reads that start from then on.
  * The fixture gives the backend back what it booted with after the spec, so every other spec meets
  * that.
  */
@@ -26,7 +26,7 @@ export class DashboardBounds {
    * time.
    */
   async set(bounds: Bounds): Promise<void> {
-    const response = await this.page.request.put(`${this.backendUrl}/api/testing/dashboard-bounds`, { data: bounds });
+    const response = await this.page.request.put(`${this.backendUrl}/api/projects/testing/dashboard-bounds`, { data: bounds });
     expect(response.status(), await response.text()).toBe(200);
   }
 }

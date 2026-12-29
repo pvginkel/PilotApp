@@ -54,7 +54,7 @@ const CHAT = 'Project chat';
 const RIDES = 'Tidy the ride notes';
 
 /** What the reader asks of `conversation`, one with a text the server cuts: its calls, its reading and its full texts. */
-const readsOf = (conversation: string) => ['calls', 'reading', 'reading/texts'].map((part) => `/api/dashboard/conversations/${conversation}/${part}`);
+const readsOf = (conversation: string) => ['calls', 'reading', 'reading/texts'].map((part) => `/api/projects/ui/dashboard/conversations/${conversation}/${part}`);
 const paths = (reads: readonly string[]) => [...new Set(reads.map((read) => read.split(' ')[0]))].sort();
 
 /** The view of every conversation of the tally's, the drawer open on them. */
@@ -153,7 +153,7 @@ test.describe('A conversation', () => {
     await reader.back.click();
     await expect(dashboard.drawerTitle).toHaveText('Items of Call Call 1');
     await fetches.landed();
-    await expect.poll(() => paths(reads())).toEqual([...readsOf(rides.id), '/api/dashboard/items']);
+    await expect.poll(() => paths(reads())).toEqual([...readsOf(rides.id), '/api/projects/ui/dashboard/items']);
 
     await dashboard.go(dashboardAddress(state.replace('by=call', 'by=conversation')));
     await expect(dashboard.rows).toHaveCount(4);
@@ -210,7 +210,7 @@ test('A Call’s dot in a series reads the call’s conversation at it, asked si
   await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
   await dashboard.settled();
   await expect(dashboard.seriesPanels).toHaveCount(1);
-  const response = await page.request.get(`${backendUrl}/api/dashboard/series`, { params: { state } });
+  const response = await page.request.get(`${backendUrl}/api/projects/ui/dashboard/series`, { params: { state } });
   expect(response.status(), await response.text()).toBe(200);
   const { measures, points } = (await response.json()) as Series;
   expect(points).toHaveLength(1);
@@ -234,8 +234,8 @@ test('A Call’s dot in a series reads the call’s conversation at it, asked si
   expect((await dashboard.tipLines()).at(-1)).toBe('A click reads its conversation, at this call');
 
   // A move made while the call is asked for lets the opening go.
-  const land = await holdAnswers(page, '/api/dashboard/items', '*by%3Dcall*');
-  const asked = page.waitForRequest(isRequestTo('/api/dashboard/items'));
+  const land = await holdAnswers(page, '/api/projects/ui/dashboard/items', '*by%3Dcall*');
+  const asked = page.waitForRequest(isRequestTo('/api/projects/ui/dashboard/items'));
   await page.mouse.click(...spot);
   const opening = await asked;
   await expect(dashboard.card).toHaveAttribute('aria-busy', 'true');
@@ -264,7 +264,7 @@ test('A Call’s dot in a series reads the call’s conversation at it, asked si
   expect(await reader.selected()).toEqual({ lines: ['Call 6'], bars: ['Call 6'] });
   expect(after(page, `${state}&d=items&sel=${String(points[0].key)}`)).toMatch(new RegExp(`^&it=conversation,[0-9a-f-]+&call=${String(dots[1].key)}$`));
   await fetches.landed();
-  await expect.poll(() => paths(reads())).toEqual([expect.stringMatching(/\/calls$/), expect.stringMatching(/\/reading$/), expect.stringMatching(/\/reading\/texts$/), '/api/dashboard/items']);
+  await expect.poll(() => paths(reads())).toEqual([expect.stringMatching(/\/calls$/), expect.stringMatching(/\/reading$/), expect.stringMatching(/\/reading\/texts$/), '/api/projects/ui/dashboard/items']);
   expect(await historyLength(page)).toBe(entries);
   await reader.back.click();
   await expect(dashboard.drawerTitle).toHaveText(/^Items of Quota week (\d+|of \d+ \w+)$/);
@@ -288,7 +288,7 @@ test('A Call’s dot in a series reads the call’s conversation at it, asked si
 
   await expect(dashboard.drawerTitle).toHaveText('Items of Pilot session, in the order created #2 Sort the spices');
   await expect(dashboard.drawerItems).not.toHaveCount(0);
-  expect(ordered().filter((read) => read.startsWith(apiPath('/api/dashboard/values')))).toEqual([]);
+  expect(ordered().filter((read) => read.startsWith(apiPath('/api/projects/ui/dashboard/values')))).toEqual([]);
 });
 
 test.describe('The rail', () => {

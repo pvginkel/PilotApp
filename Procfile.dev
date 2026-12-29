@@ -19,10 +19,10 @@ frontend: cd apps/projects/frontend && pnpm dev
 # testing mode alone; until then every editor "does not answer". To open one, set
 # FLASK_ENV=testing and CONTROLLER_TOKEN=dev-fake-controller in
 # apps/projects/backend/.env, and give the fake an environment whose editor is the fake one:
-#   FAKE=http://localhost:3501/api/testing/controller/fake
+#   FAKE=http://localhost:3501/api/projects/testing/controller/fake
 #   curl --json '{"env_id": "example-1", "repo": "example/Example", "status": "running"}' $FAKE/add-environment
 #   curl --json '{"env_id": "example-1", "address": "127.0.0.1:3505", "token": "dev-fake-editor"}' $FAKE/set-editor
 # It opens at http://localhost:3500/code/example-1. The sign-in is unchecked, as the
 # backend's is here, and the tokens and the key's secret are invented.
-codeproxy: PORT=3504 OIDC_ENABLED=false CONTROLLER_URL=http://localhost:3501/api/testing/controller CONTROLLER_TOKEN=dev-fake-controller EXTENSIONS_KEY_SECRET=dev-extensions-key apps/projects/codeproxy/bin/pilot-codeproxy
+codeproxy: PORT=3504 OIDC_ENABLED=false CONTROLLER_URL=http://localhost:3501/api/projects/testing/controller CONTROLLER_TOKEN=dev-fake-controller EXTENSIONS_KEY_SECRET=dev-extensions-key apps/projects/codeproxy/bin/pilot-codeproxy
 fake-editor: PORT=3505 FAKE_EDITOR_TOKEN=dev-fake-editor apps/projects/codeproxy/bin/fake-editor

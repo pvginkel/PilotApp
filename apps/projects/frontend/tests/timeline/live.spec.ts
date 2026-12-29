@@ -51,7 +51,7 @@ function readsOf(page: Page): Map<string, number> {
  */
 async function streamHeard(page: Page, backendUrl: string, deploymentSse: DeploymentSseHelper): Promise<void> {
   const version = makeUnique('running');
-  const response = await page.request.post(`${backendUrl}/api/testing/deployments/version`, {
+  const response = await page.request.post(`${backendUrl}/api/projects/testing/deployments/version`, {
     data: { request_id: await deploymentSse.getRequestId(), version },
   });
   expect(response.ok()).toBe(true);
@@ -99,7 +99,7 @@ test.describe('Live updates', () => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Under way'), members: [me.handle!] });
     const fetches = new PageFetches(page);
-    const isRead = (request: Request) => new URL(request.url()).pathname === `/api/projects/${id}/timeline`;
+    const isRead = (request: Request) => new URL(request.url()).pathname === `/api/projects/ui/projects/${id}/timeline`;
     const reads = new Set<Request>();
     let most = 0;
     let sent = 0;
@@ -118,7 +118,7 @@ test.describe('Live updates', () => {
 
     // The timeline's answers are held, so that the second change's event comes while the read the
     // first change's sent is under way.
-    const land = await holdAnswers(page, `/api/projects/${id}/timeline`);
+    const land = await holdAnswers(page, `/api/projects/ui/projects/${id}/timeline`);
     [most, sent] = [0, 0];
     const read = page.waitForRequest(isRead);
     const one = await projects.place(id, { kind: 'notice', title: 'One', text: 'One.\n' });
@@ -165,7 +165,7 @@ test.describe('Live updates', () => {
       await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
       await fetches.landed();
       await fetches.landed();
-      expect(reads.get(`/api/projects/${id}/timeline`)).toBe(1);
+      expect(reads.get(`/api/projects/ui/projects/${id}/timeline`)).toBe(1);
       expect([...reads].filter(([, count]) => count > 1)).toEqual([]);
     });
   }
@@ -202,8 +202,8 @@ test.describe('Live updates', () => {
     await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
     await fetches.landed();
     await fetches.landed();
-    expect(reads.get(`/api/projects/${id}`)).toBe(1);
-    expect(reads.get('/api/projects?archived=false')).toBe(1);
+    expect(reads.get(`/api/projects/ui/projects/${id}`)).toBe(1);
+    expect(reads.get('/api/projects/ui/projects?archived=false')).toBe(1);
     expect([...reads].filter(([, count]) => count > 1)).toEqual([]);
   });
 

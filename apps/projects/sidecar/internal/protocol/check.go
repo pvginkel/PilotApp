@@ -40,7 +40,7 @@ type HomelessDeferral struct {
 
 // Check posts the hook's check of the project folder folder, from the
 // tree's root, after the sidecar's flush of it took waited: POST
-// /api/sync/check.
+// /api/projects/sync/check.
 func (c *Client) Check(ctx context.Context, folder string, waited time.Duration) (CheckAnswer, error) {
 	body, err := json.Marshal(map[string]any{"folder": folder, "wait_seconds": waited.Seconds()})
 	if err != nil {
@@ -48,7 +48,7 @@ func (c *Client) Check(ctx context.Context, folder string, waited time.Duration)
 	}
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+"/api/sync/check", bytes.NewReader(body))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+"/api/projects/sync/check", bytes.NewReader(body))
 	if err != nil {
 		return CheckAnswer{}, fmt.Errorf("POST the check of %s: %w", folder, err)
 	}

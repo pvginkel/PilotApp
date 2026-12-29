@@ -38,7 +38,7 @@ from app.utils.spectree_config import api
 
 logger = logging.getLogger(__name__)
 
-collector_bp = Blueprint("collector", __name__, url_prefix="/api/collector")
+collector_bp = Blueprint("collector", __name__, url_prefix="/api/projects/collector")
 
 _PUBLISHING = frozenset({"collector.publish", "collector.publish_labels"})
 """The endpoints of a publication's call, which logs its line."""

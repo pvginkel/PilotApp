@@ -7,7 +7,7 @@
  * The screen meanwhile is loading, for as long as the read takes. A failed read is the
  * controller's title, its detail the line's tooltip; a second pick of the environment reads it
  * again. The step takes the read as a call, `readFolders` the picker's: GET
- * /api/environments/<env_id>/folders.
+ * /api/projects/ui/environments/<env_id>/folders.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -46,7 +46,7 @@ interface FolderPick {
 
 /** Reads the environment's folders from the server. */
 export async function readFolders(env: FleetEnvironment): Promise<FoldersRead> {
-  const result = await api.GET('/api/environments/{env_id}/folders', { params: { path: { env_id: env.env_id } } });
+  const result = await api.GET('/api/projects/ui/environments/{env_id}/folders', { params: { path: { env_id: env.env_id } } });
   if (result.error) throw toApiError(result.error, result.response.status);
   const { folders, reason, detail } = result.data;
   return folders === null ? { reason, detail } : { folders };

@@ -105,8 +105,8 @@ test.describe('Create project', () => {
     await timeline.open(other);
 
     // The switch keeps the screen it leaves until the draft's chats are read (H5): they alone are held on their way.
-    const land = await holdAnswers(page, `/api/projects/${id}/chats`);
-    const asked = page.waitForRequest(`**/api/projects/${id}/chats`);
+    const land = await holdAnswers(page, `/api/projects/ui/projects/${id}/chats`);
+    const asked = page.waitForRequest(`**/api/projects/ui/projects/${id}/chats`);
     await projectList.tab(title).click();
     await asked;
     await expect(shell.loading).toBeVisible();
@@ -210,7 +210,7 @@ test.describe('Create project', () => {
     await chat.expectWords('Which stove?');
     // The tab, opened at the draft's name and not showing at Create, is at the slug: no lookup.
     const lookups: string[] = [];
-    const isLookup = isRequestTo('/api/projects/lookup');
+    const isLookup = isRequestTo('/api/projects/ui/projects/lookup');
     const looked = (request: Request) => void (isLookup(request) && lookups.push(request.url()));
     page.on('request', looked);
     await docTabs.attachment(packing).show.click();

@@ -19,21 +19,21 @@ export class SavedViews {
 
   /** A view saved under `name`, `state` its state; answers its id. */
   async save(name: string, state: string): Promise<string> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/dashboard/saved-views`, { data: { name, state } });
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/ui/dashboard/saved-views`, { data: { name, state } });
     expect(response.status(), await response.text()).toBe(201);
     return ((await response.json()) as Saved).view.id;
   }
 
   /** The views a person saved under `name`, as the server holds them now: one at most. */
   async named(name: string): Promise<SavedView[]> {
-    const response = await this.page.request.get(`${this.backendUrl}/api/dashboard/catalogue?part=stored`);
+    const response = await this.page.request.get(`${this.backendUrl}/api/projects/ui/dashboard/catalogue?part=stored`);
     expect(response.status(), await response.text()).toBe(200);
     return ((await response.json()) as Catalogue).saved_views!.filter((view) => !view.system && view.name === name);
   }
 
   /** The view removed, as another person removes it. */
   async remove(id: string): Promise<void> {
-    const response = await this.page.request.delete(`${this.backendUrl}/api/dashboard/saved-views/${id}`);
+    const response = await this.page.request.delete(`${this.backendUrl}/api/projects/ui/dashboard/saved-views/${id}`);
     expect(response.status(), await response.text()).toBe(204);
   }
 }

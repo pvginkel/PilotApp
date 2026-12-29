@@ -2,7 +2,7 @@
 
 A WSGI application the real ControllerClient reaches by URL: served on a thread
 under pytest (`tests/support/fake_controller.py`), and mounted for Playwright
-under `/api/testing/controller` (`app/api/testing_controller.py`). It holds
+under `/api/projects/testing/controller` (`app/api/testing_controller.py`). It holds
 environments and headless sessions with the controller's state machines,
 answers with the controller's status codes and problem+json, and serves the
 response stream and the fleet stream in the controller's SSE framing, and

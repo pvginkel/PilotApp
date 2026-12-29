@@ -1,15 +1,15 @@
-"""/api/web-push: what a browser needs to turn its notifications on (F146)."""
+"""/api/projects/ui/web-push: what a browser needs to turn its notifications on (F146)."""
 
 from flask.testing import FlaskClient
 
 from app.services.web_push import VapidKey, WebPushService
 
-WEB_PUSH = "/api/web-push"
+WEB_PUSH = "/api/projects/ui/web-push"
 
 
 def _sign_in(client: FlaskClient, roles: tuple[str, ...] = ("editor",)) -> None:
     response = client.post(
-        "/api/testing/auth/session",
+        "/api/projects/testing/auth/session",
         json={"subject": "subject-ada", "name": "Ada Example", "roles": list(roles)},
     )
     assert response.status_code == 201

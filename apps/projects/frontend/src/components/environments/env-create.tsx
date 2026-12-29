@@ -13,7 +13,7 @@
  * A press on a repository ends the search, as KubeCoder hides its picker on accept, so that no
  * answer landing later replaces the rows under the question; it asks "Create an environment for
  * <repo>?" in the app's one question, its head alone, Create its act in the primary, no name asked. The act is a press that writes (F148),
- * POST /api/environments, an environment no client manages: created, the popup goes back to the
+ * POST /api/projects/ui/environments, an environment no client manages: created, the popup goes back to the
  * default list, where the new environment arrives as KubeCoder reports it; refused, a toast, "The
  * environment was not created — <cause>", and the question stands. Its form event is
  * `envs.create`'s, its field `repo`. `Create` reads and writes, and `CreateView` draws what it is

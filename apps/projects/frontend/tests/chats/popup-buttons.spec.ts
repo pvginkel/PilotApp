@@ -34,7 +34,7 @@ async function add(controller: Controller, id: string, status: Status, { managed
 function posts(page: Page, id: string): Request[] {
   const sent: Request[] = [];
   page.on('request', (request) => {
-    if (request.method() === 'POST' && new URL(request.url()).pathname.startsWith(`/api/environments/${id}/`)) sent.push(request);
+    if (request.method() === 'POST' && new URL(request.url()).pathname.startsWith(`/api/projects/ui/environments/${id}/`)) sent.push(request);
   });
   return sent;
 }
@@ -96,7 +96,7 @@ test.describe("The popup's row buttons", () => {
     const stopped = formEvent(page, 'stop', id, 'success');
     await page.keyboard.press('Enter');
     await stopped;
-    expect(sent.map((request) => new URL(request.url()).pathname)).toEqual([`/api/environments/${id}/stop`]);
+    expect(sent.map((request) => new URL(request.url()).pathname)).toEqual([`/api/projects/ui/environments/${id}/stop`]);
     await expect(popup.env(id).locator('svg.ek-state')).toHaveAttribute('data-icon', 'vm-outline');
     await expect.poll(() => popup.verbs(id)).toEqual(['start']);
     await expect(popup.button(id, 'start')).toBeFocused();
@@ -119,7 +119,7 @@ test.describe("The popup's row buttons", () => {
     await ask.yes.click();
     await killed;
     await expect(ask.root).toHaveCount(0);
-    expect(sent.map((request) => new URL(request.url()).pathname)).toEqual([`/api/environments/${id}/kill`]);
+    expect(sent.map((request) => new URL(request.url()).pathname)).toEqual([`/api/projects/ui/environments/${id}/kill`]);
     await expect(popup.env(id).locator('svg.ek-state')).toHaveAttribute('data-icon', 'vm-outline');
     await expect.poll(() => popup.verbs(id)).toEqual(['start']);
     await expect(popup.root).toBeVisible();

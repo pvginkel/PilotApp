@@ -140,18 +140,18 @@ function failedOn(words: string) {
 
 function guards() {
   test('a request to the API', async () => {
-    failedOn('A unit test has no backend, and this one asked it: /api/projects');
-    await fetch('/api/projects');
+    failedOn('A unit test has no backend, and this one asked it: /api/projects/ui/projects');
+    await fetch('/api/projects/ui/projects');
   });
 
   test('a stream of the API’s', () => {
-    failedOn('A unit test has no backend, and this one asked it: /api/sse/stream');
-    new EventSource('/api/sse/stream').close();
+    failedOn('A unit test has no backend, and this one asked it: /api/projects/ui/sse/stream');
+    new EventSource('/api/projects/ui/sse/stream').close();
   });
 
   test('an image of the API’s', async () => {
-    failedOn('A unit test has no backend, and this one asked it: /api/attachments/1');
-    const screen = await mount(<img src="/api/attachments/1" alt="A tent" />);
+    failedOn('A unit test has no backend, and this one asked it: /api/projects/ui/attachments/1');
+    const screen = await mount(<img src="/api/projects/ui/attachments/1" alt="A tent" />);
     await expect.poll(() => (screen.getByAltText('A tent').element() as HTMLImageElement).complete).toBe(true);
   });
 

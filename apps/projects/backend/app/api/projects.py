@@ -73,7 +73,9 @@ from app.services.timeline_service import TimelineService
 from app.services.tree_read_service import TreeReadService
 from app.utils.spectree_config import api
 
+# The screen's, and another program's: a route that both call is on both.
 projects_bp = Blueprint("projects", __name__, url_prefix="/projects")
+external_projects_bp = Blueprint("projects", __name__, url_prefix="/projects")
 
 
 def _progress(progress: PlanProgress) -> PlanProgressSchema:
@@ -185,6 +187,7 @@ def _head(head: ProjectHead) -> dict[str, Any]:
 
 
 @projects_bp.route("", methods=["GET"])
+@external_projects_bp.route("", methods=["GET"])
 @api.validate(
     query=ProjectListQuerySchema,
     resp=SpectreeResponse(
@@ -232,6 +235,7 @@ def list_projects(
 
 
 @projects_bp.route("", methods=["POST"])
+@external_projects_bp.route("", methods=["POST"])
 @api.validate(
     json=ProjectCreateRequestSchema,
     resp=SpectreeResponse(
@@ -348,7 +352,7 @@ def lookup_project(
     )
 
 
-@projects_bp.route("/head", methods=["GET"])
+@external_projects_bp.route("/head", methods=["GET"])
 @api.validate(
     query=ProjectLookupQuerySchema,
     resp=SpectreeResponse(
@@ -379,7 +383,7 @@ def get_project_at_address(
     return _head(project_service.head(caller(), project.id))
 
 
-@projects_bp.route("/items", methods=["GET"])
+@external_projects_bp.route("/items", methods=["GET"])
 @api.validate(
     query=ItemIndexQuerySchema,
     resp=SpectreeResponse(
@@ -420,6 +424,7 @@ def list_items_at_address(
 
 
 @projects_bp.route("/<uuid:project_id>", methods=["GET"])
+@external_projects_bp.route("/<uuid:project_id>", methods=["GET"])
 @api.validate(
     resp=SpectreeResponse(
         HTTP_200=ProjectHeadSchema,

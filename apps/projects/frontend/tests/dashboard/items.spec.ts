@@ -43,7 +43,7 @@ const stateOf = (page: Page) => decodeURIComponent(new URL(page.url()).hash.repl
 
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 
-const ITEMS = '/api/dashboard/items';
+const ITEMS = '/api/projects/ui/dashboard/items';
 
 /** The tally's conversations, the earliest first, and what each cost. */
 const SPICES = 'Sort the spices';

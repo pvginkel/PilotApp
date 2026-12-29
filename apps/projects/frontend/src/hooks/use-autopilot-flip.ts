@@ -106,7 +106,7 @@ function useFlip(projectId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (flip: Flip) => {
-      const { error, response } = await api.POST('/api/projects/{project_id}/transitions', {
+      const { error, response } = await api.POST('/api/projects/ui/projects/{project_id}/transitions', {
         params: { path: { project_id: projectId } },
         body: flip,
         headers: { 'X-Sender': SENDER },

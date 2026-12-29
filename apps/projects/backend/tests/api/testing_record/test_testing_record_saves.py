@@ -93,7 +93,9 @@ class TestCreateProjectDocumentSave:
         )
         # The draft's document is the project's own page, `/project`.
         page = "project" if document == "draft" else document
-        assert client.get(f"/api/projects/{project_id}/{document}").get_json() == {
+        assert client.get(
+            f"/api/projects/ui/projects/{project_id}/{document}"
+        ).get_json() == {
             "link": f"http://localhost:3500/projects/{slug}/{page}",
             "title": "Camp",
             "body": [{"type": "prose", "markdown": "Two tents.", "section": None}],
@@ -104,7 +106,9 @@ class TestCreateProjectDocumentSave:
         self, client: FlaskClient, environment: Environment, document: str
     ) -> None:
         project_id = _make(client, name="Camp", environment_id=environment.id)
-        before = client.get(f"/api/projects/{project_id}/{document}").get_json()
+        before = client.get(
+            f"/api/projects/ui/projects/{project_id}/{document}"
+        ).get_json()
 
         response = client.post(
             _document_saves_path(project_id, document),
@@ -117,7 +121,9 @@ class TestCreateProjectDocumentSave:
             True,
             1,
         )
-        after = client.get(f"/api/projects/{project_id}/{document}").get_json()
+        after = client.get(
+            f"/api/projects/ui/projects/{project_id}/{document}"
+        ).get_json()
         assert after == {**before, "writing": True}
 
     def test_a_body_without_a_text_is_invalid(

@@ -1,7 +1,7 @@
 """The fake push service, mounted for Playwright (TEST-1).
 
 A subscription the mount issues has an endpoint under its own
-`/api/testing/push-service`, so a backend pushes to it with no process added:
+`/api/projects/testing/push-service`, so a backend pushes to it with no process added:
 the push resources, and the fake's verbs as `/fake/<verb>`, are served under
 that prefix. Guarded by reject_if_not_testing(): FLASK_ENV=testing on a stage
 other than prd.
@@ -16,7 +16,7 @@ from werkzeug.wrappers import Response
 from app.services.container import ServiceContainer
 from app.services.fake_push_service import FakePushService
 
-PREFIX = "/api/testing/push-service"
+PREFIX = "/api/projects/testing/push-service"
 
 testing_push_service_bp = Blueprint("testing_push_service", __name__, url_prefix=PREFIX)
 

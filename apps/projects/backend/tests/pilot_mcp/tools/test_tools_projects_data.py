@@ -124,7 +124,7 @@ class TestReadView:
             ],
             "cut": [],
         }
-        assert _query(gated_routes)[0] == "/api/dashboard/words"
+        assert _query(gated_routes)[0] == "/api/projects/dashboard/words"
         assert _query(gated_routes)[1] == [
             ("state", "t=all&by=project"),
             ("rows", "10"),
@@ -155,7 +155,7 @@ class TestReadView:
             "over": "3 ended Pilot sessions",
         }
         assert _query(gated_routes) == (
-            "/api/dashboard/words",
+            "/api/projects/dashboard/words",
             [("state", "t=all&by=psession"), ("rows", "0"), ("things", clubs)],
         )
         _passed_on(gated_routes, result)
@@ -206,7 +206,7 @@ class TestReadView:
         assert not result.isError, result
         assert result.structuredContent["presentation"] == presentation
         assert _query(gated_routes) == (
-            "/api/dashboard/words",
+            "/api/projects/dashboard/words",
             [("state", state), ("rows", "10")],
         )
         _passed_on(gated_routes, result)
@@ -330,7 +330,7 @@ class TestDescribeData:
             if data[field] is not None
         ] == list(PARTS[part])
         assert _query(gated_routes) == (
-            "/api/dashboard/master-data",
+            "/api/projects/dashboard/master-data",
             list(arguments.items()),
         )
         _passed_on(gated_routes, result)
@@ -379,7 +379,7 @@ class TestDescribeData:
             ],
         )
         assert _query(gated_routes) == (
-            "/api/dashboard/master-data",
+            "/api/projects/dashboard/master-data",
             [
                 ("part", "dimensions"),
                 ("keys", "project"),
@@ -428,7 +428,7 @@ class TestDescribeData:
             "total": 1,
         }
         assert _query(gated_routes) == (
-            "/api/dashboard/master-data",
+            "/api/projects/dashboard/master-data",
             [
                 ("part", "values"),
                 ("dimension", "segment_kind"),

@@ -34,7 +34,7 @@ test.describe('The progress button', () => {
     await expect(item.running).toBeVisible();
     await expect(item.row).toHaveCount(0);
     let reads = 0;
-    const isRead = isRequestTo(`/api/projects/${project}/timeline`);
+    const isRead = isRequestTo(`/api/projects/ui/projects/${project}/timeline`);
     page.on('request', (request) => {
       if (isRead(request)) reads += 1;
     });

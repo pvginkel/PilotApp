@@ -77,11 +77,11 @@ COMPACT_PLAN = json.dumps(
 
 
 ROUTES = [
-    ("PUT", "/api/sync/files/reference.json"),
-    ("GET", "/api/sync/files/reference.json"),
-    ("POST", "/api/sync/manifest"),
+    ("PUT", "/api/projects/sync/files/reference.json"),
+    ("GET", "/api/projects/sync/files/reference.json"),
+    ("POST", "/api/projects/sync/manifest"),
     ("GET", EVENTS),
-    ("POST", "/api/sync/check"),
+    ("POST", "/api/projects/sync/check"),
 ]
 
 
@@ -365,7 +365,7 @@ class TestSyncGateBySetting:
 
 
 class TestPutFile:
-    """`PUT /api/sync/files/<path>` (design 1 §5.1, §5.3)."""
+    """`PUT /api/projects/sync/files/<path>` (design 1 §5.1, §5.3)."""
 
     def test_a_save_that_needs_no_change_is_204_with_its_hash(
         self,
@@ -526,7 +526,7 @@ class TestPutFile:
             headers["X-Pilot-Base-Hash"] = base
 
         response = client.put(
-            "/api/sync/files/reference.json", headers=headers, data=b"{}\n"
+            "/api/projects/sync/files/reference.json", headers=headers, data=b"{}\n"
         )
 
         assert response.status_code == 400
@@ -698,7 +698,7 @@ class TestPutFile:
 
 
 class TestGetFile:
-    """`GET /api/sync/files/<path>` (design 1 §5.1)."""
+    """`GET /api/projects/sync/files/<path>` (design 1 §5.1)."""
 
     def test_a_document_is_its_bytes_and_hash(
         self,

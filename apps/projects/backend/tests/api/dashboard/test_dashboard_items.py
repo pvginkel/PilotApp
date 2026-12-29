@@ -1,4 +1,4 @@
-"""/api/dashboard/items and a conversation's calls, a view's items (F165),
+"""/api/projects/ui/dashboard/items and a conversation's calls, a view's items (F165),
 and a conversation's reading in the reader under the size rule (F154.7)."""
 
 from datetime import timedelta
@@ -16,11 +16,11 @@ from tests.support.dashboard import Record
 from tests.support.fake_collector import ServedFakeCollector
 from tests.support.transcripts import OPUS, STARTED
 
-ITEMS = "/api/dashboard/items"
+ITEMS = "/api/projects/ui/dashboard/items"
 
 
 def _calls_path(thread: object) -> str:
-    return f"/api/dashboard/conversations/{thread}/calls"
+    return f"/api/projects/ui/dashboard/conversations/{thread}/calls"
 
 
 class TestGetItems:
@@ -137,7 +137,8 @@ class TestGetItems:
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
         client.post(
-            "/api/testing/auth/session", json={"subject": "someone", "roles": []}
+            "/api/projects/testing/auth/session",
+            json={"subject": "someone", "roles": []},
         )
 
         assert client.get(ITEMS, query_string={"state": "t=qw"}).status_code == 403
@@ -227,7 +228,8 @@ class TestGetConversationCalls:
         self, client: FlaskClient, worked: Record
     ) -> None:
         client.post(
-            "/api/testing/auth/session", json={"subject": "someone", "roles": []}
+            "/api/projects/testing/auth/session",
+            json={"subject": "someone", "roles": []},
         )
 
         assert (
@@ -249,7 +251,7 @@ class TestGetConversationCalls:
 
 
 def _reading_path(thread: object, route: str = "") -> str:
-    return f"/api/dashboard/conversations/{thread}/reading{route}"
+    return f"/api/projects/ui/dashboard/conversations/{thread}/reading{route}"
 
 
 def _thread_reading(after: list[dict[str, Any]]) -> ReadingSchema:

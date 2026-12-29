@@ -25,7 +25,8 @@ STEPS = [
 
 def sign_in(client: FlaskClient, subject: str) -> None:
     response = client.post(
-        "/api/testing/auth/session", json={"subject": subject, "roles": ["editor"]}
+        "/api/projects/testing/auth/session",
+        json={"subject": subject, "roles": ["editor"]},
     )
     assert response.status_code == 201, response.get_json()
 

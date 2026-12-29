@@ -18,7 +18,7 @@ export class CustomRatios {
 
   /** A person's ratio made; answers it as the server holds it. */
   async make(ratio: Write): Promise<Made> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/dashboard/custom-ratios`, { data: ratio });
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/ui/dashboard/custom-ratios`, { data: ratio });
     expect(response.status(), await response.text()).toBe(201);
     return (await response.json()) as Made;
   }

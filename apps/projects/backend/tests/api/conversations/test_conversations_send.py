@@ -315,7 +315,7 @@ class TestSendConversationMessage:
 
 
 class TestGetConversationResponse:
-    """`GET /api/conversations/<id>/response` (F150.10; V01, V02): Pilot's
+    """`GET /api/projects/conversations/<id>/response` (F150.10; V01, V02): Pilot's
     reply as it stands, answered at once."""
 
     def test_a_turn_in_flight_is_running_and_is_answered_at_once_200(

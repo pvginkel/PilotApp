@@ -146,7 +146,7 @@ class TestFindRepositories:
         [(request, answer)] = gated_routes.calls
         assert (request.method, str(request.url)) == (
             "GET",
-            f"{API_URL}/api/repositories",
+            f"{API_URL}/api/projects/repositories",
         )
         assert answer.status_code == 200
 
@@ -271,7 +271,7 @@ class TestStartProject:
         [minted] = token_endpoint.minted
         assert (request.method, str(request.url)) == (
             "POST",
-            f"{API_URL}/api/projects",
+            f"{API_URL}/api/projects/projects",
         )
         assert json.loads(request.content) == {
             "words": BRIEF,
@@ -486,7 +486,7 @@ async def test_each_read_is_one_call_under_the_minted_token_with_the_callers_hea
     [(request, _)] = gated_routes.calls
     [minted] = token_endpoint.minted
     assert request.method == "GET"
-    assert request.url.path.startswith("/api/")
+    assert request.url.path.startswith("/api/projects/")
     assert request.headers["authorization"] == f"Bearer {minted}"
     assert (request.headers[ENVIRONMENT_HEADER], request.headers[SESSION_HEADER]) == (
         CALLER_ENVIRONMENT,

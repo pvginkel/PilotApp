@@ -1,5 +1,5 @@
-"""Schemas for GET /api/dashboard/words, what a view shows told in words for a
-data tool (F150.17, F150.20); and for GET /api/dashboard/digest, the digest of
+"""Schemas for GET /api/projects/dashboard/words, what a view shows told in words for a
+data tool (F150.17, F150.20); and for GET /api/projects/dashboard/digest, the digest of
 a thing, for a data tool (F150.19).
 """
 

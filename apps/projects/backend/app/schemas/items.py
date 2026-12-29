@@ -1,5 +1,5 @@
-"""What a person writes to a block: an item's, under /api/items, and the
-draft's in place, under /api/projects/<id>/draft (F47.4)."""
+"""What a person writes to a block: an item's, under /api/projects/ui/items, and the
+draft's in place, under /api/projects/ui/projects/<id>/draft (F47.4)."""
 
 from pydantic import BaseModel, ConfigDict, Field
 

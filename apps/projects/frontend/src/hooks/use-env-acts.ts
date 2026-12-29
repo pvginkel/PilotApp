@@ -10,11 +10,13 @@
  * "<title> — <detail>". Its form event is `envs.<verb>`'s: `success` where the controller took the
  * act, `error` otherwise. An act that asks first, and Stop, which asks under a warning of Pilot's
  * alone, reads Pilot's warnings on it from the record as its question opens (F177.9),
- * GET /api/environments/<env_id>/warnings, as the app's one press: its question says them before
- * KubeCoder's text, and Stop under none writes in the same press, asking nothing, once the fleet
- * read again as the warnings land still offers it. Rename (F177.11) reads no warnings and is no
- * press: its field has gone by the time it writes, POST /api/environments/<env_id>/rename with the
- * name as typed, so it waits on no other press.
+ * GET /api/projects/ui/environments/<env_id>/warnings, as the app's one press: its question says
+ * them before KubeCoder's text, and Stop under none writes in the same press, asking nothing, once
+ * the fleet read again as the warnings land still offers it. Rename (F177.11) reads no warnings and
+ * is no
+ * press: its field has gone by the time it writes, POST
+ * /api/projects/ui/environments/<env_id>/rename with the name as typed, so it waits on no other
+ * press.
  */
 
 import { useFleetNow } from '@/hooks/use-fleet';
@@ -153,7 +155,7 @@ export function useEnvActs(): EnvActs {
   return {
     fleetNow,
     warnings: async (verb, now) => {
-      const result = await api.GET('/api/environments/{env_id}/warnings', { params: { path: { env_id: now.env_id } } });
+      const result = await api.GET('/api/projects/ui/environments/{env_id}/warnings', { params: { path: { env_id: now.env_id } } });
       if (result.error) throw toApiError(result.error, result.response.status);
       return warningLines(verb, labelOf(now), result.data);
     },

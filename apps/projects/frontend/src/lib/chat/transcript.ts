@@ -72,7 +72,7 @@ function advanced(position: Position, order: string[], run: string, seq: number)
 
 /** Subscribes the view to the chat's live frames: it throws where the stream refuses the view. */
 async function subscribe(path: { chat_id: string }, view: { request_id: string; view: string }): Promise<void> {
-  const { response } = await api.POST('/api/standalone-chats/{chat_id}/stream', { params: { path }, body: view });
+  const { response } = await api.POST('/api/projects/ui/chat/{chat_id}/stream', { params: { path }, body: view });
   if (!response.ok) throw new Error(`The chat's stream refused the view: ${response.status}`);
 }
 
@@ -91,7 +91,7 @@ async function readRecords(
   const lastRead = new Map<string, number>();
   for (;;) {
     const { run, after } = position.current;
-    const { data } = await api.GET('/api/standalone-chats/{chat_id}/records', {
+    const { data } = await api.GET('/api/projects/ui/chat/{chat_id}/records', {
       params: { path, query: { run: run ?? undefined, after, limit: PAGE } },
     });
     if (closed()) return null;
@@ -157,7 +157,7 @@ export function openTranscript(
         });
 
   // A view the DELETE misses goes with its connection.
-  const unsubscribe = () => void api.DELETE('/api/standalone-chats/{chat_id}/stream', { params: { path }, body: view }).catch(() => {});
+  const unsubscribe = () => void api.DELETE('/api/projects/ui/chat/{chat_id}/stream', { params: { path }, body: view }).catch(() => {});
   const close = () => {
     closed = true;
     unlisten();

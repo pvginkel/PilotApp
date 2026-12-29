@@ -34,7 +34,7 @@ async function tally(people: People, projects: Projects, collection: Collection)
 /** What the page asks of a conversation's texts whole from now on: all of them, `texts`, or a block, by its place. */
 function wholes(page: Page): string[] {
   const read: string[] = [];
-  const [texts, block] = ['texts', 'block'].map((part) => apiParts(`/api/dashboard/conversations/*/reading/${part}`));
+  const [texts, block] = ['texts', 'block'].map((part) => apiParts(`/api/projects/ui/dashboard/conversations/*/reading/${part}`));
   page.on('request', (request) => {
     const url = new URL(request.url());
     if (texts(url.pathname) !== null) read.push('texts');

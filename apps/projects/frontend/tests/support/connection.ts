@@ -1,7 +1,7 @@
 /**
  * The page's connection to the server as a spec breaks it (F149), through the worker's backend:
- * `POST /api/testing/sse/outage` fails every stream connect with a 503 until it ends, and with
- * `silent` keeps the open streams from sending anything, their heartbeat included. The fixture
+ * `POST /api/projects/testing/sse/outage` fails every stream connect with a 503 until it ends, and
+ * with `silent` keeps the open streams from sending anything, their heartbeat included. The fixture
  * ends an outage a spec left standing. Beside it, a record of how the page stood, on the page's
  * own clock.
  */
@@ -33,7 +33,7 @@ export class Outage {
   }
 
   async end(): Promise<void> {
-    const response = await this.page.request.delete(`${this.backendUrl}/api/testing/sse/outage`);
+    const response = await this.page.request.delete(`${this.backendUrl}/api/projects/testing/sse/outage`);
     expect(response.status(), await response.text()).toBe(204);
   }
 
@@ -41,7 +41,7 @@ export class Outage {
     // Each attempt that fails is said in the console: the browser's 503, or on the SharedWorker's
     // path the provider's line for the worker's error.
     await expectConsoleError(this.page, /503|SSE connection error/);
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/sse/outage?silent=${silent}`);
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/sse/outage?silent=${silent}`);
     expect(response.status(), await response.text()).toBe(204);
   }
 }

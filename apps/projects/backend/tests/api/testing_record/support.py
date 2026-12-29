@@ -23,34 +23,34 @@ from app.services.start_gate import WorkSlots
 from app.services.turn_end_read_service import TurnEndReadService
 from tests.support.supervisor import Supervise
 
-PEOPLE = "/api/testing/people"
+PEOPLE = "/api/projects/testing/people"
 
 
-SERVICE_USERS = "/api/testing/service-users"
+SERVICE_USERS = "/api/projects/testing/service-users"
 
 
 FLEET = {"handle": "fleet", "name": "KubeCoder fleet", "subject": "subject-fleet"}
 
 
-ENVIRONMENTS = "/api/testing/environments"
+ENVIRONMENTS = "/api/projects/testing/environments"
 
 
-PROJECTS = "/api/testing/projects"
+PROJECTS = "/api/projects/testing/projects"
 
 
-ARCHIVE = "/api/testing/projects/archive"
+ARCHIVE = "/api/projects/testing/projects/archive"
 
 
-BRING_BACK = "/api/testing/projects/bring-back"
+BRING_BACK = "/api/projects/testing/projects/bring-back"
 
 
-STORE_UPDATE = "/api/testing/store-update"
+STORE_UPDATE = "/api/projects/testing/store-update"
 
 
-SCENARIOS = "/api/testing/scenarios"
+SCENARIOS = "/api/projects/testing/scenarios"
 
 
-WALKS = "/api/testing/walks"
+WALKS = "/api/projects/testing/walks"
 
 
 TASKS = [{"id": "build", "title": "Build the camp", "status": "pending"}]
@@ -68,11 +68,11 @@ def _items_path(project_id: uuid.UUID | str) -> str:
 
 
 def _saves_path(item_id: uuid.UUID | str) -> str:
-    return f"/api/testing/items/{item_id}/saves"
+    return f"/api/projects/testing/items/{item_id}/saves"
 
 
 def _attachments_path(item_id: uuid.UUID | str) -> str:
-    return f"/api/testing/items/{item_id}/attachments"
+    return f"/api/projects/testing/items/{item_id}/attachments"
 
 
 def _draft_attachments_path(project_id: uuid.UUID | str) -> str:
@@ -88,7 +88,7 @@ def _document_saves_path(project_id: uuid.UUID | str, document: str) -> str:
 
 
 def _done_path(item_id: uuid.UUID | str) -> str:
-    return f"/api/testing/items/{item_id}/done"
+    return f"/api/projects/testing/items/{item_id}/done"
 
 
 def _work_path(project_id: uuid.UUID | str) -> str:
@@ -96,55 +96,55 @@ def _work_path(project_id: uuid.UUID | str) -> str:
 
 
 def _registrations_path(item_id: uuid.UUID | str) -> str:
-    return f"/api/testing/items/{item_id}/registrations"
+    return f"/api/projects/testing/items/{item_id}/registrations"
 
 
 def _progress_path(item_id: uuid.UUID | str) -> str:
-    return f"/api/testing/items/{item_id}/progress"
+    return f"/api/projects/testing/items/{item_id}/progress"
 
 
 def _debrief_path(item_id: uuid.UUID | str) -> str:
-    return f"/api/testing/items/{item_id}/debrief"
+    return f"/api/projects/testing/items/{item_id}/debrief"
 
 
 def _notable_path(item_id: uuid.UUID | str) -> str:
-    return f"/api/testing/items/{item_id}/notable"
+    return f"/api/projects/testing/items/{item_id}/notable"
 
 
 def _worker_attachments_path(item_id: uuid.UUID | str) -> str:
-    return f"/api/testing/items/{item_id}/worker-attachments"
+    return f"/api/projects/testing/items/{item_id}/worker-attachments"
 
 
 def _writer_questions_path(item_id: uuid.UUID | str) -> str:
-    return f"/api/testing/items/{item_id}/writer-questions"
+    return f"/api/projects/testing/items/{item_id}/writer-questions"
 
 
 def _clarification_path(item_id: uuid.UUID | str) -> str:
-    return f"/api/testing/items/{item_id}/clarification"
+    return f"/api/projects/testing/items/{item_id}/clarification"
 
 
 def _notes_path(item_id: uuid.UUID | str) -> str:
-    return f"/api/testing/items/{item_id}/notes"
+    return f"/api/projects/testing/items/{item_id}/notes"
 
 
 def _alerts_path(item_id: uuid.UUID | str) -> str:
-    return f"/api/testing/items/{item_id}/alerts"
+    return f"/api/projects/testing/items/{item_id}/alerts"
 
 
 def _chat_answers_path(project_id: uuid.UUID | str) -> str:
-    return f"/api/testing/projects/{project_id}/chat/answers"
+    return f"/api/projects/testing/projects/{project_id}/chat/answers"
 
 
 def _chat_cancellations_path(project_id: uuid.UUID | str) -> str:
-    return f"/api/testing/projects/{project_id}/chat/cancellations"
+    return f"/api/projects/testing/projects/{project_id}/chat/cancellations"
 
 
 def _chat_stops_path(project_id: uuid.UUID | str) -> str:
-    return f"/api/testing/projects/{project_id}/chat/stops"
+    return f"/api/projects/testing/projects/{project_id}/chat/stops"
 
 
 def _chat_finish_path(project_id: uuid.UUID | str) -> str:
-    return f"/api/testing/projects/{project_id}/chat/finish"
+    return f"/api/projects/testing/projects/{project_id}/chat/finish"
 
 
 def _waits_path(project_id: uuid.UUID | str) -> str:
@@ -152,17 +152,17 @@ def _waits_path(project_id: uuid.UUID | str) -> str:
 
 
 def _wait_run_path(item_id: uuid.UUID | str) -> str:
-    return f"/api/testing/waits/{item_id}/run"
+    return f"/api/projects/testing/waits/{item_id}/run"
 
 
 def _wait_close_path(item_id: uuid.UUID | str) -> str:
-    return f"/api/testing/waits/{item_id}/close"
+    return f"/api/projects/testing/waits/{item_id}/close"
 
 
-TRACKER_EVENTS = "/api/testing/tracker-events"
+TRACKER_EVENTS = "/api/projects/testing/tracker-events"
 
 
-DUE = "/api/testing/waits/due"
+DUE = "/api/projects/testing/waits/due"
 
 
 WORK_REPO = "example/Camp"
@@ -205,7 +205,7 @@ def _place(client: FlaskClient, project_id: str, kind: str, text: str) -> str:
 
 
 def _timeline(client: FlaskClient, project_id: str) -> list[dict[str, Any]]:
-    response = client.get(f"/api/projects/{project_id}/timeline")
+    response = client.get(f"/api/projects/ui/projects/{project_id}/timeline")
     assert response.status_code == 200, response.get_json()
     items: list[dict[str, Any]] = response.get_json()["items"]
     return items
@@ -297,7 +297,7 @@ NO_ROW = uuid.UUID("00000000-0000-4000-8000-000000000000")
 
 
 def _standalone_close_path(chat_id: uuid.UUID) -> str:
-    return f"/api/testing/standalone-chats/{chat_id}/close"
+    return f"/api/projects/testing/standalone-chats/{chat_id}/close"
 
 
 REGISTERED = "/work/Camp/docs/refinement.md"

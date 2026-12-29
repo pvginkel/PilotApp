@@ -79,7 +79,7 @@ class TestInterrupt:
         request, answer = gated_routes.calls[-1]
         assert (request.method, str(request.url), answer.status_code) == (
             "POST",
-            f"{API_URL}/api/conversations/{run_id}/interrupt",
+            f"{API_URL}/api/projects/conversations/{run_id}/interrupt",
             200,
         )
         run = session.get_one(models.Session, run_id, populate_existing=True)
@@ -157,7 +157,7 @@ class TestEndConversation:
         [(request, answer)] = gated_routes.calls
         assert (request.method, str(request.url), answer.status_code) == (
             "POST",
-            f"{API_URL}/api/conversations/{run.id}/end",
+            f"{API_URL}/api/projects/conversations/{run.id}/end",
             200,
         )
         row = session.get_one(Conversation, run.id, populate_existing=True)
@@ -354,8 +354,8 @@ class TestGetResponse:
             "text": "Reading the plan.\n\n---\n\nIt simmers.",
         }
         assert _paths(gated_routes) == [
-            f"GET /api/conversations/{asked.run.id}",
-            f"GET /api/conversations/{asked.run.id}/response",
+            f"GET /api/projects/conversations/{asked.run.id}",
+            f"GET /api/projects/conversations/{asked.run.id}/response",
         ]
         [minted] = token_endpoint.minted
         for request, _ in gated_routes.calls:
@@ -391,8 +391,8 @@ class TestGetResponse:
         assert clock.time == 60
         assert progress == [(30.0, WAIT_MS_DEFAULT / 1000, STILL_RUNNING)]
         asks = _paths(gated_routes)
-        assert asks[-1] == f"GET /api/conversations/{asked.run.id}/response"
-        assert set(asks[:-1]) == {f"GET /api/conversations/{asked.run.id}"}
+        assert asks[-1] == f"GET /api/projects/conversations/{asked.run.id}/response"
+        assert set(asks[:-1]) == {f"GET /api/projects/conversations/{asked.run.id}"}
         assert len(asks) == 60 / POLL_SECONDS + 2
 
     async def test_a_wait_longer_than_five_minutes_reports_progress_twice_a_minute(
@@ -432,7 +432,7 @@ class TestGetResponse:
         assert len(asks) == 360 / POLL_SECONDS
         assert {request.extensions["timeout"]["read"] for request, _ in asks} == {20.0}
         assert _paths(gated_routes)[-1] == (
-            f"GET /api/conversations/{asked.run.id}/response"
+            f"GET /api/projects/conversations/{asked.run.id}/response"
         )
         assert read[1].status_code == 200
 
@@ -481,7 +481,7 @@ class TestGetResponse:
             "text": None,
         }
         assert _paths(gated_routes) == [
-            f"GET /api/conversations/{asked.run.id}/response"
+            f"GET /api/projects/conversations/{asked.run.id}/response"
         ]
         assert (clock.slept, progress) == ([], [])
 

@@ -143,7 +143,7 @@ test.describe('An item’s address', () => {
 
     // Every read the page sends now is held until the network's return; the chat's records come on its stream.
     const restore = await slowNetwork(page, 600_000);
-    const asked = page.waitForRequest(`**/api/projects/${id}/timeline`);
+    const asked = page.waitForRequest(`**/api/projects/ui/projects/${id}/timeline`);
     const late = await projects.place(id, { kind: 'notice', title: 'Late', text: 'It came late.\n' });
     await notices(projects, id);
     await asked;

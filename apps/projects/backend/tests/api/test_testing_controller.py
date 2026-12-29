@@ -1,4 +1,4 @@
-"""The fake controller mounted under /api/testing/controller (design 2 §12)."""
+"""The fake controller mounted under /api/projects/testing/controller (design 2 §12)."""
 
 from collections.abc import Generator
 
@@ -23,7 +23,7 @@ from app.services.health_service import HealthService
 from tests.conftest_infrastructure import _create_test_app, _dispose_app
 from tests.support.serving import Serving
 
-PREFIX = "/api/testing/controller"
+PREFIX = "/api/projects/testing/controller"
 TOKEN = "mounted-token"
 
 

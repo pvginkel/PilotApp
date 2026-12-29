@@ -1,9 +1,9 @@
 /**
- * What a link of Pilot's own names, as the server reads it (POST /api/permalinks/read, F186): the
- * project its folder names and the thing its path names there, of any project. Every link the page
- * draws in one moment is read in one request, each kept under its own key, so that a text's links,
- * and every text's on the screen, cost one read; a change to its project reads it again
- * (use-project-events.ts).
+ * What a link of Pilot's own names, as the server reads it (POST /api/projects/ui/permalinks/read,
+ * F186): the project its folder names and the thing its path names there, of any project. Every
+ * link the page draws in one moment is read in one request, each kept under its own key, so that a
+ * text's links, and every text's on the screen, cost one read; a change to its project reads it
+ * again (use-project-events.ts).
  */
 
 import { useQueries, useQuery } from '@tanstack/react-query';
@@ -57,7 +57,7 @@ function readAsked(): void {
   for (let start = 0; start < reading.length; start += LINKS_MAX) {
     const part = reading.slice(start, start + LINKS_MAX);
     api
-      .POST('/api/permalinks/read', { body: { links: part.map(([link]) => link) } })
+      .POST('/api/projects/ui/permalinks/read', { body: { links: part.map(([link]) => link) } })
       .then(({ data, error, response }) => {
         if (error !== undefined) throw toApiError(error, response.status);
         part.forEach(([, one], index) => one.resolve(data.links[index]!));

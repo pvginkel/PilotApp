@@ -40,7 +40,7 @@ async function loaded({ page, backendUrl, people, projects, collection, shell, d
   const ids: string[] = [];
   for (const name of ['Recipes', 'Bikes']) ids.push(await projects.make({ name: makeUnique(name), members: [me.handle!] }));
   const [spices] = await collection.loadScenario('tally', { 'recipe-box': ids[0], 'bike-log': ids[1] });
-  const response = await page.request.get(`${backendUrl}/api/dashboard/conversations/${spices.id}/calls`, { params: { state: 't=all&by=conversation&m=cost.sum&col=none' } });
+  const response = await page.request.get(`${backendUrl}/api/projects/ui/dashboard/conversations/${spices.id}/calls`, { params: { state: 't=all&by=conversation&m=cost.sum&col=none' } });
   expect(response.status(), await response.text()).toBe(200);
   const calls = ((await response.json()) as Calls).calls.map((call) => String(call.call));
   const view = `t=all&by=call&m=cost.sum&m=ctx.max&c=project:${[...ids].sort().join(',')}&col=none`;

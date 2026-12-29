@@ -39,7 +39,7 @@ function writes(page: Page, id: string): string[] {
   const sent: string[] = [];
   page.on('request', (request: Request) => {
     const path = new URL(request.url()).pathname;
-    if (request.method() !== 'GET' && (path === `/api/environments/${id}` || path.startsWith(`/api/environments/${id}/`))) sent.push(`${request.method()} ${path}`);
+    if (request.method() !== 'GET' && (path === `/api/projects/ui/environments/${id}` || path.startsWith(`/api/projects/ui/environments/${id}/`))) sent.push(`${request.method()} ${path}`);
   });
   return sent;
 }
@@ -48,7 +48,7 @@ function writes(page: Page, id: string): string[] {
 function warningReads(page: Page, id: string): Request[] {
   const read: Request[] = [];
   page.on('request', (request: Request) => {
-    if (request.method() === 'GET' && new URL(request.url()).pathname === `/api/environments/${id}/warnings`) read.push(request);
+    if (request.method() === 'GET' && new URL(request.url()).pathname === `/api/projects/ui/environments/${id}/warnings`) read.push(request);
   });
   return read;
 }
@@ -125,7 +125,7 @@ test.describe("Pilot's warnings in the popup's questions", () => {
     await pressStop(popup, envId);
     await stopped;
     await expect(askOf(page, ASKS.stop).root).toHaveCount(0);
-    expect(sent).toEqual([`POST /api/environments/${envId}/stop`]);
+    expect(sent).toEqual([`POST /api/projects/ui/environments/${envId}/stop`]);
     expect(reads).toHaveLength(3);
     await expect.poll(() => popup.verbs(envId)).toEqual(['start']);
   });

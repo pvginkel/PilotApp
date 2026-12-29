@@ -103,7 +103,7 @@ test.describe('The week’s next halt, pre-approved from the usage ring', () => 
 
     // A press on its way, its answer held, still waits in the popover closed and opened again: by the
     // keyboard, since past eight seconds the connection's tint lies over the page and takes every click.
-    const land = await holdAnswers(page, '/api/quota-overrules');
+    const land = await holdAnswers(page, '/api/projects/ui/quota-overrules');
     await usage.extension.click();
     await page.keyboard.press('Escape');
     await expect(usage.popover).toHaveCount(0);

@@ -1,4 +1,5 @@
-"""/api/projects: the project an address names and the index of its items, as the signed-in person reads them (F150.8, D012)."""
+"""/api/projects/projects/head and /items: the project an address names and the index
+of its items, as another program reads them (F150.8, D012)."""
 
 import uuid
 from datetime import UTC, datetime
@@ -13,6 +14,7 @@ from app.models import Environment, Item, Project, User
 from app.services.container import ServiceContainer
 from tests.api.projects.support import (
     BASE_URL,
+    EXTERNAL_PROJECTS,
     PROJECTS,
     _adopted,
     _make,
@@ -21,7 +23,7 @@ from tests.api.projects.support import (
 )
 from tests.support.working_on import Camp
 
-HEAD = f"{PROJECTS}/head"
+HEAD = f"{EXTERNAL_PROJECTS}/head"
 
 
 @pytest.mark.usefixtures("person")
@@ -170,7 +172,7 @@ class TestGetProjectAtAddress:
         assert response.status_code == 401
 
 
-ITEMS = f"{PROJECTS}/items"
+ITEMS = f"{EXTERNAL_PROJECTS}/items"
 
 
 @pytest.mark.usefixtures("person")

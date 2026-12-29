@@ -4,7 +4,7 @@ spec reads what the page says past it: a series' points and its dots
 reader with the calls of one batch of its texts (F154.7).
 
 The process holds one, at these figures. A testing route alone sets another,
-`PUT /api/testing/dashboard-bounds`, so that a spec meets each limit on a few
+`PUT /api/projects/testing/dashboard-bounds`, so that a spec meets each limit on a few
 rows.
 """
 

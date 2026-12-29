@@ -1,4 +1,4 @@
-"""/api/environments: the fleet's environments as Pilot last read them
+"""/api/projects/ui/environments: the fleet's environments as Pilot last read them
 (F176.3, F177.12), Pilot's start of one for a person (F183.1, F176.7,
 F177.6), an environment's folders (F176.6), the Environments popup's acts and
 Create's repositories (F177.6, F177.7, F177.10, F177.11) and the facts of
@@ -29,13 +29,15 @@ from tests.support.environments import (
 from tests.support.fake_controller import ServedFakeController
 from tests.support.supervisor import wait_until
 
-ENVIRONMENTS = "/api/environments"
+ENVIRONMENTS = "/api/projects/ui/environments"
 START = f"{ENVIRONMENTS}/{ENV}/start"
 FOLDERS = f"{ENVIRONMENTS}/{ENV}/folders"
 
 
 def _refused(client: FlaskClient) -> None:
-    client.post("/api/testing/auth/session", json={"subject": "someone", "roles": []})
+    client.post(
+        "/api/projects/testing/auth/session", json={"subject": "someone", "roles": []}
+    )
 
 
 def _answer(state: str, **failure: str) -> dict[str, str | None]:
@@ -311,7 +313,7 @@ class TestActs:
         assert response.status_code == 200
         assert response.get_json() == DONE
         assert fake_controller.environment(ENV).status == after
-        assert f"POST {path.removeprefix('/api')}" in fake_controller.calls
+        assert f"POST {path.removeprefix('/api/projects/ui')}" in fake_controller.calls
 
     def test_a_refusal_is_answered_with_the_controllers_words(
         self,

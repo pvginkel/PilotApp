@@ -69,7 +69,7 @@ function batches(page: Page, conversation: { id: string }): string[] {
 }
 
 /** The batches of the texts of `conversation` held on their way until the returned call, but the one that comes first, whose read names none. */
-const holdOthers = (page: Page, conversation: { id: string }) => holdAnswers(page, `/api/dashboard/conversations/${conversation.id}/reading`, '*batch=*');
+const holdOthers = (page: Page, conversation: { id: string }) => holdAnswers(page, `/api/projects/ui/dashboard/conversations/${conversation.id}/reading`, '*batch=*');
 
 test('A call has what came in with it and what it put out under its bar: a brief says who sent it, a result stands on the call it came in with, a tool call and the harness’s entries are a line each, and the rail says what each call did', { tag: ['@core', '@wire'] }, async ({
   people,
@@ -183,7 +183,7 @@ test.describe('The batches of a conversation’s texts', () => {
     await setDesktopViewport(page, { width: 1600, height: 420 });
     const { project, spices } = await tally(people, projects, collection);
     await dashboardBounds.set({ batch: 2 });
-    const calls = await page.request.get(`${backendUrl}/api/dashboard/conversations/${spices.id}/calls`, { params: { state: 't=all&by=project&m=cost.sum&col=none' } });
+    const calls = await page.request.get(`${backendUrl}/api/projects/ui/dashboard/conversations/${spices.id}/calls`, { params: { state: 't=all&by=project&m=cost.sum&col=none' } });
     expect(calls.status(), await calls.text()).toBe(200);
     const fifth = ((await calls.json()) as Calls).calls[4].call;
     const { reader } = dashboard;

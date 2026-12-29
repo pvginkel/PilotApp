@@ -36,7 +36,7 @@ async function tally(people: People, projects: Projects, collection: Collection)
 
 /** The rows of `state` as the server answers them. */
 async function answered(page: Page, backendUrl: string, state: string): Promise<Rows['rows']> {
-  const response = await page.request.get(`${backendUrl}/api/dashboard/rows`, { params: { state } });
+  const response = await page.request.get(`${backendUrl}/api/projects/ui/dashboard/rows`, { params: { state } });
   expect(response.status(), await response.text()).toBe(200);
   return ((await response.json()) as Rows).rows;
 }
@@ -84,7 +84,7 @@ test.describe('A row’s ring', () => {
     await expect(dashboard.ring(dashboard.rows)).toHaveCount(0);
     expect(new Set(rows()).size).toBe(1);
     // The thing's name is the row's: it is not looked up.
-    expect(reads().filter((read) => read.startsWith(apiPath('/api/dashboard/values')) && read.endsWith(' psession'))).toEqual([]);
+    expect(reads().filter((read) => read.startsWith(apiPath('/api/projects/ui/dashboard/values')) && read.endsWith(' psession'))).toEqual([]);
 
     await page.goBack();
     await expect(dashboard.labels).toHaveCount(3);
@@ -203,7 +203,7 @@ test.describe('A row’s ring', () => {
 
     await page.goBack();
     await expect(dashboard.labels).toHaveCount(3);
-    const land = await holdAnswers(page, '/api/dashboard/address', 'state=f%3D*');
+    const land = await holdAnswers(page, '/api/projects/ui/dashboard/address', 'state=f%3D*');
     const isOpening = (request: Request) => new URL(request.url()).searchParams.get('state')?.startsWith('f=') === true;
     /** A press on the row's ring, whose read, on its way, the page cancels as `overtake` moves on. */
     const overtaken = async (overtake: () => Promise<unknown>) => {

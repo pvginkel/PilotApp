@@ -1,5 +1,5 @@
-"""Schemas for /api/projects: the project list's tabs, a project's head, by its
-id or its address, the project an address names, and the changes of its
+"""Schemas for /api/projects/ui/projects: the project list's tabs, a project's head, by
+its id or its address, the project an address names, and the changes of its
 standing."""
 
 import uuid

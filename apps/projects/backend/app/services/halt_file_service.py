@@ -123,7 +123,7 @@ class HaltFileService:
     ) -> None:
         """Give each window's halt its setting on the running app, where
         only the boot gives it otherwise: the testing endpoint's
-        (`/api/testing/halt-settings`)."""
+        (`/api/projects/testing/halt-settings`)."""
         self._settings = {
             UsageWindow.SEVEN_DAY: week_halt,
             UsageWindow.FIVE_HOUR: five_hour_halt,

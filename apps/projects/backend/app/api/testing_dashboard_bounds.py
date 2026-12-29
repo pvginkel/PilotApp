@@ -23,7 +23,9 @@ from app.services.container import ServiceContainer
 from app.utils.spectree_config import api
 
 testing_dashboard_bounds_bp = Blueprint(
-    "testing_dashboard_bounds", __name__, url_prefix="/api/testing/dashboard-bounds"
+    "testing_dashboard_bounds",
+    __name__,
+    url_prefix="/api/projects/testing/dashboard-bounds",
 )
 
 

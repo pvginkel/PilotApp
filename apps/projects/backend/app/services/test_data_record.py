@@ -1,4 +1,4 @@
-"""The dev seed's first layer, the record a spec makes through `/api/testing/`
+"""The dev seed's first layer, the record a spec makes through `/api/projects/testing/`
 as people and a project's session make it (TEST-6, D027): people,
 environments, projects in every standing with their plan, the items a
 project's session adds, an agent's saves and attachments, Pilot's Done and the

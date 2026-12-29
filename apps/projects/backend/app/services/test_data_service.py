@@ -2,7 +2,7 @@
 loads into the dev database and into the seed every Playwright worker clones,
 and the people, environments, projects, items, agent saves and Pilot's marks,
 and the brain's waits, their runs and their close, a spec or the dev stage's
-deployed check makes through `/api/testing/` (TEST-6, D027).
+deployed check makes through `/api/projects/testing/` (TEST-6, D027).
 
 Documents, attachments, the record's writes and the plan go through the
 engine's own operations, so the seed is a record the engine could have

@@ -57,10 +57,10 @@ type Stream struct {
 	reader *bufio.Reader
 }
 
-// Events opens the change stream, GET /api/sync/events, and reads its
+// Events opens the change stream, GET /api/projects/sync/events, and reads its
 // hello. The stream is open until ctx is done or it is closed.
 func (c *Client) Events(ctx context.Context) (*Stream, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+"/api/sync/events", nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+"/api/projects/sync/events", nil)
 	if err != nil {
 		return nil, fmt.Errorf("GET the change stream: %w", err)
 	}

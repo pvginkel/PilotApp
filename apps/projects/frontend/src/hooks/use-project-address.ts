@@ -5,8 +5,8 @@
  * a draft's number is never handed out again, and no slug starts `draft-` or reads as an id. The
  * API and what the browser keeps name a project by its id, which its address resolves to: an id's
  * as it stands, an address a project list's read holds from that list, any other by
- * GET /api/projects/lookup, read once, by the project route's loader before the screen where a
- * screen shows (`screen-reads.ts`).
+ * GET /api/projects/ui/projects/lookup, read once, by the project route's loader before the screen
+ * where a screen shows (`screen-reads.ts`).
  */
 
 import { createContext, useContext } from 'react';

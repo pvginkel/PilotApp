@@ -70,7 +70,7 @@ class TestLoadWorkflowViews:
         [minted] = token_endpoint.minted
         assert (request.method, str(request.url), answer.status_code) == (
             "PUT",
-            f"{API_URL}/api/dashboard/workflow",
+            f"{API_URL}/api/projects/dashboard/workflow",
             200,
         )
         assert json.loads(request.content) == workflow_file()
@@ -182,7 +182,7 @@ class TestFindWork:
             "cut": [],
         }
         assert _query(gated_routes) == (
-            "/api/dashboard/things",
+            "/api/projects/dashboard/things",
             [("words", "Halve the stew")],
         )
         _passed_on(gated_routes, result)
@@ -210,7 +210,7 @@ class TestFindWork:
             ]
         )
         assert _query(gated_routes) == (
-            "/api/dashboard/things",
+            "/api/projects/dashboard/things",
             [("words", "Work"), ("kind", "psession"), ("project", supper.recipes.slug)],
         )
         _passed_on(gated_routes, result)
@@ -453,7 +453,7 @@ class TestReadWork:
             ("flaky_test_runs", 0.0, 0.0),
         ]
         assert _query(gated_routes) == (
-            "/api/dashboard/digest",
+            "/api/projects/dashboard/digest",
             [("thing", thing), ("gap_min", "30")],
         )
         _passed_on(gated_routes, result)
@@ -482,7 +482,7 @@ class TestReadWork:
             digest["figures"]["figures"][0]["every"],
         ) == (None, None)
         assert _query(gated_routes) == (
-            "/api/dashboard/digest",
+            "/api/projects/dashboard/digest",
             [
                 ("thing", thing),
                 ("gap_min", "5"),

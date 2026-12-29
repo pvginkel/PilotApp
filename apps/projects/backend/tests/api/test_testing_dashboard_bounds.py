@@ -1,4 +1,4 @@
-"""/api/testing/dashboard-bounds: the dashboard engine's timeout (F154.5),
+"""/api/projects/testing/dashboard-bounds: the dashboard engine's timeout (F154.5),
 set on the running app, for the specs that meet the engine's refusal of a
 read; its hold of By's counts after their first fact, for those that see
 the task between its progress and its end; a series' events strip held, or
@@ -21,10 +21,10 @@ from app.services.container import ServiceContainer
 from tests.support.dashboard import clock_stopped
 from tests.support.supervisor import WAIT_SECONDS
 
-BOUNDS = "/api/testing/dashboard-bounds"
-ROWS = "/api/dashboard/rows"
-SERIES = "/api/dashboard/series"
-STRIP = "/api/dashboard/series/events"
+BOUNDS = "/api/projects/testing/dashboard-bounds"
+ROWS = "/api/projects/ui/dashboard/rows"
+SERIES = "/api/projects/ui/dashboard/series"
+STRIP = "/api/projects/ui/dashboard/series/events"
 STATE = "t=all&by=project&m=cost.sum"
 BY_DAY = "t=all&p=time,day&m=cost.sum"
 

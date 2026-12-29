@@ -31,7 +31,7 @@ type Reconciled struct {
 }
 
 // Manifest posts the tree's hashes as they stand on disk and as they last
-// synced, each by path: POST /api/sync/manifest (design 1 §5.5 step 2).
+// synced, each by path: POST /api/projects/sync/manifest (design 1 §5.5 step 2).
 func (c *Client) Manifest(ctx context.Context, tree, shadow map[string]string) (Reconciled, error) {
 	// A nil map is JSON's null, which the server refuses: both are objects.
 	body, err := json.Marshal(map[string]map[string]string{"tree": orEmpty(tree), "shadow": orEmpty(shadow)})
@@ -40,7 +40,7 @@ func (c *Client) Manifest(ctx context.Context, tree, shadow map[string]string) (
 	}
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+"/api/sync/manifest", bytes.NewReader(body))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+"/api/projects/sync/manifest", bytes.NewReader(body))
 	if err != nil {
 		return Reconciled{}, fmt.Errorf("POST the manifest: %w", err)
 	}

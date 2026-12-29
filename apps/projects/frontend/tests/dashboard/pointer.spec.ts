@@ -33,7 +33,7 @@ async function load(people: People, projects: Projects, collection: Collection, 
 }
 
 async function answered(page: Page, backendUrl: string, state: string): Promise<Series> {
-  const response = await page.request.get(`${backendUrl}/api/dashboard/series`, { params: { state } });
+  const response = await page.request.get(`${backendUrl}/api/projects/ui/dashboard/series`, { params: { state } });
   expect(response.status(), await response.text()).toBe(200);
   return (await response.json()) as Series;
 }

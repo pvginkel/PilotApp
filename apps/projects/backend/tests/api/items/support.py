@@ -11,7 +11,7 @@ from app import models
 from app.models import Document, Item, Project
 from app.services.container import ServiceContainer
 
-ITEMS = "/api/items"
+ITEMS = "/api/projects/ui/items"
 
 
 DECISION = """---
@@ -61,7 +61,7 @@ def _sign_in(
     roles: tuple[str, ...] = ("editor",),
 ) -> None:
     response = client.post(
-        "/api/testing/auth/session",
+        "/api/projects/testing/auth/session",
         json={"subject": subject, "name": "Ada Example", "roles": list(roles)},
     )
     assert response.status_code == 201
@@ -98,7 +98,9 @@ def _error(response: Any) -> str:
 
 def _entry(client: FlaskClient, camp: Project, item: Item) -> dict[str, Any]:
     """The item's entry on its project's timeline."""
-    items = client.get(f"/api/projects/{camp.id}/timeline").get_json()["items"]
+    items = client.get(f"/api/projects/ui/projects/{camp.id}/timeline").get_json()[
+        "items"
+    ]
     entry: dict[str, Any] = next(
         entry for entry in items if entry["id"] == str(item.id)
     )

@@ -1,9 +1,10 @@
 /**
  * A link of Pilot's own in text (F185, F186): an address on this stage, under `/projects/`, which the
- * server reads back into the thing it names (POST /api/permalinks/read). A link is found in plain
- * text as the server finds one, up to a space, a bracket or a quote, the stop of the sentence it ends
- * left off; any other site's, another stage's among them, is an ordinary link (F186.6). Nothing that
- * is no link — a card, a commit, a slice number, a run's own id — is read as one (F186.7).
+ * server reads back into the thing it names (POST /api/projects/ui/permalinks/read). A link is found
+ * in plain text as the server finds one, up to a space, a bracket or a quote, the stop of the
+ * sentence it ends left off; any other site's, another stage's among them, is an ordinary link
+ * (F186.6). Nothing that is no link — a card, a commit, a slice number, a run's own id — is read as
+ * one (F186.7).
  */
 
 import type { Permalink, Thing } from '@/hooks/use-permalink';

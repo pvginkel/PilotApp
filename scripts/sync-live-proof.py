@@ -160,7 +160,7 @@ class Store:
         }
 
     def get(self, path: str) -> Response:
-        return call("GET", f"{BACKEND}/api/sync/files/{path}", headers=self.headers)
+        return call("GET", f"{BACKEND}/api/projects/sync/files/{path}", headers=self.headers)
 
     def record(self, path: str) -> tuple[str, bytes]:
         """What the record holds at path: its tree hash and its bytes."""
@@ -171,7 +171,7 @@ class Store:
     def manifest(self, hashes: dict[str, str]) -> list[dict[str, object]]:
         response = call_json(
             "POST",
-            f"{BACKEND}/api/sync/manifest",
+            f"{BACKEND}/api/projects/sync/manifest",
             {"tree": hashes, "shadow": hashes},
             headers=self.headers,
         )
@@ -183,7 +183,7 @@ class Store:
         tree hash once answered."""
         response = call_json(
             "POST",
-            f"{BACKEND}/api/testing/sync/answer",
+            f"{BACKEND}/api/projects/testing/sync/answer",
             {"path": path, "block": block, "answer": answer, "user": user},
         )
         expect(
@@ -193,7 +193,7 @@ class Store:
         return json.loads(response.body)["hash"]
 
     def announce_manifest(self) -> Response:
-        return call("POST", f"{BACKEND}/api/testing/sync/manifest")
+        return call("POST", f"{BACKEND}/api/projects/testing/sync/manifest")
 
 
 class Tree:

@@ -1,9 +1,9 @@
 /**
- * A Session's Turns, what each was sent and by whom, GET /api/sessions/<id>/turns: the server's own
- * included, which no record carries (F69). It is read again once the Session's records name a Turn
- * the last read did not hold, such as a Resume's or a continuation's; a record names its Turn only
- * once the Turn is stored, so that read holds it. A Turn the gate holds, a Resume's, a
- * continuation's or a nudge's, is stored with the move to `held` and has no record until it is
+ * A Session's Turns, what each was sent and by whom, GET /api/projects/ui/sessions/<id>/turns: the
+ * server's own included, which no record carries (F69). It is read again once the Session's records
+ * name a Turn the last read did not hold, such as a Resume's or a continuation's; a record names
+ * its Turn only once the Turn is stored, so that read holds it. A Turn the gate holds, a Resume's,
+ * a continuation's or a nudge's, is stored with the move to `held` and has no record until it is
  * sent: the Turns are read again at each move of the Session's state, whose event follows that
  * commit, and whenever the log is opened, whatever a read before it left in the cache.
  */

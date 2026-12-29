@@ -1,4 +1,5 @@
-"""/api/testing: the brain's waits, a card's transition past the endpoint's token, the waits' timer's tick, a wait's run and its close (TEST-6)."""
+"""/api/projects/testing: the brain's waits, a card's transition past the endpoint's
+token, the waits' timer's tick, a wait's run and its close (TEST-6)."""
 
 from collections.abc import Iterator
 from typing import Any

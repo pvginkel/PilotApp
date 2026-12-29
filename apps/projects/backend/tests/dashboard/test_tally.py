@@ -53,7 +53,9 @@ def _chip(projects: tuple[Project, Project]) -> str:
 
 
 def _rows(client: FlaskClient, state: str) -> dict[str, Any]:
-    response = client.get("/api/dashboard/rows", query_string={"state": state})
+    response = client.get(
+        "/api/projects/ui/dashboard/rows", query_string={"state": state}
+    )
     assert response.status_code == 200, response.get_json()
     answer: dict[str, Any] = response.get_json()
     return answer

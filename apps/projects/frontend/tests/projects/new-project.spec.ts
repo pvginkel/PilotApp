@@ -102,7 +102,7 @@ test.describe('New project', () => {
     await definitionChat.field.fill('Let us plan the summer trip.');
     // The server's answer, the draft, is held on its way until the page has been read and typed in.
     const restore = await slowNetwork(page, 600_000);
-    const asked = page.waitForRequest('**/api/projects');
+    const asked = page.waitForRequest('**/api/projects/ui/projects');
     await definitionChat.send.click();
     await asked;
     await expect(definitionChat.standInTexts).toHaveText(['Let us plan the summer trip.']);
@@ -179,9 +179,9 @@ test.describe('New project', () => {
     const opened = await chats.openingNew();
     await definitionChat.field.fill('Let us plan the summer trip.');
     // The draft's chats are held on their way while New project is pressed.
-    const land = await holdAnswers(page, '/api/projects/*/chats');
+    const land = await holdAnswers(page, '/api/projects/ui/projects/*/chats');
     const created = projectList.created();
-    const reading = page.waitForRequest((request) => request.method() === 'GET' && /^\/api\/projects\/[^/]+\/chats$/.test(new URL(request.url()).pathname));
+    const reading = page.waitForRequest((request) => request.method() === 'GET' && /^\/api\/projects\/ui\/projects\/[^/]+\/chats$/.test(new URL(request.url()).pathname));
     await definitionChat.send.click();
     const id = (await created).fields!.project as string;
     const head = await projects.head(id);
@@ -224,7 +224,7 @@ test.describe('New project', () => {
     await definitionChat.field.fill('Which stove?');
     // The refusal is held on its way until the page has been read.
     const restore = await slowNetwork(page, 600_000);
-    const asked = page.waitForRequest('**/api/projects');
+    const asked = page.waitForRequest('**/api/projects/ui/projects');
     await definitionChat.send.click();
     await asked;
     await expect(definitionChat.standInTexts).toHaveText(['Which stove?']);

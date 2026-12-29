@@ -1,5 +1,5 @@
-"""/api/testing/permalink-reads: the hold on the reads of links (POST
-/api/permalinks/read), set on the running app, for the specs that see the
+"""/api/projects/testing/permalink-reads: the hold on the reads of links (POST
+/api/projects/ui/permalinks/read), set on the running app, for the specs that see the
 page before a link's read answers."""
 
 from collections.abc import Iterator
@@ -12,8 +12,8 @@ from flask.testing import FlaskClient
 from app.services.container import ServiceContainer
 from app.utils.read_hold import ReadHold
 
-HOLD = "/api/testing/permalink-reads"
-READ = "/api/permalinks/read"
+HOLD = "/api/projects/testing/permalink-reads"
+READ = "/api/projects/ui/permalinks/read"
 
 
 class _Counted(ReadHold):

@@ -44,7 +44,7 @@ STORE_REPO = "/work/PilotProjects"
 FOLDER = "/work/Projects/soup-club"
 
 
-ROOT = "/api/conversations"
+ROOT = "/api/projects/conversations"
 
 
 Services = tuple[SessionStartService, RelayService]
@@ -54,7 +54,7 @@ def _sign_in(
     client: FlaskClient, subject: str, roles: tuple[str, ...] = ("editor",)
 ) -> None:
     response = client.post(
-        "/api/testing/auth/session",
+        "/api/projects/testing/auth/session",
         json={"subject": subject, "name": None, "email": None, "roles": list(roles)},
     )
     assert response.status_code == 201, response.get_json()

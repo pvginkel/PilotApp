@@ -1,30 +1,33 @@
 /**
  * Projects on the record for a spec: made in the standing it needs through
- * POST /api/testing/projects, changed through the API the project menu uses, and read as the
- * lists read them. Every list also holds the seed's projects and those earlier specs of the
+ * POST /api/projects/testing/projects, changed through the API the project menu uses, and read as
+ * the lists read them. Every list also holds the seed's projects and those earlier specs of the
  * worker made; a draft made with a session (`makeDraft`) answers its folder in the store's tree as
  * well, where its definition chat's session runs. A project made with a session has items placed
- * on its timeline as Pilot places them, and saves of them as Pilot's (POST /api/testing/projects/<id>/items and
- * /api/testing/items/<id>/saves), its handbook, its journal and its project document saved
- * (/api/testing/projects/<id>/{handbook,journal,draft}/saves), its plan saved again, a step left out removed
- * and a note struck (/api/testing/projects/<id>/plan/saves), its session's turn ended, a document it settled whole marked
- * Done by Pilot and files it copied attached to an item (/api/testing/items/<id>/attachments), or a
- * draft's hung on nothing, as its definition chat attaches them (/api/testing/projects/<id>/attachments); they
- * are answered through the items API. A work item is placed by repository and its session started
- * in an environment of Pilot's own its start takes or creates in the worker's fake controller
- * (/api/testing/projects/<id>/work; `controller.ts` drives the fake), and read as the timeline and
- * the session log read it; a file its session wrote in that environment is registered as its
- * worker's `register_document` registers it (/api/testing/items/<id>/registrations), and a file or
- * a folder attached as its `attach_file` attaches it (/api/testing/items/<id>/worker-attachments),
- * each the effect of the call a tool-use id names, and its list of steps replaced as its
- * `set_progress` replaces it (/api/testing/items/<id>/progress), and its debrief given as its
- * `register_debrief` gives it (/api/testing/items/<id>/debrief), Pilot's lines on it written as the
- * pass's `write_notable` writes them (/api/testing/items/<id>/notable); a registered document's writer is asked about
- * its blocks as the pre-ruling pass's `ask_writer` asks (/api/testing/items/<id>/writer-questions),
- * Pilot's note put on a block or on an item as the pass's `note` puts it (/api/testing/items/<id>/notes),
- * its alert on an item as the pass's `alert` puts it (/api/testing/items/<id>/alerts),
- * and the pass's clarification run placed, with the writer's reply or to run
- * (/api/testing/items/<id>/clarification).
+ * on its timeline as Pilot places them, and saves of them as Pilot's (POST
+ * /api/projects/testing/projects/<id>/items and /api/projects/testing/items/<id>/saves), its
+ * handbook, its journal and its project document saved
+ * (/api/projects/testing/projects/<id>/{handbook,journal,draft}/saves), its plan saved again, a
+ * step left out removed and a note struck (/api/projects/testing/projects/<id>/plan/saves), its
+ * session's turn ended, a document it settled whole marked Done by Pilot and files it copied
+ * attached to an item (/api/projects/testing/items/<id>/attachments), or a draft's hung on nothing,
+ * as its definition chat attaches them (/api/projects/testing/projects/<id>/attachments); they are
+ * answered through the items API. A work item is placed by repository and its session started in an
+ * environment of Pilot's own its start takes or creates in the worker's fake controller
+ * (/api/projects/testing/projects/<id>/work; `controller.ts` drives the fake), and read as the
+ * timeline and the session log read it; a file its session wrote in that environment is registered
+ * as its worker's `register_document` registers it
+ * (/api/projects/testing/items/<id>/registrations), and a file or a folder attached as its
+ * `attach_file` attaches it (/api/projects/testing/items/<id>/worker-attachments), each the effect
+ * of the call a tool-use id names, and its list of steps replaced as its `set_progress` replaces it
+ * (/api/projects/testing/items/<id>/progress), and its debrief given as its `register_debrief`
+ * gives it (/api/projects/testing/items/<id>/debrief), Pilot's lines on it written as the pass's
+ * `write_notable` writes them (/api/projects/testing/items/<id>/notable); a registered document's
+ * writer is asked about its blocks as the pre-ruling pass's `ask_writer` asks
+ * (/api/projects/testing/items/<id>/writer-questions), Pilot's note put on a block or on an item as
+ * the pass's `note` puts it (/api/projects/testing/items/<id>/notes), its alert on an item as the
+ * pass's `alert` puts it (/api/projects/testing/items/<id>/alerts), and the pass's clarification
+ * run placed, with the writer's reply or to run (/api/projects/testing/items/<id>/clarification).
  */
 
 import { expect, type Page } from '@playwright/test';
@@ -117,7 +120,7 @@ export class Projects {
   }
 
   private async invent(spec: ProjectSpec): Promise<Invented> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/projects`, { data: spec });
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/projects`, { data: spec });
     expect(response.status(), await response.text()).toBe(201);
     const invented = (await response.json()) as Invented;
     folders.set(invented.id, invented.folder);
@@ -127,7 +130,7 @@ export class Projects {
   /** An environment of its own for a project's session; answers its id. */
   private async sessionEnvironment(): Promise<string> {
     const environment = makeUnique('env');
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/environments`, {
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/environments`, {
       data: { id: environment, name: environment },
     });
     expect(response.status(), await response.text()).toBe(201);
@@ -136,27 +139,27 @@ export class Projects {
 
   /** An item the project's session places, born from its text; answers its id. */
   async place(projectId: string, spec: ItemSpec): Promise<string> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/projects/${projectId}/items`, { data: spec });
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/projects/${projectId}/items`, { data: spec });
     expect(response.status(), await response.text()).toBe(201);
     return ((await response.json()) as { id: string }).id;
   }
 
   /** A save of the item's text by the project's session: held for a fault, or published. */
   async save(itemId: string, text: string): Promise<Save> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/items/${itemId}/saves`, { data: { text } });
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/items/${itemId}/saves`, { data: { text } });
     expect(response.status(), await response.text()).toBe(200);
     return (await response.json()) as Save;
   }
 
   /** A save of the project's `plan.json`, as the store's sync takes it: a step left out is removed, a note left out struck. */
   async savePlan(projectId: string, plan: PlanSave): Promise<void> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/projects/${projectId}/plan/saves`, { data: plan });
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/projects/${projectId}/plan/saves`, { data: plan });
     expect(response.status(), await response.text()).toBe(204);
   }
 
   /** A save of the project's handbook, of its journal, or of its project document (`draft`), by the project's session. */
   async saveProjectDocument(projectId: string, role: 'handbook' | 'journal' | 'draft', text: string): Promise<Save> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/projects/${projectId}/${role}/saves`, {
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/projects/${projectId}/${role}/saves`, {
       data: { text },
     });
     expect(response.status(), await response.text()).toBe(200);
@@ -165,13 +168,13 @@ export class Projects {
 
   /** The project's session's turn ends, as the relay ends it: no text is being written, and a change is an edit. */
   async endTurn(projectId: string): Promise<void> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/projects/${projectId}/turn-ends`);
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/projects/${projectId}/turn-ends`);
     expect(response.status(), await response.text()).toBe(204);
   }
 
   /** Files the project's session attaches to an item in one call, one batch; answers their ids, in the files' order. */
   async attach(itemId: string, files: AttachedFile[]): Promise<string[]> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/items/${itemId}/attachments`, {
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/items/${itemId}/attachments`, {
       data: { files: files.map((file) => ({ ...file, content: Buffer.from(file.content).toString('base64') })) },
     });
     expect(response.status(), await response.text()).toBe(201);
@@ -180,7 +183,7 @@ export class Projects {
 
   /** Files a draft's definition chat attaches in one call, one batch hung on nothing; answers the batch and their ids, in the files' order. */
   async attachToDraft(projectId: string, files: AttachedFile[]): Promise<{ batch: number; ids: string[] }> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/projects/${projectId}/attachments`, {
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/projects/${projectId}/attachments`, {
       data: { files: files.map((file) => ({ ...file, content: Buffer.from(file.content).toString('base64') })) },
     });
     expect(response.status(), await response.text()).toBe(201);
@@ -189,20 +192,20 @@ export class Projects {
 
   /** The project's draft, `project.md`, as the signed-in person reads it. */
   async draft(id: string): Promise<ProjectDocument> {
-    const response = await this.page.request.get(`${this.backendUrl}/api/projects/${id}/draft`);
+    const response = await this.page.request.get(`${this.backendUrl}/api/projects/ui/projects/${id}/draft`);
     expect(response.status(), await response.text()).toBe(200);
     return (await response.json()) as ProjectDocument;
   }
 
   /** Pilot marks Done a document whose every block it answered or deferred. */
   async doneByPilot(itemId: string): Promise<void> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/items/${itemId}/done`);
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/items/${itemId}/done`);
     expect(response.status(), await response.text()).toBe(204);
   }
 
   /** The signed-in person's answer to a block, with a note. */
   async answer(itemId: string, blockId: string, answer: string, note?: string): Promise<void> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/items/${itemId}/blocks/${blockId}/answer`, {
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/ui/items/${itemId}/blocks/${blockId}/answer`, {
       data: { answer, note },
     });
     expect(response.status(), await response.text()).toBe(204);
@@ -210,7 +213,7 @@ export class Projects {
 
   /** The signed-in person marks an action Done, with what they paste back. */
   async markDone(itemId: string, blockId: string, note?: string): Promise<void> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/items/${itemId}/blocks/${blockId}/done`, {
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/ui/items/${itemId}/blocks/${blockId}/done`, {
       data: { note },
     });
     expect(response.status(), await response.text()).toBe(204);
@@ -218,32 +221,32 @@ export class Projects {
 
   /** The signed-in person sends a document's answers: its Done. */
   async send(itemId: string): Promise<void> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/items/${itemId}/done`);
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/ui/items/${itemId}/done`);
     expect(response.status(), await response.text()).toBe(204);
   }
 
   /** The signed-in person marks a review Reviewed. */
   async reviewed(itemId: string): Promise<void> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/items/${itemId}/reviewed`);
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/ui/items/${itemId}/reviewed`);
     expect(response.status(), await response.text()).toBe(204);
   }
 
   /** The signed-in person undoes an item's answer or mark. */
   async undo(itemId: string): Promise<void> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/items/${itemId}/undo`);
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/ui/items/${itemId}/undo`);
     expect(response.status(), await response.text()).toBe(204);
   }
 
   /** An item's document read on its own, as the signed-in person reads it. */
   async document(itemId: string): Promise<ItemDocument> {
-    const response = await this.page.request.get(`${this.backendUrl}/api/items/${itemId}/document`);
+    const response = await this.page.request.get(`${this.backendUrl}/api/projects/ui/items/${itemId}/document`);
     expect(response.status(), await response.text()).toBe(200);
     return (await response.json()) as ItemDocument;
   }
 
   /** A project's timeline, as the signed-in person reads it. */
   async timeline(id: string): Promise<Timeline> {
-    const response = await this.page.request.get(`${this.backendUrl}/api/projects/${id}/timeline`);
+    const response = await this.page.request.get(`${this.backendUrl}/api/projects/ui/projects/${id}/timeline`);
     expect(response.status(), await response.text()).toBe(200);
     return (await response.json()) as Timeline;
   }
@@ -254,7 +257,7 @@ export class Projects {
    * or creates; answers its id, its session's.
    */
   async startWork(projectId: string, spec: Omit<WorkSpec, 'repo'>): Promise<string> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/projects/${projectId}/work`, {
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/projects/${projectId}/work`, {
       data: { ...spec, repo: this.repo },
     });
     expect(response.status(), await response.text()).toBe(201);
@@ -271,7 +274,7 @@ export class Projects {
    */
   async settle(): Promise<void> {
     for (const id of this.started.splice(0)) {
-      const response = await this.page.request.post(`${this.backendUrl}/api/sessions/${id}/stop`).catch(() => undefined);
+      const response = await this.page.request.post(`${this.backendUrl}/api/projects/ui/sessions/${id}/stop`).catch(() => undefined);
       expect(response?.status(), await response?.text()).not.toBe(404);
     }
   }
@@ -283,7 +286,7 @@ export class Projects {
    * Answers its id.
    */
   async register(workId: string, path: string, toolUseId?: string): Promise<string> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/items/${workId}/registrations`, {
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/items/${workId}/registrations`, {
       data: { path, tool_use_id: toolUseId },
     });
     expect(response.status(), await response.text()).toBe(201);
@@ -295,7 +298,7 @@ export class Projects {
    * its turn runs, `[]` removing it; answers the list as it stands.
    */
   async setProgress(workId: string, steps: ProgressStep[]): Promise<Progress['steps']> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/items/${workId}/progress`, {
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/items/${workId}/progress`, {
       data: { steps },
     });
     expect(response.status(), await response.text()).toBe(200);
@@ -309,7 +312,7 @@ export class Projects {
    * route takes it where left out (F85.5).
    */
   async debrief(workId: string, debrief: string, entries: DebriefEntry[] = [AN_ENTRY], about: DebriefSubject = {}): Promise<void> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/items/${workId}/debrief`, {
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/items/${workId}/debrief`, {
       data: { debrief, entries, ...about },
     });
     expect(response.status(), await response.text()).toBe(201);
@@ -320,7 +323,7 @@ export class Projects {
    * `write_notable`, with no pass running; lines that stand there are replaced (F52.4).
    */
   async writeNotable(workId: string, text: string): Promise<void> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/items/${workId}/notable`, {
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/items/${workId}/notable`, {
       data: { text },
     });
     expect(response.status(), await response.text()).toBe(200);
@@ -328,7 +331,7 @@ export class Projects {
 
   /** A registered document's writer asked about its blocks, by their local ids, as the pre-ruling pass asks. */
   async askWriter(documentId: string, questions: WriterQuestion[]): Promise<void> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/items/${documentId}/writer-questions`, {
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/items/${documentId}/writer-questions`, {
       data: { questions },
     });
     expect(response.status(), await response.text()).toBe(201);
@@ -340,7 +343,7 @@ export class Projects {
    * none of its four parts takes the standing one off.
    */
   async note(itemId: string, note: PilotNote): Promise<void> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/items/${itemId}/notes`, { data: note });
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/items/${itemId}/notes`, { data: note });
     expect(response.status(), await response.text()).toBe(200);
   }
 
@@ -350,7 +353,7 @@ export class Projects {
    * one that gives neither takes the standing one off.
    */
   async alert(itemId: string, alert: SendAlert): Promise<void> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/items/${itemId}/alerts`, { data: alert });
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/items/${itemId}/alerts`, { data: alert });
     expect(response.status(), await response.text()).toBe(200);
   }
 
@@ -361,7 +364,7 @@ export class Projects {
    * turn's end recording the reply. Answers its work item's id.
    */
   async clarify(documentId: string, reply?: string): Promise<string> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/items/${documentId}/clarification`, {
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/items/${documentId}/clarification`, {
       data: { reply },
     });
     expect(response.status(), await response.text()).toBe(201);
@@ -376,12 +379,12 @@ export class Projects {
 
   /**
    * The path of the full link of what `address`, an address of the page's, names, as the server
-   * reads it (POST /api/permalinks/read): where the address bar stands once the address has landed
-   * (F185.6).
+   * reads it (POST /api/projects/ui/permalinks/read): where the address bar stands once the address
+   * has landed (F185.6).
    */
   async linkAt(address: string): Promise<string> {
     const link = new URL(address, process.env.FRONTEND_URL).href;
-    const response = await this.page.request.post(`${this.backendUrl}/api/permalinks/read`, { data: { links: [link] } });
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/ui/permalinks/read`, { data: { links: [link] } });
     expect(response.status(), await response.text()).toBe(200);
     const [named] = ((await response.json()) as Permalinks).links;
     expect(named!.thing, `${address} names nothing`).not.toBeNull();
@@ -400,28 +403,28 @@ export class Projects {
 
   /** The estimates of a project's running work as the server reads them now, the read the page makes each minute (F156.8). */
   async estimates(id: string): Promise<Estimates> {
-    const response = await this.page.request.get(`${this.backendUrl}/api/projects/${id}/estimates`);
+    const response = await this.page.request.get(`${this.backendUrl}/api/projects/ui/projects/${id}/estimates`);
     expect(response.status(), await response.text()).toBe(200);
     return (await response.json()) as Estimates;
   }
 
   /** Stops a work item's session, as the signed-in person: answers its status. */
   async stop(sessionId: string): Promise<Work> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/sessions/${sessionId}/stop`);
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/ui/sessions/${sessionId}/stop`);
     expect(response.status(), await response.text()).toBe(200);
     return (await response.json()) as Work;
   }
 
   /** Resumes a stopped or failed work item's session: answers its status. */
   async resume(sessionId: string): Promise<Work> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/sessions/${sessionId}/resume`);
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/ui/sessions/${sessionId}/resume`);
     expect(response.status(), await response.text()).toBe(200);
     return (await response.json()) as Work;
   }
 
   /** A work item's session's records after record `after`, as the session log reads them. */
   async records(sessionId: string, after = 0): Promise<RecordPage> {
-    const response = await this.page.request.get(`${this.backendUrl}/api/sessions/${sessionId}/records?after=${after}`);
+    const response = await this.page.request.get(`${this.backendUrl}/api/projects/ui/sessions/${sessionId}/records?after=${after}`);
     expect(response.status(), await response.text()).toBe(200);
     return (await response.json()) as RecordPage;
   }
@@ -434,7 +437,7 @@ export class Projects {
 
   /** The project list's tabs, or the archived projects', as the signed-in person reads them. */
   async list({ archived = false } = {}): Promise<ProjectTab[]> {
-    const response = await this.page.request.get(`${this.backendUrl}/api/projects?archived=${archived}`);
+    const response = await this.page.request.get(`${this.backendUrl}/api/projects/ui/projects?archived=${archived}`);
     expect(response.status(), await response.text()).toBe(200);
     return ((await response.json()) as { projects: ProjectTab[] }).projects;
   }
@@ -444,27 +447,27 @@ export class Projects {
    * Archive's effects, so that `bringBack` of the ids answered leaves each as it was.
    */
   async archiveListed(): Promise<string[]> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/projects/archive`);
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/projects/archive`);
     expect(response.status(), await response.text()).toBe(200);
     return ((await response.json()) as { projects: string[] }).projects;
   }
 
   /** The projects `archiveListed` archived, listed again by their flag alone. */
   async bringBack(ids: string[]): Promise<void> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/projects/bring-back`, { data: { projects: ids } });
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/projects/bring-back`, { data: { projects: ids } });
     expect(response.status(), await response.text()).toBe(204);
   }
 
   /** A project's head, as the signed-in person reads it. */
   async head(id: string): Promise<ProjectHead> {
-    const response = await this.page.request.get(`${this.backendUrl}/api/projects/${id}`);
+    const response = await this.page.request.get(`${this.backendUrl}/api/projects/ui/projects/${id}`);
     expect(response.status(), await response.text()).toBe(200);
     return (await response.json()) as ProjectHead;
   }
 
   /** A transition by the signed-in person. */
   async transition(id: string, kind: TransitionKind): Promise<void> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/projects/${id}/transitions`, { data: { kind } });
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/ui/projects/${id}/transitions`, { data: { kind } });
     expect(response.status(), await response.text()).toBe(201);
   }
 }

@@ -1,4 +1,5 @@
-"""/api/projects: a project's draft, handbook and journal, and the answers to the draft's asks in place (F47.4)."""
+"""/api/projects/ui/projects: a project's draft, handbook and journal, and the answers
+to the draft's asks in place (F47.4)."""
 
 import uuid
 from typing import Any

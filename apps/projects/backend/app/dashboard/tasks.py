@@ -9,7 +9,7 @@ under the engine's timeout.
 - **The quick filters' counts and amounts**: all of them as its result.
 
 Each runs on a session of its own thread, `BaseSessionTask`'s, and stops
-once cancelled, through `/api/tasks` or by the end of the stream it was
+once cancelled, through `/api/projects/ui/tasks` or by the end of the stream it was
 asked on (`CountsStarter`), its running statement with it (F154.11).
 """
 

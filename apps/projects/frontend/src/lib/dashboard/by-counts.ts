@@ -145,7 +145,7 @@ export class ByCountTasks {
   }
 
   private async start(count: Count, stream: string | null): Promise<string> {
-    const { data, error, response } = await api.POST('/api/dashboard/counts/attributes', { params: { query: { state: count.scope, request_id: stream } } });
+    const { data, error, response } = await api.POST('/api/projects/ui/dashboard/counts/attributes', { params: { query: { state: count.scope, request_id: stream } } });
     if (error !== undefined) throw toApiError(error, response.status);
     return data.task_id;
   }

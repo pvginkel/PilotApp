@@ -1,9 +1,9 @@
 /**
  * What a collector gives Pilot, as a spec drives it: an invented scenario's conversations, each
  * published whole, with what Pilot holds of those it ran on the projects the spec gives
- * (POST /api/testing/scenarios, F122.6), a second load replacing the first; and a walk's end
- * (POST /api/testing/walks, F152.14), which sends every person's connections `collection_changed`
- * where a transcript was published since the walk before, a load's among them.
+ * (POST /api/projects/testing/scenarios, F122.6), a second load replacing the first; and a walk's
+ * end (POST /api/projects/testing/walks, F152.14), which sends every person's connections
+ * `collection_changed` where a transcript was published since the walk before, a load's among them.
  *
  * Four scenarios. `supper` is the invented story, and `tally`, all of it Pilot's, has the figures the
  * dashboard's specs assert (`TALLY`); the last moment of each is now. `weeks`, all of it Pilot's too, is
@@ -18,9 +18,9 @@
  * loads `supper` stands after `tests/dashboard/`, and none of those there loads it.
  *
  * The collector that serves a conversation's reading is the worker backend's own fake, under
- * /api/testing/collector (`backend-env-extensions.ts`), driven by its verbs: a transcript gone from its
- * home, one that goes on with a long line, past what comes in one answer as well (F154.7), and every read
- * refused, which the fixture takes back after a spec that refused them.
+ * /api/projects/testing/collector (`backend-env-extensions.ts`), driven by its verbs: a transcript gone
+ * from its home, one that goes on with a long line, past what comes in one answer as well (F154.7),
+ * and every read refused, which the fixture takes back after a spec that refused them.
  */
 
 import { expect, type Page } from '@playwright/test';
@@ -57,14 +57,14 @@ export class Collection {
    * made by the stage's service user, which the record has to hold.
    */
   async loadScenario(scenario: ScenarioLoad['scenario'], projects: ScenarioLoad['projects']): Promise<Scenario['transcripts']> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/scenarios`, { data: { scenario, projects } });
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/scenarios`, { data: { scenario, projects } });
     expect(response.status(), await response.text()).toBe(201);
     return ((await response.json()) as Scenario).transcripts;
   }
 
   /** A walk's end, as a collector tells it; answers whether its event was sent. */
   async walk(): Promise<Walk> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/walks`);
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/walks`);
     expect(response.status(), await response.text()).toBe(201);
     return (await response.json()) as Walk;
   }
@@ -92,7 +92,7 @@ export class Collection {
 
   /** A verb of the fake collector's. */
   private async verb(verb: string, data: Record<string, unknown>): Promise<void> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/collector/fake/${verb}`, { data });
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/collector/fake/${verb}`, { data });
     expect(response.status(), await response.text()).toBe(204);
   }
 }

@@ -17,7 +17,7 @@ from app.extensions import db
 from app.services.container import ServiceContainer
 from app.utils.pool_guard import PoolGuard
 
-PREFIX = "/api/testing/pool-guard"
+PREFIX = "/api/projects/testing/pool-guard"
 
 testing_pool_guard_bp = Blueprint("testing_pool_guard", __name__, url_prefix=PREFIX)
 

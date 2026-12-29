@@ -1,5 +1,5 @@
-"""/api/quota-overrules: a person's overrule of the week's usage halt, the gold
-bar's button, and one made ahead of it and taken back, the usage ring's popover's
+"""/api/projects/ui/quota-overrules: a person's overrule of the week's usage halt, the
+gold bar's button, and one made ahead of it and taken back, the usage ring's popover's
 (F135.2, F135.11; DB Quota Overrule)."""
 
 import json
@@ -19,7 +19,7 @@ from app.services.usage_halts import UsageWatcher
 from app.services.usage_service import UsageService
 from tests.support.supervisor import Supervise
 
-OVERRULES = "/api/quota-overrules"
+OVERRULES = "/api/projects/ui/quota-overrules"
 
 TAKEN_AT = datetime(2026, 10, 6, 18, tzinfo=UTC)
 
@@ -45,7 +45,7 @@ def _sign_in(
     roles: tuple[str, ...] = ("editor",),
 ) -> None:
     response = client.post(
-        "/api/testing/auth/session",
+        "/api/projects/testing/auth/session",
         json={"subject": subject, "name": "Ada Example", "roles": list(roles)},
     )
     assert response.status_code == 201
@@ -109,7 +109,9 @@ class TestMakeQuotaOverrule:
             "target": 0.96,
             "made_at": body["made_at"],
         }
-        assert client.get("/api/conditions").get_json() == {"conditions": []}
+        assert client.get("/api/projects/ui/conditions").get_json() == {
+            "conditions": []
+        }
         assert watcher.overruled_calls == 1
 
     def test_once_committed_every_persons_connections_hear_the_halt_lift(

@@ -1,6 +1,6 @@
 """The fake collector, mounted for Playwright (F122.5).
 
-A backend whose COLLECTOR_URL is its own `/api/testing/collector` reads a
+A backend whose COLLECTOR_URL is its own `/api/projects/testing/collector` reads a
 conversation's reading from the fake with no process added: the collector's
 readings route, and the fake's verbs as `/fake/<verb>`, are served under that
 prefix. Guarded by reject_if_not_testing(): FLASK_ENV=testing on a stage
@@ -16,7 +16,7 @@ from werkzeug.wrappers import Response
 from app.services.container import ServiceContainer
 from app.services.fake_collector import FakeCollector
 
-PREFIX = "/api/testing/collector"
+PREFIX = "/api/projects/testing/collector"
 
 testing_collector_bp = Blueprint("testing_collector", __name__, url_prefix=PREFIX)
 

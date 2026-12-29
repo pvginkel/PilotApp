@@ -2,6 +2,8 @@
 two apps of the test's own, whose backends are a file server on the document each
 would answer."""
 
+import re
+import runpy
 import shlex
 import shutil
 import subprocess
@@ -12,6 +14,9 @@ import pytest
 
 from scripts.tests.support import ROOT, Command
 
+DOCUMENTS = {"core": "api/docs", "projects": "api/projects/docs"}
+"""The folder of each app's document, as its backend answers it."""
+
 BACKEND = f'cd served && exec {shlex.quote(sys.executable)} -m http.server "$PORT"'
 
 
@@ -21,8 +26,8 @@ def tree(tmp_path: Path) -> Path:
     root = tmp_path / "PilotApp"
     (root / "scripts").mkdir(parents=True)
     shutil.copy(ROOT / "scripts" / "regenerate-openapi.py", root / "scripts")
-    for app in ("core", "projects"):
-        served = root / "apps" / app / "backend" / "served" / "api" / "docs"
+    for app, folder in DOCUMENTS.items():
+        served = root / "apps" / app / "backend" / "served" / folder
         served.mkdir(parents=True)
         (served / "openapi.json").write_text(
             f'{{"info":{{"title":"{app} – é"}},"least":1.0,"step":1e-9}}'
@@ -72,6 +77,21 @@ def _written(app: str) -> str:
   "least": 1,
   "step": 1e-9
 }}"""
+
+
+def test_each_app_answers_its_document_at_the_address_the_script_asks() -> None:
+    folders = {
+        config.parents[3].name: re.findall(
+            r'^ +path="(.*?)",', config.read_text(), re.M
+        )
+        for config in (ROOT / "apps").glob("*/backend/app/utils/spectree_config.py")
+    }
+    script = runpy.run_path(str(ROOT / "scripts" / "regenerate-openapi.py"))
+
+    assert folders == {app: [folder] for app, folder in DOCUMENTS.items()}
+    assert script["DOCUMENTS"] == {
+        app: f"/{folder}/openapi.json" for app, folder in DOCUMENTS.items()
+    }
 
 
 def test_the_app_named_has_its_cache_written_and_no_other(

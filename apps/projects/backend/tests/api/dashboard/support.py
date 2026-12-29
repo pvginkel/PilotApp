@@ -29,10 +29,10 @@ catalogue's reads among it, runs inside the timeout, and on a loaded pod it
 can take a fraction of a second."""
 
 
-IN_WORDS = "/api/dashboard/words"
+IN_WORDS = "/api/projects/dashboard/words"
 
 
-MASTER_DATA = "/api/dashboard/master-data"
+MASTER_DATA = "/api/projects/dashboard/master-data"
 
 
 def _busy(

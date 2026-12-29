@@ -120,7 +120,7 @@ test.describe('Attachments', () => {
 
     await page.goto(attachmentAddress(id, notice, pixel));
     await expect(overlay.attachment.root).toHaveAttribute('data-view', 'image');
-    await expect(overlay.attachment.image).toHaveAttribute('src', `/api/attachments/${pixel}`);
+    await expect(overlay.attachment.image).toHaveAttribute('src', `/api/projects/ui/attachments/${pixel}`);
     await expect(overlay.attachment.image).toHaveAttribute('alt', 'Photo');
     await expect.poll(() => overlay.attachment.image.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1);
   });
@@ -149,7 +149,7 @@ test.describe('Attachments', () => {
     await overlay.attachment.download.click();
     const download = await downloaded;
     expect(download.suggestedFilename()).toBe('site.html');
-    expect(download.url()).toMatch(new RegExp(`/api/attachments/${site}$`));
+    expect(download.url()).toMatch(new RegExp(`/api/projects/ui/attachments/${site}$`));
     await (await opened).close();
   });
 

@@ -1,6 +1,6 @@
 /**
- * The chat open in Chat's conversation (F178.3, F178.4), as GET /api/standalone-chats/<id> reads it:
- * its title, where it runs, whether its party answers and its people. Read again as it moves
+ * The chat open in Chat's conversation (F178.3, F178.4), as GET /api/projects/ui/chat/<id> reads
+ * it: its title, where it runs, whether its party answers and its people. Read again as it moves
  * (`standalone_chat_changed` naming it), as an environment is renamed or goes (`fleet_changed`), as
  * the stream comes up, so that nothing missed while it was down stays missed, and when the window
  * regains the focus. `failed` while its latest read failed, `notHeld` where it failed for Pilot
@@ -43,7 +43,7 @@ export function useOpenChat(chatId: string): { chat: OpenChat | undefined; faile
   const query = useQuery({
     queryKey: [KEY, chatId],
     queryFn: async ({ signal }) => {
-      const { data, error, response } = await api.GET('/api/standalone-chats/{chat_id}', { params: { path: { chat_id: chatId } }, signal });
+      const { data, error, response } = await api.GET('/api/projects/ui/chat/{chat_id}', { params: { path: { chat_id: chatId } }, signal });
       if (error !== undefined) throw toApiError(error, response.status);
       return data;
     },

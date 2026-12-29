@@ -36,7 +36,7 @@ test.describe('The view’s time', () => {
     const bikeLog = await projects.make({ name: makeUnique('Bikes'), members: [me.handle!] });
     await collection.loadScenario('tally', { 'recipe-box': recipeBox, 'bike-log': bikeLog });
     const chip = `c=project:${[recipeBox, bikeLog].sort().join(',')}`;
-    const response = await page.request.get(`${backendUrl}/api/dashboard/catalogue?part=time`);
+    const response = await page.request.get(`${backendUrl}/api/projects/ui/dashboard/catalogue?part=time`);
     expect(response.status(), await response.text()).toBe(200);
     // Newest first, the running one.
     const [running] = ((await response.json()) as Catalogue).quota_weeks!;

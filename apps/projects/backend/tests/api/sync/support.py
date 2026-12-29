@@ -39,7 +39,7 @@ MISSPELT_PLAN = '{"tickets": "MD-9"}\n'
 HASH = "a" * 64
 
 
-EVENTS = "/api/sync/events"
+EVENTS = "/api/projects/sync/events"
 
 
 def _sample(metric: MetricWrapperBase, name: str) -> float:

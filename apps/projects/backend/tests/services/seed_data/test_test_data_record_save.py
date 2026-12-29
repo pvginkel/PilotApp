@@ -1,5 +1,5 @@
-"""The dev seed's first layer, the record a spec makes through `/api/testing/` (TEST-6, D027):
-an agent's saves and attachments, Pilot's Done and the end of its turn."""
+"""The dev seed's first layer, the record a spec makes through `/api/projects/testing/`
+(TEST-6, D027): an agent's saves and attachments, Pilot's Done and the end of its turn."""
 
 import base64
 import hashlib

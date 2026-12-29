@@ -1,8 +1,9 @@
 /**
- * The fleet's environments as the browser reads them from Pilot's server (GET /api/environments,
- * followed on `fleet_changed`, `use-fleet.ts`), and how they are shown: each by its name, or its id
- * where it has none, in KubeCoder's order, the desktop extension's (its `vscode-desktop/lib/fleet.ts`),
- * yours, those no client manages, apart from the managed ones (F176.3, F176.5, F177.3).
+ * The fleet's environments as the browser reads them from Pilot's server (GET
+ * /api/projects/ui/environments, followed on `fleet_changed`, `use-fleet.ts`), and how they are shown:
+ * each by its name, or its id where it has none, in KubeCoder's order, the desktop extension's (its
+ * `vscode-desktop/lib/fleet.ts`), yours, those no client manages, apart from the managed ones
+ * (F176.3, F176.5, F177.3).
  */
 
 import type { components } from '@/lib/api/generated/types';

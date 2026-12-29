@@ -1,4 +1,7 @@
-"""/api/items: an item's document read on its own (F28, F13.3) and a done work item's debrief, and what the signed-in person does to a timeline's items: answer a block (F14, F17, F32.4), none of it on a document Pilot is working on or a block it holds (DB 295)."""
+"""/api/projects/ui/items: an item's document read on its own (F28, F13.3) and a done
+work item's debrief, and what the signed-in person does to a timeline's items: answer a
+block (F14, F17, F32.4), none of it on a document Pilot is working on or a block it
+holds (DB 295)."""
 
 import uuid
 from datetime import UTC, datetime
@@ -511,10 +514,13 @@ class TestAnswerArchiveQuestion:
 
     def _question(self, client: FlaskClient, camp: Project) -> dict[str, Any]:
         response = client.post(
-            f"/api/projects/{camp.id}/transitions", json={"kind": "finished"}
+            f"/api/projects/ui/projects/{camp.id}/transitions",
+            json={"kind": "finished"},
         )
         assert response.status_code == 201
-        items = client.get(f"/api/projects/{camp.id}/timeline").get_json()["items"]
+        items = client.get(f"/api/projects/ui/projects/{camp.id}/timeline").get_json()[
+            "items"
+        ]
         question: dict[str, Any] = items[-1]
         assert question["kind"] == "archive_question"
         return question
@@ -530,13 +536,13 @@ class TestAnswerArchiveQuestion:
         )
 
         assert response.status_code == 204
-        head = client.get(f"/api/projects/{camp.id}").get_json()
+        head = client.get(f"/api/projects/ui/projects/{camp.id}").get_json()
         assert (head["state"], head["archived"]) == ("finished", True)
         (entry,) = [
             entry
-            for entry in client.get(f"/api/projects/{camp.id}/timeline").get_json()[
-                "items"
-            ]
+            for entry in client.get(
+                f"/api/projects/ui/projects/{camp.id}/timeline"
+            ).get_json()["items"]
             if entry["id"] == question["id"]
         ]
         assert (entry["done"]["cause"], entry["done"]["undo"]) == ("answered", False)
@@ -552,7 +558,7 @@ class TestAnswerArchiveQuestion:
         )
 
         assert response.status_code == 204
-        head = client.get(f"/api/projects/{camp.id}").get_json()
+        head = client.get(f"/api/projects/ui/projects/{camp.id}").get_json()
         assert (head["state"], head["archived"], head["open_items"]) == (
             "finished",
             False,

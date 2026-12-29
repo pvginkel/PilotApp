@@ -1,8 +1,8 @@
 /**
  * Signing a spec in as a fresh person: at their first sign-in, or with a handle chosen through
- * POST /api/people/self/handle, the path the handle step takes. A test session writes no person;
- * the handle puts them on the record, in the lowest free avatar slot. A session without the editor
- * role, for the API's refusals.
+ * POST /api/projects/ui/people/self/handle, the path the handle step takes. A test session writes
+ * no person; the handle puts them on the record, in the lowest free avatar slot. A session without
+ * the editor role, for the API's refusals.
  */
 
 import { expect, type Page } from '@playwright/test';
@@ -58,7 +58,7 @@ export class People {
   /** A fresh person who has chosen their handle, as the record holds them. */
   async signIn({ name = 'Test Person', handle = makeUnique('p', 8), subject }: SignIn = {}): Promise<Self> {
     await this.firstSignIn({ name, subject });
-    const response = await this.page.request.post(`${this.backendUrl}/api/people/self/handle`, {
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/ui/people/self/handle`, {
       data: { handle },
     });
     expect(response.status(), await response.text()).toBe(201);
@@ -67,13 +67,13 @@ export class People {
 
   /** Another person on the record, who holds `handle`, named `name` or by the handle; the spec stays signed in as it was. */
   async other(handle: string, name?: string): Promise<void> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/people`, { data: { handle, name } });
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/people`, { data: { handle, name } });
     expect(response.status(), await response.text()).toBe(201);
   }
 
   /** The signed-in person as the API reads them. */
   async self(): Promise<Self> {
-    const response = await this.page.request.get(`${this.backendUrl}/api/people/self`);
+    const response = await this.page.request.get(`${this.backendUrl}/api/projects/ui/people/self`);
     expect(response.status(), await response.text()).toBe(200);
     return (await response.json()) as Self;
   }

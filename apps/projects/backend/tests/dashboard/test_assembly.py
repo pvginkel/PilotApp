@@ -475,11 +475,11 @@ class TestAPublication:
     def test_the_catalogues_route_reads_what_a_request_published(
         self, client: FlaskClient, project: Project
     ) -> None:
-        catalogue = "/api/dashboard/catalogue"
+        catalogue = "/api/projects/ui/dashboard/catalogue"
         before = client.get(catalogue, query_string={"part": "dimensions"})
 
         loaded = client.post(
-            "/api/testing/scenarios",
+            "/api/projects/testing/scenarios",
             json={"scenario": "supper", "projects": {"recipe-box": str(project.id)}},
         )
 

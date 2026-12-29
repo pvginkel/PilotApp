@@ -40,7 +40,7 @@ from app.utils.sse_utils import create_sse_response, format_sse_event
 
 logger = logging.getLogger(__name__)
 
-sync_bp = Blueprint("sync", __name__, url_prefix="/api/sync")
+sync_bp = Blueprint("sync", __name__, url_prefix="/api/projects/sync")
 
 _HASH = re.compile(r"[0-9a-f]{64}")
 

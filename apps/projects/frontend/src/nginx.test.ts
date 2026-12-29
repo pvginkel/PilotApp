@@ -112,14 +112,17 @@ function values(l: Directive, name: string): string[][] {
 describe('The production nginx', () => {
   test('proxies every path under /api/ to the backend, whatever its extension', () => {
     const paths = [
-      '/api/sync/files/reference.json',
-      '/api/sync/files/acme-rollout/plan.json',
-      '/api/sync/files/acme-rollout/timeline.json',
-      '/api/sync/files/draft-3/plan.json',
-      '/api/sync/files/acme-rollout/items/1-kick-off.md',
-      '/api/sse/stream',
+      '/api/projects/sync/files/reference.json',
+      '/api/projects/sync/files/acme-rollout/plan.json',
+      '/api/projects/sync/files/acme-rollout/timeline.json',
+      '/api/projects/sync/files/draft-3/plan.json',
+      '/api/projects/sync/files/acme-rollout/items/1-kick-off.md',
+      '/api/projects/ui/sse/stream',
+      // No route has these: the backend answers them, with its 404, and never the page.
+      '/api/projects',
+      '/api/none.json',
       ...['js', 'css', 'png', 'jpg', 'jpeg', 'gif', 'ico', 'svg', 'JSON', 'html', 'txt'].map(
-        extension => `/api/attachments/sample.${extension}`
+        extension => `/api/projects/ui/attachments/sample.${extension}`
       ),
     ];
 

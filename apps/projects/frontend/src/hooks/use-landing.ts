@@ -4,7 +4,8 @@
  * landing lands an item's address. A link's ids decide and its words are read for nothing
  * (F185.2): `items/<number>` and `inbox/<number>` name an item whichever folder its file is in, a
  * block's id the longest part before a hyphen that names one, an attachment its batch and its file.
- * What a link's path names, the server reads (POST /api/permalinks/read), once the address is gone
+ * What a link's path names, the server reads (POST /api/projects/ui/permalinks/read), once the
+ * address is gone
  * to: an address by id names its item, block and attachment as it stands and lands at once, its read
  * telling only the link. A plan task's link lands in the plan at its step, a plan note's under its
  * step or, the plan's own, in the head's notes (`use-plan-place.ts`). Once landed, the address bar
@@ -98,7 +99,7 @@ function landingQuery(projectId: string, address: string, path: string) {
     refetchOnReconnect: false,
     queryFn: async (): Promise<Permalink> => {
       const link = new URL(addressUnder(address, path), window.location.origin).href;
-      const { data, error, response } = await api.POST('/api/permalinks/read', { body: { links: [link] } });
+      const { data, error, response } = await api.POST('/api/projects/ui/permalinks/read', { body: { links: [link] } });
       if (error !== undefined) throw toApiError(error, response.status);
       return data.links[0]!;
     },

@@ -44,7 +44,7 @@ async function closedThenOpen(
 /** The chats the page sets out to draw from the call on, each by a request for its stream or its records; read by the answer. */
 function chatsDrawn(page: Page): () => string[] {
   const drawn = new Set<string>();
-  const drawings = ['/api/sessions/*/stream', '/api/sessions/*/records'].map(apiParts);
+  const drawings = ['/api/projects/ui/sessions/*/stream', '/api/projects/ui/sessions/*/records'].map(apiParts);
   page.on('request', (request) => {
     for (const chatOf of drawings) chatOf(new URL(request.url()).pathname)?.forEach((chat) => drawn.add(chat));
   });
@@ -134,7 +134,7 @@ test.describe('The Chat tab’s closed chats', () => {
     await expect(projectHead.name).toHaveText(other);
     const heard = page.waitForResponse(
       async (response) =>
-        new URL(response.url()).pathname === '/api/projects' &&
+        new URL(response.url()).pathname === '/api/projects/ui/projects' &&
         response.request().method() === 'GET' &&
         ((await response.json()) as ProjectList).projects.some((each) => each.id === project && each.finished_at !== null),
     );

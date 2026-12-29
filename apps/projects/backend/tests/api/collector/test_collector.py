@@ -1,7 +1,7 @@
 """The collector's routes (F152.2, F152.3, F152.6, F152.14):
-`GET /api/collector/inventory`, `POST /api/collector/publications`,
-`POST /api/collector/labels`, `PUT /api/collector/vocabularies` and
-`POST /api/collector/walks` under the
+`GET /api/projects/collector/inventory`, `POST /api/projects/collector/publications`,
+`POST /api/projects/collector/labels`, `PUT /api/projects/collector/vocabularies` and
+`POST /api/projects/collector/walks` under the
 collector's bearer, outside the sign-in gate, each answer pinned beside the
 protocol's version."""
 
@@ -62,10 +62,10 @@ from tests.support.vocabularies import (
 )
 from tests.support.working_on import Camp
 
-WALKS = "/api/collector/walks"
+WALKS = "/api/projects/collector/walks"
 
 
-VOCABULARIES = "/api/collector/vocabularies"
+VOCABULARIES = "/api/projects/collector/vocabularies"
 
 
 def _configure(container: ServiceContainer, token: str) -> None:

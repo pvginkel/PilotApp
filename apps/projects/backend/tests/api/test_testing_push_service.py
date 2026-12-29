@@ -1,4 +1,4 @@
-"""The fake push service mounted under /api/testing/push-service (TEST-1)."""
+"""The fake push service mounted under /api/projects/testing/push-service (TEST-1)."""
 
 from collections.abc import Generator
 from datetime import UTC, datetime
@@ -17,7 +17,7 @@ from app.services.web_push import Push, Standing, VapidKey, WebPushService
 from tests.conftest_infrastructure import _create_test_app, _dispose_app
 from tests.support.serving import Serving
 
-PREFIX = "/api/testing/push-service"
+PREFIX = "/api/projects/testing/push-service"
 
 
 @pytest.fixture

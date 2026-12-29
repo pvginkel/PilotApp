@@ -89,7 +89,7 @@ class TestListItems:
         [(request, answer)] = gated_routes.calls
         assert (request.method, str(request.url)) == (
             "GET",
-            f"{API_URL}/api/projects/items?address={recipes.slug}&open=true",
+            f"{API_URL}/api/projects/projects/items?address={recipes.slug}&open=true",
         )
         assert answer.status_code == 200
 
@@ -141,7 +141,7 @@ class TestListItems:
         assert result.structuredContent["totalCount"] == 2
         [(request, _)] = gated_routes.calls
         assert str(request.url) == (
-            f"{API_URL}/api/projects/items?address={recipes.id}&open=true&kind=notice"
+            f"{API_URL}/api/projects/projects/items?address={recipes.id}&open=true&kind=notice"
         )
 
     async def test_a_debrief_notice_is_listed_by_its_kind_with_no_debrief(

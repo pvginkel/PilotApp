@@ -1,4 +1,6 @@
-"""/api/testing/items: the record's states the UI cannot make (TEST-6): the items a project's session adds, what a member was shown, an agent's saves of them and the files it attaches."""
+"""/api/projects/testing/items: the record's states the UI cannot make (TEST-6): the
+items a project's session adds, what a member was shown, an agent's saves of them and
+the files it attaches."""
 
 import uuid
 from typing import Any
@@ -528,7 +530,7 @@ class TestCreateAttachments:
         assert response.status_code == 201
         body = response.get_json()
         assert (body["batch"], len(body["ids"])) == (1, 1)
-        streamed = client.get(f"/api/attachments/{body['ids'][0]}")
+        streamed = client.get(f"/api/projects/ui/attachments/{body['ids'][0]}")
         assert (streamed.status_code, streamed.data) == (200, b"# Sketch\n")
 
     def test_files_of_one_call_share_a_batch_the_next_call_the_next(
@@ -648,11 +650,13 @@ class TestCreateDraftAttachments:
         body = response.get_json()
         assert (body["batch"], len(body["ids"])) == (1, 2)
         assert _count(session, ItemAttachment) == 0
-        timeline = client.get(f"/api/projects/{draft_id}/timeline").get_json()
+        timeline = client.get(
+            f"/api/projects/ui/projects/{draft_id}/timeline"
+        ).get_json()
         assert [
             attachment["filename"] for attachment in timeline["unhung_attachments"]
         ] == ["b.md", "sketch.md"]
-        streamed = client.get(f"/api/attachments/{body['ids'][0]}")
+        streamed = client.get(f"/api/projects/ui/attachments/{body['ids'][0]}")
         assert (streamed.status_code, streamed.data) == (200, b"# Sketch\n")
 
     def test_a_project_past_its_draft_conflicts(

@@ -9,7 +9,7 @@
 const SLOW_MS = 8000;
 
 /** The analysis dashboard's routes, which the connection's speed is not told by. */
-const DASHBOARD = '/api/dashboard/';
+const DASHBOARD = '/api/projects/ui/dashboard/';
 
 /** Each request under way, by a token of its own, and when it was sent (`performance.now()`). */
 const sentAt = new Map<object, number>();

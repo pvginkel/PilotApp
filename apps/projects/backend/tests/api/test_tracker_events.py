@@ -1,4 +1,4 @@
-"""`POST /api/tracker-events/<tracker>` (F136.1): YouTrack's deliveries under
+"""`POST /api/projects/tracker-events/<tracker>` (F136.1): YouTrack's deliveries under
 its webhook token, outside the sign-in gate, answered with how many card
 waits fired."""
 
@@ -20,7 +20,7 @@ from app.services.container import ServiceContainer
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.support.youtrack import TOKEN, youtrack_delivery
 
-URL = "/api/tracker-events/youtrack"
+URL = "/api/projects/tracker-events/youtrack"
 
 
 def _configure(container: ServiceContainer, token: str = TOKEN) -> None:
@@ -151,7 +151,9 @@ class TestPostTrackerEvent:
     ) -> None:
         _configure(container)
 
-        response = _post(client, youtrack_delivery(), url="/api/tracker-events/jira")
+        response = _post(
+            client, youtrack_delivery(), url="/api/projects/tracker-events/jira"
+        )
 
         assert response.status_code == 404
 

@@ -38,7 +38,7 @@ const stem = () => makeUnique('env').toLowerCase();
 /** The environments whose start the page asks from now on, in order. */
 function starts(page: Page): string[] {
   const asked: string[] = [];
-  const startOf = apiParts('/api/environments/*/start');
+  const startOf = apiParts('/api/projects/ui/environments/*/start');
   page.on('request', (request: Request) => {
     if (request.method() === 'POST') asked.push(...(startOf(new URL(request.url()).pathname) ?? []));
   });
@@ -48,7 +48,7 @@ function starts(page: Page): string[] {
 /** The answer to the environment's start, once the page asks it. */
 const startAnswer = (page: Page, id: string): Promise<{ env_id: string; state: string }> =>
   page
-    .waitForResponse((response) => response.request().method() === 'POST' && new URL(response.url()).pathname === `/api/environments/${id}/start`)
+    .waitForResponse((response) => response.request().method() === 'POST' && new URL(response.url()).pathname === `/api/projects/ui/environments/${id}/start`)
     .then((response) => response.json() as Promise<{ env_id: string; state: string }>);
 
 /** The hash of the page's address. */
@@ -216,7 +216,7 @@ test.describe('Send on a new chat', () => {
     const shown = await view.watchMessages();
     // The server's answer is held on its way until the page has been read and typed in.
     const restore = await slowNetwork(page, 600_000);
-    const asked = page.waitForRequest('**/api/standalone-chats');
+    const asked = page.waitForRequest('**/api/projects/ui/chat');
     await view.field.press('Control+Enter');
     await asked;
     await expect(view.standInTexts).toHaveText([words]);

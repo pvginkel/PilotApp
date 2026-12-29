@@ -1,4 +1,4 @@
-"""Schemas for /api/dashboard's writes of what the dashboard stores (F155):
+"""Schemas for /api/projects/ui/dashboard's writes of what the dashboard stores (F155):
 the saved views, the quick filters and the custom ratios everyone shares, and
 a person's favourites, their stars and their dimensions."""
 

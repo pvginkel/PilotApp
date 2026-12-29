@@ -45,25 +45,26 @@ SUBJECT = "subject-ada"
 
 def _sign_in(client: FlaskClient, roles: tuple[str, ...] = ("editor",)) -> None:
     response = client.post(
-        "/api/testing/auth/session", json={"subject": SUBJECT, "roles": list(roles)}
+        "/api/projects/testing/auth/session",
+        json={"subject": SUBJECT, "roles": list(roles)},
     )
     assert response.status_code == 201, response.get_json()
 
 
 def _messages(project_id: uuid.UUID) -> str:
-    return f"/api/projects/{project_id}/chat/messages"
+    return f"/api/projects/ui/projects/{project_id}/chat/messages"
 
 
 def _chats(project_id: uuid.UUID) -> str:
-    return f"/api/projects/{project_id}/chats"
+    return f"/api/projects/ui/projects/{project_id}/chats"
 
 
 def _stop(project_id: uuid.UUID) -> str:
-    return f"/api/projects/{project_id}/chat/stop"
+    return f"/api/projects/ui/projects/{project_id}/chat/stop"
 
 
 def _read(project_id: uuid.UUID) -> str:
-    return f"/api/projects/{project_id}/chat/read"
+    return f"/api/projects/ui/projects/{project_id}/chat/read"
 
 
 def _stamp(at: datetime) -> str:
@@ -369,7 +370,7 @@ class TestSendChatMessage:
         self, client: FlaskClient, session: DbSession, starts: None, opened: Project
     ) -> None:
         response = client.post(
-            "/api/testing/auth/session",
+            "/api/projects/testing/auth/session",
             json={"subject": "subject-ben", "roles": ["editor"]},
         )
         assert response.status_code == 201
@@ -480,7 +481,7 @@ class TestStopChat:
     ) -> None:
         run = _answering(session, container, opened, person)
         response = client.post(
-            "/api/testing/auth/session",
+            "/api/projects/testing/auth/session",
             json={"subject": "subject-ben", "roles": ["editor"]},
         )
         assert response.status_code == 201
@@ -731,7 +732,7 @@ class TestListChats:
     ) -> None:
         open_chat(session, opened)
         response = client.post(
-            "/api/testing/auth/session",
+            "/api/projects/testing/auth/session",
             json={"subject": "subject-ben", "roles": ["editor"]},
         )
         assert response.status_code == 201
@@ -779,7 +780,7 @@ class TestGetChatModel:
         _sign_in(client)
 
         try:
-            response = client.get("/api/projects/chat-model")
+            response = client.get("/api/projects/ui/projects/chat-model")
         finally:
             container.chat_read_service.reset_last_overriding()
 
@@ -789,12 +790,14 @@ class TestGetChatModel:
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
         _sign_in(client, roles=())
 
-        assert client.get("/api/projects/chat-model").status_code == 403
+        assert client.get("/api/projects/ui/projects/chat-model").status_code == 403
 
     def test_without_a_token_it_is_unauthenticated(
         self, oidc_client: FlaskClient
     ) -> None:
-        assert oidc_client.get("/api/projects/chat-model").status_code == 401
+        assert (
+            oidc_client.get("/api/projects/ui/projects/chat-model").status_code == 401
+        )
 
 
 class TestReadChat:
@@ -817,7 +820,7 @@ class TestReadChat:
         self, client: FlaskClient, session: DbSession, opened: Project
     ) -> None:
         response = client.post(
-            "/api/testing/auth/session",
+            "/api/projects/testing/auth/session",
             json={"subject": "subject-ben", "roles": ["editor"]},
         )
         assert response.status_code == 201

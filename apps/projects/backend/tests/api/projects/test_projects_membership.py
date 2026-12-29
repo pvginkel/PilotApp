@@ -1,4 +1,5 @@
-"""/api/projects: what a person changes of a project's membership (F4.1, F5, F6, F127, F128)."""
+"""/api/projects/ui/projects: what a person changes of a project's membership (F4.1, F5,
+F6, F127, F128)."""
 
 import uuid
 

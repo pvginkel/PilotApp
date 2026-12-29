@@ -36,14 +36,14 @@ async function tally(people: People, projects: Projects, collection: Collection)
 
 /** The keys of the rows of `by` the tally answers under `chip`, by their labels, in the answer's order. */
 async function keysOf(page: Page, backendUrl: string, by: string, chip: string): Promise<{ key: string; label: string }[]> {
-  const response = await page.request.get(`${backendUrl}/api/dashboard/rows`, { params: { state: `t=all&by=${by}&m=cost.sum&${chip}` } });
+  const response = await page.request.get(`${backendUrl}/api/projects/ui/dashboard/rows`, { params: { state: `t=all&by=${by}&m=cost.sum&${chip}` } });
   expect(response.status(), await response.text()).toBe(200);
   return ((await response.json()) as { rows: { key: string; label: string }[] }).rows.map(({ key, label }) => ({ key, label }));
 }
 
 /** The time between the two turns of the tally's work item on the recipe box, in which that project has its chat alone, as a state writes it. */
 async function betweenTheTurns(page: Page, backendUrl: string, chip: string): Promise<string> {
-  const response = await page.request.get(`${backendUrl}/api/dashboard/rows`, { params: { state: `t=all&by=pturn&m=calls.count&${chip}` } });
+  const response = await page.request.get(`${backendUrl}/api/projects/ui/dashboard/rows`, { params: { state: `t=all&by=pturn&m=calls.count&${chip}` } });
   expect(response.status(), await response.text()).toBe(200);
   const { rows, zone } = (await response.json()) as { rows: { label: string; at: string }[]; zone: string };
   const started = (label: string) => new Date(rows.find((row) => row.label === label)!.at);
@@ -159,7 +159,7 @@ test.describe('The drill path', () => {
 
   test('a sitting is named by the moment it began, in words: its row, the drawer on it, the drill path and the tab', { tag: '@wire' }, async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
     const { recipeBox } = await tally(people, projects, collection);
-    const response = await page.request.get(`${backendUrl}/api/dashboard/rows`, { params: { state: 't=all&by=sitting&m=cost.sum' } });
+    const response = await page.request.get(`${backendUrl}/api/projects/ui/dashboard/rows`, { params: { state: 't=all&by=sitting&m=cost.sum' } });
     expect(response.status(), await response.text()).toBe(200);
     const { rows, zone } = (await response.json()) as { rows: { key: string | null }[]; zone: string };
     // The dearest of them that has one, among the first drawn.

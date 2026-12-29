@@ -1,4 +1,5 @@
-"""/api/testing: a pre-ruling pass's questions to a registered document's writer, its clarification run, notes and alerts (TEST-6)."""
+"""/api/projects/testing: a pre-ruling pass's questions to a registered document's
+writer, its clarification run, notes and alerts (TEST-6)."""
 
 import uuid
 from collections.abc import Callable

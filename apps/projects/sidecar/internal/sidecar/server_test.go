@@ -228,17 +228,17 @@ func (c *stream) drop() {
 }
 
 func (s *server) serve(w http.ResponseWriter, r *http.Request) {
-	path, file := strings.CutPrefix(r.URL.Path, "/api/sync/files/")
+	path, file := strings.CutPrefix(r.URL.Path, "/api/projects/sync/files/")
 	switch {
 	case file && r.Method == http.MethodPut:
 		s.put(w, r, path)
 	case file && r.Method == http.MethodGet:
 		s.get(w, path)
-	case r.URL.Path == "/api/sync/manifest" && r.Method == http.MethodPost:
+	case r.URL.Path == "/api/projects/sync/manifest" && r.Method == http.MethodPost:
 		s.manifest(w, r)
-	case r.URL.Path == "/api/sync/events" && r.Method == http.MethodGet:
+	case r.URL.Path == "/api/projects/sync/events" && r.Method == http.MethodGet:
 		s.events(w, r)
-	case r.URL.Path == "/api/sync/check" && r.Method == http.MethodPost:
+	case r.URL.Path == "/api/projects/sync/check" && r.Method == http.MethodPost:
 		s.check(w, r)
 	default:
 		s.t.Errorf("unexpected %s %s", r.Method, r.URL)

@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field
 
 
 class PermalinkReadsSchema(BaseModel):
-    """The hold on the reads of links (POST /api/permalinks/read)."""
+    """The hold on the reads of links (POST /api/projects/ui/permalinks/read)."""
 
     held: bool = Field(
         description=(

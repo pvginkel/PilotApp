@@ -74,10 +74,14 @@ class Reads:
         self.chip = "c=project:" + ",".join(str(project.id) for project in projects)
 
     def series(self, state: str) -> dict[str, Any]:
-        return self.read("/api/dashboard/series", f"t=all&{state}&{self.chip}")
+        return self.read(
+            "/api/projects/ui/dashboard/series", f"t=all&{state}&{self.chip}"
+        )
 
     def events(self, state: str) -> dict[str, Any]:
-        return self.read("/api/dashboard/series/events", f"t=all&{state}&{self.chip}")
+        return self.read(
+            "/api/projects/ui/dashboard/series/events", f"t=all&{state}&{self.chip}"
+        )
 
     def read(self, path: str, state: str) -> dict[str, Any]:
         response = self.client.get(path, query_string={"state": state})
@@ -196,7 +200,7 @@ class TestItsChat:
         self, client: FlaskClient, reads: Reads, threads: list[Transcript]
     ) -> None:
         found = reads.read(
-            f"/api/dashboard/conversations/{threads[-1].id}/calls", "t=all"
+            f"/api/projects/ui/dashboard/conversations/{threads[-1].id}/calls", "t=all"
         )
 
         waited = [figure["key"] for figure in found["figures"]].index("waited")
@@ -211,14 +215,20 @@ class TestItsChat:
 
 class TestPastTheLimits:
     """What a spec reads of a cut series and a cut conversation, once
-    `PUT /api/testing/dashboard-bounds` has set the limits low."""
+    `PUT /api/projects/testing/dashboard-bounds` has set the limits low."""
 
     @pytest.fixture(autouse=True)
     def _low(self, client: FlaskClient) -> Any:
         low = {"points": 3, "dots": 5, "items": 2, "calls": 4, "batch": 3}
-        assert client.put("/api/testing/dashboard-bounds", json=low).status_code == 200
+        assert (
+            client.put("/api/projects/testing/dashboard-bounds", json=low).status_code
+            == 200
+        )
         yield
-        assert client.put("/api/testing/dashboard-bounds", json={}).status_code == 200
+        assert (
+            client.put("/api/projects/testing/dashboard-bounds", json={}).status_code
+            == 200
+        )
 
     def test_a_series_answers_its_latest_and_how_many_there_are(
         self, reads: Reads
@@ -231,7 +241,8 @@ class TestPastTheLimits:
 
     def test_a_list_answers_its_earliest_items(self, reads: Reads) -> None:
         found = reads.read(
-            "/api/dashboard/items", f"t=all&by=project&ig=errand&{reads.chip}"
+            "/api/projects/ui/dashboard/items",
+            f"t=all&by=project&ig=errand&{reads.chip}",
         )
 
         assert [item["label"] for item in found["items"]] == [
@@ -244,7 +255,7 @@ class TestPastTheLimits:
     def test_a_conversation_stops_and_comes_in_batches(
         self, client: FlaskClient, reads: Reads, threads: list[Transcript]
     ) -> None:
-        path = f"/api/dashboard/conversations/{threads[-1].id}"
+        path = f"/api/projects/ui/dashboard/conversations/{threads[-1].id}"
 
         calls = reads.read(f"{path}/calls", "t=all")
         batch = reads.read(f"{path}/reading", "t=all")

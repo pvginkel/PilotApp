@@ -131,7 +131,7 @@ class TestResumeSession:
         session.flush()
         sign_in(client, SUBJECT)
 
-        response = client.post(f"/api/sessions/{run.id}/resume")
+        response = client.post(f"/api/projects/ui/sessions/{run.id}/resume")
 
         assert response.status_code == 200, response.get_json()
         body = response.get_json()
@@ -183,7 +183,7 @@ class TestResumeSession:
         session.flush()
         sign_in(client, SUBJECT)
 
-        response = client.post(f"/api/sessions/{run.id}/resume")
+        response = client.post(f"/api/projects/ui/sessions/{run.id}/resume")
 
         assert response.status_code == 200, response.get_json()
         assert response.get_json()["progress"] == STEPS
@@ -207,7 +207,7 @@ class TestResumeSession:
         session.flush()
         sign_in(client, SUBJECT)
 
-        response = client.post(f"/api/sessions/{run.id}/resume")
+        response = client.post(f"/api/projects/ui/sessions/{run.id}/resume")
 
         assert response.status_code == 200
         body = response.get_json()
@@ -237,7 +237,7 @@ class TestResumeSession:
         assert environment.server_created_at is None
         sign_in(client, SUBJECT)
 
-        response = client.post(f"/api/sessions/{run.id}/resume")
+        response = client.post(f"/api/projects/ui/sessions/{run.id}/resume")
 
         assert response.status_code == 200, response.get_json()
         body = response.get_json()
@@ -259,7 +259,7 @@ class TestResumeSession:
         )
         sign_in(client, SUBJECT)
 
-        response = client.post(f"/api/sessions/{run.id}/resume")
+        response = client.post(f"/api/projects/ui/sessions/{run.id}/resume")
 
         assert response.status_code == 409
         assert response.get_json()["error"] == (
@@ -281,9 +281,11 @@ class TestResumeSession:
             container, session, project, project_session, SessionState.STOPPED
         )
         sign_in(client, SUBJECT)
-        assert client.post(f"/api/sessions/{run.id}/close").status_code == 200
+        assert (
+            client.post(f"/api/projects/ui/sessions/{run.id}/close").status_code == 200
+        )
 
-        response = client.post(f"/api/sessions/{run.id}/resume")
+        response = client.post(f"/api/projects/ui/sessions/{run.id}/resume")
 
         assert response.status_code == 409
         assert response.get_json()["error"] == (
@@ -304,7 +306,7 @@ class TestResumeSession:
         job = _job(container, session, project, project_session, SessionState.FAILED)
         sign_in(client, SUBJECT)
 
-        response = client.post(f"/api/sessions/{job.id}/resume")
+        response = client.post(f"/api/projects/ui/sessions/{job.id}/resume")
 
         assert response.status_code == 409
         assert response.get_json()["error"] == (
@@ -314,7 +316,7 @@ class TestResumeSession:
     def test_an_unknown_session_is_404(self, client: FlaskClient, person: User) -> None:
         sign_in(client, SUBJECT)
 
-        response = client.post(f"/api/sessions/{uuid.uuid4()}/resume")
+        response = client.post(f"/api/projects/ui/sessions/{uuid.uuid4()}/resume")
 
         assert response.status_code == 404
 
@@ -322,18 +324,18 @@ class TestResumeSession:
         self, client: FlaskClient, project_session: models.Session
     ) -> None:
         response = client.post(
-            "/api/testing/auth/session", json={"subject": SUBJECT, "roles": []}
+            "/api/projects/testing/auth/session", json={"subject": SUBJECT, "roles": []}
         )
         assert response.status_code == 201
 
-        response = client.post(f"/api/sessions/{project_session.id}/resume")
+        response = client.post(f"/api/projects/ui/sessions/{project_session.id}/resume")
 
         assert response.status_code == 403
 
     def test_without_a_token_it_is_unauthenticated(
         self, oidc_client: FlaskClient
     ) -> None:
-        response = oidc_client.post(f"/api/sessions/{uuid.uuid4()}/resume")
+        response = oidc_client.post(f"/api/projects/ui/sessions/{uuid.uuid4()}/resume")
 
         assert response.status_code == 401
 
@@ -367,7 +369,7 @@ class TestRetrySession:
         )
         sign_in(client, SUBJECT)
 
-        response = client.post(f"/api/sessions/{job.id}/retry")
+        response = client.post(f"/api/projects/ui/sessions/{job.id}/retry")
 
         assert response.status_code == 200, response.get_json()
         body = response.get_json()
@@ -406,7 +408,7 @@ class TestRetrySession:
         job = _job(container, session, project, project_session, SessionState.FAILED)
         sign_in(client, "subject-newcomer")
 
-        response = client.post(f"/api/sessions/{job.id}/retry")
+        response = client.post(f"/api/projects/ui/sessions/{job.id}/retry")
 
         assert response.status_code == 409
         assert "you have not chosen your handle yet" in response.get_json()["error"]
@@ -434,7 +436,7 @@ class TestRetrySession:
         job = _job(container, session, project, project_session, state)
         sign_in(client, SUBJECT)
 
-        response = client.post(f"/api/sessions/{job.id}/retry")
+        response = client.post(f"/api/projects/ui/sessions/{job.id}/retry")
 
         assert response.status_code == 409
         assert response.get_json()["error"] == (
@@ -455,7 +457,7 @@ class TestRetrySession:
         )
         sign_in(client, SUBJECT)
 
-        response = client.post(f"/api/sessions/{run.id}/retry")
+        response = client.post(f"/api/projects/ui/sessions/{run.id}/retry")
 
         assert response.status_code == 409
         assert response.get_json()["error"] == (
@@ -466,7 +468,7 @@ class TestRetrySession:
     def test_an_unknown_session_is_404(self, client: FlaskClient, person: User) -> None:
         sign_in(client, SUBJECT)
 
-        response = client.post(f"/api/sessions/{uuid.uuid4()}/retry")
+        response = client.post(f"/api/projects/ui/sessions/{uuid.uuid4()}/retry")
 
         assert response.status_code == 404
 
@@ -474,17 +476,17 @@ class TestRetrySession:
         self, client: FlaskClient, project_session: models.Session
     ) -> None:
         response = client.post(
-            "/api/testing/auth/session", json={"subject": SUBJECT, "roles": []}
+            "/api/projects/testing/auth/session", json={"subject": SUBJECT, "roles": []}
         )
         assert response.status_code == 201
 
-        response = client.post(f"/api/sessions/{project_session.id}/retry")
+        response = client.post(f"/api/projects/ui/sessions/{project_session.id}/retry")
 
         assert response.status_code == 403
 
     def test_without_a_token_it_is_unauthenticated(
         self, oidc_client: FlaskClient
     ) -> None:
-        response = oidc_client.post(f"/api/sessions/{uuid.uuid4()}/retry")
+        response = oidc_client.post(f"/api/projects/ui/sessions/{uuid.uuid4()}/retry")
 
         assert response.status_code == 401

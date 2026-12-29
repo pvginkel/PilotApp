@@ -207,7 +207,7 @@ test.describe("A device's notifications", () => {
       for (const tag of ['week_halt', 'outage']) await device.deliver(pushUnder(page, tag, { title: 'Pilot', url: new URL('/', page.url()).href }));
       await expect.poll(() => device.tags()).toEqual(['outage', 'week_halt']);
 
-      const made = await page.request.post(`${backendUrl}/api/quota-overrules`, { data: { kind: 'allowance' } });
+      const made = await page.request.post(`${backendUrl}/api/projects/ui/quota-overrules`, { data: { kind: 'allowance' } });
       expect(made.status(), await made.text()).toBe(201);
 
       try {

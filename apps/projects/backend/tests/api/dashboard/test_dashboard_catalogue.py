@@ -1,4 +1,4 @@
-"""/api/dashboard/catalogue, what a view of the dashboard may name, a part
+"""/api/projects/ui/dashboard/catalogue, what a view of the dashboard may name, a part
 at a call (F154.4), with what the dashboard stores (F155)."""
 
 from datetime import UTC, datetime
@@ -24,7 +24,7 @@ from app.services.container import ServiceContainer
 from tests.api.dashboard.support import DAY, HOUR, SAVED_AT
 from tests.support.transcripts import reference
 
-CATALOGUE = "/api/dashboard/catalogue"
+CATALOGUE = "/api/projects/ui/dashboard/catalogue"
 
 
 # The starts of weeks 44 to 46 of 2026, a Thursday 10:00 UTC each.
@@ -160,7 +160,7 @@ class TestGetCatalogue:
         self, client: FlaskClient, project: Project
     ) -> None:
         loaded = client.post(
-            "/api/testing/scenarios",
+            "/api/projects/testing/scenarios",
             json={"scenario": "supper", "projects": {"recipe-box": str(project.id)}},
         )
         assert loaded.status_code == 201
@@ -648,7 +648,8 @@ class TestGetCatalogue:
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
         client.post(
-            "/api/testing/auth/session", json={"subject": "someone", "roles": []}
+            "/api/projects/testing/auth/session",
+            json={"subject": "someone", "roles": []},
         )
 
         assert client.get(CATALOGUE, query_string={"part": "time"}).status_code == 403

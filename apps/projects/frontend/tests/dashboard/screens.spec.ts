@@ -30,7 +30,7 @@ async function longProject(projects: Projects, handle: string): Promise<string> 
 /** The page's reads of the project's own API from the call on; read by the answer. */
 function projectReads(page: Page, project: string): () => string[] {
   const reads: string[] = [];
-  const own = apiPath(`/api/projects/${project}`);
+  const own = apiPath(`/api/projects/ui/projects/${project}`);
   page.on('request', (request) => {
     const path = new URL(request.url()).pathname;
     if (path.startsWith(own)) reads.push(path);
@@ -194,7 +194,7 @@ test.describe('A dashboard address signed out', () => {
   test('is the address sign-in comes back to, its hash with it', { tag: '@auth' }, async ({ page, auth }) => {
     await auth.clearSession();
     await auth.forceError(401);
-    const login = page.waitForRequest((request) => request.url().includes('/api/auth/login'));
+    const login = page.waitForRequest((request) => request.url().includes('/api/projects/ui/auth/login'));
 
     await page.goto(`/projects/seed-swap${VIEW}`);
 

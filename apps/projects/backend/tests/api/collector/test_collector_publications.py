@@ -1,6 +1,6 @@
 """The collector's routes (F152.2, F152.3, F152.6, F152.14):
-`POST /api/collector/publications` and `POST /api/collector/labels` under the
-collector's bearer, outside the sign-in gate, each answer pinned beside the
+`POST /api/projects/collector/publications` and `POST /api/projects/collector/labels`
+under the collector's bearer, outside the sign-in gate, each answer pinned beside the
 protocol's version."""
 
 import logging
@@ -46,7 +46,7 @@ from tests.support.publications import (
 from tests.support.transcripts import CAMP, SUB_AGENT
 from tests.support.vocabularies import vocabularies
 
-LABELS = "/api/collector/labels"
+LABELS = "/api/projects/collector/labels"
 
 
 LOGGER = "app.services.publication_facts"

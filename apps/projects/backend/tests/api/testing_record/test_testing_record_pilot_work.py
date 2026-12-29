@@ -1,4 +1,6 @@
-"""/api/testing: a work item placed by repository, started in an environment of Pilot's own the stage's own controller creates, or by name in an environment of that controller's (TEST-6)."""
+"""/api/projects/testing: a work item placed by repository, started in an environment of
+Pilot's own the stage's own controller creates, or by name in an environment of that
+controller's (TEST-6)."""
 
 import uuid
 from collections.abc import Iterator

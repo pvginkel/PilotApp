@@ -134,7 +134,7 @@ test.describe('By', () => {
   }) => {
     const { recipeBox, chip } = await tally(people, projects, collection);
     await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&col=none`)}`);
-    const starred = () => page.waitForResponse((response) => new URL(response.url()).pathname === '/api/dashboard/favourites/dimensions' && response.ok());
+    const starred = () => page.waitForResponse((response) => new URL(response.url()).pathname === '/api/projects/ui/dashboard/favourites/dimensions' && response.ok());
     const favorites = (of: 'by' | 'color') => dashboard.listLabels(of, dashboard.listGroups(of).first());
     await dashboard.by.click();
     await counted(dashboard, page);
@@ -279,7 +279,7 @@ test.describe('By', () => {
     await expect(dashboard.entry('by', 'Call').count).toHaveText(String(TALLY.calls));
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('dashboard.by.pop')).toHaveCount(0);
-    let cancelled = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/tasks/${left}/cancel`);
+    let cancelled = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/projects/ui/tasks/${left}/cancel`);
     expect(cancels()).not.toContain(left);
     await dashboard.go(dashboardAddress(`t=qw&by=project&m=cost.sum&${chip}`));
     expect((await cancelled).status()).toBe(200);
@@ -290,7 +290,7 @@ test.describe('By', () => {
     const closed = await started;
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('dashboard.by.pop')).toHaveCount(0);
-    cancelled = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/tasks/${closed}/cancel`);
+    cancelled = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/projects/ui/tasks/${closed}/cancel`);
     await dashboard.tabClose.click();
     expect((await cancelled).status()).toBe(200);
   });
@@ -312,7 +312,7 @@ test.describe('By', () => {
     await dashboard.by.click();
     const task = await started;
     await expect(dashboard.entry('by', 'Call').count).toHaveText(String(TALLY.calls));
-    const cancelled = page.waitForRequest((request) => new URL(request.url()).pathname === `/api/tasks/${task}/cancel`);
+    const cancelled = page.waitForRequest((request) => new URL(request.url()).pathname === `/api/projects/ui/tasks/${task}/cancel`);
 
     await page.goto('about:blank');
 

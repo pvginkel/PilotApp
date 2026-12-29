@@ -1,5 +1,5 @@
 /**
- * Chat's list of chats (F178.1), everyone's, as GET /api/standalone-chats reads them: by their last
+ * Chat's list of chats (F178.1), everyone's, as GET /api/projects/ui/chat reads them: by their last
  * message, newest first, twenty to a page, more pages read on demand; with find text, the server's
  * matches over every chat, paged the same way, a change of the text starting again at one page. The
  * pages shown are read again, together, as a chat moves (`standalone_chat_changed`), as an
@@ -56,7 +56,7 @@ export function useChatList(find: string): ChatList {
   const query = useInfiniteQuery({
     queryKey: [LIST, text],
     queryFn: async ({ pageParam, signal }) => {
-      const { data, error, response } = await api.GET('/api/standalone-chats', {
+      const { data, error, response } = await api.GET('/api/projects/ui/chat', {
         params: { query: { find: text === '' ? undefined : text, offset: pageParam, limit: PAGE } },
         signal,
       });

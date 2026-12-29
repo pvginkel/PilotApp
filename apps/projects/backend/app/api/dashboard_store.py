@@ -45,7 +45,11 @@ from app.services.dashboard_store_service import (
 from app.services.people_service import PeopleService
 from app.utils.spectree_config import api
 
+# The screen's, and the workflow's load, which another program makes.
 dashboard_store_bp = Blueprint("dashboard_store", __name__, url_prefix="/dashboard")
+external_dashboard_store_bp = Blueprint(
+    "dashboard_store", __name__, url_prefix="/dashboard"
+)
 
 
 @dashboard_store_bp.route("/saved-views", methods=["POST"])
@@ -473,7 +477,7 @@ def remove_custom_ratio(
     return "", 204
 
 
-@dashboard_store_bp.route("/workflow", methods=["PUT"])
+@external_dashboard_store_bp.route("/workflow", methods=["PUT"])
 @api.validate(
     json=WorkflowLoadSchema,
     resp=SpectreeResponse(

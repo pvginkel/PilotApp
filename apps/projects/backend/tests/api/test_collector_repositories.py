@@ -1,7 +1,8 @@
 """The collector's routes of the Repositories and the Files (F152.11, F158.4,
-F158.5): `GET /api/collector/repositories`, `POST /api/collector/commits`,
-`GET /api/collector/files` and `PUT /api/collector/classes`, each answer
-pinned under the collector's bearer and the protocol's version."""
+F158.5): `GET /api/projects/collector/repositories`,
+`POST /api/projects/collector/commits`, `GET /api/projects/collector/files` and
+`PUT /api/projects/collector/classes`, each answer pinned under the collector's
+bearer and the protocol's version."""
 
 from typing import Any
 
@@ -39,10 +40,10 @@ from tests.support.repositories import (
     repository_read,
 )
 
-REPOSITORIES = "/api/collector/repositories"
-COMMITS = "/api/collector/commits"
-FILES = "/api/collector/files"
-CLASSES = "/api/collector/classes"
+REPOSITORIES = "/api/projects/collector/repositories"
+COMMITS = "/api/projects/collector/commits"
+FILES = "/api/projects/collector/files"
+CLASSES = "/api/projects/collector/classes"
 
 
 def _read_body(*commits: dict[str, Any], **overrides: Any) -> dict[str, Any]:

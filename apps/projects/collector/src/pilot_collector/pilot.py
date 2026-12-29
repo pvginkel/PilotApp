@@ -34,7 +34,7 @@ from pydantic import BaseModel, ValidationError
 PROTOCOL = 3
 """The version of the collector's API these calls speak."""
 
-_ROUTES = "/api/collector"
+_ROUTES = "/api/projects/collector"
 
 _TIMEOUT = httpx.Timeout(300.0, connect=10.0)
 """Seconds a call waits on Pilot: to connect, and for each part of an answer.

@@ -1,10 +1,10 @@
 /**
- * The repositories Create offers (F177.10), from GET /api/environments/repositories, as KubeCoder's
- * `RepoSearch` (its `vscode-desktop/lib/create.ts`), here `searcher()`, reads them: with nothing
- * typed KubeCoder's recent ones, read at once; with text, its search for the text, trimmed, a quarter
- * of a second after the last key, a blank text the recent ones again. The last answer stands while a
- * read runs, and one that later typing overtook is dropped. A press on a repository ends the search,
- * as KubeCoder hides its picker on accept: a read under way, or a key's still to send, answers
+ * The repositories Create offers (F177.10), from GET /api/projects/ui/environments/repositories, as
+ * KubeCoder's `RepoSearch` (its `vscode-desktop/lib/create.ts`), here `searcher()`, reads them: with
+ * nothing typed KubeCoder's recent ones, read at once; with text, its search for the text, trimmed, a
+ * quarter of a second after the last key, a blank text the recent ones again. The last answer stands
+ * while a read runs, and one that later typing overtook is dropped. A press on a repository ends the
+ * search, as KubeCoder hides its picker on accept: a read under way, or a key's still to send, answers
  * nothing, until a key is typed again. A request that fails is a toast, the
  * last answer standing. Each read emits its list-loading test events under `envs.create.repositories`,
  * its text their `query`: `loading` as it is sent, then `ready` with its `repositories`, `aborted`
@@ -70,7 +70,7 @@ export function useRepoSearch(): RepoSearch {
 }
 
 async function readRepositories(query: string): ReturnType<RepoRead> {
-  const result = await api.GET('/api/environments/repositories', { params: { query: query === '' ? {} : { q: query } } });
+  const result = await api.GET('/api/projects/ui/environments/repositories', { params: { query: query === '' ? {} : { q: query } } });
   if (result.error) throw toApiError(result.error, result.response.status);
   return result.data;
 }

@@ -1,5 +1,5 @@
-"""/api/dashboard/things, things found by words, for a data tool (F150.18);
-/api/dashboard/digest, the digest of a thing, for a data tool (F150.19); and
+"""/api/projects/dashboard/things, things found by words, for a data tool (F150.18);
+/api/projects/dashboard/digest, the digest of a thing, for a data tool (F150.19); and
 a data tool's answer sent as the bytes its cap counted."""
 
 import json
@@ -15,7 +15,7 @@ from tests.api.dashboard.support import IN_WORDS, MASTER_DATA
 from tests.support.dashboard import Record, labelled
 from tests.support.transcripts import STARTED
 
-THINGS = "/api/dashboard/things"
+THINGS = "/api/projects/dashboard/things"
 
 
 class TestFindThings:
@@ -115,13 +115,14 @@ class TestFindThings:
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
         client.post(
-            "/api/testing/auth/session", json={"subject": "someone", "roles": []}
+            "/api/projects/testing/auth/session",
+            json={"subject": "someone", "roles": []},
         )
 
         assert client.get(THINGS, query_string={"words": "soup"}).status_code == 403
 
 
-DIGEST = "/api/dashboard/digest"
+DIGEST = "/api/projects/dashboard/digest"
 
 
 class TestDigest:
@@ -329,7 +330,8 @@ class TestDigest:
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
         client.post(
-            "/api/testing/auth/session", json={"subject": "someone", "roles": []}
+            "/api/projects/testing/auth/session",
+            json={"subject": "someone", "roles": []},
         )
 
         assert (

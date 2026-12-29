@@ -1,4 +1,4 @@
-"""/api/testing/{people,environments,projects,items}: the record's states the
+"""/api/projects/testing/{people,environments,projects,items}: the record's states the
 UI cannot make (TEST-6), on every stage but prd, behind the API's sign-in
 (D027): among them every project the list shows archived at once by its flag
 alone and brought back so, the handbook an open project is born with, an agent's
@@ -671,9 +671,9 @@ class TestTheStage:
     @pytest.mark.parametrize(
         ("method", "path", "body"),
         [
-            ("POST", "/api/testing/auth/session", {"subject": "subject-ada"}),
-            ("POST", "/api/testing/sync/manifest", None),
-            ("PUT", "/api/testing/links", {}),
+            ("POST", "/api/projects/testing/auth/session", {"subject": "subject-ada"}),
+            ("POST", "/api/projects/testing/sync/manifest", None),
+            ("PUT", "/api/projects/testing/links", {}),
         ],
     )
     def test_every_other_testing_endpoint_stays_behind_testing_mode(

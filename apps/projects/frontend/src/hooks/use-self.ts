@@ -1,6 +1,6 @@
 /**
- * The signed-in person, as GET /api/people/self answers: on the record once their handle is
- * chosen, the token's name until then. Reading it records the sign-in.
+ * The signed-in person, as GET /api/projects/ui/people/self answers: on the record once their
+ * handle is chosen, the token's name until then. Reading it records the sign-in.
  */
 
 import { createContext, useContext } from 'react';

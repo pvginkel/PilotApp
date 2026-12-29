@@ -1,4 +1,4 @@
-"""Schema for GET /api/links: what links in text (F91, F93)."""
+"""Schema for GET /api/projects/ui/links: what links in text (F91, F93)."""
 
 from pydantic import BaseModel, Field
 

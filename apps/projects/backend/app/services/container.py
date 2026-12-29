@@ -390,7 +390,7 @@ class ServiceContainer(ProcessLayer):
     )
     register_for_background_startup(lambda c: register_collector_check(c))
 
-    # The invented scenario, loaded through /api/testing/ (F122.6)
+    # The invented scenario, loaded through /api/projects/testing/ (F122.6)
     scenario_service = providers.Factory(
         ScenarioService,
         db=ProcessLayer.db_session,
@@ -762,7 +762,7 @@ class ServiceContainer(ProcessLayer):
     )
 
     # The invented record: the dev stack's seed, loaded by `cli
-    # load-test-data`, and the states a spec makes through /api/testing/
+    # load-test-data`, and the states a spec makes through /api/projects/testing/
     test_data_service = providers.Factory(
         TestDataService,
         db=ProcessLayer.db_session,

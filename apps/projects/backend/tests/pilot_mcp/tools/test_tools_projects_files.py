@@ -89,7 +89,7 @@ class TestListFiles:
         [(request, answer)] = gated_routes.calls
         assert (request.method, str(request.url)) == (
             "GET",
-            f"{API_URL}/api/tree/entries?path=",
+            f"{API_URL}/api/projects/tree/entries?path=",
         )
         assert answer.status_code == 200
 
@@ -251,7 +251,7 @@ class TestFindFiles:
         [(request, answer)] = gated_routes.calls
         assert (request.method, request.url.path, dict(request.url.params)) == (
             "GET",
-            "/api/tree/matches",
+            "/api/projects/tree/matches",
             {"pattern": "**/{plan,timeline}.json"},
         )
         assert answer.status_code == 200
@@ -368,7 +368,7 @@ class TestReadFile:
         [(request, answer)] = gated_routes.calls
         assert (request.method, request.url.path, dict(request.url.params)) == (
             "GET",
-            "/api/tree/text",
+            "/api/projects/tree/text",
             {"path": path},
         )
         assert answer.status_code == 200

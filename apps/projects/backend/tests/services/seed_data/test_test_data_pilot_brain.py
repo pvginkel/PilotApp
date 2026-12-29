@@ -1,5 +1,5 @@
-"""Pilot's acts a spec makes through `/api/testing/` (TEST-6, D027): the brain's acts in a
-project's chat, and the brain's waits, their runs and their close."""
+"""Pilot's acts a spec makes through `/api/projects/testing/` (TEST-6, D027): the
+brain's acts in a project's chat, and the brain's waits, their runs and their close."""
 
 import json
 import uuid

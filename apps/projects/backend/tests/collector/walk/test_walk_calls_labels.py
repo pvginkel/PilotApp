@@ -360,7 +360,7 @@ class TestTheLabels:
         ]
         other["nesting"] = []
         answer = httpx.put(
-            f"{pilot_url}/api/collector/vocabularies",
+            f"{pilot_url}/api/projects/collector/vocabularies",
             json=other,
             headers=collector_headers(),
         )
@@ -400,7 +400,7 @@ class TestTheLabels:
         ]
         other["nesting"] = []
         answer = httpx.put(
-            f"{pilot_url}/api/collector/vocabularies",
+            f"{pilot_url}/api/projects/collector/vocabularies",
             json=other,
             headers=collector_headers(),
         )

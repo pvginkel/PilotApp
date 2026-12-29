@@ -1,4 +1,4 @@
-"""Schemas for /api/people: the signed-in person, their handle, their alarms
+"""Schemas for /api/projects/ui/people: the signed-in person, their handle, their alarms
 switch and their switch *Join projects started on my behalf*."""
 
 from pydantic import BaseModel, Field

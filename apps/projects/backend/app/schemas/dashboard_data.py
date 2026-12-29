@@ -1,6 +1,6 @@
-"""Schemas for GET /api/dashboard/master-data, the master data a view's state
+"""Schemas for GET /api/projects/dashboard/master-data, the master data a view's state
 is written from, a part at a call, for a data tool (F150.21); and for GET
-/api/dashboard/things, things found by words, for a data tool (F150.18).
+/api/projects/dashboard/things, things found by words, for a data tool (F150.18).
 """
 
 from datetime import datetime

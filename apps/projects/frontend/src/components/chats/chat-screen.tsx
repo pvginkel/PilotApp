@@ -22,21 +22,21 @@
  * composer at its foot (`NewChat`). A pick on either form puts what it chose on the line: the
  * environment and the folder in their one form (F176.14), the environment's name as the fleet has
  * it now, or Pilot's mark and "Pilot". An environment and a folder landing there ask Pilot's start
- * for a person of the environment, whatever its status, POST /api/environments/<env_id>/start,
- * which goes on in the background: the new chat waits on nothing of it and shows nothing of it,
- * and its first Send joins it or starts the environment again (F176.7, F183.1). The modal's pick
- * opens a new chat on it, at `#chat/new`, a new entry where a chat was open, the text typed for a
- * new chat before cleared. The pick and the model and effort picked live in the page alone until
- * the first Send makes the chat: a reload shows nothing picked. The modal closes on a pick, on its
- * cross, Esc, a press outside it or on New chat again, and as the screen goes out of sight; closed
- * but by a pick it changes nothing. A pick the page form completes while the modal stands, its
- * folders read, waits, asking no start: the later act wins, so a pick in the modal replaces it,
- * and the modal closed but by a pick lets it land as it would have with no modal open, its start
- * asked then. The first Send's chat takes the new chat's place in the history, `#chat/<id>`,
- * where the page still shows the new chat, the focus going on in its field. The open chat's
- * environment gone, the bar over its composer opens the picker on its repository's environments as
- * the modal over the column (F180.5; chat-conversation.tsx). One modal stands at a time, New
- * chat's or that one, which closes too as another chat opens.
+ * for a person of the environment, whatever its status, POST
+ * /api/projects/ui/environments/<env_id>/start, which goes on in the background: the new chat waits
+ * on nothing of it and shows nothing of it, and its first Send joins it or starts the environment
+ * again (F176.7, F183.1). The modal's pick opens a new chat on it, at `#chat/new`, a new entry
+ * where a chat was open, the text typed for a new chat before cleared. The pick and the model and
+ * effort picked live in the page alone until the first Send makes the chat: a reload shows nothing
+ * picked. The modal closes on a pick, on its cross, Esc, a press outside it or on New chat again,
+ * and as the screen goes out of sight; closed but by a pick it changes nothing. A pick the page
+ * form completes while the modal stands, its folders read, waits, asking no start: the later act
+ * wins, so a pick in the modal replaces it, and the modal closed but by a pick lets it land as it
+ * would have with no modal open, its start asked then. The first Send's chat takes the new chat's
+ * place in the history, `#chat/<id>`, where the page still shows the new chat, the focus going on
+ * in its field. The open chat's environment gone, the bar over its composer opens the picker on its
+ * repository's environments as the modal over the column (F180.5; chat-conversation.tsx). One modal
+ * stands at a time, New chat's or that one, which closes too as another chat opens.
  *
  * On a phone `#chat/` is Chat's list, a page of the home across the screen, its head "Chat" with
  * New chat and KubeCoder's icon, and the home's tab line at its foot (F178.1, F175.5). Chat sits

@@ -27,7 +27,7 @@ def _bearer_view() -> None:
 
 
 class TestReadsBearer:
-    def test_the_stream_is_the_one_public_endpoint_that_reads_a_bearer(
+    def test_the_stream_alone_of_the_public_endpoints_reads_a_bearer_at_both_addresses(
         self, app: Flask
     ) -> None:
         reading = {
@@ -37,7 +37,7 @@ class TestReadsBearer:
             and getattr(view, "reads_bearer", False)
         }
 
-        assert reading == {"api.sse.stream"}
+        assert reading == {"api.sse.stream", "api.ui.sse.stream"}
 
     @pytest.mark.parametrize(
         ("view", "subject"), [(_bearer_view, "editor-user"), (_public_view, None)]
@@ -72,10 +72,10 @@ class TestReadsBearer:
         token = generate_test_jwt(subject="editor-user", roles=["editor"])
 
         by_bearer = oidc_client.get(
-            "/api/auth/self", headers={"Authorization": f"Bearer {token}"}
+            "/api/projects/ui/auth/self", headers={"Authorization": f"Bearer {token}"}
         )
         oidc_client.set_cookie("access_token", token)
-        by_cookie = oidc_client.get("/api/auth/self")
+        by_cookie = oidc_client.get("/api/projects/ui/auth/self")
 
         assert by_bearer.status_code == 401
         assert by_cookie.status_code == 200

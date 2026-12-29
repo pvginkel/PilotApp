@@ -6,14 +6,14 @@ writes it to the backend's `openapi-cache/openapi.json` and stops the backend.
 With `--frontend` it then runs `pnpm generate:api:build` in the app's frontend,
 which generates the client from the cache.
 
-We poll `/api/docs/openapi.json` directly rather than `/health/readyz`:
-the readiness probe can sit at HTTP 503 indefinitely when a non-critical
-dependency is degraded in the local dev environment, even though the
-OpenAPI endpoint itself is perfectly usable, and the document is all we need.
+We poll the document itself rather than `/health/readyz`: the readiness probe
+can sit at HTTP 503 indefinitely when a non-critical dependency is degraded in
+the local dev environment, even though the OpenAPI endpoint itself is perfectly
+usable, and the document is all we need.
 
-An app is a folder of `apps/` with a `backend/`, started with `uv run dev`. Its
-database must already be migrated (`kc project setup` does that); this script
-adds no one-shot prepare step.
+An app is a folder of `apps/` with a `backend/`, started with `uv run dev`, and
+its document's address is in `DOCUMENTS`. Its database must already be migrated
+(`kc project setup` does that); this script adds no one-shot prepare step.
 
 Usage:
     scripts/regenerate-openapi.py --frontend     # today's app, apps/projects/
@@ -37,7 +37,11 @@ ROOT = Path(__file__).resolve().parent.parent
 APPS_DIR = ROOT / "apps"
 LOG_DIR = ROOT / "logs"
 
-OPENAPI_PATH = "/api/docs/openapi.json"
+DOCUMENTS = {
+    "core": "/api/docs/openapi.json",
+    "projects": "/api/projects/docs/openapi.json",
+}
+"""Where each app's backend answers its OpenAPI document, by the app's folder in apps/."""
 READY_TIMEOUT_S = 120
 
 STRINGIFY = """
@@ -52,13 +56,15 @@ def pick_free_port() -> int:
         return s.getsockname()[1]
 
 
-def wait_for_document(port: int, dev_proc: subprocess.Popen[bytes], timeout_s: int) -> bytes:
-    """Poll the OpenAPI spec endpoint until it returns 200 or the deadline expires,
+def wait_for_document(
+    path: str, port: int, dev_proc: subprocess.Popen[bytes], timeout_s: int
+) -> bytes:
+    """Poll the OpenAPI document at `path` until it returns 200 or the deadline expires,
     and return what it answered.
 
     Fails fast if the backend process has exited.
     """
-    url = f"http://localhost:{port}{OPENAPI_PATH}"
+    url = f"http://localhost:{port}{path}"
     deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline:
         rc = dev_proc.poll()
@@ -130,7 +136,7 @@ def main() -> int:
     )
     parser.add_argument(
         "--app",
-        choices=sorted(backend.parent.name for backend in APPS_DIR.glob("*/backend")),
+        choices=sorted(DOCUMENTS),
         default="projects",
         help="The app, by its folder in apps/ (default: %(default)s)",
     )
@@ -154,7 +160,7 @@ def main() -> int:
     print(f"Starting the backend of {args.app} on port {port} (log: {backend_log})", flush=True)
     dev_proc = start_backend(app_dir / "backend", port, backend_log)
     try:
-        document = wait_for_document(port, dev_proc, args.timeout)
+        document = wait_for_document(DOCUMENTS[args.app], port, dev_proc, args.timeout)
     finally:
         stop_backend(dev_proc)
     write_cache(document, cache_file)

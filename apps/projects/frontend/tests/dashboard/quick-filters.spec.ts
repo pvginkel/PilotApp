@@ -44,7 +44,7 @@ const historyLength = (page: Page) => page.evaluate(() => history.length);
 /** The state the address names, its tab's id read off. */
 const stateOf = (page: Page) => decodeURIComponent(new URL(page.url()).hash.replace(/^#dash\/[^/=]+\//, ''));
 
-const isMade = (request: Request) => request.method() === 'POST' && new URL(request.url()).pathname === '/api/dashboard/quick-filters';
+const isMade = (request: Request) => request.method() === 'POST' && new URL(request.url()).pathname === '/api/projects/ui/dashboard/quick-filters';
 
 /** The seeded quick filters' counts and amounts by Call over the tally, as `test_tally.py` pins them. */
 async function expectSeeded(dashboard: DashboardPage) {
@@ -65,10 +65,10 @@ async function expectSeeded(dashboard: DashboardPage) {
 
 test.describe('The quick filters', () => {
   test.afterEach(async ({ page, backendUrl }) => {
-    const response = await page.request.get(`${backendUrl}/api/dashboard/catalogue?part=stored`);
+    const response = await page.request.get(`${backendUrl}/api/projects/ui/dashboard/catalogue?part=stored`);
     const { quick_filters } = (await response.json()) as { quick_filters: { id: string; label: string }[] };
     for (const made of quick_filters.filter((each) => each.label.startsWith(MADE))) {
-      const removed = await page.request.delete(`${backendUrl}/api/dashboard/quick-filters/${made.id}`);
+      const removed = await page.request.delete(`${backendUrl}/api/projects/ui/dashboard/quick-filters/${made.id}`);
       expect(removed.status(), await removed.text()).toBe(204);
     }
   });
@@ -191,7 +191,7 @@ test.describe('The quick filters', () => {
     await expect(dashboard.lineTabs).toHaveCount(2);
     await scratchRead;
     const name = makeUnique(MADE);
-    const response = await page.request.post(`${backendUrl}/api/dashboard/quick-filters`, { data: { label: name, chip: 'source:chat', amount: 'cost' } });
+    const response = await page.request.post(`${backendUrl}/api/projects/ui/dashboard/quick-filters`, { data: { label: name, chip: 'source:chat', amount: 'cost' } });
     expect(response.status(), await response.text()).toBe(201);
     const stored = page.waitForResponse((answer) => new URL(answer.url()).searchParams.get('part') === 'stored');
 
@@ -221,7 +221,7 @@ test.describe('The quick filters', () => {
     await expectSeeded(dashboard);
     await outage.drop();
     const counts = dashboard.countsReads();
-    const started = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/dashboard/counts/quick-filters');
+    const started = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/projects/ui/dashboard/counts/quick-filters');
 
     await dashboard.quickFilter('Waits past the cache TTL').toggle.click();
     await started;
@@ -248,7 +248,7 @@ test.describe('The quick filters', () => {
   }) => {
     const { first, chip } = await tally(people, projects, collection);
     await outage.refuse();
-    const started = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/dashboard/counts/quick-filters');
+    const started = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/projects/ui/dashboard/counts/quick-filters');
 
     await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`)}`);
     await expect(dashboard.rows).toHaveCount(16);

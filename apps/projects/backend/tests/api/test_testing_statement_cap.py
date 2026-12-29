@@ -1,4 +1,4 @@
-"""The statement cap's statements taken under /api/testing/statement-cap, as
+"""The statement cap's statements taken under /api/projects/testing/statement-cap, as
 each Playwright spec's teardown takes its backend's, and a statement sent
 through it for a spec of the cap."""
 
@@ -13,7 +13,7 @@ from app.config import Settings, Stage
 from app.utils.statement_cap import CAP, StatementCap
 from tests.conftest_infrastructure import _create_test_app, _dispose_app
 
-PREFIX = "/api/testing/statement-cap"
+PREFIX = "/api/projects/testing/statement-cap"
 
 
 @pytest.fixture

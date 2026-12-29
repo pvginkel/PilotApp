@@ -57,9 +57,7 @@ from app.services.standalone_chat_use import run_chat_id
 from app.utils.auth import get_auth_context
 from app.utils.spectree_config import api
 
-standalone_chats_bp = Blueprint(
-    "standalone_chats", __name__, url_prefix="/standalone-chats"
-)
+standalone_chats_bp = Blueprint("standalone_chats", __name__, url_prefix="/chat")
 
 
 def _caller_subject() -> str | None:

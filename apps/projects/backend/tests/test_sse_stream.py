@@ -1,4 +1,5 @@
-"""The browser's SSE stream, GET /api/sse/stream, admits only Pilot's `editor`.
+"""The SSE stream, the browser's at GET /api/projects/ui/sse/stream and another
+program's at GET /api/projects/sse/stream, admits only Pilot's `editor`.
 
 The stream itself (401 for a missing or invalid token, the request id, the
 testing hook, heartbeats, disconnects, the local admin) is the template's and
@@ -44,11 +45,17 @@ REJECTED = {
 }
 
 
-class _Streams:
-    """The app under test, its connection manager and a spy on `on_connect`."""
+SCREENS = "/api/projects/ui/sse/stream"
+EXTERNAL = "/api/projects/sse/stream"
 
-    def __init__(self, app: Flask, on_connect: MagicMock) -> None:
+
+class _Streams:
+    """The app under test, its connection manager, a spy on `on_connect` and the
+    address its streams are opened at."""
+
+    def __init__(self, app: Flask, on_connect: MagicMock, address: str) -> None:
         self.app = app
+        self.address = address
         self.client = app.test_client()
         self.on_connect = on_connect
         self.manager: SSEConnectionManager = app.container.sse_connection_manager()
@@ -66,7 +73,9 @@ class _Streams:
             self.client.set_cookie("access_token", token)
         headers = {"Authorization": f"Bearer {bearer}"} if bearer else {}
         response = self.client.get(
-            f"/api/sse/stream?request_id={request_id}", headers=headers, buffered=False
+            f"{self.address}?request_id={request_id}",
+            headers=headers,
+            buffered=False,
         )
         assert response.status_code == 200
         assert response.mimetype == "text/event-stream"
@@ -106,13 +115,13 @@ class _Streams:
         assert not self.manager.has_connection(request_id)
 
 
-def _streams(app: Flask) -> Generator[_Streams]:
+def _streams(app: Flask, address: str = SCREENS) -> Generator[_Streams]:
     testing_service = app.container.testing_service()
     manager = app.container.sse_connection_manager()
     # The forced-error hook is class-level state: drain it around each test.
     testing_service.consume_forced_sse_connect_error()
     with patch.object(manager, "on_connect", wraps=manager.on_connect) as on_connect:
-        yield _Streams(app, on_connect)
+        yield _Streams(app, on_connect, address)
     testing_service.consume_forced_sse_connect_error()
 
 
@@ -176,7 +185,14 @@ def _client_credentials_token(
 class TestABearer:
     """A client outside the browser opens the stream with the bearer it calls
     the API with: the stream takes it as the API's gate does, and refuses it
-    as it refuses the cookie's token, in-stream and never registered."""
+    as it refuses the cookie's token, in-stream and never registered. It does so
+    at both its addresses, by one handler."""
+
+    @pytest.fixture(params=[EXTERNAL, SCREENS], ids=["external", "the-screens"])
+    def oidc(
+        self, request: pytest.FixtureRequest, oidc_app: Flask
+    ) -> Generator[_Streams]:
+        yield from _streams(oidc_app, request.param)
 
     @pytest.fixture
     def fleet(

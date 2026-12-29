@@ -11,7 +11,7 @@ import type { Page, Request, Response } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 
-const PAGES = '/api/people/self/app-pages';
+const PAGES = '/api/projects/ui/people/self/app-pages';
 
 function pathOf(request: Request): string {
   return new URL(request.url()).pathname;

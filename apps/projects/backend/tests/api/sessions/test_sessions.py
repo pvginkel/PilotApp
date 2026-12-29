@@ -121,7 +121,7 @@ class TestGetSessionRecords:
             controller_session="pilot-1",
         )
 
-        response = client.get(f"/api/sessions/{project_session.id}/records")
+        response = client.get(f"/api/projects/ui/sessions/{project_session.id}/records")
 
         assert response.status_code == 200
         body = response.get_json()
@@ -174,7 +174,7 @@ class TestGetSessionRecords:
             records.append(project_session.id, RecordKind.SERVER, payload={"n": n})
 
         response = client.get(
-            f"/api/sessions/{project_session.id}/records?after=2&limit=2"
+            f"/api/projects/ui/sessions/{project_session.id}/records?after=2&limit=2"
         )
 
         assert response.status_code == 200
@@ -188,7 +188,7 @@ class TestGetSessionRecords:
     ) -> None:
         for n in range(201):
             records.append(project_session.id, RecordKind.SERVER, payload={"n": n})
-        url = f"/api/sessions/{project_session.id}/records"
+        url = f"/api/projects/ui/sessions/{project_session.id}/records"
 
         assert len(client.get(url).get_json()["records"]) == 200
         assert len(client.get(f"{url}?limit=1000").get_json()["records"]) == 201
@@ -200,7 +200,9 @@ class TestGetSessionRecords:
     def test_it_refuses_a_bad_query(
         self, client: FlaskClient, project_session: models.Session, query: str
     ) -> None:
-        response = client.get(f"/api/sessions/{project_session.id}/records?{query}")
+        response = client.get(
+            f"/api/projects/ui/sessions/{project_session.id}/records?{query}"
+        )
 
         assert response.status_code == 400
 
@@ -215,21 +217,24 @@ class TestGetSessionRecords:
             records.append(project_session.id, RecordKind.SERVER, payload={"n": n})
         project_session.state_code = SessionState.ENDED
         session.flush()
-        url = f"/api/sessions/{project_session.id}/records"
+        url = f"/api/projects/ui/sessions/{project_session.id}/records"
 
         assert client.get(f"{url}?after=0&limit=2").get_json()["ended"] is False
         assert client.get(f"{url}?after=2&limit=2").get_json()["ended"] is True
         assert client.get(f"{url}?after=3").get_json() == {"records": [], "ended": True}
 
     def test_it_answers_404_for_an_unknown_session(self, client: FlaskClient) -> None:
-        response = client.get(f"/api/sessions/{uuid.uuid4()}/records")
+        response = client.get(f"/api/projects/ui/sessions/{uuid.uuid4()}/records")
 
         assert response.status_code == 404
 
     def test_it_answers_404_for_a_path_that_is_no_session_id(
         self, client: FlaskClient, unrouted_requests: UnroutedRequests
     ) -> None:
-        assert client.get("/api/sessions/not-a-uuid/records").status_code == 404
+        assert (
+            client.get("/api/projects/ui/sessions/not-a-uuid/records").status_code
+            == 404
+        )
         unrouted_requests.expect_no_id("not-a-uuid")
 
 
@@ -264,7 +269,7 @@ class TestGetSessionTurns:
         )
         session.flush()
 
-        response = client.get(f"/api/sessions/{project_session.id}/turns")
+        response = client.get(f"/api/projects/ui/sessions/{project_session.id}/turns")
 
         assert response.status_code == 200
         assert response.get_json() == {
@@ -287,13 +292,13 @@ class TestGetSessionTurns:
     def test_a_session_before_its_first_turn_has_none(
         self, client: FlaskClient, project_session: models.Session
     ) -> None:
-        response = client.get(f"/api/sessions/{project_session.id}/turns")
+        response = client.get(f"/api/projects/ui/sessions/{project_session.id}/turns")
 
         assert response.status_code == 200
         assert response.get_json() == {"turns": []}
 
     def test_it_answers_404_for_an_unknown_session(self, client: FlaskClient) -> None:
-        response = client.get(f"/api/sessions/{uuid.uuid4()}/turns")
+        response = client.get(f"/api/projects/ui/sessions/{uuid.uuid4()}/turns")
 
         assert response.status_code == 404
 
@@ -309,7 +314,7 @@ class TestSubscribeSessionStream:
         connection = connect("req-1")
 
         response = client.post(
-            f"/api/sessions/{project_session.id}/stream",
+            f"/api/projects/ui/sessions/{project_session.id}/stream",
             json={"request_id": "req-1", "view": "chat"},
         )
         write(container, project_session, "Live")
@@ -330,7 +335,7 @@ class TestSubscribeSessionStream:
         connection = connect("req-ada", SUBJECT)
 
         response = client.post(
-            f"/api/sessions/{project_session.id}/stream",
+            f"/api/projects/ui/sessions/{project_session.id}/stream",
             json={"request_id": "req-ada", "view": "chat"},
         )
         write(container, project_session, "For Ada")
@@ -342,7 +347,7 @@ class TestSubscribeSessionStream:
         self, client: FlaskClient, project_session: models.Session
     ) -> None:
         response = client.post(
-            f"/api/sessions/{project_session.id}/stream",
+            f"/api/projects/ui/sessions/{project_session.id}/stream",
             json={"request_id": "req-elsewhere", "view": "chat"},
         )
 
@@ -360,7 +365,7 @@ class TestSubscribeSessionStream:
         theirs = connect("req-grace", "subject-grace")
 
         response = client.post(
-            f"/api/sessions/{project_session.id}/stream",
+            f"/api/projects/ui/sessions/{project_session.id}/stream",
             json={"request_id": "req-grace", "view": "chat"},
         )
         write(container, project_session, "Not for Ada")
@@ -377,7 +382,7 @@ class TestSubscribeSessionStream:
         connect("req-grace", "subject-grace")
 
         response = client.post(
-            f"/api/sessions/{project_session.id}/stream",
+            f"/api/projects/ui/sessions/{project_session.id}/stream",
             json={"request_id": "req-grace", "view": "chat"},
         )
 
@@ -389,7 +394,7 @@ class TestSubscribeSessionStream:
         connect("req-1")
 
         response = client.post(
-            f"/api/sessions/{uuid.uuid4()}/stream",
+            f"/api/projects/ui/sessions/{uuid.uuid4()}/stream",
             json={"request_id": "req-1", "view": "chat"},
         )
 
@@ -416,7 +421,9 @@ class TestSubscribeSessionStream:
     ) -> None:
         connect("req-1")
 
-        response = client.post(f"/api/sessions/{project_session.id}/stream", json=body)
+        response = client.post(
+            f"/api/projects/ui/sessions/{project_session.id}/stream", json=body
+        )
 
         assert response.status_code == 400
         assert metric_value(STREAM_VIEWS) == 0
@@ -431,7 +438,7 @@ class TestUnsubscribeSessionStream:
         project_session: models.Session,
     ) -> None:
         connection = connect("req-1")
-        url = f"/api/sessions/{project_session.id}/stream"
+        url = f"/api/projects/ui/sessions/{project_session.id}/stream"
         for view in ("chat", "overlay"):
             assert (
                 client.post(url, json={"request_id": "req-1", "view": view}).status_code
@@ -455,7 +462,7 @@ class TestUnsubscribeSessionStream:
         self, client: FlaskClient, connect: Connect, project_session: models.Session
     ) -> None:
         connect("req-1")
-        url = f"/api/sessions/{project_session.id}/stream"
+        url = f"/api/projects/ui/sessions/{project_session.id}/stream"
         client.post(url, json={"request_id": "req-1", "view": "chat"})
 
         for _ in range(2):
@@ -479,7 +486,7 @@ class TestUnsubscribeSessionStream:
         sign_in(client, SUBJECT)
 
         response = client.delete(
-            f"/api/sessions/{project_session.id}/stream",
+            f"/api/projects/ui/sessions/{project_session.id}/stream",
             json={"request_id": "req-grace", "view": "chat"},
         )
         write(container, project_session, "Still Grace's")
@@ -489,7 +496,7 @@ class TestUnsubscribeSessionStream:
 
     def test_it_answers_404_for_an_unknown_session(self, client: FlaskClient) -> None:
         response = client.delete(
-            f"/api/sessions/{uuid.uuid4()}/stream",
+            f"/api/projects/ui/sessions/{uuid.uuid4()}/stream",
             json={"request_id": "req-1", "view": "chat"},
         )
 
@@ -499,7 +506,8 @@ class TestUnsubscribeSessionStream:
         self, client: FlaskClient, project_session: models.Session
     ) -> None:
         response = client.delete(
-            f"/api/sessions/{project_session.id}/stream", json={"view": "chat"}
+            f"/api/projects/ui/sessions/{project_session.id}/stream",
+            json={"view": "chat"},
         )
 
         assert response.status_code == 400
@@ -515,7 +523,7 @@ class TestReplacedConnection:
     ) -> None:
         connect("req-1")
         client.post(
-            f"/api/sessions/{project_session.id}/stream",
+            f"/api/projects/ui/sessions/{project_session.id}/stream",
             json={"request_id": "req-1", "view": "chat"},
         )
 
@@ -531,10 +539,10 @@ class TestTheEditorGate:
         self, app: Flask, client: FlaskClient, project_session: models.Session
     ) -> None:
         response = client.post(
-            "/api/testing/auth/session", json={"subject": SUBJECT, "roles": []}
+            "/api/projects/testing/auth/session", json={"subject": SUBJECT, "roles": []}
         )
         assert response.status_code == 201
-        url = f"/api/sessions/{project_session.id}"
+        url = f"/api/projects/ui/sessions/{project_session.id}"
         body = {"request_id": "req-1", "view": "chat"}
 
         assert client.get(f"{url}/records").status_code == 403
@@ -556,7 +564,7 @@ class TestTheUseAdmitsTheReader:
         sign_in(client, SUBJECT)
         connect("req-ada", SUBJECT)
         run = probe_session(session)
-        url = f"/api/sessions/{run.id}"
+        url = f"/api/projects/ui/sessions/{run.id}"
         body = {"request_id": "req-ada", "view": "chat"}
 
         statuses = [

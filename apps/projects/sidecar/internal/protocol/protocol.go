@@ -1,5 +1,5 @@
 // Package protocol is the sidecar's end of the sync protocol (design 1 §5.1):
-// the routes under /api/sync, each call with the store's bearer, its
+// the routes under /api/projects/sync, each call with the store's bearer, its
 // environment's id and the protocol version, and their answers checked as
 // the server pins them (backend/tests/api/sync/).
 package protocol
@@ -120,7 +120,7 @@ type PutAnswer struct {
 // Put saves content as the file at path, base the hash it last synced with,
 // "" when it has none, and session the Session holding the write lock of
 // the path's project folder as the file was read, "" when none held it:
-// PUT /api/sync/files/<path>.
+// PUT /api/projects/sync/files/<path>.
 func (c *Client) Put(ctx context.Context, path string, content []byte, base, session string) (PutAnswer, error) {
 	if base == "" {
 		base = "none"
@@ -170,7 +170,7 @@ func (c *Client) put(request *http.Request, content []byte) (PutAnswer, error) {
 }
 
 // Get fetches the bytes the file at path must hold: GET
-// /api/sync/files/<path>.
+// /api/projects/sync/files/<path>.
 func (c *Client) Get(ctx context.Context, path string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
@@ -275,5 +275,5 @@ func (c *Client) fileURL(path string) string {
 	for i, segment := range segments {
 		segments[i] = url.PathEscape(segment)
 	}
-	return c.base + "/api/sync/files/" + strings.Join(segments, "/")
+	return c.base + "/api/projects/sync/files/" + strings.Join(segments, "/")
 }

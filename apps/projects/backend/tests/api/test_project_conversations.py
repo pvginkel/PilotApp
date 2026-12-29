@@ -27,13 +27,16 @@ def _sign_in(
     client: FlaskClient, subject: str = SUBJECT, roles: tuple[str, ...] = ("editor",)
 ) -> None:
     response = client.post(
-        "/api/testing/auth/session", json={"subject": subject, "roles": list(roles)}
+        "/api/projects/testing/auth/session",
+        json={"subject": subject, "roles": list(roles)},
     )
     assert response.status_code == 201, response.get_json()
 
 
 def _stop(project_id: uuid.UUID, conversation_id: uuid.UUID) -> str:
-    return f"/api/projects/{project_id}/conversations/{conversation_id}/stop"
+    return (
+        f"/api/projects/ui/projects/{project_id}/conversations/{conversation_id}/stop"
+    )
 
 
 @pytest.fixture(autouse=True)

@@ -1,5 +1,5 @@
-"""/api/conditions: the conditions that hold all work, a line each on the gold
-bar (UC *The gold bar*; F125, F135.7; design 2 §13.4)."""
+"""/api/projects/ui/conditions: the conditions that hold all work, a line each on the
+gold bar (UC *The gold bar*; F125, F135.7; design 2 §13.4)."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -10,7 +10,7 @@ from app.models import UsageReading, WindowShare
 from app.models.reference import UsageWindow
 from app.services.controller_outage import ControllerOutage
 
-CONDITIONS = "/api/conditions"
+CONDITIONS = "/api/projects/ui/conditions"
 
 
 class TestGetConditions:
@@ -80,7 +80,8 @@ class TestGetConditions:
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
         client.post(
-            "/api/testing/auth/session", json={"subject": "someone", "roles": []}
+            "/api/projects/testing/auth/session",
+            json={"subject": "someone", "roles": []},
         )
 
         assert client.get(CONDITIONS).status_code == 403

@@ -13,9 +13,9 @@
  * writes, in any order of their parts, a part left out taking its default. A spelling the server
  * reads through the catalogue (a figure's default aggregate, a fact's own grain written out, a By
  * that is a time or an order dimension) is the server's to normalise, through `GET
- * /api/dashboard/address`: read here, one throws `StateFormError` and another reads otherwise than
- * the server reads it. What the server refuses, and the words of its refusal, are the server's
- * alone (F154.2).
+ * /api/projects/ui/dashboard/address`: read here, one throws `StateFormError` and another reads
+ * otherwise than the server reads it. What the server refuses, and the words of its refusal, are
+ * the server's alone (F154.2).
  *
  * Pure, with no DOM: its unit test holds it to the file of states,
  * `backend/dashboard-states/states.json` (`state.test.ts`).

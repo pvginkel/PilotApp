@@ -7,9 +7,9 @@ from urllib.parse import parse_qs, urlsplit
 
 from flask.testing import FlaskClient
 
-LOGIN = "/api/auth/login"
-LOGOUT = "/api/auth/logout"
-SELF = "/api/auth/self"
+LOGIN = "/api/projects/ui/auth/login"
+LOGOUT = "/api/projects/ui/auth/logout"
+SELF = "/api/projects/ui/auth/self"
 
 COOKIES = ("access_token", "refresh_token", "id_token")
 """What a sign-in leaves in the browser."""

@@ -127,7 +127,7 @@ def _statements(session: DbSession) -> Iterator[list[str]]:
 
 
 class TestCheck:
-    """`POST /api/sync/check` (design 1 §5.1, §5.6)."""
+    """`POST /api/projects/sync/check` (design 1 §5.1, §5.6)."""
 
     def test_the_answer_is_the_folders_errors_and_its_projects_deferrals(
         self,
@@ -389,7 +389,9 @@ class TestCheck:
     def test_a_body_that_is_not_a_check_is_400(
         self, client: FlaskClient, body: dict[str, object]
     ) -> None:
-        response = client.post("/api/sync/check", json=body, headers=sync_headers())
+        response = client.post(
+            "/api/projects/sync/check", json=body, headers=sync_headers()
+        )
 
         assert response.status_code == 400
 

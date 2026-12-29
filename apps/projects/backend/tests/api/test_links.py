@@ -1,4 +1,4 @@
-"""/api/links: the deployment's link settings and the record's environments
+"""/api/projects/ui/links: the deployment's link settings and the record's environments
 (F91, F93)."""
 
 import pytest
@@ -9,7 +9,7 @@ from flask.testing import FlaskClient
 from app.app_config import AppSettings
 from app.models import Environment
 
-LINKS = "/api/links"
+LINKS = "/api/projects/ui/links"
 
 
 @pytest.fixture
@@ -53,7 +53,8 @@ class TestGetLinks:
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
         client.post(
-            "/api/testing/auth/session", json={"subject": "someone", "roles": []}
+            "/api/projects/testing/auth/session",
+            json={"subject": "someone", "roles": []},
         )
 
         assert client.get(LINKS).status_code == 403

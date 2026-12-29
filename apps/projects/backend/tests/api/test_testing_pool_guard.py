@@ -1,4 +1,4 @@
-"""The pool guard's nestings taken under /api/testing/pool-guard, as each
+"""The pool guard's nestings taken under /api/projects/testing/pool-guard, as each
 Playwright spec's teardown takes its backend's, and a nesting made through it
 for a spec of the guard."""
 
@@ -14,7 +14,7 @@ from app.extensions import db
 from app.utils.pool_guard import PoolGuard
 from tests.conftest_infrastructure import _create_test_app, _dispose_app
 
-PREFIX = "/api/testing/pool-guard"
+PREFIX = "/api/projects/testing/pool-guard"
 _HERE = "tests/api/test_testing_pool_guard.py"
 _ROUTE = "app/api/testing_pool_guard.py"
 

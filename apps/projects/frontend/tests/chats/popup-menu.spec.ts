@@ -41,7 +41,7 @@ function writes(page: Page, id: string): string[] {
   const sent: string[] = [];
   page.on('request', (request: Request) => {
     const path = new URL(request.url()).pathname;
-    if (request.method() !== 'GET' && (path === `/api/environments/${id}` || path.startsWith(`/api/environments/${id}/`))) sent.push(`${request.method()} ${path}`);
+    if (request.method() !== 'GET' && (path === `/api/projects/ui/environments/${id}` || path.startsWith(`/api/projects/ui/environments/${id}/`))) sent.push(`${request.method()} ${path}`);
   });
   return sent;
 }
@@ -71,9 +71,9 @@ test.describe("The popup's row menu", () => {
     const popup = chatScreen.popup;
 
     const acts: [string, 'restart' | 'reset' | 'delete', string][] = [
-      [running, 'restart', `POST /api/environments/${running}/restart`],
-      [stopped, 'reset', `POST /api/environments/${stopped}/reset`],
-      [failed, 'delete', `DELETE /api/environments/${failed}`],
+      [running, 'restart', `POST /api/projects/ui/environments/${running}/restart`],
+      [stopped, 'reset', `POST /api/projects/ui/environments/${stopped}/reset`],
+      [failed, 'delete', `DELETE /api/projects/ui/environments/${failed}`],
     ];
     for (const [id, verb, write] of acts) {
       const ask = askOf(page, `chats.envs.popup.env.menu.${verb}.ask`);

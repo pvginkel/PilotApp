@@ -1,4 +1,5 @@
-"""/api/testing: a work item's worker's registrations and attachments with their effects and the list of steps it publishes (TEST-6)."""
+"""/api/projects/testing: a work item's worker's registrations and attachments with
+their effects and the list of steps it publishes (TEST-6)."""
 
 import uuid
 from typing import Any

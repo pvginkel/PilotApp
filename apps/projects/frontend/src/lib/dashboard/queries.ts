@@ -12,8 +12,9 @@
  * and asks nothing.
  *
  * A state from outside the page, a link opened cold, is read through the server's normal form
- * first (`GET /api/dashboard/address`), since the page reads the server's forms alone: the
- * address of a text is the server's at the page's first read of it, and a normal form is its own.
+ * first (`GET /api/projects/ui/dashboard/address`), since the page reads the server's forms alone:
+ * the address of a text is the server's at the page's first read of it, and a normal form is its
+ * own.
  *
  * What a view may name, the catalogue's parts, and the person's favourites are no figures: the
  * walk's event leaves them. A write of the dashboard's reads again what it changed, and no more; a
@@ -90,7 +91,7 @@ export function addressQuery(queryClient: QueryClient, written: string) {
   return queryOptions({
     queryKey: [ADDRESS, written],
     queryFn: async ({ signal }): Promise<Address> => {
-      const { data, error, response } = await api.GET('/api/dashboard/address', { params: { query: { state: written } }, signal });
+      const { data, error, response } = await api.GET('/api/projects/ui/dashboard/address', { params: { query: { state: written } }, signal });
       if (error !== undefined) throw toApiError(error, response.status);
       const normal = stateOf(data.address);
       if (normal !== written) queryClient.setQueryData([ADDRESS, normal], data);
@@ -110,7 +111,7 @@ export function entryQuery(focus: ViewState['focus'], press: number) {
   return queryOptions({
     queryKey: [ENTRY, written, press],
     queryFn: async ({ signal }): Promise<Address> => {
-      const { data, error, response } = await api.GET('/api/dashboard/address', { params: { query: { state: written } }, signal });
+      const { data, error, response } = await api.GET('/api/projects/ui/dashboard/address', { params: { query: { state: written } }, signal });
       if (error !== undefined) throw toApiError(error, response.status);
       return data;
     },
@@ -137,13 +138,13 @@ export type Answer = Rows | Series;
 export type Shape = 'rows' | 'series';
 
 async function rowsOf(state: string, signal: AbortSignal): Promise<Rows> {
-  const { data, error, response } = await api.GET('/api/dashboard/rows', { params: { query: { state } }, signal });
+  const { data, error, response } = await api.GET('/api/projects/ui/dashboard/rows', { params: { query: { state } }, signal });
   if (error !== undefined) throw toApiError(error, response.status);
   return data;
 }
 
 async function seriesOf(state: string, signal: AbortSignal): Promise<Series> {
-  const { data, error, response } = await api.GET('/api/dashboard/series', { params: { query: { state } }, signal });
+  const { data, error, response } = await api.GET('/api/projects/ui/dashboard/series', { params: { query: { state } }, signal });
   if (error !== undefined) throw toApiError(error, response.status);
   return data;
 }
@@ -164,7 +165,7 @@ export function eventsQuery(key: string) {
   return queryOptions({
     queryKey: [FIGURES, 'events', key],
     queryFn: async ({ signal }): Promise<Strip> => {
-      const { data, error, response } = await api.GET('/api/dashboard/series/events', { params: { query: { state: key } }, signal });
+      const { data, error, response } = await api.GET('/api/projects/ui/dashboard/series/events', { params: { query: { state: key } }, signal });
       if (error !== undefined) throw toApiError(error, response.status);
       return data;
     },
@@ -179,7 +180,7 @@ export function itemsQuery(key: string) {
   return queryOptions({
     queryKey: [FIGURES, 'items', key],
     queryFn: async ({ signal }): Promise<Items> => {
-      const { data, error, response } = await api.GET('/api/dashboard/items', { params: { query: { state: key } }, signal });
+      const { data, error, response } = await api.GET('/api/projects/ui/dashboard/items', { params: { query: { state: key } }, signal });
       if (error !== undefined) throw toApiError(error, response.status);
       return data;
     },
@@ -198,7 +199,7 @@ export function callsQuery(conversation: string) {
     queryKey: [FIGURES, 'calls', conversation],
     queryFn: async ({ signal }): Promise<Calls> => {
       const params = { path: { transcript_id: conversation }, query: { state: writeState(WHOLE) } };
-      const { data, error, response } = await api.GET('/api/dashboard/conversations/{transcript_id}/calls', { params, signal });
+      const { data, error, response } = await api.GET('/api/projects/ui/dashboard/conversations/{transcript_id}/calls', { params, signal });
       if (error !== undefined) throw toApiError(error, response.status);
       return data;
     },
@@ -214,7 +215,7 @@ const ASKED_AT_OPENING = { staleTime: Infinity, refetchOnMount: 'always', refetc
 /** What the reader asks of `conversation`'s texts: its head and the batch `batch`, or with none the one that holds `call`. */
 async function readingOf(conversation: string, call: number | null, batch: number | null, signal: AbortSignal): Promise<Reading> {
   const query = { state: writeState(reading(WHOLE, conversation, call)), ...(batch === null ? {} : { batch }) };
-  const { data, error, response } = await api.GET('/api/dashboard/conversations/{transcript_id}/reading', { params: { path: { transcript_id: conversation }, query }, signal });
+  const { data, error, response } = await api.GET('/api/projects/ui/dashboard/conversations/{transcript_id}/reading', { params: { path: { transcript_id: conversation }, query }, signal });
   if (error !== undefined) throw toApiError(error, response.status);
   return data;
 }
@@ -247,7 +248,7 @@ export function textsQuery(conversation: string) {
     queryKey: [FIGURES, 'reading', conversation, 'texts'],
     queryFn: async ({ signal }): Promise<WholeTexts> => {
       const params = { path: { transcript_id: conversation }, query: { state: writeState(reading(WHOLE, conversation, null)) } };
-      const { data, error, response } = await api.GET('/api/dashboard/conversations/{transcript_id}/reading/texts', { params, signal });
+      const { data, error, response } = await api.GET('/api/projects/ui/dashboard/conversations/{transcript_id}/reading/texts', { params, signal });
       if (error !== undefined) throw toApiError(error, response.status);
       return data;
     },
@@ -261,7 +262,7 @@ export function blockQuery(conversation: string, { call, part, index }: Place) {
     queryKey: [FIGURES, 'reading', conversation, call, part, index],
     queryFn: async ({ signal }): Promise<WholeBlock> => {
       const params = { path: { transcript_id: conversation }, query: { state: writeState(reading(WHOLE, conversation, null)), call, part, index } };
-      const { data, error, response } = await api.GET('/api/dashboard/conversations/{transcript_id}/reading/block', { params, signal });
+      const { data, error, response } = await api.GET('/api/projects/ui/dashboard/conversations/{transcript_id}/reading/block', { params, signal });
       if (error !== undefined) throw toApiError(error, response.status);
       return data;
     },
@@ -275,7 +276,7 @@ export function valuesQuery(scope: string, dimension: string, search: string) {
     queryKey: [FIGURES, 'values', scope, dimension, search],
     queryFn: async ({ signal }): Promise<Values> => {
       const query = { state: scope, dimension, ...(search === '' ? {} : { search }) };
-      const { data, error, response } = await api.GET('/api/dashboard/values', { params: { query }, signal });
+      const { data, error, response } = await api.GET('/api/projects/ui/dashboard/values', { params: { query }, signal });
       if (error !== undefined) throw toApiError(error, response.status);
       return data;
     },
@@ -297,7 +298,7 @@ export function quickFilterCountsQuery(key: string, listen: Listen, stream: stri
     queryKey: [FIGURES, COUNTS, key],
     queryFn: ({ signal }) =>
       taskAnswer<QuickFilterCounts>(listen, signal, async () => {
-        const { data, error, response } = await api.POST('/api/dashboard/counts/quick-filters', {
+        const { data, error, response } = await api.POST('/api/projects/ui/dashboard/counts/quick-filters', {
           params: { query: { state: key, request_id: stream } },
         });
         if (error !== undefined) throw toApiError(error, response.status);
@@ -339,7 +340,7 @@ export function labelQuery(dimension: string, value: string, scope: string) {
     queryKey: [LABEL, dimension, value],
     queryFn: async ({ signal }): Promise<string | null> => {
       const query = { state: scope, dimension, search: value };
-      const { data, error, response } = await api.GET('/api/dashboard/values', { params: { query }, signal });
+      const { data, error, response } = await api.GET('/api/projects/ui/dashboard/values', { params: { query }, signal });
       if (error !== undefined) throw toApiError(error, response.status);
       const found = data.values.find((each) => valueText(each.key) === value);
       return found === undefined ? null : (found.label ?? value);
@@ -360,7 +361,7 @@ export function catalogueQuery(part: CataloguePart) {
   return queryOptions({
     queryKey: [CATALOGUE, part],
     queryFn: async ({ signal }): Promise<Catalogue> => {
-      const { data, error, response } = await api.GET('/api/dashboard/catalogue', { params: { query: { part } }, signal });
+      const { data, error, response } = await api.GET('/api/projects/ui/dashboard/catalogue', { params: { query: { part } }, signal });
       if (error !== undefined) throw toApiError(error, response.status);
       return data;
     },
@@ -373,7 +374,7 @@ export function favouritesQuery() {
   return queryOptions({
     queryKey: [FAVOURITES],
     queryFn: async ({ signal }): Promise<Favourites> => {
-      const { data, error, response } = await api.GET('/api/dashboard/favourites', { signal });
+      const { data, error, response } = await api.GET('/api/projects/ui/dashboard/favourites', { signal });
       if (error !== undefined) throw toApiError(error, response.status);
       return data;
     },

@@ -12,12 +12,12 @@
  * Restart, Reset and Delete ask first in the app's one question (F177.8), "<Verb> <name>?" over
  * Pilot's warnings on it, read from the record as it is pressed (F177.9), and KubeCoder's text, its
  * act in the danger's colour, the menu shrinking to the verb with the question under it. Its act is
- * a press that writes (F148), POST /api/environments/<env_id>/restart and /reset, and
- * DELETE /api/environments/<env_id>: landed, the question and the menu go, a Delete KubeCoder
- * answers with the environment already gone among them, with no toast; refused, a toast and the
- * question stands (`use-env-acts.ts`). A press on the verb or its act reads the fleet first, the
- * verb then disabled while the warnings are read, the spinner after a third of a second, and on
- * an environment it no longer holds, or a verb its state no longer offers, toasts and sends
+ * a press that writes (F148), POST /api/projects/ui/environments/<env_id>/restart and /reset, and
+ * DELETE /api/projects/ui/environments/<env_id>: landed, the question and the menu go, a Delete
+ * KubeCoder answers with the environment already gone among them, with no toast; refused, a toast
+ * and the question stands (`use-env-acts.ts`). A press on the verb or its act reads the fleet
+ * first, the verb then disabled while the warnings are read, the spinner after a third of a second,
+ * and on an environment it no longer holds, or a verb its state no longer offers, toasts and sends
  * nothing. Cancel or a press outside the question closes the menu with it; Esc drops the question
  * alone. Rename asks nothing: its press reads the fleet too, then closes the menu and puts the
  * name's field in the row (`env-rename.tsx`, F177.11).

@@ -1,13 +1,13 @@
 /**
  * Chat's chats for a spec (F178, F179.3), made through Chat's own routes as a person's first Send
- * makes one (POST /api/standalone-chats): by the signed-in person, or by another person on a
+ * makes one (POST /api/projects/ui/chat): by the signed-in person, or by another person on a
  * connection of their own (`Chats.other()`). A Pilot chat's run starts in the store, whose tree
  * `Chats.stock()` readies with the store repo, its folder; a chat in an environment's starts in that
  * environment once its start has listed the chat's folder there, which `inEnvironment()` puts on the
  * environment's tree first, since the fake holds a folder only while a file is in it. Each answers
  * the chat as the server made it and its session's name in its environment once the session works
  * on its first turn, which the spec plays through `controller`; `post()` makes one and waits on
- * nothing. A message goes to a chat as a person sends it (POST /api/standalone-chats/<id>/messages),
+ * nothing. A message goes to a chat as a person sends it (POST /api/projects/ui/chat/<id>/messages),
  * `close()` stops a chat as its close timer does, `read()` marks it seen as a device of the
  * signed-in person's does, `get()` reads a chat as the signed-in person does, and `records()` reads
  * its transcript across its runs.
@@ -51,40 +51,40 @@ export class StandaloneChats {
 
   /** A chat made by the signed-in person's first Send, its run's start left to go on as it goes. */
   async post(data: FirstSend): Promise<StandaloneChat> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/standalone-chats`, { data });
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/ui/chat`, { data });
     expect(response.status(), await response.text()).toBe(201);
     return (await response.json()) as StandaloneChat;
   }
 
   /** A message of the signed-in person's to the chat, which resumes it where it is stopped. */
   async send(chatId: string, words: string): Promise<Turn> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/standalone-chats/${chatId}/messages`, { data: { words } });
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/ui/chat/${chatId}/messages`, { data: { words } });
     expect(response.status(), await response.text()).toBe(201);
     return (await response.json()) as Turn;
   }
 
   /** The chat stopped now, its open run closed as its close timer closes it (F180.2). */
   async close(chatId: string): Promise<void> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/standalone-chats/${chatId}/close`);
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/standalone-chats/${chatId}/close`);
     expect(response.status(), await response.text()).toBe(204);
   }
 
   /** The chat seen to its end by the signed-in person, as a device of theirs marks it. */
   async read(chatId: string): Promise<void> {
-    const response = await this.page.request.put(`${this.backendUrl}/api/standalone-chats/${chatId}/read`);
+    const response = await this.page.request.put(`${this.backendUrl}/api/projects/ui/chat/${chatId}/read`);
     expect(response.status(), await response.text()).toBe(200);
   }
 
   /** The chat as the signed-in person reads it, whether it is unread for them among it. */
   async get(chatId: string): Promise<StandaloneChat> {
-    const response = await this.page.request.get(`${this.backendUrl}/api/standalone-chats/${chatId}`);
+    const response = await this.page.request.get(`${this.backendUrl}/api/projects/ui/chat/${chatId}`);
     expect(response.status(), await response.text()).toBe(200);
     return (await response.json()) as StandaloneChat;
   }
 
   /** The chat's runs, and its records across them, each with its run. */
   async records(chatId: string): Promise<RecordPage> {
-    const response = await this.page.request.get(`${this.backendUrl}/api/standalone-chats/${chatId}/records`, { params: { limit: 1000 } });
+    const response = await this.page.request.get(`${this.backendUrl}/api/projects/ui/chat/${chatId}/records`, { params: { limit: 1000 } });
     expect(response.status(), await response.text()).toBe(200);
     return (await response.json()) as RecordPage;
   }

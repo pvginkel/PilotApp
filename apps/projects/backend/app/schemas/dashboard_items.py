@@ -1,4 +1,4 @@
-"""Schemas for GET /api/dashboard/items and a conversation's calls, a view's
+"""Schemas for GET /api/projects/ui/dashboard/items and a conversation's calls, a view's
 items (F165); and for a conversation's reading in the reader, its blocks under
 the size rule (F154.7, F165.7).
 """

@@ -1,11 +1,11 @@
 /**
  * The badges of a project's running work kept current (F156.8, F156.12). The page computes none of
  * an estimate: a work item's rides its timeline item and each `work_moved`, the head's the head's
- * read. While a badge shows, GET /api/projects/<id>/estimates is read each minute, by the wall
- * clock (use-now.ts), and written over both as read: the head's, and each work item's, none for a
- * work item the read does not list. A move that changes a work item's badge, or the mark its
- * sentence turns on, reads it at once, so that the head's follows. What changed while a read was
- * under way, a move's or a read's of its own, is left as it stands.
+ * read. While a badge shows, GET /api/projects/ui/projects/<id>/estimates is read each minute, by
+ * the wall clock (use-now.ts), and written over both as read: the head's, and each work item's,
+ * none for a work item the read does not list. A move that changes a work item's badge, or the mark
+ * its sentence turns on, reads it at once, so that the head's follows. What changed while a read
+ * was under way, a move's or a read's of its own, is left as it stands.
  */
 
 import { useCallback, useEffect, useMemo, useRef } from 'react';
@@ -62,7 +62,7 @@ export function useEstimates(projectId: string): void {
     const sentHead = queryClient.getQueryData<ProjectHead>(headKey);
     const sentWork = new Map(queryClient.getQueryData<Timeline>(timelineKey)?.items.map(({ id, work }) => [id, work]));
     // A read that fails or is refused is left: the next minute reads again.
-    const answer = await api.GET('/api/projects/{project_id}/estimates', { params }).catch(() => undefined);
+    const answer = await api.GET('/api/projects/ui/projects/{project_id}/estimates', { params }).catch(() => undefined);
     const estimates = answer?.data;
     if (estimates === undefined) return;
     const listed = new Map(estimates.work_items.map(({ id, estimate }) => [id, estimate]));

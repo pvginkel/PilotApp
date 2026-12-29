@@ -525,7 +525,7 @@ BodyPartSchema = Annotated[
 
 class AttachmentSchema(BaseModel):
     """A file hung on an item, or a draft's on none, reader's material (F36),
-    which its stream `/api/attachments/<id>` serves without its title or
+    which its stream `/api/projects/ui/attachments/<id>` serves without its title or
     stored type."""
 
     id: uuid.UUID = Field(description="The attachment's id, its stream's address")

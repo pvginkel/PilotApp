@@ -74,7 +74,7 @@ class TestStartConversation:
         [minted] = token_endpoint.minted
         assert (request.method, str(request.url)) == (
             "POST",
-            f"{API_URL}/api/conversations",
+            f"{API_URL}/api/projects/conversations",
         )
         assert json.loads(request.content) == {"address": soup.slug, "words": STOCK}
         assert request.headers["authorization"] == f"Bearer {minted}"
@@ -316,7 +316,7 @@ class TestSend:
         [minted] = token_endpoint.minted
         assert (request.method, str(request.url)) == (
             "POST",
-            f"{API_URL}/api/conversations/{run.id}/messages",
+            f"{API_URL}/api/projects/conversations/{run.id}/messages",
         )
         assert json.loads(request.content) == {"words": "And the bread?"}
         assert request.headers["authorization"] == f"Bearer {minted}"
@@ -464,7 +464,7 @@ class TestGetConversation:
         [(request, answer)] = gated_routes.calls
         assert (request.method, str(request.url)) == (
             "GET",
-            f"{API_URL}/api/conversations/{run.id}",
+            f"{API_URL}/api/projects/conversations/{run.id}",
         )
         assert answer.status_code == 200
 
@@ -578,7 +578,7 @@ class TestListConversations:
         [(request, _)] = gated_routes.calls
         assert (request.method, str(request.url)) == (
             "GET",
-            f"{API_URL}/api/conversations",
+            f"{API_URL}/api/projects/conversations",
         )
 
     async def test_a_project_lists_its_conversations_alone(
@@ -600,7 +600,10 @@ class TestListConversations:
             str(bike.id)
         ]
         [(request, _)] = gated_routes.calls
-        assert str(request.url) == f"{API_URL}/api/conversations?address={bikes.slug}"
+        assert (
+            str(request.url)
+            == f"{API_URL}/api/projects/conversations?address={bikes.slug}"
+        )
 
     async def test_a_link_names_the_project_of_its_folder(
         self,

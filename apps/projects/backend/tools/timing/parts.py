@@ -144,38 +144,38 @@ PARTS = (
         "Rows by project, five measures",
         "t={t}&by=project&m=cost.sum&m=tokens.sum&m=calls.count&m=r:overhead"
         "&m=r:per_call",
-        "/api/dashboard/rows",
+        "/api/projects/ui/dashboard/rows",
     ),
     Part(
         "projects",
         "The Projects view: four measures, colored by work type",
         "t={t}&by=project&m=cost.sum&m=tokens.sum&m=misses.sum&m=ctx.max&col=work_type",
-        "/api/dashboard/rows",
+        "/api/projects/ui/dashboard/rows",
     ),
     Part(
         "work_types",
         "The Work types view: four measures, colored by model",
         "t={t}&by=work_type&m=cost.sum&m=tokens.sum&m=misses.sum&m=ctx.max&col=model",
-        "/api/dashboard/rows",
+        "/api/projects/ui/dashboard/rows",
     ),
     Part(
         "medians",
         "Median, mean and P90 per conversation, by project",
         "t={t}&by=project&m=cost.median.conversation&m=cost.mean.conversation"
         "&m=cost.p90.conversation",
-        "/api/dashboard/rows",
+        "/api/projects/ui/dashboard/rows",
     ),
     Part(
         "threshold",
         "Rows by project under a threshold on the By's rows",
         "t={t}&by=project&m=cost.sum&m=calls.count&c=@rows,gt,{x},cost.sum",
-        "/api/dashboard/rows",
+        "/api/projects/ui/dashboard/rows",
     ),
     Part(
         "each_item",
         "Rows by project under a condition on each conversation",
         "t={t}&by=project&m=cost.sum&c=@items,gt,1,cost.sum.conversation",
-        "/api/dashboard/rows",
+        "/api/projects/ui/dashboard/rows",
     ),
     Part(
         "attributes",
@@ -191,94 +191,94 @@ PARTS = (
         "values_call",
         "An attribute's values for a filter's pane: the calls",
         "t={t}&by=project&m=cost.sum",
-        "/api/dashboard/values",
+        "/api/projects/ui/dashboard/values",
         (("dimension", "call"),),
     ),
     Part(
         "values_conversation",
         "An attribute's values for a filter's pane: the conversations",
         "t={t}&by=project&m=cost.sum",
-        "/api/dashboard/values",
+        "/api/projects/ui/dashboard/values",
         (("dimension", "conversation"),),
     ),
     Part(
         "day",
         "Over time by local day, colored by model",
         "t={t}&by=project&p=time,day&m=cost.sum&col=model",
-        "/api/dashboard/series",
+        "/api/projects/ui/dashboard/series",
     ),
     Part(
         "weekday",
         "Over time by local weekday, colored by model",
         "t={t}&by=project&p=time,weekday&m=cost.sum&col=model",
-        "/api/dashboard/series",
+        "/api/projects/ui/dashboard/series",
     ),
     Part(
         "hour",
         "Over time by local hour, colored by model",
         "t={t}&by=project&p=time,hod&m=cost.sum&col=model",
-        "/api/dashboard/series",
+        "/api/projects/ui/dashboard/series",
     ),
     Part(
         "weeks",
         "Where the week went: by quota week, with the overhead, colored by source",
         "t={t}&by=project&p=time,qweek&m=cost.sum&m=r:overhead&col=source",
-        "/api/dashboard/series",
+        "/api/projects/ui/dashboard/series",
         ranges=("all", "l8"),
     ),
     Part(
         "order",
         "In order: each Pilot session's cost by its start, with its band",
         "t={t}&by=psession&p=order&m=cost.sum",
-        "/api/dashboard/series",
+        "/api/projects/ui/dashboard/series",
     ),
     Part(
         "strip",
         "The events strip of the series by day",
         "t={t}&by=project&p=time,day&m=cost.sum",
-        "/api/dashboard/series/events",
+        "/api/projects/ui/dashboard/series/events",
     ),
     Part(
         "lanes",
         "The lanes by project",
         "t={t}&by=project&p=lanes&m=cost.sum",
-        "/api/dashboard/lanes",
+        "/api/projects/ui/dashboard/lanes",
     ),
     Part(
         "lanes_conversation",
         "The lanes by conversation",
         "t={t}&by=conversation&p=lanes&m=cost.sum",
-        "/api/dashboard/lanes",
+        "/api/projects/ui/dashboard/lanes",
     ),
     Part(
         "items",
         "The items: the conversations of the rows a threshold keeps",
         "t={t}&by=project&m=cost.sum&c=@rows,gt,{x},cost.sum&ig=conversation",
-        "/api/dashboard/items",
+        "/api/projects/ui/dashboard/items",
     ),
     Part(
         "calls",
         "A conversation's calls: the longest thread's",
         "t={t}&by=conversation&m=cost.sum",
-        "/api/dashboard/conversations/{conversation}/calls",
+        "/api/projects/ui/dashboard/conversations/{conversation}/calls",
     ),
     Part(
         "kind_rows",
         "Rows by the widest kind of work: its units, their measure and the cost",
         "t={t}&by={widest}&m=cost.sum&m=units.count&m={measure}.sum",
-        "/api/dashboard/rows",
+        "/api/projects/ui/dashboard/rows",
     ),
     Part(
         "kind_color",
         "Rows by project, colored by the widest kind of work",
         "t={t}&by=project&m=cost.sum&col={widest}",
-        "/api/dashboard/rows",
+        "/api/projects/ui/dashboard/rows",
     ),
     Part(
         "roles",
         "Rows by a unit's role, with the share of work done again",
         "t={t}&by=role&m=cost.sum&m=units.count&m=r:rework_share",
-        "/api/dashboard/rows",
+        "/api/projects/ui/dashboard/rows",
     ),
     Part(
         "kind_order",
@@ -286,26 +286,26 @@ PARTS = (
         " its outliers judged among its role, with the marker of a role's"
         " configuration",
         "t={t}&by={in_roles}&p=order&m=cost.sum",
-        "/api/dashboard/series",
+        "/api/projects/ui/dashboard/series",
     ),
     Part(
         "kind_dots",
         "In order: each unit of the widest kind of work by its start, its"
         " conversations as dots, each with its role",
         "t={t}&by={widest}&p=order&m=cost.median.conversation",
-        "/api/dashboard/series",
+        "/api/projects/ui/dashboard/series",
     ),
     Part(
         "lanes_model",
         "The lanes by conversation, their runs colored by model",
         "t={t}&by=conversation&p=lanes&m=cost.sum&col=model",
-        "/api/dashboard/lanes",
+        "/api/projects/ui/dashboard/lanes",
     ),
     Part(
         "inventory",
         "Pilot's inventory with what it hands the labeller, a collector's call",
         "",
-        "/api/collector/inventory",
+        "/api/projects/collector/inventory",
         ranges=("all",),
         collector=True,
     ),
@@ -313,53 +313,53 @@ PARTS = (
         "rows_conversation",
         "Rows by conversation, each with its name",
         "t={t}&by=conversation&m=cost.sum",
-        "/api/dashboard/rows",
+        "/api/projects/ui/dashboard/rows",
     ),
     Part(
         "rows_call",
         "Rows by call, each with its conversation",
         "t={t}&by=call&m=cost.sum",
-        "/api/dashboard/rows",
+        "/api/projects/ui/dashboard/rows",
     ),
     Part(
         "conversation_color",
         "Rows by project, colored by conversation",
         "t={t}&by=project&m=cost.sum&col=conversation",
-        "/api/dashboard/rows",
+        "/api/projects/ui/dashboard/rows",
     ),
     Part(
         "values_searched",
         "An attribute's values for a filter's pane: the conversations, searched"
         " by their names",
         "t={t}&by=project&m=cost.sum",
-        "/api/dashboard/values",
+        "/api/projects/ui/dashboard/values",
         (("dimension", "conversation"), ("search", "an")),
     ),
     Part(
         "items_call",
         "The items: the calls of the rows a threshold keeps",
         "t={t}&by=project&m=cost.sum&c=@rows,gt,{x},cost.sum&ig=call",
-        "/api/dashboard/items",
+        "/api/projects/ui/dashboard/items",
     ),
     Part(
         "project_dots",
         "Over time by local day, each project's cost as a dot",
         "t={t}&by=project&p=time,day&m=cost.median.project",
-        "/api/dashboard/series",
+        "/api/projects/ui/dashboard/series",
     ),
     Part(
         "turn_color",
         "Over time by local day, the turns' time, which reads no call,"
         " colored by model",
         "t={t}&by=project&p=time,day&m=turn_time.median&col=model",
-        "/api/dashboard/series",
+        "/api/projects/ui/dashboard/series",
     ),
     Part(
         "digest",
         "The digest of a unit in a role, its parts its conversations: the one"
         " with the most",
         "",
-        "/api/dashboard/digest",
+        "/api/projects/dashboard/digest",
         (("thing", "{unit}"),),
         ranges=("all",),
     ),
@@ -367,7 +367,7 @@ PARTS = (
         "reader",
         "A conversation in the reader, its reading left out: the longest thread's",
         "t={t}&by=conversation&m=cost.sum",
-        "/api/dashboard/conversations/{conversation}/reading",
+        "/api/projects/ui/dashboard/conversations/{conversation}/reading",
         ranges=("all",),
     ),
 )
@@ -719,7 +719,9 @@ class Timing:
     def threshold(self, range_: str) -> str:
         """A threshold on the projects' cost that keeps the two costliest."""
         rows = self._get(
-            "/api/dashboard/rows", self.fixed(f"t={range_}&by=project&m=cost.sum"), ()
+            "/api/projects/ui/dashboard/rows",
+            self.fixed(f"t={range_}&by=project&m=cost.sum"),
+            (),
         )["rows"]
         values = sorted((row["values"][0] or 0 for row in rows), reverse=True)
         return f"{values[2]:.2f}" if len(values) > 2 else "0"
@@ -824,7 +826,7 @@ class Timing:
                 client = self.app.test_client()
                 began = time.perf_counter()
                 answer = client.get(
-                    "/api/dashboard/rows", query_string={"state": state}
+                    "/api/projects/ui/dashboard/rows", query_string={"state": state}
                 )
                 assert answer.status_code == 200, answer.get_json()
                 return round((time.perf_counter() - began) * 1000, 1)

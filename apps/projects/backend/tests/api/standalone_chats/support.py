@@ -25,7 +25,7 @@ SUBJECT = "subject-ada"
 BEA = "subject-bea"
 
 
-CHATS = "/api/standalone-chats"
+CHATS = "/api/projects/ui/chat"
 
 
 ENV = "example-camp-1a2b3c"
@@ -48,7 +48,8 @@ THREAD = "thread-1"
 
 def _sign_in(client: FlaskClient, subject: str = SUBJECT) -> None:
     response = client.post(
-        "/api/testing/auth/session", json={"subject": subject, "roles": ["editor"]}
+        "/api/projects/testing/auth/session",
+        json={"subject": subject, "roles": ["editor"]},
     )
     assert response.status_code == 201, response.get_json()
 

@@ -482,7 +482,8 @@ class TestAnyUnread:
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
         signed = client.post(
-            "/api/testing/auth/session", json={"subject": "subject-ada", "roles": []}
+            "/api/projects/testing/auth/session",
+            json={"subject": "subject-ada", "roles": []},
         )
         assert signed.status_code == 201
 

@@ -1,4 +1,4 @@
-"""/api/testing/sse/outage: the browser's stream taken down, for the specs of
+"""/api/projects/testing/sse/outage: the browser's stream taken down, for the specs of
 a dropped connection (F149). While the outage holds, every stream connect
 answers 503; with `silent`, the open streams send nothing either, heartbeat
 included, until it ends."""
@@ -12,7 +12,7 @@ import pytest
 from flask import Flask
 from flask.testing import FlaskClient
 
-OUTAGE = "/api/testing/sse/outage"
+OUTAGE = "/api/projects/testing/sse/outage"
 HEARTBEAT = "event: heartbeat\ndata:\n\n"
 
 
@@ -24,7 +24,7 @@ def _no_outage(client: FlaskClient) -> Iterator[None]:
 
 
 def _stream_url(request_id: str) -> str:
-    return f"/api/sse/stream?request_id={request_id}"
+    return f"/api/projects/ui/sse/stream?request_id={request_id}"
 
 
 @contextmanager

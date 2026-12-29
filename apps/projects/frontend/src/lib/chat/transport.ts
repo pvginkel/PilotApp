@@ -78,7 +78,7 @@ async function readRecords(
   const path = { session_id: sessionId };
   let after = afterSeq;
   for (;;) {
-    const { data, error } = await api.GET('/api/sessions/{session_id}/records', {
+    const { data, error } = await api.GET('/api/projects/ui/sessions/{session_id}/records', {
       params: { path, query: { after, limit: PAGE } },
     });
     if (closed()) return null;
@@ -115,7 +115,7 @@ function openStream(
         });
 
   // A view the DELETE misses goes with its connection.
-  const unsubscribe = () => void api.DELETE('/api/sessions/{session_id}/stream', { params: { path }, body: view }).catch(() => {});
+  const unsubscribe = () => void api.DELETE('/api/projects/ui/sessions/{session_id}/stream', { params: { path }, body: view }).catch(() => {});
   const close = () => {
     closed = true;
     unlisten();
@@ -124,7 +124,7 @@ function openStream(
 
   const run = async () => {
     if (requestId !== null) {
-      const { response } = await api.POST('/api/sessions/{session_id}/stream', { params: { path }, body: view });
+      const { response } = await api.POST('/api/projects/ui/sessions/{session_id}/stream', { params: { path }, body: view });
       if (!response.ok) throw new Error(`The session stream refused the view: ${response.status}`);
       if (closed) {
         unsubscribe();

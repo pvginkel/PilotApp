@@ -19,11 +19,11 @@ import { makeUnique, waitTestEvent } from '../support/helpers';
 /** A unique repository of `owner`, `owner/<name>-<token>`. */
 const repoOf = (owner: string, name: string) => `${owner}/${makeUnique(name)}`;
 
-/** Creates the page sends from now on: each POST /api/environments's body. */
+/** Creates the page sends from now on: each POST /api/projects/ui/environments's body. */
 function creates(page: Page): unknown[] {
   const sent: unknown[] = [];
   page.on('request', (request: Request) => {
-    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/environments') sent.push(request.postDataJSON());
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/projects/ui/environments') sent.push(request.postDataJSON());
   });
   return sent;
 }
@@ -72,7 +72,7 @@ test.describe("The popup's Create", () => {
     const ask = askOf(page, 'chats.envs.popup.create.repo.ask');
     await popup.repo(repo).click();
     const done = formEvent(page, repo, 'success');
-    const answer = page.waitForResponse((response) => response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/environments');
+    const answer = page.waitForResponse((response) => response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/projects/ui/environments');
     await ask.yes.click();
     const { env_id: id } = (await (await answer).json()) as { env_id: string };
     await done;

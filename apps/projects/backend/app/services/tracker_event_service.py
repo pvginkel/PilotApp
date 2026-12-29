@@ -1,5 +1,5 @@
 """Card transitions from the tracker (F136): a delivery posted to
-`/api/tracker-events/<tracker>`, admitted and read by that tracker's adapter
+`/api/projects/tracker-events/<tracker>`, admitted and read by that tracker's adapter
 and matched against the open card waits inside the request (F136.2), so that
 the reply says how many waits fired. Nothing is read from the tracker
 (F136.3): no poll, no recovery of a missed delivery, no dedupe of a

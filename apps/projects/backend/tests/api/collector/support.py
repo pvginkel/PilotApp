@@ -15,10 +15,10 @@ from tests.support.publications import (
     whole,
 )
 
-URL = "/api/collector/publications"
+URL = "/api/projects/collector/publications"
 
 
-INVENTORY = "/api/collector/inventory"
+INVENTORY = "/api/projects/collector/inventory"
 
 
 def _body(publication: PublicationSchema) -> dict[str, Any]:

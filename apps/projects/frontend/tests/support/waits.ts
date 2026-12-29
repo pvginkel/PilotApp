@@ -1,12 +1,13 @@
 /**
  * The brain's waits for a spec (F27): added by a project's session as `add_item` adds one, placed
- * now or at a time before now (POST /api/testing/projects/<id>/waits); fired by a card's State
- * change, delivered as YouTrack's Webhook Triggers app posts it, past the token the endpoint checks
- * (POST /api/testing/tracker-events/youtrack); their run placed now
- * (POST /api/testing/waits/<id>/run), which starts in the store's environment of the fake controller,
- * `chats.ts` readying it; and closed with a note as Pilot's `mark` closes one, by the wait's latest
- * run briefed (POST /api/testing/waits/<id>/close). The suite's backends wait a day before the batcher
- * places a run (backend-env-extensions.ts), so a firing stays pending until a spec places its run.
+ * now or at a time before now (POST /api/projects/testing/projects/<id>/waits); fired by a card's
+ * State change, delivered as YouTrack's Webhook Triggers app posts it, past the token the endpoint
+ * checks (POST /api/projects/testing/tracker-events/youtrack); their run placed now
+ * (POST /api/projects/testing/waits/<id>/run), which starts in the store's environment of the fake
+ * controller, `chats.ts` readying it; and closed with a note as Pilot's `mark` closes one, by the
+ * wait's latest run briefed (POST /api/projects/testing/waits/<id>/close). The suite's backends
+ * wait a day before the batcher places a run (backend-env-extensions.ts), so a firing stays pending
+ * until a spec places its run.
  */
 
 import { expect, type Page } from '@playwright/test';
@@ -30,7 +31,7 @@ export class Waits {
 
   /** A wait the project's session adds; answers its id. */
   async add(projectId: string, spec: WaitSpec): Promise<string> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/projects/${projectId}/waits`, { data: spec });
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/projects/${projectId}/waits`, { data: spec });
     expect(response.status(), await response.text()).toBe(201);
     return ((await response.json()) as { id: string }).id;
   }
@@ -49,21 +50,21 @@ export class Waits {
       updatedBy: { login: by, fullName: 'An Invented Person', email: `${by}@example.com` },
       changedFields: [{ name: 'State', oldValue: { name: from, presentation: from }, value: { name: to, presentation: to } }],
     };
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/tracker-events/youtrack`, { data: delivery });
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/tracker-events/youtrack`, { data: delivery });
     expect(response.status(), await response.text()).toBe(200);
     return ((await response.json()) as { fired: number }).fired;
   }
 
   /** The wait's run, placed now with every firing pending; answers its work item's id. */
   async run(waitId: string): Promise<string> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/waits/${waitId}/run`);
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/waits/${waitId}/run`);
     expect(response.status(), await response.text()).toBe(201);
     return ((await response.json()) as { id: string }).id;
   }
 
   /** Pilot's close of the wait with its note, by its latest run briefed. */
   async close(waitId: string, note: string): Promise<void> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/waits/${waitId}/close`, { data: { note } });
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/waits/${waitId}/close`, { data: { note } });
     expect(response.status(), await response.text()).toBe(204);
   }
 }

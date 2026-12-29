@@ -32,7 +32,7 @@ const WORDS = Array.from({ length: 160 }, (_, index) => `word${index}`).join(' '
 /** The page's reads of the project's own API from the call on; read by the answer. */
 function projectReads(page: Page, project: string): () => string[] {
   const reads: string[] = [];
-  const own = apiPath(`/api/projects/${project}`);
+  const own = apiPath(`/api/projects/ui/projects/${project}`);
   page.on('request', (request) => {
     const path = new URL(request.url()).pathname;
     if (path.startsWith(own)) reads.push(path);

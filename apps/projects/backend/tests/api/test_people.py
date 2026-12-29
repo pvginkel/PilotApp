@@ -1,4 +1,4 @@
-"""/api/people/self: the signed-in person, the handle step (F137), on their
+"""/api/projects/ui/people/self: the signed-in person, the handle step (F137), on their
 profile the alarms switch, the switch *Join projects started on my behalf* and
 a browser's subscription (F142.1, F134.2, F146), and what may stand on a
 device of theirs (F94.3; DB 642)."""
@@ -25,12 +25,12 @@ from app.utils.base64url import b64
 BROWSER_P256DH = b64(point(ec.generate_private_key(ec.SECP256R1()).public_key()))
 BROWSER_AUTH = b64(secrets.token_bytes(16))
 
-SELF = "/api/people/self"
-HANDLE = "/api/people/self/handle"
-ALARMS = "/api/people/self/alarms"
-JOIN_CALLS = "/api/people/self/join-calls"
-SUBSCRIPTIONS = "/api/people/self/push-subscriptions"
-STANDING = "/api/people/self/standing-notifications"
+SELF = "/api/projects/ui/people/self"
+HANDLE = "/api/projects/ui/people/self/handle"
+ALARMS = "/api/projects/ui/people/self/alarms"
+JOIN_CALLS = "/api/projects/ui/people/self/join-calls"
+SUBSCRIPTIONS = "/api/projects/ui/people/self/push-subscriptions"
+STANDING = "/api/projects/ui/people/self/standing-notifications"
 PHONE = "https://push.example.com/send/phone-of-ada"
 
 
@@ -42,7 +42,7 @@ def _sign_in(
     roles: tuple[str, ...] = ("editor",),
 ) -> None:
     response = client.post(
-        "/api/testing/auth/session",
+        "/api/projects/testing/auth/session",
         json={"subject": subject, "name": name, "email": email, "roles": list(roles)},
     )
     assert response.status_code == 201

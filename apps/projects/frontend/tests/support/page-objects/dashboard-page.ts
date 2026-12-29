@@ -615,12 +615,12 @@ export class DashboardPage {
 
   /** The states the page asks the rows of from the call on, as it sends them; read by the answer. */
   rowsReads(): () => string[] {
-    return this.reads('/api/dashboard/rows');
+    return this.reads('/api/projects/ui/dashboard/rows');
   }
 
   /** The states the page asks the series of from the call on, as it sends them; read by the answer. */
   seriesReads(): () => string[] {
-    return this.reads('/api/dashboard/series');
+    return this.reads('/api/projects/ui/dashboard/series');
   }
 
   /**
@@ -628,34 +628,34 @@ export class DashboardPage {
    * out, as the dev server's second mount of a query cancels the first's; read by the answer.
    */
   rowsAnswered(): () => string[] {
-    return this.reads('/api/dashboard/rows', 'requestfinished');
+    return this.reads('/api/projects/ui/dashboard/rows', 'requestfinished');
   }
 
   /** The states whose series the server answered from the call on, a read the page cancelled left out as `rowsAnswered()` leaves it; read by the answer. */
   seriesAnswered(): () => string[] {
-    return this.reads('/api/dashboard/series', 'requestfinished');
+    return this.reads('/api/projects/ui/dashboard/series', 'requestfinished');
   }
 
   /** The states the page asks the quick filters' counts of from the call on, each a task started; read by the answer. */
   countsReads(): () => string[] {
-    return this.reads('/api/dashboard/counts/quick-filters');
+    return this.reads('/api/projects/ui/dashboard/counts/quick-filters');
   }
 
   /** The states the page asks By's counts of from the call on, each a task started; read by the answer. */
   byCountsReads(): () => string[] {
-    return this.reads('/api/dashboard/counts/attributes');
+    return this.reads('/api/projects/ui/dashboard/counts/attributes');
   }
 
   /** The id of the next task of By's counts the page starts, as the server answers it. */
   async byCountsStarted(): Promise<string> {
-    const response = await this.page.waitForResponse((each) => new URL(each.url()).pathname === '/api/dashboard/counts/attributes');
+    const response = await this.page.waitForResponse((each) => new URL(each.url()).pathname === '/api/projects/ui/dashboard/counts/attributes');
     return ((await response.json()) as { task_id: string }).task_id;
   }
 
-  /** The tasks the page cancels from the call on, by their ids, each `POST /api/tasks/<id>/cancel`; read by the answer. */
+  /** The tasks the page cancels from the call on, by their ids, each `POST /api/projects/ui/tasks/<id>/cancel`; read by the answer. */
   cancels(): () => string[] {
     const tasks: string[] = [];
-    const cancelled = apiParts('/api/tasks/*/cancel');
+    const cancelled = apiParts('/api/projects/ui/tasks/*/cancel');
     this.page.on('request', (request) => {
       const cancel = cancelled(new URL(request.url()).pathname);
       if (cancel !== null && request.method() === 'POST') tasks.push(cancel[0]);
@@ -665,7 +665,7 @@ export class DashboardPage {
 
   /** The states the page asks the normal form of from the call on; read by the answer. */
   addressReads(): () => string[] {
-    return this.reads('/api/dashboard/address');
+    return this.reads('/api/projects/ui/dashboard/address');
   }
 
   /**
@@ -674,7 +674,7 @@ export class DashboardPage {
    */
   dashboardReads(): () => string[] {
     const reads: string[] = [];
-    const dashboards = apiPath('/api/dashboard/*').slice(0, -1);
+    const dashboards = apiPath('/api/projects/ui/dashboard/*').slice(0, -1);
     this.page.on('request', (request) => {
       const url = new URL(request.url());
       if (!url.pathname.startsWith(dashboards)) return;

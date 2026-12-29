@@ -92,7 +92,7 @@ class TestListProjects:
         [(request, answer)] = gated_routes.calls
         assert (request.method, str(request.url)) == (
             "GET",
-            f"{API_URL}/api/projects?archived=false",
+            f"{API_URL}/api/projects/projects?archived=false",
         )
         assert answer.status_code == 200
 
@@ -111,7 +111,7 @@ class TestListProjects:
             str(camp.id)
         ]
         [(request, _)] = gated_routes.calls
-        assert str(request.url) == f"{API_URL}/api/projects?archived=true"
+        assert str(request.url) == f"{API_URL}/api/projects/projects?archived=true"
 
     async def test_an_adopted_project_is_listed_with_the_archived_ones_as_adopted(
         self, projects_app: Starlette, container: ServiceContainer
@@ -314,7 +314,7 @@ class TestGetProject:
         [(request, answer)] = gated_routes.calls
         assert (request.method, str(request.url)) == (
             "GET",
-            f"{API_URL}/api/projects/head?address={recipes.slug}",
+            f"{API_URL}/api/projects/projects/head?address={recipes.slug}",
         )
         assert answer.status_code == 200
         assert {"tasks", "notes"} <= set(answer.json())
@@ -445,7 +445,10 @@ class TestGetProject:
 
         assert result.structuredContent["folder"] == recipes.slug
         [(request, _)] = gated_routes.calls
-        assert str(request.url) == f"{API_URL}/api/projects/head?address={recipes.id}"
+        assert (
+            str(request.url)
+            == f"{API_URL}/api/projects/projects/head?address={recipes.id}"
+        )
 
     async def test_the_head_says_whether_the_project_is_unattended(
         self, projects_app: Starlette, container: ServiceContainer

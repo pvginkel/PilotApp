@@ -15,7 +15,9 @@ from app.schemas.testing_links import LinkSettingsSchema
 from app.services.container import ServiceContainer
 from app.utils.spectree_config import api
 
-testing_links_bp = Blueprint("testing_links", __name__, url_prefix="/api/testing/links")
+testing_links_bp = Blueprint(
+    "testing_links", __name__, url_prefix="/api/projects/testing/links"
+)
 
 
 @testing_links_bp.before_request

@@ -1,5 +1,6 @@
-"""Schemas for GET /api/dashboard/series and its events strip, a view's series
-(F163.3, F164.6); and for GET /api/dashboard/lanes, a view's lanes (F164.6).
+"""Schemas for GET /api/projects/ui/dashboard/series and its events strip, a view's
+series (F163.3, F164.6); and for GET /api/projects/ui/dashboard/lanes, a view's lanes
+(F164.6).
 """
 
 import uuid

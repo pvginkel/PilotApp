@@ -1,5 +1,5 @@
-"""/api/dashboard/words, what a view shows told in words for a data tool
-(F150.17, F150.20); /api/dashboard/master-data, the master data a view's
+"""/api/projects/dashboard/words, what a view shows told in words for a data tool
+(F150.17, F150.20); /api/projects/dashboard/master-data, the master data a view's
 state is written from, a part at a call, for a data tool (F150.21)."""
 
 import json
@@ -265,7 +265,8 @@ class TestGetViewInWords:
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
         client.post(
-            "/api/testing/auth/session", json={"subject": "someone", "roles": []}
+            "/api/projects/testing/auth/session",
+            json={"subject": "someone", "roles": []},
         )
 
         assert client.get(IN_WORDS, query_string={"state": ""}).status_code == 403
@@ -476,7 +477,8 @@ class TestGetMasterData:
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
         client.post(
-            "/api/testing/auth/session", json={"subject": "someone", "roles": []}
+            "/api/projects/testing/auth/session",
+            json={"subject": "someone", "roles": []},
         )
 
         assert client.get(MASTER_DATA, query_string={"part": "time"}).status_code == 403

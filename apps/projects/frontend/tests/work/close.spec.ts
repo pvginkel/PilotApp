@@ -93,7 +93,7 @@ test.describe('Close', () => {
       'stopped',
       null,
     ]);
-    const resume = await page.request.post(`${backendUrl}/api/sessions/${work}/resume`);
+    const resume = await page.request.post(`${backendUrl}/api/projects/ui/sessions/${work}/resume`);
     expect(resume.status()).toBe(409);
     expect(((await resume.json()) as { error: string }).error).toBe(`Cannot resume ${TITLE} because it is closed for good`);
   });

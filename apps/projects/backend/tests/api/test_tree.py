@@ -16,9 +16,9 @@ from app.schemas.testing_record import InventedProjectCreateSchema
 from app.services.container import ServiceContainer
 from tests.support.adoption import adopted_project
 
-ENTRIES = "/api/tree/entries"
-MATCHES = "/api/tree/matches"
-TEXT = "/api/tree/text"
+ENTRIES = "/api/projects/tree/entries"
+MATCHES = "/api/projects/tree/matches"
+TEXT = "/api/projects/tree/text"
 
 BASE_URL = "http://localhost:3500"
 """The app's public address in the suite's settings (`baseurl`)."""
@@ -29,7 +29,7 @@ def recipes(client: FlaskClient, container: ServiceContainer, person: Any) -> Pr
     """An open project of a signed-in person's: its draft, its handbook and
     its opening."""
     response = client.post(
-        "/api/testing/auth/session",
+        "/api/projects/testing/auth/session",
         json={"subject": "subject-ada", "name": "Ada Example", "roles": ["editor"]},
     )
     assert response.status_code == 201
@@ -321,7 +321,7 @@ class TestReadText:
         recipes.archived = True
         session.flush()
         index = client.get(
-            "/api/projects/items",
+            "/api/projects/projects/items",
             query_string={"address": recipes.slug, "open": "false"},
         ).get_json()
         [path, *_] = [item["path"] for item in index["items"] if item["path"]]

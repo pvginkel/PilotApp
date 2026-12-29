@@ -1,4 +1,4 @@
-"""/api/usage: the week's usage, which the usage ring, its popover and its
+"""/api/projects/ui/usage: the week's usage, which the usage ring, its popover and its
 buttons show (F196)."""
 
 from datetime import UTC, datetime, timedelta
@@ -10,7 +10,7 @@ from app.models import UsageReading, User, WindowShare
 from app.models.reference import UsageWindow
 from tests.support.usage_answers import usage_answer
 
-USAGE = "/api/usage"
+USAGE = "/api/projects/ui/usage"
 
 
 class TestGetUsage:
@@ -104,19 +104,19 @@ class TestGetUsage:
         )
         session.flush()
         client.post(
-            "/api/testing/auth/session",
+            "/api/projects/testing/auth/session",
             json={"subject": "subject-ada", "name": "Ada Example", "roles": ["editor"]},
         )
         ahead = client.get(USAGE).get_json()["ahead"]
         offer = ahead["offers"][0]
 
         made = client.post(
-            "/api/quota-overrules",
+            "/api/projects/ui/quota-overrules",
             json={"kind": offer["kind"], "ahead_of": ahead["ahead_of"]},
         )
         given = client.get(USAGE).get_json()
         taken_back = client.post(
-            f"/api/quota-overrules/{given['ahead']['given']['id']}/take-back"
+            f"/api/projects/ui/quota-overrules/{given['ahead']['given']['id']}/take-back"
         )
 
         assert (made.status_code, taken_back.status_code) == (201, 204)
@@ -129,7 +129,8 @@ class TestGetUsage:
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
         client.post(
-            "/api/testing/auth/session", json={"subject": "someone", "roles": []}
+            "/api/projects/testing/auth/session",
+            json={"subject": "someone", "roles": []},
         )
 
         assert client.get(USAGE).status_code == 403

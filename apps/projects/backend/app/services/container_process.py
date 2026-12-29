@@ -174,13 +174,13 @@ class ProcessLayer(containers.DeclarativeContainer):
     db_session = providers.ContextLocalSingleton(session_maker.provided.call())
 
     # The pool guard on every nesting of the process (app/utils/pool_guard.py),
-    # its nestings taken under /api/testing/pool-guard in testing mode
+    # its nestings taken under /api/projects/testing/pool-guard in testing mode
     pool_guard = providers.Singleton(PoolGuard, watched=None)
     register_for_background_startup(lambda c: install_pool_guard(c))
 
     # The statement cap on every statement of the process
     # (app/utils/statement_cap.py), the statements over it taken under
-    # /api/testing/statement-cap in testing mode
+    # /api/projects/testing/statement-cap in testing mode
     statement_cap = providers.Singleton(StatementCap, watched=None)
     register_for_background_startup(lambda c: install_statement_cap(c))
 
@@ -273,16 +273,17 @@ class ProcessLayer(containers.DeclarativeContainer):
     )
     register_for_background_startup(lambda c: require_vapid_key(c))
 
-    # The controller's fake, served under /api/testing/controller in testing mode
+    # The controller's fake, served under /api/projects/testing/controller in testing
+    # mode
     fake_controller = providers.Singleton(
         FakeController, token=app_config.provided.controller_token
     )
 
-    # The fake push service, served under /api/testing/push-service in testing
+    # The fake push service, served under /api/projects/testing/push-service in testing
     # mode
     fake_push_service = providers.Singleton(FakePushService)
 
-    # The collector's fake, served under /api/testing/collector in testing mode
+    # The collector's fake, served under /api/projects/testing/collector in testing mode
     fake_collector = providers.Singleton(
         FakeCollector, token=app_config.provided.collector_token
     )

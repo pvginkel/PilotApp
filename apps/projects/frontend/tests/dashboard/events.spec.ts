@@ -27,7 +27,7 @@ import { setDesktopViewport } from '../support/screen';
 
 type Strip = components['schemas']['StripResponseSchema.7edbcdf'];
 
-const EVENTS = '/api/dashboard/series/events';
+const EVENTS = '/api/projects/ui/dashboard/series/events';
 
 const TALL = { width: 1500, height: 1100 };
 
@@ -67,7 +67,7 @@ async function placesOf(dashboard: DashboardPage, path: Locator, count: number):
 /** The paths the page asks the dashboard of from the call on, each with its state; read by the answer. */
 function asked(page: Page): () => [string, string][] {
   const reads: [string, string][] = [];
-  const paths = [EVENTS, '/api/dashboard/series', '/api/dashboard/address'].map(apiPath);
+  const paths = [EVENTS, '/api/projects/ui/dashboard/series', '/api/projects/ui/dashboard/address'].map(apiPath);
   page.on('request', (request) => {
     const url = new URL(request.url());
     if (paths.includes(url.pathname)) reads.push([url.pathname, url.searchParams.get('state') ?? '']);
@@ -163,7 +163,7 @@ test.describe('The strip under a series', () => {
     await expect(dashboard.seriesPanels).toHaveCount(1);
     await expect(dashboard.series).toHaveAttribute('aria-busy', 'true');
     // Asked after the series, by what it reads alone.
-    await expect.poll(() => [...new Set(reads().map(([path]) => path))]).toEqual(['/api/dashboard/address', '/api/dashboard/series', EVENTS]);
+    await expect.poll(() => [...new Set(reads().map(([path]) => path))]).toEqual(['/api/projects/ui/dashboard/address', '/api/projects/ui/dashboard/series', EVENTS]);
     expect(reads().at(-1)![1]).toBe(`t=all&by=project&p=time,day&${chip}`);
     await expect(dashboard.eventStrip).toHaveCount(0);
     const { height } = await box(dashboard.series);
@@ -208,7 +208,7 @@ test.describe('The strip under a series', () => {
     await expect(dashboard.quickFilter('Cache misses').count).toHaveText('17');
     const log: string[] = [];
     page.on('requestfailed', (request) => isEvents(request) && log.push(`the events: ${request.failure()?.errorText}`));
-    page.on('requestfinished', (request) => new URL(request.url()).pathname === '/api/dashboard/series' && log.push('the series'));
+    page.on('requestfinished', (request) => new URL(request.url()).pathname === '/api/projects/ui/dashboard/series' && log.push('the series'));
     const restore = await slowNetwork(page, 1000);
 
     await dashboard.grain('Week').click();

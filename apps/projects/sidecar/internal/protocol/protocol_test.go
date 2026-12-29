@@ -80,7 +80,7 @@ func TestPutSendsTheThreeHeadersAndTheBase(t *testing.T) {
 			t.Errorf("%s: got %q, want %q", name, got, value)
 		}
 	}
-	if last.Method != http.MethodPut || last.URL.EscapedPath() != "/api/sync/files/proj/a%20b%231.md" {
+	if last.Method != http.MethodPut || last.URL.EscapedPath() != "/api/projects/sync/files/proj/a%20b%231.md" {
 		t.Errorf("got %s %s", last.Method, last.URL.EscapedPath())
 	}
 	if string(put.body) != "after" {
@@ -187,7 +187,7 @@ func TestGetAnswersTheBytesTheFileMustHold(t *testing.T) {
 		t.Fatalf("got %q, %v", content, err)
 	}
 	got := (<-requests).request
-	if got.Method != http.MethodGet || got.URL.EscapedPath() != "/api/sync/files/proj/a%20b.md" || got.Header.Get("Authorization") != "Bearer "+token {
+	if got.Method != http.MethodGet || got.URL.EscapedPath() != "/api/projects/sync/files/proj/a%20b.md" || got.Header.Get("Authorization") != "Bearer "+token {
 		t.Errorf("got %s %s", got.Method, got.URL.EscapedPath())
 	}
 }
@@ -227,7 +227,7 @@ func TestManifestPostsBothMapsAndReadsTheFourLists(t *testing.T) {
 	if got := string(posted.body); got != `{"shadow":{},"tree":{"proj/a.md":"`+hash+`"}}` {
 		t.Errorf("posted %s", got)
 	}
-	if posted.request.Method != http.MethodPost || posted.request.URL.Path != "/api/sync/manifest" ||
+	if posted.request.Method != http.MethodPost || posted.request.URL.Path != "/api/projects/sync/manifest" ||
 		posted.request.Header.Get("Content-Type") != "application/json" || posted.request.Header.Get("X-Pilot-Sync-Protocol") != "2" {
 		t.Errorf("got %s %s %v", posted.request.Method, posted.request.URL.Path, posted.request.Header)
 	}
@@ -264,7 +264,7 @@ func streamOf(t *testing.T, body string) (*Stream, error) {
 	client, requests := serve(t, answerWith(http.StatusOK, map[string]string{"Content-Type": "text/event-stream"}, body))
 	stream, err := client.Events(context.Background())
 	request := (<-requests).request
-	if request.Method != http.MethodGet || request.URL.Path != "/api/sync/events" || request.Header.Get("X-Pilot-Environment") != environment {
+	if request.Method != http.MethodGet || request.URL.Path != "/api/projects/sync/events" || request.Header.Get("X-Pilot-Environment") != environment {
 		t.Errorf("got %s %s", request.Method, request.URL.Path)
 	}
 	if stream != nil {

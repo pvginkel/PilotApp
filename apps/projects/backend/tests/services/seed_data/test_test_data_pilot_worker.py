@@ -1,6 +1,6 @@
-"""Pilot's acts a spec makes through `/api/testing/` (TEST-6, D027): what a work item's worker
-registers, attaches, publishes and gives, with Pilot's lines on its debrief; a pre-ruling pass's
-questions and clarification run."""
+"""Pilot's acts a spec makes through `/api/projects/testing/` (TEST-6, D027): what a
+work item's worker registers, attaches, publishes and gives, with Pilot's lines on its
+debrief; a pre-ruling pass's questions and clarification run."""
 
 import uuid
 from collections.abc import Iterator

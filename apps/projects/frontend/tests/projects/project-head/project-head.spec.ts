@@ -22,7 +22,7 @@ const flipAnswered = (page: Page) =>
 
 /** Flips the switch through the page once it is answered, and gives the page's sender, which every write of the page names. */
 async function flipThrough(page: Page, projectHead: ProjectHeadPage, id: string): Promise<string> {
-  const flipped = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith(`/api/projects/${id}/transitions`));
+  const flipped = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith(`/api/projects/ui/projects/${id}/transitions`));
   await projectHead.autopilot.click();
   await flipAnswered(page);
   return (await flipped).headers()['x-sender'];
@@ -33,7 +33,7 @@ async function flipThrough(page: Page, projectHead: ProjectHeadPage, id: string)
  * its own write, which reads nothing on its event.
  */
 async function behind(page: Page, backendUrl: string, id: string, kind: string, sender: string): Promise<void> {
-  const response = await page.request.post(`${backendUrl}/api/projects/${id}/transitions`, { data: { kind }, headers: { 'X-Sender': sender } });
+  const response = await page.request.post(`${backendUrl}/api/projects/ui/projects/${id}/transitions`, { data: { kind }, headers: { 'X-Sender': sender } });
   expect(response.status(), await response.text()).toBe(201);
 }
 

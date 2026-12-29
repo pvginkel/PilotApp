@@ -1,6 +1,6 @@
-"""The dev seed's first layer, the record a spec makes through `/api/testing/` as people and a
-project's session make it (TEST-6, D027): people, environments, projects in every standing with
-their plan, and the items a project's session adds."""
+"""The dev seed's first layer, the record a spec makes through `/api/projects/testing/`
+as people and a project's session make it (TEST-6, D027): people, environments, projects
+in every standing with their plan, and the items a project's session adds."""
 
 import uuid
 from datetime import timedelta

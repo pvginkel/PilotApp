@@ -19,7 +19,7 @@ from app.utils.auth import public
 from app.utils.spectree_config import api
 
 tracker_events_bp = Blueprint(
-    "tracker_events", __name__, url_prefix="/api/tracker-events"
+    "tracker_events", __name__, url_prefix="/api/projects/tracker-events"
 )
 
 

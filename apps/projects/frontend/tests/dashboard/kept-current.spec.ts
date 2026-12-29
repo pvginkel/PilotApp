@@ -36,7 +36,7 @@ async function fourProjects(people: People, projects: Projects, collection: Coll
   };
 }
 
-const ROWS = '/api/dashboard/rows';
+const ROWS = '/api/projects/ui/dashboard/rows';
 
 /** The walk's event heard by the page. */
 const walkHeard = (page: Page) => waitForSseEvent(page, { streamId: 'collection_changed', phase: 'message', event: 'collection_changed' });

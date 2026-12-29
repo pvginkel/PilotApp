@@ -1,4 +1,4 @@
-"""POST /api/permalinks/read: what links of Pilot's name, many in one read
+"""POST /api/projects/ui/permalinks/read: what links of Pilot's name, many in one read
 (F185, F186)."""
 
 import json
@@ -15,7 +15,7 @@ from app.models.reference import AttachmentSource, ProjectState
 from app.schemas.permalinks import LINKS_MAX
 from app.services.container import ServiceContainer
 
-READ = "/api/permalinks/read"
+READ = "/api/projects/ui/permalinks/read"
 CAMP = "http://localhost:3500/projects/camp"
 
 DECISION = """---
@@ -281,7 +281,8 @@ class TestReadPermalinks:
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
         client.post(
-            "/api/testing/auth/session", json={"subject": "someone", "roles": []}
+            "/api/projects/testing/auth/session",
+            json={"subject": "someone", "roles": []},
         )
 
         assert client.post(READ, json={"links": [CAMP]}).status_code == 403

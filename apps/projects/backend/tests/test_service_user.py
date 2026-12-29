@@ -56,7 +56,7 @@ def _sign_in(client: FlaskClient, service_user: User) -> None:
     """A testing session under the service user's subject, with what its
     token carries: the role, and no name or email."""
     response = client.post(
-        "/api/testing/auth/session",
+        "/api/projects/testing/auth/session",
         json={
             "subject": service_user.subject,
             "name": None,
@@ -93,8 +93,8 @@ class TestTheGate:
     def test_its_token_is_admitted_by_the_role_and_the_subject(
         self, oidc_client: FlaskClient, bearer: dict[str, str], project: Project
     ) -> None:
-        me = oidc_client.get("/api/people/self", headers=bearer)
-        listed = oidc_client.get("/api/projects", headers=bearer)
+        me = oidc_client.get("/api/projects/ui/people/self", headers=bearer)
+        listed = oidc_client.get("/api/projects/projects", headers=bearer)
 
         assert me.status_code == 200
         assert me.get_json()["handle"] == "fleet"
@@ -109,7 +109,7 @@ class TestTheGate:
         project: Project,
     ) -> None:
         response = oidc_client.post(
-            f"/api/projects/{project.id}/membership", headers=bearer
+            f"/api/projects/ui/projects/{project.id}/membership", headers=bearer
         )
 
         assert response.status_code == 409
@@ -125,40 +125,64 @@ def _writes(
     """Every write of the API that names the person who made it: the method,
     the path and a body the route takes."""
     return [
-        ("POST", f"/api/projects/{project}/transitions", {"kind": "paused"}),
-        ("POST", f"/api/projects/{project}/membership", None),
-        ("DELETE", f"/api/projects/{project}/membership", None),
-        ("POST", f"/api/projects/{project}/draft/blocks/Q1/answer", {"answer": "A"}),
-        ("POST", f"/api/projects/{project}/draft/blocks/A1/done", {}),
-        ("POST", f"/api/projects/{project}/chat/messages", {"words": "Hello"}),
-        ("POST", f"/api/projects/{project}/chat/stop", None),
-        ("PUT", f"/api/projects/{project}/chat/read", None),
-        ("POST", f"/api/items/{item}/blocks/Q1/answer", {"answer": "A"}),
-        ("POST", f"/api/items/{item}/blocks/A1/done", {}),
-        ("POST", f"/api/items/{item}/done", None),
-        ("POST", f"/api/items/{item}/read", None),
-        ("POST", f"/api/items/{item}/reviewed", None),
-        ("POST", f"/api/items/{item}/take-over", None),
-        ("POST", f"/api/items/{item}/cancel", None),
-        ("POST", f"/api/items/{item}/request", None),
-        ("POST", "/api/people/self/app-pages", {"project_id": None}),
-        ("PUT", f"/api/people/self/app-pages/{NO_ROW}", {"project_id": None}),
-        ("POST", f"/api/people/self/app-pages/{NO_ROW}/away", None),
-        ("PUT", "/api/people/self/alarms", {"alarms": False}),
-        ("PUT", "/api/people/self/join-calls", {"join_calls": False}),
         (
             "POST",
-            "/api/people/self/push-subscriptions",
+            f"/api/projects/ui/projects/{project}/transitions",
+            {"kind": "paused"},
+        ),
+        ("POST", f"/api/projects/ui/projects/{project}/membership", None),
+        ("DELETE", f"/api/projects/ui/projects/{project}/membership", None),
+        (
+            "POST",
+            f"/api/projects/ui/projects/{project}/draft/blocks/Q1/answer",
+            {"answer": "A"},
+        ),
+        ("POST", f"/api/projects/ui/projects/{project}/draft/blocks/A1/done", {}),
+        (
+            "POST",
+            f"/api/projects/ui/projects/{project}/chat/messages",
+            {"words": "Hello"},
+        ),
+        ("POST", f"/api/projects/ui/projects/{project}/chat/stop", None),
+        ("PUT", f"/api/projects/ui/projects/{project}/chat/read", None),
+        ("POST", f"/api/projects/ui/items/{item}/blocks/Q1/answer", {"answer": "A"}),
+        ("POST", f"/api/projects/ui/items/{item}/blocks/A1/done", {}),
+        ("POST", f"/api/projects/ui/items/{item}/done", None),
+        ("POST", f"/api/projects/ui/items/{item}/read", None),
+        ("POST", f"/api/projects/ui/items/{item}/reviewed", None),
+        ("POST", f"/api/projects/ui/items/{item}/take-over", None),
+        ("POST", f"/api/projects/ui/items/{item}/cancel", None),
+        ("POST", f"/api/projects/ui/items/{item}/request", None),
+        ("POST", "/api/projects/ui/people/self/app-pages", {"project_id": None}),
+        (
+            "PUT",
+            f"/api/projects/ui/people/self/app-pages/{NO_ROW}",
+            {"project_id": None},
+        ),
+        ("POST", f"/api/projects/ui/people/self/app-pages/{NO_ROW}/away", None),
+        ("PUT", "/api/projects/ui/people/self/alarms", {"alarms": False}),
+        ("PUT", "/api/projects/ui/people/self/join-calls", {"join_calls": False}),
+        (
+            "POST",
+            "/api/projects/ui/people/self/push-subscriptions",
             {
                 "endpoint": PHONE,
                 "keys": {"p256dh": BROWSER_P256DH, "auth": BROWSER_AUTH},
             },
         ),
-        ("DELETE", f"/api/people/self/push-subscriptions?endpoint={PHONE}", None),
-        ("POST", "/api/quota-overrules", {"kind": "allowance"}),
-        ("POST", "/api/quota-overrules", {"kind": "run_out", "ahead_of": 0.9}),
-        ("POST", "/api/quota-overrules/1/take-back", None),
-        ("POST", f"/api/sessions/{work}/stop", None),
+        (
+            "DELETE",
+            f"/api/projects/ui/people/self/push-subscriptions?endpoint={PHONE}",
+            None,
+        ),
+        ("POST", "/api/projects/ui/quota-overrules", {"kind": "allowance"}),
+        (
+            "POST",
+            "/api/projects/ui/quota-overrules",
+            {"kind": "run_out", "ahead_of": 0.9},
+        ),
+        ("POST", "/api/projects/ui/quota-overrules/1/take-back", None),
+        ("POST", f"/api/projects/ui/sessions/{work}/stop", None),
     ]
 
 
@@ -213,18 +237,18 @@ class TestAPersonsWrites:
         service_user: User,
         person: User,
     ) -> None:
-        made = client.post("/api/testing/projects", json={"members": ["ada"]})
+        made = client.post("/api/projects/testing/projects", json={"members": ["ada"]})
         project_id = made.get_json()["id"]
         _sign_in(client, service_user)
 
         reads = [
             client.get(path).status_code
             for path in (
-                "/api/people/self",
-                "/api/projects",
-                f"/api/projects/{project_id}",
-                f"/api/projects/{project_id}/timeline",
-                f"/api/projects/{project_id}/chats",
+                "/api/projects/ui/people/self",
+                "/api/projects/projects",
+                f"/api/projects/projects/{project_id}",
+                f"/api/projects/ui/projects/{project_id}/timeline",
+                f"/api/projects/ui/projects/{project_id}/chats",
             )
         ]
 

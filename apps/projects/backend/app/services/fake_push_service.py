@@ -2,7 +2,7 @@
 
 A WSGI application the real `WebPushService` reaches by a subscription's
 endpoint: served on a thread under pytest (`tests/support/fake_push_service.py`),
-and mounted for Playwright under `/api/testing/push-service`
+and mounted for Playwright under `/api/projects/testing/push-service`
 (`app/api/testing_push_service.py`). It plays a browser and its push service
 at once: it issues subscriptions whose endpoints are its own, keeps each
 browser's private key and secret, and decrypts what each push carries, so a

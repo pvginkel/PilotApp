@@ -1,6 +1,6 @@
 /**
  * The dot on Chat's tab (F175.4): whether any chat holds a reply the signed-in person has not seen,
- * as GET /api/standalone-chats/unread says over every chat, by the rule a row's `unread` follows; so
+ * as GET /api/projects/ui/chat/unread says over every chat, by the rule a row's `unread` follows; so
  * the same on every device of the person's and each person's own. It is read from the page's load,
  * whether Chat has shown or not, and read again as a chat moves (`standalone_chat_changed`: a turn's
  * end and a chat made, which every person hears, and the person's own read mark, which their own
@@ -33,7 +33,7 @@ export function useChatTabDot(): boolean {
   const query = useQuery({
     queryKey: KEY,
     queryFn: async ({ signal }) => {
-      const { data, error, response } = await api.GET('/api/standalone-chats/unread', { signal });
+      const { data, error, response } = await api.GET('/api/projects/ui/chat/unread', { signal });
       if (error !== undefined) throw toApiError(error, response.status);
       return data.unread;
     },

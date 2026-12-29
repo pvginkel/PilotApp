@@ -1,4 +1,7 @@
-"""/api/testing/{people,environments,projects}: the record's states the UI cannot make (TEST-6): people, service users, environments and projects, among them every project the list shows archived at once by its flag alone and brought back so, and the handbook an open project is born with."""
+"""/api/projects/testing/{people,environments,projects}: the record's states the UI
+cannot make (TEST-6): people, service users, environments and projects, among them every
+project the list shows archived at once by its flag alone and brought back so, and the
+handbook an open project is born with."""
 
 import uuid
 from typing import Any
@@ -369,7 +372,7 @@ class TestCreateProject:
         project_id = _make(client, name="Camp", state=state)
         slug = session.get_one(Project, uuid.UUID(project_id)).slug
 
-        response = client.get(f"/api/projects/{project_id}/{document}")
+        response = client.get(f"/api/projects/ui/projects/{project_id}/{document}")
 
         assert (response.status_code, response.get_json()) == (
             200,
@@ -387,7 +390,10 @@ class TestCreateProject:
     ) -> None:
         project_id = _make(client, name="Camp", state="draft")
 
-        assert client.get(f"/api/projects/{project_id}/{document}").status_code == 404
+        assert (
+            client.get(f"/api/projects/ui/projects/{project_id}/{document}").status_code
+            == 404
+        )
 
     def test_a_name_whose_draft_has_a_fault_is_refused(
         self, client: FlaskClient
@@ -468,7 +474,7 @@ class TestCreatePlanSave:
 
 
 def _listed(client: FlaskClient) -> list[dict[str, Any]]:
-    response = client.get("/api/projects?archived=false")
+    response = client.get("/api/projects/ui/projects?archived=false")
     assert response.status_code == 200, response.get_json()
     projects: list[dict[str, Any]] = response.get_json()["projects"]
     return projects

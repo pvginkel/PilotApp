@@ -1,6 +1,7 @@
 /**
- * The week's usage, which the usage ring and its popover show (F196), as GET /api/usage reads it
- * and the server's `usage_changed`, the same body, tells it as it moves (`use-told-read.ts`).
+ * The week's usage, which the usage ring and its popover show (F196), as GET /api/projects/ui/usage
+ * reads it and the server's `usage_changed`, the same body, tells it as it moves
+ * (`use-told-read.ts`).
  */
 
 import { useToldRead } from '@/hooks/use-told-read';

@@ -1,4 +1,5 @@
-"""/api/projects: a project's timeline and the time its running work still takes (F156.8), as the signed-in person reads them (F3, D012)."""
+"""/api/projects/ui/projects: a project's timeline and the time its running work still
+takes (F156.8), as the signed-in person reads them (F3, D012)."""
 
 import base64
 import uuid

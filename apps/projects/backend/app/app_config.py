@@ -55,7 +55,7 @@ class AppEnvironment(BaseSettings):
     )
     SYNC_TOKEN: str = Field(
         default="",
-        description="The store sidecar's bearer for /api/sync; empty refuses every sync call",
+        description="The store sidecar's bearer for /api/projects/sync; empty refuses every sync call",
     )
     STORE_ENVIRONMENT_ID: str = Field(
         default="",
@@ -68,14 +68,14 @@ class AppEnvironment(BaseSettings):
         default="",
         description=(
             "YouTrack's webhook token, which each delivery to "
-            "/api/tracker-events/youtrack carries in X-YouTrack-Token; empty "
+            "/api/projects/tracker-events/youtrack carries in X-YouTrack-Token; empty "
             "refuses every delivery"
         ),
     )
     COLLECTOR_TOKEN: str = Field(
         default="",
         description=(
-            "The collector's bearer for /api/collector; empty refuses every "
+            "The collector's bearer for /api/projects/collector; empty refuses every "
             "call of a collector's"
         ),
     )
@@ -391,14 +391,14 @@ class AppEnvironment(BaseSettings):
         default=False,
         description=(
             "Testing mode alone: the pool guard on the app's pools, its "
-            "nestings taken at /api/testing/pool-guard (Playwright's backends)"
+            "nestings taken at /api/projects/testing/pool-guard (Playwright's backends)"
         ),
     )
     STATEMENT_CAP: bool = Field(
         default=False,
         description=(
             "Testing mode alone: the statement cap on the app's engines, the "
-            "statements over it taken at /api/testing/statement-cap "
+            "statements over it taken at /api/projects/testing/statement-cap "
             "(Playwright's backends)"
         ),
     )
@@ -652,12 +652,12 @@ class AppSettings(BaseModel):
 
     pool_guard: bool = False
     """The pool guard on the app's pools (app/utils/pool_guard.py), its
-    nestings taken at /api/testing/pool-guard: Playwright's backends, in
+    nestings taken at /api/projects/testing/pool-guard: Playwright's backends, in
     testing mode alone."""
 
     statement_cap: bool = False
     """The statement cap on the app's engines (app/utils/statement_cap.py),
-    the statements over it taken at /api/testing/statement-cap: Playwright's
+    the statements over it taken at /api/projects/testing/statement-cap: Playwright's
     backends, in testing mode alone."""
 
     def dump_for_logging(self) -> dict[str, str]:

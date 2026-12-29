@@ -22,7 +22,7 @@ type Hold = 'words' | 'write';
 async function deployed(page: Page, backendUrl: string, deploymentSse: DeploymentSseHelper): Promise<() => Promise<void>> {
   const { requestId } = await deploymentSse.ensureConnected();
   const send = async (version: string) => {
-    const response = await page.request.post(`${backendUrl}/api/testing/deployments/version`, {
+    const response = await page.request.post(`${backendUrl}/api/projects/testing/deployments/version`, {
       data: { request_id: requestId, version },
     });
     expect(response.ok()).toBe(true);
@@ -77,7 +77,7 @@ test.describe('A new version', () => {
 
     // The console closes on the block's Send, before the page has its answer's, which is held until the
     // page has said that the reload waits for it.
-    const land = await holdAnswers(page, '/api/items/*/blocks/*/answer');
+    const land = await holdAnswers(page, '/api/projects/ui/items/*/blocks/*/answer');
     await block.answerSend.click();
     await expect(block.console).toHaveCount(0);
     await held(page, 'write');

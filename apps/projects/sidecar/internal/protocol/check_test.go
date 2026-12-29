@@ -17,7 +17,7 @@ func TestCheckPostsTheFolderAndTheWait(t *testing.T) {
 		t.Fatal(err)
 	}
 	check := <-requests
-	if check.request.Method != http.MethodPost || check.request.URL.Path != "/api/sync/check" {
+	if check.request.Method != http.MethodPost || check.request.URL.Path != "/api/projects/sync/check" {
 		t.Errorf("got %s %s", check.request.Method, check.request.URL.Path)
 	}
 	for name, value := range map[string]string{

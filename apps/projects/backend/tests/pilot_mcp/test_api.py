@@ -262,7 +262,10 @@ class TestPilotProjectsApi:
         await api.aclose()
 
         [request] = asked
-        assert str(request.url) == "http://localhost:3501/api/projects?archived=false"
+        assert (
+            str(request.url)
+            == "http://localhost:3501/api/projects/projects?archived=false"
+        )
         assert request.headers["authorization"] == "Bearer a-token"
 
     @pytest.mark.parametrize(
@@ -330,7 +333,7 @@ class TestPilotProjectsApi:
         [request] = asked
         assert (request.method, str(request.url)) == (
             "POST",
-            "http://localhost:3501/api/projects",
+            "http://localhost:3501/api/projects/projects",
         )
         assert json.loads(request.content) == sent
         assert request.headers["authorization"] == "Bearer a-token"

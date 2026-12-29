@@ -11,7 +11,7 @@ import { test, expect } from '../support/fixtures';
 import { waitTestEvent } from '../support/helpers';
 import type { FormTestEvent } from '@/lib/test/test-events';
 
-const SUBSCRIPTIONS = '/api/people/self/push-subscriptions';
+const SUBSCRIPTIONS = '/api/projects/ui/people/self/push-subscriptions';
 
 test.describe("The notifications' offer", () => {
   test('Turn on asks the permission from its tap and writes the subscription; it never shows again', { tag: ['@core', '@wire'] }, async ({ page, people, shell, profile, browserPush }) => {

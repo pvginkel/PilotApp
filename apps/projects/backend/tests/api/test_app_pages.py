@@ -1,4 +1,4 @@
-"""/api/people/self/app-pages: a page's first beat, its beats after and its
+"""/api/projects/ui/people/self/app-pages: a page's first beat, its beats after and its
 away (F147; DB 312)."""
 
 import uuid
@@ -14,7 +14,7 @@ from app.models import AppPage, Project, User
 from app.models.reference import UserKind
 from app.services.app_page_service import EXPIRY_SECONDS
 
-PAGES = "/api/people/self/app-pages"
+PAGES = "/api/projects/ui/people/self/app-pages"
 
 
 def _sign_in(
@@ -23,7 +23,7 @@ def _sign_in(
     roles: tuple[str, ...] = ("editor",),
 ) -> None:
     response = client.post(
-        "/api/testing/auth/session",
+        "/api/projects/testing/auth/session",
         json={
             "subject": subject,
             "name": "Ada Example",

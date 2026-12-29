@@ -24,9 +24,9 @@ recommend: Dome
 ```
 """
 
-ANSWER = "/api/testing/sync/answer"
+ANSWER = "/api/projects/testing/sync/answer"
 
-MANIFEST = "/api/testing/sync/manifest"
+MANIFEST = "/api/projects/testing/sync/manifest"
 
 
 def _bear_item(
@@ -67,7 +67,7 @@ class TestTestingSyncGuard:
 
 
 class TestTestingSyncAnswer:
-    """`POST /api/testing/sync/answer`."""
+    """`POST /api/projects/testing/sync/answer`."""
 
     def test_the_answer_is_written_into_the_file_and_streamed(
         self,
@@ -142,7 +142,7 @@ class TestTestingSyncAnswer:
 
 
 class TestTestingSyncManifest:
-    """`POST /api/testing/sync/manifest`."""
+    """`POST /api/projects/testing/sync/manifest`."""
 
     def test_the_manifest_event_reaches_the_stream(
         self, client: FlaskClient, fake_sidecar: FakeSidecar

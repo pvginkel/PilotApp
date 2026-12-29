@@ -58,7 +58,7 @@ test.describe('Options', () => {
     await expect(dashboard.seriesSaid).toHaveText(/ · band: rolling median and IQR of the previous 5 Pilot turns, from the \w+ on$/);
     const rolled = `${state}&roll=5,15`;
     expect(stateOf(page)).toBe(rolled);
-    expect(reads()).toEqual([`/api/dashboard/series ${rolled}`]);
+    expect(reads()).toEqual([`/api/projects/ui/dashboard/series ${rolled}`]);
 
     await dashboard.option('cols').click();
     await expect(cost.columns).toHaveCount(0);

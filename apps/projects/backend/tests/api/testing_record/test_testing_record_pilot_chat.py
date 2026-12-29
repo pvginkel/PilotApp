@@ -1,4 +1,4 @@
-"""/api/testing: the brain's acts through a project's open chat (TEST-6)."""
+"""/api/projects/testing: the brain's acts through a project's open chat (TEST-6)."""
 
 import uuid
 from datetime import UTC, datetime
@@ -506,9 +506,9 @@ class TestCreateChatFinish:
         assert (project.state_code, project.archived) == (ProjectState.FINISHED, True)
         kinds = [
             item["kind"]
-            for item in client.get(f"/api/projects/{project_id}/timeline").get_json()[
-                "items"
-            ]
+            for item in client.get(
+                f"/api/projects/ui/projects/{project_id}/timeline"
+            ).get_json()["items"]
         ]
         assert "archive_question" not in kinds
 
@@ -529,7 +529,9 @@ class TestCreateChatFinish:
         assert response.get_json() == {"effect": "Finished · Camp"}
         project = session.get_one(Project, uuid.UUID(project_id))
         assert (project.state_code, project.archived) == (ProjectState.FINISHED, False)
-        timeline = client.get(f"/api/projects/{project_id}/timeline").get_json()
+        timeline = client.get(
+            f"/api/projects/ui/projects/{project_id}/timeline"
+        ).get_json()
         assert timeline["items"][-1]["kind"] == "archive_question"
 
     def test_an_unknown_project_is_not_found(self, client: FlaskClient) -> None:

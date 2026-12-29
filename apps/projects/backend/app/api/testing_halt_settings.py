@@ -17,7 +17,7 @@ from app.services.usage_halts import UsageHalts
 from app.utils.spectree_config import api
 
 testing_halt_settings_bp = Blueprint(
-    "testing_halt_settings", __name__, url_prefix="/api/testing/halt-settings"
+    "testing_halt_settings", __name__, url_prefix="/api/projects/testing/halt-settings"
 )
 
 

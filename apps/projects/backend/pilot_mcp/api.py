@@ -4,18 +4,19 @@
   (`app/api/pilot_store.py`) call the tools' routes under the bearer the
   tool's caller presented, which the API resolves to its Session, with the
   call's tool-use id where it has one.
-- `pilot-projects`' calls the API's own routes under `/api/`, under the
-  service user's token (`credential.py`) and never the caller's bearer, which
+- `pilot-projects`' calls the API's external routes, under `/api/projects/`
+  and never the screen's own under `/api/projects/ui/`, under the service
+  user's token (`credential.py`) and never the caller's bearer, which
   its door has checked (F150.13), with the caller's environment and session
   as the call's two headers carried them. Its lists of items and files are
   paged here, as KubeCoder's fleet adapter pages its own: their routes answer
-  a list whole. A conversation's tools call `/api/conversations`
+  a list whole. A conversation's tools call `/api/projects/conversations`
   (`app/api/conversations.py`), which reads whose a conversation is from
   those two headers; a message whose send failed is its tool's error. The
-  load of the workflow's views and ratios calls `/api/dashboard/workflow`
+  load of the workflow's views and ratios calls `/api/projects/dashboard/workflow`
   (`app/api/dashboard_store.py`), which takes the service user alone. The
   four data tools each call a route of the dashboard's query engine,
-  `/api/dashboard/things`, `…/digest`, `…/words` and `…/master-data`
+  `/api/projects/dashboard/things`, `…/digest`, `…/words` and `…/master-data`
   (`app/api/dashboard_data.py`), and pass its answer on as it words it, its cap
   the route's own. `get_response` alone holds its call (F150.10): it asks
   the API where the conversation stands every `POLL_SECONDS`, each ask
@@ -474,7 +475,9 @@ class PilotProjectsApi:
 
     async def list_projects(self, caller: Caller, archived: bool) -> Projects:
         answer = await self._get(
-            "/api/projects", caller, {"archived": "true" if archived else "false"}
+            "/api/projects/projects",
+            caller,
+            {"archived": "true" if archived else "false"},
         )
         return Projects(
             projects=[
@@ -490,7 +493,9 @@ class PilotProjectsApi:
         )
 
     async def get_project(self, caller: Caller, project: str) -> ProjectHead:
-        head = await self._get("/api/projects/head", caller, {"address": project})
+        head = await self._get(
+            "/api/projects/projects/head", caller, {"address": project}
+        )
         # A finished project's settings as at its finish, not its switches,
         # which its Finish turned off (F150.7).
         finished_with = head["finished_with"]
@@ -539,7 +544,7 @@ class PilotProjectsApi:
             for name, on in (("autopilot", autopilot), ("unattended", unattended))
             if on
         }
-        draft = await self._send("POST", "/api/projects", caller, body=body)
+        draft = await self._send("POST", "/api/projects/projects", caller, body=body)
         return StartedProject(id=draft["id"], folder=draft["address"], url=draft["url"])
 
     async def list_items(
@@ -554,7 +559,7 @@ class PilotProjectsApi:
     ) -> Items:
         query = {"address": project, "open": "true" if open_only else "false"}
         answer = await self._get(
-            "/api/projects/items", caller, query | _given(kind=kind)
+            "/api/projects/projects/items", caller, query | _given(kind=kind)
         )
         page, total, more = _page(answer["items"], offset, limit)
         return Items(
@@ -569,7 +574,7 @@ class PilotProjectsApi:
     async def list_files(
         self, caller: Caller, path: str, offset: int, limit: int
     ) -> FileListing:
-        answer = await self._get("/api/tree/entries", caller, {"path": path})
+        answer = await self._get("/api/projects/tree/entries", caller, {"path": path})
         page, total, more = _page(answer["entries"], offset, limit)
         return FileListing(
             files=[
@@ -583,7 +588,9 @@ class PilotProjectsApi:
     async def find_files(
         self, caller: Caller, pattern: str, offset: int, limit: int
     ) -> FoundFiles:
-        answer = await self._get("/api/tree/matches", caller, {"pattern": pattern})
+        answer = await self._get(
+            "/api/projects/tree/matches", caller, {"pattern": pattern}
+        )
         page, total, more = _page(answer["paths"], offset, limit)
         return FoundFiles(
             pattern=pattern, files=page, total_count=total, limit_hit=more
@@ -606,20 +613,24 @@ class PilotProjectsApi:
         query = {"path": path} | {
             name: str(number) for name, number in lines.items() if number is not None
         }
-        return FileText.model_validate(await self._get("/api/tree/text", caller, query))
+        return FileText.model_validate(
+            await self._get("/api/projects/tree/text", caller, query)
+        )
 
     async def find_repositories(
         self, caller: Caller, text: str | None
     ) -> RepositoryIndex:
         return RepositoryIndex.model_validate(
-            await self._get("/api/repositories", caller, _given(q=text))
+            await self._get("/api/projects/repositories", caller, _given(q=text))
         )
 
     async def start_conversation(
         self, caller: Caller, project: str, text: str
     ) -> Conversation:
         body = {"address": project, "words": text}
-        opened = await self._send("POST", "/api/conversations", caller, body=body)
+        opened = await self._send(
+            "POST", "/api/projects/conversations", caller, body=body
+        )
         return _conversation(opened)
 
     async def send(
@@ -628,7 +639,7 @@ class PilotProjectsApi:
         """A message whose send failed is the tool's error, the Turn's own."""
         turn = await self._send(
             "POST",
-            f"/api/conversations/{conversation}/messages",
+            f"/api/projects/conversations/{conversation}/messages",
             caller,
             body={"words": text},
         )
@@ -640,13 +651,15 @@ class PilotProjectsApi:
         self, caller: Caller, conversation: uuid.UUID
     ) -> Conversation:
         return _conversation(
-            await self._get(f"/api/conversations/{conversation}", caller, {})
+            await self._get(f"/api/projects/conversations/{conversation}", caller, {})
         )
 
     async def list_conversations(
         self, caller: Caller, project: str | None
     ) -> Conversations:
-        answer = await self._get("/api/conversations", caller, _given(address=project))
+        answer = await self._get(
+            "/api/projects/conversations", caller, _given(address=project)
+        )
         return Conversations(
             conversations=[_conversation(row) for row in answer["conversations"]]
         )
@@ -654,7 +667,7 @@ class PilotProjectsApi:
     async def interrupt(self, caller: Caller, conversation: uuid.UUID) -> Conversation:
         return _conversation(
             await self._send(
-                "POST", f"/api/conversations/{conversation}/interrupt", caller
+                "POST", f"/api/projects/conversations/{conversation}/interrupt", caller
             )
         )
 
@@ -662,7 +675,9 @@ class PilotProjectsApi:
         self, caller: Caller, conversation: uuid.UUID
     ) -> Conversation:
         return _conversation(
-            await self._send("POST", f"/api/conversations/{conversation}/end", caller)
+            await self._send(
+                "POST", f"/api/projects/conversations/{conversation}/end", caller
+            )
         )
 
     async def get_response(
@@ -678,7 +693,7 @@ class PilotProjectsApi:
         answered at once, and `still_running` told every `PROGRESS_SECONDS`
         meanwhile. A reply read `running` before the wait is over, a turn
         started since the ask, is waited on."""
-        path = f"/api/conversations/{conversation}"
+        path = f"/api/projects/conversations/{conversation}"
         started = self._clock.now()
         reported = started
         while True:
@@ -714,7 +729,9 @@ class PilotProjectsApi:
             "ratios": [ratio.model_dump(exclude_none=True) for ratio in ratios],
         }
         return LoadedWorkflow.model_validate(
-            await self._send("PUT", "/api/dashboard/workflow", caller, body=body)
+            await self._send(
+                "PUT", "/api/projects/dashboard/workflow", caller, body=body
+            )
         )
 
     async def find_work(
@@ -722,7 +739,7 @@ class PilotProjectsApi:
     ) -> FoundWork:
         query = {"words": words} | _given(kind=kind, project=project)
         return FoundWork.model_validate(
-            await self._get("/api/dashboard/things", caller, query)
+            await self._get("/api/projects/dashboard/things", caller, query)
         )
 
     async def read_work(
@@ -734,7 +751,7 @@ class PilotProjectsApi:
     ) -> WorkDigest:
         query = {"thing": thing, "gap_min": str(gap_min)} | _listed(sections=sections)
         return WorkDigest.model_validate(
-            await self._get("/api/dashboard/digest", caller, query)
+            await self._get("/api/projects/dashboard/digest", caller, query)
         )
 
     async def read_view(
@@ -742,7 +759,7 @@ class PilotProjectsApi:
     ) -> ViewInWords:
         query = {"state": state, "rows": str(rows)} | _listed(things=things)
         return ViewInWords.model_validate(
-            await self._get("/api/dashboard/words", caller, query)
+            await self._get("/api/projects/dashboard/words", caller, query)
         )
 
     async def describe_data(
@@ -760,7 +777,7 @@ class PilotProjectsApi:
             | _given(dimension=dimension, state=state, words=words)
         )
         return MasterData.model_validate(
-            await self._get("/api/dashboard/master-data", caller, query)
+            await self._get("/api/projects/dashboard/master-data", caller, query)
         )
 
     async def _get(self, path: str, caller: Caller, query: Query) -> Any:

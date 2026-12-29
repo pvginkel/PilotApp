@@ -73,10 +73,10 @@ class FakeSidecar:
         self._frames = None
 
     def events(self) -> TestResponse:
-        """`GET /api/sync/events` as the sidecar sends it, read a frame at a
+        """`GET /api/projects/sync/events` as the sidecar sends it, read a frame at a
         time; closing it is the sidecar going."""
         return self.client.get(
-            "/api/sync/events", headers=sync_headers(), buffered=False
+            "/api/projects/sync/events", headers=sync_headers(), buffered=False
         )
 
     def put(
@@ -86,7 +86,7 @@ class FakeSidecar:
         base_hash: str | None,
         session: str | None = None,
     ) -> TestResponse:
-        """`PUT /api/sync/files/<path>` as the sidecar sends it, `session` the
+        """`PUT /api/projects/sync/files/<path>` as the sidecar sends it, `session` the
         one holding the path's project folder's write lock, if any."""
         headers = {
             **sync_headers(),
@@ -98,23 +98,23 @@ class FakeSidecar:
         return self.client.put(_url(path), data=content, headers=headers)
 
     def get(self, path: str) -> TestResponse:
-        """`GET /api/sync/files/<path>` as the sidecar sends it."""
+        """`GET /api/projects/sync/files/<path>` as the sidecar sends it."""
         return self.client.get(_url(path), headers=sync_headers())
 
     def post_manifest(
         self, tree: dict[str, str], shadow: dict[str, str]
     ) -> TestResponse:
-        """`POST /api/sync/manifest` as the sidecar sends it."""
+        """`POST /api/projects/sync/manifest` as the sidecar sends it."""
         return self.client.post(
-            "/api/sync/manifest",
+            "/api/projects/sync/manifest",
             json={"tree": tree, "shadow": shadow},
             headers=sync_headers(),
         )
 
     def post_check(self, folder: str, wait_seconds: float) -> TestResponse:
-        """`POST /api/sync/check` as the sidecar sends it."""
+        """`POST /api/projects/sync/check` as the sidecar sends it."""
         return self.client.post(
-            "/api/sync/check",
+            "/api/projects/sync/check",
             json={"folder": folder, "wait_seconds": wait_seconds},
             headers=sync_headers(),
         )
@@ -320,7 +320,7 @@ def sync_headers() -> dict[str, str]:
 
 
 def _url(path: str) -> str:
-    return f"/api/sync/files/{quote(path)}"
+    return f"/api/projects/sync/files/{quote(path)}"
 
 
 def _sha256(content: bytes) -> str:

@@ -1,7 +1,7 @@
 /**
  * The copy button of an exception's toast (toast.tsx), where the backend allows internal detail: it
  * stands in the icon's place, and a press puts the toast's words and the error's diagnostics on the
- * clipboard. That the app's own toast has it, by what GET /api/ui-setup answers, is
+ * clipboard. That the app's own toast has it, by what GET /api/projects/ui/ui-setup answers, is
  * tests/infrastructure/toast/toast-diagnostics.spec.ts's.
  */
 

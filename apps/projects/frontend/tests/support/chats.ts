@@ -5,15 +5,16 @@
  * hold the store repo, every chat session's cwd, and the project's folder, which the fake requires
  * of a boxed create (TD §4.2). A store's update
  * (store-update.ts) resets the store, clearing its tree: `ready()` puts back what it holds. A message is sent as a
- * person sends it (POST /api/projects/<id>/chat/messages): by the signed-in person, or by another
+ * person sends it (POST /api/projects/ui/projects/<id>/chat/messages): by the signed-in person, or by another
  * person on a connection of their own (`other()`); or through the composer, after `opening()`, a
  * new project's first message after `openingNew()`. A
  * chat's start creates its headless session in the store, `claude-<n>` in the order the backend
  * creates them there; `start()` and `opening()` name it, and the spec plays its turns through
  * `controller` once it is working. While a turn is in flight, `answer()` records a person's answer
- * to a block as the chat's brain records it (POST /api/testing/projects/<id>/chat/answers), the
+ * to a block as the chat's brain records it (POST /api/projects/testing/projects/<id>/chat/answers), the
  * place *In the chat* goes to, and `finish()` finishes the project as the chat's brain does (POST
- * /api/testing/projects/<id>/chat/finish). The pre-ruling pass a worker's run's end places runs in the store
+ * /api/projects/testing/projects/<id>/chat/finish). The pre-ruling pass a worker's run's end places runs in the
+ * store
  * too: `passing()` ends it, and `pass()` holds it running until the spec ends it.
  */
 
@@ -67,36 +68,36 @@ export class OtherPerson {
 
   static async signIn(playwright: PlaywrightWorkerArgs['playwright'], backendUrl: string, name: string, handle: string): Promise<OtherPerson> {
     const request = await playwright.request.newContext({ baseURL: backendUrl });
-    const session = await request.post('/api/testing/auth/session', { data: { subject: `other-${randomUUID()}`, name, roles: ['editor'] } });
+    const session = await request.post('/api/projects/testing/auth/session', { data: { subject: `other-${randomUUID()}`, name, roles: ['editor'] } });
     expect(session.ok(), await session.text()).toBe(true);
-    const chosen = await request.post('/api/people/self/handle', { data: { handle } });
+    const chosen = await request.post('/api/projects/ui/people/self/handle', { data: { handle } });
     expect(chosen.status(), await chosen.text()).toBe(201);
     return new OtherPerson(request, handle);
   }
 
   /** A message of theirs to the project's chat. */
   async send(projectId: string, words: string): Promise<Sent> {
-    const response = await this.request.post(`/api/projects/${projectId}/chat/messages`, { data: { words } });
+    const response = await this.request.post(`/api/projects/ui/projects/${projectId}/chat/messages`, { data: { words } });
     expect(response.status(), await response.text()).toBe(201);
     return (await response.json()) as Sent;
   }
 
   /** A first Send of theirs on Chat's screen, which makes a chat (F179.3). */
   async startChat(data: FirstSend): Promise<StandaloneChat> {
-    const response = await this.request.post('/api/standalone-chats', { data });
+    const response = await this.request.post('/api/projects/ui/chat', { data });
     expect(response.status(), await response.text()).toBe(201);
     return (await response.json()) as StandaloneChat;
   }
 
   /** A message of theirs to a chat of Chat's. */
   async sendChat(chatId: string, words: string): Promise<void> {
-    const response = await this.request.post(`/api/standalone-chats/${chatId}/messages`, { data: { words } });
+    const response = await this.request.post(`/api/projects/ui/chat/${chatId}/messages`, { data: { words } });
     expect(response.status(), await response.text()).toBe(201);
   }
 
   /** Their pick on a chat of Chat's whose environment is gone, which binds it to the environment (F180.5). */
   async bindChat(chatId: string, envId: string): Promise<void> {
-    const response = await this.request.put(`/api/standalone-chats/${chatId}/environment`, { data: { environment_id: envId } });
+    const response = await this.request.put(`/api/projects/ui/chat/${chatId}/environment`, { data: { environment_id: envId } });
     expect(response.status(), await response.text()).toBe(200);
   }
 
@@ -107,21 +108,21 @@ export class OtherPerson {
 
 /**
  * The store on the backend at `backendUrl`, once, before its first test: running and exempt in its
- * fake controller, then the store its record names (POST /api/testing/environments), through a
- * request context of the harness's own, signed in.
+ * fake controller, then the store its record names (POST /api/projects/testing/environments),
+ * through a request context of the harness's own, signed in.
  */
 export async function recordStore(playwright: PlaywrightWorkerArgs['playwright'], backendUrl: string): Promise<void> {
   const request = await playwright.request.newContext({ baseURL: backendUrl });
   try {
-    const added = await request.post('/api/testing/controller/fake/add-environment', {
+    const added = await request.post('/api/projects/testing/controller/fake/add-environment', {
       data: { env_id: STORE_ENVIRONMENT, repo: STORE_REPOSITORY, status: 'running', exempt: true },
     });
     expect(added.status(), await added.text()).toBe(204);
-    const session = await request.post('/api/testing/auth/session', {
+    const session = await request.post('/api/projects/testing/auth/session', {
       data: { subject: `harness-${randomUUID()}`, name: 'Harness', roles: ['editor'] },
     });
     expect(session.ok(), await session.text()).toBe(true);
-    const recorded = await request.post('/api/testing/environments', { data: { id: STORE_ENVIRONMENT, name: 'PilotProjects', store: true } });
+    const recorded = await request.post('/api/projects/testing/environments', { data: { id: STORE_ENVIRONMENT, name: 'PilotProjects', store: true } });
     expect(recorded.status(), await recorded.text()).toBe(201);
   } finally {
     await request.dispose();
@@ -153,7 +154,7 @@ export class Chats {
 
   /** A message of the signed-in person's to the project's chat. */
   async send(projectId: string, words: string): Promise<Sent> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/projects/${projectId}/chat/messages`, { data: { words } });
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/ui/projects/${projectId}/chat/messages`, { data: { words } });
     expect(response.status(), await response.text()).toBe(201);
     return (await response.json()) as Sent;
   }
@@ -231,7 +232,7 @@ export class Chats {
         await this.controller.finish(this.store, await running(), 'success', 'Pre-ruled.');
         await expect
           .poll(async () => {
-            const response = await this.page.request.get(`${this.backendUrl}/api/projects/${projectId}/timeline`);
+            const response = await this.page.request.get(`${this.backendUrl}/api/projects/ui/projects/${projectId}/timeline`);
             expect(response.status(), await response.text()).toBe(200);
             const { items } = (await response.json()) as Timeline;
             return items.filter((item) => item.work?.pilots_own && IN_FLIGHT.includes(item.work.state)).length;
@@ -258,7 +259,7 @@ export class Chats {
     person: string,
     { note, toolUseId }: { note?: string; toolUseId?: string } = {},
   ): Promise<void> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/projects/${projectId}/chat/answers`, {
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/projects/${projectId}/chat/answers`, {
       data: { block, value, for: person, note, tool_use_id: toolUseId },
     });
     expect(response.status(), await response.text()).toBe(201);
@@ -267,10 +268,11 @@ export class Chats {
   /**
    * The ask `item` called off on `person`'s word through the project's open chat, as its brain's
    * `cancel_ask` calls it off while its turn is in flight (POST
-   * /api/testing/projects/<id>/chat/cancellations): the effect of the call `toolUseId` names.
+   * /api/projects/testing/projects/<id>/chat/cancellations): the effect of the call `toolUseId`
+   * names.
    */
   async cancel(projectId: string, item: string, person: string, { toolUseId }: { toolUseId?: string } = {}): Promise<void> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/projects/${projectId}/chat/cancellations`, {
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/projects/${projectId}/chat/cancellations`, {
       data: { item, for: person, tool_use_id: toolUseId },
     });
     expect(response.status(), await response.text()).toBe(201);
@@ -279,10 +281,11 @@ export class Chats {
   /**
    * The work item `item` stopped by Pilot through the project's open chat, as its brain's
    * `stop_work` stops it while its turn is in flight, and with `reason` closed for good in the same
-   * act (POST /api/testing/projects/<id>/chat/stops): the effect of the call `toolUseId` names.
+   * act (POST /api/projects/testing/projects/<id>/chat/stops): the effect of the call `toolUseId`
+   * names.
    */
   async stopWork(projectId: string, item: string, { reason, toolUseId }: { reason?: string; toolUseId?: string } = {}): Promise<void> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/projects/${projectId}/chat/stops`, {
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/projects/${projectId}/chat/stops`, {
       data: { item, reason, tool_use_id: toolUseId },
     });
     expect(response.status(), await response.text()).toBe(201);
@@ -293,7 +296,7 @@ export class Chats {
    * in flight (F86.5), with `archive` Finish and archive, the archive the turn's author's.
    */
   async finish(projectId: string, { archive = false } = {}): Promise<void> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/projects/${projectId}/chat/finish`, { data: { archive } });
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/projects/${projectId}/chat/finish`, { data: { archive } });
     expect(response.status(), await response.text()).toBe(201);
   }
 
@@ -304,19 +307,19 @@ export class Chats {
 
   /** The signed-in person stops Pilot's answer in the project's open chat (F44). */
   async stop(projectId: string): Promise<void> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/projects/${projectId}/chat/stop`);
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/ui/projects/${projectId}/chat/stop`);
     expect(response.status(), await response.text()).toBe(200);
   }
 
   /** The signed-in person has seen the project's chat to its end (F43). */
   async seen(projectId: string): Promise<void> {
-    const response = await this.page.request.put(`${this.backendUrl}/api/projects/${projectId}/chat/read`);
+    const response = await this.page.request.put(`${this.backendUrl}/api/projects/ui/projects/${projectId}/chat/read`);
     expect(response.status(), await response.text()).toBe(200);
   }
 
   /** The project's chats, as the signed-in person reads them. */
   async list(projectId: string): Promise<ChatList> {
-    const response = await this.page.request.get(`${this.backendUrl}/api/projects/${projectId}/chats`);
+    const response = await this.page.request.get(`${this.backendUrl}/api/projects/ui/projects/${projectId}/chats`);
     expect(response.status(), await response.text()).toBe(200);
     return (await response.json()) as ChatList;
   }

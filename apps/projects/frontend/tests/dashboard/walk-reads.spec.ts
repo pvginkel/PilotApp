@@ -34,12 +34,12 @@ async function tally(people: People, projects: Projects, collection: Collection)
   };
 }
 
-const ROWS = '/api/dashboard/rows';
+const ROWS = '/api/projects/ui/dashboard/rows';
 
-const COUNTS = '/api/dashboard/counts/quick-filters';
+const COUNTS = '/api/projects/ui/dashboard/counts/quick-filters';
 
 /** The routes the engine answers: the rows, the two counts' tasks and a dimension's values, a label's lookup among them. */
-const ENGINE = [ROWS, COUNTS, '/api/dashboard/counts/attributes', '/api/dashboard/values'];
+const ENGINE = [ROWS, COUNTS, '/api/projects/ui/dashboard/counts/attributes', '/api/projects/ui/dashboard/values'];
 
 /** A read's path, as `dashboard.dashboardReads()` records it. */
 const pathOf = (read: string) => read.split(' ')[0];
@@ -120,8 +120,8 @@ test.describe('One walk', () => {
 
     await heardAgain;
     await fetches.landed();
-    expect(withPane().map(pathOf).sort()).toEqual([COUNTS, ROWS, '/api/dashboard/values']);
-    expect(withPane().find((read) => pathOf(read) === '/api/dashboard/values')).toMatch(/ project$/);
+    expect(withPane().map(pathOf).sort()).toEqual([COUNTS, ROWS, '/api/projects/ui/dashboard/values']);
+    expect(withPane().find((read) => pathOf(read) === '/api/projects/ui/dashboard/values')).toMatch(/ project$/);
   });
 
   test('reads nothing while the browser page is hidden, and as it shows the rows and the counts, once each', { tag: '@cache' }, async ({ page, people, projects, collection, shell, dashboard, device, deploymentSse }) => {
@@ -169,7 +169,7 @@ test.describe('One walk', () => {
     const reads = dashboard.dashboardReads();
     const cancels = dashboard.cancels();
     await more();
-    const land = await holdAnswers(page, '/api/dashboard/*', '*by%3Dcall*');
+    const land = await holdAnswers(page, '/api/projects/ui/dashboard/*', '*by%3Dcall*');
     const underWay = Promise.all([page.waitForRequest(isRequestTo(ROWS)), page.waitForRequest(isRequestTo(COUNTS))]);
     const started = page.waitForResponse((response) => isRequestTo(COUNTS)(response.request()) && response.url().includes('by%3Dcall'));
     expect((await collection.walk()).announced).toBe(true);

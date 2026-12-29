@@ -38,7 +38,7 @@ const labelled = (dashboard: DashboardPage) => expect(dashboard.chipWords(dashbo
 
 /** The rows next answered. */
 const rowsAnswered = (page: Page) =>
-  page.waitForResponse((response: Response) => new URL(response.url()).pathname === '/api/dashboard/rows' && response.ok());
+  page.waitForResponse((response: Response) => new URL(response.url()).pathname === '/api/projects/ui/dashboard/rows' && response.ok());
 
 test.describe('The dashboard’s banner', () => {
   test('shows a refusal’s reason under the toolbar, the previous answer staying drawn; Retry asks again, and the banner closes', { tag: ['@core', '@wire'] }, async ({
@@ -143,7 +143,7 @@ test.describe('The dashboard’s banner', () => {
 
     await failed;
     // The query client's default asks a failed read again a second after it failed.
-    await expect(page.waitForRequest(isRequestTo('/api/dashboard/counts/quick-filters'), { timeout: 3_000 })).rejects.toThrow();
+    await expect(page.waitForRequest(isRequestTo('/api/projects/ui/dashboard/counts/quick-filters'), { timeout: 3_000 })).rejects.toThrow();
     expect(counts()).toHaveLength(1);
     await expect(dashboard.bannerText).toContainText(TIMED_OUT);
     await expect(misses).toHaveText('2');
@@ -201,7 +201,7 @@ test.describe('The dashboard’s banner', () => {
     const lookups: string[] = [];
     page.on('request', (request) => {
       const url = new URL(request.url());
-      if (url.pathname === '/api/dashboard/values') lookups.push(url.searchParams.get('search') ?? '');
+      if (url.pathname === '/api/projects/ui/dashboard/values') lookups.push(url.searchParams.get('search') ?? '');
     });
     await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`)}`);
     await expect(dashboard.bannerText).toContainText(TIMED_OUT);

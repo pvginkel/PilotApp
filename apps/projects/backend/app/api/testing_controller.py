@@ -1,6 +1,6 @@
 """The fake KubeCoder controller, mounted for Playwright (design 2 §12).
 
-A backend whose CONTROLLER_URL is its own `/api/testing/controller` drives the
+A backend whose CONTROLLER_URL is its own `/api/projects/testing/controller` drives the
 fake with no process added: the controller's routes, and the fake's verbs as
 `/fake/<verb>`, are served under that prefix. Guarded by
 reject_if_not_testing(): FLASK_ENV=testing on a stage other than prd.
@@ -15,7 +15,7 @@ from werkzeug.wrappers import Response
 from app.services.container import ServiceContainer
 from app.services.fake_controller import FakeController
 
-PREFIX = "/api/testing/controller"
+PREFIX = "/api/projects/testing/controller"
 
 testing_controller_bp = Blueprint("testing_controller", __name__, url_prefix=PREFIX)
 

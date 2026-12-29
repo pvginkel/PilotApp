@@ -70,8 +70,8 @@ export function useViewWrites() {
     mutationFn: async ({ view, on }: { view: SavedView; on: boolean }) => {
       const options = { params: { path: { view_id: view.id } }, headers };
       const { error, response } = on
-        ? await api.PUT('/api/dashboard/saved-views/{view_id}/star', options)
-        : await api.DELETE('/api/dashboard/saved-views/{view_id}/star', options);
+        ? await api.PUT('/api/projects/ui/dashboard/saved-views/{view_id}/star', options)
+        : await api.DELETE('/api/projects/ui/dashboard/saved-views/{view_id}/star', options);
       if (error !== undefined) throw toApiError(error, response.status);
     },
     // Taken at once, a star added last in the order starred.
@@ -87,7 +87,7 @@ export function useViewWrites() {
 
   const rename = useMutation({
     mutationFn: async ({ view, name }: { view: SavedView; name: string }) => {
-      const { data, error, response } = await api.PATCH('/api/dashboard/saved-views/{view_id}', {
+      const { data, error, response } = await api.PATCH('/api/projects/ui/dashboard/saved-views/{view_id}', {
         params: { path: { view_id: view.id } },
         body: { name },
         headers,
@@ -110,7 +110,7 @@ export function useViewWrites() {
 
   const remove = useMutation({
     mutationFn: async (view: SavedView) => {
-      const { error, response } = await api.DELETE('/api/dashboard/saved-views/{view_id}', { params: { path: { view_id: view.id } }, headers });
+      const { error, response } = await api.DELETE('/api/projects/ui/dashboard/saved-views/{view_id}', { params: { path: { view_id: view.id } }, headers });
       if (error !== undefined) throw toApiError(error, response.status);
     },
     onSuccess: (_, view) => {
@@ -139,8 +139,8 @@ export function useFavouriteWrites() {
   const favour = useMutation({
     mutationFn: async ({ menu, dimension, on }: { menu: Menu; dimension: string; on: boolean }) => {
       const { error, response } = on
-        ? await api.POST('/api/dashboard/favourites/dimensions', { body: { menu, dimension }, headers })
-        : await api.DELETE('/api/dashboard/favourites/dimensions', { params: { query: { menu, dimension } }, headers });
+        ? await api.POST('/api/projects/ui/dashboard/favourites/dimensions', { body: { menu, dimension }, headers })
+        : await api.DELETE('/api/projects/ui/dashboard/favourites/dimensions', { params: { query: { menu, dimension } }, headers });
       if (error !== undefined) throw toApiError(error, response.status);
     },
     onMutate: async ({ menu, dimension, on }) => {
@@ -168,7 +168,7 @@ export function useSaveView() {
   const savedViews = useSavedViews();
   return useMutation({
     mutationFn: async ({ name, state }: { tab: string; name: string; state: string }) => {
-      const { data, error, response } = await api.POST('/api/dashboard/saved-views', { body: { name, state }, headers });
+      const { data, error, response } = await api.POST('/api/projects/ui/dashboard/saved-views', { body: { name, state }, headers });
       if (error !== undefined) throw toApiError(error, response.status);
       return { ...data, made: response.status === 201 };
     },
@@ -198,7 +198,7 @@ export function useQuickFilterWrites() {
 
   const add = useMutation({
     mutationFn: async ({ label, chip }: { label: string; chip: string }) => {
-      const { data, error, response } = await api.POST('/api/dashboard/quick-filters', { body: { label, chip, amount: 'cost' }, headers });
+      const { data, error, response } = await api.POST('/api/projects/ui/dashboard/quick-filters', { body: { label, chip, amount: 'cost' }, headers });
       if (error !== undefined) throw toApiError(error, response.status);
       return data;
     },
@@ -212,7 +212,7 @@ export function useQuickFilterWrites() {
 
   const remove = useMutation({
     mutationFn: async (quickFilter: QuickFilter) => {
-      const { error, response } = await api.DELETE('/api/dashboard/quick-filters/{quick_filter_id}', { params: { path: { quick_filter_id: quickFilter.id } }, headers });
+      const { error, response } = await api.DELETE('/api/projects/ui/dashboard/quick-filters/{quick_filter_id}', { params: { path: { quick_filter_id: quickFilter.id } }, headers });
       if (error !== undefined) throw toApiError(error, response.status);
     },
     onSuccess: (_, quickFilter) => {
@@ -265,8 +265,8 @@ export function useRatioWrites() {
     mutationFn: async ({ ratio, body }: { ratio: CustomRatio | null; body: RatioWrite }) => {
       const { data, error, response } =
         ratio === null
-          ? await api.POST('/api/dashboard/custom-ratios', { body, headers })
-          : await api.PUT('/api/dashboard/custom-ratios/{ratio_id}', { params: { path: { ratio_id: ratio.id } }, body, headers });
+          ? await api.POST('/api/projects/ui/dashboard/custom-ratios', { body, headers })
+          : await api.PUT('/api/projects/ui/dashboard/custom-ratios/{ratio_id}', { params: { path: { ratio_id: ratio.id } }, body, headers });
       if (error !== undefined) throw toApiError(error, response.status);
       return data;
     },
@@ -283,7 +283,7 @@ export function useRatioWrites() {
 
   const remove = useMutation({
     mutationFn: async (ratio: CustomRatio) => {
-      const { error, response } = await api.DELETE('/api/dashboard/custom-ratios/{ratio_id}', { params: { path: { ratio_id: ratio.id } }, headers });
+      const { error, response } = await api.DELETE('/api/projects/ui/dashboard/custom-ratios/{ratio_id}', { params: { path: { ratio_id: ratio.id } }, headers });
       if (error !== undefined) throw toApiError(error, response.status);
     },
     onSuccess: (_, ratio) => {

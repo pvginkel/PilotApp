@@ -1,4 +1,4 @@
-"""Pilot's acts a spec makes through `/api/testing/` (TEST-6, D027): a work
+"""Pilot's acts a spec makes through `/api/projects/testing/` (TEST-6, D027): a work
 item placed and what its worker registers, attaches, publishes and gives,
 with Pilot's lines on its debrief; the brain's waits, their runs and their
 close; a pre-ruling pass's questions, notes, alerts and clarification run;

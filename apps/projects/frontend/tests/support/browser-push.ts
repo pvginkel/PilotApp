@@ -4,9 +4,9 @@
  * whatever is granted, so `install()`, before the page loads, gives the page a permission and a
  * PushManager of its own: the permission `default` until the page asks it, then the answer the
  * spec gave, and a subscription the backend's fake push service issues
- * (/api/testing/push-service/fake/subscribe), its endpoint the fake's. Both are kept in the page's
- * storage, as a browser keeps them across loads. Without `install()` the page has the shell's own:
- * its permission denied.
+ * (/api/projects/testing/push-service/fake/subscribe), its endpoint the fake's. Both are kept in
+ * the page's storage, as a browser keeps them across loads. Without `install()` the page has the
+ * shell's own: its permission denied.
  */
 
 import { expect, type Page } from '@playwright/test';
@@ -54,7 +54,7 @@ export class BrowserPush {
 
   async install({ permission = 'default', answer = 'granted' }: Install = {}): Promise<void> {
     await this.page.exposeFunction(SUBSCRIBE, async (applicationServerKey: string) => {
-      const response = await this.page.request.post(`${this.backendUrl}/api/testing/push-service/fake/subscribe`, {
+      const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/push-service/fake/subscribe`, {
         data: { application_server_key: applicationServerKey },
       });
       expect(response.status(), await response.text()).toBe(200);
@@ -116,7 +116,7 @@ export class BrowserPush {
   async pushes(): Promise<TakenPush[]> {
     const subscription = await this.subscription();
     expect(subscription, 'the browser holds no subscription').not.toBeNull();
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/push-service/fake/pushes`, {
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/push-service/fake/pushes`, {
       data: { endpoint: subscription!.endpoint },
     });
     expect(response.status(), await response.text()).toBe(200);

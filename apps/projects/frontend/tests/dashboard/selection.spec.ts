@@ -33,12 +33,12 @@ async function tally(people: People, projects: Projects, collection: Collection)
 /** The state the address names, its tab's id read off. */
 const stateOf = (page: Page) => decodeURIComponent(new URL(page.url()).hash.replace(/^#dash\/[^/=]+\//, ''));
 
-const ADDRESS = '/api/dashboard/address';
-const ROWS = '/api/dashboard/rows';
-const COUNTS = '/api/dashboard/counts/quick-filters';
-const ITEMS = '/api/dashboard/items';
+const ADDRESS = '/api/projects/ui/dashboard/address';
+const ROWS = '/api/projects/ui/dashboard/rows';
+const COUNTS = '/api/projects/ui/dashboard/counts/quick-filters';
+const ITEMS = '/api/projects/ui/dashboard/items';
 /** What the reader asks of `conversation`, one with a text the server cuts: its calls, its reading and its full texts. */
-const readsOf = (conversation: string) => ['calls', 'reading', 'reading/texts'].map((part) => `/api/dashboard/conversations/${conversation}/${part}`);
+const readsOf = (conversation: string) => ['calls', 'reading', 'reading/texts'].map((part) => `/api/projects/ui/dashboard/conversations/${conversation}/${part}`);
 
 /** The route of a read, as `dashboard.dashboardReads()` records it. */
 const pathOf = (read: string) => read.split(' ')[0];

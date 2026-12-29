@@ -1,4 +1,5 @@
-"""/api/testing: the debrief a work item gives, with Pilot's lines on that debrief (TEST-6)."""
+"""/api/projects/testing: the debrief a work item gives, with Pilot's lines on that
+debrief (TEST-6)."""
 
 import json
 import uuid
@@ -251,7 +252,7 @@ class TestCreateDebrief:
 
 @pytest.mark.usefixtures("person")
 class TestWriteNotable:
-    """`POST /api/testing/items/<id>/notable`: Pilot's lines on a work item's
+    """`POST /api/projects/testing/items/<id>/notable`: Pilot's lines on a work item's
     debrief, as the pass's `write_notable` writes them (DB 636)."""
 
     @pytest.fixture

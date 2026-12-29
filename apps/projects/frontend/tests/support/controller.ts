@@ -1,21 +1,21 @@
 /**
  * The worker's KubeCoder controller, for a spec: the fake its backend serves itself under
- * /api/testing/controller (design 2 §12; backend-env-extensions.ts points the backend at it). The
- * environments are those Pilot's starts create in it, read from the work item
+ * /api/projects/testing/controller (design 2 §12; backend-env-extensions.ts points the backend at
+ * it). The environments are those Pilot's starts create in it, read from the work item
  * (`Projects.environment()`), and the store, where chats run, which `chats.ts` adds; a spec drives
  * them and their headless sessions through the fake's verbs, POST
- * /api/testing/controller/fake/<verb>, which take no sign-in. A headless session in an environment
- * takes the lowest free name of `claude-1`, `claude-2`, …, as KubeCoder's do: one that ends, or whose
- * environment restarts, frees its name for the next. The lines a turn plays are the backend suite's
- * invented ones (`rawTurn()`). A process in an environment writes,
+ * /api/projects/testing/controller/fake/<verb>, which take no sign-in. A headless session in an
+ * environment takes the lowest free name of `claude-1`, `claude-2`, …, as KubeCoder's do: one that
+ * ends, or whose environment restarts, frees its name for the next. The lines a turn plays are the
+ * backend suite's invented ones (`rawTurn()`). A process in an environment writes,
  * deletes and reads its files as the controller's file endpoints serve them.
  *
  * The controller unreachable is a state the backend holds, which the gold bar reads (GET
- * /api/conditions): `outage()` returns once the backend reads it as asked. The subscription's usage
+ * /api/projects/ui/conditions): `outage()` returns once the backend reads it as asked. The subscription's usage
  * is the reading the fake serves on the fleet stream, with the usage endpoint's answer, an invented
  * one (`usage-answer.ts`), which the backend records: `usage()` returns once the backend's halts are
  * the ones its shares make at the backend's default limits, the week's none where the spec says that
- * an overrule lifts it, and its week's usage, which the usage ring reads (GET /api/usage), has the
+ * an overrule lifts it, and its week's usage, which the usage ring reads (GET /api/projects/ui/usage), has the
  * week's share, fresh. The fake's verbs that act on every environment, and the reading the backend recorded last, hold across the
  * worker's specs, so the fixture restores the controller after a spec that changed it
  * (`restore()`): every spec starts with the controller answering, the node under its cap and its limit configured, a create
@@ -87,7 +87,7 @@ export class Conditions {
 
   static async open(playwright: PlaywrightWorkerArgs['playwright'], backendUrl: string): Promise<Conditions> {
     const request = await playwright.request.newContext({ baseURL: backendUrl });
-    const response = await request.post('/api/testing/auth/session', {
+    const response = await request.post('/api/projects/testing/auth/session', {
       data: { subject: makeUnique('harness'), name: 'Harness', roles: ['editor'] },
     });
     expect(response.ok(), await response.text()).toBe(true);
@@ -95,7 +95,7 @@ export class Conditions {
   }
 
   async read(): Promise<Condition[]> {
-    const response = await this.request.get('/api/conditions');
+    const response = await this.request.get('/api/projects/ui/conditions');
     expect(response.status(), await response.text()).toBe(200);
     return ((await response.json()) as { conditions: Condition[] }).conditions;
   }
@@ -116,7 +116,7 @@ export class Conditions {
 
   /** The week's usage, as the usage ring reads it. */
   async usage(): Promise<Usage> {
-    const response = await this.request.get('/api/usage');
+    const response = await this.request.get('/api/projects/ui/usage');
     expect(response.status(), await response.text()).toBe(200);
     return (await response.json()) as Usage;
   }
@@ -182,7 +182,7 @@ export class Controller {
 
   /** The environment's sessions, as the controller lists them to Pilot: each one's name, and whether it works on a turn. */
   async sessionViews(envId: string): Promise<{ name: string; working: boolean }[]> {
-    const response = await this.page.request.get(`${this.backendUrl}/api/testing/controller/environments/${envId}/sessions`, {
+    const response = await this.page.request.get(`${this.backendUrl}/api/projects/testing/controller/environments/${envId}/sessions`, {
       headers: { Authorization: `Bearer ${FAKE_CONTROLLER_TOKEN}` },
     });
     expect(response.status(), await response.text()).toBe(200);
@@ -191,7 +191,7 @@ export class Controller {
 
   /** The environment's status, as the controller has it now. */
   async status(envId: string): Promise<EnvironmentStatus> {
-    const response = await this.page.request.get(`${this.backendUrl}/api/testing/controller/environments/${envId}`, {
+    const response = await this.page.request.get(`${this.backendUrl}/api/projects/testing/controller/environments/${envId}`, {
       headers: { Authorization: `Bearer ${FAKE_CONTROLLER_TOKEN}` },
     });
     expect(response.status(), await response.text()).toBe(200);
@@ -224,7 +224,7 @@ export class Controller {
 
   /** The environment renamed `name` through the controller's own route, as a client of it renames it: a `state` frame carries it. */
   async rename(envId: string, name: string): Promise<void> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/controller/environments/${envId}/rename`, {
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/controller/environments/${envId}/rename`, {
       data: { name },
       headers: { Authorization: `Bearer ${FAKE_CONTROLLER_TOKEN}` },
     });
@@ -243,7 +243,7 @@ export class Controller {
 
   /** The text of the file at `path` in the environment; null when there is none. */
   async fileText(envId: string, path: string): Promise<string | null> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/controller/fake/file-text`, {
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/controller/fake/file-text`, {
       data: { env_id: envId, path },
     });
     expect([200, 204], await response.text()).toContain(response.status());
@@ -414,7 +414,7 @@ export class Controller {
 
   /** A verb of the fake's, which answers `204`, or `200` with what it returns. */
   private async verb(verb: string, args: Record<string, unknown>, status = 204): Promise<APIResponse> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/controller/fake/${verb}`, { data: args });
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/controller/fake/${verb}`, { data: args });
     expect(response.status(), await response.text()).toBe(status);
     return response;
   }

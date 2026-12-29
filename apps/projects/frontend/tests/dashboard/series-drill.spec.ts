@@ -32,7 +32,7 @@ async function tally(people: People, projects: Projects, collection: Collection)
 }
 
 async function answered(page: Page, backendUrl: string, state: string): Promise<Series> {
-  const response = await page.request.get(`${backendUrl}/api/dashboard/series`, { params: { state } });
+  const response = await page.request.get(`${backendUrl}/api/projects/ui/dashboard/series`, { params: { state } });
   expect(response.status(), await response.text()).toBe(200);
   return (await response.json()) as Series;
 }
@@ -129,7 +129,7 @@ test('a point in order drills into its value as its row does, and an item’s do
   expect(stateOf(page)).toBe(`t=all&by=pturn&m=cost.sum&dr=psession:${String(points[at].key)}@session_start&${chip}&col=none`);
   await expect(dashboard.pathValues).toHaveText(['#2 Sort the spices']);
   // The point's name is the level's: none is looked up.
-  expect(lookups().filter((read) => read.startsWith(apiPath('/api/dashboard/values')) && read.endsWith(' psession'))).toEqual([]);
+  expect(lookups().filter((read) => read.startsWith(apiPath('/api/projects/ui/dashboard/values')) && read.endsWith(' psession'))).toEqual([]);
 
   await dashboard.pathSegments.first().click();
 

@@ -678,7 +678,7 @@ def create_tracker_event(
         ServiceContainer.tracker_event_service
     ],
 ) -> Any:
-    """Deliver a card's change of state as `POST /api/tracker-events/<tracker>`
+    """Deliver a card's change of state as `POST /api/projects/tracker-events/<tracker>`
     takes it, past its token and its count of deliveries received: its body
     the tracker's own, `youtrack`'s the Webhook Triggers app's
     `issueUpdated`; the card waits it matches fire (F136.2).

@@ -1,11 +1,11 @@
 /**
  * The store's update for a spec (F144.5): `make()` sets the hold on the store's work across the
  * worker's backend, as `update-store` does, and `lift()` asks its lift, as its `--lift` does, both
- * through POST /api/testing/store-update. The server takes the update up at its timer's next tick:
- * it stops the store's jobs and chats by Pilot, resets the store in the fake, which clears its tree,
- * and then waits for a manifest from the store's sidecar, which no sidecar posts under
- * Playwright, so the hold stands until its lift. Every spec of the worker shares its backend: the
- * fixture asks the lift of an update a spec left standing, and waits for it.
+ * through POST /api/projects/testing/store-update. The server takes the update up at its timer's
+ * next tick: it stops the store's jobs and chats by Pilot, resets the store in the fake, which
+ * clears its tree, and then waits for a manifest from the store's sidecar, which no sidecar posts
+ * under Playwright, so the hold stands until its lift. Every spec of the worker shares its backend:
+ * the fixture asks the lift of an update a spec left standing, and waits for it.
  */
 
 import { expect, type Page } from '@playwright/test';
@@ -50,7 +50,7 @@ export class StoreUpdate {
   }
 
   private async post(lift: boolean, status: number): Promise<Update> {
-    const response = await this.page.request.post(`${this.backendUrl}/api/testing/store-update`, { data: { lift } });
+    const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/store-update`, { data: { lift } });
     expect(response.status(), await response.text()).toBe(status);
     return (await response.json()) as Update;
   }

@@ -73,7 +73,7 @@ const screens = (shown: Shown[]) =>
 /** The project's head and its timeline, once both are read. */
 const projectRead = (page: Page, id: string) =>
   Promise.all(
-    [`/api/projects/${id}`, `/api/projects/${id}/timeline`].map((path) =>
+    [`/api/projects/ui/projects/${id}`, `/api/projects/ui/projects/${id}/timeline`].map((path) =>
       page.waitForResponse((response) => response.request().method() === 'GET' && new URL(response.url()).pathname === path),
     ),
   );
@@ -194,7 +194,7 @@ test.describe('A switch of screens', () => {
 
     const { shown, reads } = await record();
     const left = shown.find((each) => !each.fresh)!.at;
-    const read = reads.find((each) => each.path === `/api/projects/${id}/chats`)!.end;
+    const read = reads.find((each) => each.path === `/api/projects/ui/projects/${id}/chats`)!.end;
     expect(left).toBeGreaterThanOrEqual(read);
     await controller.finish(chats.store, session, 'success', 'Noted.');
   });

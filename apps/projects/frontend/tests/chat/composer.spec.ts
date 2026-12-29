@@ -160,7 +160,7 @@ test.describe('The Chat tab’s composer', () => {
     await timeline.open(project);
     const { requestId } = await deploymentSse.ensureConnected();
     const deploy = async (version: string) => {
-      const response = await page.request.post(`${backendUrl}/api/testing/deployments/version`, { data: { request_id: requestId, version } });
+      const response = await page.request.post(`${backendUrl}/api/projects/testing/deployments/version`, { data: { request_id: requestId, version } });
       expect(response.ok()).toBe(true);
     };
     const running = makeUnique('running');

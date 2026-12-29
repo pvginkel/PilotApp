@@ -53,7 +53,7 @@ const drawn = (marks: Locator) => marks.evaluateAll((paths) => paths.map((path) 
 
 /** The series of `state` as the server answers it. */
 async function answered(page: Page, backendUrl: string, state: string): Promise<Series> {
-  const response = await page.request.get(`${backendUrl}/api/dashboard/series`, { params: { state } });
+  const response = await page.request.get(`${backendUrl}/api/projects/ui/dashboard/series`, { params: { state } });
   expect(response.status(), await response.text()).toBe(200);
   return (await response.json()) as Series;
 }
@@ -207,8 +207,8 @@ test.describe('A series’ read', () => {
     const state = `t=all&by=pturn&p=table&m=cost.sum&${chip}&col=none`;
     await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
     await expect(dashboard.tableRows).toHaveCount(TALLY.turns);
-    const land = await holdAnswers(page, '/api/dashboard/series', '*');
-    const asked = page.waitForRequest(isRequestTo('/api/dashboard/series'));
+    const land = await holdAnswers(page, '/api/projects/ui/dashboard/series', '*');
+    const asked = page.waitForRequest(isRequestTo('/api/projects/ui/dashboard/series'));
 
     await dashboard.orderPresentation.click();
 

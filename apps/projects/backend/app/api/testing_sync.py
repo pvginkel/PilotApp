@@ -22,7 +22,9 @@ from app.services.testing_sync_service import TestingSyncService
 from app.utils.auth import public
 from app.utils.spectree_config import api
 
-testing_sync_bp = Blueprint("testing_sync", __name__, url_prefix="/api/testing/sync")
+testing_sync_bp = Blueprint(
+    "testing_sync", __name__, url_prefix="/api/projects/testing/sync"
+)
 
 
 @testing_sync_bp.before_request

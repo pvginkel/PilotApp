@@ -1,12 +1,12 @@
-"""/api/testing/links: the deployment's link settings set on the running app
+"""/api/projects/testing/links: the deployment's link settings set on the running app
 (F91, F93), for the specs that need them set and unset."""
 
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
 
-SETTINGS = "/api/testing/links"
-LINKS = "/api/links"
+SETTINGS = "/api/projects/testing/links"
+LINKS = "/api/projects/ui/links"
 
 TICKETS = "https://tracker.example.com/issue/{id}"
 KUBECODER = "https://kubecoder.example.com"

@@ -17,7 +17,7 @@ from app.schemas.testing_statement_cap import StatementSendSchema
 from app.services.container import ServiceContainer
 from app.utils.statement_cap import StatementCap
 
-PREFIX = "/api/testing/statement-cap"
+PREFIX = "/api/projects/testing/statement-cap"
 
 testing_statement_cap_bp = Blueprint(
     "testing_statement_cap", __name__, url_prefix=PREFIX

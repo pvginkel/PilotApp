@@ -1,4 +1,4 @@
-"""/api/testing/halt-settings: what each usage halt does to the work items
+"""/api/projects/testing/halt-settings: what each usage halt does to the work items
 (F135.6), set on the running app, for the specs that need a setting the
 backend did not boot with."""
 
@@ -14,8 +14,8 @@ from app.models import UsageReading, WindowShare
 from app.models.reference import UsageWindow
 from app.services.container import ServiceContainer
 
-SETTINGS = "/api/testing/halt-settings"
-CONDITIONS = "/api/conditions"
+SETTINGS = "/api/projects/testing/halt-settings"
+CONDITIONS = "/api/projects/ui/conditions"
 
 
 @pytest.fixture(autouse=True)

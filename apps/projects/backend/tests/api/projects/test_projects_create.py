@@ -1,4 +1,5 @@
-"""/api/projects: a draft made with its first message (F46.1, F47.1), or by a call with its brief (F150.9)."""
+"""/api/projects/ui/projects: a draft made with its first message (F46.1, F47.1), or by
+a call with its brief (F150.9)."""
 
 import uuid
 from typing import Any
@@ -28,7 +29,12 @@ from app.services.caller_environment_service import (
 )
 from app.services.container import ServiceContainer
 from app.services.controller_client import ControllerClient
-from tests.api.projects.support import BASE_URL, PROJECTS, _sign_in
+from tests.api.projects.support import (
+    BASE_URL,
+    EXTERNAL_PROJECTS,
+    PROJECTS,
+    _sign_in,
+)
 from tests.support.fake_controller import ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID, FakeSidecar
 from tests.support.starts import configured_starts
@@ -212,10 +218,10 @@ CALLER = "example-recipebox-1a2b3c"
 def _call(
     client: FlaskClient, payload: dict[str, Any], environment: str | None = CALLER
 ) -> Any:
-    """A call's create as Pilot's MCP process makes it: the plus's route, with
-    the calling environment's id in its header where the caller sent one."""
+    """A call's create as Pilot's MCP process makes it: the plus's route at
+    another program's address, with the calling environment's id in its header where the caller sent one."""
     headers = {} if environment is None else {CALLER_ENVIRONMENT_HEADER: environment}
-    return client.post(PROJECTS, json=payload, headers=headers)
+    return client.post(EXTERNAL_PROJECTS, json=payload, headers=headers)
 
 
 def _members(session: Session, project_id: uuid.UUID) -> list[str]:
@@ -239,8 +245,8 @@ def _started(session: Session) -> str:
 
 @pytest.mark.usefixtures("person", "starts", "store")
 class TestCreateProjectByCall:
-    """`POST /api/projects` as a service user: a call's draft (F150.9, F150.13;
-    DB 339; V18 to V20). The successor of the refusal `test_service_user.py`
+    """`POST /api/projects/projects` as a service user: a call's draft (F150.9,
+    F150.13; DB 339; V18 to V20). The successor of the refusal `test_service_user.py`
     pinned for this route until slice 045's P5."""
 
     @pytest.fixture(autouse=True)

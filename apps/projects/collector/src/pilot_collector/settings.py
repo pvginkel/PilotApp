@@ -37,7 +37,7 @@ class Settings(BaseSettings):
 
     COLLECTOR_PILOT_URL: str = Field(
         description=(
-            "Where Pilot's backend answers, the address its `/api/collector`"
+            "Where Pilot's backend answers, the address its `/api/projects/collector`"
             " routes are under (F152.1)"
         ),
     )

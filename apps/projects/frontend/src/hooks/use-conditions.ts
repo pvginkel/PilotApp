@@ -1,7 +1,7 @@
 /**
  * The conditions that hold all work, which the gold bar shows (F125; UC *The gold bar*), as GET
- * /api/conditions reads them and the server's `conditions_changed`, the same body, tells them at
- * each turn (`use-told-read.ts`).
+ * /api/projects/ui/conditions reads them and the server's `conditions_changed`, the same body,
+ * tells them at each turn (`use-told-read.ts`).
  */
 
 import { useToldRead } from '@/hooks/use-told-read';

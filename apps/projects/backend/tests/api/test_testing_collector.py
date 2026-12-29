@@ -1,4 +1,4 @@
-"""The fake collector mounted under /api/testing/collector (F122.5): a
+"""The fake collector mounted under /api/projects/testing/collector (F122.5): a
 backend whose COLLECTOR_URL is its own mount reads a conversation's reading
 from it, with no process added."""
 
@@ -17,7 +17,7 @@ from tests.support.fake_collector import invented_reading
 from tests.support.publications import COLLECTOR_TOKEN
 from tests.support.serving import Serving
 
-PREFIX = "/api/testing/collector"
+PREFIX = "/api/projects/testing/collector"
 MAIN = "4f1c9e2a-7b3d-4a68-9c05-e1d2b3a4f567"
 
 

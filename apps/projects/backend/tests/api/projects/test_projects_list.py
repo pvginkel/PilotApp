@@ -1,4 +1,5 @@
-"""/api/projects: the project list, the archived projects and a project's head, as the signed-in person reads them (F1, F2, F3, D012)."""
+"""/api/projects/ui/projects: the project list, the archived projects and a project's
+head, as the signed-in person reads them (F1, F2, F3, D012)."""
 
 import uuid
 from datetime import UTC, datetime
@@ -202,13 +203,17 @@ class TestListProjects:
             return tab["badge"]
 
         for item in (where, news):
-            assert client.post(f"/api/items/{item.id}/fold").status_code == 204
+            assert (
+                client.post(f"/api/projects/ui/items/{item.id}/fold").status_code == 204
+            )
         assert badge() == {"count": 2, "urgent": False, "folded": 1}
 
-        assert client.post(f"/api/items/{boots.id}/fold").status_code == 204
+        assert client.post(f"/api/projects/ui/items/{boots.id}/fold").status_code == 204
         assert badge() == {"count": 2, "urgent": False, "folded": 2}
 
-        assert client.post(f"/api/items/{where.id}/unfold").status_code == 204
+        assert (
+            client.post(f"/api/projects/ui/items/{where.id}/unfold").status_code == 204
+        )
         assert badge() == {"count": 2, "urgent": False, "folded": 1}
 
     def test_archived_reads_the_archived_projects(

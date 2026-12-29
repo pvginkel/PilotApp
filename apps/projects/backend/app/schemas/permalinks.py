@@ -1,5 +1,5 @@
-"""Schemas for POST /api/permalinks/read: what links of Pilot's name, many in
-one read (F185, F186; DB decision 98's table)."""
+"""Schemas for POST /api/projects/ui/permalinks/read: what links of Pilot's name, many
+in one read (F185, F186; DB decision 98's table)."""
 
 import uuid
 from enum import StrEnum

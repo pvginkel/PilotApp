@@ -3,7 +3,7 @@ a collector for a conversation's reading.
 
 A WSGI application the real `ReadingsService` reaches by its COLLECTOR_URL:
 served on a thread under pytest (`tests/support/fake_collector.py`), and
-mounted for Playwright under `/api/testing/collector`
+mounted for Playwright under `/api/projects/testing/collector`
 (`app/api/testing_collector.py`). It answers the collector's route
 (`pilot_collector.serve`) as the collector does, in its order:
 `GET /readings/<session_id>` a main thread's reading and

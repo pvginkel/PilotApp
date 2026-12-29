@@ -1,6 +1,6 @@
-"""/api/dashboard/series and /api/dashboard/series/events, a view's series
-and its events strip (F163.3, F164.6); /api/dashboard/lanes, a view's lanes
-(F164.6)."""
+"""/api/projects/ui/dashboard/series and /api/projects/ui/dashboard/series/events, a
+view's series and its events strip (F163.3, F164.6); /api/projects/ui/dashboard/lanes, a
+view's lanes (F164.6)."""
 
 from datetime import timedelta
 
@@ -19,10 +19,10 @@ from tests.support.dashboard import Record, held
 from tests.support.labels import work_unit
 from tests.support.transcripts import OPUS, STARTED
 
-SERIES = "/api/dashboard/series"
+SERIES = "/api/projects/ui/dashboard/series"
 
 
-EVENTS = "/api/dashboard/series/events"
+EVENTS = "/api/projects/ui/dashboard/series/events"
 
 
 def _many_calls(db: DbSession, worked: Record) -> None:
@@ -269,7 +269,8 @@ class TestGetSeries:
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
         client.post(
-            "/api/testing/auth/session", json={"subject": "someone", "roles": []}
+            "/api/projects/testing/auth/session",
+            json={"subject": "someone", "roles": []},
         )
 
         assert client.get(SERIES, query_string={"state": "p=time"}).status_code == 403
@@ -341,7 +342,8 @@ class TestGetSeriesEvents:
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
         client.post(
-            "/api/testing/auth/session", json={"subject": "someone", "roles": []}
+            "/api/projects/testing/auth/session",
+            json={"subject": "someone", "roles": []},
         )
 
         assert client.get(EVENTS, query_string={"state": "p=time"}).status_code == 403
@@ -354,7 +356,7 @@ class TestGetSeriesEvents:
         )
 
 
-LANES = "/api/dashboard/lanes"
+LANES = "/api/projects/ui/dashboard/lanes"
 
 
 class TestGetLanes:
@@ -486,7 +488,8 @@ class TestGetLanes:
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
         client.post(
-            "/api/testing/auth/session", json={"subject": "someone", "roles": []}
+            "/api/projects/testing/auth/session",
+            json={"subject": "someone", "roles": []},
         )
 
         assert client.get(LANES, query_string={"state": "p=lanes"}).status_code == 403

@@ -13,7 +13,13 @@ from app.schemas.testing_record import InventedProjectCreateSchema
 from app.services.container import ServiceContainer
 from tests.support.adoption import FIRST_MENUS
 
-PROJECTS = "/api/projects"
+PROJECTS = "/api/projects/ui/projects"
+
+
+EXTERNAL_PROJECTS = "/api/projects/projects"
+
+
+"""Where another program calls."""
 
 
 BASE_URL = "http://localhost:3500"
@@ -28,7 +34,7 @@ def _sign_in(
     roles: tuple[str, ...] = ("editor",),
 ) -> None:
     response = client.post(
-        "/api/testing/auth/session",
+        "/api/projects/testing/auth/session",
         json={"subject": subject, "name": "Ada Example", "roles": list(roles)},
     )
     assert response.status_code == 201

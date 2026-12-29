@@ -44,15 +44,15 @@ interface Sends {
 
 const SENDS: Sends = {
   open: async (project) => {
-    const { data } = await api.POST('/api/people/self/app-pages', { body: { project_id: project } });
+    const { data } = await api.POST('/api/projects/ui/people/self/app-pages', { body: { project_id: project } });
     return data?.id ?? null;
   },
   beat: async (id, project) => {
-    const { response } = await api.PUT('/api/people/self/app-pages/{page_id}', { params: { path: { page_id: id } }, body: { project_id: project } });
+    const { response } = await api.PUT('/api/projects/ui/people/self/app-pages/{page_id}', { params: { path: { page_id: id } }, body: { project_id: project } });
     return response.status !== 404;
   },
   away: (id) => {
-    navigator.sendBeacon(`/api/people/self/app-pages/${id}/away`);
+    navigator.sendBeacon(`/api/projects/ui/people/self/app-pages/${id}/away`);
   },
 };
 

@@ -1,8 +1,8 @@
 /**
  * The notifications this page closes on its device (F94.3; DB 642): every one of Pilot's that may
  * no longer stand, by what may stand as the server reads it (GET
- * /api/people/self/standing-notifications), when the page loads, when it comes back to the
- * foreground, and when it hears that what waits on its person may have changed: a project's
+ * /api/projects/ui/people/self/standing-notifications), when the page loads, when it comes back to
+ * the foreground, and when it hears that what waits on its person may have changed: a project's
  * `project_changed`, its own write's among them, and `conditions_changed`. A read closes only a
  * notification pushed before it was read, by the `read_at` its push carried, as the service worker
  * closes by a push's list (`public/sw.js`). Nothing closes for being shown, and a tap closes nothing.
@@ -46,7 +46,7 @@ function pushedBefore(notification: Notification, readAt: string): boolean {
 async function closeUnlisted(): Promise<void> {
   const registration = await navigator.serviceWorker.getRegistration();
   if (registration === undefined) return;
-  const { data, error, response } = await api.GET('/api/people/self/standing-notifications');
+  const { data, error, response } = await api.GET('/api/projects/ui/people/self/standing-notifications');
   if (error !== undefined) throw toApiError(error, response.status);
   const standing = new Set(data.tags);
   for (const notification of await registration.getNotifications()) {

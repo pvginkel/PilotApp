@@ -32,7 +32,7 @@ import type { OpenChat } from '@/hooks/use-open-chat';
 import { usePerson } from '@/hooks/use-self';
 import { standInFor, standInRefused, standInTaken, useSendOnWay, useStandIns } from '@/hooks/use-stand-ins';
 import { putUnsentText, useUnsentText } from '@/hooks/use-unsent-text';
-import { useGetStandaloneChatsOffer } from '@/lib/api/generated/hooks';
+import { useGetChatOffer } from '@/lib/api/generated/hooks';
 import { unsentText } from '@/lib/browser-state';
 import { runsOnOf, type RunsOnPick } from '@/lib/chat/runs-on';
 
@@ -75,7 +75,7 @@ function NewComposer({ picked, runsOn, onRunsOn, onMade }: NewComposerProps) {
   const { text, change, leave } = useUnsentText(NEW_CHAT);
   const onWay = useSendOnWay(NEW_CHAT);
   const start = useStartChat();
-  const offer = useGetStandaloneChatsOffer().data;
+  const offer = useGetChatOffer().data;
   const field = useRef<HTMLDivElement>(null);
   const words = text.trim();
   const sendable = picked !== null && onWay === undefined && words !== '';

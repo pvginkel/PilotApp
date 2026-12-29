@@ -1,17 +1,17 @@
 /**
  * The Environments popup's Start and Retry (F177.6): each Pilot's one start for a person (F183.1),
- * POST /api/environments/<env_id>/start, which stamps its use and answers once KubeCoder has
- * accepted the start, at once for one found running. Until then the start is pending, a mark of the
- * browser's kept here (`useStarts()`) and not in the popup, so that it goes on if the popup closes
- * and shows again as it opens: a stopped row's icon a loader turning in grey and no second Start
- * offered, KubeCoder's list marking Start alone, so that a Retry waiting keeps the error's icon and
- * Retry. A start KubeCoder has not accepted within the route's wait, `waiting`, stays pending until
- * its end, `environment_start_ended`, listened for before the ask since it may come before the
- * answer; a stream that comes up again while one waits asks again, which joins the start or answers
- * the end it missed. A start that fails before KubeCoder accepted it is a toast in KubeCoder's
- * words, "Could not start <name> — <cause>" (F177.12); one that fails after, an environment settling
- * in error, is its row's to show. Its form events are `envs.start`'s and `envs.retry`'s: `success`
- * once KubeCoder accepted it, `error` for a failure before that.
+ * POST /api/projects/ui/environments/<env_id>/start, which stamps its use and answers once KubeCoder
+ * has accepted the start, at once for one found running. Until then the start is pending, a mark of
+ * the browser's kept here (`useStarts()`) and not in the popup, so that it goes on if the popup
+ * closes and shows again as it opens: a stopped row's icon a loader turning in grey and no second
+ * Start offered, KubeCoder's list marking Start alone, so that a Retry waiting keeps the error's
+ * icon and Retry. A start KubeCoder has not accepted within the route's wait, `waiting`, stays
+ * pending until its end, `environment_start_ended`, listened for before the ask since it may come
+ * before the answer; a stream that comes up again while one waits asks again, which joins the start
+ * or answers the end it missed. A start that fails before KubeCoder accepted it is a toast in
+ * KubeCoder's words, "Could not start <name> — <cause>" (F177.12); one that fails after, an
+ * environment settling in error, is its row's to show. Its form events are `envs.start`'s and
+ * `envs.retry`'s: `success` once KubeCoder accepted it, `error` for a failure before that.
  */
 
 import { useCallback, useEffect, useSyncExternalStore } from 'react';

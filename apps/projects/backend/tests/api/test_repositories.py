@@ -1,4 +1,4 @@
-"""/api/repositories: where each repository of the fleet sits, read from the
+"""/api/projects/repositories: where each repository of the fleet sits, read from the
 controller at each call, with its find (F173.3)."""
 
 from collections.abc import Iterator
@@ -14,7 +14,7 @@ from app.services.controller_outage import ControllerOutage
 from app.services.repository_index_service import RepositoryIndexService
 from tests.support.fake_controller import ServedFakeController
 
-REPOSITORIES = "/api/repositories"
+REPOSITORIES = "/api/projects/repositories"
 
 
 @pytest.fixture
@@ -154,7 +154,7 @@ class TestGetRepositoryIndex:
         self, client: FlaskClient, fleet: ServedFakeController, service_user: User
     ) -> None:
         client.post(
-            "/api/testing/auth/session",
+            "/api/projects/testing/auth/session",
             json={
                 "subject": service_user.subject,
                 "name": None,
@@ -189,7 +189,8 @@ class TestGetRepositoryIndex:
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
         client.post(
-            "/api/testing/auth/session", json={"subject": "someone", "roles": []}
+            "/api/projects/testing/auth/session",
+            json={"subject": "someone", "roles": []},
         )
 
         assert client.get(REPOSITORIES).status_code == 403

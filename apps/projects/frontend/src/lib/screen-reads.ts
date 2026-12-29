@@ -58,18 +58,18 @@ function cached<T>(hook: string, params: object, get: () => Promise<unknown>): P
 const projectParams = (project_id: string) => ({ path: { project_id } });
 
 const headRead = (id: string) =>
-  cached<ProjectHead>('getProjectsByProjectId', projectParams(id), () => api.GET('/api/projects/{project_id}', { params: projectParams(id) }));
+  cached<ProjectHead>('getProjectsByProjectId', projectParams(id), () => api.GET('/api/projects/ui/projects/{project_id}', { params: projectParams(id) }));
 
 const timelineRead = (id: string) =>
   cached<Schemas['TimelineSchema.1fdd8ae']>('getProjectsTimelineByProjectId', projectParams(id), () =>
-    api.GET('/api/projects/{project_id}/timeline', { params: projectParams(id) }),
+    api.GET('/api/projects/ui/projects/{project_id}/timeline', { params: projectParams(id) }),
   );
 
 const chatsRead = (id: string) =>
-  cached('getProjectsChatsByProjectId', projectParams(id), () => api.GET('/api/projects/{project_id}/chats', { params: projectParams(id) }));
+  cached('getProjectsChatsByProjectId', projectParams(id), () => api.GET('/api/projects/ui/projects/{project_id}/chats', { params: projectParams(id) }));
 
 const documentRead = (item_id: string) =>
-  cached('getItemsDocumentByItemId', { path: { item_id } }, () => api.GET('/api/items/{item_id}/document', { params: { path: { item_id } } }));
+  cached('getItemsDocumentByItemId', { path: { item_id } }, () => api.GET('/api/projects/ui/items/{item_id}/document', { params: { path: { item_id } } }));
 
 /** The project lists as the side column read them. */
 const lists = () =>
@@ -80,7 +80,7 @@ async function idAt(address: string): Promise<string> {
   const query = { query: { address } };
   const id =
     heldAt(address, lists()) ??
-    (await cached<Schemas['ProjectAddressSchema.e86ccd6']>('getProjectsLookup', query, () => api.GET('/api/projects/lookup', { params: query }))).id;
+    (await cached<Schemas['ProjectAddressSchema.e86ccd6']>('getProjectsLookup', query, () => api.GET('/api/projects/ui/projects/lookup', { params: query }))).id;
   knowAt(address, id);
   return id;
 }
@@ -123,17 +123,17 @@ export async function readBlock(address: string, pathname: string, itemAt: strin
 /** The handbook's tab. */
 export async function readHandbook(address: string): Promise<unknown> {
   const id = await idAt(address);
-  return cached('getProjectsHandbookByProjectId', projectParams(id), () => api.GET('/api/projects/{project_id}/handbook', { params: projectParams(id) }));
+  return cached('getProjectsHandbookByProjectId', projectParams(id), () => api.GET('/api/projects/ui/projects/{project_id}/handbook', { params: projectParams(id) }));
 }
 
 /** The journal's tab. */
 export async function readJournal(address: string): Promise<unknown> {
   const id = await idAt(address);
-  return cached('getProjectsJournalByProjectId', projectParams(id), () => api.GET('/api/projects/{project_id}/journal', { params: projectParams(id) }));
+  return cached('getProjectsJournalByProjectId', projectParams(id), () => api.GET('/api/projects/ui/projects/{project_id}/journal', { params: projectParams(id) }));
 }
 
 /** The project document's tab. */
 export async function readProjectDocument(address: string): Promise<unknown> {
   const id = await idAt(address);
-  return cached('getProjectsDraftByProjectId', projectParams(id), () => api.GET('/api/projects/{project_id}/draft', { params: projectParams(id) }));
+  return cached('getProjectsDraftByProjectId', projectParams(id), () => api.GET('/api/projects/ui/projects/{project_id}/draft', { params: projectParams(id) }));
 }

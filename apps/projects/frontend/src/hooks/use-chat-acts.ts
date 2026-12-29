@@ -20,11 +20,11 @@ import { patchListedChat } from '@/hooks/use-chat-list';
 import { knowOpenChat, patchOpenChat, type OpenChat } from '@/hooks/use-open-chat';
 import { shownAtEnd, useSeen, useShownAtEnd } from '@/hooks/use-seen';
 import {
-  usePostStandaloneChats,
-  usePostStandaloneChatsMessagesByChatId,
-  usePostStandaloneChatsStopByChatId,
-  usePutStandaloneChatsEnvironmentByChatId,
-  usePutStandaloneChatsReadByChatId,
+  usePostChat,
+  usePostChatMessagesByChatId,
+  usePostChatStopByChatId,
+  usePutChatEnvironmentByChatId,
+  usePutChatReadByChatId,
 } from '@/lib/api/generated/hooks';
 import type { components } from '@/lib/api/generated/types';
 import { trackFormError, trackFormSubmit, trackFormSuccess } from '@/lib/test/form-instrumentation';
@@ -49,7 +49,7 @@ export const focusAsked = (chatId: string): boolean => FOCUS_ASKED.delete(chatId
 /** The signed-in person's first Send to a new chat, which makes it; answers the chat made, or null where the server refused it and so made nothing. */
 export function useStartChat() {
   const queryClient = useQueryClient();
-  const mutation = usePostStandaloneChats();
+  const mutation = usePostChat();
   const act = (body: FirstSend): Promise<OpenChat | null> => {
     trackFormSubmit('chats.start');
     return mutation.mutateAsync({ body }).then(
@@ -69,7 +69,7 @@ export function useStartChat() {
 
 /** The signed-in person's message to the chat, the words verbatim; answers whether the server took it. */
 export function useChatSend(chatId: string) {
-  const mutation = usePostStandaloneChatsMessagesByChatId();
+  const mutation = usePostChatMessagesByChatId();
   const fields = { chat: chatId };
   const act = (words: string): Promise<boolean> => {
     trackFormSubmit('chats.send', fields);
@@ -90,7 +90,7 @@ export function useChatSend(chatId: string) {
 /** The signed-in person's Stop of the party's answer in the chat. */
 export function useChatStop(chatId: string) {
   const queryClient = useQueryClient();
-  const mutation = usePostStandaloneChatsStopByChatId();
+  const mutation = usePostChatStopByChatId();
   const fields = { chat: chatId };
   const act = (): Promise<void> => {
     trackFormSubmit('chats.stop', fields);
@@ -108,7 +108,7 @@ export function useChatStop(chatId: string) {
 /** The signed-in person's pick on the chat whose environment is gone: the chat bound to the environment `environmentId`, its composer taking the focus once it is. */
 export function useBindChat(chatId: string) {
   const queryClient = useQueryClient();
-  const mutation = usePutStandaloneChatsEnvironmentByChatId();
+  const mutation = usePutChatEnvironmentByChatId();
   const fields = { chat: chatId };
   const act = (environmentId: string): Promise<void> => {
     trackFormSubmit('chats.bind', fields);
@@ -137,7 +137,7 @@ export function useChatRowDot(chatId: string, unread: boolean): boolean {
 /** The chat, which this page shows at its end while `atEnd`, seen there whenever the server says a reply in it is unread. */
 export function useChatSeen(chatId: string, atEnd: boolean, unread: boolean): void {
   const queryClient = useQueryClient();
-  const { mutateAsync, isPending } = usePutStandaloneChatsReadByChatId();
+  const { mutateAsync, isPending } = usePutChatReadByChatId();
   useSeen(chatId, atEnd, unread, {
     shown: CHATS_AT_END,
     form: 'chats.read',

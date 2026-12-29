@@ -1,9 +1,9 @@
-"""/api/dashboard/address, a view's state checked and written back in its
-normal form (F159); /api/dashboard/rows, a view's rows (F154.1);
-/api/dashboard/counts/attributes and /api/dashboard/counts/quick-filters, a
-view's two counts, each started as a task whose events reach the caller's
-stream alone (F154.6); and /api/dashboard/values, an attribute's values for a
-filter's pane."""
+"""/api/projects/ui/dashboard/address, a view's state checked and written back in its
+normal form (F159); /api/projects/ui/dashboard/rows, a view's rows (F154.1);
+/api/projects/ui/dashboard/counts/attributes and
+/api/projects/ui/dashboard/counts/quick-filters, a view's two counts, each started as a
+task whose events reach the caller's stream alone (F154.6); and
+/api/projects/ui/dashboard/values, an attribute's values for a filter's pane."""
 
 import json
 import threading
@@ -44,7 +44,7 @@ from tests.support.dashboard import (
 from tests.support.supervisor import WAIT_SECONDS
 from tests.support.transcripts import OPUS, STARTED
 
-ADDRESS = "/api/dashboard/address"
+ADDRESS = "/api/projects/ui/dashboard/address"
 
 
 class TestGetAddress:
@@ -119,7 +119,8 @@ class TestGetAddress:
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
         client.post(
-            "/api/testing/auth/session", json={"subject": "someone", "roles": []}
+            "/api/projects/testing/auth/session",
+            json={"subject": "someone", "roles": []},
         )
 
         assert client.get(ADDRESS, query_string={"state": ""}).status_code == 403
@@ -130,7 +131,7 @@ class TestGetAddress:
         assert oidc_client.get(ADDRESS, query_string={"state": ""}).status_code == 401
 
 
-ROWS = "/api/dashboard/rows"
+ROWS = "/api/projects/ui/dashboard/rows"
 
 
 class TestGetRows:
@@ -307,7 +308,8 @@ class TestGetRows:
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
         client.post(
-            "/api/testing/auth/session", json={"subject": "someone", "roles": []}
+            "/api/projects/testing/auth/session",
+            json={"subject": "someone", "roles": []},
         )
 
         assert client.get(ROWS, query_string={"state": ""}).status_code == 403
@@ -358,13 +360,13 @@ def _served(app: Flask) -> Iterator[int]:
         serving.join(WATCHED)
 
 
-ATTRIBUTE_COUNTS = "/api/dashboard/counts/attributes"
+ATTRIBUTE_COUNTS = "/api/projects/ui/dashboard/counts/attributes"
 
 
-QUICK_FILTER_COUNTS = "/api/dashboard/counts/quick-filters"
+QUICK_FILTER_COUNTS = "/api/projects/ui/dashboard/counts/quick-filters"
 
 
-VALUES = "/api/dashboard/values"
+VALUES = "/api/projects/ui/dashboard/values"
 
 
 @pytest.fixture
@@ -391,7 +393,8 @@ def streams(committed: Flask) -> Iterator[dict[str, SSEConnection]]:
 
 def _sign_in(client: FlaskClient, subject: str) -> None:
     response = client.post(
-        "/api/testing/auth/session", json={"subject": subject, "roles": ["editor"]}
+        "/api/projects/testing/auth/session",
+        json={"subject": subject, "roles": ["editor"]},
     )
     assert response.status_code == 201, response.get_json()
 
@@ -529,7 +532,8 @@ class TestStartAttributeCounts:
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
         client.post(
-            "/api/testing/auth/session", json={"subject": "someone", "roles": []}
+            "/api/projects/testing/auth/session",
+            json={"subject": "someone", "roles": []},
         )
 
         assert (
@@ -592,7 +596,7 @@ class TestStartQuickFilterCounts:
             )
             running = waiting(engine)
             cancelled = client.post(
-                f"/api/tasks/{response.get_json()['task_id']}/cancel"
+                f"/api/projects/ui/tasks/{response.get_json()['task_id']}/cancel"
             )
 
             assert ended(engine, running)
@@ -653,7 +657,8 @@ class TestStartQuickFilterCounts:
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
         client.post(
-            "/api/testing/auth/session", json={"subject": "someone", "roles": []}
+            "/api/projects/testing/auth/session",
+            json={"subject": "someone", "roles": []},
         )
 
         assert (
@@ -776,7 +781,8 @@ class TestGetValues:
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
         client.post(
-            "/api/testing/auth/session", json={"subject": "someone", "roles": []}
+            "/api/projects/testing/auth/session",
+            json={"subject": "someone", "roles": []},
         )
 
         assert (

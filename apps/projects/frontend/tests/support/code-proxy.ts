@@ -82,7 +82,7 @@ export function startCodeProxy(
   const { backendUrl, signIn } = options;
   return startProgram(PROXY, options, {
     env: {
-      CONTROLLER_URL: `${backendUrl}/api/testing/controller`,
+      CONTROLLER_URL: `${backendUrl}/api/projects/testing/controller`,
       CONTROLLER_TOKEN: FAKE_CONTROLLER_TOKEN,
       // Invented: the proxy's half of the key of a browser's extensions' secrets.
       EXTENSIONS_KEY_SECRET: 'playwright-extensions-key',
@@ -91,6 +91,6 @@ export function startCodeProxy(
         : { OIDC_ENABLED: 'true', OIDC_ISSUER_URL: signIn.issuerUrl, OIDC_CLIENT_ID: 'pilot-app', BASEURL: signIn.siteUrl }),
     },
     readinessPath: '/healthz',
-    boundLine: (port) => `pilot-codeproxy is publishing the editors" controller=${backendUrl}/api/testing/controller port=${port}`,
+    boundLine: (port) => `pilot-codeproxy is publishing the editors" controller=${backendUrl}/api/projects/testing/controller port=${port}`,
   });
 }

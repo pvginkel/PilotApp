@@ -41,7 +41,7 @@ const stateOf = (page: Page) => decodeURIComponent(new URL(page.url()).hash.repl
 
 const toast = (page: Page) => page.getByTestId('app-shell.toast.item');
 
-const isWrite = (method: string) => (request: Request) => request.method() === method && new URL(request.url()).pathname.startsWith('/api/dashboard/custom-ratios');
+const isWrite = (method: string) => (request: Request) => request.method() === method && new URL(request.url()).pathname.startsWith('/api/projects/ui/dashboard/custom-ratios');
 
 test.describe('A custom ratio', () => {
   test('is made by New ratio… in + Measure, of two figures, one with a filter of its own, and the format picked, for everyone, and joins the view’s columns, the entry in place', { tag: ['@core', '@wire'] }, async ({

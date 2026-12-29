@@ -107,7 +107,7 @@ class Bounds:
         self.hold()
 
     def hold(self, *held: Holdable) -> None:
-        """For a spec, through `PUT /api/testing/dashboard-bounds`: from now
+        """For a spec, through `PUT /api/projects/testing/dashboard-bounds`: from now
         on each read `held` waits, before its slot, until a later call leaves
         it out, refused where its deadline passes first; every other goes
         on."""
