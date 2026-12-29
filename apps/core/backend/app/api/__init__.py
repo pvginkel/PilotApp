@@ -3,9 +3,10 @@
 An app's API is at three addresses, by who calls a route: another service at
 `/api/core`, the app's own screen at `/api/core/ui`, and anyone, with no
 credential, at `/api/core/public`. The endpoints of the tests are under
-`/api/core/testing`, refused outside testing mode. The address also says how a
-route's caller is checked (`app/api/oidc_hooks.py`), and which of the app's two
-descriptions it is in (`app/utils/spectree_config.py`).
+`/api/core/testing`, refused outside testing mode, but for the two that make
+people, which have a rule of their own (`app/api/testing_people.py`). The address
+also says how a route's caller is checked (`app/api/oidc_hooks.py`), and which of
+the app's two descriptions it is in (`app/utils/spectree_config.py`).
 """
 
 from flask import Blueprint
