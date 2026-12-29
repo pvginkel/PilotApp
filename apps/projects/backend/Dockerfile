@@ -16,9 +16,10 @@ ENV UV_PROJECT_ENVIRONMENT=/app/.venv
 # pyproject.toml and its lock leads to the same place here.
 WORKDIR /src/apps/projects/backend
 
-# Core's client package, and the backend's own: the block DSL, the scenario and the
-# collection's shapes.
+# Core's client package, pilot-platform, and the backend's own: the block DSL, the
+# scenario and the collection's shapes.
 COPY apps/core/libs/client /src/apps/core/libs/client
+COPY libs/python/pilot-platform /src/libs/python/pilot-platform
 COPY apps/projects/backend/packages ./packages
 # The lock names the collector by path, the dev group's, so `uv sync --locked` reads
 # its pyproject.toml and does not install it.

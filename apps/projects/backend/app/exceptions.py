@@ -88,7 +88,8 @@ class ValidationException(BusinessLogicException):
 
 class SignInUnavailableException(BusinessLogicException):
     """Raised while nothing can be said of a sign-in, since Core gave nothing yet to
-    check one with; answered with 503. It says nothing against who is signed in."""
+    check one with, or doesn't say who somebody is whom this app doesn't know; answered
+    with 503. It says nothing against who is signed in."""
 
     def __init__(self, operation: str, cause: str) -> None:
         super().__init__(

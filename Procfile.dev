@@ -4,8 +4,9 @@
 # signs people in, beside it. Each backend restarts on a change of its own code
 # (scripts/dev-watch.sh in its folder, under watchmedo). The frontend dev server
 # proxies API calls, the SSE stream included, to the backend on :3501 (override
-# with BACKEND_URL), and those under /api/core/ to Core's on :3521 (CORE_URL, which
-# `backend` reads too: with it, it asks for a sign-in of that Core's).
+# with BACKEND_URL), and those under /api/core/ to Core's on :3521 (CORE_URL).
+# `backend` has that Core's address too: its Users are copies of Core's, kept by
+# Core's events. Nobody signs in at either, and a browser is the local admin in both.
 # It proxies /code/, the environments' VS Codes, to the editors' proxy on :3504.
 # That proxy and the fake editor on :3505 are Go, built into
 # apps/projects/codeproxy/bin/ by apps/projects/codeproxy/scripts/build.sh, which
@@ -16,7 +17,7 @@
 # honcho runs from the root project's venv and children inherit VIRTUAL_ENV;
 # `uv run` in a backend's folder uses the .venv there regardless, but warns
 # about the mismatch. Clear it.
-backend:  cd apps/projects/backend && env -u VIRTUAL_ENV PORT=3501 scripts/dev-watch.sh
+backend:  cd apps/projects/backend && env -u VIRTUAL_ENV CORE_URL=http://localhost:3521 SIGN_IN_ENABLED=false PORT=3501 scripts/dev-watch.sh
 core-backend: cd apps/core/backend && env -u VIRTUAL_ENV PORT=3521 scripts/dev-watch.sh
 frontend: cd apps/projects/frontend && pnpm dev
 # The editors' proxy on the backend's own fake controller, which the backend serves in

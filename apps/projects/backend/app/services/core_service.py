@@ -1,0 +1,74 @@
+"""Core, as this app calls it: at one address, and signed in as itself."""
+
+from collections.abc import Callable
+
+from pilot_core_client.core import Core
+from pilot_core_client.kept import KeptToken
+from pilot_core_client.people import UserSchema, UsersSchema
+
+
+class CoreService:
+    """Gives what Core has of the Users, and what this app needs to follow its
+    events. It may be called from any thread."""
+
+    def __init__(
+        self,
+        url: str | None,
+        sign_in_enabled: bool,
+        client_id: str,
+        client_secret: str,
+    ) -> None:
+        """
+        Args:
+            url: Where Core answers. Without it there is no Core, and nothing of it
+                may be asked for
+            sign_in_enabled: Whether Core signs people in. Where it doesn't it gives
+                an app no token either, and takes its calls without one
+            client_id: This app's own name there
+            client_secret: The secret that goes with it
+        """
+        self._core = None if url is None else Core(url)
+        self._token: Callable[[], str] | None = None
+        if self._core is not None and sign_in_enabled:
+            core = self._core
+            self._token = KeptToken(
+                lambda: core.app_token(client_id, client_secret)
+            ).token
+
+    @property
+    def there_is_one(self) -> bool:
+        return self._core is not None
+
+    @property
+    def token(self) -> Callable[[], str] | None:
+        """What gives the token that this app signs in with, asked for at each call,
+        and None where nobody signs in. It raises as the calls below do."""
+        return self._token
+
+    @property
+    def events_url(self) -> str:
+        """Where Core's events are."""
+        return self._there().events_url
+
+    def users(self) -> UsersSchema:
+        """Every User, and up to which event they are current.
+
+        Raises:
+            RefusedError: Core doesn't let this app in.
+            UnavailableError: Core didn't answer.
+        """
+        return self._there().users(self._token and self._token())
+
+    def user(self, subject: str) -> UserSchema | None:
+        """The User who signs in with `subject`, and None where Core has nobody who
+        does.
+
+        Raises:
+            RefusedError: Core doesn't let this app in.
+            UnavailableError: Core didn't answer.
+        """
+        return self._there().user(subject, self._token and self._token())
+
+    def _there(self) -> Core:
+        assert self._core is not None, "There is no Core: CORE_URL is empty"
+        return self._core

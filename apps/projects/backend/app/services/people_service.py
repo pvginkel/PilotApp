@@ -1,21 +1,32 @@
 """The signed-in person on the record: the User row, born at the handle step
 (F137, DB decision 30), refreshed at every later sign-in; and a service user,
 the party a call from outside Pilot is made as, whose row its command makes
-(DB 338)."""
+(DB 338). The rows are a copy of Core's Users, and Core is asked about a caller
+whom the copy doesn't have yet."""
 
+import logging
 import re
 import unicodedata
 from datetime import UTC, datetime
 from itertools import count
 
+from pilot_core_client.errors import RefusedError, UnavailableError
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from app.exceptions import InvalidOperationException, ValidationException
+from app.exceptions import (
+    InvalidOperationException,
+    SignInUnavailableException,
+    ValidationException,
+)
 from app.models import User
 from app.models.reference import UserKind
 from app.schemas.people import SelfResponseSchema
 from app.services.auth_service import AuthContext
+from app.services.core_service import CoreService
+from app.services.people_copy import NotTakenError, PeopleCopy
+
+logger = logging.getLogger(__name__)
 
 HANDLE_PATTERN = re.compile(r"[a-z0-9-]+")
 """What a handle matches whole: `ck_users_handle`."""
@@ -71,19 +82,51 @@ class PeopleService:
     """Who is signed in, as a User of kind person or service, keyed by the
     token's subject."""
 
-    def __init__(self, db: Session) -> None:
+    def __init__(self, db: Session, core_service: CoreService) -> None:
         self.db = db
+        self.core_service = core_service
 
     def find(self, auth: AuthContext) -> User | None:
         """The caller's row, a person's or a service user's; none before a
-        person chose their handle."""
+        person chose their handle.
+
+        A caller without a row may be somebody whom Core has already: the page
+        calls right after the handle step, before Core's event is here. So
+        Core is asked, and its answer is their row from then on.
+
+        Raises:
+            SignInUnavailableException: Core did not say who they are.
+        """
+        user = self._in_the_copy(auth)
+        if user is None and self.core_service.there_is_one:
+            return self._at_core(auth)
+        return user
+
+    def _in_the_copy(self, auth: AuthContext) -> User | None:
         return self.db.scalars(select(User).where(User.subject == auth.subject)).first()
+
+    def _at_core(self, auth: AuthContext) -> User | None:
+        try:
+            told = self.core_service.user(auth.subject)
+            return None if told is None else PeopleCopy(self.db).add(told)
+        except (UnavailableError, RefusedError, NotTakenError) as error:
+            logger.warning(
+                "Core has no answer of use on subject %s: %s", auth.subject, error
+            )
+            # Not a refusal for want of a handle, which they may well have.
+            raise SignInUnavailableException(
+                "say who is signed in", "Core has no answer of use on them"
+            ) from error
 
     def record_sign_in(self, auth: AuthContext) -> User | None:
         """Refresh the caller's row from the token: the name, unless the token
         carries none, the email and the last seen. None before the row exists,
         and nothing is written then, nor on a service user's row, which is its
-        command's (DB 338)."""
+        command's (DB 338).
+
+        Raises:
+            SignInUnavailableException: Core did not say who they are.
+        """
         person = self.find(auth)
         if person is None or person.kind_code is not UserKind.PERSON:
             return person
@@ -119,7 +162,7 @@ class PeopleService:
         # chooser before them committed.
         self.db.execute(text("LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE"))
 
-        chosen = self.find(auth)
+        chosen = self._in_the_copy(auth)
         if chosen is not None:
             raise InvalidOperationException(
                 operation,
@@ -152,6 +195,7 @@ class PeopleService:
         Raises:
             InvalidOperationException: the caller has not chosen a handle yet,
                 or is a service user, which is no person (DB 338).
+            SignInUnavailableException: Core did not say who they are.
         """
         person = self.find(auth)
         if person is None:
@@ -172,6 +216,7 @@ class PeopleService:
         Raises:
             InvalidOperationException: the caller is a person, one who has
                 not chosen a handle yet among them.
+            SignInUnavailableException: Core did not say who they are.
         """
         user = self.find(auth)
         if user is None or user.kind_code is not UserKind.SERVICE:

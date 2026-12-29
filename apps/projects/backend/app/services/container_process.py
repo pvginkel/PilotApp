@@ -19,6 +19,8 @@ from app.services.chat_close_service import ChatCloseService
 from app.services.controller_client import ControllerClient
 from app.services.controller_outage import ControllerOutage
 from app.services.conversation_use import ConversationUse
+from app.services.core_following import CoreFollowing
+from app.services.core_service import CoreService
 from app.services.environment_acts import EnvironmentActs
 from app.services.environment_claim_stop import ClaimStop
 from app.services.environment_folders import EnvironmentFolders
@@ -156,11 +158,21 @@ def require_pilot_server(container: "ServiceContainer") -> None:
 
 
 def require_core(container: "ServiceContainer") -> None:
-    """Production refuses to start without Core's address: with none sign-in is
-    off, and every caller would be the local admin. It starts while Core is away.
-    The CLI never gets here, as `start_controller_client` says."""
-    if container.config().is_production and container.app_config().core_url is None:
+    """Production refuses to start without Core's address, without the name and
+    the secret this app signs in with there, and with sign-in off, where every
+    caller would be the local admin. It starts while Core is away. The CLI never
+    gets here, as `start_controller_client` says."""
+    if not container.config().is_production:
+        return
+    app_config = container.app_config()
+    if app_config.core_url is None:
         raise ConfigurationError("CORE_URL must be set in production")
+    if not app_config.core_client_id or not app_config.core_client_secret:
+        raise ConfigurationError(
+            "CORE_CLIENT_ID and CORE_CLIENT_SECRET must be set in production"
+        )
+    if not app_config.sign_in_enabled:
+        raise ConfigurationError("SIGN_IN_ENABLED must be true in production")
 
 
 class ProcessLayer(containers.DeclarativeContainer):
@@ -280,15 +292,25 @@ class ProcessLayer(containers.DeclarativeContainer):
     )
     register_for_background_startup(lambda c: require_vapid_key(c))
 
-    # Who a call is from, checked with what Core gives; its address's check, too,
-    # starts no thread.
+    # Core, called as this app itself; the check of its settings, too, starts no
+    # thread.
+    core_service = providers.Singleton(
+        CoreService,
+        url=app_config.provided.core_url,
+        sign_in_enabled=app_config.provided.sign_in_enabled,
+        client_id=app_config.provided.core_client_id,
+        client_secret=app_config.provided.core_client_secret,
+    )
+    register_for_background_startup(lambda c: require_core(c))
+
+    # Who a call is from, checked with what Core gives
     auth_service = providers.Singleton(
         AuthService,
         core_url=app_config.provided.core_url,
+        sign_in_enabled=app_config.provided.sign_in_enabled,
         health_service=health_service,
         lifecycle_coordinator=lifecycle_coordinator,
     )
-    register_for_background_startup(lambda c: require_core(c))
     register_for_background_startup(lambda c: c.auth_service().startup())
 
     # The controller's fake, served under /api/projects/testing/controller in testing
@@ -318,6 +340,17 @@ class ProcessLayer(containers.DeclarativeContainer):
         scheduler_tick_seconds=app_config.provided.scheduler_tick_seconds,
     )
     register_for_background_startup(lambda c: c.supervisor())
+
+    # The copy of Core's Users, kept by its events; its job registers on the
+    # supervisor when built, before STARTUP.
+    core_following = providers.Singleton(
+        CoreFollowing,
+        container=__self__,
+        supervisor=supervisor,
+        core_service=core_service,
+        health_service=health_service,
+    )
+    register_for_background_startup(lambda c: c.core_following())
 
     # The fleet consumer keeps the Environment rows current; the environment
     # service starts environments and runs the shutdown and delete timers

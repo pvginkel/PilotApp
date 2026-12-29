@@ -6,7 +6,7 @@
  */
 
 import { startCodeProxy, startFakeEditor } from './code-proxy';
-import { startCore } from './core';
+import { PROJECTS_CLIENT, startCore } from './core';
 import type { ServiceLogCollector } from './process/backend-logs';
 import type { ServerHandle } from './process/service';
 
@@ -43,8 +43,13 @@ export async function startAppServices(options: {
     const core = await kept(startCore(options));
     return {
       frontendEnv: { CODE_PROXY_URL: codeProxy.url, CORE_URL: core.url },
-      // With it the backend's sign-in is on, and a token is good there that is good at the worker's Core.
-      backendEnv: { CORE_URL: core.url },
+      // With it the backend's sign-in is on, a token is good there that is good at the worker's Core, and
+      // it follows that Core, whose Users its own seed has copies of.
+      backendEnv: {
+        CORE_URL: core.url,
+        CORE_CLIENT_ID: PROJECTS_CLIENT.client_id,
+        CORE_CLIENT_SECRET: PROJECTS_CLIENT.client_secret,
+      },
       fakeEditorUrl: fakeEditor.url,
       dispose,
     };

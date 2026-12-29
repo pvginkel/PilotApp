@@ -14,13 +14,17 @@ import time
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import httpx
 from pilot_core_client.core import Core
+from pilot_core_client.people import UserSchema
 
 from app.app_config import AppEnvironment
 from app.config import Environment
+
+if TYPE_CHECKING:
+    from tests.conftest_infrastructure import RunDatabases
 
 CORE_BACKEND = Path(__file__).resolve().parents[4] / "core" / "backend"
 
@@ -28,6 +32,8 @@ CORE_BACKEND = Path(__file__).resolve().parents[4] / "core" / "backend"
 CLIENT_ID = "pilot-app"
 CLIENT_SECRET = "the-secret-of-the-suites-sign-in"
 SERVICES_SECRET = "the-secret-of-every-service"
+APPS_CLIENT_ID = "pilot-app-projects"
+"""The name that this app signs in with, as itself. Every Core here knows it."""
 
 # Generous: the processes of a run start theirs side by side.
 _START_SECONDS = 120.0
@@ -52,17 +58,36 @@ def keycloak_of(core_url: str) -> str:
     return f"{core_url}/api/core/testing/keycloak"
 
 
+def as_the_app_of(core_url: str) -> dict[str, str]:
+    """The settings of an app that stands on the Core at an address, which may not be
+    there: it signs people in by it, and calls it as itself."""
+    return {
+        "core_url": core_url,
+        "core_client_id": APPS_CLIENT_ID,
+        "core_client_secret": SERVICES_SECRET,
+    }
+
+
 def migrate_core(database_url: str) -> None:
     """Has Core make its tables in an empty database, as a deploy does."""
+    _run_cores_command(database_url, "upgrade-db")
+
+
+def seed_core(database_url: str) -> None:
+    """Has Core make a database anew, with the people of its dev seed in it."""
+    _run_cores_command(database_url, "load-test-data", "--yes-i-am-sure")
+
+
+def _run_cores_command(database_url: str, *command: str) -> None:
     done = subprocess.run(
-        ["uv", "run", "cli", "upgrade-db"],
+        ["uv", "run", "cli", *command],
         cwd=CORE_BACKEND,
         env={**_environment(), "DATABASE_URL": database_url},
         capture_output=True,
         text=True,
         timeout=_START_SECONDS,
     )
-    assert done.returncode == 0, f"Core made no tables:\n{done.stdout}{done.stderr}"
+    assert done.returncode == 0, f"{command} failed:\n{done.stdout}{done.stderr}"
 
 
 @contextmanager
@@ -91,11 +116,15 @@ def start_core(database_url: str, folder: Path) -> "RunningCore":
 
 
 class RunningCore:
-    """A Core that answers at `url`, from its construction to `stop`, with sign-in on."""
+    """A Core that answers at `url`, from its construction to `stop`."""
 
-    def __init__(self, database_url: str, folder: Path, port: int) -> None:
-        """Its log is in `folder`."""
+    def __init__(
+        self, database_url: str, folder: Path, port: int, signs_in: bool = True
+    ) -> None:
+        """Its log is in `folder`. With `signs_in` off everybody is its local admin, as
+        in the dev stack."""
         self.url = f"http://127.0.0.1:{port}"
+        self._signs_in = signs_in
         self._http = httpx.Client(base_url=self.url, timeout=_START_SECONDS)
         output, log = tempfile.mkstemp(".log", "core-", folder)
         self._log = Path(log)
@@ -108,7 +137,7 @@ class RunningCore:
             cwd=CORE_BACKEND,
             env={
                 **_environment(),
-                "OIDC_ENABLED": "true",
+                "OIDC_ENABLED": "true" if signs_in else "false",
                 "OIDC_ISSUER_URL": keycloak_of(self.url),
                 "OIDC_CLIENT_ID": CLIENT_ID,
                 "OIDC_CLIENT_SECRET": CLIENT_SECRET,
@@ -120,7 +149,11 @@ class RunningCore:
         )
         os.close(output)
         try:
-            self._wait_until_it_signs_in(port)
+            self._wait_until_it_answers(port)
+            if signs_in:
+                # Its Keycloak begins with a new key, and what this app got of a Core that
+                # was here before is no good. So its tokens are too short to be kept.
+                self.add_service(APPS_CLIENT_ID, expires_in=20)
         except BaseException:
             self.stop()
             raise
@@ -156,16 +189,65 @@ class RunningCore:
         self.add_service(subject, roles)
         return Core(self.url).app_token(subject, SERVICES_SECRET).access_token
 
-    def add_service(self, subject: str, roles: Sequence[str] = ("editor",)) -> None:
-        """Gives Keycloak a service that signs in as itself with `SERVICES_SECRET`."""
+    def add_service(
+        self, subject: str, roles: Sequence[str] = ("editor",), expires_in: int = 300
+    ) -> None:
+        """Gives Keycloak a service that signs in as itself with `SERVICES_SECRET`, for
+        tokens with `expires_in` seconds to live."""
         self._post(
             "/api/core/testing/keycloak/services",
             {
                 "client_id": subject,
                 "client_secret": SERVICES_SECRET,
                 "roles": list(roles),
+                "expires_in": expires_in,
             },
         )
+
+    def users(self) -> list[UserSchema]:
+        """Every User of its own, as the apps get them."""
+        core = Core(self.url)
+        token = None
+        if self._signs_in:
+            token = core.app_token(APPS_CLIENT_ID, SERVICES_SECRET).access_token
+        return core.users(token).users
+
+    def choose_handle(self, handle: str, **person: Any) -> None:
+        """Somebody who signs in, by what `sign_in` is given, chooses their handle on
+        their page."""
+        self._from_the_page("POST", "/handle", {"handle": handle}, person)
+
+    def open_the_page(self, **person: Any) -> None:
+        """Their page reads who they are, by which Core takes their name and email from
+        the sign-in."""
+        self._from_the_page("GET", "", None, person)
+
+    def switch_alarms(self, on: bool, **person: Any) -> None:
+        self._from_the_page("PUT", "/alarms", {"alarms": on}, person)
+
+    def make_service_user(self, handle: str, name: str, subject: str) -> None:
+        self._as_a_person(
+            "POST",
+            "/api/core/testing/service-users",
+            {"handle": handle, "name": name, "subject": subject},
+            {},
+        )
+
+    def _from_the_page(
+        self, method: str, path: str, body: Any, person: dict[str, Any]
+    ) -> None:
+        self._as_a_person(method, f"/api/core/ui/people/self{path}", body, person)
+
+    def _as_a_person(
+        self, method: str, address: str, body: Any, person: dict[str, Any]
+    ) -> None:
+        headers = {}
+        if self._signs_in:
+            headers["Cookie"] = f"access_token={self.token(**person)}"
+        self._http.cookies.clear()
+        self._http.request(
+            method, address, json=body, headers=headers
+        ).raise_for_status()
 
     def change_key(self) -> None:
         """Has Keycloak sign with a new key from here on."""
@@ -195,9 +277,10 @@ class RunningCore:
         self._http.cookies.clear()
         return self._http.post(path, json=body).raise_for_status()
 
-    def _wait_until_it_signs_in(self, port: int) -> None:
+    def _wait_until_it_answers(self, port: int) -> None:
         """It says what a sign-in is checked with once it has read its Keycloak's keys,
-        for which it first has to be up itself."""
+        for which it first has to be up itself. One that signs nobody in never says it."""
+        asked = "/api/core/public/sign-in" if self._signs_in else "/health/healthz"
         deadline = time.perf_counter() + _START_SECONDS
         said = ""
         while self._process.poll() is None and time.perf_counter() < deadline:
@@ -206,14 +289,62 @@ class RunningCore:
             if f"Port {port} is in use by another program" in said:
                 raise PortTakenError
             if f" * Running on {self.url}" in said:
-                if self._http.get("/api/core/public/sign-in").is_success:
+                if self._http.get(asked).is_success:
                     return
             time.sleep(0.05)
         raise RuntimeError(
-            f"Core does not sign anyone in at {self.url}. Its environment is made by"
+            f"Core does not come up at {self.url}. Its environment is made by"
             " `kc project setup --project core:backend`. The end of its log:\n"
             f"{said[-4000:]}"
         )
+
+
+class OwnCore:
+    """Core as one test has it for itself: at one address, where it can stop and come
+    back, on databases of the test's own. It doesn't run before the test starts it."""
+
+    def __init__(self, run_databases: "RunDatabases", new: str, folder: Path) -> None:
+        """`new` is a database of Core's as it is when it is new."""
+        self._run_databases = run_databases
+        self._new = new
+        self._folder = folder
+        self._running: RunningCore | None = None
+        self._held = socket.socket()
+        self._hold(0)
+        self._port: int = self._held.getsockname()[1]
+        self.url = f"http://127.0.0.1:{self._port}"
+
+    @property
+    def running(self) -> RunningCore:
+        assert self._running is not None, "the test's Core doesn't run"
+        return self._running
+
+    def database(self, copy_of: str | None = None) -> str:
+        """A database for it, a new one or the copy of one that it doesn't run on."""
+        return self._run_databases.copy(copy_of or self._new)
+
+    def start(self, database: str, signs_in: bool = True) -> RunningCore:
+        self._held.close()
+        self._running = RunningCore(database, self._folder, self._port, signs_in)
+        return self._running
+
+    def stop(self) -> None:
+        """Whoever calls it is refused from here on."""
+        self.running.stop()
+        self._running = None
+        self._held = socket.socket()
+        self._hold(self._port)
+
+    def end(self) -> None:
+        if self._running is not None:
+            self._running.stop()
+        self._held.close()
+
+    def _hold(self, port: int) -> None:
+        """Keeps the port from everybody else while no Core has it."""
+        # Its last connections may still be closing.
+        self._held.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self._held.bind(("127.0.0.1", port))
 
 
 def tampered(token: str) -> str:

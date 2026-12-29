@@ -130,8 +130,21 @@ class AppEnvironment(BaseSettings):
     CORE_URL: str = Field(
         default="",
         description=(
-            "Where Core answers, which says what a sign-in is checked with; empty "
-            "turns sign-in off, and every caller is the local admin"
+            "Where Core answers, which has the Users and signs them in; empty runs "
+            "the app with no Core, and every caller is the local admin"
+        ),
+    )
+    CORE_CLIENT_ID: str = Field(
+        default="", description="The name this app signs in to Core with, as itself"
+    )
+    CORE_CLIENT_SECRET: str = Field(
+        default="", description="The secret that goes with CORE_CLIENT_ID"
+    )
+    SIGN_IN_ENABLED: bool = Field(
+        default=True,
+        description=(
+            "Whether people sign in, at Core; false makes every caller the local "
+            "admin, for a Core whose sign-in is off too, as the dev stack's"
         ),
     )
     CONTROLLER_URL: str = Field(
@@ -481,8 +494,20 @@ class AppSettings(BaseModel):
         return base.rstrip("/")
 
     core_url: str | None = None
-    """Where Core answers: what a sign-in is checked with is read there. None turns
-    sign-in off, and production refuses to start so."""
+    """Where Core answers: its Users are followed there, and what a sign-in is checked
+    with is read. None is no Core, with sign-in off, and production refuses to start
+    so."""
+
+    core_client_id: str = ""
+    """The name this app signs in to Core with, as itself. Production refuses to
+    start without it."""
+
+    core_client_secret: Annotated[str, Sensitive] = ""
+    """The secret of that name, which production asks for too."""
+
+    sign_in_enabled: bool = True
+    """Whether people sign in, where there is a Core; production refuses to start
+    without that."""
 
     controller_url: str | None = None
     """The KubeCoder controller's base URL (design 2 §14); None runs the app with
@@ -695,6 +720,9 @@ class AppSettings(BaseModel):
             ticket_url_template=env.TICKET_URL_TEMPLATE or None,
             environment_link_base_url=env.ENVIRONMENT_LINK_BASE_URL or None,
             core_url=env.CORE_URL or None,
+            core_client_id=env.CORE_CLIENT_ID,
+            core_client_secret=env.CORE_CLIENT_SECRET,
+            sign_in_enabled=env.SIGN_IN_ENABLED,
             controller_url=env.CONTROLLER_URL or None,
             controller_token=env.CONTROLLER_TOKEN,
             controller_ca_file=(

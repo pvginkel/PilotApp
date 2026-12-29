@@ -13,6 +13,8 @@
 !apps/projects/collector/pyproject.toml
 !apps/core/libs/client/pyproject.toml
 !apps/core/libs/client/src
+!libs/python/pilot-platform/pyproject.toml
+!libs/python/pilot-platform/src
 apps/projects/backend/packages/*/tests
 **/__pycache__
 **/.venv

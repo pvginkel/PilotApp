@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from app import models
 from app.app_config import AppSettings
+from app.config import Settings
 from app.dashboard.readings import ReadingsService
 from app.engine.bus import EngineEvent
 from app.models import Document, Environment, Item, Project, User
@@ -47,7 +48,9 @@ from app.utils.statement_cap import StatementCap
 
 # Import all infrastructure fixtures
 from tests.conftest_infrastructure import *  # noqa: F403
+from tests.conftest_infrastructure import RunDatabases, _app_on
 from tests.conftest_infrastructure import pytest_configure as check_infrastructure
+from tests.support.core import OwnCore, as_the_app_of
 from tests.support.detect_flakes import DetectFlakes
 from tests.support.environments import store_environment
 from tests.support.failed_tests import FailedTests, take_failed_tests_file
@@ -72,6 +75,7 @@ from tests.support.suite_lock import HeldLock, hold_suite_lock, suite_lock_file
 from tests.support.supervisor import WAIT_SECONDS, Supervise
 from tests.support.unrouted_requests import UnroutedRequests
 from tests.support.uses import ProbeUse, plug_in
+from tests.worker_database import WorkerDatabase
 
 # The run's test suite lock, held while the run's config references it.
 _SUITE_LOCK = pytest.StashKey[HeldLock | None]()
@@ -234,6 +238,37 @@ def no_catalogue_held(app: Flask) -> None:
     """The process holds no catalogue of the dashboard's a test before this
     one assembled from rows its transaction then rolled back."""
     app.container.catalogue_service().drop()
+
+
+@pytest.fixture
+def own_core(
+    run_databases: RunDatabases, new_core_database: str, tmp_path: Path
+) -> Generator[OwnCore]:
+    """A Core of the test's own, which it starts. For whatever changes Core's Users,
+    since the process's Core keeps them from test to test."""
+    core = OwnCore(run_databases, new_core_database, tmp_path)
+    try:
+        yield core
+    finally:
+        core.end()
+
+
+@pytest.fixture
+def app_of_own_core(
+    own_core: OwnCore,
+    worker_database: WorkerDatabase,
+    test_settings: Settings,
+    test_app_settings: AppSettings,
+) -> Generator[Flask]:
+    """An app that stands on ``own_core``, which may not be there yet, on a database
+    as ``committed_app``'s is. Nothing of it runs in the background: a test starts
+    what it needs."""
+    app_settings = test_app_settings.model_copy(update=as_the_app_of(own_core.url))
+    with (
+        worker_database.lend() as url,
+        _app_on(url, test_settings, app_settings) as application,
+    ):
+        yield application
 
 
 @pytest.fixture

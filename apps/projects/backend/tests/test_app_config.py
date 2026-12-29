@@ -159,6 +159,28 @@ class TestAppSettings:
 
         assert settings.core_url == "http://core.example"
 
+    def test_load_reads_what_the_app_signs_in_to_core_with(self) -> None:
+        settings = AppSettings.load(
+            AppEnvironment(
+                _env_file=None, CORE_CLIENT_ID="projects", CORE_CLIENT_SECRET="a-secret"
+            )
+        )
+
+        assert (settings.core_client_id, settings.core_client_secret) == (
+            "projects",
+            "a-secret",
+        )
+
+    @pytest.mark.parametrize(
+        ("set_to", "enabled"), [({}, True), ({"SIGN_IN_ENABLED": "false"}, False)]
+    )
+    def test_people_sign_in_unless_that_is_turned_off(
+        self, set_to: dict[str, str], enabled: bool
+    ) -> None:
+        settings = AppSettings.load(AppEnvironment(_env_file=None, **set_to))
+
+        assert settings.sign_in_enabled is enabled
+
     def test_an_empty_address_of_core_is_none(self) -> None:
         settings = AppSettings.load(AppEnvironment(_env_file=None, CORE_URL=""))
 
@@ -675,6 +697,9 @@ class TestAppSettings:
             "ticket_url_template": "None",
             "environment_link_base_url": "None",
             "core_url": "None",
+            "core_client_id": repr(""),
+            "core_client_secret": "***",
+            "sign_in_enabled": "True",
             "controller_url": "None",
             "controller_token": "***",
             "controller_ca_file": "None",
@@ -796,6 +821,9 @@ class TestAppSettings:
             "ticket_url_template": repr("https://tracker.example.com/{id}"),
             "environment_link_base_url": "None",
             "core_url": "None",
+            "core_client_id": repr(""),
+            "core_client_secret": "***",
+            "sign_in_enabled": "True",
             "controller_url": "None",
             "controller_token": "***",
             "controller_ca_file": repr(None),

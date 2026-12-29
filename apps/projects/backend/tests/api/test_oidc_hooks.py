@@ -8,9 +8,10 @@ from pathlib import Path
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
+from sqlalchemy.orm import Session
 from werkzeug.test import TestResponse
 
-from app.models import Project
+from app.models import Project, User
 from tests.support.core import RunningCore, a_port_where_nobody_answers, tampered
 
 PERSON = "/api/projects/ui/people/self"
@@ -132,10 +133,14 @@ class TestWhileCoreNeverAnswered:
 class TestACoreThatComesAndGoes:
     def test_it_is_heard_once_it_is_there_and_not_missed_when_it_is_gone(
         self,
+        session: Session,
+        person: User,
         gated_app_of: Callable[[str], Flask],
         core_database: str,
         tmp_path: Path,
     ) -> None:
+        # The rollback of a call that is refused keeps them.
+        session.commit()
         with a_port_where_nobody_answers() as port:
             app = gated_app_of(f"http://127.0.0.1:{port}")
             assert app.test_client().get(PERSON).status_code == 503

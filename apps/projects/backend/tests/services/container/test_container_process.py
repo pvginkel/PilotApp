@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 from flask import Flask
+from pilot_platform.events.following import STUCK_EVENT_SECONDS
+from prometheus_client import REGISTRY
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -16,7 +18,7 @@ from app.app_config import AppSettings
 from app.config import Settings, Stage
 from app.database import scoped_session
 from app.exceptions import ConfigurationError
-from app.models import Environment, StoreUpdate
+from app.models import FOLLOWED_APPS, Environment, StoreUpdate
 from app.models.reference import EnvironmentUse, StoreUpdateAct
 from app.services.container import ServiceContainer
 from app.services.container_process import (
@@ -42,7 +44,7 @@ from tests.conftest_infrastructure import (
     _dispose_app,
     wait_for_the_sign_in_check,
 )
-from tests.support.core import RunningCore
+from tests.support.core import RunningCore, as_the_app_of
 from tests.support.environments import store_environment
 from tests.support.fake_controller import ServedFakeController, client_of
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
@@ -56,6 +58,11 @@ def _container(settings: Settings, app_settings: AppSettings) -> ServiceContaine
     container.config.override(settings)
     container.app_config.override(app_settings)
     return container
+
+
+def _follows_core(app: Flask) -> bool:
+    with scoped_session(app.container) as session:
+        return session.scalar(select(FOLLOWED_APPS.table.c.name)) == "core"
 
 
 def _checks(app: Flask, container: ServiceContainer) -> dict[str, object]:
@@ -354,12 +361,31 @@ class TestRequireCore:
         with pytest.raises(ConfigurationError, match="CORE_URL must be set"):
             require_core(container)
 
+    @pytest.mark.parametrize(
+        ("lacks", "refusal"),
+        [
+            ({"core_client_id": ""}, "CORE_CLIENT_ID and CORE_CLIENT_SECRET must be"),
+            ({"core_client_secret": ""}, "CORE_CLIENT_ID and CORE_CLIENT_SECRET must"),
+            ({"sign_in_enabled": False}, "SIGN_IN_ENABLED must be true"),
+        ],
+    )
+    def test_nor_does_it_without_its_own_client_or_with_sign_in_off(
+        self, test_settings: Settings, lacks: dict[str, object], refusal: str
+    ) -> None:
+        container = _container(
+            test_settings.model_copy(update={"flask_env": "production"}),
+            AppSettings(**{**as_the_app_of("http://core.example"), **lacks}),
+        )
+
+        with pytest.raises(ConfigurationError, match=refusal):
+            require_core(container)
+
     def test_production_starts_with_the_address_of_a_core_that_is_not_there(
         self, test_settings: Settings
     ) -> None:
         container = _container(
             test_settings.model_copy(update={"flask_env": "production"}),
-            AppSettings(core_url="http://core.example"),
+            AppSettings(**as_the_app_of("http://core.example")),
         )
 
         require_core(container)
@@ -374,8 +400,9 @@ class TestRequireCore:
         require_core(container)
 
         assert not container.auth_service().enabled
+        assert not container.core_service().there_is_one
 
-    def test_an_app_that_serves_starts_to_read_from_core_by_itself(
+    def test_an_app_that_serves_reads_from_core_and_follows_it_by_itself(
         self,
         core: RunningCore,
         worker_database: WorkerDatabase,
@@ -383,14 +410,19 @@ class TestRequireCore:
     ) -> None:
         with worker_database.lend() as url:
             _clear_prometheus_registry()
+            # A metric of a module's own, which the line above took out for the process.
+            REGISTRY.register(STUCK_EVENT_SECONDS)
             app = create_app(
                 test_settings.model_copy(update={"database_url": url}),
-                app_settings=AppSettings(core_url=core.url),
+                app_settings=AppSettings(**as_the_app_of(core.url)),
             )
             try:
                 wait_for_the_sign_in_check(app.container.auth_service())
+                wait_until(lambda: _follows_core(app), "Core's Users taken")
+                metrics = app.test_client().get("/metrics").get_data(as_text=True)
             finally:
                 _dispose_app(app)
+        assert 'pilot_stuck_event_seconds{follows="core"} 0.0' in metrics
 
     @pytest.fixture
     def production(self, app: Flask, test_settings: Settings) -> Settings:

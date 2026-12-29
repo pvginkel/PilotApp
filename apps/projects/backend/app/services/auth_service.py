@@ -71,11 +71,13 @@ class AuthService:
     def __init__(
         self,
         core_url: str | None,
+        sign_in_enabled: bool,
         health_service: HealthService,
         lifecycle_coordinator: LifecycleCoordinatorProtocol,
     ) -> None:
-        """Without `core_url`, where Core answers, sign-in is off."""
-        self._core = None if core_url is None else Core(core_url)
+        """Without `core_url`, where Core answers, sign-in is off, whatever
+        `sign_in_enabled` says."""
+        self._core = Core(core_url) if core_url and sign_in_enabled else None
         self._check = (
             None if self._core is None else KeptCheck(self._core.sign_in_check)
         )

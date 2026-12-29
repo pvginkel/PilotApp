@@ -3,7 +3,8 @@
 User and Project Member (DB People), Project and Project Transition (DB
 Projects), Plan Task and Plan Note (DB The plan), Environment (DB Environments
 and the store) and Session (DB Sessions); 23 of DB's reference entities,
-nineteen enums and four tables with their rows; and Pilot's `agent` User.
+nineteen enums and four tables with their rows. No User: Pilot's own comes
+from Core, as every other does.
 
 Revision ID: 0001
 Revises:
@@ -157,12 +158,6 @@ def upgrade() -> None:
     _create_people_and_projects()
     _create_environments_and_sessions()
     _create_plan()
-
-    # Pilot itself: one row, never a member, never signs in (DB decision 18).
-    op.execute(
-        "INSERT INTO users (id, kind_code, handle, name)"
-        " VALUES (gen_random_uuid(), 'agent', 'agent', 'Pilot')"
-    )
 
 
 def _create_reference_tables() -> None:

@@ -6,19 +6,22 @@ deployed check makes through `/api/projects/testing/` (TEST-6, D027).
 
 Documents, attachments, the record's writes and the plan go through the
 engine's own operations, so the seed is a record the engine could have
-produced. The rows the engine does not write (people, projects with their
-members and transitions, an environment, the session that added the items, and
-the sessions and debriefs of two runs, the second with its debrief's notice,
-placed as the end of its pass places it) are written through the models. Beside it the seed holds
-a history of the fleet's work over the weeks before its load (`load_history`), drawn from a fixed
-seed. Every name and text in it is invented: this repository is public.
+produced. The people are copies of those of Core's own seed, taken as Core's
+are. The rows the engine does not write (projects with their members and
+transitions, an environment, the session that added the items, and the sessions
+and debriefs of two runs, the second with its debrief's notice, placed as the end
+of its pass places it) are written through the models. Beside it the seed holds a
+history of the fleet's work over the weeks before its load (`load_history`),
+drawn from a fixed seed. Every name and text in it is invented: this repository
+is public.
 """
 
 import hashlib
 import uuid
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from pilot_core_client.people import UserSchema
 from sqlalchemy import func, select
 
 from app.engine.attachments import Copy
@@ -48,6 +51,7 @@ from app.models.reference import (
     UserKind,
 )
 from app.schemas.testing_record import OPENING_WORDS
+from app.services.people_copy import PeopleCopy
 from app.services.scenario_service import HISTORY
 from app.services.start_gate import WORK_KIND
 from app.services.test_data_pilot import PilotLayer
@@ -60,6 +64,49 @@ FINISHED_SLUG = "bike-log"
 ARCHIVED_SLUG = "photo-album"
 
 ENVIRONMENT_ID = "example-recipes-1"
+
+PILOT = UserSchema(
+    id=uuid.UUID("957ba600-3076-4a6a-8db9-cf551c6476c0"),
+    kind="agent",
+    subject=None,
+    handle="agent",
+    name="Pilot",
+    email=None,
+    avatar_slot=None,
+    alarms=True,
+    created_at=datetime(2026, 10, 2, 8, 0, tzinfo=UTC),
+)
+"""Pilot itself, under the id that it has in every new database of Core's
+(apps/core/backend/alembic/versions/)."""
+
+PEOPLE = [
+    PILOT,
+    UserSchema(
+        id=uuid.UUID("6a1aae0b-8079-424a-80a2-147b8acc5f90"),
+        kind="person",
+        subject="example-ada",
+        handle="ada",
+        name="Ada Example",
+        email="ada@example.com",
+        avatar_slot=1,
+        alarms=True,
+        created_at=datetime(2026, 10, 2, 9, 0, tzinfo=UTC),
+    ),
+    UserSchema(
+        id=uuid.UUID("19993c01-4c8b-491b-9234-e3e14523c698"),
+        kind="person",
+        subject="example-ben",
+        handle="ben",
+        name="Ben Example",
+        email="ben@example.com",
+        avatar_slot=2,
+        alarms=True,
+        created_at=datetime(2026, 10, 5, 9, 0, tzinfo=UTC),
+    ),
+]
+"""The seed's people as the copy has them of the Core that has its own seed: the
+same ids and the same values (apps/core/backend/app/services/test_data_service.py).
+So the two databases fit, whichever of them was loaded first."""
 
 GARDEN_DRAFT = """# Garden planner
 
@@ -373,8 +420,8 @@ class TestDataService(PilotLayer):
         # The transaction's time, the one the rows' server defaults take.
         now = self.db.scalar(select(func.now()))
         assert now is not None
-        ada = self._person("ada", "Ada Example", 1)
-        ben = self._person("ben", "Ben Example", 2)
+        PeopleCopy(self.db).take_all(PEOPLE)
+        ada, ben = (self._invented_member(handle) for handle in ("ada", "ben"))
 
         garden = self._project(ada, None, now)
         self.document_service.bear_draft(garden, GARDEN_DRAFT)
@@ -632,19 +679,6 @@ class TestDataService(PilotLayer):
         self.record_service.place_debrief_notice(
             project, self.db.get_one(Item, work.id)
         )
-
-    def _person(self, handle: str, name: str, avatar_slot: int) -> User:
-        user = User(
-            kind_code=UserKind.PERSON,
-            subject=f"example-{handle}",
-            handle=handle,
-            name=name,
-            email=f"{handle}@example.com",
-            avatar_slot=avatar_slot,
-        )
-        self.db.add(user)
-        self.db.flush()
-        return user
 
     def _project(self, creator: User, slug: str | None, now: datetime) -> Project:
         """A project `creator` made at `now`, with the creator's membership

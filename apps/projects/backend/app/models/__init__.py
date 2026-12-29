@@ -32,6 +32,7 @@ from app.models.dashboard import (
 )
 from app.models.document import Document, DocumentVersion
 from app.models.environment import Environment
+from app.models.followed_app import FOLLOWED_APPS
 from app.models.item import Item
 from app.models.item_sighting import ItemSighting
 from app.models.label import (

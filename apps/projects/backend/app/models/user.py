@@ -15,8 +15,9 @@ class User(db.Model):  # type: ignore[name-defined]
     a service user, whose subject is the service account of the client whose
     credential it calls with (DB 338).
 
-    Pilot's row is the first revision's, a service user's its command's
-    (`create-service-user`). A condition that alarms, begun
+    It is a copy of a User of Core's, by its id (`PeopleCopy`), Pilot's own
+    among them. `join_calls` and `alarm_seen_at` are this app's own, and no
+    event of Core's writes them. A condition that alarms, begun
     after `alarm_seen_at`, is one the person has not been alerted of (DB 238):
     the alarm push that names it, and nothing else, moves it forward.
     """

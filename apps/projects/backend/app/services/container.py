@@ -439,7 +439,11 @@ class ServiceContainer(ProcessLayer):
     )
 
     # The signed-in person on the record (F137), and what links in text (F93)
-    people_service = providers.Factory(PeopleService, db=ProcessLayer.db_session)
+    people_service = providers.Factory(
+        PeopleService,
+        db=ProcessLayer.db_session,
+        core_service=ProcessLayer.core_service,
+    )
     # The environment a call to the projects surface came from, by its name
     # (F150.1); the client is built at the call, so the service is built
     # without a controller

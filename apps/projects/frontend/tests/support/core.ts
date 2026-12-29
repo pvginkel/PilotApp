@@ -17,10 +17,16 @@ const CORE_BACKEND = resolve(getFrontendRepoRoot(), '../../core/backend');
 /** What each worker's Core has its database from, made once a run (global-setup-extensions.ts). */
 export const CORE_SEED: Seed = { name: 'core_seed', backendRoot: CORE_BACKEND };
 
+/** What the worker's backend signs in to its Core with, as itself. Invented, as the rest. */
+export const PROJECTS_CLIENT = { client_id: 'pilot-app-projects', client_secret: 'playwright-projects-secret' };
+
 // Generous, as the backend's: workers start their services side by side on a loaded machine.
 const STARTUP_TIMEOUT_MS = 120_000;
 
-/** A Core with sign-in on, once it can sign somebody in, and its database, which goes with it. */
+/**
+ * A Core with sign-in on, once it can sign somebody in and knows the backend's client, and its database,
+ * which goes with it.
+ */
 export async function startCore(options: {
   workerIndex: number;
   logs: ServiceLogCollector;
@@ -37,6 +43,12 @@ export async function startCore(options: {
       logs,
       port,
     });
+    try {
+      await addService(core.url, PROJECTS_CLIENT);
+    } catch (error) {
+      await core.dispose();
+      throw error;
+    }
     return {
       ...core,
       dispose: async () => {
@@ -48,6 +60,16 @@ export async function startCore(options: {
     await dropDatabase(database);
     throw error;
   }
+}
+
+/** Gives Core's Keycloak a client that a service signs in as itself with, as an editor. */
+async function addService(coreUrl: string, client: typeof PROJECTS_CLIENT): Promise<void> {
+  const answer = await fetch(`${coreUrl}/api/core/testing/keycloak/services`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...client, roles: ['editor'] }),
+  });
+  if (!answer.ok) throw new Error(`Core's Keycloak took no client: ${answer.status} ${await answer.text()}`);
 }
 
 function startCoreOn(port: number, options: { workerIndex: number; logs: ServiceLogCollector; database: string }): Promise<ServerHandle> {
