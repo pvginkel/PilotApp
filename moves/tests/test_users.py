@@ -137,6 +137,18 @@ class TestTheFirstMove:
         assert ended.exit == 0, ended.said
         assert stage.core.rows("users") == _as_core_has(stage)
 
+    def test_a_moment_is_the_same_in_databases_of_two_time_zones(
+        self, before: Stage, move_users: Move
+    ) -> None:
+        zone = f"ALTER DATABASE {before.projects.name} SET TimeZone TO 'Asia/Tokyo'"
+        before.projects.run(zone)
+        before.projects.put("users", *_with_when_seen(EVERYBODY))
+
+        ended = move_users(before)
+
+        assert ended.exit == 0, ended.said
+        assert before.core.rows("users") == _as_core_has(before)
+
     def test_it_says_who_is_there_and_nothing_that_is_theirs_alone(
         self, before: Stage, move_users: Move
     ) -> None:
