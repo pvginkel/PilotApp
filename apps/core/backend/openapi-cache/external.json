@@ -350,6 +350,134 @@
         "title": "TokenRefusalSchema",
         "type": "object"
       },
+      "UsersSchema.e17f60a": {
+        "description": "The Users that were asked for, and up to when they are current.",
+        "properties": {
+          "up_to": {
+            "description": "The number of the event up to which they are current. Whoever follows Core asks for its events from here on",
+            "examples": [
+              41
+            ],
+            "title": "Up To",
+            "type": "integer"
+          },
+          "users": {
+            "description": "The oldest first",
+            "items": {
+              "$ref": "#/components/schemas/UsersSchema.e17f60a.UserSchema"
+            },
+            "title": "Users",
+            "type": "array"
+          }
+        },
+        "required": [
+          "up_to",
+          "users"
+        ],
+        "title": "UsersSchema",
+        "type": "object"
+      },
+      "UsersSchema.e17f60a.UserSchema": {
+        "description": "Somebody who acts in Pilot: a person who signs in, Pilot itself, or a service user,\nwhom a program outside Pilot calls as.",
+        "properties": {
+          "alarms": {
+            "description": "Whether the person wants alarms pushed",
+            "title": "Alarms",
+            "type": "boolean"
+          },
+          "avatar_slot": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A person's place in the colours, from 1, which no other one has",
+            "examples": [
+              1
+            ],
+            "title": "Avatar Slot"
+          },
+          "created_at": {
+            "description": "When the User was made: for a person, when they chose their handle",
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A person's, where Keycloak has one",
+            "examples": [
+              "ada@example.com"
+            ],
+            "title": "Email"
+          },
+          "handle": {
+            "description": "The short name, which no other User has",
+            "examples": [
+              "ada"
+            ],
+            "title": "Handle",
+            "type": "string"
+          },
+          "id": {
+            "description": "The User's id, the same in every app's copy",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "person, agent for Pilot itself, or service for a service user",
+            "examples": [
+              "person"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "description": "The full name",
+            "examples": [
+              "Ada Example"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whom a token names, as its sub: the person at Keycloak, or the service account of a service user's client. Pilot itself has none",
+            "title": "Subject"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "subject",
+          "handle",
+          "name",
+          "email",
+          "avatar_slot",
+          "alarms",
+          "created_at"
+        ],
+        "title": "UserSchema",
+        "type": "object"
+      },
       "ValidationError.6a07bef": {
         "description": "Model of a validation error response.",
         "items": {
@@ -414,6 +542,167 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/core/events": {
+      "get": {
+        "description": "The stream has no end. One that breaks off is asked for again, with the number of the last event that was handled. It says something every 15 seconds, a sign of life where there is no event, and ends where Core stops.\n\nThere is one kind, person_changed: a User is new, or has another name, email or setting for the alarms. Its data is the User whole, in the shape that the call for the Users gives one in. A kind that the caller doesn't know is to be passed over.",
+        "operationId": "get__api_core_events",
+        "parameters": [
+          {
+            "description": "The number of the last event that the caller handled, or up to which what it has is current. 0 is before the first",
+            "in": "query",
+            "name": "after",
+            "required": true,
+            "schema": {
+              "description": "The number of the last event that the caller handled, or up to which what it has is current. 0 is before the first",
+              "examples": [
+                41
+              ],
+              "minimum": 0,
+              "title": "After",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The stream, as text/event-stream. An event has three fields: id, its number, event, its kind, and data, its data as JSON. A comment is a sign of life"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Core never gave the number out, EVENT_NEVER_GIVEN_OUT: its database was made anew or set back, and the caller starts again with the whole"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Every event after a number, in order, and then each new one as it comes.",
+        "tags": []
+      }
+    },
+    "/api/core/people": {
+      "get": {
+        "description": "An app starts its copy with all of them, and follows Core's events from the number on that is given with them. It asks for one where somebody signs in whom its copy doesn't have yet. That one is not there where the list is empty: a person who has not chosen a handle yet, or a program that is no service user.",
+        "operationId": "get__api_core_people",
+        "parameters": [
+          {
+            "description": "The one who signs in with this, or nobody. Without it, every User",
+            "in": "query",
+            "name": "subject",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "The one who signs in with this, or nobody. Without it, every User",
+              "title": "Subject"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsersSchema.e17f60a"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Every User of Pilot, or the one who signs in with a subject.",
+        "tags": []
+      }
+    },
     "/api/core/public/auth/callback": {
       "get": {
         "description": "Exchanges authorization code for tokens and leaves them in the browser as cookies.\n\nQuery Parameters:     code: Authorization code from OIDC provider     state: The encrypted state of the login\n\nReturns:     302: Redirect to original redirect URL with the sign-in's cookies set     400: Invalid or missing callback parameters     401: The provider refuses the code     503: The provider gives no answer",

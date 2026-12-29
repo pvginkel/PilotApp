@@ -5,19 +5,25 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+import httpx
 import pytest
 from flask import request
 from pilot_core_client.core import Core
 from pilot_core_client.errors import RefusedError, UnavailableError
+from pilot_core_client.events import PERSON_CHANGED, EventsQuerySchema
 from pilot_core_client.kept import KeptCheck, KeptToken
+from pilot_core_client.people import UserSchema
 from pilot_core_client.tokens import (
     CannotCheckYetError,
     TokenExpiredError,
     UnknownKeyError,
 )
+from pilot_platform.events.stream import read
 
+from app.database import scoped_session
 from app.services.fake_keycloak import Person
-from tests.support.signing_core import AWAY, SigningCore
+from tests.support.people import a_person, a_service_user
+from tests.support.signing_core import AWAY, SigningCore, bearer
 
 FERRY = ("the-ferry", "the-secret-of-the-ferry")
 """The name and the secret of an app."""
@@ -219,3 +225,125 @@ class TestAppToken:
             Core(core.url).app_token(*FERRY)
 
         assert "a-token-of-the-ferrys" not in str(failed.value)
+
+
+class TestTheUsers:
+    """What an app that keeps a copy of them asks for, and what it follows."""
+
+    @pytest.fixture
+    def core(self, committed_core: SigningCore) -> SigningCore:
+        """With somebody of each kind, each of whom an event told."""
+        for user in (a_person("ada", 1), a_service_user("ferry")):
+            with scoped_session(committed_core.container):
+                committed_core.container.people_service().make(user)
+        return committed_core
+
+    def test_all_of_them(self, core: SigningCore) -> None:
+        given = Core(core.url).users(core.services_token())
+
+        assert given.up_to == 2
+        assert [(user.handle, user.kind) for user in given.users] == [
+            ("agent", "agent"),
+            ("ada", "person"),
+            ("ferry", "service"),
+        ]
+
+    def test_the_one_who_signs_in_with_a_subject(self, core: SigningCore) -> None:
+        calls, token = Core(core.url), core.services_token()
+
+        for handle in ("ada", "ferry"):
+            user = calls.user(f"subject-{handle}", token)
+            assert user is not None
+            assert (user.handle, user.subject) == (handle, f"subject-{handle}")
+        # As a subject of Keycloak's never looks, and is asked for all the same.
+        for unknown in ("subject-ben", "subject-ada&subject=subject-ferry", ""):
+            assert calls.user(unknown, token) is None
+
+    def test_an_event_has_the_user_as_the_call_gives_them(
+        self, core: SigningCore
+    ) -> None:
+        calls, token = Core(core.url), core.services_token()
+        with httpx.stream(
+            "GET",
+            calls.events_url,
+            params=EventsQuerySchema(after=0).model_dump(),
+            headers=bearer(token),
+            timeout=5,
+        ) as answer:
+            events = read(answer.iter_lines())
+            told = [next(events), next(events)]
+
+        assert {event.kind for event in told} == {PERSON_CHANGED}
+        assert [UserSchema.model_validate(event.data) for event in told] == [
+            user for user in calls.users(token).users if user.kind != "agent"
+        ]
+
+    def test_where_nobody_signs_in_no_token_is_asked_for(
+        self, make_signing_core: Callable[..., SigningCore]
+    ) -> None:
+        core = make_signing_core(oidc_enabled=False)
+
+        assert [user.kind for user in Core(core.url).users(None).users] == ["agent"]
+
+
+class TestTheUsersAreNotGiven:
+    def _who_may_not(self, core: SigningCore) -> dict[str, str | None]:
+        return {
+            "no token": None,
+            "a made-up one": "made-up",
+            "a person's": _token(core),
+            "a program's without the role": core.services_token(roles=()),
+        }
+
+    @pytest.mark.parametrize(
+        ("who", "status", "error"),
+        [
+            ("no token", 401, "AUTHENTICATION_REQUIRED"),
+            ("a made-up one", 401, "AUTHENTICATION_REQUIRED"),
+            ("a person's", 403, "AUTHORIZATION_FAILED"),
+            ("a program's without the role", 403, "AUTHORIZATION_FAILED"),
+        ],
+    )
+    def test_to_whoever_is_not_let_in(
+        self, signing_core: SigningCore, who: str, status: int, error: str
+    ) -> None:
+        calls, token = Core(signing_core.url), self._who_may_not(signing_core)[who]
+
+        for call in (lambda: calls.users(token), lambda: calls.user("x", token)):
+            with pytest.raises(RefusedError) as refused:
+                call()
+            assert (refused.value.status, refused.value.error) == (status, error)
+
+    def test_while_core_is_away(self, signing_core: SigningCore) -> None:
+        token = signing_core.services_token()
+        signing_core.stop()
+
+        with pytest.raises(UnavailableError, match="ConnectError"):
+            Core(signing_core.url).user("subject-ada", token)
+
+        signing_core.start_again()
+
+    @pytest.mark.parametrize(
+        "answer",
+        [
+            ("Forbidden", 403),
+            ({"error": "Resource not found", "details": {}}, 404),
+            ({"error": "Cannot check", "code": "SIGN_IN_UNAVAILABLE"}, 503),
+            ({"users": []}, 200),
+            ({"up_to": 1, "users": [{"email": "ada@example.com"}]}, 200),
+        ],
+        ids=["not Core's word", "an older Core", "not yet", "no number", "half a User"],
+    )
+    def test_by_an_answer_that_is_of_no_use(
+        self, make_signing_core: Callable[..., SigningCore], answer: tuple[Any, int]
+    ) -> None:
+        """And never does it say that there is nobody."""
+        core = make_signing_core()
+        core.app.before_request(
+            lambda: answer if request.path == "/api/core/people" else None
+        )
+
+        with pytest.raises(UnavailableError) as failed:
+            Core(core.url).user("subject-ada", "a-token")
+
+        assert "ada@example.com" not in str(failed.value)

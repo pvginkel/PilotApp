@@ -17,6 +17,7 @@ ENV UV_PROJECT_ENVIRONMENT=/app/.venv
 WORKDIR /src/apps/core/backend
 
 COPY apps/core/libs/client /src/apps/core/libs/client
+COPY libs/python/pilot-platform /src/libs/python/pilot-platform
 COPY apps/core/backend/pyproject.toml apps/core/backend/uv.lock ./
 
 # --no-editable: a library is installed whole into the environment, where an

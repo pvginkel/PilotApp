@@ -72,6 +72,19 @@ class SigningCore:
         assert answer.status_code == 201, answer.get_data(as_text=True)
         return browser
 
+    def services_token(self, roles: Iterable[str] = ("editor",)) -> str:
+        """The token of a program that calls as itself, by default with the role that lets
+        it in."""
+        self.keycloak.add_service("the-ferry", "its-secret", list(roles))
+        token: str = self.keycloak.token(
+            {
+                "grant_type": "client_credentials",
+                "client_id": "the-ferry",
+                "client_secret": "its-secret",
+            }
+        )["access_token"]
+        return token
+
     def take_keycloak_away(self, how: str) -> None:
         """`how` is one of `AWAY`."""
         if how == "there is none":
@@ -111,6 +124,18 @@ def _server(port: int, app: Any) -> BaseWSGIServer:
 
 def _nothing_yet(environ: Any, start_response: Any) -> Iterable[bytes]:
     raise AssertionError("called before its app was built")
+
+
+def bearer(token: str) -> dict[str, str]:
+    """The header that a token goes in where another app or program calls."""
+    return {"Authorization": f"Bearer {token}"}
+
+
+def persons_token(browser: FlaskClient) -> str:
+    """The token of whoever is signed in there."""
+    cookie = browser.get_cookie("access_token")
+    assert cookie is not None
+    return cookie.value
 
 
 def cookies_set(answer: TestResponse) -> dict[str, Morsel[str]]:

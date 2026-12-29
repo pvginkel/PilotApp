@@ -8,12 +8,13 @@ class UnavailableError(Exception):
 
 class RefusedError(Exception):
     """Who was asked refuses what it was asked with, and does so again until that is
-    put right: a name or a secret that is no good."""
+    put right: a name, a secret or a token that is no good, or an app that isn't let
+    in."""
 
     def __init__(self, status: int, error: str, description: str) -> None:
         self.status = status
         """The HTTP status of the refusal."""
         self.error = error
-        """Its kind, `invalid_client` for a wrong name or secret."""
+        """Its kind, such as `invalid_client` for a wrong name or secret."""
         self.description = description
         super().__init__(f"{error}: {description}")

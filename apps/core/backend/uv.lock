@@ -892,6 +892,7 @@ dependencies = [
     { name = "httpx" },
     { name = "paste" },
     { name = "pilot-core-client" },
+    { name = "pilot-platform" },
     { name = "prometheus-flask-exporter" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic" },
@@ -928,6 +929,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.28.1,<0.29" },
     { name = "paste", specifier = ">=3.10.1,<4" },
     { name = "pilot-core-client", editable = "../libs/client" },
+    { name = "pilot-platform", editable = "../../../libs/python/pilot-platform" },
     { name = "prometheus-flask-exporter", specifier = ">=0.23.0,<0.24" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.1.0,<4" },
     { name = "pydantic", specifier = ">=2.5.0,<3" },
@@ -976,6 +978,36 @@ dev = [
     { name = "pytest", specifier = ">=9.0.0,<10" },
     { name = "ruff", specifier = ">=0.15.0,<0.16" },
     { name = "vulture", specifier = ">=2.14,<3" },
+]
+
+[[package]]
+name = "pilot-platform"
+version = "0.1.0"
+source = { editable = "../../../libs/python/pilot-platform" }
+dependencies = [
+    { name = "httpx" },
+    { name = "prometheus-client" },
+    { name = "sqlalchemy" },
+    { name = "werkzeug" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "httpx", specifier = ">=0.28.1,<0.29" },
+    { name = "prometheus-client", specifier = ">=0.20.0,<1" },
+    { name = "sqlalchemy", specifier = ">=2.1.0,<3" },
+    { name = "werkzeug", specifier = ">=3.1.0,<4" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "mypy", specifier = ">=1.8.0,<2" },
+    { name = "psycopg", extras = ["binary"], specifier = ">=3.1.0,<4" },
+    { name = "pytest", specifier = ">=9.0.0,<10" },
+    { name = "ruff", specifier = ">=0.15.0,<0.16" },
+    { name = "types-waitress", specifier = ">=3.0.1.20250801,<4" },
+    { name = "vulture", specifier = ">=2.14,<3" },
+    { name = "waitress", specifier = ">=3.0.0,<4" },
 ]
 
 [[package]]

@@ -45,7 +45,14 @@ def register_blueprints(api_bp: Blueprint, app: Flask) -> None:
     by who calls them: another service's on api_bp (under /api/core), the
     screen's on ui_bp and what asks for no credential on public_bp, both nested
     in it (under /api/core/ui and /api/core/public)."""
-    pass
+    # api_bp is the process's one; a second app (the tests build several)
+    # finds it registered already, with these on it.
+    if not api_bp._got_registered_once:
+        from app.api.events import events_bp
+        from app.api.people import people_bp
+
+        api_bp.register_blueprint(events_bp)
+        api_bp.register_blueprint(people_bp)
 
 
 def register_error_handlers(app: Flask) -> None:

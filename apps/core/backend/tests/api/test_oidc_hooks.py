@@ -4,10 +4,14 @@ What every route of the app answers to whom is in `test_every_route.py`."""
 from collections.abc import Callable
 
 import pytest
-from flask.testing import FlaskClient
 
 from app.utils.auth import get_auth_context, public
-from tests.support.signing_core import SigningCore, cookies_set
+from tests.support.signing_core import (
+    SigningCore,
+    bearer,
+    cookies_set,
+    persons_token,
+)
 
 SCREENS = "/api/core/ui/ships"
 SERVICES = "/api/core/ships"
@@ -34,28 +38,6 @@ def _who_calls() -> dict[str, str | None]:
     return {"subject": caller.subject, "app": caller.app}
 
 
-def _bearer(token: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {token}"}
-
-
-def _persons_token(browser: FlaskClient) -> str:
-    cookie = browser.get_cookie("access_token")
-    assert cookie is not None
-    return cookie.value
-
-
-def _services_token(core: SigningCore, roles: tuple[str, ...] = ("editor",)) -> str:
-    core.keycloak.add_service("the-ferry", "its-secret", list(roles))
-    token: str = core.keycloak.token(
-        {
-            "grant_type": "client_credentials",
-            "client_id": "the-ferry",
-            "client_secret": "its-secret",
-        }
-    )["access_token"]
-    return token
-
-
 class TestTheScreensRoutes:
     def test_a_person_who_is_signed_in_is_let_in(
         self, signing_core: SigningCore
@@ -66,12 +48,12 @@ class TestTheScreensRoutes:
 
     def test_nobody_else_is(self, signing_core: SigningCore) -> None:
         signed_in = signing_core.signed_in()
-        token = _persons_token(signed_in)
+        token = persons_token(signed_in)
         browser = signing_core.browser()
 
         assert browser.get(SCREENS).status_code == 401
         # The cookie alone is read.
-        assert browser.get(SCREENS, headers=_bearer(token)).status_code == 401
+        assert browser.get(SCREENS, headers=bearer(token)).status_code == 401
         browser.set_cookie("access_token", token + "x")
         assert browser.get(SCREENS).status_code == 401
 
@@ -97,7 +79,7 @@ class TestARouteThatSaysNothingOfItsCallers:
         self, signing_core: SigningCore
     ) -> None:
         answer = signing_core.browser().get(
-            SERVICES, headers=_bearer(_services_token(signing_core))
+            SERVICES, headers=bearer(signing_core.services_token())
         )
 
         assert answer.get_json() == {"subject": "the-ferry", "app": "the-ferry"}
@@ -119,9 +101,9 @@ class TestARouteThatSaysNothingOfItsCallers:
     def test_a_persons_token_is_of_the_wrong_kind(
         self, signing_core: SigningCore
     ) -> None:
-        token = _persons_token(signing_core.signed_in())
+        token = persons_token(signing_core.signed_in())
 
-        answer = signing_core.browser().get(SERVICES, headers=_bearer(token))
+        answer = signing_core.browser().get(SERVICES, headers=bearer(token))
 
         assert answer.status_code == 403
         assert answer.get_json()["error"] == "Only another service may call this"
@@ -129,9 +111,9 @@ class TestARouteThatSaysNothingOfItsCallers:
     def test_a_service_without_the_role_is_not_let_in(
         self, signing_core: SigningCore
     ) -> None:
-        token = _services_token(signing_core, roles=())
+        token = signing_core.services_token(roles=())
 
-        answer = signing_core.browser().get(SERVICES, headers=_bearer(token))
+        answer = signing_core.browser().get(SERVICES, headers=bearer(token))
 
         assert answer.status_code == 403
 

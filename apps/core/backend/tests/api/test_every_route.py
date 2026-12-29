@@ -5,15 +5,17 @@ at another part of the API. That the suites' own routes are refused on a stage i
 
 import re
 from collections.abc import Callable
-from typing import Any
 
 import pytest
 from flask.testing import FlaskClient
 
-from tests.support.signing_core import SigningCore
+from tests.support.signing_core import SigningCore, bearer, persons_token
 
 SERVICES = "GET /api/core/ships"
 """A route of the test's own that says nothing of its callers, as another service's."""
+
+TOKEN = "POST /api/core/token"
+"""The one of another service's that takes a name and a secret, and no token."""
 
 OPEN = {
     # They say what they miss, a code and where to lead back to.
@@ -70,10 +72,6 @@ def _answers(
     }
 
 
-def _bearer(token: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {token}"}
-
-
 def _closed(answers: dict[str, int]) -> dict[str, int]:
     """Those of the routes that check who calls. The others have answered as they do."""
     assert {route: answers.pop(route) for route in OPEN} == OPEN
@@ -81,8 +79,12 @@ def _closed(answers: dict[str, int]) -> dict[str, int]:
     return answers
 
 
-def _of_the_screen(route: str) -> bool:
-    return " /api/core/ui/" in route
+def _by_who_calls(answers: dict[str, int]) -> tuple[dict[str, int], dict[str, int]]:
+    """Those of the routes that the screen calls, and those that another service does."""
+    screens = {each: answers[each] for each in answers if " /api/core/ui/" in each}
+    services = {each: answers[each] for each in answers if each not in screens}
+    assert {SERVICES, TOKEN} < services.keys()
+    return screens, services
 
 
 class TestEveryRoute:
@@ -100,51 +102,58 @@ class TestEveryRoute:
                 made.set_cookie(name, value)
             return made
 
-        answers = _closed(_answers(signing_core, browser, _bearer("made-up")))
+        answers = _closed(_answers(signing_core, browser, bearer("made-up")))
 
         assert answers == dict.fromkeys(answers, 401)
 
     def test_a_pages_sign_in_is_none_at_the_external_api(
         self, signing_core: SigningCore
     ) -> None:
-        answers = _closed(_answers(signing_core, signing_core.signed_in))
+        screens, services = _by_who_calls(
+            _closed(_answers(signing_core, signing_core.signed_in))
+        )
 
-        external = {
-            route: status
-            for route, status in answers.items()
-            if not _of_the_screen(route)
-        }
-        assert external == {SERVICES: 401, "POST /api/core/token": 401}
+        assert services == dict.fromkeys(services, 401)
         # At the screen's it is one, so that it is no broken sign-in that is refused.
-        assert answers["GET /api/core/ui/auth/self"] == 200
-        assert 401 not in {answers[each] for each in answers if _of_the_screen(each)}
+        assert screens["GET /api/core/ui/auth/self"] == 200
+        assert 401 not in screens.values()
+
+    def test_nor_is_a_persons_token_in_the_header_of_a_service(
+        self, signing_core: SigningCore
+    ) -> None:
+        token = persons_token(signing_core.signed_in())
+
+        screens, services = _by_who_calls(
+            _closed(_answers(signing_core, signing_core.browser, bearer(token)))
+        )
+
+        assert services.pop(TOKEN) == 401
+        assert services == dict.fromkeys(services, 403)
+        assert screens == dict.fromkeys(screens, 401)
 
     def test_a_services_token_is_none_at_the_screens(
         self, signing_core: SigningCore
     ) -> None:
-        ferry = {"client_id": "the-ferry", "client_secret": "its-secret"}
-        signing_core.keycloak.add_service(*ferry.values(), ["editor"])
-        given: dict[str, Any] = (
-            signing_core.browser()
-            .post("/api/core/token", data={"grant_type": "client_credentials", **ferry})
-            .get_json()
+        token = signing_core.services_token()
+
+        screens, services = _by_who_calls(
+            _closed(_answers(signing_core, signing_core.browser, bearer(token)))
         )
 
-        answers = _closed(
-            _answers(signing_core, signing_core.browser, _bearer(given["access_token"]))
-        )
-
-        assert answers.pop(SERVICES) == 200
-        # The call for a token takes a name and a secret alone.
-        assert answers == dict.fromkeys(answers, 401)
+        assert screens == dict.fromkeys(screens, 401)
+        # At another service's it is one, so that it is no broken token that is refused.
+        assert services[SERVICES] == 200
+        assert services.pop(TOKEN) == 401
+        assert not {401, 403} & set(services.values())
 
     def test_a_person_without_the_role_gets_nothing_but_the_renewal(
         self, signing_core: SigningCore
     ) -> None:
-        answers = _closed(
-            _answers(signing_core, lambda: signing_core.signed_in(roles=["reader"]))
+        screens, _ = _by_who_calls(
+            _closed(
+                _answers(signing_core, lambda: signing_core.signed_in(roles=["reader"]))
+            )
         )
 
-        screens = {each: answers[each] for each in answers if _of_the_screen(each)}
         assert screens.pop("POST /api/core/ui/auth/renew") == 200
         assert screens == dict.fromkeys(screens, 403)

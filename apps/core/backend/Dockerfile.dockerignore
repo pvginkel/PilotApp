@@ -10,4 +10,6 @@
 !apps/core/backend/app
 !apps/core/libs/client/pyproject.toml
 !apps/core/libs/client/src
+!libs/python/pilot-platform/pyproject.toml
+!libs/python/pilot-platform/src
 **/__pycache__

@@ -24,13 +24,16 @@ dependencies = [
     "cryptography>=46.0.4,<47",
     "httpx>=0.28.1,<0.29",
     "pilot-core-client",
+    "pilot-platform",
 ]
 
 # Core's client package for the other apps, whose shapes and whose check of a
-# token are Core's own too. Editable: uv reinstalls a path dependency installed
-# whole only when its pyproject.toml changes, never its source.
+# token are Core's own too, and pilot-platform, by which it saves its events and
+# gives them out. Editable: uv reinstalls a path dependency installed whole only
+# when its pyproject.toml changes, never its source.
 [tool.uv.sources]
 pilot-core-client = { path = "../libs/client", editable = true }
+pilot-platform = { path = "../../../libs/python/pilot-platform", editable = true }
 
 [project.scripts]
 cli = "app.cli:main"

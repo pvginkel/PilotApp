@@ -65,3 +65,16 @@ def signing_core(make_signing_core: Callable[..., SigningCore]) -> SigningCore:
     core = make_signing_core()
     core.container.auth_service().read_at_first()
     return core
+
+
+@pytest.fixture
+def committed_core(
+    committed_app: Flask, make_signing_core: Callable[..., SigningCore]
+) -> SigningCore:
+    """`signing_core` on the database of `committed_app`, which is the test's own: what
+    one request commits, a stream that is open sees."""
+    core = make_signing_core(
+        database_url=committed_app.config["SQLALCHEMY_DATABASE_URI"]
+    )
+    core.container.auth_service().read_at_first()
+    return core

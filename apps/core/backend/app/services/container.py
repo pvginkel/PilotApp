@@ -10,10 +10,12 @@ from sqlalchemy.orm import sessionmaker
 from app.app_config import AppSettings
 from app.config import Settings
 from app.services.auth_service import AuthService
+from app.services.event_stream_service import EventStreamService
 from app.services.fake_keycloak import FakeKeycloak
 from app.services.health_service import HealthService
 from app.services.metrics_service import MetricsService
 from app.services.oidc_client_service import OidcClientService
+from app.services.people_service import PeopleService
 from app.services.renewal_service import RenewalService
 from app.services.sse_connection_manager import SSEConnectionManager
 from app.services.task_service import TaskService
@@ -88,6 +90,14 @@ class ServiceContainer(containers.DeclarativeContainer):
         oidc_client_service=oidc_client_service,
         auth_service=auth_service,
     )
+
+    # The Users, and Core's events, by which the other apps' copies of them follow
+    people_service = providers.Factory(PeopleService, db=db_session)
+    event_stream_service = providers.Singleton(
+        EventStreamService, engine=engine, lifecycle_coordinator=lifecycle_coordinator
+    )
+    # From the start, so that it hears of the stop also before the first stream
+    register_for_background_startup(lambda c: c.event_stream_service())
 
     # The suites' own, behind the endpoints that testing mode alone has
     testing_service = providers.Singleton(TestingService)
