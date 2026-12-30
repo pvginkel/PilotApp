@@ -172,6 +172,10 @@ The addresses of pods are reached from inside the cluster, as from a KubeCoder e
 - the last command gives `pilot_stuck_event_seconds{follows="core"} 0.0`;
 - whoever opens Pilot is in it at once, and is not asked for a handle.
 
+**Where only the check `collector` reads `error`,** and the status is `degraded` by it, wait a minute and
+read the health check again: the collector can't end a walk while Pilot is down, so this is normal until
+its first one after the start has ended.
+
 **Where today's app says `core_event` among its problems,** Core's Users don't fit its own. It took
 none of them and works on by its copy, and its log names them. [Hold the stage
 down](#hold-the-stage-down) again and begin at step 1. Where it says `core_connection`, it doesn't
