@@ -17,7 +17,7 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Pencil, Plus, Star, Trash2 } from 'lucide-react';
-import { ConfirmDialog, cssPx } from 'pilot-ui';
+import { ConfirmDialog, cssPx, onceSized } from 'pilot-ui';
 import { failureOf } from '@/hooks/use-dashboard-view';
 import { SCRATCH, type useViewTabMoves, type ViewTab } from '@/hooks/use-view-tabs';
 import { isNameTaken, useViewWrites } from '@/hooks/use-view-writes';
@@ -196,14 +196,14 @@ interface ViewListProps extends ViewActs {
   listRef: (element: HTMLDivElement | null) => void;
 }
 
-/** One list under its heading, which has a line under it while the list is scrolled from its top. */
+/** One list under its heading, which has a line under it while the list is scrolled from its top; a scroll whose event comes as the page is hidden is read once it is shown. */
 function ViewList({ label, testId, views, none, starred, words, onOpen, onStar, renamePending, onRename, onRemove, listRef }: ViewListProps) {
   const [scrolled, setScrolled] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   return (
     <section className={cn('dash-views-part', scrolled && 'scrolled')} aria-label={label} data-testid={testId}>
       <h2 className="dash-views-head">{label}</h2>
-      <div ref={listRef} className="dash-views-list" onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 0)}>
+      <div ref={listRef} className="dash-views-list" onScroll={({ currentTarget: list }) => void onceSized(list, () => setScrolled(list.scrollTop > 0))}>
         {views?.shown.map((view) =>
           renaming === view.id ? (
             <Renaming key={view.id} view={view} pending={renamePending} onRename={onRename} onDone={() => setRenaming(null)} />

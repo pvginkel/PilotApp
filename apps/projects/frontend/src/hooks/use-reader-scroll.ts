@@ -17,12 +17,18 @@
  * (`reader-fold.tsx`), the place is where it goes. The reader holds it itself as the conversation's size
  * changes, the browser's own anchoring being off (reader.css), which would do so a second time.
  *
+ * In a page that is hidden neither box has a size, and what is to be scrolled waits until the page is shown:
+ * the call selected meanwhile, the line the rail is to follow to, and a scroll whose event comes only after
+ * the hiding, which is read then. The conversation's size tells, since a narrow drawer has no rail, which
+ * owes it nothing.
+ *
  * The boxes hold an element a call, each naming its call in `data-call`, the conversation's with its blocks
  * in a `.rd-body` that they are placed in, `absent` while they have not come, a text at its fold in a
  * `.rd-clip`.
  */
 
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { hasSize, onceSized, SizeObserver } from 'pilot-ui';
 import type { CallSelection } from '@/hooks/use-call-selection';
 import type { KeptBox } from '@/hooks/use-kept-scroll';
 
@@ -183,16 +189,17 @@ function useSelectionScroll({ conversation, rail }: ReaderBoxes, place: HeldPlac
   );
   useLayoutEffect(() => {
     const [box, lines] = [conversation.current, rail.current];
-    if (!drawn || box === null || lines === null) return;
-    const opens = at.current === null;
-    if (at.current?.selection === selection) return;
-    at.current = { selection };
-    if (selection === null) return;
-    const { call, from } = selection;
-    railTo(lines, call, opens || from === 'chart');
-    const section = elementOf(box, call);
-    if (section === null || (opens ? comesBack : from === 'bar')) return;
-    place.goTo(box, section);
+    if (!drawn || box === null || lines === null || at.current?.selection === selection) return undefined;
+    return onceSized(box, () => {
+      const opens = at.current === null;
+      at.current = { selection };
+      if (selection === null) return;
+      const { call, from } = selection;
+      railTo(lines, call, opens || from === 'chart');
+      const section = elementOf(box, call);
+      if (section === null || (opens ? comesBack : from === 'bar')) return;
+      place.goTo(box, section);
+    });
   }, [conversation, rail, place, selection, drawn, comesBack]);
 }
 
@@ -201,16 +208,26 @@ function usePlaceHeld({ conversation, rail }: ReaderBoxes, place: HeldPlace, ret
   useEffect(() => {
     const box = conversation.current;
     if (box === null) return;
-    const growing = new ResizeObserver(() => place.hold(box, returning));
-    for (const child of box.children) growing.observe(child);
+    // It was scrolled, and had no size as the event came.
+    let unread = false;
+    const growing = new SizeObserver(() => {
+      // Ahead of the place, which it takes anew.
+      if (unread) onScroll();
+      place.hold(box, returning);
+    });
+    for (const child of box.children) growing.observe(child, { judgedBy: box });
     let frame = 0;
+    let letGo = () => {};
     const follow = () => {
       frame = 0;
-      const top = callAtTop(box);
-      if (top !== null && rail.current !== null) railTo(rail.current, top, false);
+      letGo = onceSized(box, () => {
+        const top = callAtTop(box);
+        if (top !== null && rail.current !== null) railTo(rail.current, top, false);
+      });
     };
     const onScroll = () => {
-      if (place.followScroll(box, returning) && frame === 0) frame = requestAnimationFrame(follow);
+      unread = !hasSize(box);
+      if (!unread && place.followScroll(box, returning) && frame === 0) frame = requestAnimationFrame(follow);
     };
     const onPress = ({ target }: MouseEvent) => {
       if (target instanceof Element && !returning()) place.press(box, target);
@@ -228,6 +245,7 @@ function usePlaceHeld({ conversation, rail }: ReaderBoxes, place: HeldPlace, ret
       box.removeEventListener('click', onPress, { capture: true });
       box.removeEventListener('beforematch', onFound);
       cancelAnimationFrame(frame);
+      letGo();
     };
   }, [conversation, rail, place, returning]);
 }

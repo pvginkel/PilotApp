@@ -9,6 +9,10 @@
  * again from there, and from the person's own scroll. Where it is scrolled to is kept a moment after a
  * scroll, and as the box or the tab leaves the screen.
  *
+ * In a page that is hidden the box has no size, and can neither be set back nor read. So it is set back once
+ * the page is shown, its top too where it is to start there, and a scroll whose event comes only after the
+ * hiding is read then.
+ *
  * A box shows one thing after another, the drawer its lists and its conversations, the main area and the
  * table the view in one place after another, and says which, `shows`: where the tab was left is that of
  * what it shows as the tab comes to hand, anything else starts at its top, and what it showed before
@@ -20,7 +24,7 @@
  */
 
 import { useCallback, useRef, useState, type RefCallback } from 'react';
-import { cssPx } from 'pilot-ui';
+import { cssPx, hasSize, SizeObserver } from 'pilot-ui';
 import { keepScroll, scrollOf, type ScrollBox } from '@/hooks/use-view-tabs';
 import { UNSCROLLED, type Spot } from '@/lib/browser-state';
 
@@ -89,7 +93,9 @@ export function useKeptScroll(id: string, box: ScrollBox, shows: string | null |
         owed.current = still;
         element.toggleAttribute('data-returning', still);
       };
-      owe(to.top > 0 || to.left > 0);
+      const [sized, far] = [hasSize(element), to.top > 0 || to.left > 0];
+      owe(far || !sized);
+      // Where it was set to last; none until it had a size.
       let set: Spot | null = null;
       // Found again only as the box's content changes, so that a scroll costs what is open alone.
       const open = element.getElementsByClassName('stands-open') as HTMLCollectionOf<HTMLElement>;
@@ -101,17 +107,22 @@ export function useKeptScroll(id: string, box: ScrollBox, shows: string | null |
         element.scrollTop = to.top;
         element.scrollLeft = to.left;
         set = at();
-        owe(owed.current && (element.ariaBusy === 'true' || !same(set, to)));
+        owe(far && (element.ariaBusy === 'true' || !same(set, to)));
       };
-      restore();
-      const growing = new ResizeObserver(() => {
+      if (sized) restore();
+      // It was scrolled, and had no size as the event came.
+      let unread = false;
+      const growing = new SizeObserver(() => {
+        if (unread) onScroll();
         if (owed.current) restore();
       });
-      for (const child of element.children) growing.observe(child);
+      for (const child of element.children) growing.observe(child, { judgedBy: element });
       let timer: ReturnType<typeof setTimeout> | undefined;
       const onScroll = () => {
+        unread = !hasSize(element);
+        if (unread) return;
         const now = at();
-        if (owed.current && set !== null && heldAt(now.top, set.top, element.scrollHeight - element.clientHeight) && heldAt(now.left, set.left, element.scrollWidth - element.clientWidth)) return;
+        if (owed.current && (set === null || (heldAt(now.top, set.top, element.scrollHeight - element.clientHeight) && heldAt(now.left, set.left, element.scrollWidth - element.clientWidth)))) return;
         owe(false);
         last = { at: now, kept: { top: now.top - foldsAway(element, open), left: now.left } };
         clearTimeout(timer);

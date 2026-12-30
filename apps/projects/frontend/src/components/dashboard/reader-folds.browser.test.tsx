@@ -8,6 +8,7 @@
 
 import { describe, expect, test } from 'vitest';
 import { commands, page, userEvent, type Locator } from 'vitest/browser';
+import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { dragLine, readerOf } from '@/testing/drawer';
 import { at, call, conversation, lines, readingOf, result, shown, SPICES, texts, tool, user } from '@/testing/reader';
 
@@ -177,11 +178,14 @@ describe('A long text', () => {
   });
 });
 
+/** The spices, their first call's brief one paragraph of 380 characters. */
+const BRIEF =
+  'Sort the spices by how often the recipes use them, the common ones in front, where a cook at the stove reaches them. Label the jars that have none, by their smell where you know it, and put the others by the baking shelf for a cook who does. No jar is thrown out before somebody was asked, and what no recipe has asked for this year goes on the top shelf, in the order it stands in now.';
+const BRIEFED = new Map([...SPICES.texts, [1, texts({ call: 1, received: [user(5, 'brief', BRIEF)] })]]);
+
 test('A message folds where it wraps past its first lines in the drawer’s width, and shows whole in a wider one; its control opens it and folds it, its head back in sight', async () => {
   await lowWindow();
-  const brief =
-    'Sort the spices by how often the recipes use them, the common ones in front, where a cook at the stove reaches them. Label the jars that have none, by their smell where you know it, and put the others by the baking shelf for a cook who does. No jar is thrown out before somebody was asked, and what no recipe has asked for this year goes on the top shelf, in the order it stands in now.';
-  const reader = await readerOf({ texts: new Map([...SPICES.texts, [1, texts({ call: 1, received: [user(5, 'brief', brief)] })]]) });
+  const reader = await readerOf({ texts: BRIEFED });
   const message = reader.messages(reader.texts('Call 1'));
   await expect.element(message).toBeVisible();
   expect(reader.toggle(message).query()).toBeNull();
@@ -205,6 +209,36 @@ test('A message folds where it wraps past its first lines in the drawer’s widt
   expect(reader.foldBox(message).height).toBe(192);
 
   await dragLine(reader.divider, -700);
+  await expect.poll(() => reader.toggle(message).query()).toBeNull();
+  expect(reader.fade(message).query()).toBeNull();
+});
+
+test('In a page hidden and shown again a message is folded as it was, or as it wraps in the width another window gives it, and one that came meanwhile as it wraps', async () => {
+  await lowWindow();
+  const reader = await readerOf({ texts: BRIEFED });
+  await dragLine(reader.divider, 700);
+  const message = reader.messages(reader.texts('Call 1'));
+  await expect.element(reader.toggle(message)).toHaveAccessibleName('Show all');
+  const fade = reader.fade(message).element();
+  await hidePage();
+  expect(reader.fade(message).query()).toBe(fade);
+  await showPage();
+  await twoFrames();
+  expect(reader.fade(message).query()).toBe(fade);
+
+  // The first call's brief gives way to a short one, and comes again as the page is hidden.
+  await reader.draw({ texts: SPICES.texts });
+  expect(reader.toggle(message).query()).toBeNull();
+  await hidePage();
+  await reader.draw({ texts: BRIEFED });
+  await showPage();
+  await expect.element(reader.toggle(message)).toHaveAccessibleName('Show all');
+
+  // The drawer keeps its share of the window, and has room for the brief in one three times as wide.
+  await hidePage();
+  await page.viewport(4800, 420);
+  await commands.desktopScreen();
+  await showPage();
   await expect.poll(() => reader.toggle(message).query()).toBeNull();
   expect(reader.fade(message).query()).toBeNull();
 });

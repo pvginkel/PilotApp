@@ -12,6 +12,7 @@
 import { useLayoutEffect, useRef, type ComponentType, type MouseEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { flushSync } from 'react-dom';
+import { onceSized } from 'pilot-ui';
 import { ChartBar, ChartLine, ChartNoAxesGantt, CopyPlus, CopyX, LayoutList, SquareX, Table } from 'lucide-react';
 import { useValueLabels } from '@/hooks/use-value-labels';
 import type { ViewTab, useViewTabMoves } from '@/hooks/use-view-tabs';
@@ -122,16 +123,18 @@ export function ViewTabLine(props: ViewTabLineProps) {
   return <TabLine {...props} Tab={ReadLineTab} />;
 }
 
-/** The line, each of its tabs drawn as `Tab`; the tab showing scrolled into it where the tabs do not fit. */
+/** The line, each of its tabs drawn as `Tab`; the tab showing scrolled into it where the tabs do not fit, once the page is shown where it is hidden. */
 export function TabLine({ tabs, at, moves, Tab }: ViewTabLineProps & { Tab: ComponentType<LineTabProps> }) {
   const row = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const element = row.current;
     const shown = element?.querySelector<HTMLElement>('.dtab.on');
-    if (!element || !shown) return;
-    if (shown.offsetLeft < element.scrollLeft || shown.offsetLeft + shown.offsetWidth > element.scrollLeft + element.clientWidth) {
-      element.scrollLeft = shown.offsetLeft - (element.clientWidth - shown.offsetWidth) / 2;
-    }
+    if (!element || !shown) return undefined;
+    return onceSized(element, () => {
+      if (shown.offsetLeft < element.scrollLeft || shown.offsetLeft + shown.offsetWidth > element.scrollLeft + element.clientWidth) {
+        element.scrollLeft = shown.offsetLeft - (element.clientWidth - shown.offsetWidth) / 2;
+      }
+    });
   }, [at.id, tabs.length]);
   // A cross takes its tab away under the focus: the tab showing then has it.
   const close = (id: string) => {

@@ -18,6 +18,7 @@ import type { Series } from '@/lib/dashboard/series-layout';
 import { readState, type ViewState } from '@/lib/dashboard/state';
 import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { stopClock } from 'pilot-ui/testing/clock';
+import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { HeadedView, ViewOn } from '@/testing/dash';
 import { colored, day, item, ordered, panel, point, quartiles, series, seriesAt, week } from '@/testing/dashboard-series';
 import { useDrawerSlots } from '@/testing/drawer';
@@ -336,4 +337,24 @@ test('A series that the next one is on its way for leads nowhere: its panel says
   await userEvent.pointer({ coords: spot, keys: '[MouseLeft]' });
 
   expect(onState).not.toHaveBeenCalled();
+});
+
+test('In a page hidden and shown again the chart is the same one, its plot not painted anew, but at the width another window gives it', async () => {
+  const state = readState('t=all&by=project&p=time,qweek&m=calls.count&col=none');
+  const screen = await mount(<ViewOn state={state} answer={seriesAt(state, [week(12, []), week(19, [])], { 'calls.count': [16, 9] })} />);
+  const { plot, panels } = partsOf(screen);
+  await expect.element(panels).toBeVisible();
+  const [stood, painted, was] = [plot.element(), panels.element(), boxOf(plot).width];
+
+  await hidePage();
+  expect([plot.element(), panels.element()]).toEqual([stood, painted]);
+  await showPage();
+  expect([plot.element() === stood, panels.element() === painted]).toEqual([true, true]);
+  expect(boxOf(plot).width).toBe(was);
+
+  await hidePage();
+  await page.viewport(1000, 720);
+  await showPage();
+  await expect.poll(() => boxOf(plot).width).toBe(was - 280);
+  expect(plot.element() === stood).toBe(true);
 });

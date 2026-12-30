@@ -15,7 +15,8 @@ import { SCRATCH, useViewTabMoves, useViewTabs, type ViewTab } from '@/hooks/use
 import { stateOf } from '@/lib/dashboard/queries';
 import { readState } from '@/lib/dashboard/state';
 import { faceOf } from '@/lib/dashboard/tab-face';
-import { textsOf } from 'pilot-ui/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
+import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { InDash } from '@/testing/dash';
 import { DIMENSIONS, savedView, TIME, WORDS } from '@/testing/dashboard';
 import { mount } from '@/testing/mount';
@@ -133,4 +134,38 @@ test('copy-plus opens another on the panel, the line showing, each tab its icon 
   await expect.element(lone).not.toBeInTheDocument();
   await expect.element(panel).toBeVisible();
   expect(await entries('')).toBe(before + 1);
+});
+
+test('the tab at hand is brought into the line where the tabs do not fit, also one that came to hand in a page that is hidden, as that is shown', async () => {
+  const tabs = Array.from({ length: 30 }, (_, view): ViewTab => ({ id: `v${view}`, view: null, opened: SCRATCH, now: SCRATCH, sorts: {}, scroll: { main: 0, drawer: 0, table: { top: 0, left: 0 } } }));
+  const line = (at: number) => (
+    <InDash>
+      <TabLine tabs={tabs} at={tabs[at]} moves={{ show: vi.fn(), open: vi.fn(), close: vi.fn(), closeAll: vi.fn() }} Tab={FacedTab} />
+    </InDash>
+  );
+  const screen = await mount(line(0));
+  const row = screen.css('.doc-tabs-row');
+  /** How far the middle of the tab at hand stands from the line's. */
+  const offMiddle = () => {
+    const [on, box] = [boxOf(screen.css('.dtab.on')), boxOf(row)];
+    return on.left + on.width / 2 - (box.left + box.width / 2);
+  };
+  await expect.element(row).toBeVisible();
+  expect(row.element().scrollLeft).toBe(0);
+  await screen.rerender(line(15));
+  expect(offMiddle()).toBeCloseTo(0, 0);
+
+  await hidePage();
+  await screen.rerender(line(3));
+  await screen.rerender(line(25));
+  await showPage();
+  expect(offMiddle()).toBeCloseTo(0, 0);
+
+  // Come to hand and gone again, in sight as it stands.
+  const stood = row.element().scrollLeft;
+  await hidePage();
+  await screen.rerender(line(3));
+  await screen.rerender(line(24));
+  await showPage();
+  expect(row.element().scrollLeft).toBe(stood);
 });

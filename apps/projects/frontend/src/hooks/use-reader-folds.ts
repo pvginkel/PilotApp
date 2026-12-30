@@ -3,10 +3,12 @@
  * conversation by itself, so that a tab come back to, or the conversation opened again, finds open what was
  * left open, at the height its scroll was kept with; a reload folds all of it. A text whose rest the server
  * holds back is asked for as it opens (F154.7), or as it is found open. And whether a text is long, which
- * for one of few lines is a matter of how they wrap, so of the drawer's width.
+ * for one of few lines is a matter of how they wrap, so of the drawer's width, and stays as it was in a page
+ * that is hidden.
  */
 
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { SizeObserver } from 'pilot-ui';
 import { foldHeight, type FoldKind } from '@/lib/dashboard/reader-folds';
 import type { Place } from '@/lib/dashboard/reader-texts';
 
@@ -51,7 +53,7 @@ export function useOpened(key: string, cut: Place | null): { open: boolean; turn
 
 /** What each text measured does with its height, one observer for all of them: a conversation has thousands, and their first heights come together. */
 const measured = new WeakMap<Element, (height: number) => void>();
-const heights = new ResizeObserver((entries) => entries.forEach(({ target, contentRect }) => measured.get(target)!(contentRect.height)));
+const heights = new SizeObserver((entries) => entries.forEach(({ target, contentRect }) => measured.get(target)!(contentRect.height)));
 
 /** Whether what `ref` holds stands higher than `fold`, a height in pixels, at whatever width it has; never where either is none. */
 function usePast(ref: RefObject<HTMLElement | null>, fold: number | null): boolean {

@@ -1,10 +1,12 @@
 /**
  * What a chart of the dashboard's is drawn into (F164.1): the width of its box as it stands, and a
  * measure of text in the font the box draws in, which the chart's geometry takes in place of the
- * DOM.
+ * DOM. In a page that is hidden the box has no size, and its width is the last it had, so that the
+ * chart stands as it was drawn.
  */
 
 import { useLayoutEffect, useState, type RefObject } from 'react';
+import { hasSize, SizeObserver } from 'pilot-ui';
 import type { Measure } from '@/lib/dashboard/clip';
 
 const measures = new Map<string, Measure>();
@@ -31,8 +33,8 @@ export function useChartBox(ref: RefObject<HTMLDivElement | null>): { width: num
     if (element === null) return;
     const measure = measureIn(getComputedStyle(element).fontFamily);
     const read = () => setBox((was) => (was.width === element.clientWidth && was.measure === measure ? was : { width: element.clientWidth, measure }));
-    read();
-    const observer = new ResizeObserver(read);
+    if (hasSize(element)) read();
+    const observer = new SizeObserver(read);
     observer.observe(element);
     return () => observer.disconnect();
   }, [ref]);

@@ -179,6 +179,7 @@ export async function readerOf(given: Partial<Read> = {}, me = person()) {
       read = { ...read, ...next };
       await screen.rerender(drawn());
     },
+    unmount: () => screen.unmount(),
     divider: screen.getByTestId('dashboard.drawer.divider'),
     title: part('title'),
     facts: part('facts'),

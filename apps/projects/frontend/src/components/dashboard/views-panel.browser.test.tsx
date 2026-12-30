@@ -11,6 +11,7 @@ import { userEvent } from 'vitest/browser';
 import { NewViewPanel } from '@/components/dashboard/views-panel';
 import type { SavedView } from '@/lib/dashboard/queries';
 import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
+import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { InDash } from '@/testing/dash';
 import { savedView, TIME, WORDS } from '@/testing/dashboard';
 import { mount } from '@/testing/mount';
@@ -163,4 +164,28 @@ test('a rename is typed in place, its field focused and holding the name; Esc le
   await expect.element(field).not.toBeInTheDocument();
   expect(saved.names()).toEqual(['Rides alpha', 'Rides beta']);
   expect(onRename).not.toHaveBeenCalled();
+});
+
+test('a list scrolled from its top has a line under its heading, also in a page hidden and shown again, and one whose scroll’s event comes after the hiding', async () => {
+  const { screen, saved, system } = await panelOf(Array.from({ length: 60 }, (_, ride) => savedView(`Ride ${ride + 1}`, 't=all&by=project&m=cost.sum&col=none')));
+  await expect.element(saved.list).toBeVisible();
+  const lists = screen.css('.dash-views-list');
+  const list = lists.last().element();
+  const lined = () => [system, saved].map((each) => each.list.element().classList.contains('scrolled'));
+  expect(lined()).toEqual([false, false]);
+
+  list.scrollTop = 50;
+  await hidePage();
+  await showPage();
+  expect(list.scrollTop).toBe(50);
+  await expect.poll(lined).toEqual([false, true]);
+
+  list.scrollTop = 80;
+  await hidePage();
+  expect(lined()).toEqual([false, true]);
+  await showPage();
+  expect(lined()).toEqual([false, true]);
+
+  list.scrollTop = 0;
+  await expect.poll(lined).toEqual([false, false]);
 });

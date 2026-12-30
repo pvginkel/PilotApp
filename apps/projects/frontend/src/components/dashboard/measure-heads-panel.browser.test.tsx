@@ -5,7 +5,8 @@ import { page, userEvent, type Locator } from 'vitest/browser';
 import { HeadPanelBody } from '@/components/dashboard/measure-heads';
 import type { Heads } from '@/hooks/use-measure-heads';
 import type { Words } from '@/lib/dashboard/describe';
-import { textsOf } from 'pilot-ui/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
+import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { HeadedView } from '@/testing/dash';
 import { answerAt, MEASURES, WORDS } from '@/testing/dashboard';
 import { mount } from '@/testing/mount';
@@ -65,4 +66,31 @@ test('holds the aggregate and the grain, stays open over a change, the sort foll
 
   await userEvent.keyboard('{Escape}');
   await expect.element(pane).not.toBeInTheDocument();
+});
+
+test('stands under its heading in a page hidden and shown again, an answer come meanwhile and the window another', async () => {
+  const drawn = (figures: Parameters<typeof answerAt>[1]) => <HeadedView from="t=all&by=project&m=cost.sum&m=calls.count" words={ALL} answer={(state) => answerAt(state, figures)} panel={Panel} />;
+  const screen = await mount(drawn(FIGURES));
+  const head = screen.getByTestId('dashboard.measure').last();
+  await head.hover();
+  await head.getByTestId('dashboard.measure.menu').click();
+  const pane = screen.getByTestId('dashboard.measure-pane');
+  await expect.element(pane).toBeVisible();
+  /** How far the panel stands from its heading's left, and under its foot. */
+  const from = () => ({ across: boxOf(pane).left - boxOf(head).left, under: boxOf(pane).top - boxOf(head).bottom });
+  const under = { across: expect.closeTo(0, 0), under: expect.closeTo(6, 0) };
+  expect(from()).toEqual(under);
+  const stood = boxOf(pane).left;
+
+  await hidePage();
+  await screen.rerender(drawn({ ...FIGURES, Spices: { 'cost.sum': 2, 'calls.count': 1 } }));
+  await showPage();
+  expect(from()).toEqual(under);
+  expect(boxOf(pane).left).toBe(stood);
+
+  await hidePage();
+  await page.viewport(1000, 720);
+  await showPage();
+  await expect.poll(() => boxOf(pane).left).toBeLessThan(stood - 50);
+  await expect.poll(from).toEqual(under);
 });

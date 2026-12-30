@@ -18,7 +18,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarClock, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
-import { Popover } from 'pilot-ui';
+import { onceSized, Popover } from 'pilot-ui';
 import { timeWords, weekWords, type Words } from '@/lib/dashboard/describe';
 import { catalogueQuery, type Catalogue } from '@/lib/dashboard/queries';
 import type { Rows } from '@/lib/dashboard/rows-layout';
@@ -141,8 +141,11 @@ export function TimeForm({ state, window, words, onTime, time }: TimePickerProps
   const list = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const own = list.current!;
-    const on = own.querySelector<HTMLElement>('.on');
-    if (on !== null) own.scrollTop = Math.max(0, on.offsetTop - own.clientHeight / 2);
+    // The time at hand in the list's middle, once the page is shown where it is hidden.
+    return onceSized(own, () => {
+      const on = own.querySelector<HTMLElement>('.on');
+      if (on !== null) own.scrollTop = Math.max(0, on.offsetTop - own.clientHeight / 2);
+    });
   }, []);
 
   const start = parseBound(from, today.year);

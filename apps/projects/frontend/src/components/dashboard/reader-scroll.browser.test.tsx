@@ -2,12 +2,14 @@
  * The reader goes to the call selected (F165.6; use-reader-scroll.ts): the conversation to where it begins
  * and the rail to its line, at every press on it, one on the call selected already too, but the box it was
  * pressed in, which stays where the person has it; and there it stands as the drawer takes another width and
- * its texts wrap to more lines. The chart's half is rows-chart-selected.browser.test.tsx's.
+ * its texts wrap to more lines. In a page that is hidden it goes there as the page is shown. The chart's half is rows-chart-selected.browser.test.tsx's.
  */
 
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { commands, page } from 'vitest/browser';
+import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { dragLine, readerOf } from '@/testing/drawer';
+import { SPICES } from '@/testing/reader';
 
 /** The next two frames, in which what follows a scroll or a press has moved. */
 const frames = () => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
@@ -106,4 +108,114 @@ test('The call selected stands where the person has it as the drawer takes anoth
   await expect.poll(() => reader.height('Call 3')).toBe(above);
   await reader.begins('Call 4', 120);
   expect(reader.selected()).toEqual(both('Call 4'));
+});
+
+describe('In a page hidden and shown again', () => {
+  /** That the place `now` stands where it `stood`, to the pixel, two frames later too. */
+  const stands = async (now: () => number, stood: number) => {
+    await expect.poll(() => Math.abs(now() - stood)).toBeLessThanOrEqual(1);
+    await frames();
+    expect(Math.abs(now() - stood)).toBeLessThanOrEqual(1);
+  };
+  /** How far under the rail's top the line of the call named `name` stands. */
+  const onRail = (reader: Awaited<ReturnType<typeof readerOf>>, name: string) => reader.line(name).element().getBoundingClientRect().top - reader.rail.element().getBoundingClientRect().top;
+
+  test('the block read stands where the person has it, the texts above it come meanwhile and the window another', async () => {
+    const reader = await opened();
+    await reader.draw({ texts: new Map([...SPICES.texts].filter(([call]) => call >= 4)) });
+    // What the agent says in the call begins under its bar, and is the place read then.
+    const says = () => reader.fromTop(reader.texts('Call 4').css('.rd-says'));
+    reader.conversation.element().scrollTop += says() - 60;
+    await frames();
+    const stood = says();
+    expect(stood).toBeCloseTo(60, 0);
+
+    await hidePage();
+    await reader.draw({ texts: SPICES.texts });
+    await page.viewport(1700, 420);
+    await commands.desktopScreen();
+    await showPage();
+
+    await expect.element(reader.texts('Call 3')).toBeInTheDocument();
+    await stands(says, stood);
+  });
+
+  test('a scroll whose event comes after the hiding is the person’s still: the conversation stands where it went, and the rail has the line of the call read', async () => {
+    const reader = await opened(220);
+    await reader.line('Call 2').click();
+    await reader.begins('Call 2', 0);
+    await frames();
+    expect(reader.inSight(reader.line('Call 7'))).toBe(false);
+
+    reader.conversation.element().scrollTop += reader.beginsAt('Call 7');
+    await hidePage();
+    await showPage();
+
+    await stands(() => reader.beginsAt('Call 7'), 0);
+    await expect.poll(() => reader.inSight(reader.line('Call 7'))).toBe(true);
+  });
+
+  test('the rail follows a scroll that the page was hidden right after', async () => {
+    const reader = await opened(220);
+    const box = reader.conversation.element();
+    // After the reader's own listener, and before the frame it asked for.
+    const hidden = new Promise((done) => box.addEventListener('scroll', () => done(hidePage()), { once: true }));
+    box.scrollTop += reader.beginsAt('Call 7');
+    await hidden;
+    expect(reader.rail.element().getClientRects()).toHaveLength(0);
+
+    await showPage();
+    await expect.poll(() => reader.inSight(reader.line('Call 7'))).toBe(true);
+    await stands(() => reader.beginsAt('Call 7'), 0);
+  });
+
+  test('a call selected meanwhile is gone to, the last of two alone', async () => {
+    const reader = await opened(220);
+    await reader.line('Call 2').click();
+    await hidePage();
+    await reader.draw({ selection: { call: 7, from: 'chart' } });
+    await reader.draw({ selection: { call: 5, from: 'chart' } });
+    await showPage();
+
+    expect(reader.selected()).toEqual(both('Call 5'));
+    await stands(() => reader.beginsAt('Call 5'), 0);
+    expect(reader.inSight(reader.line('Call 5'))).toBe(true);
+  });
+
+  test('a conversation whose calls come meanwhile opens at the call selected as on a page in sight', async () => {
+    const at = { selection: { call: 5, from: 'drawer' }, calls: undefined } as const;
+    await page.viewport(2000, 220);
+    await commands.desktopScreen();
+    const inSight = await readerOf(at);
+    await inSight.draw({ calls: SPICES.calls });
+    await stands(() => inSight.beginsAt('Call 5'), 0);
+    // In the rail's middle, where one selected on it later would be just in sight.
+    const stood = onRail(inSight, 'Call 5');
+    await inSight.unmount();
+
+    const reader = await readerOf(at);
+    await hidePage();
+    await reader.draw({ calls: SPICES.calls });
+    await showPage();
+    await stands(() => reader.beginsAt('Call 5'), 0);
+    expect(onRail(reader, 'Call 5')).toBeCloseTo(stood, 0);
+  });
+
+  test('a rail that the narrow drawer leaves out owes nothing: a call selected in the chart leaves it at its top, the drawer wide again', async () => {
+    const reader = await opened(220);
+    await dragLine(reader.divider, 640);
+    await expect.poll(() => reader.rail.element().getClientRects().length).toBe(0);
+    await hidePage();
+    await reader.draw({ selection: { call: 7, from: 'chart' } });
+    await showPage();
+    await stands(() => reader.beginsAt('Call 7'), 0);
+    await reader.draw({ selection: { call: 6, from: 'chart' } });
+    await stands(() => reader.beginsAt('Call 6'), 0);
+
+    await dragLine(reader.divider, -640);
+    await expect.poll(() => reader.rail.element().getClientRects().length).toBe(1);
+    await stands(() => reader.beginsAt('Call 6'), 0);
+    expect(reader.rail.element().scrollTop).toBe(0);
+    expect(reader.inSight(reader.line('Call 6'))).toBe(false);
+  });
 });

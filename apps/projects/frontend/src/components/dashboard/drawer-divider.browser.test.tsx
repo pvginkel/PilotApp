@@ -12,6 +12,7 @@ import { page, userEvent, type Locator } from 'vitest/browser';
 import { FilterPickerBody, ScopeBody } from '@/components/dashboard/scope';
 import { readState } from '@/lib/dashboard/state';
 import { boxOf } from 'pilot-ui/testing/boxes';
+import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { ViewOn } from '@/testing/dash';
 import { answered, answerOf, row, WORDS } from '@/testing/dashboard';
 import { dragLine, useDrawerSlots } from '@/testing/drawer';
@@ -128,4 +129,30 @@ test('The drawer’s divider follows the pointer at 110 % too, the chart’s cro
   await expect.element(cross).toBeInTheDocument();
   const { left, width } = boxOf(cross);
   expect(Math.abs(left + width / 2 - at)).toBeLessThanOrEqual(1);
+});
+
+test('In a page hidden and shown again the drawer has the width it had, or what another window gives it, and one that opened meanwhile its own', async () => {
+  await page.viewport(1600, 800);
+  const screen = await mount(<View />);
+  const [divider, drawer] = ['drawer.divider', 'drawer'].map((part) => screen.getByTestId(`dashboard.${part}`));
+  const styled = () => (drawer.element() as HTMLElement).style.width;
+  await now(divider, 800);
+  await dragLine(divider, 200);
+  await now(divider, 600);
+
+  await hidePage();
+  await screen.rerender(<View chip="&c=project:r1" />);
+  expect([divider.element().getAttribute('aria-valuenow'), styled()]).toEqual(['600', '600px']);
+  await page.viewport(1200, 800);
+  await showPage();
+  await now(divider, 450);
+  expect(boxOf(drawer).width).toBeCloseTo(450, 0);
+  await screen.unmount();
+
+  await hidePage();
+  await mount(<View />);
+  // No width at all, and not the least, while there is no room to tell it by.
+  expect([divider.element().getAttribute('aria-valuenow'), styled()]).toEqual([null, '']);
+  await showPage();
+  await now(divider, 450);
 });

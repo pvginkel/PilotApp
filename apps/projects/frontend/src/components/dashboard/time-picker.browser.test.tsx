@@ -11,8 +11,9 @@ import { userEvent } from 'vitest/browser';
 import { TimeForm, TimePicker } from '@/components/dashboard/time-picker';
 import type { Rows } from '@/lib/dashboard/rows-layout';
 import { readState } from '@/lib/dashboard/state';
-import { textsOf } from 'pilot-ui/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { stopClock } from 'pilot-ui/testing/clock';
+import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { InDash } from '@/testing/dash';
 import { TIME, WORDS } from '@/testing/dashboard';
 import { mount } from '@/testing/mount';
@@ -135,4 +136,29 @@ describe('The time’s form', () => {
     await apply.click();
     expect(onTime.mock.calls).toEqual([[{ kind: 'between', start: '2026-10-05T08:30', end: '2026-10-09' }]]);
   });
+});
+
+test('The time at hand stands in the middle of its list, also where the form comes in a page that is hidden, as that is shown', async () => {
+  const starts = (week: number) => new Date(Date.UTC(2026, 10, 19 - 7 * week, 10)).toISOString().replace('.000', '');
+  const weeks = Array.from({ length: 40 }, (_, week) => ({ starts_at: starts(week), ends_at: starts(week - 1), week: 47 - week, year: 2026, starts_on: null, running: week === 0 }));
+  const time = { ...TIME, quota_weeks: weeks };
+  const form = (
+    <InDash>
+      <TimeForm state={at(`wk,${encodeURIComponent(starts(20))}`)} window={null} words={{ ...words, time }} onTime={vi.fn()} time={time} />
+    </InDash>
+  );
+  const screen = await mount(form);
+  const list = screen.getByTestId('dashboard.time-picker.quick');
+  const atHand = list.css('.on');
+  const placed = () => ({ at: boxOf(atHand).top - boxOf(list).top, scrolled: list.element().scrollTop });
+  await expect.element(atHand).toMatchTextContent('Week 27');
+  const inSight = placed();
+  expect(inSight.scrolled).toBeGreaterThan(100);
+  expect(inSight.at).toBeCloseTo(boxOf(list).height / 2, -1);
+  await screen.unmount();
+
+  await hidePage();
+  await mount(form);
+  await showPage();
+  expect(placed()).toEqual(inSight);
 });

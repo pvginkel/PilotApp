@@ -5,11 +5,12 @@
  * least and leaves its least to what stands left of it, wherever the box holds both; where it does not,
  * the pane stands at its least and leaves the rest. Its use says how a width is kept, in pixels or as a
  * share of the window; one held in for want of room stays kept as it was. It is set as a CSS property,
- * the width of the pane itself or one its CSS reads.
+ * the width of the pane itself or one its CSS reads. In a page that is hidden the box has no size, and the
+ * width stands as it was.
  */
 
 import { useLayoutEffect, useState } from 'react';
-import { cssPx } from 'pilot-ui';
+import { cssPx, hasSize, SizeObserver } from 'pilot-ui';
 import { useDragLine } from '@/hooks/use-drag-line';
 
 interface SideWidthUse {
@@ -33,8 +34,8 @@ export function useSideWidth({ box, on, property, least, besideLeast, kept, keep
   useLayoutEffect(() => {
     if (box === null) return undefined;
     const measure = () => setRoom({ box: cssPx(box.getBoundingClientRect().width), window: cssPx(window.innerWidth) });
-    measure();
-    const observer = new ResizeObserver(measure);
+    if (hasSize(box)) measure();
+    const observer = new SizeObserver(measure);
     observer.observe(box);
     return () => observer.disconnect();
   }, [box]);

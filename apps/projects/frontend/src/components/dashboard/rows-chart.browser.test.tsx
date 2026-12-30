@@ -14,6 +14,7 @@ import type { RowsDrill } from '@/hooks/use-drills';
 import type { Rows } from '@/lib/dashboard/rows-layout';
 import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { stopClock } from 'pilot-ui/testing/clock';
+import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { Dash } from '@/testing/dash';
 import { answered, answerOf, DIMENSIONS, headsOf, MEASURES, row } from '@/testing/dashboard';
 import { mount } from '@/testing/mount';
@@ -25,12 +26,12 @@ const CALLS = answered('calls.count', 'Calls', { format: 'count', aggregate: 'co
 const callsOf = (count: number) => Array.from({ length: count }, (_, index) => row(`c${index}`, `Call ${index + 1}`, [(count - index) / 100, 1]));
 
 /** The chart in the view's card. */
-const draw = (rows: Rows, onDrill?: RowsDrill) =>
-  mount(
-    <Dash>
-      <RowsChart rows={rows} heads={headsOf(rows)} words={{ dimensions: DIMENSIONS, measures: MEASURES, time: undefined }} relative={false} onLit={undefined} onDrill={onDrill} selection={null} onItems={undefined} focus={undefined} />
-    </Dash>,
-  );
+const chartOf = (rows: Rows, onDrill?: RowsDrill) => (
+  <Dash>
+    <RowsChart rows={rows} heads={headsOf(rows)} words={{ dimensions: DIMENSIONS, measures: MEASURES, time: undefined }} relative={false} onLit={undefined} onDrill={onDrill} selection={null} onItems={undefined} focus={undefined} />
+  </Dash>
+);
+const draw = (rows: Rows, onDrill?: RowsDrill) => mount(chartOf(rows, onDrill));
 
 describe('A view’s rows', () => {
   beforeEach(() => {
@@ -155,4 +156,36 @@ test('the headings stay in sight while the rows scroll', async () => {
   await expect.element(head).toMatchTextContent(/^Cost/);
   await expect.poll(() => Math.round(boxOf(head).top - boxOf(main).top)).toBeLessThan(24);
   await expect.element(head).toBeInViewport();
+});
+
+describe('In a page hidden and shown again', () => {
+  test('the rows are the same ones, on the answer that came meanwhile, at the width the window then has', async () => {
+    const screen = await draw(answerOf([COST, CALLS], callsOf(3)));
+    const chart = screen.getByTestId('dashboard.rows');
+    await expect.element(chart).toBeVisible();
+    const [stood, was] = [chart.element(), boxOf(chart).width];
+
+    await hidePage();
+    expect(chart.element()).toBe(stood);
+    await screen.rerender(chartOf(answerOf([COST, CALLS], callsOf(5))));
+    expect(chart.element()).toBe(stood);
+    expect(screen.getByTestId('dashboard.row').elements()).toHaveLength(5);
+    await showPage();
+    expect(chart.element()).toBe(stood);
+    expect(boxOf(chart).width).toBe(was);
+
+    await hidePage();
+    await page.viewport(1000, 720);
+    await showPage();
+    await expect.poll(() => boxOf(chart).width).toBe(was - 280);
+    expect(chart.element()).toBe(stood);
+  });
+
+  test('a chart that came meanwhile is drawn as the page is shown', async () => {
+    await hidePage();
+    const screen = await draw(answerOf([COST, CALLS], callsOf(3)));
+    expect(screen.getByTestId('dashboard.rows').query()).toBeNull();
+    await showPage();
+    await expect.element(screen.getByTestId('dashboard.rows')).toBeVisible();
+  });
 });

@@ -11,6 +11,7 @@ import { expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { PanelDivider } from '@/components/panel/panel-divider';
 import { boxOf } from 'pilot-ui/testing/boxes';
+import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { mount } from '@/testing/mount';
 
 /** The project list's width off a phone (F175.7), which the narrow width leaves to the project. */
@@ -76,4 +77,17 @@ test('A project’s side panel stands no narrower than 320 px and leaves 440 px 
   await screen.unmount();
   await mount(<Project list={LIST} />);
   await expect.element(page.getByTestId('panel.divider')).toHaveAttribute('aria-valuenow', '544');
+});
+
+test('In a page hidden and shown again the side panel has the width it had, held in where another window has less room', async () => {
+  await page.viewport(1600, 800);
+  const screen = await mount(<Project list={LIST} />);
+  const divider = screen.getByTestId('panel.divider');
+  await expect.element(divider).toHaveAttribute('aria-valuenow', '420');
+  await hidePage();
+  expect(divider.element().getAttribute('aria-valuenow')).toBe('420');
+  await page.viewport(1100, 800);
+  await showPage();
+  await expect.element(divider).toHaveAttribute('aria-valuenow', '360');
+  expect(boxOf(screen.getByTestId('panel')).width).toBeCloseTo(360, 0);
 });

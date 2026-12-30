@@ -9,11 +9,12 @@
 
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import type { Locator } from 'vitest/browser';
 import { useKeptScroll } from '@/hooks/use-kept-scroll';
 import { useSelectedRow } from '@/hooks/use-selected-row';
 import { boxOf } from 'pilot-ui/testing/boxes';
+import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { Dash } from '@/testing/dash';
 import { mount } from '@/testing/mount';
 import { own } from '@/testing/own';
@@ -63,7 +64,7 @@ async function viewOf() {
   const main = screen.getByTestId('dashboard.main');
   const go = async (...steps: Partial<Shown>[]) => {
     await screen.rerender(<View tab={tab} steps={steps} />);
-    (screen.getByRole('button', { name: 'Go on' }).element() as HTMLElement).click();
+    (screen.getByRole('button', { name: 'Go on', includeHidden: true }).element() as HTMLElement).click();
     await frames();
   };
   const scrollTo = async (top: number) => {
@@ -125,4 +126,76 @@ test('has the browser’s anchoring off while it is set back and while its rows 
   expect(anchoring()).toBe('none');
   await go({ holds: false });
   expect(anchoring()).toBe('auto');
+});
+
+describe('In a page hidden and shown again', () => {
+  test('stands where the person left it, and is kept there, a scroll whose event came after the hiding too', async () => {
+    const { main, go, scrollTo } = await viewOf();
+    await scrollTo(100);
+    main.element().scrollTop = 130;
+    await hidePage();
+    await showPage();
+    expect(topOf(main)).toBe(130);
+
+    await go({ place: 'walks' });
+    await go({ place: 'rides' });
+    expect(topOf(main)).toBe(130);
+  });
+
+  test('shows another place that came meanwhile at its top, and the one before where the person left it', async () => {
+    const { main, go, scrollTo } = await viewOf();
+    await scrollTo(100);
+    main.element().scrollTop = 130;
+    await hidePage();
+    await go({ place: 'walks' });
+    await showPage();
+    expect(topOf(main)).toBe(0);
+
+    // The scroll had no size to be read at before the place was gone.
+    await go({ place: 'rides' });
+    expect(topOf(main)).toBe(100);
+  });
+
+  test('is set back once shown, and again as the line of the counts comes', async () => {
+    const { main, go, ride, stood } = await leftAt100();
+    await hidePage();
+    await go({ place: 'rides', lines: 1, filling: true });
+    await showPage();
+    expect(topOf(main)).toBe(100);
+    await go({ lines: 2, filling: false });
+    expect(topOf(main)).toBe(100);
+    expect(boxOf(ride).top).toBe(stood);
+  });
+
+  test('being set back, is left to the person who scrolled it as it was hidden', async () => {
+    const { main, go } = await leftAt100();
+    await go({ place: 'rides', lines: 1, filling: true });
+    main.element().scrollTop = 60;
+    await hidePage();
+    await showPage();
+    await go({ lines: 2, filling: false });
+    expect(topOf(main)).toBe(60 + LINE);
+  });
+
+  test('has the rows held where they stood, a line come over them meanwhile', async () => {
+    const { main, go, scrollTo, ride } = await viewOf();
+    await go({ holds: true });
+    await scrollTo(100);
+    const stood = boxOf(ride).top;
+    await hidePage();
+    await go({ lines: 3 });
+    await showPage();
+    expect(boxOf(ride).top).toBe(stood);
+    expect(topOf(main)).toBe(100 + LINE);
+  });
+
+  test('has the rows held at their top where they were drawn meanwhile', async () => {
+    await hidePage();
+    const { main, go } = await viewOf();
+    await go({ holds: true });
+    await showPage();
+    expect(topOf(main)).toBe(0);
+    await go({ lines: 3 });
+    expect(topOf(main)).toBe(LINE);
+  });
 });

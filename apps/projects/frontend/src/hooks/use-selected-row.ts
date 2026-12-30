@@ -4,12 +4,13 @@
  * selected the rows stand where they are, whatever wraps over them as the main area takes another width: as
  * the drawer opens on the row pressed, and as its divider is dragged; and so they do, of any By, while the
  * drawer lists the items of a row, or of all, asked for among them. The browser's own anchoring, which
- * knows no row of a chart and holds nothing at the area's top, is off meanwhile. A call the address names
+ * knows no row of a chart and holds nothing at the area's top, is off meanwhile. In a page that is hidden the
+ * area has no size, and what came over the rows there is made up for as it is shown. A call the address names
  * moves nothing.
  */
 
 import { useLayoutEffect, useRef, type RefObject } from 'react';
-import { cssPx } from 'pilot-ui';
+import { cssPx, hasSize, SizeObserver } from 'pilot-ui';
 import { useCallShown, type CallSelection } from '@/hooks/use-call-selection';
 
 /** What a row in sight stands clear of the main area's top by, under the headings there, and of its foot. */
@@ -41,15 +42,16 @@ export function useSelectedRow(chart: RefObject<HTMLElement | null>, selection: 
   }, [chart, holds]);
   useLayoutEffect(() => {
     const [rows, main] = [chart.current!, mainOf(chart.current!)];
-    /** The height of what stands over the rows. */
+    /** The height of what stands over the rows, while the main area has a size. */
     const over = () => cssPx(rows.getBoundingClientRect().top - main.getBoundingClientRect().top) + main.scrollTop;
-    let was = over();
-    const wrapping = new ResizeObserver(() => {
+    // None until it was measured.
+    let was = hasSize(main) ? over() : null;
+    const wrapping = new SizeObserver(() => {
       const now = over();
-      if (held.current) main.scrollTop += now - was;
+      if (held.current && was !== null) main.scrollTop += now - was;
       was = now;
     });
-    for (const part of main.children) wrapping.observe(part);
+    for (const part of main.children) wrapping.observe(part, { judgedBy: main });
     return () => wrapping.disconnect();
   }, [chart]);
 }

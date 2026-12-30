@@ -28,7 +28,7 @@
 import { useLayoutEffect, useRef, useState, type ComponentType, type RefObject } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Ellipsis, Filter, Pencil, Plus, Trash2, X } from 'lucide-react';
-import { ConfirmDialog, cssPx, LAYERS, Popover, useDismiss } from 'pilot-ui';
+import { ConfirmDialog, cssPx, LAYERS, onceSized, Popover, useDismiss } from 'pilot-ui';
 import type { Heads } from '@/hooks/use-measure-heads';
 import { useWordsAgain } from '@/hooks/use-view-words';
 import { useRatioWrites } from '@/hooks/use-view-writes';
@@ -127,21 +127,26 @@ const useStoredRatios = (): readonly CustomRatio[] => useQuery(catalogueQuery('s
 /** The person's ratio among `stored` under `key`, which its form changes; none for another ratio. */
 const personsRatio = (stored: readonly CustomRatio[], key: string) => stored.find((ratio) => ratio.key === key && ratio.origin === 'person');
 
-/** A box placed under its heading, `anchor`, at each draw, the heading moving with the answer, and as anything scrolls. */
+/** A box placed under its heading, `anchor`, at each draw, the heading moving with the answer, and as anything scrolls; in a page that is hidden it stands as it was, and is placed as the page is shown. */
 function usePlacedUnder(anchor: RefObject<HTMLDivElement | null>): RefObject<HTMLDivElement | null> {
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
+    let letGo = () => {};
     const place = () => {
-      const at = anchor.current?.getBoundingClientRect();
-      const own = box.current;
-      if (at === undefined || own === null) return;
-      own.style.top = `${cssPx(at.bottom) + 6}px`;
-      own.style.left = `${Math.max(12, Math.min(cssPx(at.left), cssPx(window.innerWidth) - own.offsetWidth - 12))}px`;
+      letGo();
+      const [heading, own] = [anchor.current, box.current];
+      if (heading === null || own === null) return;
+      letGo = onceSized(heading, () => {
+        const at = heading.getBoundingClientRect();
+        own.style.top = `${cssPx(at.bottom) + 6}px`;
+        own.style.left = `${Math.max(12, Math.min(cssPx(at.left), cssPx(window.innerWidth) - own.offsetWidth - 12))}px`;
+      });
     };
     place();
     window.addEventListener('scroll', place, true);
     window.addEventListener('resize', place);
     return () => {
+      letGo();
       window.removeEventListener('scroll', place, true);
       window.removeEventListener('resize', place);
     };
