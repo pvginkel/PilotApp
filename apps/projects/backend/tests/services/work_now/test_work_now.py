@@ -544,7 +544,17 @@ class TestWhatStoppedHalfway:
         project: Project,
         line: str,
     ) -> models.Session:
-        run = _running(starts, db, project)
+        return self._halts(starts, fake, db, _running(starts, db, project), line)
+
+    def _halts(
+        self,
+        starts: SessionStartService,
+        fake: _Recording,
+        db: DbSession,
+        run: models.Session,
+        line: str,
+    ) -> models.Session:
+        """The turn of `run`, which runs, ends on the line."""
         _named(fake, run)
         _turn_ends(starts, fake, run, "success", f"Two are done.\n\nhalted: {line}")
         clear_after_commit_callbacks()
@@ -598,6 +608,34 @@ class TestWhatStoppedHalfway:
             "retry",
             run.turn_ended_at + timedelta(hours=1),
         )
+
+    def test_what_held_its_start_before_it_ran_is_not_since_when_it_is_held(
+        self,
+        container: ServiceContainer,
+        slotted: SessionStartService,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+    ) -> None:
+        first = _running(slotted, session, project)
+        run = _start(slotted, session, project)
+        slot = _hold(session, run)
+        _turn_ends(slotted, fake, first, "success")
+        _release(slotted)
+        _run(slotted, run)
+
+        run = self._halts(
+            slotted,
+            fake,
+            session,
+            _read(session, run.id),
+            "P3 — the account's usage limit, no reset time read: You've hit it",
+        )
+
+        now = _now(container, run)
+        assert _said(now) == (WorkState.HELD, "usage_limit", True)
+        assert slot.ended_at is not None and slot.started_at < slot.ended_at
+        assert now.since == run.turn_ended_at
 
     def test_under_a_halt_of_pilots_it_names_the_halt_and_no_time(
         self,

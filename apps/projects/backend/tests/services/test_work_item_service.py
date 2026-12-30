@@ -422,6 +422,20 @@ class TestItsDocuments:
         assert documents(second) == [(later.id, AT)]
         assert documents(last) == [*documents(first), *documents(second)]
 
+    def test_an_earlier_run_on_a_conversation_has_its_open_ones_alone(
+        self, camp: Camp
+    ) -> None:
+        first = camp.worker(conversation=CONVERSATION)
+        document, packing = (
+            camp.registered(first, text) for text in (_decision(), PACKING)
+        )
+        _ended(camp, first)
+        camp.answered(packing, "Q1", "The stove")
+        camp.worker(conversation=CONVERSATION)
+
+        assert packing.done_at is not None
+        assert [each.id for each in _read(camp, first).documents] == [document.id]
+
     def test_what_its_run_did_not_hand_in_is_not_there(self, camp: Camp) -> None:
         job = camp.job_on(None, WorkTrigger.SETUP)
         camp.container.document_service().bear_item(
