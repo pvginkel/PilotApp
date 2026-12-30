@@ -9,7 +9,7 @@ RESULTS_FILE = REPO_ROOT / "test_results.md"
 
 
 class App(NamedTuple):
-    """An app of apps/, and the names of its suites."""
+    """An app of apps/ with a backend and a frontend, and the names of its suites."""
 
     folder: Path
     backend: str
@@ -28,9 +28,9 @@ APPS = [
 
 
 class Other(NamedTuple):
-    """A project that is no app's backend and no app's frontend and has a suite here, as a
-    library of the top-level libs/ or of an app's, and the name of that suite: a Python
-    one whose suite needs a service, or a React one, whose suite needs a browser."""
+    """A project that is no app's backend and no app's frontend and has a suite here, as the
+    MCP server or a library of the top-level libs/ or of an app's, and the name of that suite:
+    a Python one whose suite needs a service, or a React one, whose suite needs a browser."""
 
     folder: Path
     suite: str
@@ -43,6 +43,7 @@ class Other(NamedTuple):
 
 
 OTHERS = [
+    Other(REPO_ROOT / "apps" / "mcp" / "server", "mcp-server", beside=tuple(APPS)),
     Other(REPO_ROOT / "libs" / "python" / "pilot-platform", "pilot-platform"),
     Other(REPO_ROOT / "libs" / "react" / "pilot-ui", "pilot-ui"),
     Other(REPO_ROOT / "apps" / "agents" / "libs" / "ui", "pilot-agents-ui"),

@@ -258,6 +258,7 @@ def test_only_the_frontends_two_jobs_of_todays_app_are_on_jenkins_nodes() -> Non
         "pilot-frontend-validation": "jenkins",
         "pilot-frontend-unit-validation": "jenkins",
         "pilot-core-validation": "other",
+        "pilot-mcp-validation": "other",
         "pilot-platform-validation": "other",
         "pilot-ui-validation": "other",
         "pilot-agents-ui-validation": "other",

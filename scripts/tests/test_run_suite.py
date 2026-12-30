@@ -1,6 +1,6 @@
 """What `run-suite` runs (`tools/suite_runner/`), the command of the build's Jobs: the
-suites of each app, in the app's own folders, and those of the libraries and the moves that
-need a service or a browser. `uv` and `pnpm` stand in for the suites here, and leave a report as the
+suites of each app, in the app's own folders, and those of the MCP server, of the libraries and
+of the moves that need a service or a browser. `uv` and `pnpm` stand in for the suites here, and leave a report as the
 suites do."""
 
 import os
@@ -13,6 +13,7 @@ from scripts.tests.support import ROOT
 from tools.suite_runner import ALL_SUITES, local
 
 CORE = "core-backend,core-frontend"
+MCP = "apps/mcp/server"
 PLATFORM = "libs/python/pilot-platform"
 UI = "libs/react/pilot-ui"
 AGENTS_UI = "apps/agents/libs/ui"
@@ -96,6 +97,7 @@ def test_by_default_it_runs_every_suite_each_in_its_own_folder(
         "apps/projects/frontend: pnpm playwright test",
         "apps/core/backend: uv run pytest",
         "apps/core/frontend: pnpm playwright test",
+        f"{MCP}: uv run pytest",
         f"{PLATFORM}: uv run pytest",
         f"{UI}: pnpm test:unit --reporter=default",
         f"{AGENTS_UI}: pnpm test:unit --reporter=default",
@@ -113,6 +115,7 @@ def test_a_suite_has_a_name_of_the_pipelines_and_not_its_components() -> None:
         "frontend",
         "core-backend",
         "core-frontend",
+        "mcp-server",
         "pilot-platform",
         "pilot-ui",
         "pilot-agents-ui",
@@ -175,32 +178,40 @@ def test_a_react_librarys_packages_that_do_not_install_leave_its_tests_out(
     assert runner.calls("pnpm test:unit") == []
 
 
-def test_the_moves_are_run_with_the_environments_of_both_apps_backends(
-    runner: Runner,
+BOTH_BACKENDS = [("mcp-server", MCP), ("moves", "moves")]
+"""The suites that run something of both apps' backends, each with its folder."""
+
+
+@pytest.mark.parametrize(("suite", "folder"), BOTH_BACKENDS)
+def test_the_mcp_servers_and_the_moves_are_run_with_both_backends_environments(
+    runner: Runner, suite: str, folder: str
 ) -> None:
-    assert runner.ends("--suite", "moves", "--retries", "2") == 0
+    assert runner.ends("--suite", suite, "--retries", "2") == 0
 
     assert runner.calls() == [
-        "moves: uv sync --locked",
+        f"{folder}: uv sync --locked",
         "apps/projects/backend: uv sync --locked",
         "apps/core/backend: uv sync --locked",
-        "moves: uv run pytest -v --tb=short",
+        f"{folder}: uv run pytest -v --tb=short",
     ]
 
 
 @pytest.mark.parametrize(
     "red",
     [
-        "moves: uv sync",
+        "{folder}: uv sync",
         "apps/projects/backend: uv sync",
         "apps/core/backend: uv sync",
-        "moves: uv run pytest",
+        "{folder}: uv run pytest",
     ],
 )
-def test_a_step_of_the_moves_that_fails_is_a_red_run(runner: Runner, red: str) -> None:
-    runner.reds(red)
+@pytest.mark.parametrize(("suite", "folder"), BOTH_BACKENDS)
+def test_a_step_of_either_that_fails_is_a_red_run(
+    runner: Runner, suite: str, folder: str, red: str
+) -> None:
+    runner.reds(red.format(folder=folder))
 
-    assert runner.ends("--suite", "moves") == 1
+    assert runner.ends("--suite", suite) == 1
 
 
 def test_cores_two_are_run_with_what_they_need_and_nothing_of_todays_app(
@@ -290,6 +301,7 @@ def test_what_is_asked_of_todays_suites_is_not_asked_of_cores(
         " --workers=4 tests/lamp.spec.ts on its preview",
         "apps/core/backend: uv run pytest -v --tb=short",
         "apps/core/frontend: pnpm playwright test --reporter=list,junit on its preview",
+        f"{MCP}: uv run pytest -v --tb=short",
         f"{PLATFORM}: uv run pytest -v --tb=short",
         "moves: uv run pytest -v --tb=short",
     ]

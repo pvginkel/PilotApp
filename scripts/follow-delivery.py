@@ -44,9 +44,9 @@ The tests that failed in a red PilotApp/Build-Main go into the file
 DEV_FAILED_TESTS names, one a line, by the names `kc project test` takes in
 DEV_RERUN_TESTS (docs/suites.md § A test's name). They are the whole of what is
 red or there is no list: none is written where a stage that is no suite is red, or
-Core's, a library's of libs/ or the moves', whose suites `kc project test` runs whole
-alone, where a red suite reported no failed test, as one that was killed or never started, where
-Playwright or the unit suite met an error that belongs to no test, or where
+Core's, the MCP server's, a library's of libs/ or the moves', whose suites
+`kc project test` runs whole alone, where a red suite reported no failed test, as one
+that was killed or never started, where Playwright or the unit suite met an error that belongs to no test, or where
 AaC/PilotApp is known to be red too. Then the logs say what failed, which are in DEV_DELIVERY_DIR, a red
 suite's own among them.
 
@@ -149,6 +149,7 @@ SUITES = {
     "Test frontend": "pilot-frontend-validation",
     "Test frontend-unit": "pilot-frontend-unit-validation",
     "Test core": "pilot-core-validation",
+    "Test mcp": "pilot-mcp-validation",
     "Test pilot-platform": "pilot-platform-validation",
     "Test pilot-ui": "pilot-ui-validation",
     "Test pilot-agents-ui": "pilot-agents-ui-validation",
@@ -533,8 +534,8 @@ NAMES = {
     "Test frontend-unit": _unit_name,
 }
 """How a failed test is named, by the stage of its suite, where `kc project test`
-runs such a test alone. Core's suites, those of the libraries in libs/ and the moves' it
-runs whole."""
+runs such a test alone. Core's suites, the MCP server's, those of the libraries in libs/
+and the moves' it runs whole."""
 
 
 def _red_stages(build: str) -> set[str]:

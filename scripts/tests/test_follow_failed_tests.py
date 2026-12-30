@@ -308,10 +308,11 @@ def test_every_suite_of_the_build_is_one_it_keeps_the_output_of(
     }
 
     assert suites == script.SUITES
-    # Core's suites, the libraries' and the moves' take no list of tests, so a red one of
-    # theirs gives none.
+    # Core's suites, the MCP server's, the libraries' and the moves' take no list of
+    # tests, so a red one of theirs gives none.
     assert script.SUITES.keys() - script.NAMES.keys() == {
         "Test core",
+        "Test mcp",
         "Test pilot-platform",
         "Test pilot-ui",
         "Test pilot-agents-ui",

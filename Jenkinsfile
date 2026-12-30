@@ -6,6 +6,7 @@
 //     sidecar, the editors' proxy and the collector; and the pilot, pilot-ui, pilot-sync,
 //     pilot-collector and pilot-codeproxy images.
 //   - Core's: its two suites in one Job, and the pilot-core and pilot-core-ui images.
+//   - The MCP server's: its suite, which runs the backends of both apps, in a Job, and no image.
 //   - Core's libraries' and Projects': in the pod, the tests of the client package of each, and no
 //     image.
 //   - Agents' libraries': the tests of pilot-agents-ui in a Job, and no image.
@@ -117,6 +118,7 @@ void buildImage(Map args) {
 Map<String, List<String>> parts = [
     projects: ['pilot', 'pilot-ui', 'pilot-sync', 'pilot-collector', 'pilot-codeproxy'],
     core: ['pilot-core', 'pilot-core-ui'],
+    mcp: [],
     'core-libs': [],
     'projects-libs': [],
     'agents-libs': [],
@@ -260,13 +262,14 @@ pipeline {
                                     install: 'uv sync --locked --no-dev',
                                     run: 'uv run --no-sync',
                                     suites: ['frontend'],
-                                    // This Job, the backend's two, Core's, pilot-platform's and the moves'
-                                    // have a PostgreSQL each to create and drop their databases on, at the
-                                    // default TEST_DATABASE_ADMIN_URL, Playwright's for the backend and
-                                    // the Core it boots per worker. It starts with the suite, so the suite
-                                    // runner waits for it (the backend's scripts/wait-for-services.py), or
-                                    // pilot-platform's suite and the moves' themselves. Its major version is
-                                    // production's, in all six.
+                                    // This Job, the backend's two, Core's, the MCP server's, pilot-platform's
+                                    // and the moves' have a PostgreSQL each to create and drop their
+                                    // databases on, at the default TEST_DATABASE_ADMIN_URL, Playwright's for
+                                    // the backend and the Core it boots per worker. It starts with the suite,
+                                    // so the suite runner waits for it (the backend's
+                                    // scripts/wait-for-services.py), or the MCP server's suite,
+                                    // pilot-platform's and the moves' themselves. Its major version is
+                                    // production's, in all seven.
                                     services: [
                                         [name: 'postgres', image: 'postgres:18-trixie', env: [
                                             POSTGRES_PASSWORD: 'postgres',
@@ -372,6 +375,34 @@ pipeline {
                                     STAGE: 'tst',
                                     BUILD_CACHE: 'true',
                                 ],
+                                secrets: [],
+                            )
+                        }
+                    }
+                }
+
+                // The MCP server's suite runs a Core and a Projects, so the suite runner installs both backends.
+                // The Job goes where Core's does. Its five processes, the PostgreSQL among them, mostly wait for
+                // each other, so one core is enough for them all.
+                stage('Test mcp') {
+                    when {
+                        expression { plan.parts.contains('mcp') }
+                    }
+                    steps {
+                        script {
+                            modernApp.testSuites(
+                                job: 'pilot-mcp-validation',
+                                nodes: 'other',
+                                cpu: [request: '100m', limit: '1'],
+                                install: 'uv sync --locked --no-dev',
+                                run: 'uv run --no-sync',
+                                suites: ['mcp-server'],
+                                services: [
+                                    [name: 'postgres', image: 'postgres:18-trixie', env: [
+                                        POSTGRES_PASSWORD: 'postgres',
+                                    ]],
+                                ],
+                                env: [:],
                                 secrets: [],
                             )
                         }

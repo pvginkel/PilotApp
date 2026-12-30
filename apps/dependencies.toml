@@ -7,4 +7,5 @@
 
 agents = []
 core = []
+mcp = ["core", "projects"]
 projects = ["agents", "core"]

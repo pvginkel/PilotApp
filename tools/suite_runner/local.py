@@ -1,13 +1,15 @@
 """Local suite runner — runs the test suites of the apps' backends and frontends, and
-of the libraries and the moves of data that need a service or a browser for theirs.
+of the MCP server, and of the libraries and the moves of data that need a service or a browser
+for theirs.
 
 The same command runs locally and in CI (the Jenkinsfile's validation Jobs,
 each with its --suite).
 
 The suites are today's app's, backend, frontend-unit and frontend, Core's,
-core-backend and core-frontend, since its frontend has no unit suite, and four others:
-those of the libraries, pilot-platform and pilot-ui of the top-level libs/ and
-pilot-agents-ui of Agents', and that of the moves of data from one app to another,
+core-backend and core-frontend, since its frontend has no unit suite, and five others:
+that of the MCP server, mcp-server, those of the libraries, pilot-platform and pilot-ui of the
+top-level libs/ and pilot-agents-ui of Agents', and that of the moves of data from one app to
+another, moves.
 moves.
 
 Flow, one app after the other, each step for the suites that need it. A suite
@@ -44,13 +46,14 @@ build stays plain. A direct `pnpm playwright test` stays on the Vite dev
 server.
 
 The others come after the apps'. A Python project is installed (uv), and for
-the moves both apps' backends too, whose migrations it runs. Then comes its pytest,
-which waits for its service by itself. Of a React library the npm deps and the
+the MCP server and the moves both apps' backends too: the one's suite runs them, the other's
+their migrations. Then comes its pytest, which waits for its service by itself. Of a React
+library the npm deps and the
 browser are installed, as a frontend's are, and then come its unit tests (Vitest).
 
 --backend-args, --frontend-args and --workers are for the suites backend and
 frontend alone. Core's two run whole, its Playwright on the config's one
-worker, and so do the others: they are over in seconds.
+worker, and so do the others: they are over in a minute or two.
 
 The build cache (--build-cache, or BUILD_CACHE=true, which CI sets) restores
 the pnpm store of a frontend or of a React library before the install and uploads it
@@ -246,7 +249,7 @@ def _build_cache(action, folder, store_path):
 
 
 # ---------------------------------------------------------------------------
-# Python: a backend, a library or the moves
+# Python: a backend, the MCP server, a library or the moves
 # ---------------------------------------------------------------------------
 
 def _install_python(suite, folder, results):
@@ -526,7 +529,8 @@ def _test_app(args, report_dir, app, extra_args, results):
 
 
 def _test_other(args, report_dir, project, results):
-    """Run the suite of a library or of the moves where it is selected, recording each step.
+    """Run the suite of the MCP server, a library or the moves where it is selected,
+    recording each step.
 
     Returns success.
     """
