@@ -250,9 +250,7 @@ class TestAnEvent:
 
         assert sender.send(LOG, "grew", "x" * (MAX_MESSAGE_BYTES - around)) is True
         assert said(caplog) == []
-        assert (
-            sender.send(LOG, "grew", "x" * (MAX_MESSAGE_BYTES - around + 1)) is False
-        )
+        assert sender.send(LOG, "grew", "x" * (MAX_MESSAGE_BYTES - around + 1)) is False
 
         assert said(caplog) == [
             "Dropped an event on the channel 'ships/7/log': it makes a message of"
