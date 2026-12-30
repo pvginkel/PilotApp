@@ -43,7 +43,10 @@ DOCUMENTS = {
         "external.json": "/api/core/docs/openapi.json",
         "ui.json": "/api/core/ui/docs/openapi.json",
     },
-    "projects": {"openapi.json": "/api/projects/docs/openapi.json"},
+    "projects": {
+        "openapi.json": "/api/projects/docs/openapi.json",
+        "external.json": "/api/projects/docs/external/openapi.json",
+    },
 }
 """Where each app's backend answers its OpenAPI documents, by the app's folder in
 apps/ and by the file in `openapi-cache/` that each is written to."""

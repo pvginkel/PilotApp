@@ -16,7 +16,10 @@ from scripts.tests.support import ROOT, Command
 
 DOCUMENTS = {
     "core": {"external.json": "api/core/docs", "ui.json": "api/core/ui/docs"},
-    "projects": {"openapi.json": "api/projects/docs"},
+    "projects": {
+        "openapi.json": "api/projects/docs",
+        "external.json": "api/projects/docs/external",
+    },
 }
 """The folder of each app's documents, as its backend answers them, by the file of
 its cache that each is written to."""

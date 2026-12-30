@@ -1,25 +1,33 @@
 """
 Spectree configuration with Pydantic v2 compatibility.
+
+The app has two OpenAPI descriptions, each of the routes that its own instance
+validates: `external_api`'s, of the calls that a service's token alone opens
+(`app/api/external/`), and `api`'s, of every other route.
 """
 
 import logging
 import re
 from typing import Any
 
-from flask import Flask
+from flask import Flask, Request, redirect
+from pydantic import ValidationError
 from spectree import SecurityScheme, SecuritySchemeData, SpecTree
 from spectree.models import SecureType
 
 from app.consts import API_DESCRIPTION, API_TITLE
+from app.exceptions import ValidationException
+from app.schemas.common import ApiErrorResponseSchema
 from app.services.auth_service import EDITOR
 
 logger = logging.getLogger(__name__)
 
-# Global Spectree instance that can be imported by API modules.
-# This will be initialized by configure_spectree() before any imports of the API modules.
+# Global Spectree instances that can be imported by API modules.
+# These will be initialized by configure_spectree() before any imports of the API modules.
 # The type is being ignored to not over complicate the code and
 # make the type checker happy.
 api: SpecTree = None  # type: ignore
+external_api: SpecTree = None  # type: ignore
 
 # Security scheme name used across the OpenAPI spec
 BEARER_AUTH_SCHEME_NAME = "BearerAuth"
@@ -37,9 +45,9 @@ def configure_spectree(app: Flask) -> SpecTree:
     annotations can reference it.
 
     Returns:
-        SpecTree: Configured Spectree instance
+        SpecTree: Configured Spectree instance, `api`
     """
-    global api
+    global api, external_api
 
     # Define a bearer JWT security scheme for the OpenAPI spec
     bearer_scheme = SecurityScheme(
@@ -62,18 +70,64 @@ def configure_spectree(app: Flask) -> SpecTree:
         security_schemes=[bearer_scheme],
     )
 
-    # Register the SpecTree with the Flask app to create documentation routes
-    api.register(app)
+    external_api = SpecTree(
+        backend_name="flask",
+        title=f"{API_TITLE} for services",
+        version="1.0.0",
+        description=f"{API_DESCRIPTION}. What a service calls, with a token of its own.",
+        path="api/projects/docs/external",
+        # The routes that it validates, and no other.
+        mode="strict",
+        before=refuse_in_words,
+        validation_error_status=400,
+        validation_error_model=ApiErrorResponseSchema,
+        security_schemes=[bearer_scheme],
+        security={BEARER_AUTH_SCHEME_NAME: []},
+    )
 
-    # Add redirect routes for convenience
-    from flask import redirect
-
-    @app.route("/api/projects/docs")
-    @app.route("/api/projects/docs/")
-    def docs_redirect() -> Any:
-        return redirect("/api/projects/docs/swagger/", code=302)
+    for description in (api, external_api):
+        # Register the SpecTree with the Flask app to create documentation routes
+        description.register(app)
+        _redirect_to_the_pages(app, f"/{description.config.path}")
 
     return api
+
+
+def _redirect_to_the_pages(app: Flask, docs: str) -> None:
+    """Add redirect routes for convenience."""
+
+    def docs_redirect() -> Any:
+        return redirect(f"{docs}/swagger/", code=302)
+
+    for rule in (docs, f"{docs}/"):
+        app.add_url_rule(rule, endpoint=f"openapi_{docs}", view_func=docs_redirect)
+
+
+def refuse_in_words(
+    request: Request, _response: Any, error: ValidationError | None, _instance: Any
+) -> None:
+    """Refuse a request that the validator doesn't take in the error envelope of the app,
+    with what is wrong with it. By itself the validator answers a bare list, and reads a
+    body that is no JSON as an empty one.
+
+    Raises:
+        ValidationException: The body isn't a JSON object, or a value isn't one that the
+            route takes
+    """
+    if request.get_data() and not isinstance(request.get_json(silent=True), dict):
+        raise ValidationException("The body of the request is not a JSON object")
+    if error is not None:
+        raise ValidationException(_in_words(error)) from error
+
+
+def _in_words(error: ValidationError) -> str:
+    """Each value that is wrong, by its name, and what is wrong with it."""
+    words = []
+    for each in error.errors():
+        name = ".".join(map(str, each["loc"]))
+        wrong = each["msg"].removeprefix("Value error, ")
+        words.append(f"{name}: {wrong}" if name else wrong)
+    return "; ".join(words)
 
 
 def annotate_openapi_security(app: Any) -> None:
