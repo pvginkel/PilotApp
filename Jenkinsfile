@@ -6,7 +6,8 @@
 //     sidecar, the editors' proxy and the collector; and the pilot, pilot-ui, pilot-sync,
 //     pilot-collector and pilot-codeproxy images.
 //   - Core's: its two suites in one Job, and the pilot-core and pilot-core-ui images.
-//   - Core's libraries': in the pod, the tests of its client package, and no image.
+//   - Core's libraries' and Projects': in the pod, the tests of the client package of each, and no
+//     image.
 //   - The root's: in the pod, the tests of the repository's own scripts, and in a Job each those of
 //     pilot-platform and pilot-ui, the libraries in libs/, and those of the moves of data in moves/.
 //
@@ -115,6 +116,7 @@ Map<String, List<String>> parts = [
     projects: ['pilot', 'pilot-ui', 'pilot-sync', 'pilot-collector', 'pilot-codeproxy'],
     core: ['pilot-core', 'pilot-core-ui'],
     'core-libs': [],
+    'projects-libs': [],
 ]
 String images = parts.values().sum().join(' ')
 
@@ -135,7 +137,7 @@ pipeline {
             // golang runs the image this environment's `go` tool runs (.kubecoder/config.yaml), so a
             // failure of the sidecar's or the editors' proxy's tests here is one there too.
             // modern-app-toolchain, the validation Jobs' image, runs the collector's, the client
-            // package's and the root's.
+            // packages' and the root's.
             yaml podYaml(templates: ['k8s', 'modern-app-toolchain'], images: [
                 [image: 'registry:5000/kube-coder-go-toolchain:latest', name: 'golang'],
             ])
@@ -446,6 +448,24 @@ pipeline {
                     }
                 }
 
+                // Nor do those of Projects' client package, whose calls the backend's suite has.
+                stage('Test projects-client') {
+                    when {
+                        expression { plan.parts.contains('projects-libs') }
+                    }
+                    steps {
+                        container('modern-app-toolchain') {
+                            withEnv(['UV_PROJECT_ENVIRONMENT=/tmp/projects-client-venv', 'PYTHONDONTWRITEBYTECODE=1']) {
+                                sh '''
+                                    cd apps/projects/libs/client
+                                    uv sync --locked
+                                    uv run --no-sync pytest -p no:cacheprovider
+                                '''
+                            }
+                        }
+                    }
+                }
+
                 // The tests of the repository's own scripts, settings and pipeline (scripts/tests). They
                 // are no suite of a validation Job: those install the root without its dev group, which
                 // these run on, and have a tree without .git. They need no service, and leave the tree
@@ -574,8 +594,9 @@ pipeline {
                     }
                     stages {
                         // The context is the repository's root: the backend takes Core's client
-                        // package by path from apps/core/libs. The Dockerfile.dockerignore beside its
-                        // Dockerfile keeps the context to what the image copies.
+                        // package by path from apps/core/libs, and its own app's from apps/projects/libs.
+                        // The Dockerfile.dockerignore beside its Dockerfile keeps the context to what
+                        // the image copies.
                         stage('Build pilot image') {
                             when {
                                 expression { plan.parts.contains('projects') }

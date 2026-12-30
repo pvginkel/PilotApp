@@ -225,7 +225,7 @@ def test_the_look_for_a_transcript_runs_in_every_build_with_work() -> None:
     assert (ROOT / looked).exists()
     # Two stages that make one environment at once would be in each other's way.
     environments = re.findall(r"UV_PROJECT_ENVIRONMENT=([^']+)'", PIPELINE)
-    assert len(environments) == len(set(environments)) == 4
+    assert len(environments) == len(set(environments)) == 5
 
 
 # -- the suites ---------------------------------------------------------------

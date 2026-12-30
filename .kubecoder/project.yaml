@@ -264,6 +264,21 @@ projects:
     # the components import.
     test: cexec modern-app sh -c 'pnpm generate:api:build && pnpm test:unit'
 
+  projects-libs:client:
+    description: >-
+      pilot-projects-client, Projects' API for the other apps and for the tools — a
+      Python package, a uv project of its own.
+    cwd: apps/projects/libs/client
+    setup: cexec modern-app uv sync --locked
+    # Its calls are proven on Projects' own routes, in projects:backend's suite.
+    test: cexec modern-app uv run pytest
+    lint:
+      - cexec modern-app uv run ruff check .
+      - cexec modern-app uv run ruff format --check .
+      - cexec modern-app uv run mypy .
+      - cexec modern-app uv run vulture src/ --min-confidence 80
+      - cexec modern-app uv run --project ../../../.. python ../../../../scripts/check-app-imports.py .
+
   projects:sidecar:
     description: >-
       pilot-sync, the store environment's sync sidecar: a Go module that keeps

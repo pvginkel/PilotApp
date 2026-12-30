@@ -966,6 +966,7 @@ dependencies = [
     { name = "pilot-core-client" },
     { name = "pilot-dsl" },
     { name = "pilot-platform" },
+    { name = "pilot-projects-client" },
     { name = "pilot-scenario" },
     { name = "prometheus-flask-exporter" },
     { name = "psycopg", extra = ["binary"] },
@@ -1013,6 +1014,7 @@ requires-dist = [
     { name = "pilot-core-client", editable = "../../core/libs/client" },
     { name = "pilot-dsl", editable = "packages/pilot-dsl" },
     { name = "pilot-platform", editable = "../../../libs/python/pilot-platform" },
+    { name = "pilot-projects-client", editable = "../libs/client" },
     { name = "pilot-scenario", editable = "packages/pilot-scenario" },
     { name = "prometheus-flask-exporter", specifier = ">=0.23.0,<0.24" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.1.0,<4" },
@@ -1159,6 +1161,29 @@ dev = [
     { name = "types-waitress", specifier = ">=3.0.1.20250801,<4" },
     { name = "vulture", specifier = ">=2.14,<3" },
     { name = "waitress", specifier = ">=3.0.0,<4" },
+]
+
+[[package]]
+name = "pilot-projects-client"
+version = "0.1.0"
+source = { editable = "../libs/client" }
+dependencies = [
+    { name = "httpx" },
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "httpx", specifier = ">=0.28.1,<0.29" },
+    { name = "pydantic", specifier = ">=2.5.0,<3" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "mypy", specifier = ">=1.8.0,<2" },
+    { name = "pytest", specifier = ">=9.0.0,<10" },
+    { name = "ruff", specifier = ">=0.15.0,<0.16" },
+    { name = "vulture", specifier = ">=2.14,<3" },
 ]
 
 [[package]]

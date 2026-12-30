@@ -1,6 +1,7 @@
 # The pilot image: the backend, and Pilot's MCP server. Its build context is the
-# repository's root, not this folder, so that it can take the libraries of the apps
-# that this one depends on (apps/dependencies.toml) and those of the top-level libs/.
+# repository's root, not this folder, so that it can take the libraries of its own app
+# and of those that this one depends on (apps/dependencies.toml), and those of the
+# top-level libs/.
 # Each one gets a COPY here and its lines in Dockerfile.dockerignore.
 
 # The build image (DockerImages, modern-app-backend-build) carries Python 3.13,
@@ -16,10 +17,11 @@ ENV UV_PROJECT_ENVIRONMENT=/app/.venv
 # pyproject.toml and its lock leads to the same place here.
 WORKDIR /src/apps/projects/backend
 
-# Core's client package, pilot-platform, and the backend's own: the block DSL, the
-# scenario and the collection's shapes.
+# Core's client package, pilot-platform, this app's own client package, and the
+# backend's packages: the block DSL, the scenario and the collection's shapes.
 COPY apps/core/libs/client /src/apps/core/libs/client
 COPY libs/python/pilot-platform /src/libs/python/pilot-platform
+COPY apps/projects/libs/client /src/apps/projects/libs/client
 COPY apps/projects/backend/packages ./packages
 # The lock names the collector by path, the dev group's, so `uv sync --locked` reads
 # its pyproject.toml and does not install it.

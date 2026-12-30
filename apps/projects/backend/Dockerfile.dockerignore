@@ -11,6 +11,8 @@
 !apps/projects/backend/pilot_mcp
 !apps/projects/backend/packages
 !apps/projects/collector/pyproject.toml
+!apps/projects/libs/client/pyproject.toml
+!apps/projects/libs/client/src
 !apps/core/libs/client/pyproject.toml
 !apps/core/libs/client/src
 !libs/python/pilot-platform/pyproject.toml

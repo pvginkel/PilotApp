@@ -1,12 +1,12 @@
 """What the `test:` verbs of `.kubecoder/project.yaml` run by the driver's
 variables: a gate's selection is on as many workers as the whole suite, and so
 takes the test suite lock, and a list of tests alone is on one process and takes
-none. The frontend's unit suite, Core's own and the root's, its libraries' and the
-moves' among them, never take it, and run whole. And the folders of the components: the
-names in such a list begin with them, and a selection goes by the folder of its app. An
-app's libraries are components of a group beside the app, the top-level ones and the
-moves are the root's, with no colon in their names, and the docs' folders are of a group
-that is no app."""
+none. The frontend's unit suite, Core's own, those of the apps' libraries and the
+root's, its libraries' and the moves' among them, never take it, and run whole. And the
+folders of the components: the names in such a list begin with them, and a selection
+goes by the folder of its app. An app's libraries are components of a group beside the
+app, the top-level ones and the moves are the root's, with no colon in their names, and
+the docs' folders are of a group that is no app."""
 
 import re
 import subprocess
@@ -126,12 +126,13 @@ def test_the_roots_own_suites_are_one_command_each_whatever_the_driver_says_and_
         ("core:backend", "uv run pytest"),
         ("core:frontend", "pnpm playwright test"),
         ("core-libs:client", "uv run pytest"),
+        ("projects-libs:client", "uv run pytest"),
     ],
 )
 @pytest.mark.parametrize(
     "variables", [{}, {"DEV_CHANGED_FILES": "/changed"}, {"DEV_RERUN_TESTS": "/red"}]
 )
-def test_cores_suites_are_one_command_each_whatever_the_driver_says_and_wait_for_no_lock(
+def test_cores_suites_and_the_libraries_are_one_command_each_whatever_the_driver_says_and_wait_for_no_lock(
     run_verb: Callable[..., str],
     component: str,
     command: str,
