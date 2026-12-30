@@ -1,8 +1,12 @@
-"""The projects that Pilot manages, in the list of them."""
+"""The projects that Pilot manages: the list of them, one by itself, and the start of
+one."""
 
+from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
+
+from pilot_projects_client.work import WorkSchema
 
 
 class ProjectsQuerySchema(BaseModel):
@@ -58,4 +62,127 @@ class ProjectsSchema(BaseModel):
 
     projects: list[ListedProjectSchema] = Field(
         description="In the order they were started"
+    )
+
+
+class ProjectQuerySchema(BaseModel):
+    """Which project is asked for."""
+
+    project: str = Field(
+        min_length=1,
+        description=(
+            "The project's id, its folder, the folder that it had as a draft, or a link"
+            " to it or to anything of it"
+        ),
+        examples=["recipe-box"],
+    )
+
+
+class PlanSchema(BaseModel):
+    """How far a project's plan is."""
+
+    done: int = Field(description="How many of its steps are done", examples=[2])
+    total: int = Field(description="How many steps it has", examples=[5])
+    in_progress: list[str] = Field(
+        description="The titles of the steps that are being worked on, in its order",
+        examples=[["Build the recipe card page"]],
+    )
+
+
+class ProjectSchema(ListedProjectSchema):
+    """A project by itself."""
+
+    archived: bool = Field(description="Whether it is archived")
+    autopilot: bool = Field(
+        description=(
+            "Whether auto pilot is on. Of a `finished` project, whether it was on when"
+            " the project finished"
+        )
+    )
+    unattended: bool = Field(
+        description=(
+            "Whether it is unattended: Pilot creates, finishes and archives it by"
+            " itself. Of a `finished` project, whether it was when the project finished"
+        )
+    )
+    members: list[str] = Field(
+        description="The handles of its members, in the order they joined",
+        examples=[["ada", "ben"]],
+    )
+    plan: PlanSchema
+    work: list[WorkSchema] = Field(
+        description=(
+            "Every work item of it that is open, Pilot's own jobs too, in the order of"
+            " their numbers. Each is as the call on that one work item says it, but for"
+            " its documents"
+        )
+    )
+    open_items: int = Field(
+        description=(
+            "How many of its items are open. Its opening isn't counted, and neither is"
+            " work that runs, that is `queued`, or that is `held` before its start"
+        ),
+        examples=[3],
+    )
+
+
+def _in_words(brief: str) -> str:
+    if not brief.strip():
+        raise ValueError("It has no words")
+    return brief
+
+
+def _on_one_line(title: str) -> str:
+    if len(title.strip().splitlines()) != 1:
+        raise ValueError("It isn't one line of words")
+    return title.strip()
+
+
+class StartProjectSchema(BaseModel):
+    """A project to start."""
+
+    brief: Annotated[str, AfterValidator(_in_words)] = Field(
+        description="What the project is about: the first message to Pilot in it, word for word",
+        examples=["Sort the inbox. Start with the oldest card."],
+    )
+    title: Annotated[str, AfterValidator(_on_one_line)] | None = Field(
+        default=None,
+        description="Its name until Pilot gives it one of its own, on one line",
+        examples=["Sort the inbox"],
+    )
+    person: str | None = Field(
+        default=None,
+        min_length=1,
+        description=(
+            "The handle of the person it is for, who is a member of it from the start"
+        ),
+        examples=["ada"],
+    )
+    autopilot: bool = Field(
+        default=False, description="Whether auto pilot is on from the start"
+    )
+    unattended: bool = Field(
+        default=False,
+        description=(
+            "Whether Pilot creates, finishes and archives it by itself. That is refused"
+            " where it would have no member: nobody is named, and nobody joins the"
+            " projects that a service starts"
+        ),
+    )
+
+
+class StartedProjectSchema(BaseModel):
+    """The project that was started, a draft."""
+
+    id: UUID = Field(description="The project's id, which names it for good")
+    link: str = Field(
+        description="The full link to its page",
+        examples=["https://pilot.example.com/projects/draft-7"],
+    )
+    folder: str = Field(
+        description=(
+            "Its folder, `draft-<number>`, which goes on naming it once it is created"
+            " and has its slug"
+        ),
+        examples=["draft-7"],
     )

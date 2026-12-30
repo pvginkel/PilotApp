@@ -137,6 +137,8 @@ class ItemMarks:
     """What an item's entry on the timeline says of it that its row of
     `timeline.json` does not, read as the entry reads it."""
 
+    link: str
+    """The item's full link."""
     folded: bool
     awaiting_read: bool
     pilots_work: PilotsWorkSchema | None
@@ -164,17 +166,24 @@ class TimelineService(ReadsLayer):
         }
 
     def marks(self, project_id: uuid.UUID) -> dict[int, ItemMarks]:
-        """Each of the project's items' fold, whether it awaits its read and
-        what Pilot's own work does on it, by its `seq`, read from the record
-        at this read as its timeline entry reads them (F12.3, F85.1, F13.7):
-        false, false and none once it is done. The store's tree holds none
-        of them."""
+        """Each of the project's items' link, its fold, whether it awaits its
+        read and what Pilot's own work does on it, by its `seq`, read from the
+        record at this read as its timeline entry reads them (F12.3, F85.1,
+        F13.7): false, false and none once it is done. The store's tree holds
+        none of them.
+
+        Raises:
+            RecordNotFoundException: no project has the id.
+        """
+        base = project_link(self.base_url, self._project(project_id))
         rows = self.db.execute(
             select(
                 Item.id,
                 Item.seq,
+                Item.title,
                 Item.folded,
                 Document.id.label("document_id"),
+                Document.path,
                 awaiting_read().label("awaiting_read"),
             )
             .outerjoin(Document, Document.id == Item.id)
@@ -186,6 +195,7 @@ class TimelineService(ReadsLayer):
         )
         return {
             row.seq: ItemMarks(
+                link=f"{base}/{item_path(row.seq, row.title, row.path)}",
                 folded=row.folded,
                 awaiting_read=row.awaiting_read,
                 pilots_work=doing.get(row.id),

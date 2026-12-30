@@ -65,7 +65,9 @@ from app.services.permalink_service import PermalinkService
 from app.services.pilot_store_service import PilotStoreService
 from app.services.pilot_work_service import PilotWorkService
 from app.services.price_service import PriceService
+from app.services.project_call_service import ProjectCallService
 from app.services.project_event_service import ProjectEventService
+from app.services.project_read_service import ProjectReadService
 from app.services.project_service import ProjectService
 from app.services.publication_service import PublicationService
 from app.services.push_subscription_service import PushSubscriptionService
@@ -644,7 +646,8 @@ class ServiceContainer(ProcessLayer):
         step_estimates=ProcessLayer.step_estimates,
         base_url=ProcessLayer.config.provided.baseurl,
     )
-    # One work item as it stands now, for a service (app/api/external/)
+    # One work item as it stands now, and one project with its open work, for a
+    # service (app/api/external/)
     work_now_service = providers.Factory(
         WorkNowService,
         db=ProcessLayer.db_session,
@@ -658,6 +661,12 @@ class ServiceContainer(ProcessLayer):
         permalink_service=permalink_service,
         work_now_service=work_now_service,
         base_url=ProcessLayer.config.provided.baseurl,
+    )
+    project_read_service = providers.Factory(
+        ProjectReadService,
+        db=ProcessLayer.db_session,
+        project_service=project_service,
+        work_now_service=work_now_service,
     )
     # Things found by words, for a data tool (F150.18)
     search_service = providers.Factory(
@@ -736,6 +745,13 @@ class ServiceContainer(ProcessLayer):
         permalink_service=permalink_service,
         brain_model=ProcessLayer.app_config.provided.brain_model,
         brain_reasoning_effort=ProcessLayer.app_config.provided.brain_reasoning_effort,
+    )
+    # A project that a call starts (F150.9)
+    project_call_service = providers.Factory(
+        ProjectCallService,
+        project_service=project_service,
+        chat_service=chat_service,
+        caller_environment_service=caller_environment_service,
     )
     # A person's message in Chat: a chat's first Send, which makes it, and
     # each later one (DB decision 93)

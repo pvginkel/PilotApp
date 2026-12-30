@@ -74,6 +74,41 @@ class ListedProject:
 
 
 @dataclass(frozen=True)
+class FinishedWith:
+    """The settings a finished project ran with, as at its finish, its latest
+    (F150.7): the Finish switches auto pilot off at its instant (DB 171), and
+    a person's the unattended flag (DB 340), so the row's own read off."""
+
+    autopilot: bool
+    unattended: bool
+
+
+@dataclass(frozen=True)
+class OneProject(ListedProject):
+    """A project by itself, as every viewer has it."""
+
+    finished_with: FinishedWith | None
+    """Its settings as at its finish; none unless it is finished."""
+    members: tuple[User, ...]
+    """In the order they joined."""
+    open_items: int
+    """Its open items, neither the opening nor a work item whose Session runs,
+    starts or is held at the gate among them."""
+
+    @property
+    def autopilot(self) -> bool:
+        """Whether auto pilot is on; of a finished project, whether it was at
+        its finish (F150.7)."""
+        return (self.finished_with or self.project).autopilot
+
+    @property
+    def unattended(self) -> bool:
+        """Whether it is unattended; of a finished project, whether it was at
+        its finish (F150.7)."""
+        return (self.finished_with or self.project).unattended
+
+
+@dataclass(frozen=True)
 class ProjectTab:
     project: Project
     finished_at: datetime | None
@@ -124,16 +159,6 @@ class _Steps:
 
 
 _NO_STEPS = _Steps(in_progress=(), done=0, total=0)
-
-
-@dataclass(frozen=True)
-class FinishedWith:
-    """The settings a finished project ran with, as at its finish, its latest
-    (F150.7): the Finish switches auto pilot off at its instant (DB 171), and
-    a person's the unattended flag (DB 340), so the row's own read off."""
-
-    autopilot: bool
-    unattended: bool
 
 
 @dataclass(frozen=True)
@@ -235,13 +260,22 @@ class ProjectService(StandingLayer):
         return self._listed(archived, Reading(self.db))
 
     def _listed(self, archived: bool, reading: Reading) -> list[ListedProject]:
-        projects = list(
-            self.db.scalars(
-                select(Project)
-                .where(Project.archived.is_(archived))
-                .order_by(Project.number)
-            )
+        return self._as_listed(
+            list(
+                self.db.scalars(
+                    select(Project)
+                    .where(Project.archived.is_(archived))
+                    .order_by(Project.number)
+                )
+            ),
+            reading,
         )
+
+    def _as_listed(
+        self, projects: list[Project], reading: Reading
+    ) -> list[ListedProject]:
+        """Each of `projects` as a list has it, Pilot's items as `reading` reads
+        them."""
         steps: dict[uuid.UUID, list[PlanTask]] = {}
         for task in self._steps([project.id for project in projects]):
             steps.setdefault(task.project_id, []).append(task)
@@ -256,10 +290,14 @@ class ProjectService(StandingLayer):
                     status=project_status(
                         project, activities.get(project.id, _QUIET), progress
                     ),
-                    url=project_link(self.base_url, project),
+                    url=self.link(project),
                 )
             )
         return listed
+
+    def link(self, project: Project) -> str:
+        """The project's page in the app, its full link."""
+        return project_link(self.base_url, project)
 
     def tabs(self, auth: AuthContext, archived: bool) -> list[ProjectTab]:
         """The archived projects, or every other, in the order they were
@@ -316,17 +354,22 @@ class ProjectService(StandingLayer):
             raise RecordNotFoundException("Project", address)
         return project
 
-    def head(self, auth: AuthContext, project_id: uuid.UUID) -> ProjectHead:
-        """The project's head as the caller reads it, a finished project's
-        settings as at its finish with it (`_finished_with`).
+    def one(self, project: Project, reading: Reading) -> OneProject:
+        """`project` by itself, Pilot's items as `reading` reads them: the same
+        whoever asks."""
+        (listed,) = self._as_listed([project], reading)
+        return OneProject(
+            project=project,
+            progress=listed.progress,
+            status=listed.status,
+            url=listed.url,
+            finished_with=self._finished_with(project),
+            members=self._members(project),
+            open_items=self._open_items(project),
+        )
 
-        Raises:
-            RecordNotFoundException: no project has the id.
-        """
-        project = self.db.get(Project, project_id)
-        if project is None:
-            raise RecordNotFoundException("Project", str(project_id))
-        members = tuple(
+    def _members(self, project: Project) -> tuple[User, ...]:
+        return tuple(
             self.db.scalars(
                 select(User)
                 .join(ProjectMember, ProjectMember.user_id == User.id)
@@ -337,8 +380,38 @@ class ProjectService(StandingLayer):
                 .order_by(ProjectMember.joined_at, ProjectMember.id)
             )
         )
+
+    def _open_items(self, project: Project) -> int:
+        runs = (
+            select(AgentSession.id)
+            .where(AgentSession.id == Item.id, AgentSession.state_code.in_(STOPPABLE))
+            .correlate(Item)
+            .exists()
+        )
+        counted = self.db.scalar(
+            select(func.count())
+            .select_from(Item)
+            .where(
+                Item.project_id == project.id,
+                Item.done_at.is_(None),
+                Item.kind_code != OPENING,
+                ~runs,
+            )
+        )
+        return counted or 0
+
+    def head(self, auth: AuthContext, project_id: uuid.UUID) -> ProjectHead:
+        """The project's head as the caller reads it, a finished project's
+        settings as at its finish with it (`_finished_with`).
+
+        Raises:
+            RecordNotFoundException: no project has the id.
+        """
+        project = self.db.get(Project, project_id)
+        if project is None:
+            raise RecordNotFoundException("Project", str(project_id))
+        one = self.one(project, Reading(self.db))
         creator = self.db.get_one(User, project.created_by_user_id)
-        tasks = self._steps([project.id])
         notes: dict[str | None, list[PlanNote]] = {}
         for note in self.db.scalars(
             select(PlanNote)
@@ -365,20 +438,9 @@ class ProjectService(StandingLayer):
             .order_by(Item.seq)
         ).all()
         running_ids = [row.id for row in work if row.state_code in STOPPABLE]
-        open_items = self.db.scalar(
-            select(func.count())
-            .select_from(Item)
-            .where(
-                Item.project_id == project.id,
-                Item.done_at.is_(None),
-                Item.kind_code != OPENING,
-                Item.id.not_in(running_ids),
-            )
-        )
         may_take = self.db.scalar(
             select(func.count()).select_from(autopilot_may_take(project).subquery())
         )
-        progress = plan_progress(tasks)
         creation = self._creation(project)
         estimates = self.step_estimates.of(self.db, running_ids, datetime.now(UTC))
         lists = self._work_steps([row.id for row in work])
@@ -401,18 +463,15 @@ class ProjectService(StandingLayer):
             )
         return ProjectHead(
             project=project,
-            finished_with=self._finished_with(project),
-            status=project_status(
-                project,
-                self._activities([project], Reading(self.db)).get(project.id, _QUIET),
-                progress,
-            ),
+            finished_with=one.finished_with,
+            status=one.status,
             member=project.id in self._memberships(auth, [project.id]),
-            members=members,
+            members=one.members,
             creator=creator if creator.kind_code is UserKind.PERSON else None,
-            progress=progress,
+            progress=one.progress,
             steps=tuple(
-                PlanStep(task, tuple(notes.get(task.task_id, []))) for task in tasks
+                PlanStep(task, tuple(notes.get(task.task_id, [])))
+                for task in self._steps([project.id])
             ),
             notes=tuple(notes.get(None, [])),
             running_work=tuple(entry for entry in entries if entry.state in STOPPABLE),
@@ -420,10 +479,10 @@ class ProjectService(StandingLayer):
                 entry for entry in entries if entry.state not in STOPPABLE
             ),
             estimate=project_estimate(estimates.values()),
-            open_items=open_items or 0,
+            open_items=one.open_items,
             autopilot_may_take=may_take or 0,
             create_refusal=creation if isinstance(creation, str) else None,
-            url=project_link(self.base_url, project),
+            url=one.url,
         )
 
     def _work_steps(self, work_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, _Steps]:

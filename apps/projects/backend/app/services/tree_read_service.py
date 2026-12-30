@@ -5,8 +5,8 @@ as text, a file read by its path or by a link of Pilot's (F185.5).
 Both are the tree as the record renders it (`TreeService`, `ViewService`),
 never the store's disk, so a read is answered whether the store runs or not;
 each of the index's rows carries beside it what the tree does not hold, the
-item's fold, its read and Pilot's work on it, as its timeline entry reads
-them (`TimelineService.marks`).
+item's link, its fold, its read and Pilot's work on it, as its timeline entry
+reads them (`TimelineService.marks`).
 Their tree holds every project's folder whatever its state, an archived
 project's, which the store does not sync, included. The file reads are
 KubeCoder's fleet adapter's, one for one: its listing's order, its glob, its
@@ -17,6 +17,7 @@ fleet reads them.
 
 import hashlib
 import json
+import uuid
 from dataclasses import dataclass
 
 from app.engine.paths import folder, tree_path
@@ -45,10 +46,12 @@ READ_MAX_LINES = 2000
 @dataclass(frozen=True)
 class IndexedItem:
     """An item as `timeline.json`'s index holds it, its `path` from the
-    tree's root; `created_at` is the file's own stamp. Its fold, whether it
-    awaits its read and what Pilot's own work does on it are its timeline
-    entry's, which `timeline.json` does not hold."""
+    tree's root; `created_at` is the file's own stamp. Its link, its fold,
+    whether it awaits its read and what Pilot's own work does on it are its
+    timeline entry's, which `timeline.json` does not hold."""
 
+    id: uuid.UUID
+    link: str
     seq: int
     kind: str
     title: str | None
@@ -100,14 +103,16 @@ class TreeReadService:
         self, project: Project, open_only: bool, kind: str | None
     ) -> list[IndexedItem]:
         """The index of the project's `timeline.json` as it is rendered now,
-        a row per item in `seq` order, each with its fold, its read and
-        Pilot's work on it as its timeline entry reads them now: the open
+        a row per item in `seq` order, each with its link, its fold, its read
+        and Pilot's work on it as its timeline entry reads them now: the open
         items alone with `open_only`, and those of `kind` alone where one is
         given."""
         index = json.loads(self.view_service.timeline(project).text)["items"]
         marks = self.timeline_service.marks(project.id)
         return [
             IndexedItem(
+                id=uuid.UUID(item["id"]),
+                link=marks[item["seq"]].link,
                 seq=item["seq"],
                 kind=item["kind"],
                 title=item["title"],

@@ -31,6 +31,7 @@ from app.services.project_service import (
     project_status,
 )
 from app.services.timeline_status import Badge
+from app.services.working_on_reading import Reading
 from tests.services.project.support import (
     ADA,
     NEWCOMER,
@@ -207,6 +208,69 @@ class TestListed:
         assert [each.url for each in listed] == [
             project_link("http://localhost:3500", tab.project) for tab in tabs
         ]
+
+
+@pytest.mark.usefixtures("person", "store")
+class TestOne:
+    def test_what_every_viewer_has_of_it_is_what_its_head_says(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        environment: models.Environment,
+    ) -> None:
+        _ben(container)
+        made = _make(
+            container,
+            name="Camp",
+            members=["ben", "ada"],
+            autopilot=True,
+            tasks=_tasks("done", "in_progress"),
+            open_items=2,
+            environment_id=environment.id,
+        )
+        for state in SessionState:
+            _run(container, session, made, environment, state)
+        service = container.project_service()
+
+        one = service.one(made, Reading(session))
+
+        head = service.head(ADA, made.id)
+        assert (one.project, one.finished_with, one.status, one.members) == (
+            made,
+            head.finished_with,
+            head.status,
+            head.members,
+        )
+        assert (one.progress, one.open_items, one.url) == (
+            head.progress,
+            head.open_items,
+            head.url,
+        )
+        assert [member.handle for member in one.members] == ["ben", "ada"]
+        # The notices, and the work that is idle, stopped, ended and failed.
+        assert one.open_items == 2 + 4
+        assert (one.autopilot, one.unattended) == (True, False)
+
+    def test_a_finished_ones_switches_are_those_at_its_finish(
+        self, container: ServiceContainer, session: DbSession
+    ) -> None:
+        made = _make(container, name="Camp", autopilot=True, unattended=True)
+        service = container.project_service()
+        service.transition(ADA, made.id, TransitionKind.FINISHED)
+        assert (made.autopilot, made.unattended) == (False, False)
+
+        one = service.one(made, Reading(session))
+
+        assert (one.autopilot, one.unattended) == (True, True)
+
+
+class TestLink:
+    def test_it_is_that_of_its_page(
+        self, container: ServiceContainer, project: Project
+    ) -> None:
+        assert container.project_service().link(project) == (
+            f"http://localhost:3500/projects/draft-{project.number}"
+        )
 
 
 @pytest.mark.usefixtures("person")

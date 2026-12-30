@@ -64,6 +64,786 @@
         "title": "ApiErrorDetailsSchema",
         "type": "object"
       },
+      "ItemsQuerySchema.2250523": {
+        "description": "Which items are asked for: those of one project.",
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The one kind that is asked for, and every kind without it",
+            "examples": [
+              "decision"
+            ],
+            "title": "Kind"
+          },
+          "open_only": {
+            "default": true,
+            "description": "True for the open items alone, false for every one",
+            "title": "Open Only",
+            "type": "boolean"
+          },
+          "project": {
+            "description": "The project's id, its folder, the folder that it had as a draft, or a link to it or to anything of it",
+            "examples": [
+              "recipe-box"
+            ],
+            "minLength": 1,
+            "title": "Project",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "title": "ItemsQuerySchema",
+        "type": "object"
+      },
+      "ItemsSchema.2250523": {
+        "description": "The items that were asked for, all of them.",
+        "properties": {
+          "items": {
+            "description": "In the order of their numbers",
+            "items": {
+              "$ref": "#/components/schemas/ItemsSchema.2250523.ListedItemSchema"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ItemsSchema",
+        "type": "object"
+      },
+      "ItemsSchema.2250523.ListedItemSchema": {
+        "description": "An item, as the list has it.",
+        "properties": {
+          "created_at": {
+            "description": "When it was made",
+            "examples": [
+              "2026-12-24T09:30:00Z"
+            ],
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "done_cause": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How it was done, and none while it is open: `answered`; `marked`, a person said that it is done, or Pilot that a wait is over; `settled`, by Pilot; `turn_ended`, a work item's run is over; `finished`, with its project; `cancelled`, it was called off; or `withdrawn`, a job of Pilot's was before it began",
+            "examples": [
+              "answered"
+            ],
+            "title": "Done Cause"
+          },
+          "id": {
+            "description": "The item's id",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "What it is. For a person to answer or to do: `decision`, `question`, `action`, `confirmation`, `document`, which can hold several of these, or `archive_question`. For a person to read: `opening`, the project's first message, `notice`, `review` or `debrief_notice`. Of Pilot's: `work`, a work item, `card_wait` or `timed_wait`",
+            "examples": [
+              "decision"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "link": {
+            "description": "The full link to it",
+            "examples": [
+              "https://pilot.example.com/projects/recipe-box/items/3-the-palette"
+            ],
+            "title": "Link",
+            "type": "string"
+          },
+          "number": {
+            "description": "Its number in its project",
+            "examples": [
+              3
+            ],
+            "title": "Number",
+            "type": "integer"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its file's path among the projects' files, and none where it has no file: a work item, a wait, a debrief's notice, and a document that Pilot has still to read",
+            "examples": [
+              "recipe-box/items/3-the-palette.md"
+            ],
+            "title": "Path"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The handle of the person it is for, and none where it is for nobody",
+            "examples": [
+              "ada"
+            ],
+            "title": "Person"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its title, and none where it has none",
+            "examples": [
+              "The palette"
+            ],
+            "title": "Title"
+          },
+          "urgent": {
+            "description": "Whether it is urgent",
+            "title": "Urgent",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "link",
+          "number",
+          "kind",
+          "title",
+          "path",
+          "created_at",
+          "done_cause",
+          "person",
+          "urgent"
+        ],
+        "title": "ListedItemSchema",
+        "type": "object"
+      },
+      "ProjectQuerySchema.b35d463": {
+        "description": "Which project is asked for.",
+        "properties": {
+          "project": {
+            "description": "The project's id, its folder, the folder that it had as a draft, or a link to it or to anything of it",
+            "examples": [
+              "recipe-box"
+            ],
+            "minLength": 1,
+            "title": "Project",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "title": "ProjectQuerySchema",
+        "type": "object"
+      },
+      "ProjectSchema.b35d463": {
+        "description": "A project by itself.",
+        "properties": {
+          "archived": {
+            "description": "Whether it is archived",
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "autopilot": {
+            "description": "Whether auto pilot is on. Of a `finished` project, whether it was on when the project finished",
+            "title": "Autopilot",
+            "type": "boolean"
+          },
+          "folder": {
+            "description": "Its folder, the first segment of its files' paths: `draft-<number>` for a draft and an adopted project, its slug once created",
+            "examples": [
+              "recipe-box"
+            ],
+            "title": "Folder",
+            "type": "string"
+          },
+          "id": {
+            "description": "The project's id, which names it for good",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "link": {
+            "description": "The full link to its page, by which every call takes it too",
+            "examples": [
+              "https://pilot.example.com/projects/recipe-box"
+            ],
+            "title": "Link",
+            "type": "string"
+          },
+          "members": {
+            "description": "The handles of its members, in the order they joined",
+            "examples": [
+              [
+                "ada",
+                "ben"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its name, and none while a draft has no title",
+            "examples": [
+              "Recipe box"
+            ],
+            "title": "Name"
+          },
+          "open_items": {
+            "description": "How many of its items are open. Its opening isn't counted, and neither is work that runs, that is `queued`, or that is `held` before its start",
+            "examples": [
+              3
+            ],
+            "title": "Open Items",
+            "type": "integer"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/ProjectSchema.b35d463.PlanSchema"
+          },
+          "state": {
+            "description": "`draft` until Create project, then `open`, and `finished` once finished; `adopted` for one that stands for a group of slices run before Pilot, which is archived from its birth and never opened",
+            "examples": [
+              "open"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`paused`, or `pausing` while a turn of its work still runs; else `running` while a work item of it or a job of Pilot's runs, `waiting_on_you` while an open item waits on a member, `waiting_on_event` while it waits on a card or a time, `done` once every step of its plan is done, and `idle` otherwise. None unless its state is `open`",
+            "examples": [
+              "running"
+            ],
+            "title": "Status"
+          },
+          "unattended": {
+            "description": "Whether it is unattended: Pilot creates, finishes and archives it by itself. Of a `finished` project, whether it was when the project finished",
+            "title": "Unattended",
+            "type": "boolean"
+          },
+          "work": {
+            "description": "Every work item of it that is open, Pilot's own jobs too, in the order of their numbers. Each is as the call on that one work item says it, but for its documents",
+            "items": {
+              "$ref": "#/components/schemas/ProjectSchema.b35d463.WorkSchema"
+            },
+            "title": "Work",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "link",
+          "folder",
+          "name",
+          "state",
+          "status",
+          "archived",
+          "autopilot",
+          "unattended",
+          "members",
+          "plan",
+          "work",
+          "open_items"
+        ],
+        "title": "ProjectSchema",
+        "type": "object"
+      },
+      "ProjectSchema.b35d463.PlanSchema": {
+        "description": "How far a project's plan is.",
+        "properties": {
+          "done": {
+            "description": "How many of its steps are done",
+            "examples": [
+              2
+            ],
+            "title": "Done",
+            "type": "integer"
+          },
+          "in_progress": {
+            "description": "The titles of the steps that are being worked on, in its order",
+            "examples": [
+              [
+                "Build the recipe card page"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "In Progress",
+            "type": "array"
+          },
+          "total": {
+            "description": "How many steps it has",
+            "examples": [
+              5
+            ],
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "done",
+          "total",
+          "in_progress"
+        ],
+        "title": "PlanSchema",
+        "type": "object"
+      },
+      "ProjectSchema.b35d463.WorkEnvironmentSchema": {
+        "description": "The environment that a work item runs in.",
+        "properties": {
+          "id": {
+            "description": "The KubeCoder environment's id",
+            "examples": [
+              "example-env-1"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name",
+            "examples": [
+              "Example-1"
+            ],
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "WorkEnvironmentSchema",
+        "type": "object"
+      },
+      "ProjectSchema.b35d463.WorkProjectSchema": {
+        "description": "The project that a work item is of.",
+        "properties": {
+          "id": {
+            "description": "The project's id",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "link": {
+            "description": "The full link to its page",
+            "examples": [
+              "https://pilot.example.com/projects/recipe-box"
+            ],
+            "title": "Link",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its name, and none while a draft has no title",
+            "examples": [
+              "Recipe box"
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "id",
+          "link",
+          "name"
+        ],
+        "title": "WorkProjectSchema",
+        "type": "object"
+      },
+      "ProjectSchema.b35d463.WorkSchema": {
+        "description": "A work item as it stands now, but for its documents.",
+        "properties": {
+          "carried_on": {
+            "description": "Whether Pilot carries it on by itself after its turn was cut off, so that nobody has to: also where it was stopped at a usage limit or failed there",
+            "title": "Carried On",
+            "type": "boolean"
+          },
+          "environment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectSchema.b35d463.WorkEnvironmentSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where it runs, and none until its start has found a place"
+          },
+          "id": {
+            "description": "The work item's id",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "link": {
+            "description": "The full link to it",
+            "examples": [
+              "https://pilot.example.com/projects/recipe-box/items/12-scale-it"
+            ],
+            "title": "Link",
+            "type": "string"
+          },
+          "number": {
+            "description": "Its number in its project",
+            "examples": [
+              12
+            ],
+            "title": "Number",
+            "type": "integer"
+          },
+          "pilots_own": {
+            "description": "Whether it is a job of Pilot's own, and no worker's run",
+            "title": "Pilots Own",
+            "type": "boolean"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectSchema.b35d463.WorkProjectSchema"
+          },
+          "since": {
+            "description": "Since when it is in that state",
+            "examples": [
+              "2026-12-24T09:30:00Z"
+            ],
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "state": {
+            "description": "`queued`, its start waits for its turn; `held`, something else keeps its start, or it stopped halfway, at a usage limit or a pause, and Pilot has still to carry it on; `running`; `waiting_on_person`, its run is over and a document of it is a person's to answer or to close; `stopped`; `failed`; or `done`",
+            "examples": [
+              "running"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "steps": {
+            "description": "What its run goes through, in order, and empty where it says none",
+            "items": {
+              "$ref": "#/components/schemas/ProjectSchema.b35d463.WorkStepSchema"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "time_left": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectSchema.b35d463.WorkTimeLeftSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None where it doesn't run, or its steps give no estimate"
+          },
+          "title": {
+            "examples": [
+              "Scale the recipes"
+            ],
+            "title": "Title",
+            "type": "string"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectSchema.b35d463.WorkUntilSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Until when it is held, where it waits by the clock: `why` is then `usage_limit`. A usage halt of Pilot's own has no time"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectSchema.b35d463.WorkWhySchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why. Work that is `held`, `stopped` or `failed` always has one. None while it runs, while it waits on a person, which its documents say more of, and while it is `queued` with nothing before it any more"
+          }
+        },
+        "required": [
+          "id",
+          "link",
+          "number",
+          "title",
+          "project",
+          "environment",
+          "pilots_own",
+          "state",
+          "since",
+          "why",
+          "until",
+          "carried_on",
+          "steps",
+          "time_left"
+        ],
+        "title": "WorkSchema",
+        "type": "object"
+      },
+      "ProjectSchema.b35d463.WorkStepSchema": {
+        "description": "A step of a run, as the run gave it.",
+        "properties": {
+          "code": {
+            "examples": [
+              "P2"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "label": {
+            "examples": [
+              "P2 · Scale the recipes"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
+          "state": {
+            "description": "`pending`, `active` or `done`",
+            "examples": [
+              "active"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The run's line on it, where it gave one",
+            "examples": [
+              "The second round of its review"
+            ],
+            "title": "Why"
+          }
+        },
+        "required": [
+          "code",
+          "label",
+          "state",
+          "why"
+        ],
+        "title": "WorkStepSchema",
+        "type": "object"
+      },
+      "ProjectSchema.b35d463.WorkTimeLeftSchema": {
+        "description": "The time that running work still takes, estimated from its steps.",
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The kind of the step that runs, as its run gave it",
+            "examples": [
+              "code-writer"
+            ],
+            "title": "Kind"
+          },
+          "longer_than_usual": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether a running step takes longer than usual, and none where it doesn't: `outrun`, it runs longer than any it is measured by, or `marked`, its run marks it as in trouble",
+            "examples": [
+              "outrun"
+            ],
+            "title": "Longer Than Usual"
+          },
+          "marked": {
+            "description": "Whether its run marks a running step as in trouble, one that is `outrun` too",
+            "title": "Marked",
+            "type": "boolean"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The minutes left, rounded: by fives to 55, 60, and then whole hours. None where there is no telling, which `longer_than_usual` says",
+            "examples": [
+              25
+            ],
+            "title": "Minutes"
+          }
+        },
+        "required": [
+          "minutes",
+          "longer_than_usual",
+          "marked",
+          "kind"
+        ],
+        "title": "WorkTimeLeftSchema",
+        "type": "object"
+      },
+      "ProjectSchema.b35d463.WorkUntilSchema": {
+        "description": "The time that held work waits for.",
+        "properties": {
+          "at": {
+            "examples": [
+              "2026-12-24T10:00:00Z"
+            ],
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "kind": {
+            "description": "What is then: `reset`, the usage limit's, as the run named it, or `retry`, Pilot's next try, of a run that named none",
+            "examples": [
+              "reset"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "kind"
+        ],
+        "title": "WorkUntilSchema",
+        "type": "object"
+      },
+      "ProjectSchema.b35d463.WorkWhySchema": {
+        "description": "Why a work item stands as it does.",
+        "properties": {
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The handle of who stopped it or closed it, where somebody did; Pilot's is `agent`",
+            "examples": [
+              "ada"
+            ],
+            "title": "By"
+          },
+          "code": {
+            "description": "While it is `queued`: `slot`, no place is free among the work items that may run at once; `queue`, another job of its project goes first; or `conversation`, another run on its conversation has to end. While it is `held`: `week_halt` or `five_hour_halt`, the usage halt that Pilot holds work by; `paused`, its project is; `store_update`; `controller_unreachable`; `usage_limit`, a limit that cut its run off, with `until`; or `waiting_for_pilot`, nothing else keeps it, and Pilot has still to carry it on. When it was `stopped`: `stopped_by_person` or `stopped_by_pilot`; `environment_stopped`, `environment_deleting`, `environment_gone` or `environment_error`, what became of its environment under it; `week_halt`, `five_hour_halt` or `usage_limit`, stopped by Pilot at a usage limit; `store_update`; or `interrupted_outside_pilot`, its turn was interrupted by nobody whom Pilot knows of. When it `failed`: `error`. Once it is `done`: how, as `turn_ended`; `cancelled`, it was closed for good or another job took its place; `finished`, with its project; or `withdrawn`, before it began",
+            "examples": [
+              "slot"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it failed on, in the words of its turn or of its start",
+            "examples": [
+              "The turn ended in an error"
+            ],
+            "title": "Error"
+          },
+          "running": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How many work items run, where `code` is `slot`",
+            "examples": [
+              3
+            ],
+            "title": "Running"
+          }
+        },
+        "required": [
+          "code",
+          "running",
+          "by",
+          "error"
+        ],
+        "title": "WorkWhySchema",
+        "type": "object"
+      },
       "ProjectsQuerySchema.b35d463": {
         "description": "Which projects are asked for.",
         "properties": {
@@ -168,6 +948,103 @@
           "status"
         ],
         "title": "ListedProjectSchema",
+        "type": "object"
+      },
+      "StartProjectSchema.b35d463": {
+        "description": "A project to start.",
+        "properties": {
+          "autopilot": {
+            "default": false,
+            "description": "Whether auto pilot is on from the start",
+            "title": "Autopilot",
+            "type": "boolean"
+          },
+          "brief": {
+            "description": "What the project is about: the first message to Pilot in it, word for word",
+            "examples": [
+              "Sort the inbox. Start with the oldest card."
+            ],
+            "title": "Brief",
+            "type": "string"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The handle of the person it is for, who is a member of it from the start",
+            "examples": [
+              "ada"
+            ],
+            "title": "Person"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Its name until Pilot gives it one of its own, on one line",
+            "examples": [
+              "Sort the inbox"
+            ],
+            "title": "Title"
+          },
+          "unattended": {
+            "default": false,
+            "description": "Whether Pilot creates, finishes and archives it by itself. That is refused where it would have no member: nobody is named, and nobody joins the projects that a service starts",
+            "title": "Unattended",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "brief"
+        ],
+        "title": "StartProjectSchema",
+        "type": "object"
+      },
+      "StartedProjectSchema.b35d463": {
+        "description": "The project that was started, a draft.",
+        "properties": {
+          "folder": {
+            "description": "Its folder, `draft-<number>`, which goes on naming it once it is created and has its slug",
+            "examples": [
+              "draft-7"
+            ],
+            "title": "Folder",
+            "type": "string"
+          },
+          "id": {
+            "description": "The project's id, which names it for good",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "link": {
+            "description": "The full link to its page",
+            "examples": [
+              "https://pilot.example.com/projects/draft-7"
+            ],
+            "title": "Link",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "link",
+          "folder"
+        ],
+        "title": "StartedProjectSchema",
         "type": "object"
       },
       "WorkItemQuerySchema.209dd2b": {
@@ -880,6 +1757,305 @@
           }
         },
         "summary": "List the projects that Pilot manages: every one but the archived, or those alone.",
+        "tags": []
+      }
+    },
+    "/api/projects/project": {
+      "get": {
+        "description": "It is read from the record at each call, and the same for every caller.",
+        "operationId": "get__api_projects_project",
+        "parameters": [
+          {
+            "description": "The project's id, its folder, the folder that it had as a draft, or a link to it or to anything of it",
+            "in": "query",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "description": "The project's id, its folder, the folder that it had as a draft, or a link to it or to anything of it",
+              "examples": [
+                "recipe-box"
+              ],
+              "minLength": 1,
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSchema.b35d463"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Read one project as it stands now: its state and its status, its switches, its members, how far its plan is, and every open work item of it, one that was stopped, failed or was cut off by a usage limit too.",
+        "tags": []
+      }
+    },
+    "/api/projects/project-items": {
+      "get": {
+        "description": "The list is whole, and the same for every caller.",
+        "operationId": "get__api_projects_project-items",
+        "parameters": [
+          {
+            "description": "The project's id, its folder, the folder that it had as a draft, or a link to it or to anything of it",
+            "in": "query",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "description": "The project's id, its folder, the folder that it had as a draft, or a link to it or to anything of it",
+              "examples": [
+                "recipe-box"
+              ],
+              "minLength": 1,
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "description": "True for the open items alone, false for every one",
+            "in": "query",
+            "name": "open_only",
+            "required": false,
+            "schema": {
+              "default": true,
+              "description": "True for the open items alone, false for every one",
+              "title": "Open Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "The one kind that is asked for, and every kind without it",
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "The one kind that is asked for, and every kind without it",
+              "examples": [
+                "decision"
+              ],
+              "title": "Kind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemsSchema.2250523"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List a project's items: the open ones or every one, and those of one kind alone where one is given.",
+        "tags": []
+      }
+    },
+    "/api/projects/start": {
+      "post": {
+        "description": "The record names the service that calls as who started it, and as no member. It says too which environment the call came from, by the `X-Pilot-Environment` header, where the call has it. Each call starts a project, one with the same words as the last too.",
+        "operationId": "post__api_projects_start",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartProjectSchema.b35d463"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartedProjectSchema.b35d463"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Start a project with its first message to Pilot, who drafts it with whoever is a member: the person it is for, and everybody who joins the projects that a service starts.",
         "tags": []
       }
     },

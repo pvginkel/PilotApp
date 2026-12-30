@@ -1,6 +1,8 @@
 """PeopleService: who calls, a person or a service user (DB 338), and a person's own switch
 here. The caller whom the app has no row of is `test_people_service_at_core.py`'s."""
 
+from dataclasses import replace
+
 import pytest
 from sqlalchemy.orm import Session
 
@@ -125,3 +127,37 @@ class TestAServiceUserCalling:
         self, people: PeopleService, service_user: User
     ) -> None:
         assert people.require_service_user(FLEET, "talk to Pilot") is service_user
+
+    def test_require_calling_service_is_its_row(
+        self, people: PeopleService, service_user: User
+    ) -> None:
+        calling = replace(FLEET, app="fleet-client")
+
+        assert people.require_calling_service(calling, "start a project") is (
+            service_user
+        )
+
+    def test_require_calling_service_says_which_service_no_user_stands_for(
+        self, people: PeopleService, service_user: User
+    ) -> None:
+        calling = AuthContext(subject="the-ferry", roles={"editor"}, app="ferry-client")
+
+        with pytest.raises(InvalidOperationException) as raised:
+            people.require_calling_service(calling, "start a project")
+
+        assert raised.value.message == (
+            "Cannot start a project because Pilot has no User for the service"
+            " 'ferry-client', by which the record could name it"
+        )
+
+    @pytest.mark.usefixtures("person")
+    @pytest.mark.parametrize("subject", ["subject-ada", "local-user"])
+    def test_require_calling_service_refuses_whoever_is_none(
+        self, people: PeopleService, subject: str
+    ) -> None:
+        with pytest.raises(InvalidOperationException) as raised:
+            people.require_calling_service(_auth(subject), "start a project")
+
+        assert raised.value.message == (
+            "Cannot start a project because you do not call as a service"
+        )

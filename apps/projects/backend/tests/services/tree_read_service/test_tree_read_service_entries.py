@@ -21,6 +21,9 @@ from tests.services.tree_read_service.support import _keep
 from tests.support.debriefs import placed_notice
 from tests.support.working_on import Camp
 
+PAGES = "http://localhost:3500/projects"
+"""Where the projects' pages are, by the suite's `baseurl`."""
+
 
 def _items(session: DbSession, project: Project) -> list[Item]:
     return list(session.query(Item).filter_by(project_id=project.id).order_by(Item.seq))
@@ -45,6 +48,8 @@ class TestTreeReadServiceItems:
 
         assert index == [
             IndexedItem(
+                id=notice.id,
+                link=f"{PAGES}/badge-colours/items/1-the-palette",
                 seq=1,
                 kind="notice",
                 title="The palette",
@@ -58,6 +63,8 @@ class TestTreeReadServiceItems:
                 pilots_work=None,
             ),
             IndexedItem(
+                id=decision.id,
+                link=f"{PAGES}/badge-colours/items/2-which-colour",
                 seq=2,
                 kind="decision",
                 title="Which colour?",
@@ -71,6 +78,8 @@ class TestTreeReadServiceItems:
                 pilots_work=None,
             ),
             IndexedItem(
+                id=work.id,
+                link=f"{PAGES}/badge-colours/items/3-refine-it",
                 seq=3,
                 kind="work",
                 title="Refine it",
@@ -126,6 +135,8 @@ class TestTreeReadServiceItems:
 
         assert container.tree_read_service().items(project, True, "debrief_notice") == [
             IndexedItem(
+                id=notice.id,
+                link=f"{PAGES}/draft-{project.number}/items/3-debrief-renaming",
                 seq=3,
                 kind="debrief_notice",
                 title="Debrief · Renaming",

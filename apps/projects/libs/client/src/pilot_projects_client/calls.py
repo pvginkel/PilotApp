@@ -7,7 +7,15 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from pilot_projects_client.errors import NotLetInError, RefusedError, UnavailableError
-from pilot_projects_client.projects import ProjectsQuerySchema, ProjectsSchema
+from pilot_projects_client.items import ItemsQuerySchema, ItemsSchema
+from pilot_projects_client.projects import (
+    ProjectQuerySchema,
+    ProjectSchema,
+    ProjectsQuerySchema,
+    ProjectsSchema,
+    StartedProjectSchema,
+    StartProjectSchema,
+)
 from pilot_projects_client.work import WorkItemQuerySchema, WorkItemSchema
 
 ENVIRONMENT_HEADER = "X-Pilot-Environment"
@@ -80,6 +88,57 @@ class Projects:
             call, "GET", "/api/projects/list", ProjectsSchema, params=_sent(asked)
         )
 
+    # What Projects can refuse in what it is asked isn't checked here, so that it says so
+    # in its own words: hence each `model_construct`.
+
+    def project(self, call: Call, project: str) -> ProjectSchema:
+        """One project as it stands now, with its open work, by its id, its folder or a
+        link."""
+        asked = ProjectQuerySchema.model_construct(project=project)
+        return self._ask(
+            call, "GET", "/api/projects/project", ProjectSchema, params=_sent(asked)
+        )
+
+    def items(
+        self,
+        call: Call,
+        project: str,
+        *,
+        open_only: bool = True,
+        kind: str | None = None,
+    ) -> ItemsSchema:
+        """The open items of a project, or every one, and those of one kind alone where
+        one is given."""
+        asked = ItemsQuerySchema.model_construct(
+            project=project, open_only=open_only, kind=kind
+        )
+        return self._ask(
+            call, "GET", "/api/projects/project-items", ItemsSchema, params=_sent(asked)
+        )
+
+    def start_project(
+        self,
+        call: Call,
+        brief: str,
+        *,
+        title: str | None = None,
+        person: str | None = None,
+        autopilot: bool = False,
+        unattended: bool = False,
+    ) -> StartedProjectSchema:
+        """Starts a project with its first message, as the service that calls. Without an
+        answer it may have been started all the same."""
+        asked = StartProjectSchema.model_construct(
+            brief=brief,
+            title=title,
+            person=person,
+            autopilot=autopilot,
+            unattended=unattended,
+        )
+        return self._ask(
+            call, "POST", "/api/projects/start", StartedProjectSchema, json=_sent(asked)
+        )
+
     def work_item(
         self,
         call: Call,
@@ -90,7 +149,6 @@ class Projects:
     ) -> WorkItemSchema:
         """One work item as it stands now, by a link alone, or by its project and its
         number there."""
-        # Not checked here, so that Projects says in its own words what it doesn't take.
         asked = WorkItemQuerySchema.model_construct(
             link=link, project=project, number=number
         )

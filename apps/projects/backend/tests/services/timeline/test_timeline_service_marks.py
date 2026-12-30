@@ -1,4 +1,4 @@
-"""What a project's items' timeline entries say that their rows of `timeline.json` do not: each one's fold, whether it awaits its read and what Pilot's own work does on it (F12.3, F85.1, F13.7; DB 296), which the index of its items carries beside its rows (F150.8)."""
+"""What a project's items' timeline entries say that their rows of `timeline.json` do not: each one's link, its fold, whether it awaits its read and what Pilot's own work does on it (F12.3, F85.1, F13.7; DB 296), which the index of its items carries beside its rows (F150.8)."""
 
 from datetime import UTC, datetime
 
@@ -21,9 +21,15 @@ def camp(container: ServiceContainer, session: DbSession, person: User) -> Camp:
     return Camp(container, session)
 
 
+def _link(camp: Camp, path: str) -> str:
+    """The link of the item at `path` of the project's folder."""
+    return f"http://localhost:3500/projects/{camp.project.slug}/{path}"
+
+
 def _as_entries(marks: dict[int, ItemMarks]) -> dict[int, tuple[object, ...]]:
     return {
         seq: (
+            each.link,
             each.folded,
             each.awaiting_read,
             None
@@ -36,13 +42,18 @@ def _as_entries(marks: dict[int, ItemMarks]) -> dict[int, tuple[object, ...]]:
 
 def _entries(camp: Camp) -> dict[int, tuple[object, ...]]:
     return {
-        entry["seq"]: (entry["folded"], entry["awaiting_read"], entry["pilots_work"])
+        entry["seq"]: (
+            entry["link"],
+            entry["folded"],
+            entry["awaiting_read"],
+            entry["pilots_work"],
+        )
         for entry in _items(camp.container, camp.project)
     }
 
 
 class TestTimelineServiceMarks:
-    def test_each_item_reads_its_fold_its_read_and_pilots_work_as_its_entry_does(
+    def test_each_item_reads_its_link_fold_read_and_pilots_work_as_its_entry_does(
         self, camp: Camp
     ) -> None:
         run = camp.worker()
@@ -53,9 +64,13 @@ class TestTimelineServiceMarks:
         marks = camp.container.timeline_service().marks(camp.project.id)
 
         assert marks[lake.seq] == ItemMarks(
-            folded=True, awaiting_read=False, pilots_work=None
+            link=_link(camp, f"items/{lake.seq}-the-lake"),
+            folded=True,
+            awaiting_read=False,
+            pilots_work=None,
         )
         assert marks[survey.seq] == ItemMarks(
+            link=_link(camp, f"inbox/{survey.seq}-1"),
             folded=False,
             awaiting_read=True,
             pilots_work=PilotsWorkSchema(
@@ -66,7 +81,10 @@ class TestTimelineServiceMarks:
             ),
         )
         assert marks[camp.line(run).seq] == ItemMarks(
-            folded=False, awaiting_read=False, pilots_work=None
+            link=_link(camp, f"items/{camp.line(run).seq}-building-the-camp"),
+            folded=False,
+            awaiting_read=False,
+            pilots_work=None,
         )
         assert _as_entries(marks) == _entries(camp)
 
@@ -84,6 +102,7 @@ class TestTimelineServiceMarks:
         marks = camp.container.timeline_service().marks(camp.project.id)
 
         assert marks[survey.seq] == ItemMarks(
+            link=_link(camp, f"inbox/{survey.seq}-1"),
             folded=False,
             awaiting_read=False,
             pilots_work=PilotsWorkSchema(
@@ -111,8 +130,14 @@ class TestTimelineServiceMarks:
         marks = camp.container.timeline_service().marks(camp.project.id)
 
         assert [marks[lake.seq], marks[survey.seq]] == [
-            ItemMarks(folded=False, awaiting_read=False, pilots_work=None)
-        ] * 2
+            ItemMarks(
+                link=_link(camp, path),
+                folded=False,
+                awaiting_read=False,
+                pilots_work=None,
+            )
+            for path in (f"items/{lake.seq}-the-lake", f"inbox/{survey.seq}-1")
+        ]
         assert _as_entries(marks) == _entries(camp)
 
     def test_another_projects_items_are_not_marked(

@@ -13,7 +13,7 @@ from app.database import scoped_session
 from app.models import Environment, ProgressStep, Project, SessionRecord, Turn, User
 from app.models.reference import ProgressState, RecordKind, SessionState, TurnCause
 from app.services.container import ServiceContainer
-from app.services.step_estimate import WorkEstimate
+from tests.api.external.support import answered, refused, sentence
 from tests.api.projects.support import BASE_URL, _make, _running
 from tests.conftest_infrastructure import wait_for_the_sign_in_check
 from tests.support.core import OwnCore, RunningCore
@@ -41,16 +41,11 @@ options:
 
 
 def _asked(client: FlaskClient, **asked: Any) -> dict[str, Any]:
-    answer = client.get(WORK_ITEM, query_string=asked)
-    assert answer.status_code == 200, answer.get_json()
-    said: dict[str, Any] = answer.get_json()
-    return said
+    return answered(client, WORK_ITEM, **asked)
 
 
 def _refused(client: FlaskClient, **asked: Any) -> tuple[int, str, str]:
-    answer = client.get(WORK_ITEM, query_string=asked)
-    body = answer.get_json()
-    return answer.status_code, body["code"], body["error"]
+    return refused(client, WORK_ITEM, **asked)
 
 
 @pytest.fixture
@@ -304,7 +299,7 @@ class TestGetWorkItem:
             .of(camp.session, [running.id], datetime.now(UTC))
             .values()
         )
-        assert _sentence(said["time_left"], today) == today.line
+        assert sentence(said["time_left"]) == today.line
 
     def test_nothing_of_its_brief_is_in_it(
         self, client: FlaskClient, camp: Camp, running: models.Session
@@ -342,21 +337,6 @@ class TestGetWorkItem:
         assert [
             each.thing and (each.thing.item, each.thing.link) for each in named
         ] == [(document, link) for link in links]
-
-
-def _sentence(time_left: dict[str, Any], today: WorkEstimate) -> str:
-    """The sentence that the old set's tool hands on (`WorkEstimate.line`), of the new
-    answer's facts alone."""
-    return WorkEstimate(
-        work_id=today.work_id,
-        seconds=None if time_left["minutes"] is None else time_left["minutes"] * 60.0,
-        longer_than_usual=time_left["longer_than_usual"],
-        marked=time_left["marked"],
-        kind=time_left["kind"],
-        ran_seconds=0,
-        step_figures=(),
-        run_figures=None,
-    ).line
 
 
 class TestWhatIsRefused:

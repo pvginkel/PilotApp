@@ -53,15 +53,12 @@ from app.schemas.timeline import (
     TimelineSchema,
 )
 from app.schemas.timeline_work import EstimateSchema
-from app.services.brief_service import Call
-from app.services.caller_environment_service import (
-    CALLER_ENVIRONMENT_HEADER,
-    CallerEnvironmentService,
-)
+from app.services.caller_environment_service import CALLER_ENVIRONMENT_HEADER
 from app.services.chat_service import ChatService
 from app.services.container import ServiceContainer
 from app.services.draft_service import DraftService
 from app.services.people_service import PeopleService, initials
+from app.services.project_call_service import ProjectCallService
 from app.services.project_service import (
     HeadWork,
     PlanProgress,
@@ -252,8 +249,8 @@ def create_project(
     project_service: ProjectService = Provide[ServiceContainer.project_service],
     chat_service: ChatService = Provide[ServiceContainer.chat_service],
     people_service: PeopleService = Provide[ServiceContainer.people_service],
-    caller_environment_service: CallerEnvironmentService = Provide[
-        ServiceContainer.caller_environment_service
+    project_call_service: ProjectCallService = Provide[
+        ServiceContainer.project_call_service
     ],
 ) -> Any:
     """Start a new project with the signed-in person's first message to it
@@ -286,17 +283,12 @@ def create_project(
     auth = caller()
     author = people_service.find(auth)
     if author is not None and author.kind_code is UserKind.SERVICE:
-        environment = request.headers.get(CALLER_ENVIRONMENT_HEADER)
-        call = Call(
-            environment=(
-                caller_environment_service.name(environment) if environment else None
-            ),
-            for_handle=body.for_,
-        )
-        project = project_service.create_by_call(
+        project = project_call_service.start(
             author,
-            body.title,
-            body.for_,
+            body.words,
+            environment_id=request.headers.get(CALLER_ENVIRONMENT_HEADER),
+            title=body.title,
+            for_handle=body.for_,
             autopilot=body.autopilot,
             unattended=body.unattended,
         )
@@ -312,9 +304,8 @@ def create_project(
                 "Cannot start a new project with a title, for a person, with auto"
                 " pilot or unattended because a call alone names them"
             )
-        call = None
         project = project_service.create(auth)
-    chat_service.send(project.id, author, body.words, call)
+        chat_service.send(project.id, author, body.words)
     return _head(project_service.head(auth, project.id)), 201
 
 

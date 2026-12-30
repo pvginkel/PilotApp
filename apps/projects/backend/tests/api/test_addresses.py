@@ -68,6 +68,9 @@ sidecar, the tracker and the LED board, each written against these addresses."""
 
 SERVICES = {
     "GET /list",
+    "GET /project",
+    "GET /project-items",
+    "POST /start",
     "GET /work-item",
 }
 """What a service calls by the client package (`app/api/external/`), a gate and a

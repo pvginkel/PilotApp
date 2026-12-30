@@ -5,8 +5,10 @@ import time
 from collections.abc import Generator
 from threading import Event
 from typing import Any
+from uuid import UUID
 
 import pytest
+from dependency_injector import providers
 from flask import Flask, request
 from pilot_projects_client.calls import Call, Projects
 from pilot_projects_client.errors import NotLetInError, RefusedError, UnavailableError
@@ -18,7 +20,7 @@ from app.exceptions import (
     RecordNotFoundException,
     ValidationException,
 )
-from app.models import Environment, User
+from app.models import Environment, Project, Turn, User
 from app.services.caller_environment_service import (
     CALLER_ENVIRONMENT_HEADER,
     CALLER_SESSION_HEADER,
@@ -27,6 +29,8 @@ from app.services.container import ServiceContainer
 from tests.api.projects.support import BASE_URL, _make, _running
 from tests.support.core import RunningCore, a_port_where_nobody_answers
 from tests.support.serving import Serving
+from tests.support.starts import configured_starts
+from tests.support.supervisor import Supervise
 
 
 @pytest.fixture
@@ -87,6 +91,130 @@ class TestProjects:
         )
         (archived,) = projects.projects(call, archived=True).projects
         assert (archived.id, archived.name) == (made[1], "Photo album")
+
+
+class TestAProject:
+    @pytest.fixture
+    def made(
+        self,
+        container: ServiceContainer,
+        session: Session,
+        environment: Environment,
+        person: User,
+    ) -> UUID:
+        """One whose second item is work that runs."""
+        made = _make(container, name="Recipe box")
+        _running(container, session, made, environment, "Scale the recipes")
+        session.commit()
+        return made
+
+    def test_by_itself_with_its_work(
+        self, projects: Projects, call: Call, made: UUID
+    ) -> None:
+        found = projects.project(call, str(made))
+
+        assert (found.id, found.name, found.members, found.open_items) == (
+            made,
+            "Recipe box",
+            ["ada"],
+            0,
+        )
+        assert [(work.number, work.state) for work in found.work] == [(2, "running")]
+        assert projects.project(call, found.link) == found
+
+    def test_its_items(self, projects: Projects, call: Call, made: UUID) -> None:
+        opening, work = projects.items(call, str(made)).items
+
+        assert (opening.kind, work.kind, work.title) == (
+            "opening",
+            "work",
+            "Scale the recipes",
+        )
+        assert projects.items(call, str(made), kind="work").items == [work]
+        assert projects.items(call, str(made), open_only=False).items == [opening, work]
+
+    def test_what_is_refused_is_in_projects_own_words(
+        self, projects: Projects, call: Call, made: UUID
+    ) -> None:
+        for ask, status, words in (
+            (
+                lambda: projects.project(call, ""),
+                400,
+                "project: String should have at least 1 character",
+            ),
+            (
+                lambda: projects.project(call, "harbour"),
+                404,
+                "Project harbour was not found",
+            ),
+            (
+                lambda: projects.items(call, str(made), kind="memo"),
+                400,
+                "kind: 'memo' is no kind of item. There are opening, decision,"
+                " confirmation, question, action, notice, document, review,"
+                " archive_question, work, card_wait, timed_wait, debrief_notice",
+            ),
+        ):
+            with pytest.raises(RefusedError) as refused:
+                ask()
+
+            assert (refused.value.status, refused.value.words) == (status, words)
+
+
+class TestStartProject:
+    @pytest.fixture(autouse=True)
+    def _its_start(
+        self, oidc_app: Flask, supervise: Supervise, person: User, store: Environment
+    ) -> None:
+        """Its loops never run."""
+        oidc_app.container.session_start_service.override(
+            providers.Object(configured_starts(oidc_app.container, supervise))
+        )
+
+    def test_a_service_starts_one(
+        self,
+        projects: Projects,
+        core: RunningCore,
+        session: Session,
+        service_user: User,
+    ) -> None:
+        call = Call(core.service_token("subject-fleet"), "example-harbour-1a2b3c")
+
+        started = projects.start_project(
+            call, "Sort the inbox.", title="The inbox", person="ada", autopilot=True
+        )
+
+        found = projects.project(call, started.link)
+        assert (found.id, found.folder) == (started.id, started.folder)
+        assert (found.name, found.state, found.members) == (
+            "The inbox",
+            "draft",
+            ["ada"],
+        )
+        assert (found.autopilot, found.unattended) == (True, False)
+        (draft,) = session.query(Project)
+        assert draft.created_by_user_id == service_user.id
+        assert "Started by a call from example-harbour-1a2b3c, for ada." in (
+            session.query(Turn).one().message
+        )
+
+    def test_what_is_refused_is_in_projects_own_words(
+        self, projects: Projects, call: Call, session: Session
+    ) -> None:
+        for brief, status, words in (
+            (" ", 400, "brief: It has no words"),
+            (
+                "Sort the inbox.",
+                409,
+                "Cannot start a project because Pilot has no User for the service"
+                " 'the-ferry', by which the record could name it",
+            ),
+        ):
+            with pytest.raises(RefusedError) as refused:
+                projects.start_project(call, brief)
+
+            assert (refused.value.status, refused.value.words) == (status, words)
+        assert session.query(Project).all() == []
 
 
 class TestWorkItem:

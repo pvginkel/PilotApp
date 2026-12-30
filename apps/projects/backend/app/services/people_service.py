@@ -108,6 +108,26 @@ class PeopleService:
             )
         return user
 
+    def require_calling_service(self, auth: AuthContext, operation: str) -> User:
+        """The User that stands for the service that calls, for what the record
+        names it by.
+
+        Raises:
+            InvalidOperationException: no User stands for it, or no service
+                calls, as while sign-in is off.
+            SignInUnavailableException: Core did not say who they are.
+        """
+        user = self.find(auth)
+        if user is None and auth.app is not None:
+            raise InvalidOperationException(
+                operation,
+                f"Pilot has no User for the service {auth.app!r}, by which the"
+                " record could name it",
+            )
+        if user is None or user.kind_code is not UserKind.SERVICE:
+            raise InvalidOperationException(operation, "you do not call as a service")
+        return user
+
     def switch_join_calls(self, person: User, on: bool) -> None:
         """Turn `person`'s switch *Join projects started on my behalf*: on,
         they are a member of every project a call starts from now on, and of
