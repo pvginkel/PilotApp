@@ -129,6 +129,29 @@
         "title": "ChannelsChangeSchema",
         "type": "object"
       },
+      "DotsSchema.0b1facc": {
+        "description": "Where whoever is signed in has a dot.",
+        "properties": {
+          "entries": {
+            "description": "The entries of the navigation that have one, each once and by the word that its app gave. It can be one that the navigation doesn't have",
+            "examples": [
+              [
+                "example"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Entries",
+            "type": "array"
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "title": "DotsSchema",
+        "type": "object"
+      },
       "HandleChoiceSchema.f477a1d": {
         "description": "The handle that a person chooses at their first sign-in.",
         "properties": {
@@ -279,6 +302,202 @@
           "alarms"
         ],
         "title": "SelfResponseSchema",
+        "type": "object"
+      },
+      "ShownConditionsSchema.0b1facc": {
+        "description": "What everyone in Pilot is told of now.",
+        "properties": {
+          "conditions": {
+            "description": "The heaviest first, and of two alike the one that has stood longest",
+            "items": {
+              "$ref": "#/components/schemas/ShownConditionsSchema.0b1facc.ShownConditionSchema"
+            },
+            "title": "Conditions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "conditions"
+        ],
+        "title": "ShownConditionsSchema",
+        "type": "object"
+      },
+      "ShownConditionsSchema.0b1facc.ConditionButtonSchema": {
+        "description": "The button of a condition. None of its texts says what a press did: that is said by\nthe app's answer to the press, since things can have moved since the list was sent.\n\nA press is a `POST` to the address with no body, with the sign-in of whoever presses.\nThe app answers one that it took with a `2xx` and `{\"done\": \"<what it did>\"}`, finished\nwords that the page shows, and one that it refused as any call of a screen, with its\nwords in `error`.",
+        "properties": {
+          "address": {
+            "description": "What a press calls, a path in the API of the app whose list it is. It has to say everything, since the call has no body",
+            "examples": [
+              "/api/example/ui/archive/skip"
+            ],
+            "pattern": "\\S",
+            "title": "Address",
+            "type": "string"
+          },
+          "does": {
+            "description": "What a press would do, in a sentence, as the app knows it when it sends the list. It is the button's tooltip and nothing else",
+            "examples": [
+              "Example goes on without its archive."
+            ],
+            "pattern": "\\S",
+            "title": "Does",
+            "type": "string"
+          },
+          "words": {
+            "description": "What the button says",
+            "examples": [
+              "Go on without it"
+            ],
+            "pattern": "\\S",
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "words",
+          "does",
+          "address"
+        ],
+        "title": "ConditionButtonSchema",
+        "type": "object"
+      },
+      "ShownConditionsSchema.0b1facc.ConditionIcon": {
+        "description": "The pictures that a condition can have, by Lucide's names.",
+        "enum": [
+          "server-off",
+          "refresh-cw",
+          "octagon-pause",
+          "hourglass"
+        ],
+        "title": "ConditionIcon",
+        "type": "string"
+      },
+      "ShownConditionsSchema.0b1facc.MomentSchema": {
+        "description": "A moment among words. The page writes it, in the clock of whoever reads it, and with\nthe date where it isn't of today.",
+        "properties": {
+          "at": {
+            "examples": [
+              "2026-12-30T14:20:00+01:00"
+            ],
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at"
+        ],
+        "title": "MomentSchema",
+        "type": "object"
+      },
+      "ShownConditionsSchema.0b1facc.ShownConditionSchema": {
+        "description": "A condition as it stands now.",
+        "properties": {
+          "button": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShownConditionsSchema.0b1facc.ConditionButtonSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The one thing that can be done about it here, or None"
+          },
+          "detail": {
+            "description": "The rest of the line, what it means for people. The parts are written one behind the other as they are, each a text or a moment",
+            "examples": [
+              [
+                "It had no room as of ",
+                {
+                  "at": "2026-12-30T14:20:00+01:00"
+                },
+                ". Nothing is put into it until there is some."
+              ]
+            ],
+            "items": {
+              "anyOf": [
+                {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/components/schemas/ShownConditionsSchema.0b1facc.MomentSchema"
+                }
+              ]
+            },
+            "minItems": 1,
+            "title": "Detail",
+            "type": "array"
+          },
+          "icon": {
+            "$ref": "#/components/schemas/ShownConditionsSchema.0b1facc.ConditionIcon"
+          },
+          "id": {
+            "description": "Core's own number for it, the same for as long as it stands. Two can have the same key, each from a source of its own",
+            "examples": [
+              21
+            ],
+            "title": "Id",
+            "type": "integer"
+          },
+          "key": {
+            "description": "The app's own name for it, which stays the same from one list to the next and which the source has once",
+            "examples": [
+              "archive_full"
+            ],
+            "pattern": "\\S",
+            "title": "Key",
+            "type": "string"
+          },
+          "since": {
+            "description": "When it began",
+            "examples": [
+              "2026-12-30T09:12:00+01:00"
+            ],
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "title": {
+            "description": "What holds, as the begin of the whole line. The page writes since when behind it, and a full stop",
+            "examples": [
+              "Example's archive has been full"
+            ],
+            "pattern": "\\S",
+            "title": "Title",
+            "type": "string"
+          },
+          "weight": {
+            "description": "How heavy it is, the larger the heavier. The heaviest stands first, and of two alike the one that has stood longest",
+            "examples": [
+              20
+            ],
+            "title": "Weight",
+            "type": "integer"
+          },
+          "words": {
+            "description": "What holds, in a few words. The page can write since when behind them",
+            "examples": [
+              "Example's archive is full"
+            ],
+            "pattern": "\\S",
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "weight",
+          "icon",
+          "words",
+          "title",
+          "detail",
+          "since",
+          "button",
+          "id"
+        ],
+        "title": "ShownConditionSchema",
         "type": "object"
       },
       "TaskActionResponse.70db092": {
@@ -687,6 +906,128 @@
           }
         },
         "summary": "Get current authenticated user information.",
+        "tags": []
+      }
+    },
+    "/api/core/ui/badges": {
+      "get": {
+        "description": "The page hears of a change on the channel `core/badges/<handle>`, with their own handle, by the event `badges_changed`. It says nothing of what changed: the page reads again. Somebody who hasn't chosen a handle yet has no dot.",
+        "operationId": "get__api_core_ui_badges",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DotsSchema.0b1facc"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Where whoever is signed in has a dot now.",
+        "tags": []
+      }
+    },
+    "/api/core/ui/conditions": {
+      "get": {
+        "description": "The page hears of a change on the channel `core/conditions`, by the event `conditions_changed`. It says nothing of what changed: the page reads again.",
+        "operationId": "get__api_core_ui_conditions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShownConditionsSchema.0b1facc"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "What everyone in Pilot is told of now, of every app.",
         "tags": []
       }
     },

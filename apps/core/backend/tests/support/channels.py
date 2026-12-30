@@ -1,22 +1,27 @@
 """A page on its stream and an app's backend on its web socket, each by a real connection
-to a Core at an address of its own."""
+to a Core at an address of its own, and what else either of them calls there."""
 
 import json
 from collections.abc import Collection, Iterator
 from contextlib import contextmanager
 from typing import Any
+from uuid import uuid4
 
 import httpx
 from flask import Flask
 from websockets.sync.client import ClientConnection, connect
 
 from app.services.container import ServiceContainer
+from app.services.sse_connection_manager import Target
 from tests.support.signing_core import PROJECTS, SigningCore, bearer, persons_token
 
 STREAM = "/api/core/ui/sse/stream"
 
 NOTHING = "nothing"
 """A message that is no event, which Core says so of."""
+
+MARK = "projects/mark"
+"""The channel by which a test knows how far a page has heard."""
 
 type Json = dict[str, Any]
 
@@ -93,13 +98,9 @@ class Site:
         """The web socket of an app's backend, by default of Projects by its own client.
         It is given once Core reads from it, and so has ended the streams that were open
         before it, or `at_once`, as soon as the app knows that it is open."""
-        if headers is None:
-            headers = (
-                bearer(self._core.services_token(client=PROJECTS)) if self._core else {}
-            )
         with connect(
             f"{self.url.replace('http://', 'ws://')}/api/core/apps/{app}/channels",
-            additional_headers=headers,
+            additional_headers=self._as_projects() if headers is None else headers,
             proxy=None,
             **other,
         ) as web_socket:
@@ -146,6 +147,46 @@ class Site:
             timeout=5,
         )
         return answer.status_code, answer.json()["code"] if answer.content else None
+
+    def send_list(
+        self,
+        what: str,
+        said: Json,
+        *,
+        app: str = "projects",
+        headers: dict[str, str] | None = None,
+    ) -> httpx.Response:
+        """The list of a source, of its `badges` or of its `conditions`, by default from
+        Projects by its own client."""
+        return httpx.put(
+            f"{self.url}/api/core/apps/{app}/{what}",
+            json=said,
+            headers=self._as_projects() if headers is None else headers,
+            timeout=5,
+        )
+
+    def read(self, what: str, subject: str = "subject-ada") -> Any:
+        """What the page of somebody who is signed in reads: their `badges`, or the
+        `conditions`."""
+        answer = httpx.get(
+            f"{self.url}/api/core/ui/{what}", cookies=self.cookies(subject), timeout=5
+        )
+        assert answer.status_code == 200, answer.text
+        return answer.json()
+
+    def told(self, page: Page) -> list[Json]:
+        """What a page, which has the channel `MARK` too, was told since it was last asked."""
+        mark = {"type": "mark", "payload": uuid4().hex, "channel": MARK}
+        pages = self.container.sse_connection_manager()
+        pages.send_event(Target.channel(MARK), mark["payload"], "mark", "channel")
+        events = iter(page.event, mark)
+        # Another page's asking has marks of its own.
+        return [event for event in events if event["channel"] != MARK]
+
+    def _as_projects(self) -> dict[str, str]:
+        if self._core is None:
+            return {}
+        return bearer(self._core.services_token(client=PROJECTS))
 
 
 def send(web_socket: ClientConnection, channel: str, data: Any = None) -> None:

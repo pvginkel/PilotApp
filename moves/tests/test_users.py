@@ -318,3 +318,22 @@ class TestCoresUsersPutBack:
         assert ended.exit == 0, ended.said
         assert after.core.rows("users") == _as_core_has(after, last_seen_at=None)
         assert after.core.rows("app_events") == []
+
+    def test_in_one_where_badges_stand(self, after: Stage, move_users: Move) -> None:
+        """They go with the Users whom the script puts others in the place of. Each app sends
+        its lists again at its start."""
+        after.projects.put("users", *EVERYBODY)
+        after.core.put("users", {**BEN, "name": "Benjamin"})
+        after.core.put("sources", {"name": "projects/crew"})
+        [source] = after.core.rows("sources")
+        after.core.put(
+            "badges",
+            {"source_id": source["id"], "user_id": BEN["id"], "entry": "ships"},
+        )
+
+        ended = move_users(after)
+
+        assert ended.exit == 0, ended.said
+        assert after.core.rows("users") == _as_core_has(after, last_seen_at=None)
+        assert after.core.rows("badges") == []
+        assert after.core.rows("sources") == [source]

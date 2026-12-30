@@ -19,6 +19,8 @@ EXTERNAL = {
     "GET /apps",
     "PUT /apps/<name>",
     "GET /apps/<name>/channels",
+    "PUT /apps/<name>/badges",
+    "PUT /apps/<name>/conditions",
 }
 """What another service calls, each as its method and its address after `API`."""
 

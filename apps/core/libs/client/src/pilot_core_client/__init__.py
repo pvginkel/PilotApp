@@ -3,8 +3,9 @@
 shapes of what a sign-in is checked with, `pilot_core_client.sign_in`, of an app's own
 token, `pilot_core_client.app_token`, of the Users, `pilot_core_client.people`, of the
 events that tell of them, `pilot_core_client.events`, of how the apps are,
-`pilot_core_client.apps`, and of an event for the pages, `pilot_core_client.channels`, the
-check of a token, `pilot_core_client.tokens`, and what an app keeps of Core's answers,
+`pilot_core_client.apps`, of an event for the pages, `pilot_core_client.channels`, and of
+the lists of what stands now, `pilot_core_client.lists`, the check of a token,
+`pilot_core_client.tokens`, and what an app keeps of Core's answers,
 `pilot_core_client.kept`: that check, and its own token.
 
 Only the external API is in it, never that of Core's own screen, and nothing that

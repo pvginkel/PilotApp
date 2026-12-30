@@ -52,18 +52,24 @@ def register_blueprints(api_bp: Blueprint, app: Flask) -> None:
     if not api_bp._got_registered_once:
         from app.api import ui_bp
         from app.api.apps import apps_bp
+        from app.api.badges import badges_bp, ui_badges_bp
         from app.api.channels import channels_bp
+        from app.api.conditions import conditions_bp, ui_conditions_bp
         from app.api.events import events_bp
         from app.api.people import people_bp
         from app.api.people_self import people_self_bp
         from app.api.sse import sse_bp
         from app.api.testing_people import testing_people_bp
 
+        ui_bp.register_blueprint(ui_badges_bp)
+        ui_bp.register_blueprint(ui_conditions_bp)
         ui_bp.register_blueprint(people_self_bp)
         ui_bp.register_blueprint(sse_bp)
 
         api_bp.register_blueprint(apps_bp)
+        api_bp.register_blueprint(badges_bp)
         api_bp.register_blueprint(channels_bp)
+        api_bp.register_blueprint(conditions_bp)
         api_bp.register_blueprint(events_bp)
         api_bp.register_blueprint(people_bp)
 

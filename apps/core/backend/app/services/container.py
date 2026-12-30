@@ -11,7 +11,9 @@ from app.app_config import AppSettings
 from app.config import Settings
 from app.services.apps_service import AppsService
 from app.services.auth_service import AuthService
+from app.services.badges_service import BadgesService
 from app.services.channels_service import ChannelsService
+from app.services.conditions_service import ConditionsService
 from app.services.core_telling import CoreTelling
 from app.services.event_clean_up_service import EventCleanUpService
 from app.services.event_stream_service import EventStreamService
@@ -21,6 +23,7 @@ from app.services.metrics_service import MetricsService
 from app.services.oidc_client_service import OidcClientService
 from app.services.people_service import PeopleService
 from app.services.renewal_service import RenewalService
+from app.services.sources_service import SourcesService
 from app.services.sse_connection_manager import SSEConnectionManager
 from app.services.task_service import TaskService
 from app.services.test_data_service import TestDataService
@@ -166,6 +169,23 @@ class ServiceContainer(containers.DeclarativeContainer):
     )
     # From the start, so that it hears of the stop also before the first web socket
     register_for_background_startup(lambda c: c.channels_service())
+
+    # What stands now, by the whole lists of the apps' sources
+    sources_service = providers.Factory(
+        SourcesService, db=db_session, apps_service=apps_service
+    )
+    badges_service = providers.Factory(
+        BadgesService,
+        db=db_session,
+        sources_service=sources_service,
+        sse_connection_manager=sse_connection_manager,
+    )
+    conditions_service = providers.Factory(
+        ConditionsService,
+        db=db_session,
+        sources_service=sources_service,
+        sse_connection_manager=sse_connection_manager,
+    )
 
     # Task service - in-memory task management
     task_service = providers.Singleton(

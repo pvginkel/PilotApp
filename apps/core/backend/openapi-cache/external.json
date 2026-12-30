@@ -221,6 +221,271 @@
         "title": "AppToldSchema",
         "type": "object"
       },
+      "BadgesSchema.13ed81f": {
+        "description": "All the badges that a source has now, or all that it has for one person.",
+        "properties": {
+          "badges": {
+            "description": "Each of them once",
+            "items": {
+              "$ref": "#/components/schemas/BadgesSchema.13ed81f.BadgeSchema"
+            },
+            "title": "Badges",
+            "type": "array"
+          },
+          "source": {
+            "description": "The source whose list it is. Its name begins with the app's own and a slash, and what stands behind them is the app's to say",
+            "examples": [
+              "example/replies"
+            ],
+            "pattern": "\\S",
+            "title": "Source",
+            "type": "string"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The one person whom the list is about, by the id of their User. It then replaces that person's badges alone. None where it is about everybody",
+            "title": "User Id"
+          }
+        },
+        "required": [
+          "source",
+          "user_id",
+          "badges"
+        ],
+        "title": "BadgesSchema",
+        "type": "object"
+      },
+      "BadgesSchema.13ed81f.BadgeSchema": {
+        "description": "A dot for one person, at one entry of the navigation.",
+        "properties": {
+          "entry": {
+            "description": "The entry that gets the dot, by the word that the navigation has for it. Core keeps the word and doesn't check it",
+            "examples": [
+              "example"
+            ],
+            "pattern": "\\S",
+            "title": "Entry",
+            "type": "string"
+          },
+          "user_id": {
+            "description": "The person, by the id of their User",
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "entry"
+        ],
+        "title": "BadgeSchema",
+        "type": "object"
+      },
+      "ConditionsSchema.13ed81f": {
+        "description": "All the conditions that a source has now.",
+        "properties": {
+          "conditions": {
+            "description": "Each of them once, in any order",
+            "items": {
+              "$ref": "#/components/schemas/ConditionsSchema.13ed81f.ConditionSchema"
+            },
+            "title": "Conditions",
+            "type": "array"
+          },
+          "source": {
+            "description": "The source whose list it is. Its name begins with the app's own and a slash, and what stands behind them is the app's to say",
+            "examples": [
+              "example/replies"
+            ],
+            "pattern": "\\S",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "conditions"
+        ],
+        "title": "ConditionsSchema",
+        "type": "object"
+      },
+      "ConditionsSchema.13ed81f.ConditionButtonSchema": {
+        "description": "The button of a condition. None of its texts says what a press did: that is said by\nthe app's answer to the press, since things can have moved since the list was sent.\n\nA press is a `POST` to the address with no body, with the sign-in of whoever presses.\nThe app answers one that it took with a `2xx` and `{\"done\": \"<what it did>\"}`, finished\nwords that the page shows, and one that it refused as any call of a screen, with its\nwords in `error`.",
+        "properties": {
+          "address": {
+            "description": "What a press calls, a path in the API of the app whose list it is. It has to say everything, since the call has no body",
+            "examples": [
+              "/api/example/ui/archive/skip"
+            ],
+            "pattern": "\\S",
+            "title": "Address",
+            "type": "string"
+          },
+          "does": {
+            "description": "What a press would do, in a sentence, as the app knows it when it sends the list. It is the button's tooltip and nothing else",
+            "examples": [
+              "Example goes on without its archive."
+            ],
+            "pattern": "\\S",
+            "title": "Does",
+            "type": "string"
+          },
+          "words": {
+            "description": "What the button says",
+            "examples": [
+              "Go on without it"
+            ],
+            "pattern": "\\S",
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "words",
+          "does",
+          "address"
+        ],
+        "title": "ConditionButtonSchema",
+        "type": "object"
+      },
+      "ConditionsSchema.13ed81f.ConditionIcon": {
+        "description": "The pictures that a condition can have, by Lucide's names.",
+        "enum": [
+          "server-off",
+          "refresh-cw",
+          "octagon-pause",
+          "hourglass"
+        ],
+        "title": "ConditionIcon",
+        "type": "string"
+      },
+      "ConditionsSchema.13ed81f.ConditionSchema": {
+        "description": "A state of affairs that everyone in Pilot is told of for as long as it holds. Its\nwords are finished, but for the moments, which the page writes.",
+        "properties": {
+          "button": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConditionsSchema.13ed81f.ConditionButtonSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The one thing that can be done about it here, or None"
+          },
+          "detail": {
+            "description": "The rest of the line, what it means for people. The parts are written one behind the other as they are, each a text or a moment",
+            "examples": [
+              [
+                "It had no room as of ",
+                {
+                  "at": "2026-12-30T14:20:00+01:00"
+                },
+                ". Nothing is put into it until there is some."
+              ]
+            ],
+            "items": {
+              "anyOf": [
+                {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/components/schemas/ConditionsSchema.13ed81f.MomentSchema"
+                }
+              ]
+            },
+            "minItems": 1,
+            "title": "Detail",
+            "type": "array"
+          },
+          "icon": {
+            "$ref": "#/components/schemas/ConditionsSchema.13ed81f.ConditionIcon"
+          },
+          "key": {
+            "description": "The app's own name for it, which stays the same from one list to the next and which the source has once",
+            "examples": [
+              "archive_full"
+            ],
+            "pattern": "\\S",
+            "title": "Key",
+            "type": "string"
+          },
+          "since": {
+            "description": "When it began",
+            "examples": [
+              "2026-12-30T09:12:00+01:00"
+            ],
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "title": {
+            "description": "What holds, as the begin of the whole line. The page writes since when behind it, and a full stop",
+            "examples": [
+              "Example's archive has been full"
+            ],
+            "pattern": "\\S",
+            "title": "Title",
+            "type": "string"
+          },
+          "weight": {
+            "description": "How heavy it is, the larger the heavier. The heaviest stands first, and of two alike the one that has stood longest",
+            "examples": [
+              20
+            ],
+            "title": "Weight",
+            "type": "integer"
+          },
+          "words": {
+            "description": "What holds, in a few words. The page can write since when behind them",
+            "examples": [
+              "Example's archive is full"
+            ],
+            "pattern": "\\S",
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "weight",
+          "icon",
+          "words",
+          "title",
+          "detail",
+          "since",
+          "button"
+        ],
+        "title": "ConditionSchema",
+        "type": "object"
+      },
+      "ConditionsSchema.13ed81f.MomentSchema": {
+        "description": "A moment among words. The page writes it, in the clock of whoever reads it, and with\nthe date where it isn't of today.",
+        "properties": {
+          "at": {
+            "examples": [
+              "2026-12-30T14:20:00+01:00"
+            ],
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at"
+        ],
+        "title": "MomentSchema",
+        "type": "object"
+      },
       "SignInCheckSchema.f935181": {
         "description": "All that a token has to say to be a valid sign-in, and what its signature is\nchecked with. Its `keys` make it a JSON Web Key Set (RFC 7517) too.",
         "properties": {
@@ -780,6 +1045,90 @@
         "tags": []
       }
     },
+    "/api/core/apps/{name}/badges": {
+      "put": {
+        "description": "They take the place of those that Core had of the source, or of those for that person, and of nothing else. A list may be empty. It is taken whole or not at all, and lists of one source are taken one after the other. The app sends it after every change, at its start and every few minutes.\n\nReturns:     204: Core has them, and tells the pages of those whose badges changed     400: The source isn't the app's, or the list has the same badge twice, one for         somebody else than the person it is about, or somebody whom Core doesn't know         or who is no person. It says whom     401: There is no good token     403: The token is a person's, or of another app, or lacks the role editor     404: No app has the name     503: No token can be checked yet",
+        "operationId": "put__api_core_apps_{name}_badges",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BadgesSchema.13ed81f"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Send all the badges that a source of the app's has now, or all that it has for one person.",
+        "tags": []
+      }
+    },
     "/api/core/apps/{name}/channels": {
       "get": {
         "description": "Each text message is one event, as JSON: `channel`, whose name begins with the app's own and a slash, `name`, what happened, and `data`, any JSON. Every page that has the channel at that moment gets it, in the order in which the app sent them. An event that no page has asked for is gone.\n\nCore answers with a message only where it dropped an event, with `refused`, why, and `channel`. It ends the web socket for a message of more than 1 MiB, and as it stops. The caller is checked as the web socket opens, and not again. Each opening ends the streams of all pages, which come back and read their data again.\n\nReturns:     101: The web socket is open     400: The call asks for no web socket     401: There is no good token     403: The token is a person's, or of another app, or lacks the role editor     404: No app has the name     503: No token can be checked yet",
@@ -851,6 +1200,90 @@
           }
         },
         "summary": "Send events to the pages, on a web socket that the app holds open.",
+        "tags": []
+      }
+    },
+    "/api/core/apps/{name}/conditions": {
+      "put": {
+        "description": "They take the place of those that Core had of the source, and of nothing else. One whose key was in the list before stays the same one, with what differs written over. A list may be empty. It is taken whole or not at all, and lists of one source are taken one after the other. The app sends it after every change, at its start and every few minutes.\n\nReturns:     204: Core has them, and tells the pages where something changed     400: The source isn't the app's, or the list has the same condition twice, one with         an icon that Core doesn't have, or a button whose address isn't in the app's own         API     401: There is no good token     403: The token is a person's, or of another app, or lacks the role editor     404: No app has the name     503: No token can be checked yet",
+        "operationId": "put__api_core_apps_{name}_conditions",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConditionsSchema.13ed81f"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Send all the conditions that a source of the app's has now.",
         "tags": []
       }
     },

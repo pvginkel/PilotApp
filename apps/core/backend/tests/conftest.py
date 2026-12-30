@@ -118,3 +118,9 @@ def committed_core(
     )
     core.container.auth_service().read_at_first()
     return core
+
+
+@pytest.fixture
+def committed_site(committed_core: SigningCore) -> Site:
+    """`signed_site` on `committed_core`, where a test can save something."""
+    return Site(committed_core.url, committed_core.app, committed_core)
