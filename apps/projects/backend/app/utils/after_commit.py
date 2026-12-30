@@ -11,13 +11,29 @@ the same for its own commit.
 The callbacks live in a ``ContextVar``, not Flask's ``g``, so service code
 stays Flask-free. Registering the same callback twice in one request runs it
 once, so many writes coalesce into a single side effect.
+
+A callback that holds something until it runs is a :class:`Droppable`: it is
+told when it won't.
 """
 
 import contextvars
 import logging
 from collections.abc import Callable
+from typing import Protocol, runtime_checkable
 
 logger = logging.getLogger(__name__)
+
+
+@runtime_checkable
+class Droppable(Protocol):
+    """A callback that is told when it won't run: one of the two is called, once."""
+
+    def __call__(self) -> None: ...
+
+    def dropped(self) -> None:
+        """The callbacks were cleared before it ran: the transaction was rolled
+        back, or its commit failed, or what stood between that and the run."""
+
 
 _callbacks: contextvars.ContextVar[tuple[Callable[[], None], ...]] = (
     contextvars.ContextVar("after_commit_callbacks", default=())
@@ -51,5 +67,15 @@ def run_after_commit_callbacks() -> None:
 
 
 def clear_after_commit_callbacks() -> None:
-    """Forget the registered callbacks without running them."""
+    """Forget the registered callbacks without running them.
+
+    Each ``Droppable`` among them is told. Failures are logged, never raised.
+    """
+    callbacks = _callbacks.get()
     _callbacks.set(())
+    for callback in callbacks:
+        if isinstance(callback, Droppable):
+            try:
+                callback.dropped()
+            except Exception:
+                logger.exception("after_commit callback %r failed as dropped", callback)
