@@ -249,17 +249,37 @@ class TestTheList:
 
         at_core.wait_for("ada", "ben")
 
-    def test_leaves_out_a_young_reply_at_the_apps_start_too(
+    def test_leaves_out_what_is_young_at_the_apps_start_and_goes_for_each_in_its_time(
         self, chatting: ChattingApp, at_core: AtCore
     ) -> None:
-        chatting.reply(chatting.chat(), "ada", seconds_ago=1)
-        chatting.reply(chatting.chat(), "ben", seconds_ago=9)
+        chatting.reply(chatting.chat(), "ada")
+        chatting.reply(chatting.chat(), "ben", seconds_ago=1)
 
         chatting.start()
 
+        chatting.clock.wait_for_a_timer()
+        chatting.clock.move_on(1)
         at_core.wait_for("ben")
+        chatting.clock.wait_for_a_timer()
         chatting.clock.move_on(1)
         at_core.wait_for("ada", "ben")
+
+    def test_goes_sooner_for_an_older_reply_that_is_saved_behind_a_younger_one(
+        self, chatting: ChattingApp, at_core: AtCore
+    ) -> None:
+        chatting.start()
+        chatting.reply(chatting.chat(), "ada")
+        chatting.clock.wait_for_a_timer()
+
+        chatting.reply(chatting.chat(), "ben", seconds_ago=1)
+
+        bens_time = chatting.clock.now + timedelta(seconds=1)
+        wait_until(
+            lambda: [timer.at for timer in chatting.clock.waiting] == [bens_time],
+            "one timer, for ben's",
+        )
+        chatting.clock.move_on(1)
+        at_core.wait_for("ben")
 
     def test_leaves_it_out_where_it_goes_every_few_minutes_too(
         self, chatting: ChattingApp, at_core: AtCore
