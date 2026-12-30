@@ -28,7 +28,7 @@
 import { useContext, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Check, FileText } from 'lucide-react';
-import { BusyIcon } from '@/components/shared/busy-icon';
+import { BusyIcon } from 'pilot-ui';
 import { ConfirmDialog } from '@/components/shared/dialog';
 import { LinkedText } from '@/components/shared/linked-text';
 import { Markdown } from '@/components/shared/markdown';

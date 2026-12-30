@@ -16,8 +16,7 @@
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Check } from 'lucide-react';
-import { Avatar } from '@/components/shared/avatar';
-import { BusyIcon } from '@/components/shared/busy-icon';
+import { Avatar, BusyIcon } from 'pilot-ui';
 import { TextField } from '@/components/shared/text-field';
 import { Console, ConsoleBox } from '@/components/timeline/console';
 import { OTHER } from '@/components/timeline/decision';

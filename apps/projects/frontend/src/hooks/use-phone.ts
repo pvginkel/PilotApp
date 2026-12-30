@@ -3,7 +3,7 @@
  * its side stays one and a desktop window takes the phone's layout only below 744 px. Where a
  * screen whose phone use differs shows its own phone component, under the same address
  * (design/ui-conventions.md, "Phone layout"). The query is every phone rule's: the stylesheets',
- * the `phone:` variant's (app-theme.css) and the `theme-color`s' (index.html); off a phone is its
+ * the `phone:` variant's (pilot-ui's theme.css) and the `theme-color`s' (index.html); off a phone is its
  * negation, never a width of its own.
  */
 

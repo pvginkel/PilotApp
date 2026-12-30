@@ -12,7 +12,7 @@
  */
 
 import { Fragment, type AnimationEvent, type Ref } from 'react';
-import { Avatar } from '@/components/shared/avatar';
+import { Avatar } from 'pilot-ui';
 import { Markdown } from '@/components/shared/markdown';
 import { Time } from '@/components/shared/time';
 import type { StandIn } from '@/hooks/use-stand-ins';

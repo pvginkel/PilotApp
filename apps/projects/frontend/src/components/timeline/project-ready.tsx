@@ -8,7 +8,7 @@
  */
 
 import { Play } from 'lucide-react';
-import { BusyIcon } from '@/components/shared/busy-icon';
+import { BusyIcon } from 'pilot-ui';
 import { ReadyBox } from '@/components/shared/ready-box';
 import { usePress } from '@/hooks/use-press';
 

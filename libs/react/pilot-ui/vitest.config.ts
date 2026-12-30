@@ -1,3 +1,4 @@
+import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
@@ -28,7 +29,7 @@ const chromium = (name: 'browser' | 'touch', screen: { hasTouch?: boolean } = {}
  * runs whole and on one worker, and so takes no test suite lock.
  */
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
   test: {
     // Chromium's tests open a port on the loopback alone: open to the network, Vitest turns off CDP and its writes.
     api: { host: '127.0.0.1' },
@@ -55,6 +56,8 @@ export default defineConfig({
             'vitest-browser-react',
             'vitest-browser-react/pure',
             '@sinonjs/fake-timers',
+            'clsx',
+            'lucide-react',
           ],
           esbuildOptions: { plugins: [noTimersModule] },
         },

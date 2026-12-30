@@ -3,11 +3,11 @@
  * tooltip, or Pilot's mark in the same circle.
  */
 
+import clsx from 'clsx';
 import { UserRound } from 'lucide-react';
-import { PILOT_MARK } from '@/components/shared/pilot-mark';
-import { cn } from '@/lib/utils';
+import { PILOT_MARK } from './pilot-mark';
 
-// app-theme.css's --avatar-1 to --avatar-6.
+// palette.css's --avatar-1 to --avatar-6.
 const PALETTE_SIZE = 6;
 
 interface Person {
@@ -20,14 +20,14 @@ interface Person {
 
 interface AvatarProps {
   who: Person | 'pilot';
-  /** 29px, or 24px for an answer's line; 38px by default. */
+  /** 29px, or 24px for one in a line of text; 38px by default. */
   size?: 'sm' | 'xs';
 }
 
 export function Avatar({ who, size }: AvatarProps) {
   if (who === 'pilot') {
     return (
-      <span className={cn('avatar pilot', size)} title="Pilot">
+      <span className={clsx('avatar pilot', size)} title="Pilot">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           {PILOT_MARK.map((d) => (
             <path key={d} d={d} />
@@ -39,7 +39,7 @@ export function Avatar({ who, size }: AvatarProps) {
   // Slots count from 1: slot n takes the palette's colour (n - 1) modulo its size.
   const colour = who.slot === null ? undefined : ((who.slot - 1) % PALETTE_SIZE) + 1;
   return (
-    <span className={cn('avatar', size)} data-colour={colour} title={who.name}>
+    <span className={clsx('avatar', size)} data-colour={colour} title={who.name}>
       {who.initials ?? <UserRound className="icon" aria-hidden="true" />}
     </span>
   );

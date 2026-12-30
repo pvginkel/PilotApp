@@ -2,9 +2,9 @@
 
 import { expect, test } from 'vitest';
 import { commands } from 'vitest/browser';
+import { Avatar } from 'pilot-ui';
 import { PersonMessage } from '@/components/chat/person-message';
 import { chatPeople } from '@/components/chat/people';
-import { Avatar } from '@/components/shared/avatar';
 import { Opening } from '@/components/timeline/opening';
 import { STARTED } from '@/testing/chat';
 import { coloursOf, cssColour, hue, lightness } from 'pilot-ui/testing/colours';

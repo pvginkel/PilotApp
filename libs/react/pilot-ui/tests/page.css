@@ -1,0 +1,10 @@
+/* The page of the library's own suite: Tailwind and the library's stylesheet, as a page of an app has them, and
+   nothing of an app. Tailwind looks for classes nowhere but where that stylesheet says, so that a part whose
+   classes it misses is drawn without them here too. */
+@import "tailwindcss" source(none);
+@import "../src/styles.css";
+
+/* The classes that the tests of the theme and of the motion have of their own. */
+@source inline("{border,rounded-{sm,md,lg},bg-{primary-strong,side},text-{xs,sm,base,lg,xl,2xl}}");
+@source inline("{dark,phone,off-phone}:invisible");
+@source inline("{transition,opacity-0,animate-{fade-in,toast-in}}");

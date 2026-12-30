@@ -42,9 +42,9 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { CircleAlert, Play, RotateCw, ScrollText, Square, X } from 'lucide-react';
+import { BusyIcon } from 'pilot-ui';
 import { WorkingCue } from '@/components/chat/working-cue';
 import { AskPop } from '@/components/shared/ask';
-import { BusyIcon } from '@/components/shared/busy-icon';
 import { EnvironmentChip } from '@/components/shared/environment-chip';
 import { EtaBadge } from '@/components/shared/eta-badge';
 import { LinkedText } from '@/components/shared/linked-text';

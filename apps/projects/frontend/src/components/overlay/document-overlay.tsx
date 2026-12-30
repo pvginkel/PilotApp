@@ -31,13 +31,13 @@
 
 import type { ReactNode } from 'react';
 import { Check } from 'lucide-react';
+import { BusyIcon } from 'pilot-ui';
 import { DiscussPair } from '@/components/chat/discuss-button';
 import { AttachmentBody, AttachmentTitles } from '@/components/overlay/attachment-overlay';
 import { Clarifications } from '@/components/overlay/clarification';
 import { useClarificationBox } from '@/components/overlay/clarification-box';
 import { DidNotLoad, Overlay } from '@/components/overlay/overlay';
 import { PilotStrip } from '@/components/overlay/pilot-strip';
-import { BusyIcon } from '@/components/shared/busy-icon';
 import { CopyButton } from '@/components/shared/copy-button';
 import { RunCancel } from '@/components/overlay/run-cancel';
 import { LinkedText } from '@/components/shared/linked-text';

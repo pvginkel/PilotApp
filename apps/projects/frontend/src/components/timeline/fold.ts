@@ -19,7 +19,7 @@ interface Folds {
   archived: boolean;
   /** Whether this browser's latest press folded or unfolded the item, asked once, by its box as it draws the change. */
   pressedOn: (itemId: string) => boolean;
-  /** This browser's press on the item waits on the server: its kind's icon is busy (busy-icon.tsx). */
+  /** This browser's press on the item waits on the server: its kind's icon is busy (pilot-ui's busy-icon.tsx). */
   busy: (itemId: string) => boolean;
 }
 

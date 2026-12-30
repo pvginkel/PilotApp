@@ -1,0 +1,25 @@
+/**
+ * The library's stylesheet, which a page takes once, after Tailwind's and before its own:
+ *
+ *   @import "tailwindcss";
+ *   @import "pilot-ui/styles.css";
+ *
+ * The page's theme is its `data-theme`, `light` or `dark`, on the root element. The page sets it before it
+ * draws anything, since the library has no colours for a page without one.
+ *
+ * The parts' rules are in Tailwind's `components` layer, where of two rules of one weight the later one
+ * wins: a page's own come after these, and so do Tailwind's classes.
+ */
+@import "./theme.css";
+@import "./palette.css";
+@import "./base.css";
+@import "./motion.css";
+@import "./icon.css";
+@import "./button.css";
+@import "./avatar.css";
+
+/* The Tailwind classes that the library's parts have. Tailwind looks for none in an installed package unless
+   it is told to, and doesn't say when a page is drawn without them. No page draws the tests or their tools. */
+@source "./";
+@source not "./testing";
+@source not "./**/*.test.*";

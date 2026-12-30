@@ -3,11 +3,11 @@
  * under the mouse its icon gives way to Pilot's mark without the avatar's circle, Lucide's play at
  * its foot, hollow, in the mark's stroke, cut out of the mark with a clear gap around it, in the
  * icon's own colour (the mockup's `jobGlyph()`, `JOB_KNOCKOUT`, `.starts-work`). With no hover, a
- * phone's, the icon stays (shared.css).
+ * phone's, the icon stays (button.css).
  */
 
 import { useId, type ReactNode } from 'react';
-import { PILOT_MARK } from '@/components/shared/pilot-mark';
+import { PILOT_MARK } from './pilot-mark';
 
 /** Lucide's play, as the mockup draws it. */
 export const PLAY = 'M6 3l14 9-14 9z';
@@ -15,8 +15,7 @@ const AT = 'translate(12.2 11.6) scale(.5)';
 
 /**
  * `base`'s strokes with `glyph` at their lower right, hollow, in their stroke, cut out of them with
- * a clear gap around it, in the icon's own colour: the job's mark here, an environment's in the
- * picker (`env-glyph.tsx`).
+ * a clear gap around it, in the icon's own colour: the job's mark here, and whatever an app marks so.
  */
 export function CutGlyph({ base, glyph, className }: { base: readonly string[]; glyph: string; className: string }) {
   // A mask's id is the document's: each glyph cuts its own out with a mask of its own.

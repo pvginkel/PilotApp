@@ -15,12 +15,12 @@
 
 import type { ReactNode } from 'react';
 import { Archive } from 'lucide-react';
+import { Avatar } from 'pilot-ui';
 import { BriefedOtherwise } from '@/components/projects/autopilot';
 import { PlanDonut } from '@/components/projects/plan-popover';
 import { NotesButton } from '@/components/projects/plan-notes';
 import { FinishedChip, HeadEta, Unattended } from '@/components/projects/project-head';
 import { ProjectMenu } from '@/components/projects/project-menu';
-import { Avatar } from '@/components/shared/avatar';
 import { LinkedText } from '@/components/shared/linked-text';
 import { HomeButton } from '@/components/shell/home-head';
 import { useAutopilotFlip } from '@/hooks/use-autopilot-flip';

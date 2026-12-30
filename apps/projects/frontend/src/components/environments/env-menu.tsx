@@ -26,8 +26,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { RefreshCw, RotateCcw, Trash2, type LucideIcon } from 'lucide-react';
+import { BusyIcon } from 'pilot-ui';
 import { AskPop } from '@/components/shared/ask';
-import { BusyIcon } from '@/components/shared/busy-icon';
 import { MenuPop } from '@/components/shared/menu';
 import { useAsk } from '@/hooks/use-ask';
 import { useEnvCheck, useEnvWrite, type EnvActs, type EnvCheck, type EnvWrite } from '@/hooks/use-env-acts';

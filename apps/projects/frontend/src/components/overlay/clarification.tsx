@@ -10,7 +10,7 @@
  */
 
 import type { RefObject } from 'react';
-import { Avatar } from '@/components/shared/avatar';
+import { Avatar } from 'pilot-ui';
 import { LinkedText } from '@/components/shared/linked-text';
 import { Markdown } from '@/components/shared/markdown';
 import { Time } from '@/components/shared/time';

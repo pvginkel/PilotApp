@@ -37,9 +37,9 @@
 import { useCallback, useLayoutEffect, useRef, useState, type AnimationEvent, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Check, CircleDashed, FileText, MessagesSquare, ScrollText, StickyNote, TriangleAlert, Undo2, X } from 'lucide-react';
+import { BusyIcon } from 'pilot-ui';
 import { DiscussPair } from '@/components/chat/discuss-button';
 import { InChatButton } from '@/components/chat/in-chat-button';
-import { BusyIcon } from '@/components/shared/busy-icon';
 import { LinkButton } from '@/components/shared/link-button';
 import { LinkedText } from '@/components/shared/linked-text';
 import { Markdown } from '@/components/shared/markdown';

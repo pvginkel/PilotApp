@@ -8,7 +8,7 @@
 
 import { useContext } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Avatar } from '@/components/shared/avatar';
+import { Avatar } from 'pilot-ui';
 import { ToClarificationContext } from '@/components/timeline/to-clarification';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import { useShownProject } from '@/hooks/use-project-address';

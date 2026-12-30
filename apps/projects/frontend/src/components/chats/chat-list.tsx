@@ -36,10 +36,10 @@
 import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { useRouterState } from '@tanstack/react-router';
 import { ChevronDown, MessageSquarePlus } from 'lucide-react';
+import { Avatar } from 'pilot-ui';
 import { ChatMark } from '@/components/chats/chat-mark';
 import { ChatWhere } from '@/components/chats/chat-where';
 import { KubeCoderIcon } from '@/components/environments/env-icons';
-import { Avatar } from '@/components/shared/avatar';
 import { FindField } from '@/components/shared/find-field';
 import { ScrollBar } from '@/components/shared/scroll-bar';
 import { Time } from '@/components/shared/time';

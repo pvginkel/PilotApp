@@ -14,7 +14,7 @@
  */
 
 import { useState } from 'react';
-import { BusyIcon } from '@/components/shared/busy-icon';
+import { BusyIcon } from 'pilot-ui';
 import { LinkedText } from '@/components/shared/linked-text';
 import { Console, ConsoleBox } from '@/components/timeline/console';
 import { Said } from '@/components/timeline/said';

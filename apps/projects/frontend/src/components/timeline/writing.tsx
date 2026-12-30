@@ -7,7 +7,7 @@
  */
 
 import { useEffect, useRef } from 'react';
-import { Avatar } from '@/components/shared/avatar';
+import { Avatar } from 'pilot-ui';
 
 const OPACITY_RAMP = 50;
 const OPACITY_HOLD = 300;

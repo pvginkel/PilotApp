@@ -1,7 +1,7 @@
 /**
  * The app's one press that writes (F148): from a press until its write settles, another press that
  * writes does nothing, wherever it is on the page. Its button is disabled from the press, and its
- * icon turns to the spinner once it has waited (busy-icon.tsx).
+ * icon turns to the spinner once it has waited (pilot-ui's busy-icon.tsx).
  */
 
 import { useState, useSyncExternalStore } from 'react';

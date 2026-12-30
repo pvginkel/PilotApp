@@ -8,7 +8,7 @@
 
 import type { ReactNode } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { Avatar } from '@/components/shared/avatar';
+import { Avatar } from 'pilot-ui';
 import { HeadingWords, Markdown } from '@/components/shared/markdown';
 import { blockKindOf } from '@/components/timeline/kinds';
 import { Note } from '@/components/timeline/note';

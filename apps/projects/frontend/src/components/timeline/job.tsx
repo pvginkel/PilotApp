@@ -15,8 +15,8 @@
 import { useRef } from 'react';
 import { Link } from '@tanstack/react-router';
 import { RotateCw } from 'lucide-react';
+import { Avatar } from 'pilot-ui';
 import { AskPop } from '@/components/shared/ask';
-import { Avatar } from '@/components/shared/avatar';
 import { PilotIcon } from '@/components/shared/pilot-icon';
 import { useAsk } from '@/hooks/use-ask';
 import { useTabReplace } from '@/hooks/use-doc-tabs';

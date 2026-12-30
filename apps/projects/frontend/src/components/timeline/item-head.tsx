@@ -21,9 +21,8 @@
 
 import type { ReactNode } from 'react';
 import { Pencil, TriangleAlert, UserRound } from 'lucide-react';
+import { Avatar, BusyIcon } from 'pilot-ui';
 import { DiscussPair } from '@/components/chat/discuss-button';
-import { Avatar } from '@/components/shared/avatar';
-import { BusyIcon } from '@/components/shared/busy-icon';
 import { CopyButton } from '@/components/shared/copy-button';
 import { Time } from '@/components/shared/time';
 import { AutopilotMark } from '@/components/timeline/autopilot-mark';

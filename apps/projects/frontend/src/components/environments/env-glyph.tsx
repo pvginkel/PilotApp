@@ -5,7 +5,7 @@
  * mockup's `envIcon()`, `ENV_KNOCKOUT`). It has no tooltip.
  */
 
-import { CutGlyph, PLAY } from '@/components/shared/job-glyph';
+import { CutGlyph, PLAY } from 'pilot-ui';
 
 /** Lucide's server, and its square, as the mockup draws them. */
 const SERVER = [

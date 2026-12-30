@@ -13,7 +13,7 @@
  */
 
 import { Fragment, useState } from 'react';
-import { BusyIcon } from '@/components/shared/busy-icon';
+import { BusyIcon } from 'pilot-ui';
 import { LinkedText } from '@/components/shared/linked-text';
 import { Time } from '@/components/shared/time';
 import { HourglassSkip } from '@/components/timeline/hourglass-skip';

@@ -19,7 +19,7 @@
 
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, Play, StickyNote, TriangleAlert } from 'lucide-react';
-import { BusyIcon } from '@/components/shared/busy-icon';
+import { BusyIcon } from 'pilot-ui';
 import { LinkedText } from '@/components/shared/linked-text';
 import { HeadingWords, Markdown } from '@/components/shared/markdown';
 import type { Take } from '@/components/timeline/take-note';

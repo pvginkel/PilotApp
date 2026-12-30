@@ -11,7 +11,7 @@
 
 import { useEffect, useRef, type Ref } from 'react';
 import { Send, X } from 'lucide-react';
-import { BusyIcon } from '@/components/shared/busy-icon';
+import { BusyIcon } from 'pilot-ui';
 import { TextField } from '@/components/shared/text-field';
 import { useUnsentText } from '@/hooks/use-unsent-text';
 import { useEscape } from '@/lib/keys';

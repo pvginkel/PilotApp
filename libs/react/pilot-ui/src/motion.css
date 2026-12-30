@@ -1,0 +1,26 @@
+/* What moves, and what stands still under the reduced-motion setting. */
+
+@theme {
+  /* What a stream brings fades in; loaded history does not (DesignAssistant's rule). */
+  --animate-fade-in: fade-in 200ms ease-out forwards;
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  /* A toast slides in from above. */
+  --animate-toast-in: toast-in 150ms ease-out;
+  @keyframes toast-in {
+    from { opacity: 0; transform: translateY(-6px); }
+  }
+}
+
+/* Under the setting, which Remote Desktop reports, what moves goes instant (D175): a transition at once; the
+   fade and the toast's slide-in on their last frame, the fade's forwards fill still showing what `opacity-0`
+   hides, where `animation: none` would leave it hidden. What says that something runs keeps moving (D176), as
+   a spinner: no rule here names it. It is unlayered, so that no part's own rule and no page's in a layer
+   brings a transition back. */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition-duration: 0s; transition-delay: 0s; }
+  .animate-fade-in, .animate-toast-in { animation-duration: 0s; }
+}

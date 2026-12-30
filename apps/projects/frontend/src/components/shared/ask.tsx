@@ -22,7 +22,7 @@
 
 import { useEffect, useLayoutEffect, useRef, type ComponentType, type SVGAttributes, type SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { BusyIcon } from '@/components/shared/busy-icon';
+import { BusyIcon } from 'pilot-ui';
 import type { Ask } from '@/hooks/use-ask';
 import { useEscape } from '@/lib/keys';
 import { cn } from '@/lib/utils';

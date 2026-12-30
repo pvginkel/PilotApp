@@ -1,6 +1,6 @@
 /**
  * The theme (F109): system, light or dark, remembered in the browser. The page's `data-theme`
- * is what app-theme.css reads; under `system` it follows the OS, live.
+ * is what the library's palette goes by (pilot-ui's palette.css); under `system` it follows the OS, live.
  */
 
 import { browserState, rememberInBrowser, useBrowserState, type Theme } from '@/lib/browser-state';

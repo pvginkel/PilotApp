@@ -7,6 +7,7 @@
   "packageManager": "pnpm@9.0.0",
   "exports": {
     ".": "./src/index.ts",
+    "./styles.css": "./src/styles.css",
     "./testing/lint": "./src/testing/lint.js",
     "./testing/settings": "./src/testing/settings.js",
     "./testing/*": "./src/testing/*.ts"
@@ -23,11 +24,16 @@
     "check:knip": "knip --no-config-hints",
     "test:unit": "vitest run"
   },
+  "dependencies": {
+    "clsx": "^2.0.0",
+    "lucide-react": "^0.468.0"
+  },
   "peerDependencies": {
     "@sinonjs/fake-timers": "^15.5.0",
     "@vitest/browser-playwright": "5.1.2",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
+    "tailwindcss": "^4.1.16",
     "vite": "^7.1.2",
     "vitest": "5.1.2",
     "vitest-browser-react": "2.3.0"
@@ -52,6 +58,7 @@
   "devDependencies": {
     "@eslint/js": "^9.33.0",
     "@sinonjs/fake-timers": "^15.5.0",
+    "@tailwindcss/vite": "^4.1.16",
     "@types/node": "^24.10.0",
     "@types/react": "^19.1.10",
     "@types/react-dom": "^19.1.7",
@@ -64,6 +71,7 @@
     "playwright": "1.60.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
+    "tailwindcss": "^4.1.16",
     "typescript": "~5.9.0",
     "typescript-eslint": "^8.39.1",
     "vite": "^7.1.2",

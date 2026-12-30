@@ -14,8 +14,8 @@
  */
 
 import { useContext, type ReactNode } from 'react';
+import { Avatar } from 'pilot-ui';
 import { QuoteLine } from '@/components/chat/quote-chip';
-import { Avatar } from '@/components/shared/avatar';
 import { Markdown } from '@/components/shared/markdown';
 import { ReaderOpenedContext, useTextFold, type TextFold } from '@/hooks/use-reader-folds';
 import { usePerson } from '@/hooks/use-self';

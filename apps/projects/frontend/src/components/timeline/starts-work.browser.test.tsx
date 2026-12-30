@@ -1,8 +1,8 @@
 /**
  * A button that starts Pilot's work (F59.3; ui-conventions, "Buttons that write or start work"):
  * under the mouse its icon gives way to Pilot's mark without the avatar's circle, Lucide's play at
- * its foot, and comes back off it; that a phone, with no hover, shows none is
- * src/components/shared/busy-icon.touch.test.tsx's. Which buttons is the item's own
+ * its foot, and comes back off it; that a phone, with no hover, shows none is pilot-ui's
+ * busy-icon.touch.test.tsx's. Which buttons is the item's own
  * `close_starts_work`: of a one-ask item its Send, a question's carrying Lucide's send, and none of
  * its options; a document's Send answers and its dialog's Confirm; a review's Reviewed; never a
  * notice's Read, an answer inside a document before its Send answers, nor an item a worker's run

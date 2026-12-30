@@ -12,8 +12,8 @@
 
 import { Link } from '@tanstack/react-router';
 import { Square } from 'lucide-react';
+import { Avatar } from 'pilot-ui';
 import { AskPop } from '@/components/shared/ask';
-import { Avatar } from '@/components/shared/avatar';
 import { useAsk } from '@/hooks/use-ask';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import { useMarkPress } from '@/hooks/use-marks';

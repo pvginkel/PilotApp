@@ -8,7 +8,7 @@
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import type { LucideIcon } from 'lucide-react';
-import { BusyIcon } from '@/components/shared/busy-icon';
+import { BusyIcon } from 'pilot-ui';
 import { useEscape } from '@/lib/keys';
 import { cn } from '@/lib/utils';
 

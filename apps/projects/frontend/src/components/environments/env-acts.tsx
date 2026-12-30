@@ -18,9 +18,9 @@
 
 import { useCallback, useLayoutEffect, useRef, useState, type ComponentType, type RefObject, type SVGAttributes } from 'react';
 import { Ban, Ellipsis, Play, RotateCw } from 'lucide-react';
+import { BusyIcon } from 'pilot-ui';
 import { DebugStop } from '@/components/environments/env-icons';
 import { AskPop } from '@/components/shared/ask';
-import { BusyIcon } from '@/components/shared/busy-icon';
 import { focusLost } from '@/components/shared/pop-sheet';
 import { useAsk } from '@/hooks/use-ask';
 import { useEnvCheck, useEnvWrite, type EnvActs, type EnvCheck, type EnvWrite } from '@/hooks/use-env-acts';

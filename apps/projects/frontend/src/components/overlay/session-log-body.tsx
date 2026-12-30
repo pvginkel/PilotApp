@@ -21,11 +21,11 @@
 import { useMemo, useRef, type RefObject } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Check, CircleAlert, RotateCw, Square } from 'lucide-react';
+import { Avatar } from 'pilot-ui';
 import { PILOT } from '@/components/chat/party';
 import { ReplyBody, ReplyCue } from '@/components/chat/reply';
 import { StepLine } from '@/components/chat/step-line';
 import { WorkingCue } from '@/components/chat/working-cue';
-import { Avatar } from '@/components/shared/avatar';
 import { Clamp } from '@/components/shared/clamp';
 import { LinkedText } from '@/components/shared/linked-text';
 import { Time } from '@/components/shared/time';

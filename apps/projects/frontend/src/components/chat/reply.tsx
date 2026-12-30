@@ -10,12 +10,12 @@
  */
 
 import { CircleAlert } from 'lucide-react';
+import { Avatar } from 'pilot-ui';
 import { sentFromHere } from '@/hooks/use-chats';
 import { activityOf } from '@/lib/chat/activity';
 import { duration } from '@/lib/chat/format';
 import type { Phantom } from '@/lib/chat/stream-state';
 import type { TurnView } from '@/lib/chat/view';
-import { Avatar } from '@/components/shared/avatar';
 import { ClaudeMark } from '@/components/shared/claude-mark';
 import { Time } from '@/components/shared/time';
 import { useNow } from '@/hooks/use-now';

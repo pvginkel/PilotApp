@@ -1,0 +1,74 @@
+/* What Tailwind has of the theme: its variants, the names of the colours (palette.css), the radius and the
+   type scale. */
+
+/* `dark:` follows the page's theme, not the system's. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* `phone:` on a phone, told by its screen, so that one on its side stays one, and `off-phone:` off one, by
+   the query's negation. */
+@custom-variant phone {
+  @media (max-width: 743px), (max-device-width: 599px), (max-device-height: 599px) {
+    @slot;
+  }
+}
+@custom-variant off-phone {
+  @media not ((max-width: 743px) or (max-device-width: 599px) or (max-device-height: 599px)) {
+    @slot;
+  }
+}
+
+@theme {
+  /* The type scale, six sizes in Tailwind's names, so its text-* classes take them: one scale, which a
+     phone takes a step up through the page's zoom. base is the body; sm a head's or status line, a
+     section's label and a small button; xs a timestamp, a card id, a divider, a pill; lg to 2xl the
+     titles. Text sized to its shape (an avatar, a count, a key) and mono keep sizes of their own.
+     Tailwind's line heights, ratios, follow the size. */
+  --text-xs: 12px;
+  --text-sm: 13.5px;
+  --text-base: 15px;
+  --text-lg: 16px;
+  --text-xl: 17.5px;
+  --text-2xl: 20px;
+
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 4px);
+
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-primary-strong: hsl(var(--primary-strong));
+  --color-primary-edge: hsl(var(--primary-edge));
+  --color-primary-muted: hsl(var(--primary-muted));
+  --color-primary-muted-strong: hsl(var(--primary-muted-strong));
+  --color-primary-muted-foreground: hsl(var(--primary-muted-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-link: hsl(var(--link));
+  --color-link-hover: hsl(var(--link-hover));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-destructive-text: hsl(var(--destructive-text));
+  --color-success: hsl(var(--success));
+  --color-success-text: hsl(var(--success-text));
+  --color-warning: hsl(var(--warning));
+  --color-warning-text: hsl(var(--warning-text));
+  --color-info: hsl(var(--info));
+  --color-info-text: hsl(var(--info-text));
+  --color-urgent: hsl(var(--urgent));
+  --color-urgent-text: hsl(var(--urgent-text));
+  --color-side: hsl(var(--side));
+  --color-bubble: hsl(var(--bubble));
+}

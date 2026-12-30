@@ -9,7 +9,7 @@
  */
 
 import { Send } from 'lucide-react';
-import { BusyIcon } from '@/components/shared/busy-icon';
+import { BusyIcon } from 'pilot-ui';
 import { TextField } from '@/components/shared/text-field';
 import { Said } from '@/components/timeline/said';
 import { SentNote } from '@/components/timeline/sent-note';

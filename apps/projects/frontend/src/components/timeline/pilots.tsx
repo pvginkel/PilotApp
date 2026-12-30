@@ -8,7 +8,7 @@
  */
 
 import { Link } from '@tanstack/react-router';
-import { Avatar } from '@/components/shared/avatar';
+import { Avatar } from 'pilot-ui';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import { useShownProject } from '@/hooks/use-project-address';
 import { pressed } from '@/hooks/use-reached';

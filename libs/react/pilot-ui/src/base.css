@@ -1,0 +1,53 @@
+/* The page's ground, its text and its borders in the theme's colours, plain text, and the ring of what the
+   keyboard has. */
+
+@layer base {
+  * { border-color: hsl(var(--border)); }
+
+  body {
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font: var(--text-base)/1.6 ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+
+  a { color: hsl(var(--link)); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  code, kbd, pre, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .mono { font-size: 0.92em; }
+
+  code {
+    font-size: 0.86em;
+    padding: 0.1em 0.35em;
+    border-radius: 4px;
+    background: hsl(var(--muted));
+    overflow-wrap: anywhere;
+  }
+
+  pre {
+    overflow-x: auto;
+    padding: 10px 12px;
+    border-radius: var(--radius);
+    background: hsl(var(--muted));
+    font-size: 13px;
+  }
+  pre code { padding: 0; background: none; }
+
+  kbd {
+    display: inline-block;
+    min-width: 1.5em;
+    padding: 0 0.35em;
+    border: 1px solid hsl(var(--border));
+    border-right-width: 2px;
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    font-size: 11px;
+    line-height: 1.6;
+    text-align: center;
+    color: hsl(var(--muted-foreground));
+    background: hsl(var(--background));
+  }
+
+  :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+}

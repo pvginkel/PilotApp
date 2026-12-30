@@ -23,11 +23,11 @@
 
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Archive, Bot, Flag } from 'lucide-react';
+import { Avatar } from 'pilot-ui';
 import { Autopilot } from '@/components/projects/autopilot';
 import { NotesButton } from '@/components/projects/plan-notes';
 import { StepButton } from '@/components/projects/plan-popover';
 import { ProjectMenu } from '@/components/projects/project-menu';
-import { Avatar } from '@/components/shared/avatar';
 import { EtaBadge } from '@/components/shared/eta-badge';
 import { LinkedText } from '@/components/shared/linked-text';
 import type { ProjectHead as Project } from '@/hooks/use-projects';

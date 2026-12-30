@@ -13,7 +13,7 @@
  */
 
 import { ChevronDown, Play } from 'lucide-react';
-import { StartsWork } from '@/components/shared/job-glyph';
+import { StartsWork } from 'pilot-ui';
 import { Popover } from '@/components/shared/popover';
 import { Time } from '@/components/shared/time';
 import type { Condition } from '@/hooks/use-conditions';

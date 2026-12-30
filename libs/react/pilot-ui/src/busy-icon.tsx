@@ -8,7 +8,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
-import { StartsWork } from '@/components/shared/job-glyph';
+import { StartsWork } from './job-glyph';
 
 /** How long a press waits before its spinner shows, in milliseconds. */
 const SPIN_AFTER = 333;

@@ -1,0 +1,159 @@
+/* The palette, a block for each theme, the page's `data-theme`: the mockup's (PilotAppSpecs
+   design/mockup/style.css). A colour is its three numbers, `hsl(var(--border))`, so that a rule can give it
+   an opacity, and theme.css has the names Tailwind's classes know them by. Both blocks set every colour, and
+   are unlayered, so that they win over any that a page sets in a layer. */
+
+:root {
+  --radius: 0.5rem;
+}
+
+/* The light theme, with a soft blue as the primary colour. */
+:root[data-theme="light"] {
+  --background: 0 0% 100%;
+  --foreground: 224 71% 4%;
+  --card: 0 0% 100%;
+  --card-foreground: 224 71% 4%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 224 71% 4%;
+  --primary: 213 58% 58%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 220 15% 96%;
+  --secondary-foreground: 220 9% 46%;
+  --muted: 220 15% 96%;
+  --muted-foreground: 220 9% 46%;
+  --accent: 220 15% 96%;
+  --accent-foreground: 220 9% 46%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 220 13% 91%;
+  --input: 220 13% 91%;
+  --ring: 213 58% 58%;
+  --primary-strong: 213 52% 43%;
+  --primary-muted: 213 70% 95%;
+  --primary-muted-strong: 213 68% 88%;
+  --primary-muted-foreground: 213 52% 38%;
+  --link: 213 55% 42%;
+  --link-hover: 213 55% 42%;
+  --success: 142 72% 43%;
+  --success-foreground: 142 72% 8%;
+  --warning: 48 79% 42%;
+  --warning-foreground: 48 64% 10%;
+  --info: 200 90% 47%;
+  --info-foreground: 200 69% 10%;
+  --stage-indicator: 35 80% 45%;
+  /* Text in the status colours, and the blue as a surface under white text, darker where the
+     base colours miss 4.5:1 for text. */
+  --warning-text: 40 90% 29%;
+  --info-text: 201 96% 32%;
+  --success-text: 142 72% 27%;
+  --destructive-text: 0 74% 45%;
+  --primary-edge: 213 52% 34%;
+  --urgent: 24 95% 53%;
+  --urgent-text: 20 90% 35%;
+  /* The gold bar's (UC *The gold bar*): its surface, its text at 4.5:1 or better on it, and the
+     rule under each line. */
+  --gold: 45 93% 62%;
+  --gold-foreground: 36 85% 15%;
+  --gold-edge: 42 85% 46%;
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  /* The ground of what stands at a page's side: the muted at half over the background, made opaque. */
+  --side: 220 15% 98%;
+  /* A person's words in a chat: the primary's tint, a step deeper (mockup M3). */
+  --bubble: 213 70% 92%;
+  /* What lies over the page behind an open drawer. */
+  --scrim: 0 0% 0% / 0.3;
+  /* The avatars' palette (ui-conventions.md, "Answering: the options"): a background at 92–95%
+     lightness, initials at 35–38%, every pair at 4.5:1 or better; the primary's tint first, the
+     mockup's pink second. Pilot's mark is outside it: a grey circle, its lines the primary
+     (mockup M3, D118). */
+  --avatar-1: var(--primary-muted);
+  --avatar-1-text: var(--primary-muted-foreground);
+  --avatar-2: 330 60% 92%;
+  --avatar-2-text: 330 55% 35%;
+  --avatar-3: 142 45% 95%;
+  --avatar-3-text: 142 35% 35%;
+  --avatar-4: 40 80% 93%;
+  --avatar-4-text: 32 50% 35%;
+  --avatar-5: 262 60% 95%;
+  --avatar-5-text: 262 45% 38%;
+  --avatar-6: 188 45% 95%;
+  --avatar-6-text: 188 40% 35%;
+  --avatar-pilot: 220 13% 88%;
+  --avatar-pilot-text: var(--primary-strong);
+  /* A jump's flash, a ring round where it lands, starts at the blue at a third. */
+  --jump-ring: var(--primary) / 0.35;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --background: 224 71% 4%;
+  --foreground: 210 40% 98%;
+  --card: 224 71% 4%;
+  --card-foreground: 210 40% 98%;
+  --popover: 224 71% 4%;
+  --popover-foreground: 210 40% 98%;
+  --primary: 213 58% 58%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 215 28% 17%;
+  --secondary-foreground: 210 40% 98%;
+  --muted: 215 28% 17%;
+  --muted-foreground: 218 11% 65%;
+  --accent: 216 34% 17%;
+  --accent-foreground: 210 40% 98%;
+  --destructive: 0 63% 50%;
+  --destructive-foreground: 0 0% 98%;
+  /* The dividers at 26% and the unfocused field's edge, a token of its own, a step above them at
+     36%, the accent at 17% (mockup M3). */
+  --border: 216 28% 26%;
+  --input: 216 24% 36%;
+  --ring: 213 58% 58%;
+  --link: 213 80% 72%;
+  --link-hover: 213 80% 72%;
+  --primary-strong: 213 50% 40%;
+  --primary-muted: 213 32% 17%;
+  --primary-muted-strong: 213 38% 26%;
+  --primary-muted-foreground: 213 80% 76%;
+  --success: 142 69% 52%;
+  --success-foreground: 142 72% 8%;
+  --warning: 49 82% 47%;
+  --warning-foreground: 49 72% 8%;
+  --info: 200 64% 53%;
+  --info-foreground: 200 74% 9%;
+  --stage-indicator: 35 70% 60%;
+  --warning-text: 49 82% 47%;
+  --info-text: 200 64% 53%;
+  --success-text: 142 69% 52%;
+  --destructive-text: 0 90% 70%;
+  --primary-edge: 213 50% 30%;
+  --urgent: 24 90% 55%;
+  --urgent-text: 28 95% 65%;
+  --gold: 43 60% 20%;
+  --gold-foreground: 46 92% 72%;
+  --gold-edge: 43 65% 34%;
+  --side: 218 36% 10.5%;
+  --bubble: 213 34% 21%;
+  --scrim: 0 0% 0% / 0.8;
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.25);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.25), 0 2px 4px -2px rgb(0 0 0 / 0.25);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.25), 0 4px 6px -4px rgb(0 0 0 / 0.25);
+  /* In dark, a background at 17–22% lightness and initials at 76–80%. */
+  --avatar-1: var(--primary-muted);
+  --avatar-1-text: var(--primary-muted-foreground);
+  --avatar-2: 330 30% 22%;
+  --avatar-2-text: 330 70% 80%;
+  --avatar-3: 142 30% 18%;
+  --avatar-3-text: 142 50% 76%;
+  --avatar-4: 36 40% 19%;
+  --avatar-4-text: 40 75% 76%;
+  --avatar-5: 262 30% 22%;
+  --avatar-5-text: 262 70% 80%;
+  --avatar-6: 188 30% 18%;
+  --avatar-6-text: 188 50% 76%;
+  --avatar-pilot: 215 25% 26%;
+  --avatar-pilot-text: var(--primary);
+  /* A jump's flash starts brighter, a light blue nearly opaque (F185.7). */
+  --jump-ring: 213 80% 70% / 0.9;
+  color-scheme: dark;
+}

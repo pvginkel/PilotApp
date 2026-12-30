@@ -44,7 +44,7 @@
   .screens .unread { position: absolute; top: -1px; right: -3px; background: #fff; box-shadow: 0 0 0 2px hsl(var(--primary)); }
   /* The gold bar off a phone: a badge per condition after Pilot's name, its full line its title,
      or, where the condition has a button, its popover. The light theme's gold in both themes
-     (app-theme.css), the top bar being the same blue in both. */
+     (pilot-ui's palette.css), the top bar being the same blue in both. */
   .gold-badges { display: flex; gap: 8px; }
   .gold-badge {
     --gold: 45 93% 62%;

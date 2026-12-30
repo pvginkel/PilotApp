@@ -16,8 +16,8 @@
 import type { AnimationEvent, MouseEvent, ReactNode } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ScrollText, Square } from 'lucide-react';
+import { BusyIcon } from 'pilot-ui';
 import { PILOT } from '@/components/chat/party';
-import { BusyIcon } from '@/components/shared/busy-icon';
 import { EnvironmentChip } from '@/components/shared/environment-chip';
 import { LinkedText } from '@/components/shared/linked-text';
 import { Time } from '@/components/shared/time';

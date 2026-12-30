@@ -6,7 +6,7 @@
  */
 
 import { Send } from 'lucide-react';
-import { BusyIcon } from '@/components/shared/busy-icon';
+import { BusyIcon } from 'pilot-ui';
 
 interface SendChoiceProps {
   /** Something is chosen, and the block takes an answer now. */
