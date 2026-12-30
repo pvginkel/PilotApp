@@ -39,7 +39,7 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any
 
 from prometheus_client import Gauge
 from sqlalchemy import select
@@ -58,6 +58,7 @@ from app.services.session_record_service import (
 )
 from app.services.session_writes import SessionWrites, hand_over
 from app.services.sse_connection_manager import SSEConnectionManager, Target
+from app.utils.timers import StartTimer, Timer, start_timer
 
 if TYPE_CHECKING:
     from app.services.container import ServiceContainer
@@ -72,24 +73,6 @@ PARTIAL_WINDOW_SECONDS = 0.2
 the next block's start or the stream's end flushes the held text sooner."""
 
 _PAGE = 200
-
-
-class Timer(Protocol):
-    """A timer started, which `cancel()` keeps from running."""
-
-    def cancel(self) -> None: ...
-
-
-type StartTimer = Callable[[float, Callable[[], None]], Timer]
-"""Runs the callback once, after that many seconds, on a thread of its own."""
-
-
-def _start_timer(seconds: float, run: Callable[[], None]) -> Timer:
-    timer = threading.Timer(seconds, run)
-    timer.daemon = True
-    timer.start()
-    return timer
-
 
 STREAM_VIEWS = Gauge(
     "pilot_stream_views",
@@ -178,7 +161,7 @@ class SessionStreamService:
         # A window's clock and the timer that ends it; the tests put their own
         # in their place.
         self._clock: Callable[[], float] = time.perf_counter
-        self._start_timer: StartTimer = _start_timer
+        self._start_timer: StartTimer = start_timer
         self._lock = threading.Lock()
         self._hubs: dict[uuid.UUID, _Hub] = {}
         # A replaced connection fires the connect observer alone (§11.1).
