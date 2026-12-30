@@ -22,8 +22,9 @@ app of an item of Pilot's own and a wait's firings place the jobs of Pilot's own
 
 Every timeline item carries `work`, null for every kind but `work` (`WorkSchema`,
 `backend/app/schemas/timeline_work.py`). One reader builds it, `work_status(db, ids, *, unreachable)` in
-`backend/app/services/timeline_status.py`, for the timeline, for Stop's and Resume's answers and
-for the live event:
+`backend/app/services/timeline_status.py`, for the timeline, for Stop's and Resume's answers, for
+the live event, and for [how a work item stands](external-api.md#a-work-item-as-it-stands-now) as the
+external API tells the other apps and the tools:
 
 - `state`: its Session's, `held`, `starting`, `running`, `idle`, `stopped`, `failed` or `ended`;
 - `current_line`: `{state, since, step, agent, task, text}`, the Session's current line

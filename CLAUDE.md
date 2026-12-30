@@ -62,7 +62,8 @@ The databases stay as they are. This section goes once no environment has the ol
   `backend/`, on a database of its own, which has the Users and signs them in; `libs/client/`, its
   client package (Python), which today's backend takes by path; and its docs, in `docs/`. A path
   into it is written from the root.
-- **`apps/projects/`** — today's app, in the five folders below, and its docs, in
+- **`apps/projects/`** — today's app, in the five folders below; its client package (Python), in
+  `apps/projects/libs/client/`, which its backend takes by path; and its docs, in
   `apps/projects/docs/`; `docs/` has those on the whole repository. A path in either, or further down
   this file, that begins with one of the five, as `backend/app/`, counts from here. A command has the
   path from the root. In a file under `apps/projects/`, `docs/ui.md` counts from here too, and a doc of
@@ -88,16 +89,16 @@ The databases stay as they are. This section goes once no environment has the ol
 Everything builds through `kc project build|test|lint|setup`, run **from the repo root** — those
 verbs are cwd-bound. The toolchain lives in the `modern-app` sidecar, so ad-hoc `uv`/`pnpm` commands
 need `cexec modern-app`, and `go` ones `cexec go`. The root, `pilot-platform`, `moves/`, `backend/`,
-`collector/`, Core's backend and its client package are uv projects, each with its own `uv.lock`,
+`collector/`, Core's backend and the two client packages are uv projects, each with its own `uv.lock`,
 and every lock is committed, because CI and the images sync `--locked`; a lock names the
-dependencies of what its project takes by path too, so one that the collector gains is locked in the
-backend's as well, one that Core's client package or `pilot-platform` gains in both backends', and one
-that `pilot-ui` gains in the `pnpm-lock.yaml` of each frontend that takes it.
+dependencies of what its project takes by path too, so one that the collector or today's client package
+gains is locked in the backend's as well, one that Core's client package or `pilot-platform` gains in
+both backends', and one that `pilot-ui` gains in the `pnpm-lock.yaml` of each frontend that takes it.
 `scripts/dev.py` starts the dev stack, today's app and Core's backend, and `scripts/dev.py stop`
 stops it from another shell. After a backend API change, `scripts/regenerate-openapi.py --frontend`,
-with `--app core` for Core's, refreshes the OpenAPI cache, the backend's file in
-`backend/openapi-cache/` that the frontend reads through the symlink `frontend/openapi-cache`, and
-the client; Core has two such files, and today's frontend a copy of one
+with `--app core` for Core's, refreshes the OpenAPI cache, the backend's two files in
+`backend/openapi-cache/`, and the client, which is made from `openapi.json` through the symlink
+`frontend/openapi-cache`; Core has two such files too, and today's frontend a copy of one
 ([`apps/core/docs/api.md`](apps/core/docs/api.md)). A backend test fails while a committed one is
 stale. `cexec modern-app python3 scripts/check_updates.py` reports the dependencies with a newer
 release, major, minor and patch, in every component it finds.
@@ -262,6 +263,8 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 - [`apps/core/docs/channels.md`](apps/core/docs/channels.md): the channels, by which an app's backend tells the open pages at once of a change.
 - [`apps/core/docs/what-stands.md`](apps/core/docs/what-stands.md): the badges and the conditions, which the apps send Core as whole lists.
 - [`apps/core/docs/client-package.md`](apps/core/docs/client-package.md): Core's client package, by which another app checks a sign-in, calls Core and sends to the pages.
+- [`apps/projects/docs/external-api.md`](apps/projects/docs/external-api.md): the app's external API: what the other apps and the tools call as a service, who gets in, and how a work item stands now.
+- [`apps/projects/docs/client-package.md`](apps/projects/docs/client-package.md): the app's client package, by which they make those calls.
 - [`apps/projects/docs/core.md`](apps/projects/docs/core.md): Core as today's app uses it: its copy of the Users and what it does where the two don't fit.
 - [`apps/projects/docs/sign-in.md`](apps/projects/docs/sign-in.md): who can use Pilot, what today's app checks, how its page stays signed in and the handle step.
 - [`apps/projects/docs/ui.md`](apps/projects/docs/ui.md): the UI's shell, theme, size, keys, a page that is hidden, and the app's shared pieces.

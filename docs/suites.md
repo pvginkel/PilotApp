@@ -29,11 +29,11 @@ with no colon in its name is the repository's own**: `root`, its scripts, its se
 pipeline; a library of the top-level `libs/` by its name, `pilot-platform` and `pilot-ui`; and
 `moves`, [the moves of data](data-moves.md) from one app to another. **A library in an app's `libs/`
 is `<app>-libs:<library>`** (D470), a group beside the app, so that a gate on a change of it runs its
-own tests and none of the app's: Core's client package is `core-libs:client`. What it breaks in an app
-that uses it is found by [the build](deployment.md#the-parts-a-build-runs). **`docs` before the colon
-is a group and no app** (D440): `docs:core` is `apps/core/docs/`, `docs:projects` is
-`apps/projects/docs/`, `docs:root` the repository's `docs/`, and an app's new `docs/` folder comes
-with its `docs:<app>`. They have a lint and no test: the check of the links
+own tests and none of the app's: Core's client package is `core-libs:client`, and today's app's
+`projects-libs:client`. What it breaks in an app that uses it is found by [the
+build](deployment.md#the-parts-a-build-runs). **`docs` before the colon is a group and no app** (D440):
+`docs:core` is `apps/core/docs/`, `docs:projects` is `apps/projects/docs/`, `docs:root` the
+repository's `docs/`, and an app's new `docs/` folder comes with its `docs:<app>`. They have a lint and no test: the check of the links
 (`scripts/check-doc-links.py`), over every page of the repository in each, since the pages link to
 each other across the folders, the [look for a committed transcript](#the-roots-own-suite), and in
 `docs:root` also the check of the [architecture model](deployment.md#the-architecture-model). `root`
@@ -52,7 +52,7 @@ tests](#the-tests-a-gate-selects), whose green is never taken for a full run's. 
 for](deployment.md#the-parts-a-build-runs). A session that reads a count reads it off the log of the
 driver's run, which the row it is given names, so that a suite that collected nothing is not taken for
 a green one. A test log ends on its suite's count: the backend's, the collector's, the root's, Core's
-backend's, its client package's, `pilot-platform`'s and the moves' `N passed in …`, Playwright's
+backend's, the two client packages', `pilot-platform`'s and the moves' `N passed in …`, Playwright's
 `N skipped` and `N passed (…)`, Core's frontend's the second, the frontend's unit suite's
 ([`unit-tests.md`](../apps/projects/docs/unit-tests.md)) and `pilot-ui`'s `Test Files  N passed (N)`
 and `Tests  N passed (N)`, its start and its duration after them, and the sidecar's and the editors'
@@ -110,10 +110,14 @@ in they run whole, list no reds and rerun no listed test. A flaky test is not fo
 since neither has the detect-flakes mode. The build runs both in one Job, in the stage `Test core`,
 where Playwright retries a red test twice.
 
-**Core's [client package](../apps/core/docs/client-package.md) has a suite of its own**,
-`core-libs:client`'s: a plain pytest on one process that needs no service and is over in seconds. It
-takes no lock, reads none of the driver's variables and finds out no flaky test either. The build
-runs it in its own pod, in the stage `Test core-client`.
+## The client packages' suites
+
+**Core's [client package](../apps/core/docs/client-package.md) and [today's
+app's](../apps/projects/docs/client-package.md) have a suite of their own each**, `core-libs:client`'s and
+`projects-libs:client`'s: a plain pytest on one process that needs no service and is over in seconds. It
+has what the package does by itself. Its calls are tested in the suite of the backend that they lead to.
+Neither takes the lock, reads the driver's variables or finds out a flaky test. The build runs them in its
+own pod, in the stages `Test core-client` and `Test projects-client`.
 
 ## The suites of the libraries and the moves
 
@@ -180,8 +184,8 @@ The driver sets two variables on the `kc project test` of a phase's gate, each t
 `DEV_CHANGED_FILES`, the paths the phase changed, and `DEV_NAMED_TESTS`, the tests its code-writers
 named in their verdicts, one a line. The backend's and the frontend's `test` verbs then run their
 selection in place of the suite. The frontend's unit suite, the collector's, the sidecar's and the
-editors' proxy's run whole, and so do [the root's own](#the-roots-own-suite), [Core's two and its
-client package's](#cores-suites) and [the libraries' and the
+editors' proxy's run whole, and so do [the root's own](#the-roots-own-suite), [Core's
+two](#cores-suites), [the client packages'](#the-client-packages-suites) and [the libraries' and the
 moves'](#the-suites-of-the-libraries-and-the-moves). A gate on the repository's own files alone, as
 `scripts/` or `.aiworkflowrc`, runs the root's suite and no other (D435), and one on a docs folder
 alone runs no suite: the lint of its component is all it has (D440).
@@ -331,7 +335,7 @@ verbs, and each suite once, directly, at its verb's settings, its counts read fr
 The backend runs on eight processes, Playwright at four workers on the test-mode build
 ([`ui.md`](../apps/projects/docs/ui.md#testing-it)), once the editors' proxy and the fake editor
 that its workers run are built, and the root's own suite, the two libraries', the moves', Core's
-two, its client package's, the frontend's unit suite, the collector, the sidecar and the editors'
+two, the two client packages', the frontend's unit suite, the collector, the sidecar and the editors'
 proxy as their verbs run them. A `kc project` verb prints its output only on failure, so read its
 exit code directly and never through a pipe; a direct run writes its output to a file under `tmp/`
 and has its exit code read beside it. `TEST_SUITE_LOCK_WAIT=1` has the backend's and Playwright's
@@ -348,6 +352,7 @@ cexec modern-app sh -c 'cd moves && uv run pytest' > tmp/suites/moves.log 2>&1; 
 cexec modern-app sh -c 'cd apps/core/backend && uv run pytest' > tmp/suites/core-backend.log 2>&1; echo "exit $?"; tail -1 tmp/suites/core-backend.log
 cexec modern-app sh -c 'cd apps/core/frontend && VITE_TEST_MODE=true pnpm build-fast && PLAYWRIGHT_PREVIEW_MODE=true pnpm playwright test' > tmp/suites/core-frontend.log 2>&1; echo "exit $?"; tail -4 tmp/suites/core-frontend.log
 cexec modern-app sh -c 'cd apps/core/libs/client && uv run pytest' > tmp/suites/core-client.log 2>&1; echo "exit $?"; tail -1 tmp/suites/core-client.log
+cexec modern-app sh -c 'cd apps/projects/libs/client && uv run pytest' > tmp/suites/projects-client.log 2>&1; echo "exit $?"; tail -1 tmp/suites/projects-client.log
 TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'cd apps/projects/backend && uv run pytest -n 8' > tmp/suites/backend.log 2>&1; echo "exit $?"; tail -1 tmp/suites/backend.log
 cexec modern-app sh -c 'cd apps/projects/collector && uv run pytest' > tmp/suites/collector.log 2>&1; echo "exit $?"; tail -1 tmp/suites/collector.log
 cexec go apps/projects/codeproxy/scripts/build.sh; echo "exit $?"

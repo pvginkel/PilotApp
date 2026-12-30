@@ -22,6 +22,7 @@ work it asks for by repository, never in the caller's environment.
 | Service | Does |
 |---|---|
 | `ConversationService` (`conversation_service.py`) | the opening, a message, the caller's interrupt and end, and a person's Stop |
+| `ConversationCallService` (`conversation_call_service.py`) | a caller's request, whichever of the API's addresses it came to: who calls and from where, and then the service that does it |
 | `ConversationReadService` (`conversation_read_service.py`) | whose a conversation is, the caller's list, the reply to the latest message, and one of a project's conversations as a person's Stop answers it |
 | `conversation_timeline.py` | a project's conversations as its timeline draws them: each one's place, its title and whether Pilot answers in it |
 | `ChatCloseService` (`chat_close_service.py`) | the close, a chat's and a conversation's ([`chats.md`](chats.md#the-close)) |
@@ -45,12 +46,17 @@ conversations and talks on in them.
 
 ## The routes
 
+The routes stand in two sets on the one service, `ConversationCallService`: these, which
+`pilot-projects` calls, and those of [the external API](external-api.md#the-conversations), at
+`/api/projects/pilot-conversations`, with shapes and a gate of their own.
+
 `backend/app/api/conversations.py`, behind the API's `editor` gate, is the service user's alone,
 its second write beside starting a project ([`sign-in.md`](sign-in.md#the-service-user)): a person
 is a `409`, "Cannot … because you do not call as a service user". Each reads where the call came
 from in its two headers, `X-Pilot-Environment`, the environment's id, and `X-Pilot-Session`, the
 session's name there, an empty one none, as `pilot-projects` forwards them
-([`mcp.md`](mcp.md#the-projects-surface)). A conversation is answered as `{id, project_id,
+([`mcp.md`](mcp.md#the-projects-surface); `calling_session`, `backend/app/api/calling_session.py`,
+reads them for both sets). A conversation is answered as `{id, project_id,
 environment, session, opened_at, closed_at, close_cause, turns, in_flight}`: the caller's
 environment's id and session's name, `opened_at` its Session's creation, `turns` the count of its
 Turns, and `in_flight` whether one is in flight, when it takes no message.
@@ -118,7 +124,7 @@ chat's does ([`usage.md`](usage.md)).
 
 ## The reply
 
-`ConversationReadService.reply`, the `response` route's, reads Pilot's reply to the caller's
+`ConversationReadService.reply`, the `response` routes', reads Pilot's reply to the caller's
 latest message as it stands, from that message's `send` record on, the server's follow-up turns
 after it among them:
 
@@ -126,8 +132,8 @@ after it among them:
   Turn since the message has an `error` or its start failed, its `start-failed` record read since
   the message; `interrupted` where the last Turn ended on an interrupted result or on none,
   stopped unsent or its environment stopped under it; and `done` otherwise;
-- `turn` is the caller's latest Turn's `seq`, the number the message's route answered, and none on
-  `running`;
+- `turn` is the caller's latest Turn's `seq`, the number the message's route answered; the `response`
+  route above leaves it out on `running`, and the external API's has it there too;
 - `text` is every main-thread text Pilot wrote since the message, in order, joined by
   `"\n\n---\n\n"`, KubeCoder's separator, an error's reason its last section, and none where
   there is none; on `running` it holds the texts so far.
@@ -239,7 +245,9 @@ project's route opens the conversation's transcript where a work item's session 
 [`work.md`](work.md#the-session-log)): off a phone in the session log's popover, over the tab the
 project's tab line showed last, and on a phone as a view pushed over the tabs
 ([`projects-screen.md`](projects-screen.md#a-project-on-a-phone)). The box's title and the line's title and Open
-go there, and on a phone a tap on the line ([`timeline.md`](timeline.md#the-timeline)). It reads the
+go there, and on a phone a tap on the line ([`timeline.md`](timeline.md#the-timeline)). The external
+API hands out the full address as the conversation's link (`conversation_link`,
+`backend/app/engine/permalinks.py`), which is no [permalink](permalinks.md). It reads the
 conversation from the timeline's read, so it moves as the timeline does, and an address that names
 no conversation of the project, or a read that failed, reads "The conversation did not load."
 
@@ -279,9 +287,10 @@ project's, the reply), `tests/services/test_conversation_timeline.py` (the title
 place's edges, whether Pilot answers, the title's moves), `TestConversations` in
 `timeline/test_timeline_service_work.py`, `TestConversation` in `brief/test_brief_service_definition_chat.py`,
 `TestCloseConversations` in `test_chat_close_service.py`, its use's `test_conversation_use.py`,
-`tests/api/conversations/` and
-`tests/api/test_project_conversations.py` (the Stop), `tests/models/test_conversation.py` and the
-revisions' tests, `tests/migrations/test_0043_conversations.py` and
+`tests/api/conversations/`,
+`tests/services/test_conversation_call_service.py`, the external API's in `tests/api/external/`
+([`external-api.md`](external-api.md#testing-it)), `tests/api/test_project_conversations.py` (the
+Stop), `tests/models/test_conversation.py` and the revisions' tests, `tests/migrations/test_0043_conversations.py` and
 `test_0063_a_conversation_on_the_timeline.py`; the tools are in
 `tests/pilot_mcp/` ([`mcp.md`](mcp.md#testing-it)). `tests/support/chats.py`'s
 `open_conversation(opener=)` writes a conversation with its first Turn, and `close_conversation`

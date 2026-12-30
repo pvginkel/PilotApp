@@ -58,7 +58,7 @@ the words say that a newer version is needed.
 ## A caller whom the copy doesn't have
 
 Somebody who has just chosen their handle at Core calls this backend before the event is here. So
-`PeopleService.find()` (`backend/app/services/people_service.py`), by which every route looks up who calls,
+`PeopleService.find()` (`backend/app/services/people_service.py`), by which a route looks up who calls,
 asks Core about a caller without a row, saves the answer in the copy in the call's own transaction, and
 goes on. A service user is known at its first call in the same way. The answer adds a User who isn't there
 and changes none, since an event that came before it may be the newer one.

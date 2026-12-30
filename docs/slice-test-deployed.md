@@ -414,6 +414,27 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
      https://pilot-dev.home/api/core/apps/projects/channels                     # 401 application/json
    ```
 
+   **The external API of today's app opens to nobody without a token, and its description to anyone**
+   ([`external-api.md`](../apps/projects/docs/external-api.md)). The stage answers the committed
+   description, `as committed: True`, and every call that it has, with an id of nobody's where one takes an
+   id, is a `401`:
+
+   ```bash
+   mkdir -p tmp/external-api
+   anyone https://pilot-dev.home/api/projects/docs/external/openapi.json > tmp/external-api/answered.json
+   python3 - <<'EOF'
+   import json, re
+   described = json.load(open('tmp/external-api/answered.json'))
+   print('as committed:', described == json.load(open('apps/projects/backend/openapi-cache/external.json')))
+   nobody = '00000000-0000-4000-8000-000000000000'
+   with open('tmp/external-api/calls', 'w') as calls:
+       for path, methods in described['paths'].items():
+           for method in methods:
+               print(method.upper(), re.sub('{.*?}', nobody, path), file=calls)
+   EOF
+   while read -r method path; do core "$method" "$path"; done < tmp/external-api/calls     # each 401
+   ```
+
 6. **Sign-in, as the test account.** `scripts/dev-sign-in.py` walks Core's sign-in as a browser
    does, through Keycloak's real login page, with the test account's username and password from
    `PILOT_DEV_TEST_USERNAME` and `PILOT_DEV_TEST_PASSWORD`, which this environment projects from its
@@ -561,6 +582,23 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
 
    So the renewal comes before each check, and inside a loop that waits, as in those below: such a
    loop may take a `401` for the answer that it waits for.
+
+   **The external API of today's app refuses a person**, by their sign-in in the cookies with a `401`, since
+   it reads none, and by their token in the header with a `403`. The calls are step 5's list, and none of
+   them makes anything, since the gate comes first:
+
+   ```bash
+   curl -s -m 20 -b $S -c $S -o /dev/null -X POST https://pilot-dev.home/api/core/ui/auth/renew
+   T=$(awk '$6 == "access_token" {print $7}' $S)
+   while read -r method path; do
+     printf '%s %s cookie ' "$method" "$path"
+     curl -s -m 10 -b $S -o /dev/null -w '%{http_code}' -X "$method" "https://pilot-dev.home$path"        # 401
+     curl -s -m 10 -o /dev/null -w ' token %{http_code}\n' -X "$method" -H "Authorization: Bearer $T" "https://pilot-dev.home$path"     # 403
+   done < tmp/external-api/calls
+   ```
+
+   What the calls answer a service can't be seen from here, since a service's secret can't be read from
+   here: that is the backend's suite's to prove.
 
    **Core gives the signed-in page its stream and what stands now**
    ([`channels.md`](../apps/core/docs/channels.md), [`what-stands.md`](../apps/core/docs/what-stands.md)).

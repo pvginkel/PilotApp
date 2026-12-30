@@ -18,7 +18,9 @@ projects too.
 The project list, one project's head and the start of a project answer at two addresses each, by one
 handler: under `/api/projects/ui`, as they are named here, for the screen, and under `/api/projects`
 for another program, `/api/projects/projects` and `/api/projects/projects/<id>`
-([`change-rules.md`](change-rules.md#the-apis-addresses)).
+([`change-rules.md`](change-rules.md#the-apis-addresses)). What a service reads of the projects through [the
+external API](external-api.md#the-projects) stands on the same functions, `ProjectService.listed` and `one`,
+which say what every viewer sees alike.
 
 - **`GET /api/projects/ui/projects`** answers `{projects: [tab]}`, the unarchived projects in the order they
   were created (`Project.number`); with `?archived=true`, the archived ones, in the same shape. A
@@ -129,9 +131,10 @@ them"; a switch `false` is as one not named.
 
 **By a call.** Called as a service user ([`sign-in.md`](sign-in.md)), as `pilot-projects`'
 `start_project` calls it ([`mcp.md`](mcp.md#the-projects-surface)), `POST /api/projects/projects`
-`{words, title?, for?, autopilot?, unattended?}` makes a call's draft
-(`ProjectService.create_by_call`): the service user its creator and no member of it; its members,
-from its creation, the person `for` names and every person whose switch *Join projects started on my
+`{words, title?, for?, autopilot?, unattended?}`, or [the external
+API's](external-api.md#the-start-of-a-project) `POST /api/projects/start`, makes a call's draft
+(`ProjectCallService.start`, `ProjectService.create_by_call`): the service user its creator and no
+member of it; its members, from its creation, the person `for` names and every person whose switch *Join projects started on my
 behalf* is on, in handle order, and nobody where there is neither; `title`, one line, in the draft's
 front matter, so that it names the project at once until Pilot writes its own; `autopilot` true
 writes `autopilot_on`, and `unattended` true `unattended_on`, in that order, by the service user at

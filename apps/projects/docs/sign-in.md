@@ -47,8 +47,11 @@ settings](core.md#as-whom-it-calls)).
   client outside the browser opens it with the bearer it calls the API with (`@reads_bearer`). The
   check runs only when a stream opens, so a stream already open stays open after its token expires.
   Before Core has answered, a connect fails with the `503`, and the browser tries again.
-- **Four surfaces are not a person's, and sit outside the API blueprint**, where the sign-in's gate
-  never sees them, and work without Core: the store's sync routes, behind the store's bearer
+- **The external API is a service's alone, and sits outside the API blueprint**, behind [a gate of its
+  own](external-api.md#who-gets-in): it goes by what Core gives as this one does, but reads the
+  `Authorization` header and never the cookie, and refuses a person's token with a `403`.
+- **Four more surfaces are not a person's, and sit outside the API blueprint** too, where neither gate
+  sees them, and work without Core: the store's sync routes, behind the store's bearer
   ([`sync.md`](sync.md)); the collector's routes, behind the collector's bearer
   ([`collection.md`](collection.md)); the tools' routes, the worker's `/tools/pilot-work/` and the
   brain's `/tools/pilot-store/`, behind the bearer Pilot minted for the session that calls
@@ -181,7 +184,9 @@ API's gate takes it unchanged, as it takes a person's: the stage's client in its
   `backend/app/services/every_person.py`).
 - **Its two writes** are New project's create, which makes a call's draft ([`projects.md`](projects.md)),
   and a conversation with Pilot, whose routes are a service user's alone and refuse a person, `409`
-  "Cannot … because you do not call as a service user" ([`conversations.md`](conversations.md)).
+  "Cannot … because you do not call as a service user" ([`conversations.md`](conversations.md)). The
+  external API has the same two, for any service that a User stands for
+  ([its page](external-api.md#who-gets-in)).
   Every write in a person's name refuses it (above), and so a service user is never a member;
   Undo, Resume and Retry name no person and take it as they take anyone. Pilot makes every adopted
   project in its name, its creator and the one transition's, the first service user made where the

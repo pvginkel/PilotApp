@@ -24,8 +24,8 @@ sits, `start_project`, which starts a draft, the tools of a conversation
 with Pilot about one ([`conversations.md`](conversations.md)), and `load_workflow_views`, the
 workflow plugin's load of its views and ratios into the dashboard
 ([`dashboard.md`](dashboard.md#the-workflows-load)). Its callers present one
-shared token, and its tools call the API's routes for other programs, under `/api/projects`
-([`change-rules.md`](change-rules.md#the-apis-addresses)), as Pilot's service user
+shared token, and its tools call the API's routes for other programs, in their old form, under
+`/api/projects` ([`change-rules.md`](change-rules.md#the-apis-addresses)), as Pilot's service user
 ([below](#the-projects-surface)).
 
 ## The process

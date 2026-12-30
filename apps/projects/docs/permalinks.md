@@ -103,7 +103,9 @@ project's link ([`mcp.md`](mcp.md)). A push's title and text write each link as 
 ([`notifications.md`](notifications.md#an-items-notification)). A chat message's quote is the
 first link in its words to an item or a block of its project ([`chats.md`](chats.md#a-message)).
 `pilot-projects`' tools take a link wherever they take a project, and `read_file` reads the file
-that holds what one names ([`mcp.md`](mcp.md)).
+that holds what one names ([`mcp.md`](mcp.md)). The [external API](external-api.md) takes one wherever
+it takes a project, a work item or a file, and gives the full one of each project, item, open document
+and ask that it names.
 
 ## The landing
 

@@ -30,19 +30,25 @@ item. Every surface addresses by them.
 ## The API's addresses
 
 The API is under `/api/projects`, and who calls a route decides where under it the route stands
-(`apps/projects/backend/app/api/__init__.py`, D450, D451):
+(`apps/projects/backend/app/api/__init__.py`, D450, D451). What another program calls is in two forms: the
+[external API](external-api.md), which is for the other apps and the tools, and the old form, which the
+programs written before it call:
 
 | Address | Who calls it | Registered on |
 |---|---|---|
 | `/api/projects/ui` | the app's own screen | `ui_bp` |
-| `/api/projects` | another program: Pilot's MCP server, the collector, the store's sidecar, the tracker, the status-matrix glue | `api_bp`, or the app itself where the route checks a bearer of its own ([`sign-in.md`](sign-in.md#what-the-backend-checks)) |
+| `/api/projects` | another app or a tool, as a service and by [the client package](client-package.md) | `external_bp`, a [gate of its own](external-api.md#who-gets-in) over it |
+| `/api/projects` | another program, in the old form: Pilot's MCP server and the status-matrix glue; and the collector, the store's sidecar and the tracker | `api_bp`, or the app itself where the route checks a bearer of its own ([`sign-in.md`](sign-in.md#what-the-backend-checks)) |
 | `/api/projects/testing` | the suites, and the checks on `pilot-dev` | none of it answers on production |
 
-- **What the screen and another program both call stands at the address of each**, one handler with a
-  decorator of both blueprints. There are four: the project list, one project's head, the start of a
-  project and the event stream.
+- **A new call of another app or a tool goes into the external API**, whose page says [what one
+  needs](external-api.md#a-new-call).
+- **In the old form, what the screen and another program both call stands at the address of each**, one
+  handler with a decorator of both blueprints. There are four: the project list, one project's head, the
+  start of a project and the event stream.
 - **A new route of another program's is a line in `apps/projects/backend/tests/api/test_addresses.py`**,
-  which lists them all and is red without it.
+  which lists them all, the external API's by themselves, and is red without it and where two routes have
+  one address.
 - **There is no anonymous part.** People sign in at [Core](../../core/docs/sign-in.md). A route that
   anyone may call would be the first at `/api/projects/public`, where an app has that part of its
   API, and would bring the blueprint for it.
@@ -55,8 +61,9 @@ The API is under `/api/projects`, and who calls a route decides where under it t
   server answers one with a JSON `404`, `Resource not found`.
 - **The names in the frontend's generated client come from the addresses**
   (`apps/projects/frontend/scripts/generate-api.js`): a screen's by what follows `/api/projects/ui`,
-  another program's by what follows `/api`. So a route that moves renames its hook, its query key and
-  its types.
+  another program's of the old form by what follows `/api`. So a route that moves renames its hook, its
+  query key and its types. The external API is in [a description of its
+  own](external-api.md#the-description), and that client has none of it.
 
 What the site's page servers pass on is in
 [`deployment.md`](../../../docs/deployment.md#the-sites-door).
@@ -64,11 +71,12 @@ What the site's page servers pass on is in
 ## The surfaces
 
 Pilot's MCP tools, the sidecar protocol, the collector's protocol and its reading, the REST
-endpoints and the block DSL's package, `pilot-dsl`, are what other code is written against: the
-brain's skills and scripts in `pvginkel/PilotProjects`, the sessions Pilot injects its tools into,
-the Go sidecar, the collector and the UI. A running session keeps the tool definitions it loaded when
-it started. So a change to any of them is deliberate, pinned by a test and said in the slice's
-close-out report, [as every app's rule has
+endpoints, the client package of the external API and the block DSL's package, `pilot-dsl`, are what
+other code is written against: the brain's skills and scripts in `pvginkel/PilotProjects`, the sessions
+Pilot injects its tools into, the Go sidecar, the collector, the other apps and the UI. A running session
+keeps the tool definitions it loaded when it started, and the external API [only
+grows](external-api.md#the-calls). So a change to any of them is deliberate, pinned by a test and said in
+the slice's close-out report, [as every app's rule has
 it](../../../docs/change-discipline.md#the-surfaces-are-contracts).
 
 ## The dashboard and the main app import nothing of each other

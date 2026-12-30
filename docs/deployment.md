@@ -73,7 +73,7 @@ part named being of `projects`, today's app's:
    (`codeproxy/scripts/build.sh`, in the `golang` container). Every worker of the browser suite runs
    both, and the suite's Job has no Go to build them with, so they go to it with the tree
    ([`codeproxy.md`](../apps/projects/docs/codeproxy.md#the-fake-editor)).
-3. **`Test and build images`** starts fifteen stages at once, of which the unit suite's waits for
+3. **`Test and build images`** starts sixteen stages at once, of which the unit suite's waits for
    Playwright's to end. A red one stops no other, so a build's page names every failure:
    - `Test frontend`, the Playwright suite, once on a test-mode build under `vite preview`
      ([`ui.md`](../apps/projects/docs/ui.md#testing-it)), at four workers;
@@ -89,8 +89,9 @@ part named being of `projects`, today's app's:
    - `Test collector`, the collector's tests in the pod's `modern-app-toolchain` container, on the
      image the suites' Jobs run ([`collector.md`](../apps/projects/docs/collector.md#testing-it)). A red one shows in its
      stage's console alone: it is no JUnit suite of the build;
-   - `Test core-client`, the part `core-libs`: the tests of Core's [client
-     package](../apps/core/docs/client-package.md), in that container and no JUnit suite either;
+   - `Test core-client`, the part `core-libs`, and `Test projects-client`, the part `projects-libs`: the
+     tests of [Core's client package](../apps/core/docs/client-package.md) and of [today's
+     app's](../apps/projects/docs/client-package.md), in that container and no JUnit suite either;
    - `Test root`, of the root's part, the same way;
    - `Test pilot-platform`, `Test pilot-ui` and `Test moves`, of the root's part too: the tests of [the
      library of the events](events.md), of [the shared React parts](pilot-ui.md) and of [the moves of
@@ -116,11 +117,11 @@ part named being of `projects`, today's app's:
    creates a key, so the six keys stay in each file.
 
 **Five images are built with the repository's root as their context**: `pilot` and `pilot-core` for
-Core's client package and `pilot-platform`, which both backends take by path, the collector's for the
-packages it takes so, `pilot-ui` for the library of the same name ([`pilot-ui.md`](pilot-ui.md)) and
-the backend's OpenAPI documents, and `pilot-core-ui` so that it can take a library of the top-level
-`libs/` (D438). What such an image takes of the root is listed in the `Dockerfile.dockerignore` beside
-its `Dockerfile`, which kaniko goes by. The other two are built from their own folders. Lint holds
+Core's client package and `pilot-platform`, which both backends take by path, and `pilot` for today's
+app's client package too, the collector's for the packages it takes so, `pilot-ui` for the library of the
+same name ([`pilot-ui.md`](pilot-ui.md)) and the backend's OpenAPI documents, and `pilot-core-ui` so
+that it can take a library of the top-level `libs/` (D438). What such an image takes of the root is
+listed in the `Dockerfile.dockerignore` beside its `Dockerfile`, which kaniko goes by. The other two are built from their own folders. Lint holds
 what an image copies to its app and the libraries that the app uses
 ([`change-discipline.md`](change-discipline.md#what-an-app-takes-from-outside-its-folder)), so that a
 change that leaves an app's part out changes none of its images.
@@ -147,7 +148,7 @@ build aborts one still running, and Jenkins aborts one that takes over 60 minute
 **The halves of the backend's suite, the frontend's two suites, Core's two together,
 `pilot-platform`'s, `pilot-ui`'s and the moves' run in a pod of their own each**, a Kubernetes Job,
 through the pipeline library's `modernApp.testSuites`; each but the unit suite's and `pilot-ui`'s has
-a PostgreSQL in it. The other seven stages run in the build's one agent pod, which prefers srvk8s1,
+a PostgreSQL in it. The other eight stages run in the build's one agent pod, which prefers srvk8s1,
 the node for Jenkins' pods (D366).
 
 - **Playwright's**, `pilot-frontend-validation-<n>`, prefers srvk8s1 too, for the cores
@@ -199,12 +200,13 @@ owed too. What changed asks for:
 | Anything else, the `Jenkinsfile` among it | the root's part |
 
 - **A part is a group of components** in `.kubecoder/project.yaml`, by the word before the colon in
-  their names (D471): `projects`, `core` and `core-libs`, beside the root's. A file is that of the
-  innermost component whose folder it is in. So a change of a library of an app's runs the library's
-  own tests, and the app around it only where that app uses it. A change of Core's client package runs
-  `core-libs`, and `core` and `projects`, whose backends both take it, one of `pilot-platform` the
-  root's part and the same two, and one of `pilot-ui` the root's part and that of each app whose
-  frontend takes it.
+  their names (D471): `projects`, `projects-libs`, `core` and `core-libs`, beside the root's. A file is
+  that of the innermost component whose folder it is in. So a change of a library of an app's runs the
+  library's own tests, and the app around it only where that app uses it. A change of Core's client
+  package runs `core-libs`, and `core` and `projects`, whose backends both take it, one of today's app's
+  `projects-libs`, and `projects`, whose backend takes it, one of `pilot-platform` the root's part and
+  `core` and `projects`, and one of `pilot-ui` the root's part and that of each app whose frontend takes
+  it.
 - **A part runs whole or not at all.** The stages of one that does not run are left out, and turn
   nothing red.
 - **Who uses a library is read from the projects' own files**, a Python project's `pyproject.toml`
