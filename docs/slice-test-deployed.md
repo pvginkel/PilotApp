@@ -211,11 +211,13 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    ```
 
    **The answer has no `problems`.** It has them only while a part of the app reports one, and is
-   `degraded` then, still `200`. Both of these are findings here, but `core_connection` for as long
-   as Core itself has no ready pod and half a minute more:
+   `degraded` then, still `200`. Each of these is a finding here, but the first two for as long as
+   Core itself has no ready pod and half a minute more:
 
    - `core_connection`: the stream of Core's events isn't open. Today's app goes on with the Users
      it has;
+   - `core_channels`: the web socket isn't open on which today's app sends Core its events for the
+     pages. Those that come meanwhile are dropped;
    - `core_event`: it can't take an event of Core's, or the whole of Core's Users, and nothing
      behind it either. The words name whom it is about, and [the move's
      page](data-moves.md#where-cores-database-was-lost-or-set-back) has what to do.
@@ -268,6 +270,25 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
      after the app started. While the app has any trouble it tells nothing, a collector or a
      controller that is away among it, so without the pair look at its readiness first. A `403`
      there says that Core has another client for Projects than the one that calls.
+
+   **Today's app holds a web socket to Core**, on which its events go to Core's channels, and sends
+   Core its badge and its conditions as whole lists:
+
+   ```bash
+   cexec iac kubectl -n pilot-dev logs $POD -c backend | grep 'web socket to Core' | tail -n 3
+   cexec iac kubectl -n pilot-dev logs $CORE -c backend | grep -E 'projects has a web socket open|A web socket of projects has ended' | tail -n 3
+   cexec iac kubectl -n pilot-dev logs $POD -c backend | grep -E 'Core dropped an event|Dropped an event on|[Tt]he list of projects/' | tail -n 5
+   ```
+
+   - **The last line of the first is `The web socket to Core is open`,** and that of the second
+     `projects has a web socket open, and <n> streams of pages end for it`. Lines before them that say
+     that it is lost, can't be opened or has ended are those of a roll, of today's app or of Core.
+   - **The third prints nothing of an event.** One that Core dropped is a finding, and the line names
+     its channel. `Dropped an event on` a session's channel is none: such a record is larger than Core
+     takes, and the pages are told its number in its place.
+   - **A list that Core didn't take is in the third too,** as `The list of projects/chats isn't sent`,
+     or `projects/holding`. It is a finding where no `… is sent again` stands behind it. `Core refuses
+     the list of` one is a finding always, with Core's reason in it.
 
 4. **The secrets.** Ten ExternalSecrets, each `SecretSynced` and ready: `pilot-kubecoder`,
    `pilot-sync` and `pilot-vapid` (from `openbao-prd`, `eso/prd/pilot/dev/kubecoder`,
@@ -621,8 +642,8 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    It says `event: ready` with `data: {"heartbeat":5}` first, then some 17 heartbeats, and `exit 28` last,
    curl's own end after its 90 seconds. Any other exit is a stream that ended before. An opening of an app's
    web socket and a roll of Core end each stream, so one that ended is asked for again before it is a
-   finding. The two lists are empty where no app sent any. An event itself can't be sent from here: only an
-   app's own client opens its web socket, and that client's secret can't be read from here.
+   finding. The two lists have what stands now, which can be nothing. That an event, a badge and a condition
+   of today's app come out there is looked at with the store's update and behind it, below.
 
    **Somebody whom a check names on the record is made at Core, and waited for.** Core's testing
    route makes the person and answers `201`, or `409` where somebody has the handle already. They
@@ -766,11 +787,50 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    renew; curl -s -m 15 -b $S -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' \
      -d '{}' https://pilot-dev.home/api/projects/testing/store-update   # 201; with '{"lift": true}', 200
    SECONDS=0
+   at_core() { curl -s -m 10 -b $S https://pilot-dev.home/api/core/ui/conditions | python3 -c 'import json, sys; print([one["key"] for one in json.load(sys.stdin)["conditions"]])'; }
+   sleep 15; at_core                                                  # store_update among them
    until renew; curl -s -m 10 -b $S https://pilot-dev.home/api/projects/ui/conditions |
        python3 -c 'import json, sys; sys.exit("store_update" in [one["code"] for one in json.load(sys.stdin)["conditions"]])' ||
      [ $SECONDS -ge 900 ]; do sleep 5; done
+   sleep 1; at_core                                                   # and no more
    cexec iac kubectl -n pilot-dev logs $POD -c backend | grep "The store's update"   # stopped, reset, reconciled, retried, lifted
    ```
+
+   **Core has the conditions of today's app** ([`what-stands.md`](../apps/core/docs/what-stands.md)), so
+   `at_core` lists `store_update` for as long as the update stands. Today's app tells of it at its timer's
+   next tick, which comes within ten seconds. Another key there is another condition that holds, as
+   `outage`, `week_halt` or `five_hour_halt`. None of these can be brought about from here.
+
+   **An event of today's app and its badge come out of Core's side.** A message in a chat with Pilot gives
+   both: `standalone_chat_changed` on the channel `projects/chats` for each move of the chat, and the entry
+   `chat` in the badges two seconds after the reply ended, for as long as the account hasn't read it. The
+   store's session answers it, so it goes behind the store's update where there is one. Whatever the account
+   has unread from an earlier check is read first:
+
+   ```bash
+   P=https://pilot-dev.home/api/projects/ui; U=https://pilot-dev.home/api/core/ui
+   renew() { curl -s -m 20 -b $S -c $S -o /dev/null -X POST $U/auth/renew; }
+   dots() { printf '%s ' "$(date +%T.%1N)"; curl -s -m 10 -b $S $U/badges; echo; }
+   unread() { curl -s -m 20 -b $S "$P/chat?limit=200" | python3 -c 'import json, sys; print(*(chat["id"] for chat in json.load(sys.stdin)["chats"] if chat["unread"]))'; }
+   mark_read() { curl -s -m 10 -b $S -o /dev/null -w 'read %{http_code}\n' -X PUT "$P/chat/$1/read"; }
+   renew; for id in $(unread); do mark_read "$id"; done; sleep 1; dots          # {"entries":[]}
+   curl -sN -m 900 -b $S "$U/sse/stream?request_id=chats&channel=projects/chats" > tmp/dev-session/chats & STREAM=$!
+   sleep 3
+   CHAT=$(curl -s -m 30 -b $S -H 'Content-Type: application/json' -d '{"kind": "pilot", "words": "Say hello in one word."}' $P/chat |
+     python3 -c 'import json, sys; print(json.load(sys.stdin)["id"])')
+   SECONDS=0; until grep -q '"turn_ended"' tmp/dev-session/chats || [ $SECONDS -ge 600 ]; do sleep 0.1; done; renew
+   for look in 1 2 3 4 5 6 7 8; do dots; sleep 0.5; done                        # [] at first, then ["chat"]
+   renew; mark_read "$CHAT"; sleep 1; dots                                      # read 200, {"entries":[]}
+   kill $STREAM; grep "$CHAT" tmp/dev-session/chats
+   ```
+
+   - **The last line prints the chat's events,** each with `"type":"standalone_chat_changed"` and
+     `"channel":"projects/chats"`: a `change` of `made` first, then `turn_ended`, and `titled` where the
+     chat got another title. The read mark's isn't among them, since it goes on a channel of its person's.
+   - **The dot comes some two seconds behind `turn_ended`** and is gone a second after the read mark.
+   - **No `turn_ended` in ten minutes** is a stream that ended or a chat that got no reply: a roll ends the
+     stream, and `GET $P/chat/$CHAT` says whether the chat is still `answering`. Both are looked at before
+     it is a finding of the events.
 
 8. **The builds.** Each of `PilotApp/Build-Main` and `AaC/PilotApp` has a green latest build, and
    `AaC/PilotDeploy` too where a first deploy pushed `prd` (its step 2). `PilotApp/Promote-PRD` has
