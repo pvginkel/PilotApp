@@ -113,7 +113,8 @@ class CountsStarter:
         self, task: BaseTask, subject: str | None, stream: str | None, **kwargs: Any
     ) -> TaskStartResponse:
         """`task` started for the caller `subject` with `kwargs`, and
-        cancelled when the stream `stream` ends, where one is named.
+        cancelled when the stream `stream` ends, where one is named. Its
+        events have that name with them.
 
         Raises:
             StreamNotConnectedException: this process holds no stream
@@ -128,7 +129,9 @@ class CountsStarter:
                 raise StreamNotConnectedException(
                     f"start the dashboard's counts on SSE connection {stream}"
                 )
-            started = self._tasks.start_task(task, caller_subject=subject, **kwargs)
+            started = self._tasks.start_task(
+                task, caller_subject=subject, request_id=stream, **kwargs
+            )
             self._asked[stream] = {
                 *self._running(self._asked.get(stream, set())),
                 started.task_id,

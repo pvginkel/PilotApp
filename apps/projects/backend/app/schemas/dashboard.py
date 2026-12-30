@@ -687,7 +687,8 @@ class CountsQuerySchema(StateQuerySchema):
         None,
         description=(
             "The SSE stream the page asks on, its request id: the task is "
-            "cancelled when it ends"
+            "cancelled when it ends. The task's events go on Core's channel "
+            "`projects/page-<request_id>/tasks` too"
         ),
     )
 

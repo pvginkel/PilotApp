@@ -3895,7 +3895,7 @@
               }
             ],
             "default": null,
-            "description": "The SSE stream the page asks on, its request id: the task is cancelled when it ends",
+            "description": "The SSE stream the page asks on, its request id: the task is cancelled when it ends. The task's events go on Core's channel `projects/page-<request_id>/tasks` too",
             "title": "Request Id"
           },
           "state": {
@@ -45586,7 +45586,7 @@
             }
           },
           {
-            "description": "The SSE stream the page asks on, its request id: the task is cancelled when it ends",
+            "description": "The SSE stream the page asks on, its request id: the task is cancelled when it ends. The task's events go on Core's channel `projects/page-<request_id>/tasks` too",
             "in": "query",
             "name": "request_id",
             "required": false,
@@ -45600,7 +45600,7 @@
                 }
               ],
               "default": null,
-              "description": "The SSE stream the page asks on, its request id: the task is cancelled when it ends",
+              "description": "The SSE stream the page asks on, its request id: the task is cancelled when it ends. The task's events go on Core's channel `projects/page-<request_id>/tasks` too",
               "title": "Request Id"
             }
           }
@@ -45687,7 +45687,7 @@
             }
           },
           {
-            "description": "The SSE stream the page asks on, its request id: the task is cancelled when it ends",
+            "description": "The SSE stream the page asks on, its request id: the task is cancelled when it ends. The task's events go on Core's channel `projects/page-<request_id>/tasks` too",
             "in": "query",
             "name": "request_id",
             "required": false,
@@ -45701,7 +45701,7 @@
                 }
               ],
               "default": null,
-              "description": "The SSE stream the page asks on, its request id: the task is cancelled when it ends",
+              "description": "The SSE stream the page asks on, its request id: the task is cancelled when it ends. The task's events go on Core's channel `projects/page-<request_id>/tasks` too",
               "title": "Request Id"
             }
           }

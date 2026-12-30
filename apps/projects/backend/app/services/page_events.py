@@ -15,6 +15,12 @@ from app.services.sse_connection_manager import SSEConnectionManager, Target
 from app.services.task_service import TaskCaller, task_event_target
 
 
+def tasks_channel(request_id: str) -> str:
+    """The channel of Core's that the events of the tasks go on which a page asked for with
+    this id."""
+    return f"projects/page-{request_id}/tasks"
+
+
 class PageEvents:
     """Hands each event to today's stream and to Core."""
 
@@ -50,11 +56,14 @@ class PageEvents:
             self._channels.send(channel, event_name, payload)
 
     def send_task_event(self, caller: TaskCaller, payload: dict[str, Any]) -> None:
-        """Send a task's event to whoever started the task: on today's stream."""
+        """Send a task's event to whoever started the task: on today's stream by who they are,
+        and to Core by the id that their page gave as it asked. The page draws that at random,
+        so nobody else asks for the channel. Without one the event is for none."""
+        asked_with = caller.request_id
         self.send(
             [task_event_target(caller.subject)],
             payload,
             "task_event",
             "task",
-            channel=None,
+            channel=None if asked_with is None else tasks_channel(asked_with),
         )
