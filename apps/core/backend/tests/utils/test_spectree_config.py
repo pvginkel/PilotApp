@@ -35,7 +35,7 @@ def app_of_ships(monkeypatch: pytest.MonkeyPatch) -> Flask:
     app = Flask(__name__)
     api = spectree_config.configure_spectree(app)
 
-    def answers(rule: str, schema: type[BaseModel]) -> None:
+    def answers(rule: str, schema: type[BaseModel], **options: Any) -> None:
         def view() -> Any:
             return {}
 
@@ -43,6 +43,7 @@ def app_of_ships(monkeypatch: pytest.MonkeyPatch) -> Flask:
             rule,
             endpoint=rule.strip("/").replace("/", "_"),
             view_func=api.validate(resp=Response(HTTP_200=schema))(view),
+            **options,
         )
 
     answers("/api/core/ships", ShipSchema)
@@ -50,6 +51,8 @@ def app_of_ships(monkeypatch: pytest.MonkeyPatch) -> Flask:
     answers("/api/core/ui/badges", BadgeSchema)
     answers("/api/core/testing/badges", BadgeSchema)
     answers("/health/readyz", ProbeSchema)
+    answers("/api/core/ships/calls", HarbourSchema, websocket=True)
+    answers("/health/calls", ProbeSchema, websocket=True)
     return app
 
 
@@ -77,6 +80,8 @@ class TestConfigureSpectree:
         assert document["info"]["title"] == "pilot-core API"
         assert set(document["paths"]) == {
             "/api/core/ships",
+            # A web socket's, which is asked for by a call too.
+            "/api/core/ships/calls",
             "/api/core/public/harbours",
         }
         assert _shapes(document) == {

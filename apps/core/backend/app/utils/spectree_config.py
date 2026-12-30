@@ -10,11 +10,14 @@ the metrics and the tests' endpoints are of neither API and in neither.
 import json
 import logging
 import re
+from collections.abc import Iterator
 from typing import Any
 
 from flask import Flask, redirect
 from spectree import SecurityScheme, SecuritySchemeData, SpecTree
 from spectree.models import SecureType
+from spectree.plugins.flask_plugin import FlaskPlugin
+from werkzeug.routing import Rule
 
 from app.consts import API_DESCRIPTION, API_TITLE, PROJECT_NAME
 
@@ -29,6 +32,17 @@ api: SpecTree = None  # type: ignore
 
 # Security scheme name used across the OpenAPI spec
 BEARER_AUTH_SCHEME_NAME = "BearerAuth"
+
+
+class _EveryRoute(FlaskPlugin):
+    """Spectree on Flask, but that it describes the route of a web socket too, by the call
+    that asks for one and by how that is answered. Spectree itself leaves it out."""
+
+    def find_routes(self) -> Iterator[Rule]:
+        yield from super().find_routes()
+        for rule in self.get_current_app().url_map.iter_rules():
+            if rule.websocket:
+                yield rule
 
 
 class _Description(SpecTree):
@@ -103,7 +117,7 @@ def configure_spectree(app: Flask) -> SpecTree:
 
     # Create Spectree instance with Flask backend
     api = SpecTree(
-        backend_name="flask",
+        backend=_EveryRoute,
         validation_error_status=400,
         security_schemes=[bearer_scheme],
     )
