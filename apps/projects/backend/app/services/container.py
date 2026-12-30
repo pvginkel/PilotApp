@@ -52,6 +52,7 @@ from app.services.container_process import (
 from app.services.conversation_call_service import ConversationCallService
 from app.services.conversation_read_service import ConversationReadService
 from app.services.conversation_service import ConversationService
+from app.services.core_badges import CoreBadges
 from app.services.core_conditions import CoreConditions
 from app.services.dashboard_store_service import DashboardStoreService
 from app.services.draft_service import DraftService
@@ -781,6 +782,15 @@ class ServiceContainer(ProcessLayer):
     standalone_chat_read_service = providers.Factory(
         StandaloneChatReadService, db=ProcessLayer.db_session, container=__self__
     )
+    # Chat's dot as Core has it, for the navigation of every page; it hears STARTUP
+    # once it is built, and each move of a chat's calls it
+    core_badges = providers.Singleton(
+        CoreBadges,
+        container=__self__,
+        core_service=ProcessLayer.core_service,
+        lifecycle_coordinator=ProcessLayer.lifecycle_coordinator,
+    )
+    register_for_background_startup(lambda c: c.core_badges())
     # A calling session's conversation with a project's brain (F150.10)
     conversation_service = providers.Factory(
         ConversationService,

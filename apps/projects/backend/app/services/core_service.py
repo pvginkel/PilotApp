@@ -1,12 +1,22 @@
 """Core, as this app calls it: at one address, and signed in as itself."""
 
 from collections.abc import Callable, Iterable
+from uuid import UUID
 
 from pilot_core_client.channel_sender import ChannelSender
 from pilot_core_client.core import Core
 from pilot_core_client.kept import KeptToken
-from pilot_core_client.list_sender import ListSender, conditions_sender
-from pilot_core_client.lists import ConditionSchema, ConditionsSchema
+from pilot_core_client.list_sender import (
+    ListSender,
+    badges_sender,
+    conditions_sender,
+)
+from pilot_core_client.lists import (
+    BadgeSchema,
+    BadgesSchema,
+    ConditionSchema,
+    ConditionsSchema,
+)
 from pilot_core_client.people import UserSchema, UsersSchema
 
 _THIS_APP = "projects"
@@ -75,6 +85,26 @@ class CoreService:
             end_problem=end_problem,
             retry=retry,
             first_pause=first_pause,
+        )
+
+    def badges_sender(
+        self,
+        source: str,
+        read: Callable[[UUID | None], Iterable[BadgeSchema]],
+        *,
+        every: float,
+        retry: float,
+    ) -> ListSender[BadgesSchema]:
+        """What sends the badges of a source of this app's, which is made once for each and
+        not started here. Its arguments are those of the client package's function."""
+        return badges_sender(
+            self._there(),
+            _THIS_APP,
+            source,
+            read,
+            token=self._token,
+            every=every,
+            retry=retry,
         )
 
     def conditions_sender(

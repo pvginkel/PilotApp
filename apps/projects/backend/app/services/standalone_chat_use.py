@@ -64,7 +64,8 @@ every person's connections once the transaction commits: a chat made, a turn
 begun, a turn ended, which a move of its run's state out of the turn tells,
 a failed send among them, a run closed, a title changed, and a chat bound to
 another environment, by a pick, the bind back or the store's switch. No
-project's event names a chat.
+project's event names a chat. Each of them has the dot of Chat sent to Core
+again (`core_badges.py`).
 """
 
 import uuid
@@ -468,6 +469,7 @@ class _Told:
     change: StandaloneChatChange
 
     def __call__(self) -> None:
+        self.container.core_badges().changed()
         payload = StandaloneChatChangedSchema(chat_id=self.chat_id, change=self.change)
         tell_every_person(
             self.container,

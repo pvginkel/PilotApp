@@ -430,7 +430,7 @@ class TestRequireCore:
                         "the job that tells Core how the app is",
                     )
                     log.wait_for("The web socket to Core is open")
-                    assert "list-of-projects/holding" in {
+                    assert {"list-of-projects/holding", "list-of-projects/chats"} <= {
                         thread.name for thread in threading.enumerate()
                     }
                     metrics = app.test_client().get("/metrics").get_data(as_text=True)
