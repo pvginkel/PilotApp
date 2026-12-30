@@ -1,9 +1,10 @@
 # Core's API
 
 Where a route of Core's stands, who may call it, and the two descriptions it is in. What the routes do
-is in [`sign-in.md`](sign-in.md), [`people.md`](people.md) and [`events.md`](events.md), and how another
-app's backend calls Core is in [`client-package.md`](client-package.md). A path here that begins with
-`backend/`, `frontend/` or `libs/` counts from `apps/core/`.
+is in [`sign-in.md`](sign-in.md), [`people.md`](people.md), [`events.md`](events.md),
+[`channels.md`](channels.md) and [`what-stands.md`](what-stands.md), and how another app's backend calls
+Core is in [`client-package.md`](client-package.md). A path here that begins with `backend/`, `frontend/`
+or `libs/` counts from `apps/core/`.
 
 ## The addresses
 
@@ -24,23 +25,26 @@ The API is under `/api/core`, and who calls a route decides where under it the r
   site calls one with its person's sign-in.
 - **A refusal** is a `401` without a good token, and a `403` for a person or a service without
   `editor`, and for a person's token at another app's address. While Core cannot check a token yet,
-  whoever brings one gets a [`503`](sign-in.md#while-keycloak-is-away).
+  whoever brings one gets a [`503`](sign-in.md#while-keycloak-is-away). A page's stream says its refusal [in
+  the stream](channels.md#a-pages-stream), and a web socket is refused by a plain answer before it opens.
 - **A route that says nothing of its callers is another service's**, so one that was registered on the
   wrong blueprint by mistake is open to no page and to nobody without a token.
 - **`@public`** (`backend/app/utils/auth.py`) takes one route out of the check. It is for one that
   checks its caller itself, or that anybody may call: `self`, `renew`, `login` and `logout` of the
-  sign-in's, the call for a token, and the two testing routes that make somebody.
+  sign-in's, the call for a token, a page's stream, and the two testing routes that make somebody.
 - **Which app calls is the client in its token** (`caller().app`, `backend/app/api/caller.py`), `None`
-  for a person. One route goes by it, [how an app is](events.md#how-the-apps-are), which that app alone
-  may tell.
+  for a person. The routes that an app calls about itself go by it, those under `/api/core/apps/<name>`:
+  only the app of that name gets in (`AppsService.require_itself`).
 
 Pilot's address leads to all of it, so any caller may be somebody on the internet: Core's page server
 passes `/api/core/` on to the backend beside it, and nothing else of that backend, neither its health
 nor its metrics nor its drain ([`deployment.md`](../../../docs/deployment.md#the-sites-door)).
 
 **The routes** are, at the screen's address, those of the sign-in and of the
-[person](people.md#a-persons-calls), the stage's facts, `ui-setup`, and the template's calls on a task,
-which belongs to whoever started it. For the other apps there are five:
+[person](people.md#a-persons-calls), [a page's stream](channels.md#a-pages-stream) with the call that changes
+its channels, [the badges and the conditions](what-stands.md#what-a-page-reads), the stage's facts,
+`ui-setup`, and the template's calls on a task, which belongs to whoever started it. For the other apps
+there are eight:
 
 | Route | What it is for |
 |---|---|
@@ -48,6 +52,8 @@ which belongs to whoever started it. For the other apps there are five:
 | `GET /api/core/people` | [the Users](people.md#for-the-other-apps), all of them or one |
 | `GET /api/core/events` | [the stream of Core's events](events.md#the-events) |
 | `GET /api/core/apps`, `PUT /api/core/apps/<name>` | [how the apps are](events.md#how-the-apps-are) |
+| `GET /api/core/apps/<name>/channels`, a web socket | [an app's events for the pages](channels.md#what-an-app-sends) |
+| `PUT /api/core/apps/<name>/badges`, `PUT /api/core/apps/<name>/conditions` | [what stands now](what-stands.md#a-list) |
 
 ## The two descriptions
 
@@ -75,8 +81,8 @@ Each of the two APIs has an OpenAPI description of its own (`backend/app/utils/s
 ## A new route
 
 It goes on the blueprint of who calls it, in `register_blueprints()` (`backend/app/startup.py`), and
-`api.validate` describes it. The stream of events is described alone and not validated, since the
-validator reads an answer to its end. Then:
+`api.validate` describes it. A stream, that of Core's events or a page's, is described alone and not
+validated, since the validator reads an answer to its end. Then:
 
 - **`backend/tests/api/test_addresses.py`** lists every route of the external API, `EXTERNAL`, and every
   one that asks for no credential, `PUBLIC`, and is red without a line for a new one.
@@ -85,3 +91,19 @@ validator reads an answer to its end. Then:
   and holds that each is refused where it should be. Its table `OPEN` has what answers anyone, each
   with its status.
 - **Its description** is written again, by the script above.
+
+### A route that takes a web socket
+
+It has `websocket=True` in its rule. It first refuses whom it refuses, and then returns what
+`run_web_socket(handle, max_size=…)` gives back (`backend/app/utils/web_socket.py`). `handle` gets the open
+web socket, a `Connection` of the library `websockets`, and its return ends it.
+
+- **`handle` is left by an exception, `ConnectionClosed`, where the other side ends the web socket or is
+  gone.** That is no error, so what has to be done at any end stands in a `finally`. Another error ends the
+  web socket with the code `1011`, and is in the log.
+- **The request lasts as long as the web socket.** It holds one of the server's threads for that time, and
+  would hold a connection to the database too. So nothing reads the database before `run_web_socket`.
+- **It works on both servers that Core runs on.** A stage has waitress
+  (`backend/app/utils/production_server.py`), which hands the route the socket of its request by a channel
+  class of Core's own, and the dev stack and the suites have Flask's own server. In `backend/tests/`,
+  `utils/test_web_socket.py` has its tests on both, by `SERVERS` of `support/servers.py`.

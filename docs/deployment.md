@@ -488,8 +488,10 @@ objects into each stage's namespace, and the status-matrix glue into production'
   (`chart/templates/core.yaml`). One pod, on Pilot's node, one at a time (`Recreate`), with no
   volume and no service account token. Its init container `migrate` applies the migrations of Core's
   own [database](#the-databases); `backend`, on the same image, is its Flask API on port 3521, which
-  has [Pilot's people](../apps/core/docs/people.md) and signs them in
-  ([`sign-in.md`](../apps/core/docs/sign-in.md)); and `ui`, an nginx on port 3520, is the page
+  has [Pilot's people](../apps/core/docs/people.md), signs them in
+  ([`sign-in.md`](../apps/core/docs/sign-in.md)), hands the apps' events on to the open pages
+  ([`channels.md`](../apps/core/docs/channels.md)) and keeps [what stands
+  now](../apps/core/docs/what-stands.md); and `ui`, an nginx on port 3520, is the page
   server that the site's address leads to ([below](#the-sites-door)). `backend` runs with `STAGE`,
   `HOMELAB_INTERNAL` and the shutdown budget that Pilot's has, a `SECRET_KEY` and a `DRAIN_AUTH_KEY`
   of its own, its database's settings and the sign-in's: `BASEURL` the stage's site, `OIDC_ENABLED`
@@ -541,7 +543,9 @@ which stands in front of the apps and passes on what is theirs (D416). Behind it
 in the same pod, and today's app, at the UI's nginx, `http://pilot`.
 
 - **What is under `/api/core/` is Core's API**, and goes to that backend ([the
-  addresses](../apps/core/docs/api.md)).
+  addresses](../apps/core/docs/api.md)), an app's web socket and a page's stream among it. A connection
+  there on which nothing was said for a minute is cut, so each of the two has [a sign of
+  life](../apps/core/docs/channels.md) far more often.
 - **It passes every other address on to today's app but the few it answers itself:** the API under
   `/api/projects/`, the page with each file of it, and the editors under `/code/`.
 - **It answers two things itself:** `/health`, its own health check, and a JSON `404`, `No app has

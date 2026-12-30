@@ -253,10 +253,12 @@ that they have already.
    it down and the one that starts it, are promotions, and [no other images may come in
    between](#on-production).
 
-Two things are different from the first time:
+Three things are different from the first time:
 
 - **When somebody was last seen is empty at Core** until they next open Pilot. Today's app has no copy
   of it.
+- **The [badges](../apps/core/docs/what-stands.md#the-tables) that Core had go** with the Users whom the
+  script replaces. Each app that sends some sends them again at its start.
 - **The line `Took Core's … Users` may not come.** Where today's app can go on from the last event that
   it handled, it asks for nobody. The other signs of [step 5](#5-everybody-is-there) count then.
 

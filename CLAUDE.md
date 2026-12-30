@@ -256,7 +256,9 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 - [`apps/core/docs/sign-in.md`](apps/core/docs/sign-in.md): the sign-in, which is Core's: Keycloak, the renewal, an app's own token and the test mode.
 - [`apps/core/docs/people.md`](apps/core/docs/people.md): the Users, who are Core's: a person's calls, the service user, the dev seed.
 - [`apps/core/docs/events.md`](apps/core/docs/events.md): Core's events, and what each app tells Core of how it is.
-- [`apps/core/docs/client-package.md`](apps/core/docs/client-package.md): Core's client package, by which another app checks a sign-in and calls Core.
+- [`apps/core/docs/channels.md`](apps/core/docs/channels.md): the channels, by which an app's backend tells the open pages at once of a change.
+- [`apps/core/docs/what-stands.md`](apps/core/docs/what-stands.md): the badges and the conditions, which the apps send Core as whole lists.
+- [`apps/core/docs/client-package.md`](apps/core/docs/client-package.md): Core's client package, by which another app checks a sign-in, calls Core and sends to the pages.
 - [`apps/projects/docs/core.md`](apps/projects/docs/core.md): Core as today's app uses it: its copy of the Users and what it does where the two don't fit.
 - [`apps/projects/docs/sign-in.md`](apps/projects/docs/sign-in.md): who can use Pilot, what today's app checks, how its page stays signed in and the handle step.
 - [`apps/projects/docs/ui.md`](apps/projects/docs/ui.md): the UI's shell, tokens, motion and shared pieces.

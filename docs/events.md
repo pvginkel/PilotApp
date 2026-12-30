@@ -3,7 +3,8 @@
 How an app tells the others of a change of its data, and how an app that keeps a copy of that data
 follows it. No app reads another's database. Core gives out events, on [its
 Users](../apps/core/docs/people.md), and [today's app follows
-it](../apps/projects/docs/core.md#the-copy-of-cores-users).
+it](../apps/projects/docs/core.md#the-copy-of-cores-users). What an app tells the open pages at once goes by
+[Core's channels](../apps/core/docs/channels.md), where one can be missed.
 
 It is all in `pilot-platform`, the Python library in `libs/python/pilot-platform`, imported as
 `pilot_platform`. It takes from no app and names none. So an app hands it whatever is its own: its

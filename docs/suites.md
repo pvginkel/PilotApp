@@ -92,8 +92,8 @@ alone](deployment.md#a-push-of-docs-alone) builds nothing that would find one be
 
 ## Core's suites
 
-**Core has two, and each runs whole on one process, in seconds.** `core:backend`'s is a plain
-pytest, on databases it makes on the environment's PostgreSQL. `core:frontend`'s is Playwright on a
+**Core has two, and each runs whole on one process, in a minute or two at most.** `core:backend`'s is a
+plain pytest, on databases it makes on the environment's PostgreSQL. `core:frontend`'s is Playwright on a
 build in test mode, each worker with a backend of Core's of its own. Core's frontend has no unit
 suite.
 

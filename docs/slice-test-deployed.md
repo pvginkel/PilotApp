@@ -388,14 +388,30 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    core POST /api/core/ui/auth/renew                      # 401
    core GET /api/core/ui/ui-setup                         # 401
    core GET /api/core/ui/people/self                      # 401
+   core GET /api/core/ui/badges                           # 401
+   core GET /api/core/ui/conditions                       # 401
+   core POST /api/core/ui/sse/channels                    # 401
    core POST /api/core/token                              # 401
    core GET /api/core/people                              # 401
    core GET /api/core/events                              # 401
    core GET /api/core/apps                                # 401
    core PUT /api/core/apps/projects                       # 401
+   core PUT /api/core/apps/projects/badges                # 401
+   core PUT /api/core/apps/projects/conditions            # 401
    core POST /api/core/testing/people                     # 401
    core POST /api/core/testing/service-users              # 401
    core POST /api/core/testing/auth/session               # 400
+   ```
+
+   Two refusals look otherwise. [A page's stream](../apps/core/docs/channels.md#a-pages-stream) says its own
+   in a `200`, and [the web socket of an app](../apps/core/docs/channels.md#what-an-app-sends) is refused by
+   a plain `401` where the call asks for one, and by a `400` where it doesn't:
+
+   ```bash
+   anyone() { curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none "$@"; }
+   anyone 'https://pilot-dev.home/api/core/ui/sse/stream?request_id=check'      # event: rejected, and data: {"status":401,"message":"UNAUTHORIZED"}
+   anyone -o /dev/null -w '%{http_code} %{content_type}\n' --http1.1 -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
+     https://pilot-dev.home/api/core/apps/projects/channels                     # 401 application/json
    ```
 
 6. **Sign-in, as the test account.** `scripts/dev-sign-in.py` walks Core's sign-in as a browser
@@ -545,6 +561,30 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
 
    So the renewal comes before each check, and inside a loop that waits, as in those below: such a
    loop may take a `401` for the answer that it waits for.
+
+   **Core gives the signed-in page its stream and what stands now**
+   ([`channels.md`](../apps/core/docs/channels.md), [`what-stands.md`](../apps/core/docs/what-stands.md)).
+   The stream is held for a minute and a half, past the minute after which the page server cuts a
+   connection on which nothing is said. A channel is added to it and taken away meanwhile:
+
+   ```bash
+   U=https://pilot-dev.home/api/core/ui
+   curl -s -m 20 -b $S -c $S -o /dev/null -X POST $U/auth/renew
+   curl -s -m 10 -b $S $U/badges; echo           # {"entries":[…]}
+   curl -s -m 10 -b $S $U/conditions; echo       # {"conditions":[…]}
+   (curl -sN -m 90 -b $S "$U/sse/stream?request_id=check&channel=core/conditions" > tmp/dev-session/stream; echo "exit $?" >> tmp/dev-session/stream) &
+   sleep 3
+   channels() { curl -s -m 10 -b $S -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' -d "$1" $U/sse/channels; }
+   channels '{"request_id": "check", "add": ["example/thing"], "drop": ["core/conditions"]}'     # 204
+   channels '{"request_id": "none", "add": ["example/thing"]}'                                   # 409: no such stream
+   wait; head -n 2 tmp/dev-session/stream; grep -c '^event: heartbeat' tmp/dev-session/stream; tail -n 1 tmp/dev-session/stream
+   ```
+
+   It says `event: ready` with `data: {"heartbeat":5}` first, then some 17 heartbeats, and `exit 28` last,
+   curl's own end after its 90 seconds. Any other exit is a stream that ended before. An opening of an app's
+   web socket and a roll of Core end each stream, so one that ended is asked for again before it is a
+   finding. The two lists are empty where no app sent any. An event itself can't be sent from here: only an
+   app's own client opens its web socket, and that client's secret can't be read from here.
 
    **Somebody whom a check names on the record is made at Core, and waited for.** Core's testing
    route makes the person and answers `201`, or `409` where somebody has the handle already. They
