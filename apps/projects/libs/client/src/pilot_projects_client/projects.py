@@ -120,7 +120,8 @@ class ProjectSchema(ListedProjectSchema):
     open_items: int = Field(
         description=(
             "How many of its items are open. Its opening isn't counted, and neither is"
-            " work that runs, that is `queued`, or that is `held` before its start"
+            " work that runs, that is `queued`, or that is `held` before its start. Work"
+            " between two of its turns is counted, though its state is `running` too"
         ),
         examples=[3],
     )
