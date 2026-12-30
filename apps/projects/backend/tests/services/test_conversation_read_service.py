@@ -40,6 +40,9 @@ from tests.support.chats import (
 
 OPENED = datetime(2026, 10, 12, 9, 0, tzinfo=UTC)
 
+BASE_URL = "http://localhost:3500"
+"""The app's public address in the suite's settings (`baseurl`)."""
+
 
 @pytest.fixture
 def reads(container: ServiceContainer) -> ConversationReadService:
@@ -128,6 +131,7 @@ class TestOwned:
 
         assert listed == ListedConversation(
             conversation=session.get_one(Conversation, run.id),
+            link=f"{BASE_URL}/projects/soup-club/conversations/{run.id}",
             opened_at=OPENED,
             turns=1,
             in_flight=False,
@@ -518,9 +522,7 @@ class TestReply:
 
         reply = reads.reply(talk.run.id, service_user, recipebox.id)
 
-        assert reply == Reply(
-            None, "running", "Reading the plan.\n\n---\n\nIt simmers."
-        )
+        assert reply == Reply(1, "running", "Reading the plan.\n\n---\n\nIt simmers.")
 
     def test_a_turn_in_flight_that_wrote_nothing_yet_has_no_text(
         self,
@@ -530,7 +532,7 @@ class TestReply:
         service_user: User,
     ) -> None:
         assert reads.reply(talk.run.id, service_user, recipebox.id) == Reply(
-            None, "running", None
+            1, "running", None
         )
 
     @pytest.mark.parametrize(
@@ -549,7 +551,7 @@ class TestReply:
         session.flush()
 
         assert reads.reply(talk.run.id, service_user, recipebox.id) == Reply(
-            None, "running", None
+            1, "running", None
         )
 
     def test_an_ended_turn_is_done_with_its_number_and_every_text_in_order(
@@ -603,7 +605,7 @@ class TestReply:
         talk.result("Proving.")
         done = reads.reply(talk.run.id, service_user, recipebox.id)
 
-        assert running == Reply(None, "running", None)
+        assert running == Reply(2, "running", None)
         assert done == Reply(2, "done", "Proving.")
 
     def test_the_servers_turn_after_the_message_is_of_its_reply(
@@ -625,7 +627,7 @@ class TestReply:
         talk.result("Saved.")
         done = reads.reply(talk.run.id, service_user, recipebox.id)
 
-        assert running == Reply(None, "running", "Saving the plan.")
+        assert running == Reply(1, "running", "Saving the plan.")
         assert done == Reply(1, "done", "Saving the plan.\n\n---\n\nSaved.")
 
     def test_a_turn_that_ended_in_error_is_an_error_ending_with_why(
@@ -773,7 +775,7 @@ class TestReply:
         talk.result(stopped=True)
         ended = reads.reply(talk.run.id, service_user, recipebox.id)
 
-        assert ending == Reply(None, "running", "Reading the plan.")
+        assert ending == Reply(1, "running", "Reading the plan.")
         assert ended == Reply(1, "interrupted", "Reading the plan.")
 
     def test_a_start_stopped_unsent_is_interrupted_with_no_text(
@@ -838,7 +840,7 @@ class TestReply:
         session.flush()
 
         assert reads.reply(talk.run.id, service_user, recipebox.id) == Reply(
-            None, "running", None
+            1, "running", None
         )
 
     def test_a_closed_conversation_answers_its_last_reply(

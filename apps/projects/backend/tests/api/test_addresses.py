@@ -67,11 +67,21 @@ EXTERNAL = BOTH | {
 sidecar, the tracker and the LED board, each written against these addresses."""
 
 SERVICES = {
+    "GET /files",
+    "GET /files/matches",
+    "GET /files/text",
     "GET /list",
+    "GET /pilot-conversations",
+    "GET /pilot-conversations/<uuid:conversation_id>",
+    "GET /pilot-conversations/<uuid:conversation_id>/response",
     "GET /project",
     "GET /project-items",
-    "POST /start",
     "GET /work-item",
+    "POST /pilot-conversations",
+    "POST /pilot-conversations/<uuid:conversation_id>/end",
+    "POST /pilot-conversations/<uuid:conversation_id>/interrupt",
+    "POST /pilot-conversations/<uuid:conversation_id>/messages",
+    "POST /start",
 }
 """What a service calls by the client package (`app/api/external/`), a gate and a
 description of their own over it. Each address is there for good, and was never

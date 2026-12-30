@@ -3,7 +3,6 @@ F150.11, F150.2; DB Conversation, assertions 334 to 337; V01, V04, V18): its
 next message, its interrupt, its end and the read of Pilot's reply, each the
 service user's alone and each answering to the environment that opened it."""
 
-import json
 import uuid
 from datetime import UTC, datetime
 
@@ -14,13 +13,13 @@ from sqlalchemy.orm import Session as DbSession
 
 from app.models import Conversation, Environment, Project, Turn, User
 from app.models.reference import CloseCause, SessionState
-from app.services.supervisor import LoopHandle
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.api.conversations.support import (
     HEADERS,
     OTHERS_HEADERS,
     ROOT,
     Services,
+    _answered,
     _closed,
     _made,
     _open,
@@ -57,20 +56,6 @@ def _row(db: DbSession, run_id: uuid.UUID) -> Conversation:
     return db.get_one(Conversation, run_id, populate_existing=True)
 
 
-def _says(text: str) -> str:
-    """A main-thread `assistant` line of the raw stream, one text."""
-    return json.dumps(
-        {
-            "type": "assistant",
-            "parent_tool_use_id": None,
-            "message": {
-                "role": "assistant",
-                "content": [{"type": "text", "text": text}],
-            },
-        }
-    )
-
-
 def _idle(
     client: FlaskClient,
     db: DbSession,
@@ -83,25 +68,8 @@ def _idle(
     store."""
     response = _open(client)
     assert response.status_code == 201, response.get_json()
-    clear_after_commit_callbacks()
     run_id = uuid.UUID(response.get_json()["id"])
-    starts, relays = services
-    starts.run(run_id, LoopHandle(f"start:{run_id}"))
-    clear_after_commit_callbacks()
-    run = _read(db, run_id)
-    assert run.controller_session is not None
-    fake.play(
-        STORE_ENVIRONMENT_ID,
-        run.controller_session,
-        [
-            json.dumps({"type": "system", "subtype": "init", "session_id": "thread-1"}),
-            *(_says(text) for text in texts),
-        ],
-    )
-    fake.finish(STORE_ENVIRONMENT_ID, run.controller_session, "success", "Done.")
-    relays.relay(run_id, LoopHandle(f"relay:{run_id}"))
-    clear_after_commit_callbacks()
-    assert _read(db, run_id).state_code == SessionState.IDLE
+    _answered(db, fake, services, run_id, *texts)
     return run_id
 
 

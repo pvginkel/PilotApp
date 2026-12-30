@@ -126,10 +126,14 @@ class ProjectSchema(ListedProjectSchema):
     )
 
 
-def _in_words(brief: str) -> str:
-    if not brief.strip():
+def _in_words(text: str) -> str:
+    if not text.strip():
         raise ValueError("It has no words")
-    return brief
+    return text
+
+
+Words = Annotated[str, AfterValidator(_in_words)]
+"""What somebody says to Pilot, which has words in it."""
 
 
 def _on_one_line(title: str) -> str:
@@ -141,7 +145,7 @@ def _on_one_line(title: str) -> str:
 class StartProjectSchema(BaseModel):
     """A project to start."""
 
-    brief: Annotated[str, AfterValidator(_in_words)] = Field(
+    brief: Words = Field(
         description="What the project is about: the first message to Pilot in it, word for word",
         examples=["Sort the inbox. Start with the oldest card."],
     )

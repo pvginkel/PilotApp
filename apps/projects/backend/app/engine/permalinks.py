@@ -31,6 +31,7 @@ BLOCKS = "blocks"
 PLAN = "plan"
 NOTES = "notes"
 ATTACHMENTS = "attachments"
+CONVERSATIONS = "conversations"
 
 ROLE_PATHS = {
     DocumentRole.DRAFT: "project",
@@ -65,6 +66,14 @@ def stage_link(base_url: str) -> str:
 def project_link(base_url: str, project: Project) -> str:
     """The project's link, its folder under the stage's address."""
     return f"{stage_link(base_url)}{folder(project)}"
+
+
+def conversation_link(
+    base_url: str, project: Project, conversation_id: uuid.UUID
+) -> str:
+    """The full link to a conversation's page, under its project's by its id.
+    It is no permalink: it names nothing that a link is drawn as (694)."""
+    return f"{project_link(base_url, project)}/{CONVERSATIONS}/{conversation_id}"
 
 
 def with_slug(key: str, title: str | None) -> str:

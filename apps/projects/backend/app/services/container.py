@@ -49,6 +49,7 @@ from app.services.container_process import (
     _background_starters,
     register_for_background_startup,
 )
+from app.services.conversation_call_service import ConversationCallService
 from app.services.conversation_read_service import ConversationReadService
 from app.services.conversation_service import ConversationService
 from app.services.dashboard_store_service import DashboardStoreService
@@ -790,7 +791,17 @@ class ServiceContainer(ProcessLayer):
     # A caller's conversations as it reads them, its own alone (F150.11), and
     # a project's as its people read them (F150.12)
     conversation_read_service = providers.Factory(
-        ConversationReadService, db=ProcessLayer.db_session
+        ConversationReadService,
+        db=ProcessLayer.db_session,
+        base_url=ProcessLayer.config.provided.baseurl,
+    )
+    # What a caller asks about its conversations, at whichever of the API's
+    # addresses
+    conversation_call_service = providers.Factory(
+        ConversationCallService,
+        project_service=project_service,
+        conversation_service=conversation_service,
+        conversation_read_service=conversation_read_service,
     )
 
     # The invented record: the dev stack's seed, loaded by `cli

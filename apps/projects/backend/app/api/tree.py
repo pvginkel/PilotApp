@@ -127,7 +127,7 @@ def read_text(
         query.path, query.start_line, query.end_line, query.tail_lines
     )
     return TreeTextSchema(
-        content=text.content,
+        content=text.numbered,
         sha256=text.sha256,
         total_count=text.total_count,
         limit_hit=text.limit_hit,

@@ -7,6 +7,7 @@ from app.engine.permalinks import (
     Address,
     attachment_link_path,
     block_path,
+    conversation_link,
     item_path,
     keys,
     links_in,
@@ -33,6 +34,16 @@ class TestComposing:
         )
         assert project_link(STAGE, Project(number=7, slug="tide-tables")) == (
             "https://pilot.example.com/projects/tide-tables"
+        )
+
+    def test_a_conversations_is_its_page_under_its_projects_by_its_id(self) -> None:
+        conversation = uuid.UUID("5e0c4c1e-6d5b-4f0e-9a51-7f1c4b9a2d10")
+
+        assert (
+            conversation_link(
+                STAGE, Project(number=7, slug="tide-tables"), conversation
+            )
+            == f"https://pilot.example.com/projects/tide-tables/conversations/{conversation}"
         )
 
     def test_an_id_takes_the_slug_of_its_title_at_most_40(self) -> None:

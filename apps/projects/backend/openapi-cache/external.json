@@ -64,6 +64,515 @@
         "title": "ApiErrorDetailsSchema",
         "type": "object"
       },
+      "ConversationSchema.0cb0868": {
+        "description": "A conversation with Pilot, as it stands.",
+        "properties": {
+          "close_cause": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it was closed, and none while it is open: `ended`, by the service that opened it; `timeout`, by Pilot, some time after its last turn; or `finished`, `reopened` or `archived`, when its project was",
+            "examples": [
+              "ended"
+            ],
+            "title": "Close Cause"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was closed, and none while it is open",
+            "examples": [
+              "2026-12-24T10:05:00Z"
+            ],
+            "title": "Closed At"
+          },
+          "environment": {
+            "description": "The id of the environment that opened it",
+            "examples": [
+              "example-harbour-1a2b3c"
+            ],
+            "title": "Environment",
+            "type": "string"
+          },
+          "id": {
+            "description": "The conversation's id, by which the next call takes it",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "link": {
+            "description": "The full link to its page",
+            "examples": [
+              "https://pilot.example.com/projects/recipe-box/conversations/0b0c4c1e-6d5b-4f0e-9a51-7f1c4b9a2d10"
+            ],
+            "title": "Link",
+            "type": "string"
+          },
+          "opened_at": {
+            "description": "When it was opened",
+            "examples": [
+              "2026-12-24T09:30:00Z"
+            ],
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "project_id": {
+            "description": "The id of the project it is about",
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "running": {
+            "description": "Whether a turn of it is under way, and it takes no message: one that waits to start, one that runs, or one that was stopped and hasn't ended yet",
+            "title": "Running",
+            "type": "boolean"
+          },
+          "session": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name of the session there that opened it, and none where the call gave none",
+            "examples": [
+              "tides"
+            ],
+            "title": "Session"
+          },
+          "turns": {
+            "description": "How many turns it has",
+            "examples": [
+              2
+            ],
+            "title": "Turns",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "link",
+          "project_id",
+          "environment",
+          "session",
+          "opened_at",
+          "closed_at",
+          "close_cause",
+          "turns",
+          "running"
+        ],
+        "title": "ConversationSchema",
+        "type": "object"
+      },
+      "ConversationsQuerySchema.0cb0868": {
+        "description": "Which of the calling environment's conversations are asked for.",
+        "properties": {
+          "project": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Those about one project: its id, its folder, the folder that it had as a draft, or a link to it or to anything of it. Without it, those about any",
+            "examples": [
+              "recipe-box"
+            ],
+            "title": "Project"
+          }
+        },
+        "title": "ConversationsQuerySchema",
+        "type": "object"
+      },
+      "ConversationsSchema.0cb0868": {
+        "description": "The conversations that were asked for, open and closed, all of them.",
+        "properties": {
+          "conversations": {
+            "description": "In the order they were opened",
+            "items": {
+              "$ref": "#/components/schemas/ConversationsSchema.0cb0868.ConversationSchema"
+            },
+            "title": "Conversations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "conversations"
+        ],
+        "title": "ConversationsSchema",
+        "type": "object"
+      },
+      "ConversationsSchema.0cb0868.ConversationSchema": {
+        "description": "A conversation with Pilot, as it stands.",
+        "properties": {
+          "close_cause": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it was closed, and none while it is open: `ended`, by the service that opened it; `timeout`, by Pilot, some time after its last turn; or `finished`, `reopened` or `archived`, when its project was",
+            "examples": [
+              "ended"
+            ],
+            "title": "Close Cause"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was closed, and none while it is open",
+            "examples": [
+              "2026-12-24T10:05:00Z"
+            ],
+            "title": "Closed At"
+          },
+          "environment": {
+            "description": "The id of the environment that opened it",
+            "examples": [
+              "example-harbour-1a2b3c"
+            ],
+            "title": "Environment",
+            "type": "string"
+          },
+          "id": {
+            "description": "The conversation's id, by which the next call takes it",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "link": {
+            "description": "The full link to its page",
+            "examples": [
+              "https://pilot.example.com/projects/recipe-box/conversations/0b0c4c1e-6d5b-4f0e-9a51-7f1c4b9a2d10"
+            ],
+            "title": "Link",
+            "type": "string"
+          },
+          "opened_at": {
+            "description": "When it was opened",
+            "examples": [
+              "2026-12-24T09:30:00Z"
+            ],
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "project_id": {
+            "description": "The id of the project it is about",
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "running": {
+            "description": "Whether a turn of it is under way, and it takes no message: one that waits to start, one that runs, or one that was stopped and hasn't ended yet",
+            "title": "Running",
+            "type": "boolean"
+          },
+          "session": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name of the session there that opened it, and none where the call gave none",
+            "examples": [
+              "tides"
+            ],
+            "title": "Session"
+          },
+          "turns": {
+            "description": "How many turns it has",
+            "examples": [
+              2
+            ],
+            "title": "Turns",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "link",
+          "project_id",
+          "environment",
+          "session",
+          "opened_at",
+          "closed_at",
+          "close_cause",
+          "turns",
+          "running"
+        ],
+        "title": "ConversationSchema",
+        "type": "object"
+      },
+      "FileQuerySchema.c58c468": {
+        "description": "Which file is asked for, and which lines of it: every one, those of a range, or the\nlast.",
+        "properties": {
+          "end_line": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The number of a range's last line, and the file's last without it",
+            "examples": [
+              60
+            ],
+            "title": "End Line"
+          },
+          "path": {
+            "description": "Its path from the root of the projects' files, as `recipe-box/items/3-the-palette.md` is, and never from `/`, or a link to a thing of a project, which names the file that has it",
+            "examples": [
+              "recipe-box/timeline.json",
+              "https://pilot.example.com/projects/recipe-box/items/3-the-palette"
+            ],
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          },
+          "start_line": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The number of a range's first line, and the file's first without it",
+            "examples": [
+              20
+            ],
+            "title": "Start Line"
+          },
+          "tail_lines": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "How many of the file's last lines are asked for. Not beside a range",
+            "examples": [
+              50
+            ],
+            "title": "Tail Lines"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "FileQuerySchema",
+        "type": "object"
+      },
+      "FileTextSchema.c58c468": {
+        "description": "The lines of a file that were asked for.\n\nA whole file has at most 128 KB, and a longer one is refused. A range and the last\nlines are cut at 2,000 lines and at 128 KB, which are counted with each line's number,\na colon, a space and a newline to it. A range keeps its start, and the last lines\nkeep their end.",
+        "properties": {
+          "cut": {
+            "description": "Whether there are fewer lines here than were asked for, by a limit",
+            "title": "Cut",
+            "type": "boolean"
+          },
+          "first_line": {
+            "description": "The number in the file of the first of them, from 1. Where there are none, it is where they would begin",
+            "examples": [
+              1
+            ],
+            "title": "First Line",
+            "type": "integer"
+          },
+          "line_cut": {
+            "description": "Whether the one line here is only a part of itself, since it is over 128 KB alone: its start, or its end where the last lines were asked for",
+            "title": "Line Cut",
+            "type": "boolean"
+          },
+          "lines": {
+            "description": "Each as it stands in the file, without the newline that ends it",
+            "examples": [
+              [
+                "# The palette",
+                "",
+                "Navy or sky."
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "sha256": {
+            "description": "The SHA-256 of the whole file, in hex",
+            "examples": [
+              "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+            ],
+            "title": "Sha256",
+            "type": "string"
+          },
+          "total_lines": {
+            "description": "How many lines the file has",
+            "examples": [
+              3
+            ],
+            "title": "Total Lines",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lines",
+          "first_line",
+          "total_lines",
+          "sha256",
+          "cut",
+          "line_cut"
+        ],
+        "title": "FileTextSchema",
+        "type": "object"
+      },
+      "FilesQuerySchema.c58c468": {
+        "description": "Which files are asked for.",
+        "properties": {
+          "pattern": {
+            "description": "A pattern that a file's path matches as a whole: `*` is any characters but `/`, `**` any folders, `?` one character, and `{a,b}` either of the two",
+            "examples": [
+              "**/timeline.json",
+              "recipe-box/items/*.md"
+            ],
+            "minLength": 1,
+            "title": "Pattern",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pattern"
+        ],
+        "title": "FilesQuerySchema",
+        "type": "object"
+      },
+      "FilesSchema.c58c468": {
+        "description": "The files that match, all of them.",
+        "properties": {
+          "paths": {
+            "description": "Each one's path from the root of the projects' files, as `recipe-box/items/3-the-palette.md` is, and never from `/`, by which the next call takes it, in the order of the paths",
+            "examples": [
+              [
+                "bike-log/timeline.json",
+                "recipe-box/timeline.json"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Paths",
+            "type": "array"
+          }
+        },
+        "required": [
+          "paths"
+        ],
+        "title": "FilesSchema",
+        "type": "object"
+      },
+      "FolderQuerySchema.c58c468": {
+        "description": "Which folder is asked for.",
+        "properties": {
+          "path": {
+            "default": "",
+            "description": "Its path from the root of the projects' files, as `recipe-box/items/3-the-palette.md` is, and never from `/`; the root itself without one",
+            "examples": [
+              "recipe-box/items"
+            ],
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "title": "FolderQuerySchema",
+        "type": "object"
+      },
+      "FolderSchema.c58c468": {
+        "description": "What a folder has in it, all of it.",
+        "properties": {
+          "entries": {
+            "description": "Its folders and then its files, each in the order of their names, whatever their case",
+            "items": {
+              "$ref": "#/components/schemas/FolderSchema.c58c468.EntrySchema"
+            },
+            "title": "Entries",
+            "type": "array"
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "title": "FolderSchema",
+        "type": "object"
+      },
+      "FolderSchema.c58c468.EntrySchema": {
+        "description": "A file or a folder that is in a folder.",
+        "properties": {
+          "is_folder": {
+            "description": "Whether it is a folder",
+            "title": "Is Folder",
+            "type": "boolean"
+          },
+          "path": {
+            "description": "Its path from the root of the projects' files, as `recipe-box/items/3-the-palette.md` is, and never from `/`, by which the next call takes it. A folder's ends with `/`",
+            "examples": [
+              "recipe-box/items/"
+            ],
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "is_folder"
+        ],
+        "title": "EntrySchema",
+        "type": "object"
+      },
       "ItemsQuerySchema.2250523": {
         "description": "Which items are asked for: those of one project.",
         "properties": {
@@ -950,6 +1459,133 @@
         "title": "ListedProjectSchema",
         "type": "object"
       },
+      "ReplySchema.0cb0868": {
+        "description": "What Pilot said to the last message of a conversation, as far as it is.",
+        "properties": {
+          "state": {
+            "description": "`running` while a turn of the conversation is under way, so that there may be more to come; `done`; `error`, where the turn failed; or `interrupted`, where it was stopped",
+            "examples": [
+              "done"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "All that Pilot wrote since the message, in order, with three dashes on a line of their own between one text and the next, and none where there is nothing. Where the turn failed, it ends with why",
+            "examples": [
+              "Reading the plan.\n\n---\n\nTwo of the five steps are done."
+            ],
+            "title": "Text"
+          },
+          "turn": {
+            "description": "The number of the turn that the message is, from 1",
+            "examples": [
+              2
+            ],
+            "title": "Turn",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "turn",
+          "state",
+          "text"
+        ],
+        "title": "ReplySchema",
+        "type": "object"
+      },
+      "SendMessageSchema.0cb0868": {
+        "description": "A message to Pilot in a conversation.",
+        "properties": {
+          "message": {
+            "description": "What to say to Pilot, word for word",
+            "examples": [
+              "How is the scaling going?"
+            ],
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "SendMessageSchema",
+        "type": "object"
+      },
+      "SentMessageSchema.0cb0868": {
+        "description": "A message that is in its conversation, whether or not it could be sent.",
+        "properties": {
+          "conversation": {
+            "description": "The conversation's id",
+            "format": "uuid",
+            "title": "Conversation",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why Pilot didn't get it, where its send failed, and none where it was sent. Its turn is over then, and the conversation takes the next message",
+            "title": "Error"
+          },
+          "turn": {
+            "description": "The number of the turn that it is, from 1",
+            "examples": [
+              2
+            ],
+            "title": "Turn",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "conversation",
+          "turn",
+          "error"
+        ],
+        "title": "SentMessageSchema",
+        "type": "object"
+      },
+      "StartConversationSchema.0cb0868": {
+        "description": "A conversation to start with its first message, and the project it is about.",
+        "properties": {
+          "message": {
+            "description": "What to say to Pilot, word for word",
+            "examples": [
+              "How is the scaling going?"
+            ],
+            "title": "Message",
+            "type": "string"
+          },
+          "project": {
+            "description": "The project's id, its folder, the folder that it had as a draft, or a link to it or to anything of it",
+            "examples": [
+              "recipe-box"
+            ],
+            "minLength": 1,
+            "title": "Project",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "project"
+        ],
+        "title": "StartConversationSchema",
+        "type": "object"
+      },
       "StartProjectSchema.b35d463": {
         "description": "A project to start.",
         "properties": {
@@ -1686,6 +2322,348 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/projects/files": {
+      "get": {
+        "description": "The list is whole, and the same for every caller. A file's path is refused with a `409`.",
+        "operationId": "get__api_projects_files",
+        "parameters": [
+          {
+            "description": "Its path from the root of the projects' files, as `recipe-box/items/3-the-palette.md` is, and never from `/`; the root itself without one",
+            "in": "query",
+            "name": "path",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "Its path from the root of the projects' files, as `recipe-box/items/3-the-palette.md` is, and never from `/`; the root itself without one",
+              "examples": [
+                "recipe-box/items"
+              ],
+              "title": "Path",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderSchema.c58c468"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List what is in a folder of the projects' files. Without a path that is their root, where every project has its folder, an archived one too.",
+        "tags": []
+      }
+    },
+    "/api/projects/files/matches": {
+      "get": {
+        "description": "The list is whole, and the same for every caller.",
+        "operationId": "get__api_projects_files_matches",
+        "parameters": [
+          {
+            "description": "A pattern that a file's path matches as a whole: `*` is any characters but `/`, `**` any folders, `?` one character, and `{a,b}` either of the two",
+            "in": "query",
+            "name": "pattern",
+            "required": true,
+            "schema": {
+              "description": "A pattern that a file's path matches as a whole: `*` is any characters but `/`, `**` any folders, `?` one character, and `{a,b}` either of the two",
+              "examples": [
+                "**/timeline.json",
+                "recipe-box/items/*.md"
+              ],
+              "minLength": 1,
+              "title": "Pattern",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilesSchema.c58c468"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Find the files whose path matches a pattern, among those of every project.",
+        "tags": []
+      }
+    },
+    "/api/projects/files/text": {
+      "get": {
+        "description": "The answer is the same for every caller. What is no file, a file that is no text, and a whole file of more than 128 KB are refused with a `409`.",
+        "operationId": "get__api_projects_files_text",
+        "parameters": [
+          {
+            "description": "Its path from the root of the projects' files, as `recipe-box/items/3-the-palette.md` is, and never from `/`, or a link to a thing of a project, which names the file that has it",
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "description": "Its path from the root of the projects' files, as `recipe-box/items/3-the-palette.md` is, and never from `/`, or a link to a thing of a project, which names the file that has it",
+              "examples": [
+                "recipe-box/timeline.json",
+                "https://pilot.example.com/projects/recipe-box/items/3-the-palette"
+              ],
+              "minLength": 1,
+              "title": "Path",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The number of a range's first line, and the file's first without it",
+            "in": "query",
+            "name": "start_line",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "The number of a range's first line, and the file's first without it",
+              "examples": [
+                20
+              ],
+              "title": "Start Line"
+            }
+          },
+          {
+            "description": "The number of a range's last line, and the file's last without it",
+            "in": "query",
+            "name": "end_line",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "The number of a range's last line, and the file's last without it",
+              "examples": [
+                60
+              ],
+              "title": "End Line"
+            }
+          },
+          {
+            "description": "How many of the file's last lines are asked for. Not beside a range",
+            "in": "query",
+            "name": "tail_lines",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "How many of the file's last lines are asked for. Not beside a range",
+              "examples": [
+                50
+              ],
+              "title": "Tail Lines"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileTextSchema.c58c468"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Read the text of a file, by its path or by a link: the whole of it, the lines of a range, or the last ones.",
+        "tags": []
+      }
+    },
     "/api/projects/list": {
       "get": {
         "description": "The list is whole, and the same for every caller.",
@@ -1757,6 +2735,670 @@
           }
         },
         "summary": "List the projects that Pilot manages: every one but the archived, or those alone.",
+        "tags": []
+      }
+    },
+    "/api/projects/pilot-conversations": {
+      "get": {
+        "description": "The list is whole. A call that names no environment has none.",
+        "operationId": "get__api_projects_pilot-conversations",
+        "parameters": [
+          {
+            "description": "Those about one project: its id, its folder, the folder that it had as a draft, or a link to it or to anything of it. Without it, those about any",
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Those about one project: its id, its folder, the folder that it had as a draft, or a link to it or to anything of it. Without it, those about any",
+              "examples": [
+                "recipe-box"
+              ],
+              "title": "Project"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationsSchema.0cb0868"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List the conversations that the calling environment opened, whichever session of it did, open and closed: those about one project, or about any.",
+        "tags": []
+      },
+      "post": {
+        "description": "The answer is there at once, with the first turn under way. The conversation is that of the environment which the call names, and a call that names none is refused with a `400`. A draft and an archived project take none. Each call starts one, one with the same words as the last too.",
+        "operationId": "post__api_projects_pilot-conversations",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartConversationSchema.0cb0868"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationSchema.0cb0868"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Start a conversation with Pilot about a project, with its first message.",
+        "tags": []
+      }
+    },
+    "/api/projects/pilot-conversations/{conversation_id}": {
+      "get": {
+        "description": "",
+        "operationId": "get__api_projects_pilot-conversations_{conversation_id}",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationSchema.0cb0868"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Read where a conversation stands: open or closed, how many turns it has, and whether one is under way.",
+        "tags": []
+      }
+    },
+    "/api/projects/pilot-conversations/{conversation_id}/end": {
+      "post": {
+        "description": "",
+        "operationId": "post__api_projects_pilot-conversations_{conversation_id}_end",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationSchema.0cb0868"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Close a conversation, a turn of it that is under way stopped first. One that is closed already stays as it was closed.",
+        "tags": []
+      }
+    },
+    "/api/projects/pilot-conversations/{conversation_id}/interrupt": {
+      "post": {
+        "description": "A turn that runs is still under way in the answer, until it has ended. Where there is no turn to stop, nothing changes.",
+        "operationId": "post__api_projects_pilot-conversations_{conversation_id}_interrupt",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationSchema.0cb0868"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Stop the turn of a conversation that is under way, and keep the conversation for the next message.",
+        "tags": []
+      }
+    },
+    "/api/projects/pilot-conversations/{conversation_id}/messages": {
+      "post": {
+        "description": "The answer is there as soon as the message is sent. One whose send failed is in the conversation all the same, so that is a `201` too, with the error in it. A closed conversation, and one with a turn under way, take no message.",
+        "operationId": "post__api_projects_pilot-conversations_{conversation_id}_messages",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendMessageSchema.0cb0868"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentMessageSchema.0cb0868"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Send Pilot the next message in a conversation.",
+        "tags": []
+      }
+    },
+    "/api/projects/pilot-conversations/{conversation_id}/response": {
+      "get": {
+        "description": "It is answered at once, with the text so far while the turn runs. So whoever waits for the whole reply asks again. A closed conversation answers its last one.",
+        "operationId": "get__api_projects_pilot-conversations_{conversation_id}_response",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplySchema.0cb0868"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Read what Pilot said to the last message of a conversation.",
         "tags": []
       }
     },

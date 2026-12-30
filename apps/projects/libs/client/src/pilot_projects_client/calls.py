@@ -2,11 +2,29 @@
 
 from dataclasses import dataclass, field
 from typing import Any
+from uuid import UUID
 
 import httpx
 from pydantic import BaseModel, ValidationError
 
+from pilot_projects_client.conversations import (
+    ConversationSchema,
+    ConversationsQuerySchema,
+    ConversationsSchema,
+    ReplySchema,
+    SendMessageSchema,
+    SentMessageSchema,
+    StartConversationSchema,
+)
 from pilot_projects_client.errors import NotLetInError, RefusedError, UnavailableError
+from pilot_projects_client.files import (
+    FileQuerySchema,
+    FilesQuerySchema,
+    FilesSchema,
+    FileTextSchema,
+    FolderQuerySchema,
+    FolderSchema,
+)
 from pilot_projects_client.items import ItemsQuerySchema, ItemsSchema
 from pilot_projects_client.projects import (
     ProjectQuerySchema,
@@ -26,6 +44,8 @@ SECONDS = 300.0
 """How long Projects has for its answer, where the caller asks for no less."""
 
 _CONNECT_SECONDS = 5.0
+
+_CONVERSATIONS = "/api/projects/pilot-conversations"
 
 # How Projects answers whoever calls, where it doesn't let them in.
 _NOT_LET_IN = (401, 403)
@@ -158,6 +178,112 @@ class Projects:
             "/api/projects/work-item",
             WorkItemSchema,
             params=_sent(asked),
+        )
+
+    def folder(self, call: Call, path: str = "") -> FolderSchema:
+        """What is in a folder of the projects' files, by its path, or in their root."""
+        asked = FolderQuerySchema(path=path)
+        return self._ask(
+            call, "GET", "/api/projects/files", FolderSchema, params=_sent(asked)
+        )
+
+    def matching_files(self, call: Call, pattern: str) -> FilesSchema:
+        """Every file of the projects' whose path matches a pattern, such as
+        `recipe-box/**/*.md`."""
+        asked = FilesQuerySchema.model_construct(pattern=pattern)
+        return self._ask(
+            call,
+            "GET",
+            "/api/projects/files/matches",
+            FilesSchema,
+            params=_sent(asked),
+        )
+
+    def file_text(
+        self,
+        call: Call,
+        path: str,
+        *,
+        start_line: int | None = None,
+        end_line: int | None = None,
+        tail_lines: int | None = None,
+    ) -> FileTextSchema:
+        """The text of a file, by its path or by a link: the whole of it, the lines of a
+        range, or the last ones."""
+        asked = FileQuerySchema.model_construct(
+            path=path, start_line=start_line, end_line=end_line, tail_lines=tail_lines
+        )
+        return self._ask(
+            call,
+            "GET",
+            "/api/projects/files/text",
+            FileTextSchema,
+            params=_sent(asked),
+        )
+
+    # A conversation is the calling environment's, so each of these is made with a `Call`
+    # that names one.
+
+    def start_conversation(
+        self, call: Call, project: str, message: str
+    ) -> ConversationSchema:
+        """Starts a conversation with Pilot about a project, with its first message.
+        Without an answer it may have been started all the same."""
+        asked = StartConversationSchema.model_construct(
+            project=project, message=message
+        )
+        return self._ask(
+            call, "POST", _CONVERSATIONS, ConversationSchema, json=_sent(asked)
+        )
+
+    def conversations(
+        self, call: Call, *, project: str | None = None
+    ) -> ConversationsSchema:
+        """Every conversation that the calling environment opened, or those about one
+        project."""
+        asked = ConversationsQuerySchema.model_construct(project=project)
+        return self._ask(
+            call, "GET", _CONVERSATIONS, ConversationsSchema, params=_sent(asked)
+        )
+
+    def conversation(self, call: Call, conversation: UUID) -> ConversationSchema:
+        """Where a conversation stands. Whoever waits for Pilot asks this until no turn
+        of it is under way."""
+        return self._ask(
+            call, "GET", f"{_CONVERSATIONS}/{conversation}", ConversationSchema
+        )
+
+    def send(self, call: Call, conversation: UUID, message: str) -> SentMessageSchema:
+        """Sends Pilot the next message in a conversation. Without an answer it may have
+        been sent all the same."""
+        asked = SendMessageSchema.model_construct(message=message)
+        return self._ask(
+            call,
+            "POST",
+            f"{_CONVERSATIONS}/{conversation}/messages",
+            SentMessageSchema,
+            json=_sent(asked),
+        )
+
+    def reply(self, call: Call, conversation: UUID) -> ReplySchema:
+        """What Pilot said to the last message, as far as it is, answered at once."""
+        return self._ask(
+            call, "GET", f"{_CONVERSATIONS}/{conversation}/response", ReplySchema
+        )
+
+    def interrupt(self, call: Call, conversation: UUID) -> ConversationSchema:
+        """Stops the turn that is under way, and keeps the conversation open."""
+        return self._ask(
+            call,
+            "POST",
+            f"{_CONVERSATIONS}/{conversation}/interrupt",
+            ConversationSchema,
+        )
+
+    def end_conversation(self, call: Call, conversation: UUID) -> ConversationSchema:
+        """Closes a conversation, a turn of it that is under way stopped first."""
+        return self._ask(
+            call, "POST", f"{_CONVERSATIONS}/{conversation}/end", ConversationSchema
         )
 
     def _ask[Answer: BaseModel](

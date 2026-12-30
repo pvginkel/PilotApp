@@ -9,10 +9,10 @@ item's link, its fold, its read and Pilot's work on it, as its timeline entry
 reads them (`TimelineService.marks`).
 Their tree holds every project's folder whatever its state, an archived
 project's, which the store does not sync, included. The file reads are
-KubeCoder's fleet adapter's, one for one: its listing's order, its glob, its
-numbered lines and its limits. A refusal ends with the adapter's name for it
-in brackets, and its words are the outside's, since a session anywhere in the
-fleet reads them.
+KubeCoder's fleet adapter's, one for one: its listing's order, its glob, and
+its limits, which it measures on numbered lines. A refusal ends with the
+adapter's name for it in brackets, and its words are the outside's, since a
+session anywhere in the fleet reads them.
 """
 
 import hashlib
@@ -76,14 +76,26 @@ class TreeEntry:
 
 @dataclass(frozen=True)
 class TreeText:
-    """A file read as text: the numbered lines, the whole file's hash and
-    line count, and whether a range or a tail was cut at a limit."""
+    """A file read as text: the lines read, each as it stands in the file but
+    for the newline that ends it, the number of the first, the whole file's
+    hash and line count, and whether a range or a tail was cut at a limit.
+    Where no line was read, `first` is the number the read began at."""
 
-    content: str
+    lines: tuple[str, ...]
+    first: int
     sha256: str
     total_count: int
     limit_hit: bool
     line_cut: bool
+
+    @property
+    def numbered(self) -> str:
+        """The lines as KubeCoder's fleet adapter gives them, each under its
+        number: what a cut is measured on."""
+        return "".join(
+            _numbered(number, line)
+            for number, line in enumerate(self.lines, self.first)
+        )
 
 
 class TreeReadService:
@@ -184,12 +196,12 @@ class TreeReadService:
         end_line: int | None,
         tail_lines: int | None,
     ) -> TreeText:
-        """The file at `path` as text, its lines numbered: whole up to
-        `READ_MAX_BYTES`; or the lines `start_line` to `end_line`, 1-based
-        and inclusive, kept from the range's start; or its last `tail_lines`,
-        kept from the file's end; a range and a tail cut at `READ_MAX_LINES`
-        lines and `READ_MAX_BYTES` of content. A `path` that is a link of
-        the stage's reads the file it names (`_linked`).
+        """The file at `path` as text: whole up to `READ_MAX_BYTES`; or the
+        lines `start_line` to `end_line`, 1-based and inclusive, kept from
+        the range's start; or its last `tail_lines`, kept from the file's
+        end; a range and a tail cut at `READ_MAX_LINES` lines and
+        `READ_MAX_BYTES` of numbered content (`TreeText.numbered`). A `path`
+        that is a link of the stage's reads the file it names (`_linked`).
 
         Raises:
             ValidationException: a tail is asked with a range, or the path
@@ -218,12 +230,12 @@ class TreeReadService:
             )
         lines = _lines(text)
         if tail_lines is not None:
-            content, limit_hit, line_cut = _capped(
+            kept, first, limit_hit, line_cut = _capped(
                 lines, max(1, len(lines) - tail_lines + 1), len(lines), keep_end=True
             )
         elif start_line is not None or end_line is not None:
             last = len(lines) if end_line is None else min(end_line, len(lines))
-            content, limit_hit, line_cut = _capped(
+            kept, first, limit_hit, line_cut = _capped(
                 lines, start_line or 1, last, keep_end=False
             )
         elif len(raw) > READ_MAX_BYTES:
@@ -236,12 +248,10 @@ class TreeReadService:
                 " and 128 KB [file-too-large]",
             )
         else:
-            content = "".join(
-                _numbered(number, line) for number, line in enumerate(lines, 1)
-            )
-            limit_hit = line_cut = False
+            kept, first, limit_hit, line_cut = lines, 1, False, False
         return TreeText(
-            content=content,
+            lines=tuple(kept),
+            first=first,
             sha256=hashlib.sha256(raw).hexdigest(),
             total_count=len(lines),
             limit_hit=limit_hit,
@@ -389,38 +399,37 @@ def _numbered(number: int, line: str) -> str:
 
 
 def _cut_line(number: int, line: str, keep_end: bool) -> str:
-    """Line `number`, over the byte limit on its own, numbered and cut to fit
-    it: its start, or its end when `keep_end`, on a character boundary."""
+    """Line `number`, over the byte limit on its own, cut to fit it under its
+    number: its start, or its end when `keep_end`, on a character boundary."""
     budget = READ_MAX_BYTES - len(_numbered(number, "").encode())
     raw = line.encode()
     kept = raw[len(raw) - budget :] if keep_end else raw[:budget]
     # A byte slice of valid UTF-8 is invalid only in the one character it
     # splits.
-    return _numbered(number, kept.decode("utf-8", errors="ignore"))
+    return kept.decode("utf-8", errors="ignore")
 
 
 def _capped(
     lines: list[str], first: int, last: int, keep_end: bool
-) -> tuple[str, bool, bool]:
-    """Lines `first` to `last`, 1-based and inclusive, numbered and cut to
-    `READ_MAX_LINES` lines and `READ_MAX_BYTES` of content, from the range's
-    start, or from its end when `keep_end`. Returns the content, whether it
-    was cut, and whether its one line was cut because that line alone is over
-    the byte limit."""
+) -> tuple[list[str], int, bool, bool]:
+    """Lines `first` to `last`, 1-based and inclusive, cut to `READ_MAX_LINES`
+    lines and `READ_MAX_BYTES` of them under their numbers, from the range's
+    start, or from its end when `keep_end`. Returns those kept, the number of
+    the first, whether the range was cut, and whether its one line was cut
+    because that line alone is over the byte limit."""
     numbers = range(first, last + 1)
-    kept: list[str] = []
-    size = 0
+    count = size = 0
     for number in reversed(numbers) if keep_end else numbers:
-        if len(kept) == READ_MAX_LINES:
+        if count == READ_MAX_LINES:
             break
-        rendered = _numbered(number, lines[number - 1])
-        cost = len(rendered.encode())
+        line = lines[number - 1]
+        cost = len(_numbered(number, line).encode())
         if size + cost > READ_MAX_BYTES:
-            if not kept:
-                return _cut_line(number, lines[number - 1], keep_end), True, True
+            if not count:
+                return [_cut_line(number, line, keep_end)], number, True, True
             break
-        kept.append(rendered)
+        count += 1
         size += cost
-    if keep_end:
-        kept.reverse()
-    return "".join(kept), len(kept) < len(numbers), False
+    start = last - count + 1 if keep_end else first
+    kept = lines[start - 1 : start - 1 + count]
+    return kept, start, count < len(numbers), False

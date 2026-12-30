@@ -29,9 +29,10 @@ from typing import Literal
 from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
+from app.engine.permalinks import conversation_link
 from app.engine.views import pilot_text
 from app.exceptions import RecordNotFoundException
-from app.models import Conversation, Environment, Turn, User
+from app.models import Conversation, Environment, Project, Turn, User
 from app.models import Session as AgentSession
 from app.models.reference import RecordKind, SessionState
 from app.services.conversation_service import in_flight
@@ -48,10 +49,12 @@ ReplyState = Literal["running", "done", "error", "interrupted"]
 
 @dataclass(frozen=True)
 class ListedConversation:
-    """A Conversation, when it opened, its Session's creation, the count of
-    its Turns, and whether one is in flight, when it takes no message."""
+    """A Conversation, the full link to its page, when it opened, its
+    Session's creation, the count of its Turns, and whether one is in flight,
+    when it takes no message."""
 
     conversation: Conversation
+    link: str
     opened_at: datetime
     turns: int
     in_flight: bool
@@ -84,13 +87,13 @@ class Reply:
     else `error` where a Turn of the reply has an error or its start failed,
     `interrupted` where its last Turn ended on an interrupted result or on
     none, stopped before the worker gave one, and `done` otherwise.
-    `turn` is the number of the caller's Turn, none while `running`.
+    `turn` is the number of the caller's Turn.
     `text` is each text Pilot wrote since the message, in order, joined by
     `MESSAGE_SEPARATOR`, an `error`'s reason its last section unless Pilot's
     last text says it; none where there is none.
     """
 
-    turn: int | None
+    turn: int
     state: ReplyState
     text: str | None
 
@@ -98,8 +101,10 @@ class Reply:
 class ConversationReadService:
     """Reads a caller's conversations, in the caller's transaction."""
 
-    def __init__(self, db: Session) -> None:
+    def __init__(self, db: Session, base_url: str) -> None:
+        """`base_url` is the stage's address, which every link is on."""
         self.db = db
+        self.base_url = base_url
 
     def owned(
         self, conversation_id: uuid.UUID, caller: User, environment_id: str | None
@@ -111,7 +116,7 @@ class ConversationReadService:
             RecordNotFoundException: No Conversation has the id, or another
                 User or Environment opened it
         """
-        return _listed(*self._row(conversation_id, caller, environment_id))
+        return self._listed(*self._row(conversation_id, caller, environment_id))
 
     def reply(
         self, conversation_id: uuid.UUID, caller: User, environment_id: str | None
@@ -124,7 +129,7 @@ class ConversationReadService:
             RecordNotFoundException: No Conversation has the id, or another
                 User or Environment opened it
         """
-        _, session = self._row(conversation_id, caller, environment_id)
+        _, session, _ = self._row(conversation_id, caller, environment_id)
         running = in_flight(session)
         turns = self._since_message(conversation_id)
         asked, last = turns[0], turns[-1]
@@ -140,7 +145,7 @@ class ConversationReadService:
             for text in pilot_text(stored.record.payload)
         ]
         if running or last.ended_at is None:
-            return Reply(None, "running", _joined(sections))
+            return Reply(asked.seq, "running", _joined(sections))
         state, reason = self._outcome(conversation_id, turns, after)
         if reason is not None and sections[-1:] != [reason]:
             sections.append(reason)
@@ -162,8 +167,8 @@ class ConversationReadService:
         if project_id is not None:
             opened = opened.where(Conversation.project_id == project_id)
         return [
-            _listed(conversation, session)
-            for conversation, session in self.db.execute(
+            self._listed(*row)
+            for row in self.db.execute(
                 opened.order_by(AgentSession.created_at, Conversation.id)
             )
         ]
@@ -186,9 +191,9 @@ class ConversationReadService:
 
     def _row(
         self, conversation_id: uuid.UUID, caller: User, environment_id: str | None
-    ) -> tuple[Conversation, AgentSession]:
-        """The Conversation and its Session, for `caller` calling from the
-        environment `environment_id`.
+    ) -> tuple[Conversation, AgentSession, Project]:
+        """The Conversation, its Session and its project, for `caller` calling
+        from the environment `environment_id`.
 
         Raises:
             RecordNotFoundException: No Conversation has the id, or another
@@ -201,8 +206,19 @@ class ConversationReadService:
                 )
             ).one_or_none()
             if row is not None:
-                return row[0], row[1]
+                return row[0], row[1], row[2]
         raise RecordNotFoundException("Conversation", str(conversation_id))
+
+    def _listed(
+        self, conversation: Conversation, session: AgentSession, project: Project
+    ) -> ListedConversation:
+        return ListedConversation(
+            conversation,
+            conversation_link(self.base_url, project, conversation.id),
+            session.created_at,
+            session.turns,
+            in_flight(session),
+        )
 
     def _since_message(self, conversation_id: uuid.UUID) -> Sequence[Turn]:
         """The Conversation's latest Turn with an author, its caller's
@@ -264,12 +280,15 @@ def _joined(sections: list[str]) -> str | None:
     return MESSAGE_SEPARATOR.join(sections) or None
 
 
-def _opened_by(caller: User, environment_id: str) -> Select[Conversation, AgentSession]:
+def _opened_by(
+    caller: User, environment_id: str
+) -> Select[Conversation, AgentSession, Project]:
     """The Conversations `caller` opened from the environment, each with its
-    Session, read afresh."""
+    Session and its project, read afresh."""
     return (
-        select(Conversation, AgentSession)
+        select(Conversation, AgentSession, Project)
         .join(AgentSession, AgentSession.id == Conversation.id)
+        .join(Project, Project.id == Conversation.project_id)
         .join(Turn, (Turn.session_id == Conversation.id) & (Turn.seq == 1))
         .where(
             Turn.author_user_id == caller.id,
@@ -292,10 +311,4 @@ def _of_project(
         .join(Environment, Environment.id == Conversation.caller_environment_id)
         .where(Conversation.project_id == project_id)
         .execution_options(populate_existing=True)
-    )
-
-
-def _listed(conversation: Conversation, session: AgentSession) -> ListedConversation:
-    return ListedConversation(
-        conversation, session.created_at, session.turns, in_flight(session)
     )

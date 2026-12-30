@@ -20,8 +20,7 @@ from dependency_injector.wiring import Provide, inject
 from flask import Blueprint, request
 from spectree import Response as SpectreeResponse
 
-from app.api.caller import caller
-from app.exceptions import ValidationException
+from app.api.calling_session import calling_session
 from app.schemas.common import ApiErrorResponseSchema
 from app.schemas.conversations import (
     ConversationListQuerySchema,
@@ -32,27 +31,23 @@ from app.schemas.conversations import (
     ConversationSchema,
     ConversationTurnSchema,
 )
-from app.services.caller_environment_service import (
-    CALLER_ENVIRONMENT_HEADER,
-    CALLER_SESSION_HEADER,
-)
 from app.services.container import ServiceContainer
-from app.services.conversation_read_service import (
-    ConversationReadService,
-    ListedConversation,
+from app.services.conversation_call_service import (
+    CallingSession,
+    ConversationCallService,
 )
-from app.services.conversation_service import ConversationService
+from app.services.conversation_read_service import ListedConversation
 from app.services.people_service import PeopleService
-from app.services.project_service import ProjectService
 from app.utils.spectree_config import api
 
 conversations_bp = Blueprint("conversations", __name__, url_prefix="/conversations")
 
 
-def _calling_environment() -> str | None:
-    """The id of the environment the call came from; none where its header is
-    absent or empty."""
-    return request.headers.get(CALLER_ENVIRONMENT_HEADER) or None
+@inject
+def _calling(
+    people_service: PeopleService = Provide[ServiceContainer.people_service],
+) -> CallingSession:
+    return calling_session(people_service.require_service_user)
 
 
 def _conversation(listed: ListedConversation) -> ConversationSchema:
@@ -84,14 +79,9 @@ def _conversation(listed: ListedConversation) -> ConversationSchema:
 )
 @inject
 def open_conversation(
-    conversation_service: ConversationService = Provide[
-        ServiceContainer.conversation_service
+    conversation_call_service: ConversationCallService = Provide[
+        ServiceContainer.conversation_call_service
     ],
-    conversation_read_service: ConversationReadService = Provide[
-        ServiceContainer.conversation_read_service
-    ],
-    people_service: PeopleService = Provide[ServiceContainer.people_service],
-    project_service: ProjectService = Provide[ServiceContainer.project_service],
 ) -> Any:
     """Open a conversation with Pilot about the project an address names,
     with the calling session's first message, as the service user: a session
@@ -114,23 +104,7 @@ def open_conversation(
             environment is configured
     """
     body = ConversationOpenRequestSchema.model_validate(request.get_json())
-    operation = "open a conversation with Pilot"
-    user = people_service.require_service_user(caller(), operation)
-    environment = _calling_environment()
-    if environment is None:
-        raise ValidationException(
-            f"Cannot {operation} because the call names no environment, and a"
-            " conversation is its calling environment's"
-        )
-    project = project_service.at_address(body.address)
-    turn = conversation_service.open(
-        project.id,
-        user,
-        environment,
-        request.headers.get(CALLER_SESSION_HEADER) or None,
-        body.words,
-    )
-    opened = conversation_read_service.owned(turn.session_id, user, environment)
+    opened = conversation_call_service.open(_calling(), body.address, body.words)
     return _conversation(opened).model_dump(mode="json"), 201
 
 
@@ -148,11 +122,9 @@ def open_conversation(
 )
 @inject
 def list_conversations(
-    conversation_read_service: ConversationReadService = Provide[
-        ServiceContainer.conversation_read_service
+    conversation_call_service: ConversationCallService = Provide[
+        ServiceContainer.conversation_call_service
     ],
-    people_service: PeopleService = Provide[ServiceContainer.people_service],
-    project_service: ProjectService = Provide[ServiceContainer.project_service],
 ) -> Any:
     """List the conversations the service user opened from the calling
     environment, open and closed, whatever session there opened each; with
@@ -168,18 +140,10 @@ def list_conversations(
         409: The caller is no service user
     """
     query = ConversationListQuerySchema.model_validate(request.args.to_dict())
-    user = people_service.require_service_user(
-        caller(), "list the conversations with Pilot"
-    )
-    project_id = (
-        None if query.address is None else project_service.at_address(query.address).id
-    )
     return ConversationListSchema(
         conversations=[
             _conversation(listed)
-            for listed in conversation_read_service.opened(
-                user, _calling_environment(), project_id
-            )
+            for listed in conversation_call_service.opened(_calling(), query.address)
         ]
     ).model_dump(mode="json")
 
@@ -197,10 +161,9 @@ def list_conversations(
 @inject
 def get_conversation(
     conversation_id: uuid.UUID,
-    conversation_read_service: ConversationReadService = Provide[
-        ServiceContainer.conversation_read_service
+    conversation_call_service: ConversationCallService = Provide[
+        ServiceContainer.conversation_call_service
     ],
-    people_service: PeopleService = Provide[ServiceContainer.people_service],
 ) -> Any:
     """Read where a conversation stands: its project, the environment and the
     session that opened it, open or closed with its cause, its turns and
@@ -213,11 +176,8 @@ def get_conversation(
         404: No conversation has the id, or another caller opened it
         409: The caller is no service user
     """
-    user = people_service.require_service_user(
-        caller(), f"read the conversation {conversation_id} with Pilot"
-    )
     return _conversation(
-        conversation_read_service.owned(conversation_id, user, _calling_environment())
+        conversation_call_service.one(_calling(), conversation_id)
     ).model_dump(mode="json")
 
 
@@ -236,13 +196,9 @@ def get_conversation(
 @inject
 def send_conversation_message(
     conversation_id: uuid.UUID,
-    conversation_service: ConversationService = Provide[
-        ServiceContainer.conversation_service
+    conversation_call_service: ConversationCallService = Provide[
+        ServiceContainer.conversation_call_service
     ],
-    conversation_read_service: ConversationReadService = Provide[
-        ServiceContainer.conversation_read_service
-    ],
-    people_service: PeopleService = Provide[ServiceContainer.people_service],
 ) -> Any:
     """Send Pilot the calling session's next message in its conversation, as
     the service user, the words verbatim: a turn of it, its send made now, or
@@ -264,11 +220,7 @@ def send_conversation_message(
             controller or store environment is configured
     """
     words = ConversationMessageRequestSchema.model_validate(request.get_json()).words
-    user = people_service.require_service_user(
-        caller(), f"send a message to Pilot in the conversation {conversation_id}"
-    )
-    conversation_read_service.owned(conversation_id, user, _calling_environment())
-    turn = conversation_service.send(conversation_id, user, words)
+    turn = conversation_call_service.send(_calling(), conversation_id, words)
     return ConversationTurnSchema(
         conversation=turn.session_id, seq=turn.seq, error=turn.error
     ).model_dump(mode="json"), 201
@@ -287,10 +239,9 @@ def send_conversation_message(
 @inject
 def get_conversation_response(
     conversation_id: uuid.UUID,
-    conversation_read_service: ConversationReadService = Provide[
-        ServiceContainer.conversation_read_service
+    conversation_call_service: ConversationCallService = Provide[
+        ServiceContainer.conversation_call_service
     ],
-    people_service: PeopleService = Provide[ServiceContainer.people_service],
 ) -> Any:
     """Read Pilot's reply to the calling session's latest message in its
     conversation, as it stands: every text Pilot wrote since the message,
@@ -305,14 +256,11 @@ def get_conversation_response(
         404: No conversation has the id, or another caller opened it
         409: The caller is no service user
     """
-    user = people_service.require_service_user(
-        caller(), f"read Pilot's reply in the conversation {conversation_id}"
-    )
-    reply = conversation_read_service.reply(
-        conversation_id, user, _calling_environment()
-    )
+    reply = conversation_call_service.reply(_calling(), conversation_id)
     return ConversationResponseSchema(
-        turn=reply.turn, state=reply.state, text=reply.text
+        turn=None if reply.state == "running" else reply.turn,
+        state=reply.state,
+        text=reply.text,
     ).model_dump(mode="json")
 
 
@@ -329,13 +277,9 @@ def get_conversation_response(
 @inject
 def interrupt_conversation(
     conversation_id: uuid.UUID,
-    conversation_service: ConversationService = Provide[
-        ServiceContainer.conversation_service
+    conversation_call_service: ConversationCallService = Provide[
+        ServiceContainer.conversation_call_service
     ],
-    conversation_read_service: ConversationReadService = Provide[
-        ServiceContainer.conversation_read_service
-    ],
-    people_service: PeopleService = Provide[ServiceContainer.people_service],
 ) -> Any:
     """Stop the conversation's turn in flight where it is, as the service
     user, and keep the conversation for the next message: a running turn is
@@ -349,14 +293,8 @@ def interrupt_conversation(
         404: No conversation has the id, or another caller opened it
         409: The caller is no service user
     """
-    user = people_service.require_service_user(
-        caller(), f"interrupt the conversation {conversation_id} with Pilot"
-    )
-    environment = _calling_environment()
-    conversation_read_service.owned(conversation_id, user, environment)
-    conversation_service.interrupt(conversation_id, user)
     return _conversation(
-        conversation_read_service.owned(conversation_id, user, environment)
+        conversation_call_service.interrupt(_calling(), conversation_id)
     ).model_dump(mode="json")
 
 
@@ -373,13 +311,9 @@ def interrupt_conversation(
 @inject
 def end_conversation(
     conversation_id: uuid.UUID,
-    conversation_service: ConversationService = Provide[
-        ServiceContainer.conversation_service
+    conversation_call_service: ConversationCallService = Provide[
+        ServiceContainer.conversation_call_service
     ],
-    conversation_read_service: ConversationReadService = Provide[
-        ServiceContainer.conversation_read_service
-    ],
-    people_service: PeopleService = Provide[ServiceContainer.people_service],
 ) -> Any:
     """Close the conversation, `ended`, as the service user, a turn of it in
     flight stopped first. One closed already stays as it closed.
@@ -391,12 +325,6 @@ def end_conversation(
         404: No conversation has the id, or another caller opened it
         409: The caller is no service user
     """
-    user = people_service.require_service_user(
-        caller(), f"end the conversation {conversation_id} with Pilot"
-    )
-    environment = _calling_environment()
-    conversation_read_service.owned(conversation_id, user, environment)
-    conversation_service.end(conversation_id, user)
     return _conversation(
-        conversation_read_service.owned(conversation_id, user, environment)
+        conversation_call_service.end(_calling(), conversation_id)
     ).model_dump(mode="json")

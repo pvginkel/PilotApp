@@ -26,6 +26,11 @@ def _numbered(first: int, last: int, line: str = "line {n}") -> str:
     return "".join(f"{n}: {line.format(n=n)}\n" for n in range(first, last + 1))
 
 
+def _read(text: TreeText) -> tuple[str, str, int, bool, bool]:
+    """A read, its lines under their numbers."""
+    return text.numbered, text.sha256, text.total_count, text.limit_hit, text.line_cut
+
+
 @pytest.mark.usefixtures("badges")
 class TestTreeReadServiceText:
     def test_a_file_is_read_whole_with_its_lines_numbered(
@@ -35,8 +40,10 @@ class TestTreeReadServiceText:
             "badge-colours/project.md", None, None, None
         )
 
+        assert text.numbered == "1: # Badges\n2: Blue or green.\n"
         assert text == TreeText(
-            content="1: # Badges\n2: Blue or green.\n",
+            lines=("# Badges", "Blue or green."),
+            first=1,
             sha256=hashlib.sha256(b"# Badges\nBlue or green.\n").hexdigest(),
             total_count=2,
             limit_hit=False,
@@ -54,7 +61,7 @@ class TestTreeReadServiceText:
 
         assert text.sha256 == rendering.hash
         assert text.total_count == rendering.text.count("\n")
-        assert text.content.startswith('1: {\n2:   "readonly": ')
+        assert text.numbered.startswith('1: {\n2:   "readonly": ')
 
     def test_the_reference_is_read_at_the_root(
         self, container: ServiceContainer
@@ -72,7 +79,7 @@ class TestTreeReadServiceText:
             "badge-colours/attachments/1/notes.txt", None, None, None
         )
 
-        assert (text.content, text.total_count) == ("1: one\n2: \n3: two\n", 3)
+        assert (text.numbered, text.total_count) == ("1: one\n2: \n3: two\n", 3)
 
     def test_an_empty_file_has_no_line(
         self, container: ServiceContainer, badges: Project
@@ -82,10 +89,10 @@ class TestTreeReadServiceText:
         path = "badge-colours/attachments/1/empty.txt"
 
         assert read.text(path, None, None, None) == TreeText(
-            "", hashlib.sha256(b"").hexdigest(), 0, False, False
+            (), 1, hashlib.sha256(b"").hexdigest(), 0, False, False
         )
-        assert read.text(path, None, None, 5).content == ""
-        assert read.text(path, 1, 5, None).content == ""
+        assert read.text(path, None, None, 5).numbered == ""
+        assert read.text(path, 1, 5, None).numbered == ""
 
     @pytest.mark.parametrize(
         ("start", "end", "content"),
@@ -113,9 +120,38 @@ class TestTreeReadServiceText:
             "badge-colours/attachments/1/ten.txt", start, end, None
         )
 
-        assert text == TreeText(
-            content, hashlib.sha256(raw).hexdigest(), 10, False, False
+        assert _read(text) == (
+            content,
+            hashlib.sha256(raw).hexdigest(),
+            10,
+            False,
+            False,
         )
+
+    @pytest.mark.parametrize(
+        ("asked", "first", "lines"),
+        [
+            pytest.param((None, None, None), 1, ["a: b", "\t2: c \r", ""], id="whole"),
+            pytest.param((2, 2, None), 2, ["\t2: c \r"], id="a-range"),
+            pytest.param((None, None, 2), 2, ["\t2: c \r", ""], id="a-tail"),
+            pytest.param((7, None, None), 7, [], id="a-start-past-the-file"),
+        ],
+    )
+    def test_the_lines_are_as_they_stand_in_the_file_from_their_first(
+        self,
+        container: ServiceContainer,
+        badges: Project,
+        asked: tuple[int | None, int | None, int | None],
+        first: int,
+        lines: list[str],
+    ) -> None:
+        _keep(container, badges, 1, "odd.txt", b"a: b\n\t2: c \r\n\n")
+
+        text = container.tree_read_service().text(
+            "badge-colours/attachments/1/odd.txt", *asked
+        )
+
+        assert (text.first, list(text.lines)) == (first, lines)
 
     @pytest.mark.parametrize(
         ("tail", "content"),
@@ -136,7 +172,7 @@ class TestTreeReadServiceText:
             "badge-colours/attachments/1/ten.txt", None, None, tail
         )
 
-        assert (text.content, text.limit_hit, text.line_cut) == (content, False, False)
+        assert (text.numbered, text.limit_hit, text.line_cut) == (content, False, False)
 
     def test_a_range_and_a_tail_are_cut_at_the_line_limit(
         self, container: ServiceContainer, badges: Project
@@ -156,11 +192,15 @@ class TestTreeReadServiceText:
         ranged = read.text(path, 101, None, None)
         tail = read.text(path, None, None, lines)
 
-        assert (whole.content, whole.limit_hit) == (_numbered(1, lines), False)
-        assert ranged == TreeText(
-            _numbered(101, 100 + READ_MAX_LINES), whole.sha256, lines, True, False
+        assert (whole.numbered, whole.limit_hit) == (_numbered(1, lines), False)
+        assert _read(ranged) == (
+            _numbered(101, 100 + READ_MAX_LINES),
+            whole.sha256,
+            lines,
+            True,
+            False,
         )
-        assert tail == TreeText(_numbered(501, lines), whole.sha256, lines, True, False)
+        assert _read(tail) == (_numbered(501, lines), whole.sha256, lines, True, False)
 
     def test_a_file_over_the_byte_limit_is_read_by_a_range_or_a_tail_alone(
         self, container: ServiceContainer, badges: Project
@@ -185,16 +225,16 @@ class TestTreeReadServiceText:
             " `tail_lines`; either answers at most 2000 lines and 128 KB"
             " [file-too-large]"
         )
-        assert ranged == TreeText(
+        assert _read(ranged) == (
             "".join(f"{n}: {line}\n" for n in fitting),
             hashlib.sha256(raw).hexdigest(),
             200,
             True,
             False,
         )
-        assert len(ranged.content.encode()) <= READ_MAX_BYTES
-        assert tail.content.startswith("71: x") and tail.content.endswith("x\n")
-        assert (len(tail.content.encode()) <= READ_MAX_BYTES, tail.limit_hit) == (
+        assert len(ranged.numbered.encode()) <= READ_MAX_BYTES
+        assert tail.numbered.startswith("71: x") and tail.numbered.endswith("x\n")
+        assert (len(tail.numbered.encode()) <= READ_MAX_BYTES, tail.limit_hit) == (
             True,
             True,
         )
@@ -212,25 +252,25 @@ class TestTreeReadServiceText:
         tail = read.text(path, None, None, 2)
         before = read.text(path, 1, 2, None)
 
-        assert ranged.content == f"2: {'é' * kept}\n"
+        assert ranged.numbered == f"2: {'é' * kept}\n"
         assert (ranged.limit_hit, ranged.line_cut, ranged.total_count) == (
             True,
             True,
             3,
         )
-        assert (tail.content, tail.limit_hit, tail.line_cut) == (
+        assert (tail.numbered, tail.limit_hit, tail.line_cut) == (
             "3: last\n",
             True,
             False,
         )
-        assert read.text(path, None, None, 1).content == "3: last\n"
-        assert (before.content, before.limit_hit, before.line_cut) == (
+        assert read.text(path, None, None, 1).numbered == "3: last\n"
+        assert (before.numbered, before.limit_hit, before.line_cut) == (
             "1: first\n",
             True,
             False,
         )
         cut = read.text(path, None, 2, None)
-        assert (cut.content, cut.line_cut) == ("1: first\n", False)
+        assert (cut.numbered, cut.line_cut) == ("1: first\n", False)
 
     def test_a_tail_ending_in_a_line_over_the_limit_keeps_the_lines_end(
         self, container: ServiceContainer, badges: Project
@@ -243,7 +283,7 @@ class TestTreeReadServiceText:
             "badge-colours/attachments/1/one.txt", None, None, 2
         )
 
-        assert tail.content == f"2: {'é' * kept}z\n"
+        assert tail.numbered == f"2: {'é' * kept}z\n"
         assert (tail.limit_hit, tail.line_cut) == (True, True)
 
     @pytest.mark.parametrize(

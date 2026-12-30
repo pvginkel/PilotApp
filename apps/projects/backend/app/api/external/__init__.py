@@ -10,6 +10,8 @@ other programs call there is the API's old form.
 
 from flask import Blueprint
 
+from app.api.external.conversations import conversations_bp
+from app.api.external.files import files_bp
 from app.api.external.gate import admit_a_service
 from app.api.external.items import items_bp
 from app.api.external.projects import projects_bp
@@ -20,3 +22,5 @@ external_bp.before_request(admit_a_service)
 external_bp.register_blueprint(projects_bp)
 external_bp.register_blueprint(items_bp)
 external_bp.register_blueprint(work_items_bp)
+external_bp.register_blueprint(files_bp)
+external_bp.register_blueprint(conversations_bp)
