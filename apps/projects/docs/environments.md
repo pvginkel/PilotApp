@@ -8,7 +8,7 @@ page is what the browser reads of the fleet, the routes behind both, the picker 
 Chat's screen, which holds them, is [`chat-screen.md`](chat-screen.md)'s; the start a new chat's
 pick of a folder and the popup's Start make, Pilot's start for a person, is
 [`controller.md`](controller.md#the-start-for-a-person)'s, and the one question every act that asks
-first takes is [`ui.md`](ui.md#the-one-question)'s.
+first takes is [`pilot-ui.md`](../../../docs/pilot-ui.md#the-one-question)'s.
 
 ## The fleet in the browser
 
@@ -112,16 +112,17 @@ store a create replaced is an ordinary environment. A chat answering there is in
 ## The environment picker
 
 `EnvPicker({form, pilot, folders, repo?, onPick, onClose?, opener?, testId})`
-(`frontend/src/components/environments/env-picker.tsx`) picks where a chat runs, in the session
-log's frame (`PopSheet`, [`ui.md`](ui.md)), in two forms. The **modal** stands over the
-conversation column, 420 by 440 px and centred in it, with no backdrop; its cross, Esc, a press
-outside it and a press on what opened it again close it, the focus back on what opened it where it
-is lost then, and so does Chat's screen going out of sight; closed but by a pick it changes nothing.
-The **page form** is the same frame standing on the page with no cross, closing on nothing. Each
-opens on your environments with no text, and the page form stays as it was left. Its switches are
-set where it opens, one of two sets: New chat's, `pilot` and `folders`, the Pilot row and the
-folder screen; or a chat whose environment is gone's, `repo`, its repository's environments alone,
-with no Pilot row and no folder screen ([`chat-screen.md`](chat-screen.md#a-chat-whose-environment-is-gone)).
+(`frontend/src/components/environments/env-picker.tsx`) picks where a chat runs, in the session log's
+frame (`PopSheet`, [`pilot-ui.md`](../../../docs/pilot-ui.md#the-popover-frame)), in two forms. The
+**modal** stands over the conversation column, 420 by 440 px and centred in it, with no backdrop; its
+cross, Esc, a press outside it and a press on what opened it again close it, the focus back on what
+opened it where it is lost then, and so does Chat's screen going out of sight; closed but by a pick it
+changes nothing. The **page form** is the same frame standing on the page with no cross, closing on
+nothing. Each opens on your environments with no text, and the page form stays as it was left. Its
+switches are set where it opens, one of two sets: New chat's, `pilot` and `folders`, the Pilot row and
+the folder screen; or a chat whose environment is gone's, `repo`, its repository's environments alone,
+with no Pilot row and no folder screen
+([`chat-screen.md`](chat-screen.md#a-chat-whose-environment-is-gone)).
 
 - **The head**: "Environment" on your environments and while text is typed; on the managed ones the
   arrow back and "Managed environments".
@@ -237,15 +238,15 @@ phone. After them, off a phone, the ⋯, "More Actions…", where the state offe
   button, or to the popup.
 
 **The menu** (`RowMenu`, `env-menu.tsx`) is KubeCoder's `CONTEXT_MENU` by state, the app's menu
-(`MenuPop`, [`ui.md`](ui.md)) with the verbs as words: running Restart, Delete and Rename; stopped
-Reset, Delete and Rename; error, provisioning and starting Delete and Rename; stopping Rename;
-deleting Delete. One stands at a time, in the page's body: under the ⋯ at its right end, at the
-pointer on a right-click on the row, under the row from its left on Shift+F10 or the menu key on one
-of its buttons, and on a phone under the row at its right end on a tap on the row off its buttons;
-kept 8 px inside the window, and over where it opened where the room under it is short. A press
-outside it closes it and does what it does, but on a ⋯, on a phone's row, whose own click toggles,
-and on a toast; Esc closes it, the focus back where it came from. It goes as its row leaves the list
-shown or its state offers nothing there.
+(`MenuPop`, [`pilot-ui.md`](../../../docs/pilot-ui.md#menus-and-popovers)) with the verbs as words:
+running Restart, Delete and Rename; stopped Reset, Delete and Rename; error, provisioning and starting
+Delete and Rename; stopping Rename; deleting Delete. One stands at a time, in the page's body: under
+the ⋯ at its right end, at the pointer on a right-click on the row, under the row from its left on
+Shift+F10 or the menu key on one of its buttons, and on a phone under the row at its right end on a
+tap on the row off its buttons; kept 8 px inside the window, and over where it opened where the room
+under it is short. A press outside it closes it and does what it does, but on a ⋯, on a phone's row,
+whose own click toggles, and on a toast; Esc closes it, the focus back where it came from. It goes as
+its row leaves the list shown or its state offers nothing there.
 
 **The questions.** Kill, Restart, Reset and Delete ask first in the one question, in words: "<Verb>
 <name>?" over Pilot's warnings and then KubeCoder's confirmation, verbatim (`CONFIRMATIONS`), the act

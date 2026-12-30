@@ -15,10 +15,14 @@ are the template's (`CLAUDE.md` § Template ownership). The app's own:
 
 - **A screen** is a route under the shell, `src/routes/_shell/<name>.tsx`; `/` is
   `_shell/index.tsx`.
-- **The tokens and base styles** are `src/styles/app-theme.css`, which imports each component
-  folder's stylesheet; a screen's own styles sit beside its components.
-- **The shared pieces** are `src/components/shared/`, their styles in its `shared.css`.
-- **The toast's look** is `src/styles/toast.ts`, over the template's toast.
+- **What every app's screen needs** is the library `pilot-ui`'s
+  ([`pilot-ui.md`](../../../docs/pilot-ui.md)), imported by that name: the colours and the type, the
+  buttons, `Menu`, `Popover`, `PopSheet`, `Dialog`, `AskPop`, the toast, `Avatar`, `ScrollBar`, Esc's
+  order, `cssPx()`, and what measures a box.
+- **The app's styles** are `src/styles/app-theme.css`, which imports the library's stylesheet first and
+  each component folder's own after it, and has the lengths of the app's layout; a screen's own styles
+  sit beside its components.
+- **The app's own shared pieces** are `src/components/shared/`, their styles in its `shared.css`.
 
 ## The shell
 
@@ -26,8 +30,8 @@ are the template's (`CLAUDE.md` § Template ownership). The app's own:
 (`src/hooks/use-phone.ts`). A phone is told by its screen: a window under 744px, or a screen under
 600px either way, `(max-width: 743px), (max-device-width: 599px), (max-device-height: 599px)`, so
 that a phone on its side stays one and a desktop window takes the phone's layout only below 744px.
-That query is every phone rule's, the stylesheets' `@media` blocks, the `phone:` variant of a
-utility (`app-theme.css`) and the browser bar's `theme-color`s (below), and off a phone is its
+That query is every phone rule's, the stylesheets' `@media` blocks, the library's `phone:` variant
+of a utility and the browser bar's `theme-color`s (below), and off a phone is its
 negation, `@media not (…)` or `off-phone:`, never a width of its own; `isPhone()` reads it outside a
 component, and `onPhoneChange()` hears a window cross it. The breakpoints of the template's own
 primitives are not the phone's. Off a phone, `DeskFrame` (`components/shell/desk-frame.tsx`): the
@@ -47,25 +51,26 @@ Until they have a handle, the handle step stands in place of the side column and
 the top bar, or on a phone under the home's head; a screen under the shell reads the person with
 `usePerson()`, whose handle, name and avatar slot are never null.
 
-Off a phone the app has three screens, each a tab of the top bar: Projects, the frame and its
-routes; Chat, which the address's hash names, every address under `#chat/`
-([`chat-screen.md`](chat-screen.md)); and the dashboard ([`dashboard-screen.md`](dashboard-screen.md)),
-`#dash` and every address under `#dash/` (`src/lib/screens.ts`, `useScreens`). Under the offer and
-the top bar they share one cell of `.screen-stack`'s grid: the one out of sight is `.away`, laid out
-of the flow in the same box, its visibility off and `inert`, so that it keeps its place, its scroll
-and its answers. Chat and the dashboard are no routes: `_shell.tsx` loads each one's module (`lazy`)
-and draws it beside the frame the first time an address names it with the app open, Chat for a
-person alone, and never takes it down; a window crossing a phone's width leaves both drawn as they
-were, Chat taking the new width's layout. Each screen says under it
-whether it is in view (`ScreenInView`, `useScreenInView()`), and what stands outside both, the top
-bar and what the shell opens over everything, is in view always. Behind the dashboard the Projects
-screen shows nothing to what reads "this page shows a project": the page's beat names no project
-([`notifications.md`](notifications.md)), the keys pass over
-what is open in it (below), and the chat behind marks no reply seen and takes no key that would move it off its end; its
-events and reads go on; and so behind Chat. On a phone there is no dashboard: an address naming it has its hash taken off in
-place, on Back into such an entry too, and the module is never loaded. Chat shows on a phone too,
-a view over the home in the centre's place, the phone frame's gold bar and loading bar standing over
-both in the screens' box, the centre `.away` and inert under it.
+Off a phone the app has three screens, each a tab of the top bar: Projects, the frame and its routes;
+Chat, which the address's hash names, every address under `#chat/`
+([`chat-screen.md`](chat-screen.md)); and the dashboard
+([`dashboard-screen.md`](dashboard-screen.md)), `#dash` and every address under `#dash/`
+(`src/lib/screens.ts`, `useScreens`). Under the offer and the top bar they share one cell of
+`.screen-stack`'s grid: the one out of sight is `.away`, laid out of the flow in the same box, its
+visibility off and `inert`, so that it keeps its place, its scroll and its answers. Chat and the
+dashboard are no routes: `_shell.tsx` loads each one's module (`lazy`) and draws it beside the frame
+the first time an address names it with the app open, Chat for a person alone, and never takes it
+down; a window crossing a phone's width leaves both drawn as they were, Chat taking the new width's
+layout. Each screen says under it whether it is in view (`InView` of `pilot-ui`, read by
+`useInView()`), and what stands outside both, the top bar and what the shell opens over everything, is
+in view always. Behind the dashboard the Projects screen shows nothing to what reads "this page shows
+a project": the page's beat names no project ([`notifications.md`](notifications.md)), the keys pass
+over what is open in it (below), and the chat behind marks no reply seen and takes no key that would
+move it off its end; its events and reads go on; and so behind Chat. On a phone there is no dashboard:
+an address naming it has its hash taken off in place, on Back into such an entry too, and the module
+is never loaded. Chat shows on a phone too, a view over the home in the centre's place, the phone
+frame's gold bar and loading bar standing over both in the screens' box, the centre `.away` and inert
+under it.
 
 - **The top bar** (`components/shell/top-bar.tsx`), off a phone: at the narrow width the drawer's
   toggle first (below), while the Projects screen shows; the logo and the name; the screens' tabs,
@@ -268,24 +273,20 @@ both in the screens' box, the centre `.away` and inert under it.
 
 ## Tokens and the theme
 
-`app-theme.css` holds the mockup's tokens, light and dark, as `:root[data-theme="light"]` and
-`:root[data-theme="dark"]`. They are unlayered, so they win over the template's layered
-`index.css`, its `prefers-color-scheme: dark` block included, and each sets every token
-`index.css` sets, so a choice other than the system's leaves none of the template's showing.
-Tailwind's `dark:` variant follows `data-theme` (`@custom-variant dark`).
+The colours, light and dark, and the type scale are `pilot-ui`'s
+([`pilot-ui.md`](../../../docs/pilot-ui.md#the-colours-and-the-type)), by the page's `data-theme`.
+They are unlayered, so they win over the template's layered `index.css`, its
+`prefers-color-scheme: dark` block included, and each theme sets every colour `index.css` sets, so a
+choice other than the system's leaves none of the template's showing.
 
 The theme (`src/lib/theme.ts`) is System, Light or Dark, remembered in the browser. `startTheme()`
 sets `data-theme` when the shell's module loads, before the first render, and while the choice is
 System it follows the OS live. Before it runs, `index.css`'s own tokens show, with the same
 background and text.
 
-**The type scale** is the mockup's six sizes, in Tailwind's names, so that every `text-*` class,
-the template's included, takes them: `--text-xs` to `--text-2xl` in `app-theme.css`'s `@theme`,
-and a font size in the app's CSS is `var(--text-<step>)`. They are one scale on every screen, 12,
-13.5, 15, 16, 17.5 and 20px, which a phone takes a step up through the page's zoom, 107% until the
-person picks a size ([below](#the-uis-size)), its body reading 16px. The body
-is base, its line 1.6. Which text takes which step is the mockup's, the chat's included, a step
-above the chat mockup's own sizes on a phone (D177):
+**The type scale** is one on every screen, which a phone takes a step up through the page's zoom, 107%
+until the person picks a size ([below](#the-uis-size)), its body reading 16px. Which text takes which
+step is the mockup's, the chat's included, a step above the chat mockup's own sizes on a phone (D177):
 
 - **base**: the body, a done line, a document's prose, an answer, an option, a field, a button, a
   menu item, the chat, a dialog's text.
@@ -299,47 +300,27 @@ above the chat mockup's own sizes on a phone (D177):
 - **2xl**: Pilot's name in the top bar and the phone home's head, a prose h1, and so a draft's title in
   its Draft tab.
 
-Text sized to its shape keeps a size of its own: an avatar's letters, a count (11.5px in a tab, a
-group or Finished's row, and in a tile's badge three quarters of the name's size); so does mono, `code` at 0.86em, `.mono` at
-0.92em, `pre` at 13px and `kbd` at 11px. Tailwind's line heights, ratios, follow the step; a chat
-class that replaced a `text-[Npx]`, which set no line, keeps the body's with it, as `text-sm/[1.6]`.
+A count, sized to its shape, keeps a size of its own: 11.5px in a tab, a group or Finished's row, and
+in a tile's badge three quarters of the name's size. The chat's classes name the body's line beside
+a step, as `text-sm/[1.6]`.
 
-**The avatars.** The palette is `--avatar-1` to `--avatar-6`, each with its `-text`: the primary
-tint, pink, green, amber, violet and teal. A person's avatar slot counts from 1 and slot *n* takes
-colour (*n* − 1) modulo 6, plus 1; `src/components/shared/avatar.browser.test.tsx` measures every
-pair at 4.5:1 or better in both themes. Pilot's avatar is outside the palette: its circle
-`--avatar-pilot`, a grey, and its mark's lines the primary blue, `--avatar-pilot-text` (D118),
-wherever it shows, the timeline, the session log, settled lines and the chat. In the light theme the
-blue is the primary's strong shade, `--primary-strong`, at about 4.3:1 on the grey, where the
-primary stands at 2.5:1, under the 3:1 WCAG asks of a graphic; the dark theme's primary stands at
-3.1:1 (D179). The test pins the mark's colour in each theme and its contrast at 3:1 or better.
-`Avatar` (`components/shared/avatar.tsx`) shows a person's initials with their full name as its
-tooltip, or a user icon for a name without initials. It is 38px, `sm` 29px and `xs`, an answer's,
-24px, its initials 14.5, 12 and 10.2px, and Pilot's mark 13/20 of the circle.
-
-**The gold bar's** are `--gold`, `--gold-foreground` and `--gold-edge`, its surface, its text and
-the rule under each line, light and dark; a badge redeclares the light theme's three on
-`.gold-badge`, so that it is the one gold in both themes on the top bar's blue. The
-strip over an opened document Pilot is working on takes the theme's three as the phone's gold line does,
-its button the gold bar's ([`documents.md`](documents.md)).
+**The gold bar's** three colours, `--gold`, `--gold-foreground` and `--gold-edge`, are the theme's on a
+phone's gold line and on the strip over an opened document Pilot is working on, its button the gold
+bar's ([`documents.md`](documents.md)). A badge redeclares the light theme's three on `.gold-badge`, so
+that it is the one gold in both themes on the top bar's blue.
 `src/components/shell/gold-bar-look.browser.test.tsx` measures the bar's text at 4.5:1 or better and
 its hue gold in each theme, and `src/components/overlay/pilot-strip.browser.test.tsx` the strip's.
 
-**The dividers and the fields' edges** are `--border` and `--input`: in the dark theme 26 % and
-36 % lightness, so that an unfocused field stands apart from a divider, and in the light theme
-both 91 % (`src/styles/app-theme.browser.test.tsx`). A focused field's ring is the primary.
-
 ## The UI's size
 
-The UI's size (`src/lib/zoom.ts`) is a zoom on the page: CSS `zoom` on `<html>`, and `--zoom`
-beside it with the same value, so that every length follows it, text, icons, borders and heights
-alike. It has five steps a thirtieth apart, 29/30 to 33/30 (`SIZES`), half a pixel each on the 15px
-body: 97, 100, 103, 107 and 110%. Until the person picks one a browser stands at the second, 100%,
-off a phone, and at the fourth, 107%, on one, and a window that crosses the phone's query takes the
-other default; a step picked holds on both. The pick is the browser's, `size` in its state, the
-step from 0 ([below](#what-the-browser-remembers)). `startSize()` sets it as the shell's module
-loads, beside `startTheme()`, before the first render; `useSize()` gives the step the page stands at
-and the pick of one, which zooms the page at once and fires no `resize`.
+The UI's size (`src/lib/zoom.ts`) is [the page's zoom](../../../docs/pilot-ui.md#the-pages-zoom), in
+five steps a thirtieth apart, 29/30 to 33/30 (`SIZES`), half a pixel each on the 15px body: 97, 100,
+103, 107 and 110%. Until the person picks one a browser stands at the second, 100%, off a phone, and
+at the fourth, 107%, on one, and a window that crosses the phone's query takes the other default; a
+step picked holds on both. The pick is the browser's, `size` in its state, the step from 0
+([below](#what-the-browser-remembers)). `startSize()` sets it as the shell's module loads, beside
+`startTheme()`, before the first render; `useSize()` gives the step the page stands at and the pick of
+one, which zooms the page at once and fires no `resize`.
 
 **Its slider** is Size in the profile menu, under Theme (`SizeSlider`, `profile-menu.tsx`,
 `shell.profile.size`): a range between a small A and a large one, its thumb at the page's step, its
@@ -348,80 +329,71 @@ its value's text. A tap on it and the arrow keys zoom the page at once; a drag m
 and zooms the page once let go, on the range's `change`, so that the page does not scale under the
 pointer.
 
-**Two units.** Under the zoom a viewport unit is zoomed as any length is, so a length of one divides
-by `var(--zoom)`, `calc(100vw / var(--zoom) - 16px)`, and the app's frame is `h-window`
-(`app-theme.css`, `calc(100dvh / var(--zoom))`). And the page measures in two units:
-`getBoundingClientRect`, a pointer's `clientX` and `clientY`, `innerWidth` and `innerHeight`, and
-the root's `clientWidth` and `clientHeight` are the window's pixels, zoomed; a CSS length,
-`scrollTop`, `scrollHeight`, any other element's `client*` and `offset*`, and a ResizeObserver's
-sizes are the page's own. A measure of the window's written back as a length or a scroll position
-goes through `cssPx()`, to a thousandth of a pixel, or is compared at `pageZoom()`; among them the
-drag lines, the side panel's room and the dashboard's drawer's, the one question's, the row menu's
-and the popovers' places, the ETA figures' edges, the dashboard's panels, drop lines, pointer, brush
-and selected row, the head's and the top bar's fits, the scrolls aimed at a box, and the wheel a
-drawn bar forwards. The lists' widest, half the window, is read in the page's pixels at the step the
-page stands at (`useListMost()`, `src/hooks/use-list-width.ts`).
+**Two units.** The app's frame is `h-window` (`app-theme.css`, `calc(100dvh / var(--zoom))`), a viewport
+unit being zoomed as any length is. A measure in the window's pixels that is written back as a length or
+a scroll position goes through `cssPx()`, or is compared at `pageZoom()`: among them the drag lines, the
+side panel's room and the dashboard's drawer's, the row menu's place, the ETA figures' edges, the
+dashboard's panels, drop lines, pointer, brush and selected row, the head's and the top bar's fits, and
+the scrolls aimed at a box. The lists' widest, half the window, is read in the page's pixels at the step
+the page stands at (`useListMost()`, `src/hooks/use-list-width.ts`).
 
 ## Motion
 
-Under the reduced-motion setting (`prefers-reduced-motion: reduce`), which Remote Desktop reports,
-what moves goes instant (D175), and what says that something runs keeps moving (D176). One
-unlayered block of `app-theme.css` takes every transition to its end at once, the drawer's slide
-and darkening among them, and stands the chat's fades, a streamed text's deltas
-(`.delta-fresh`) among them, and the toast's slide-in on their last frame from the start: their
-duration is 0 s and their forwards fill kept, so that no reply stays hidden, as `animation: none`
-would leave it. An arrival's flash holds its ring for its 1.6 s with no fade, and a jump's for its 2 s, each
-end still clearing it (`timeline.css` redefines `@keyframes fresh` and `@keyframes jump` under the
-setting). A smooth scroll a
-script asks for jumps (`smoothly()`, `src/lib/motion.ts`): the timeline's, the overlay's and the
-clarification box's. The pulses, on a work item, Pilot's jobs and the project list's glyphs, the
-dancing dots, which run by script (`el.animate(…)`) and no style rule reaches, a running step's
-spinner, a busy button's and the dropped connection's, Tailwind's `animate-spin`, and the loading
-bar's stretch keep moving: no rule names them. The dropped connection's tint comes at once, and a
-drawn scrollbar's thumb widens with no transition.
+What the reduced-motion setting makes instant, and what goes on under it, is
+[`pilot-ui`'s](../../../docs/pilot-ui.md#motion) (D175, D176): every transition is at its end at once,
+the drawer's slide and darkening and the dropped connection's tint among them, and the chat's fades
+stand on their last frame from the start. `app-theme.css` has a streamed text's deltas
+(`.delta-fresh`) stand so too. An arrival's flash holds its ring for its 1.6 s with no fade, and a
+jump's for its 2 s, each end still clearing it (`timeline.css` redefines `@keyframes fresh` and
+`@keyframes jump` under the setting). A smooth scroll a script asks for jumps (`smoothly()`): the
+timeline's, the overlay's and the clarification box's. The pulses, on a work item, Pilot's jobs and
+the project list's glyphs, the dancing dots, which run by script (`el.animate(…)`) and no style rule
+reaches, a running step's spinner, a busy button's and the dropped connection's, and the loading bar's
+stretch keep moving: no rule names them.
 
 **The loading bar** (`components/shell/loading-bar.tsx`, `shell.loading`) shows while the router
 keeps a screen showing for what its successor reads ([`projects-screen.md`](projects-screen.md)), once the wait
 has lasted 200 ms: a thin line at the top of what lies under the top bar, on a phone at the page's
 top, a stretch of the primary running along its track.
 
+## In a page that is hidden
+
+What measures a box in the app does so by [`pilot-ui`'s
+piece](../../../docs/pilot-ui.md#measuring-a-box), wherever it can run with nobody acting, since a
+page hidden whole with `display: none`, as in a frame, has no size and is scrolled to 0. Lint refuses
+a `ResizeObserver` in `src/` (`eslint.app.config.js`), but in the template's `segmented-tabs`, which
+nothing draws. So the page, shown again, is as it was left, or as what came meanwhile makes it:
+
+- **What was measured stands**, and is measured anew as the page is shown: the charts, the drawer's
+  width, the folded texts, a text field's height, the heads and the top bar's badges.
+- **A place that is kept stays**: the timeline's end or where its reader stood, the chat's end and its
+  kept line, an opened document's scroll, the dashboard's boxes and its reader. A scroll whose event
+  came only after the hiding is noted, and read as the page is shown, ahead of what holds the box.
+- **What goes to a place waits**, and goes there once, as the page is shown: a link's landing in the
+  timeline, an opened document and its box of questions, the draft, the plan and its notes, a message
+  in a project's chat, the open chat's row, and the open tab in the line of a project's documents and
+  in the dashboard's. It goes to the last place asked for, and not at all where that was let go of. A
+  landing in a box that may hold text fields goes by `goOnceSized()`
+  (`src/components/overlay/scroll-to.ts`), which makes the scroll once more in the next frame, when a
+  field drawn meanwhile has its text's height. The plan's popover and its notes' give their body to a
+  landing by `usePopoverBody()` (`src/hooks/use-popover-body.ts`).
+- **A scroll that the browser works out by itself is lost** in a page that is hidden, `scrollIntoView()`,
+  as that to the row of a new environment: it reads no size, and nothing makes it again.
+
+In `timeline.tsx` the effect that goes to an address stands after the one that makes the timeline's
+observer, and has to: as the page is shown, the observer made first is told first, and pins the
+timeline to its end. The unit tests hide the page by
+[`hidePage()`](../../../docs/pilot-ui.md#the-tools-of-a-unit-suite).
+
 ## The shared pieces
 
-In `src/components/shared/`:
+Beside [`pilot-ui`'s](../../../docs/pilot-ui.md), in `src/components/shared/`:
 
-- `Avatar({who, size?})`: a person `{name, initials, slot}`, or `'pilot'`; `size` is `sm` or `xs`.
-- `PILOT_MARK` (`pilot-mark.ts`): the paths of Pilot's mark, which Pilot's avatar draws;
-  `PilotIcon` (`pilot-icon.tsx`) draws it as an icon, a job's mark and the picker's Pilot row
-  ([`environments.md`](environments.md)), and `AutopilotIcon` (`autopilot-icon.tsx`) as auto pilot's,
-  a filled bolt cut out at its foot: the timeline's auto pilot mark ([`timeline.md`](timeline.md))
-  and its row in a phone's project menu ([`projects-screen.md`](projects-screen.md#the-projects-menu)).
-- `Menu` and `MenuItem`, and `Popover`: each closes on a press outside it and on Esc
-  (`src/hooks/use-dismiss.ts`). The press that closes it does nothing else (D202): the click that ends it
-  is taken before anything hears it, a button, a link or a tab under it alike, so that a press on
-  another popover's or menu's button closes the open one and opens nothing, the next press opening
-  it. The press still moves the keyboard focus, as a press on a field does. A press that ends in no
-  click, the right button's or a touch that turns into a scroll, closes it too and leaves the next
-  press of the pointer its own. Every user of the hook has the rule, a phone line's menu
-  ([`timeline.md`](timeline.md)) and the phone's gold flyouts included; the popover frame
-  (`PopSheet`, below), which has its own handler, closes and lets the press go on
-  ([`work.md`](work.md)). The menu itself is `MenuPop` (`menu.tsx`), which `Menu` drops from its
-  button: it takes the focus on its first item as it opens, ↓ and ↑ moving it over its items, and as
-  it closes gives it back, where the focus is lost then, to what had it as it opened, so that Esc,
-  or an item that opens a dialog, hands it back to the menu's button. The Environments popup's row
-  menu is a `MenuPop` of its own, which a press outside closes and lets go on
-  ([`environments.md`](environments.md)). Choosing a `MenuItem` closes the menu; a `MenuSwitch`, a
-  row that turns something, of role `menuitemcheckbox` with its switch at the row's end, leaves it
-  open unless its press calls `close`. A `Popover`,
-  which stands in Esc's order at the plan's rank unless its `layer` names another, as the usage
-  ring's does ([below](#the-keys)), closes
-  on its button too, and its content may be a function of `close`, for an action in it that closes
-  it. It drops from its button and runs to 12px short of the edge of what it is seen in, the nearest
-  pane that scrolls it, else the window, scrolling past that; where, as it opens, it does not fit
-  below and has more room above, it opens above its button. Where it would run past the window's
-  right edge, as one dropped from a button at a line's end on a phone does, it moves left to 12px
-  short of it, never past the window's left edge, and one that would start left of the window, as
-  the plan's does under a narrow head, stands 12px inside it. `onOpened` is called with it once it has its
-  height.
+- `PilotIcon` (`pilot-icon.tsx`), Pilot's mark (`PILOT_MARK`) as an icon, a job's mark and the
+  picker's Pilot row ([`environments.md`](environments.md)), and `AutopilotIcon`
+  (`autopilot-icon.tsx`), it as auto pilot's, a filled bolt cut out at its foot: the timeline's auto
+  pilot mark ([`timeline.md`](timeline.md)) and its row in a phone's project menu
+  ([`projects-screen.md`](projects-screen.md#the-projects-menu)).
 - `StepsButton({steps, name, anchorClassName, testId, popoverTestId})` (`steps-button.tsx`): a list
   of steps behind a button, the plan's step button and a work item's progress button alike
   ([`projects-screen.md`](projects-screen.md), [`progress-and-debrief.md`](progress-and-debrief.md#its-progress)), each step `{id, title, mark, notes?, why?, link?}`, its
@@ -480,31 +452,6 @@ In `src/components/shared/`:
 - `Reference` (`reference.tsx`), a link of Pilot's own drawn as the thing's name, with its popover
   off a phone, and `ThingIcon` (`thing-icon.tsx`), a thing's icon by its kind: Markdown's links and
   `LinkedText` draw every link of Pilot's own through it ([`permalinks.md`](permalinks.md#a-reference)).
-- `Dialog`, a modal dialog on Radix's (`@radix-ui/react-dialog`, not the template's wrapper) that a
-  click beside it or Esc closes, Esc through `useEscape` (below) and never Radix's own. While it is
-  open, Tab and Shift+Tab stay inside it and the page behind it is hidden from a screen reader. It
-  takes the focus as it opens, to its `initialFocus` or else the first thing in it that takes the
-  focus, and gives it back as it closes, to its `returnFocus` or else to what had it, if that is
-  still there. `ConfirmDialog({title, lines, note?, act, pending, onConfirm, onCancel, returnFocus?,
-  testId})` asks before an act: Cancel takes the focus first, so that Enter pressed again cancels,
-  and while `pending`, nothing closes it. The project's menu has the focus given back to its button,
-  since the item chosen is gone.
-- `PopSheet({className, headClassName?, back?, titles, acts?, onClose?, opener?, testId})`
-  (`pop-sheet.tsx`): the popover frame, the session log's, which whatever else stands over a screen
-  as it does takes with its chrome unchanged, the environment picker and the Environments popup
-  ([`environments.md`](environments.md)). It is a sheet on the side's tint, a 1 px edge, its radius
-  and the large shadow, its head (`.pop-sheet > .pop-head`, padded 8 by 16 px, a rule under it)
-  `back`, the arrow back, then `titles`, the title in the base size and semibold with a `.sub` line
-  where its user wants one, then `acts`, then the cross; what it holds goes under the head, padded
-  by its user. `className` holds its place and size, the frame setting no position. With `onClose`
-  it is a dialog: its cross, "Close (Esc)", Esc at the `overlay` rank and a press outside it close
-  it, the press doing what it does; a press on a toast is not outside it; it takes the focus as it
-  opens, and again as what it shows changes where the focus is not in it, and gives it back as it
-  closes, where the focus is lost then, to what had it. `opener(target)` names what opened it,
-  whose press closes it, caught before that button's own handler hears it, a click with a modifier
-  held passing through. Without `onClose` it stands on its page: no cross, no Esc, no press
-  outside, no focus taken and no dialog role. Test ids `<testId>`, `<testId>.head` and
-  `<testId>.close`.
 - `EmptyState({icon, title, testId})`.
 - `Time({at, format?})`: a time in the browser's time zone, with the full stamp as its tooltip: by
   `format`, the day and the month ("19 Oct", the default), `clock`, the hour and the minute
@@ -609,143 +556,90 @@ In `src/components/shared/`:
   panel's Documents tab ([`documents.md`](documents.md#the-documents-tab)). Each use keeps its own
   filtering and its own keys; a field whose Esc clears it takes `escapeClears(text, clear)`
   ([below](#the-keys)).
-- `BusyIcon({busy, starts?, children?})` (`busy-icon.tsx`), `StartsWork` (`job-glyph.tsx`),
-  `ReadyBox({stuck?, className?, testId, children})` (`ready-box.tsx`, Create project's box, the
-  ready box, [`timeline.md`](timeline.md), and a chat's gone environment's bar) and
-  `ScrollBar({view, testId})` (`scroll-bar.tsx`): below.
+- `ReadyBox({stuck?, className?, testId, children})` (`ready-box.tsx`): Create project's box, the ready
+  box ([`timeline.md`](timeline.md)) and a chat's gone environment's bar.
 
 **Buttons that write or start work.** A press that writes goes through `usePress()`'s `run`
-(`src/hooks/use-press.ts`), the app's one press that writes: from the press until its write's
-promise settles, the read of an `UNTIL_READ` write included, another press that writes does
-nothing, wherever it is on the page, and `run` answers null. The button pressed is disabled from the
-press, its hook's pending reading `press.held`, which renders on the click. Once its write has
-waited a third of a second, its icon inside `BusyIcon` gives way to the spinner, Lucide's loader
-turning, until the button's own wait ends, so that a quick write never shows one; a button with no
-icon has the spinner alone at its start (`<BusyIcon busy={…} />`), a pre-approval's in its check's
-place, a document's option row at its end, the row chosen and the others faded. Every button that
-writes takes it, a question's act in its question, the button that asks keeping its own icon
-([below](#the-one-question)), but the gold
-bar's overrule, whose popover closes on the press, the auto pilot switch and the menu's Join and
-Leave, which take the one press and no spinner;
-the chat's Send and the profile's switches take neither. With the network down the query client
-pauses a write, and its press holds until the connection is back. A button that starts Pilot's work
-says so under the mouse: its icon gives way to Pilot's mark without the avatar's circle, Lucide's
-play hollow at its foot, cut out of the mark, in the icon's colour, and comes back off it, the
-spinner taking the mark's place once pressed. The icon goes inside `<BusyIcon busy={…} starts>`, or
-`<StartsWork>` on a button with no `BusyIcon`, as the button's direct child; the swap is CSS alone
-(`.starts-work`, `shared.css`), under `@media (hover: hover)`, so a phone shows the icon, and a
-disabled button shows its icon. Marked by the server's reading, `close_starts_work`: a one-ask
-item's Send, an action's Done, a document's *Send answers* and its dialog's Confirm, and a review's
-Reviewed ([`timeline.md`](timeline.md)). Marked always: Resume on a work item, the act of the
-question of Retry, on a work item and on a job, and of Create project, a wait's request, the auto
-pilot dialog's Yes, the gold bar's overrule, with Lucide's play, and the ready box's Resume. Never
-marked: the usage ring's pre-approvals, which let nothing go when pressed, Undo, Stop, Close, Stop
-and take over, the run's Cancel and its *End that work*, Discuss,
-the chat's Send, Read, an option, Yes or No, Archive or Keep, the status icon's pause and resume,
-the project's menu, and the buttons of Retry and Create project that only ask.
+(`src/hooks/use-press.ts`), the app's one press that writes: from the press until its write's promise
+settles, the read of an `UNTIL_READ` write included, another press that writes does nothing, wherever
+it is on the page, and `run` answers null. The button pressed is disabled from the press, its hook's
+pending reading `press.held`, which renders on the click. Once its write has waited a third of a
+second, its icon gives way to the spinner (`BusyIcon`,
+[`pilot-ui.md`](../../../docs/pilot-ui.md#buttons)), until the button's own wait ends; a button with
+no icon has the spinner alone at its start, a pre-approval's in its check's place, a document's option
+row at its end, the row chosen and the others faded. Every button that writes takes it, a question's
+act in its question, the button that asks keeping its own icon ([below](#the-one-question)), but the
+gold bar's overrule, whose popover closes on the press, the auto pilot switch and the menu's Join and
+Leave, which take the one press and no spinner; the chat's Send and the profile's switches take
+neither. With the network down the query client pauses a write, and its press holds until the
+connection is back. A button that starts Pilot's work says so under the mouse by Pilot's mark in its
+icon's place (`starts` of `BusyIcon`, or `StartsWork`), the spinner taking the mark's place once
+pressed. Marked by the server's reading, `close_starts_work`: a one-ask item's Send, an action's Done,
+a document's *Send answers* and its dialog's Confirm, and a review's Reviewed
+([`timeline.md`](timeline.md)). Marked always: Resume on a work item, the act of the question of
+Retry, on a work item and on a job, and of Create project, a wait's request, the auto pilot dialog's
+Yes, the gold bar's overrule, with Lucide's play, and the ready box's Resume. Never marked: the usage
+ring's pre-approvals, which let nothing go when pressed, Undo, Stop, Close, Stop and take over, the
+run's Cancel and its *End that work*, Discuss, the chat's Send, Read, an option, Yes or No, Archive or
+Keep, the status icon's pause and resume, the project's menu, and the buttons of Retry and Create
+project that only ask.
 
-**A pane's drawn scrollbar.** Every pane that scrolls a page's content hides the browser's bar
-(`.scroll-view`, `scrollbar-width: none`) and draws its own (`ScrollBar`), built here with no scroll
-library (D215), its sibling in a
-positioned box that holds both, in a column a `.scroll-frame`, over its right edge, taking none of
-its width, so nothing reflows as it shows: the timeline, the overlay's body (a document's tab, a
-phone's view and the session log), the side panel's tabs and the chat's transcript, the desktop's
-side column, the phone's home and its Finished and Archived views, the phone's plan page, the handle step and the
-profile page, and every popover, which scrolls in its body (`.popover-body`). It is drawn while the
-content overflows the pane, and shows under the mouse (a touch screen's lasting hover excepted),
-with the keyboard's focus in its pane, while its thumb is dragged and for 800 ms after any scroll,
-over the pins and the ready box and under a tab. Its thumb, 32px at least, widens from 6 to 10px
-under the mouse. The thumb drags under the mouse or a pen, a press on the track pages towards
-it by seven eighths of the view, and the wheel over the bar is sent on to the pane as the pane's own
-`wheel`. A press on the bar sends the pane `BAR_PRESS` (`src/lib/scroll-bar.ts`), which lets go of
-the chat's and the session log's end, and of the place the chat's *Load previous* or *In the chat*
-keeps, as a press in the pane does. To a finger it only shows where the pane stands: after a touch,
-and from the start where the primary pointer is coarse, every bar is out of the hit test
-(`data-touch`, from `onTouch()`, `src/lib/scroll-bar.ts`, which hears each pointer before a bar
-does), so that a finger on its strip, its thumb included, pans the pane, and a back swipe from the
-window's edge neither pages nor drags; a move of the mouse or a pen gives it back, and a touch that
-still lands on a bar is ignored. A code block, a tool call's detail, a menu and a text field keep
-the browser's bar, and `src/index.css`'s thin bar stands for them.
+**A pane's drawn scrollbar.** Every pane that scrolls a page's content draws [`pilot-ui`'s
+bar](../../../docs/pilot-ui.md#a-panes-drawn-scrollbar) in place of the browser's: the timeline, the
+overlay's body (a document's tab, a phone's view and the session log), the side panel's tabs and the
+chat's transcript, the desktop's side column, the phone's home and its Finished and Archived views,
+the phone's plan page, the handle step and the profile page, and every popover, which scrolls in its
+body (`.popover-body`). It stands over the pins and the ready box and under a tab. A press on it lets
+go of the chat's and the session log's end, and of the place the chat's *Load previous* or *In the
+chat* keeps, as a press in the pane does. A code block, a tool call's detail, a menu and a text field
+keep the browser's bar, and `src/index.css`'s thin bar stands for them.
 
-`shared.css` has the mockup's buttons (`.btn` with `.btn-sm`, `.btn-icon`, `.btn-primary`,
-`.btn-danger`, `.btn-soft`, `.btn-ghost`), the text field (`.field` in a `.field-row` with its
-button beside it, level with its bottom edge), the find field (`.find`), `.chip`, `.popover`, the steps behind a button
-(`.plan-ring`, `.plan-pop`, `.plan-step`), `.menu-pop`, `.dialog`,
-`.empty-state`, `.mention`, `.prose` (its lists with their bullets and numbers, a task list's
-checkboxes), `.link`, a button drawn as a link, as `Clamp`'s Show more and a confirmation's
-Details are, which never underlines (D196): only a link that goes somewhere, an `<a>`, underlines under
-the mouse (`a:hover` in `app-theme.css`); `.switch`, a button of role `switch` whose knob moves right while
-it is `aria-checked`, the head's auto pilot switch and the profile's three switches, a menu's row
-that is a switch (`.menu-switch`) taking its track and knob; `.icon-cap`, an
-icon on its text's capitals in a flex row; `.starts-work`; `.scroll-view`, `.scroll-frame` and
-`.scrollbar`; `.delta-fresh`; `.unread`, the chat's unread dot ([`chats.md`](chats.md)); and `@keyframes pulse`.
+`shared.css` has the text field (`.field` in a `.field-row` with its button beside it, level with its
+bottom edge), the find field (`.find`), `.chip`, the steps behind a button (`.plan-ring`, `.plan-pop`,
+`.plan-step`), `.empty-state`, `.mention`, `.prose` (its lists with their bullets and numbers, a task
+list's checkboxes), `.delta-fresh`, `.unread`, the chat's unread dot ([`chats.md`](chats.md)), and
+`@keyframes live-pulse`. The buttons, `.link`, by which `Clamp`'s Show more and a confirmation's
+Details are drawn, and `.switch`, the head's auto pilot switch and the profile's three, are the
+library's.
 
 ### The one question
 
-An act that asks first in a popover asks in the app's one question (D326), `AskPop` with
-`useAsk()` (`ask.tsx`, `src/hooks/use-ask.ts`): a running work item's Stop, a stopped one's Close
-for good and a waiting run's Close on its done line ([`work.md`](work.md)); Stop and take over and
-the run document's Cancel ([`documents.md`](documents.md)); Create project, and the status icon's
-pause and resume ([`projects-screen.md`](projects-screen.md)); Retry on a failed or stopped job, on its item and
-on the setup's tile ([`timeline.md`](timeline.md)); and the Environments popup's Kill, Restart,
-Reset, Delete, Create and Stop under a warning ([`environments.md`](environments.md)). A modal
-dialog (`ConfirmDialog`, above) stays where an act asks in one: Finish, Archive and the others of
-[`projects-screen.md`](projects-screen.md), and the auto pilot's.
+An act that asks first in a popover asks in [`pilot-ui`'s one
+question](../../../docs/pilot-ui.md#the-one-question), `AskPop` with `useAsk()` (D326): a running work
+item's Stop, a stopped one's Close for good and a waiting run's Close on its done line
+([`work.md`](work.md)); Stop and take over and the run document's Cancel
+([`documents.md`](documents.md)); Create project, and the status icon's pause and resume
+([`projects-screen.md`](projects-screen.md)); Retry on a failed or stopped job, on its item and on the
+setup's tile ([`timeline.md`](timeline.md)); and the Environments popup's Kill, Restart, Reset,
+Delete, Create and Stop under a warning ([`environments.md`](environments.md)), its questions alone in
+words. A modal dialog (`ConfirmDialog`) stays where an act asks in one: Finish, Archive and the others
+of [`projects-screen.md`](projects-screen.md), and the auto pilot's.
 
-- **The trigger.** `const ask = useAsk()`; the button that asks takes `ref={anchor}`,
-  `{...ask.trigger}` (its press opens the question, and drops it while it stands; `aria-haspopup`
-  `dialog`) and `asking` while `ask.open`, which keeps its hover's look. A button inside a link,
-  the status icon, takes the trigger's press in its own `onClick` and Enter and Space, stopping
-  them, so that the link neither opens nor hears it. The question stands only under the button it
-  was opened on: a button gone takes it with it, and a button drawn again as a new element asks
-  anew.
-- **The question**, `<AskPop ask label icon tone title head? lines? starts? pending onAct
-  onPressAway? testId />`, stands in the page's body, under its button, centred on it and 9 px off
-  it, kept 8 px inside the window and over the button where the room under it is short, a triangle
-  on its edge pointing at the button's middle; it follows its button on every frame, and drops,
-  moving no focus, once the button leaves the sight or the page. It holds the act and Cancel, the
-  act's words in full (`title`) its tooltip; a question in words, the Environments popup's, puts
-  `head` and the `lines` over the two, at most 400 px wide. The act (`label`, `icon`) is in the
-  danger's colour where it stops work and leaves it stopped, the primary's where it starts or
-  pauses work (`tone`), with Pilot's mark under the mouse where it starts Pilot's work (`starts`).
-- **Its dismissal.** Cancel has the focus as it opens; Cancel, Esc, at the menu's rank, and a press
-  anywhere outside it, its button's included, drop it, the focus back on its button. While it
-  stands a clear layer lies over the page under it: a press there drops the question and reaches
-  nothing else, the page does not scroll under the wheel or a swipe, and nothing under the pointer
-  shows its hover. A press, a click or a key inside the question or on its layer stops at the
-  page's body, so no ancestor of the button that asks hears it and no `document` listener either;
-  `onPressAway` is told once a press, Cancel's or one outside it, has dropped it. The layer stands
-  over the overlay, the panel, the top bar and the app's popovers, under a dialog and the dropped
-  connection's tint.
-- **The act** is a press that writes (above), `onAct(button)` given the act's button. While it is
-  `pending`, Cancel is disabled and neither Cancel, Esc nor a press outside drops it, though its
-  button gone or out of sight still does. Its landing is its caller's: an act that takes its button
-  away takes the question with it, and where the button stays the caller calls `drop()`, the focus
-  back on the button, or `close()`, moving none; a refused act leaves it standing, its act enabled
-  again.
-
-Test ids: `<testId>` the popover, a `dialog` named by `label`, `<testId>.yes`, `<testId>.cancel`
-and `<testId>.layer`; specs reach them through `askOf(page, testId)`
-(`frontend/tests/support/ask.ts`), which reads `head` and `lines` too, and
-`src/components/shared/ask.browser.test.tsx` pins the question on the desktop and the phone.
+A button inside a link, the status icon, takes the trigger's press in its own `onClick` and Enter and
+Space, stopping them, so that the link neither opens nor hears it. The act is a press that writes
+(above), and a refused one leaves the question standing, its act enabled again. The question's layer
+lies over the overlay, the panel, the top bar and the app's popovers, and under the dropped
+connection's tint. Specs reach the question through `askOf(page, testId)`
+(`frontend/tests/support/ask.ts`), which reads `head` and `lines` too.
 
 ## The keys
 
-`src/lib/keys.ts`. Esc closes the top-most open thing, one per press. The layers' ranks, bottom to
-top, are `console`; `drawer`, the dashboard's drawer; `usage`, the usage ring's popover, over the
-two before it alone; `overlay`, the session log's popover off a phone and a view on one, the
-environment picker's modal and the Environments popup, never a document's tab, which Esc does not
-close ([`documents.md`](documents.md)); `plan`; `reference`, a reference's popover, which an Esc
-hides while its link keeps the focus ([`permalinks.md`](permalinks.md#a-reference)); `menu`;
-`dialog`; and `keys`; the one question shares the menu's rank. Within a rank, the thing opened last
-is on top. An open thing registers with `useEscape(layer, open, close)`, stamped when `open` turns
-true; one in the screen out of sight stays registered and is passed over until its screen shows, but
-for a dialog and the keys list, which stand over whichever screen shows. `?` opens the keys list,
-which names Ctrl+Enter, Esc and `?`. Neither key acts in a text field or with a modifier held; Esc
-in a console's own field closes the console, and Ctrl+Enter sends a text field that has one Send
-(`TextField`). A find field whose Esc clears it hears the key first (`escapeClears(text, clear)`):
-while it has text, Esc clears it and goes no further; an empty field's Esc is a text field's, so
-that the view it stands in stays open.
+Esc closes the top-most open thing, one per press, in [`pilot-ui`'s
+order](../../../docs/pilot-ui.md#esc). The app's own parts stand in it at `APP_LAYERS`
+(`src/lib/keys.ts`), so that the order is, bottom to top: `console`; `drawer`, the dashboard's drawer;
+`usage`, the usage ring's popover, over the two before it alone; the library's `sheet`, the session
+log's popover off a phone and a view on one, the environment picker's modal and the Environments
+popup, never a document's tab, which Esc does not close ([`documents.md`](documents.md)); its
+`popover`; `reference`, a reference's popover, which an Esc hides while its link keeps the focus
+([`permalinks.md`](permalinks.md#a-reference)); its `menu`, with the one question; its `dialog`; and
+`keys`, the keys list. What is open in the screen out of sight is passed over until its screen shows,
+but for a dialog and the keys list, which stand over whichever screen shows.
+
+`?` opens the keys list, which names Ctrl+Enter, Esc and `?`. Neither key acts in a text field or with
+a modifier held; Esc in a console's own field closes the console, and Ctrl+Enter sends a text field
+that has one Send (`TextField`). A find field whose Esc clears it hears the key first
+(`escapeClears(text, clear)`): while it has text, Esc clears it and goes no further; an empty field's
+Esc is a text field's, so that the view it stands in stays open.
 
 ## What the browser remembers
 
@@ -791,10 +685,11 @@ until the server takes them (`taken()`), so that a reload meanwhile finds them i
 
 ## Toasts
 
-The template's toast, in the mockup's look (`src/styles/toast.ts`): a card at most 380px wide, an
-error and a warning told apart by their border. A refused write's reason, the API's `error`, shows
-as the query client's error toast. A toast's text is plain: the toast viewport sits above the
-router, outside the links' provider.
+The toasts are drawn by [`pilot-ui`](../../../docs/pilot-ui.md#toasts), and the provider around them
+(`src/contexts/toast-context-provider.tsx`) says which there are and when each goes. Each asks as it
+comes whether the backend lets it show an error's detail (`useUiSetup()`). A refused write's reason,
+the API's `error`, shows as the query client's error toast. A toast's text is plain: the toast
+viewport sits above the router, outside the links' provider.
 
 ## Links in text
 
@@ -925,21 +820,20 @@ The Playwright suite's fixtures (`frontend/tests/support/fixtures.ts`):
   `goldBadge(code)` and `goldPopover` read the badges and the week's halt's popover, `goldBar` and
   `goldLine(code)` the phone's lines, `goldFlyout` a line's open flyout, `goldText(line)` a whole
   line's words without its button, in the popover or the flyout, and `goldOverrule(line)` its
-  overrule's button; `drawerToggle` is the drawer's button at the narrow width and `scrim` its
-  scrim; `projectsTab`, `chatTab`, `chatDot` and `dashboardTab` the top bar's tabs and Chat's dot;
-  `home`, `homeHead`, `homeList` and `homeButton` the phone's home, its head, its list and the arrow
-  to it, and `homeTabs`, `homeProjectsTab`, `homeChatTab` and `homeChatDot` the home's tab line, the
-  one showing, since the home and Chat's list each draw one; `connection` and `connectionBadge` the
-  dropped connection's tint and its badge; `offer` and `offerOn` are the notifications' offer and
-  its Turn on, `loading` the loading bar, and `listening()` waits until the page hears its person's
-  input, on which it beats. Every spec's page reduces motion
-  (`tests/support/fixtures-infrastructure.ts`), so that the app's own rule makes its transitions and
-  fades instant and its smooth scrolls jumps, the drawer opening at once; a flash still runs its
-  time, two seconds at most, so a spec that looks at one holds it first
-  ([`timeline.md`](timeline.md#testing-it)). The slide and the fades are the unit suite's, which lets
-  a transition run ([`unit-tests.md`](unit-tests.md#the-window-the-theme-and-the-media)): the drawer's in
-  `src/components/shell/desk-frame.browser.test.tsx`, a toast's in
-  `src/components/primitives/toast.browser.test.tsx`, and that a phone's view is drawn at once in its
+  overrule's button; `drawerToggle` is the drawer's button at the narrow width and `scrim` its scrim;
+  `projectsTab`, `chatTab`, `chatDot` and `dashboardTab` the top bar's tabs and Chat's dot; `home`,
+  `homeHead`, `homeList` and `homeButton` the phone's home, its head, its list and the arrow to it,
+  and `homeTabs`, `homeProjectsTab`, `homeChatTab` and `homeChatDot` the home's tab line, the one
+  showing, since the home and Chat's list each draw one; `connection` and `connectionBadge` the
+  dropped connection's tint and its badge; `offer` and `offerOn` are the notifications' offer and its
+  Turn on, `loading` the loading bar, and `listening()` waits until the page hears its person's input,
+  on which it beats. Every spec's page reduces motion (`tests/support/fixtures-infrastructure.ts`), so
+  that the app's own rule makes its transitions and fades instant and its smooth scrolls jumps, the
+  drawer opening at once; a flash still runs its time, two seconds at most, so a spec that looks at
+  one holds it first ([`timeline.md`](timeline.md#testing-it)). The slide and the fades are the unit
+  suite's, which lets a transition run
+  ([`unit-tests.md`](unit-tests.md#the-window-the-theme-and-the-media)): the drawer's in
+  `src/components/shell/desk-frame.browser.test.tsx`, and that a phone's view is drawn at once in its
   place in `src/components/overlay/phone-view.browser.test.tsx`.
 - `usage` is the usage ring and its popover: `ring`, `filled()`, how much of it is filled as it is
   drawn, and `notchAt()`, where its notch stands, both in per cent; `limit(index)` and
@@ -980,13 +874,11 @@ The Playwright suite's fixtures (`frontend/tests/support/fixtures.ts`):
   default, and a component's own unit test the measure it writes back under the zoom, as
   `src/components/shared/list-divider-size.browser.test.tsx` does the lists' divider's.
 - `DrawnBar` and `expectDrawnBar` (`tests/support/scroll-bar.ts`) read a pane's drawn scrollbar,
-  `tests/shell/scrollbar.spec.ts` pinning that every pane has one, and
-  `src/components/shared/scroll-bar.browser.test.tsx` what it does; a popover's scroll is read in
-  its body, `<testId>.body`. The unit tests of the timeline's components
-  (`src/components/timeline/`) pin a busy button, a notice's Read's among them, and
-  `src/hooks/use-press.browser.test.tsx` that one press writes at a time.
-  `src/components/timeline/starts-work.browser.test.tsx` pins the mark: a marked button holds two svgs, its icon and
-  `.job-glyph`.
+  `tests/shell/scrollbar.spec.ts` pinning that every pane has one; a popover's scroll is read in its
+  body, `<testId>.body`. The unit tests of the timeline's components (`src/components/timeline/`) pin
+  a busy button, a notice's Read's among them, and `src/hooks/use-press.browser.test.tsx` that one
+  press writes at a time. `src/components/timeline/starts-work.browser.test.tsx` pins the mark: a
+  marked button holds two svgs, its icon and `.job-glyph`.
 - `browserPush` gives the spec's browser its notifications permission and a subscription from the
   worker's fake push service, and reads the pushes it took; `device` hands a push to the page's
   service worker and reads what stands on the device ([`notifications.md`](notifications.md)).

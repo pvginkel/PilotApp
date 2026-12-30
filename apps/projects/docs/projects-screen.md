@@ -406,11 +406,12 @@ open project, "Reopen the project" on a finished one; "Take the project over" wh
 (D307); and "Archive the project". On an archived project, "Bring back" alone, so an archived
 project is taken over once it is brought back. An adopted project has no menu.
 
-On a phone an open project's menu starts with auto pilot (`AutopilotRow`, `autopilot.tsx`): its
-mark, "Auto pilot" and its switch at the row's end ([`ui.md`](ui.md#the-shared-pieces)). A press
-turns it, as the head's switch does off a phone, and the menu stays open; where turning it on asks
-first (above), the menu closes under the dialog, and the focus goes back to the menu's button as
-the dialog closes. A draft's, a finished and an archived project's menu has no such row.
+On a phone an open project's menu starts with auto pilot (`AutopilotRow`, `autopilot.tsx`): its mark,
+"Auto pilot" and its switch at the row's end (`MenuSwitch`,
+[`pilot-ui.md`](../../../docs/pilot-ui.md#menus-and-popovers)). A press turns it, as the head's switch
+does off a phone, and the menu stays open; where turning it on asks first (above), the menu closes
+under the dialog, and the focus goes back to the menu's button as the dialog closes. A draft's, a
+finished and an archived project's menu has no such row.
 
 Join and Leave act at once, each with a toast: "You joined <name>." and "You left <name>. It moves
 to Other projects.", on a finished project "You left <name>." alone, since it stays in Finished.

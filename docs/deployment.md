@@ -68,14 +68,12 @@ part named being of `projects`, today's app's:
    menu ([`ui.md`](../apps/projects/docs/ui.md)) and Core's `/version.json` name the commit the page
    is built from. That is the commit of the build that made the image, which a later build or a
    promotion only tags again: production's menu names the commit of the build it promoted, or, where
-   that one did not run today's app's part, of the earlier build that did. It copies
-   `backend/openapi-cache` over the link `frontend/openapi-cache`, which would dangle in the build
-   context of today's app's UI image.
+   that one did not run today's app's part, of the earlier build that did.
 2. **`Build codeproxy`** builds the editors' proxy and the fake editor into `codeproxy/bin/`
    (`codeproxy/scripts/build.sh`, in the `golang` container). Every worker of the browser suite runs
    both, and the suite's Job has no Go to build them with, so they go to it with the tree
    ([`codeproxy.md`](../apps/projects/docs/codeproxy.md#the-fake-editor)).
-3. **`Test and build images`** starts fourteen stages at once, of which the unit suite's waits for
+3. **`Test and build images`** starts fifteen stages at once, of which the unit suite's waits for
    Playwright's to end. A red one stops no other, so a build's page names every failure:
    - `Test frontend`, the Playwright suite, once on a test-mode build under `vite preview`
      ([`ui.md`](../apps/projects/docs/ui.md#testing-it)), at four workers;
@@ -94,8 +92,9 @@ part named being of `projects`, today's app's:
    - `Test core-client`, the part `core-libs`: the tests of Core's [client
      package](../apps/core/docs/client-package.md), in that container and no JUnit suite either;
    - `Test root`, of the root's part, the same way;
-   - `Test pilot-platform` and `Test moves`, of the root's part too: the tests of [the library of the
-     events](events.md) and of [the moves of data](data-moves.md);
+   - `Test pilot-platform`, `Test pilot-ui` and `Test moves`, of the root's part too: the tests of [the
+     library of the events](events.md), of [the shared React parts](pilot-ui.md) and of [the moves of
+     data](data-moves.md);
    - `Check for transcripts`, of no part: every build that does any work looks for a committed
      transcript in the whole tree, since a change to any app can add one;
    - `Build images`, one after another in the pod's one kaniko container, so that a red one skips
@@ -116,14 +115,15 @@ part named being of `projects`, today's app's:
    ([below](#how-a-change-gets-to-production)). The step edits those lines in place and never
    creates a key, so the six keys stay in each file.
 
-**Four images are built with the repository's root as their context**: `pilot` and `pilot-core` for
-Core's client package and `pilot-platform`, which both backends take by path, the collector's for
-the packages it takes so, and `pilot-core-ui` so that it can take a library of the top-level
-`libs/`. What such an image takes of the root is listed in the `Dockerfile.dockerignore` beside its
-`Dockerfile`, which kaniko goes by. The others are built from their own folders, `pilot-ui` until it
-first takes a library (D438). Lint holds what an image copies to its app and the libraries that the
-app uses ([`change-discipline.md`](change-discipline.md#what-an-app-takes-from-outside-its-folder)),
-so that a change that leaves an app's part out changes none of its images.
+**Five images are built with the repository's root as their context**: `pilot` and `pilot-core` for
+Core's client package and `pilot-platform`, which both backends take by path, the collector's for the
+packages it takes so, `pilot-ui` for the library of the same name ([`pilot-ui.md`](pilot-ui.md)) and
+the backend's OpenAPI documents, and `pilot-core-ui` so that it can take a library of the top-level
+`libs/` (D438). What such an image takes of the root is listed in the `Dockerfile.dockerignore` beside
+its `Dockerfile`, which kaniko goes by. The other two are built from their own folders. Lint holds
+what an image copies to its app and the libraries that the app uses
+([`change-discipline.md`](change-discipline.md#what-an-app-takes-from-outside-its-folder)), so that a
+change that leaves an app's part out changes none of its images.
 
 **Every image is built by `buildImage` of the `Jenkinsfile`**, which removes
 `/kaniko/Dockerfile.dockerignore` and then calls the pipeline library's `helmCharts.kaniko2`. kaniko
@@ -145,10 +145,10 @@ at the last green build's. One that fails as it writes its pins has moved `dev-l
 build aborts one still running, and Jenkins aborts one that takes over 60 minutes (D371).
 
 **The halves of the backend's suite, the frontend's two suites, Core's two together,
-`pilot-platform`'s and the moves' run in a pod of their own each**, a Kubernetes Job, through the
-pipeline library's `modernApp.testSuites`; each but the unit suite's has a PostgreSQL in it. The
-other seven stages run in the build's one agent pod, which prefers srvk8s1, the node for Jenkins'
-pods (D366).
+`pilot-platform`'s, `pilot-ui`'s and the moves' run in a pod of their own each**, a Kubernetes Job,
+through the pipeline library's `modernApp.testSuites`; each but the unit suite's and `pilot-ui`'s has
+a PostgreSQL in it. The other seven stages run in the build's one agent pod, which prefers srvk8s1,
+the node for Jenkins' pods (D366).
 
 - **Playwright's**, `pilot-frontend-validation-<n>`, prefers srvk8s1 too, for the cores
   Playwright's four workers keep busy, and requests one CPU, which holds its share against the agent
@@ -171,8 +171,12 @@ pods (D366).
   production's pods have there.
 - **`pilot-platform`'s and the moves'**, `pilot-platform-validation-<n>` and
   `pilot-moves-validation-<n>`, go where Core's does, with the same request and the same limit.
+- **`pilot-ui`'s**, `pilot-ui-validation-<n>`, goes there too, as small. It can't wait for
+  Playwright's as the unit suite's does, since a build that runs no part but the root's has none. So
+  the times that its settings give a test are sized for one core of a busy node
+  ([`pilot-ui.md`](pilot-ui.md#its-suite)).
 
-None of the seven tolerates srvk8s4's taint, and none states a memory request: the cluster sets it,
+None of the eight tolerates srvk8s4's taint, and none states a memory request: the cluster sets it,
 from what a Job of the same name used before, so one under a new name has none on its first day. The
 build's description opens with [what it runs and why](#the-parts-a-build-runs) and has a part for
 each Job after that, in the order they ended, `… | exit=0; core-backend …; core-frontend … | exit=0;
@@ -197,9 +201,10 @@ owed too. What changed asks for:
 - **A part is a group of components** in `.kubecoder/project.yaml`, by the word before the colon in
   their names (D471): `projects`, `core` and `core-libs`, beside the root's. A file is that of the
   innermost component whose folder it is in. So a change of a library of an app's runs the library's
-  own tests, and the app around it only where that app uses it. A change of Core's client package
-  runs `core-libs`, and `core` and `projects`, whose backends both take it, and one of
-  `pilot-platform` the root's part and the same two.
+  own tests, and the app around it only where that app uses it. A change of Core's client package runs
+  `core-libs`, and `core` and `projects`, whose backends both take it, one of `pilot-platform` the
+  root's part and the same two, and one of `pilot-ui` the root's part and that of each app whose
+  frontend takes it.
 - **A part runs whole or not at all.** The stages of one that does not run are left out, and turn
   nothing red.
 - **Who uses a library is read from the projects' own files**, a Python project's `pyproject.toml`

@@ -8,23 +8,18 @@ test. Which suite a test belongs in is the change discipline's to say
 This page is the unit suite as built: its projects, what a component gets there and what it
 never gets, how a test is written, and how the suite is run and its failures read.
 
-Its settings are `frontend/vitest.config.ts`, and what its tests share stands in
+Its settings are `frontend/vitest.config.ts`. What a test needs as a tool, whatever app it is of, is
+the library `pilot-ui`'s, each by its name, as `pilot-ui/testing/clock`: a stopped clock, a held
+promise, a finger's tap, the boxes and the colours of what is drawn, what the page copies and [the
+rest](../../../docs/pilot-ui.md#the-tools-of-a-unit-suite). What is about this app stands in
 `frontend/src/testing/`:
 
 | File | Holds |
 |---|---|
 | `mount.tsx` | `mount()`, which draws a component as the app does, and `newToasts()` |
-| `setup.browser.ts` | the page a browser test starts on, what is put back before each, and what fails one; its own are `tester.html`, that page, and `empty-storage.ts`, which empties the browser's storage before a module of the app's reads it |
-| `held.ts` | `held()`, a promise the test settles |
-| `clock.ts` | `stopClock()`, `advance()` and `setDate()`, the one way a test stops the time |
+| `setup.browser.ts` | the page a browser test starts on, with the app's stylesheet, theme and size, and what of the app is put back before each, beside what the library puts back (`startAfresh()`) and what fails a test (`failOnFaults()`); its own are `tester.html`, that page, and `empty-storage.ts`, which empties the browser's storage before a module of the app's reads it |
 | `own.ts` | `own()`, a key or an id of the test's own |
-| `clipboard.ts` | `copies()`, what the page copies from there on |
-| `commands.ts` | what a test asks of Playwright's page: `emulateMedia()`, `desktopScreen()`, a small window on a desktop's screen, and `refuseClipboard()`, for a copy the browser refuses |
-| `touch.ts` | a finger's `tap()` and `pan()` on the page, and `tapOn()`, a tap on an element |
 | `size.ts` | `pickSize()`, the UI's size as the person picks it |
-| `shell-keys.tsx` | `ShellKeys`, which draws nothing and has the shell's keys, for a component Esc closes |
-| `boxes.ts` | where elements stand and how far a box is scrolled: `boxOf()`, a box as plain figures, `underMiddle()`, `scrolled()`; `fromTheWindow()`, whether a frame fills the window; and `textsOf()` |
-| `colours.ts` | an element's colours as the browser computes them, and a colour of the stylesheet's in the same words: `coloursOf()`, `computedColour()`, `cssColour()` |
 | `prose.ts` | a size of the type scale, and a heading's own size and room: `scaleOf()`, `headingOf()` |
 | `lines.ts` | `iconOf()`, a step line's icon against its words |
 | `chips.ts` | `lift()`, a chip's words against its pill's middle |
@@ -41,7 +36,7 @@ Its settings are `frontend/vitest.config.ts`, and what its tests share stands in
 | `chats.tsx` | `WholeChatList`, Chat's list in the screen's frame, `OpenedChat`, a chat open beside it, and `chatOf()` and `transcriptOf()`, a chat of Chat's and its runs; `IN_CAMP` makes one an environment's |
 | `env-picker.tsx` | `PagePicker` and `ModalPicker`, the environment picker in its two forms, and `pickerIn()`, either by its parts |
 | `env-popup.tsx` | `envPopup()`, the Environments popup opened over its screen, by its parts, on the fleet and the calls the test gives; `EnvsOn` and `openedPopup()` for one that holds its starts itself, and `envActs()`, what its rows read and write |
-| `item-line.tsx`, `pane.tsx` | an item drawn on its timeline with the parts of its line, and a pane that scrolls with its drawn scrollbar, for the tests on both kinds of page |
+| `item-line.tsx` | an item drawn on its timeline with the parts of its line, for the tests on both kinds of page |
 | `heads.tsx` | `WholeTopBar` and `WholeHomeHead`, the top bar and a phone's home's head with their parts in place, Chat's dot among them, and the usage they show, `usageOf()` and `usageLimit()` |
 | `project-list.tsx` | `WholeProjectList`, the project list with its tiles, `Tile`, one of them with its status icon, `Column`, the side column around either, and `projectTab()`, a project as the list has it |
 | `project-head.tsx` | `WholeProjectHead` and `WholePhoneHead`, a project's head off a phone and on one, with its switch and its menu in place, on the writes the test gives |
@@ -159,15 +154,15 @@ writes therefore does not draw, though the hook may do nothing before a press: `
 is its error, and the component is first split into a part that fetches and a part that draws, and
 the test takes the second. Two guards hold the line:
 
-- **Lint**, by a block of `frontend/eslint.app.config.js` over the test files and `src/testing/`. It
-  refuses an import of the query client, of the API's client and hooks, of the providers that fetch
-  and of a request interceptor, `vi.mock()`, `vi.doMock()` and `vi.stubGlobal()`, and anything put
-  in the place of `fetch` or `EventSource`. The API's types may be imported: the data is typed by
-  them.
-- **The setup**, as a browser test runs. A request, a stream or an image of an address under `/api/`
-  fails the test, and the error names the address. The suite's server answers there with a 501, and
-  takes nothing of the app's own server's settings, whose proxy would hand the request to a dev
-  stack that happens to run.
+- **Lint**, by a block of `frontend/eslint.app.config.js` over the test files and `src/testing/`, with
+  the library's list of stand-ins in it (`noStandIns` of `pilot-ui/testing/lint`). It refuses an
+  import of the query client, of the API's client and hooks, of the providers that fetch and of a
+  request interceptor, `vi.mock()`, `vi.doMock()` and `vi.stubGlobal()`, and anything put in the place
+  of `fetch` or `EventSource`. The API's types may be imported: the data is typed by them.
+- **The setup**, as a browser test runs, by the library's `failOnFaults()`. A request, a stream or an
+  image of an address under `/api/` fails the test, and the error names the address. The suite's
+  server answers there with a 501, and takes nothing of the app's own server's settings, whose proxy
+  would hand the request to a dev stack that happens to run.
 
 The setup also fails a browser test on anything written with `console.error`, React's warnings
 included, on an error no one caught and on a refused promise no one caught. It lets none pass and
@@ -279,12 +274,17 @@ awaited, and a component drawn after it stands in it:
   phone's too: the app's query for a phone (`src/hooks/use-phone.ts`) follows it in each of its
   parts, the device's size among them. A figure read from a box is then the page's length times
   32/30, as in a spec ([`ui.md`](ui.md#testing-it)).
-- **`commands.desktopScreen()`** puts the window, as it is, on a desktop's screen, 1920 by 1080, so
-  that a small window there is no phone's by its device, until the next `page.viewport()`.
+- **`commands.desktopScreen()`**, of `vitest/browser` as every command here, puts the window, as it
+  is, on a desktop's screen, 1920 by 1080, so that a small window there is no phone's by its device,
+  until the next `page.viewport()`.
 - **`commands.emulateMedia({ colorScheme: 'dark' })`** sets the scheme the page reads, and the theme
   with it.
 - **`pickSize(4)`** is a size the person picked, from 0, 97 %, to 4, 110 %.
 - **`commands.emulateMedia({ reducedMotion: 'no-preference' })`** lets a transition run.
+- **`await hidePage()`** hides the page whole, as a frame of it is with `display: none`, until
+  `showPage()` or the test's end. A role is found on it by `includeHidden: true` alone, and what is to
+  come meanwhile is drawn by `screen.rerender()`. A scroll made right before it has its event after
+  the hiding.
 
 **A touch screen is the page's, not a setting**: a test that needs one stands in a
 `*.touch.test.tsx`. There the media read a finger for the pointer and no hover, at every size of the
@@ -301,10 +301,10 @@ typo that is not there.
 
 ## What lasts from one test to the next
 
-- **The setup puts back what it can**, in one place, `startOver()`. Before each test it takes away
-  what the last one drew, which stood until then, and restores the spies, what the app remembers of
-  the browser, its storage, the clipboard's permission, the window, the media, the mouse, the focus
-  and the selection. A stopped clock is started, and a held write let go, as its test ends.
+- **The setup puts back what it can**, in one place, the library's `startAfresh()`. Before each test
+  it takes away what the last one drew, which stood until then, and restores the spies, what the app
+  remembers of the browser, its storage, the clipboard's permission, the window, the media, the mouse,
+  the focus and the selection. A stopped clock is started, and a held write let go, as its test ends.
 - **Any other state of a module lasts for the whole file**: a choice not sent, a tab's scroll, what
   the module read as it loaded. Each test sets what it rests on at its own start, under keys and ids
   of its own, which `own('kept/D1')` gives: the same all through a run of the test, and another in
@@ -336,7 +336,9 @@ cexec modern-app sh -c 'cd apps/projects/frontend && pnpm test:unit src/testing/
 
 `-t` takes a pattern over a test's describes and its title, joined by ` > `. The `test` verb first
 generates the API client, which git ignores and the components import; a direct run in a checkout
-that has none needs `pnpm generate:api:build` before it.
+that has none needs `pnpm generate:api:build` before it. `pnpm test:unit` brings a changed `pilot-ui` in
+first; past that script, as `pnpm vitest run`, a run on an old copy of it stops and says so
+([`pilot-ui.md`](../../../docs/pilot-ui.md#taking-the-library)).
 
 **The suite takes no test suite lock**, though it runs on four workers: it starts no backend and no
 database, so it starts at once, whatever else runs on the node. A gate runs it whole, whatever the

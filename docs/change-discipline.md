@@ -91,10 +91,10 @@ with a `pyproject.toml` or a `package.json`, in the top-level `libs/` or in the 
 `apps/<app>/libs/`. Whatever else is in an app's folder is that app's alone, a package under its
 `backend/` too.
 
-- **Which libraries it may take:** those of the top-level `libs/`, as [`pilot-platform`](events.md),
-  and those of the apps that it depends on by its line in `apps/dependencies.toml`. Each app has a
-  line there, and no app depends on itself through others. A library is held to its own folder in
-  the same way, and a top-level one takes from no app.
+- **Which libraries it may take:** those of the top-level `libs/`, [`pilot-platform`](events.md) and
+  [`pilot-ui`](pilot-ui.md), and those of the apps that it depends on by its line in
+  `apps/dependencies.toml`. Each app has a line there, and no app depends on itself through others. A
+  library is held to its own folder in the same way, and a top-level one takes from no app.
 - **How it takes one:** by the library's name, never by a path into its folder, and only where the
   project that imports it names it, with the path to it, in its own `pyproject.toml` or
   `package.json`. The build reads there which apps to test when a library changes

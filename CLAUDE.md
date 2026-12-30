@@ -52,10 +52,11 @@ The databases stay as they are. This section goes once no environment has the ol
 ## Repo structure
 
 - **Root** — `scripts/` with its tests in `scripts/tests/`, the root's own suite;
-  `libs/python/pilot-platform/`, the library of the apps' events; `moves/`, the moves of data from
-  one app to another; the `run-suite` orchestrator (`tools/suite_runner/`, CI's entry point to the
-  apps' suites); the `Procfile.dev` dev stack and its `scripts/dev.py` launcher; the `Jenkinsfile`;
-  and the `Jenkinsfile.architecture` that publishes the hand-authored model in `docs/architecture/`.
+  `libs/python/pilot-platform/`, the library of the apps' events; `libs/react/pilot-ui/`, the React
+  parts that every app's screen needs; `moves/`, the moves of data from one app to another; the
+  `run-suite` orchestrator (`tools/suite_runner/`, CI's entry point to the apps' suites and the
+  libraries'); the `Procfile.dev` dev stack and its `scripts/dev.py` launcher; the `Jenkinsfile`; and
+  the `Jenkinsfile.architecture` that publishes the hand-authored model in `docs/architecture/`.
 - **`apps/core/`** — Core, the app that Pilot's other apps are to stand on: its `frontend/`, whose
   nginx is the page server that Pilot's address leads to, passing the site on to today's app; its
   `backend/`, on a database of its own, which has the Users and signs them in; `libs/client/`, its
@@ -90,7 +91,8 @@ need `cexec modern-app`, and `go` ones `cexec go`. The root, `pilot-platform`, `
 `collector/`, Core's backend and its client package are uv projects, each with its own `uv.lock`,
 and every lock is committed, because CI and the images sync `--locked`; a lock names the
 dependencies of what its project takes by path too, so one that the collector gains is locked in the
-backend's as well, and one that Core's client package or `pilot-platform` gains in both backends'.
+backend's as well, one that Core's client package or `pilot-platform` gains in both backends', and one
+that `pilot-ui` gains in the `pnpm-lock.yaml` of each frontend that takes it.
 `scripts/dev.py` starts the dev stack, today's app and Core's backend, and `scripts/dev.py stop`
 stops it from another shell. After a backend API change, `scripts/regenerate-openapi.py --frontend`,
 with `--app core` for Core's, refreshes the OpenAPI cache, the backend's file in
@@ -130,7 +132,7 @@ template-owned file to add app behaviour; use the extension points instead:
 |------|-----------|
 | New API endpoints | `apps/projects/backend/app/api/`, registered in `register_blueprints()` in `apps/projects/backend/app/startup.py`, on the blueprint of [who calls it](apps/projects/docs/change-rules.md#the-apis-addresses) |
 | New services | `apps/projects/backend/app/services/`, wired in `apps/projects/backend/app/services/container.py` |
-| New screens | a route under `apps/projects/frontend/src/routes/_shell/`; tokens in `apps/projects/frontend/src/styles/app-theme.css` ([`apps/projects/docs/ui.md`](apps/projects/docs/ui.md)) |
+| New screens | a route under `apps/projects/frontend/src/routes/_shell/`, of the parts and the colours of `pilot-ui` ([`docs/pilot-ui.md`](docs/pilot-ui.md)) and the app's own ([`apps/projects/docs/ui.md`](apps/projects/docs/ui.md)) |
 | Side effects after a request's commit | `after_commit()` from `apps/projects/backend/app/utils/after_commit.py` |
 | CLI commands, post-migration logic | `apps/projects/backend/app/startup.py` |
 | Listeners on the app's engine | `configure_engine()` in `apps/projects/backend/app/startup.py` |
@@ -251,6 +253,7 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 - [`docs/deployment.md`](docs/deployment.md): the dev and prd stages and how a change reaches each.
 - [`docs/data-moves.md`](docs/data-moves.md): how data goes over from one app to another on a stage, and what to do where a database was set back.
 - [`docs/events.md`](docs/events.md): `pilot-platform`: how an app tells of a change, how another follows it, and when an event goes.
+- [`docs/pilot-ui.md`](docs/pilot-ui.md): `pilot-ui`, the shared React parts: how an app takes them, the colours and type, menus, dialogs, toasts, Esc, and what measures a box.
 - [`docs/health.md`](docs/health.md): a backend's checks and problems, and for how long it had no trouble.
 - [`apps/core/docs/api.md`](apps/core/docs/api.md): Core's API: its addresses, who may call a route and its two descriptions.
 - [`apps/core/docs/sign-in.md`](apps/core/docs/sign-in.md): the sign-in, which is Core's: Keycloak, the renewal, an app's own token and the test mode.
@@ -261,7 +264,7 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 - [`apps/core/docs/client-package.md`](apps/core/docs/client-package.md): Core's client package, by which another app checks a sign-in, calls Core and sends to the pages.
 - [`apps/projects/docs/core.md`](apps/projects/docs/core.md): Core as today's app uses it: its copy of the Users and what it does where the two don't fit.
 - [`apps/projects/docs/sign-in.md`](apps/projects/docs/sign-in.md): who can use Pilot, what today's app checks, how its page stays signed in and the handle step.
-- [`apps/projects/docs/ui.md`](apps/projects/docs/ui.md): the UI's shell, tokens, motion and shared pieces.
+- [`apps/projects/docs/ui.md`](apps/projects/docs/ui.md): the UI's shell, theme, size, keys, a page that is hidden, and the app's shared pieces.
 - [`apps/projects/docs/projects.md`](apps/projects/docs/projects.md): the projects' API: their reads, transitions and members, and the record's testing endpoints.
 - [`apps/projects/docs/projects-screen.md`](apps/projects/docs/projects-screen.md): the Projects screen: the project list, a project's head, Create project, a project on a phone and the menu.
 - [`apps/projects/docs/timeline.md`](apps/projects/docs/timeline.md): a project's timeline.

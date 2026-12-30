@@ -15,7 +15,7 @@ shares with a project's chat [`chats.md`](chats.md)'s.
 shell loads as an address first names it and then never takes down (`_shell.tsx`,
 [`ui.md`](ui.md#the-shell)). It is drawn for a person alone, beside the frame on both sides of a
 phone's width, under the shell's `PersonProvider` and `LinksProvider`. Out of sight it lies under
-the screen that shows, its visibility off and inert (`ScreenInView` false), never rebuilt, so that
+the screen that shows, its visibility off and inert (`InView` false), never rebuilt, so that
 coming back finds it as it was left: the chat open, the list's find text, its pages and its scroll,
 and a new chat's pick, its model and effort and its typed text. The picker's modal, the gone
 environment's picker and the Environments popup close as it goes out of sight. While it is out of

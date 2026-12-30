@@ -103,8 +103,8 @@ handle:
   the person no alarm; on again, a condition begun after their last alarm alerts at the alarms' next
   reconcile ([below](#the-alarms)).
 
-Each is the shared `.switch` ([`ui.md`](ui.md)), as is the page's third, *Join projects started on
-my behalf*, under "Projects" ([`projects.md`](projects.md)).
+Each is the shared `.switch` ([`pilot-ui.md`](../../../docs/pilot-ui.md#buttons)), as is the page's
+third, *Join projects started on my behalf*, under "Projects" ([`projects.md`](projects.md)).
 
 **The offer** (`frontend/src/components/shell/notifications-offer.tsx`) is a gold bar of its own
 across the full width of the page's top, on every browser (D154): over the top bar off a phone,
