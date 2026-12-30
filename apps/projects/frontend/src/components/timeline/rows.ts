@@ -20,7 +20,7 @@ export type Row =
   | { type: 'conversation'; key: string; conversation: TimelineConversation };
 
 /** The lines and conversations the rows draw, in their order, and the conversations under the archive question. */
-interface Placed {
+export interface Placed {
   rows: Entry[];
   /** Opened after the finish that placed the archive question, in the order they opened. */
   under: TimelineConversation[];

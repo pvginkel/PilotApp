@@ -55,7 +55,7 @@ import { FoldsContext, useTimelineFolds } from '@/components/timeline/fold';
 import { Item } from '@/components/timeline/item';
 import { Opening } from '@/components/timeline/opening';
 import { ProjectReady } from '@/components/timeline/project-ready';
-import { placedOf, rowsOf, urgentIn, type Row } from '@/components/timeline/rows';
+import { placedOf, rowsOf, urgentIn, type Placed, type Row } from '@/components/timeline/rows';
 import { landingOf, SectionsContext, useSections } from '@/components/timeline/sections';
 import { GONE, useSayGone } from '@/hooks/use-landing';
 import { useOwnGrowth } from '@/hooks/use-own-growth';
@@ -81,6 +81,9 @@ interface Address {
 interface Ask {
   key: string;
 }
+
+/** Scrolls the timeline to a thing it draws, or to `start` in its place. */
+type ScrollTo = (goal: HTMLElement, behavior?: ScrollBehavior, start?: HTMLElement) => void;
 
 type TimelineData = NonNullable<ReturnType<typeof useTimeline>['data']>;
 
@@ -112,6 +115,9 @@ export interface FeedProps extends Omit<TimelineProps, 'projectId'> {
   writes: TimelineWrites;
 }
 
+/** The item or conversation `id` as the timeline `feed` draws it, none where it draws none. */
+const articleOf = (feed: HTMLElement, id: string) => feed.querySelector<HTMLElement>(`.feed-inner > [data-item-id="${CSS.escape(id)}"]`);
+
 /** The timeline as it is drawn: drawn anew when what it was given has changed, and not as one of its writes goes its way. */
 export const Feed = memo(function Feed({ data, reading, readAgain, muted, writes, address, inert }: FeedProps) {
   const items = useMemo(() => data?.items.filter(isLine), [data]);
@@ -122,9 +128,61 @@ export const Feed = memo(function Feed({ data, reading, readAgain, muted, writes
   const question = items?.find((item) => item.id === data?.archive_question);
   const urgent = urgentIn(items ?? [], finishedAt);
   const { fresh, flashing, flashed, flash } = useFresh(drawn);
-  const sayGone = useSayGone();
   const folds = useTimelineFolds(writes.fold, writes.unfold);
   const sections = useSections(address === null || address.block === null ? null : blockKey(address.item, address.block));
+  const { feed, inner, pins, above, onScroll, scrollTo } = useFollowedEnd(data);
+  const { show, goTo, goToBlock } = useJumps(feed, scrollTo, flash, sections.open);
+
+  // On every render, after the pin to the end and after the observer: as a page that was hidden is
+  // shown, the observer made first is told first, and pins to the end ahead of what goes to an address.
+  useGoToAddress(feed, address, data, readAgain, reading, goTo);
+
+  return (
+    <div className="scroll-frame feed-frame">
+      <div ref={feed} className="feed scroll-view" onScroll={onScroll} inert={inert} data-testid="timeline">
+        <div ref={pins} className="pins">
+          {urgent.length > 0 && (
+            <div className="pinned" data-testid="timeline.banners">
+              <UrgentBanner item={urgent[0]} more={urgent.length - 1} onShow={() => show(urgent[0].id)} />
+            </div>
+          )}
+          {above.length > 0 && (
+            <OpenAbove count={above.length} muted={muted} onGo={() => scrollTo(articleOf(feed.current!, above[above.length - 1])!)} />
+          )}
+        </div>
+        <div ref={inner} className="feed-inner">
+          <FlashContext.Provider value={{ fresh: flashing, flashed }}>
+            <GoToContext.Provider value={goToBlock}>
+              <SectionsContext.Provider value={sections}>
+                <FoldsContext.Provider value={folds}>
+                  <FeedRows
+                    placed={placed}
+                    ready={ready}
+                    finishedAt={finishedAt}
+                    question={question}
+                    fresh={fresh}
+                    flashing={flashing}
+                    flashed={flashed}
+                    writes={writes}
+                  />
+                </FoldsContext.Provider>
+              </SectionsContext.Provider>
+            </GoToContext.Provider>
+          </FlashContext.Provider>
+        </div>
+      </div>
+      <ScrollBar view={feed} testId="timeline.scrollbar" />
+    </div>
+  );
+});
+
+/**
+ * Keeps the timeline at its end, where it stands there, as its content and its own height change, and
+ * counts what is open above its banner. It answers the refs of the timeline, `feed`, of its content,
+ * `inner`, and of what is pinned over that, `pins`; the items scrolled out `above`; the handler of the
+ * timeline's scroll events; and what scrolls it to a thing.
+ */
+function useFollowedEnd(data: TimelineData | undefined) {
   const feed = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const pins = useRef<HTMLDivElement>(null);
@@ -171,13 +229,11 @@ export const Feed = memo(function Feed({ data, reading, readAgain, muted, writes
     readScroll();
     countAbove();
   };
-  const articleOf = (id: string) =>
-    feed.current!.querySelector<HTMLElement>(`.feed-inner > [data-item-id="${CSS.escape(id)}"]`);
   // The reader goes to an item or a block, its top to its scroll margin, which clears the banner;
   // `start`, a block's own section's start (sections.ts `landingOf`), stands there in its place. A
   // scroll that moves the timeline no longer follows its end until its scroll events put it back
   // there; one that would not move it fires none, and leaves following as it stands.
-  const scrollTo = (goal: HTMLElement, behavior: ScrollBehavior = smoothly(), start: HTMLElement = goal) => {
+  const scrollTo: ScrollTo = (goal, behavior = smoothly(), start = goal) => {
     const element = feed.current!;
     const top = cssPx(start.getBoundingClientRect().top - element.getBoundingClientRect().top) - element.clientTop + element.scrollTop;
     const wanted = top - parseFloat(getComputedStyle(goal).scrollMarginTop);
@@ -186,35 +242,6 @@ export const Feed = memo(function Feed({ data, reading, readAgain, muted, writes
     atEnd.current = false;
     released.current = false;
     element.scrollTo({ top: target, behavior });
-  };
-  // Only an item the timeline draws has a banner.
-  const show = (id: string) => {
-    scrollTo(articleOf(id)!);
-    flash(id);
-  };
-  // An address jumps: a smooth scroll's first frames, still near the end, read as following it,
-  // and the head drawn above the timeline in them would pin it back there. A segment glides.
-  // A block of a folded item is laid out under the fold's cut, out of sight: its box is gone to.
-  // It answers the scroll made, none where the timeline draws no such item.
-  const goTo = ({ item, block }: Omit<Address, 'press'>, behavior: ScrollBehavior = 'instant') => {
-    const article = articleOf(item);
-    if (article === null) {
-      sayGone(GONE.item);
-      return undefined;
-    }
-    const found =
-      block === null || article.dataset.folded === 'true'
-        ? null
-        : article.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(block)}"]`);
-    const scroll = () => (found === null ? scrollTo(article, behavior) : scrollTo(found, behavior, landingOf(article, found)));
-    scroll();
-    flash(found === null ? item : blockKey(item, block!));
-    return scroll;
-  };
-  const goToBlock = (item: string, block: string) => {
-    // Its collapsed section opens first, so that the block is drawn to go to.
-    flushSync(() => sections.open(blockKey(item, block)));
-    goTo({ item, block }, smoothly());
   };
 
   useLayoutEffect(() => {
@@ -252,78 +279,43 @@ export const Feed = memo(function Feed({ data, reading, readAgain, muted, writes
     return () => observer.disconnect();
   }, [own]);
 
-  // On every render, after the pin to the end and after the observer: as a page that was hidden is
-  // shown, the observer made first is told first, and pins to the end ahead of what goes to an address.
-  useGoToAddress(feed, address, data, readAgain, reading, goTo);
+  return { feed, inner, pins, above, onScroll, scrollTo };
+}
 
-  return (
-    <div className="scroll-frame feed-frame">
-      <div ref={feed} className="feed scroll-view" onScroll={onScroll} inert={inert} data-testid="timeline">
-        <div ref={pins} className="pins">
-          {urgent.length > 0 && (
-            <div className="pinned" data-testid="timeline.banners">
-              <UrgentBanner item={urgent[0]} more={urgent.length - 1} onShow={() => show(urgent[0].id)} />
-            </div>
-          )}
-          {above.length > 0 && (
-            <button
-              type="button"
-              className={cn('btn btn-sm open-above', muted ? 'muted' : 'btn-soft')}
-              onClick={() => scrollTo(articleOf(above[above.length - 1])!)}
-              data-testid="timeline.open-above"
-              data-muted={muted}
-            >
-              <ArrowUp className="icon" aria-hidden="true" />
-              {above.length} open above
-            </button>
-          )}
-        </div>
-        <div ref={inner} className="feed-inner">
-          <FlashContext.Provider value={{ fresh: flashing, flashed }}>
-            <GoToContext.Provider value={goToBlock}>
-              <SectionsContext.Provider value={sections}>
-                <FoldsContext.Provider value={folds}>
-                  {placed &&
-                    rowsOf(placed.rows).map((row) => (
-                      <TimelineRow key={row.key} row={row} fresh={fresh} flashing={flashing} flashed={flashed} writes={writes} />
-                    ))}
-                  {ready && <ProjectReady onResume={writes.resumeProject} />}
-                  {finishedAt !== null && (
-                    <div className="divider finished" data-testid="timeline.divider.finished">
-                      <span>
-                        <Flag className="icon" aria-hidden="true" />
-                        Finished · <Time at={finishedAt} format="stamp" testId="timeline.divider.finished.time" />
-                      </span>
-                    </div>
-                  )}
-                  {question && (
-                    <Item
-                      item={question}
-                      fresh={fresh.has(question.id)}
-                      flash={flashing.has(question.id)}
-                      onFlashed={() => flashed(question.id)}
-                      writes={writes}
-                    />
-                  )}
-                  {placed?.under.map((conversation) => (
-                    <ConversationItem
-                      key={conversation.id}
-                      conversation={conversation}
-                      fresh={fresh.has(conversation.id)}
-                      onFlashed={() => flashed(conversation.id)}
-                      onStop={writes.stopConversation}
-                    />
-                  ))}
-                </FoldsContext.Provider>
-              </SectionsContext.Provider>
-            </GoToContext.Provider>
-          </FlashContext.Provider>
-        </div>
-      </div>
-      <ScrollBar view={feed} testId="timeline.scrollbar" />
-    </div>
-  );
-});
+/** What goes to a thing of the timeline by `scrollTo` and flashes it: `show` to a banner's item, `goTo` to an address and `goToBlock` to a segment's block. */
+function useJumps(feed: RefObject<HTMLElement | null>, scrollTo: ScrollTo, flash: (key: string) => void, openSection: (key: string) => void) {
+  const sayGone = useSayGone();
+  // Only an item the timeline draws has a banner.
+  const show = (id: string) => {
+    scrollTo(articleOf(feed.current!, id)!);
+    flash(id);
+  };
+  // An address jumps: a smooth scroll's first frames, still near the end, read as following it,
+  // and the head drawn above the timeline in them would pin it back there. A segment glides.
+  // A block of a folded item is laid out under the fold's cut, out of sight: its box is gone to.
+  // It answers the scroll made, none where the timeline draws no such item.
+  const goTo = ({ item, block }: Omit<Address, 'press'>, behavior: ScrollBehavior = 'instant') => {
+    const article = articleOf(feed.current!, item);
+    if (article === null) {
+      sayGone(GONE.item);
+      return undefined;
+    }
+    const found =
+      block === null || article.dataset.folded === 'true'
+        ? null
+        : article.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(block)}"]`);
+    const scroll = () => (found === null ? scrollTo(article, behavior) : scrollTo(found, behavior, landingOf(article, found)));
+    scroll();
+    flash(found === null ? item : blockKey(item, block!));
+    return scroll;
+  };
+  const goToBlock = (item: string, block: string) => {
+    // Its collapsed section opens first, so that the block is drawn to go to.
+    flushSync(() => openSection(blockKey(item, block)));
+    goTo({ item, block }, smoothly());
+  };
+  return { show, goTo, goToBlock };
+}
 
 /** Goes to the address the timeline is opened at, with `goTo`, on every render, once the timeline as read draws its item and `feed`, which scrolls to it, has a size. */
 function useGoToAddress(
@@ -392,6 +384,29 @@ function UrgentBanner({ item, more, onShow }: UrgentBannerProps) {
   );
 }
 
+interface OpenAboveProps {
+  /** How many items that can be acted on are scrolled out above. */
+  count: number;
+  muted: boolean;
+  /** Goes to the nearest. */
+  onGo: () => void;
+}
+
+function OpenAbove({ count, muted, onGo }: OpenAboveProps) {
+  return (
+    <button
+      type="button"
+      className={cn('btn btn-sm open-above', muted ? 'muted' : 'btn-soft')}
+      onClick={onGo}
+      data-testid="timeline.open-above"
+      data-muted={muted}
+    >
+      <ArrowUp className="icon" aria-hidden="true" />
+      {count} open above
+    </button>
+  );
+}
+
 interface TimelineRowProps {
   row: Row;
   /** The items that arrived, and those gone to, flashing. */
@@ -439,6 +454,55 @@ function TimelineRow({ row, fresh, flashing, flashed, writes }: TimelineRowProps
       onFlashed={() => flashed(row.item.id)}
       writes={writes}
     />
+  );
+}
+
+interface FeedRowsProps extends Omit<TimelineRowProps, 'row'> {
+  /** The rows of the timeline as read, and what stands under the archive question; none until it is read. */
+  placed: Placed | undefined;
+  /** The ready box stands at its foot. */
+  ready: boolean;
+  finishedAt: string | null;
+  /** The archive question that stands under Finished. */
+  question: TimelineItem | undefined;
+}
+
+/** What the timeline holds from its first row to its foot. */
+function FeedRows({ placed, ready, finishedAt, question, fresh, flashing, flashed, writes }: FeedRowsProps) {
+  return (
+    <>
+      {placed &&
+        rowsOf(placed.rows).map((row) => (
+          <TimelineRow key={row.key} row={row} fresh={fresh} flashing={flashing} flashed={flashed} writes={writes} />
+        ))}
+      {ready && <ProjectReady onResume={writes.resumeProject} />}
+      {finishedAt !== null && (
+        <div className="divider finished" data-testid="timeline.divider.finished">
+          <span>
+            <Flag className="icon" aria-hidden="true" />
+            Finished · <Time at={finishedAt} format="stamp" testId="timeline.divider.finished.time" />
+          </span>
+        </div>
+      )}
+      {question && (
+        <Item
+          item={question}
+          fresh={fresh.has(question.id)}
+          flash={flashing.has(question.id)}
+          onFlashed={() => flashed(question.id)}
+          writes={writes}
+        />
+      )}
+      {placed?.under.map((conversation) => (
+        <ConversationItem
+          key={conversation.id}
+          conversation={conversation}
+          fresh={fresh.has(conversation.id)}
+          onFlashed={() => flashed(conversation.id)}
+          onStop={writes.stopConversation}
+        />
+      ))}
+    </>
   );
 }
 

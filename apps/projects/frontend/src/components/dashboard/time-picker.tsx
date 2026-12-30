@@ -121,16 +121,61 @@ interface DayPick {
   over: number;
 }
 
+/** The range the fields hold, from its start to its end, an open bound null. */
+interface Bounds {
+  start: Bound | null;
+  end: Bound | null;
+}
+
+type FieldName = 'from' | 'to';
+
 /** The time to pick, on `time`, the catalogue's part of it. */
 export function TimeForm({ state, window, words, onTime, time }: TimePickerProps & { time: Catalogue }) {
   const zone = time.zone!;
   const [today] = useState(() => boundAt(new Date(), zone));
+  const { from, to, bad, range, month, pick, setPick, type, press, step } = useRange(state.time, window, zone, today);
+  const apply = () => {
+    if (range !== null) onTime({ kind: 'between', start: range.start === null ? null : boundKey(range.start), end: range.end === null ? null : boundKey(range.end) });
+  };
+  const running = time.quota_weeks?.find((week) => week.running);
+
+  return (
+    <div className="dash-timepick">
+      <div className="dash-time-range">
+        <div className="dash-time-fields">
+          <TimeField name="from" label="From" text={from} bad={bad.from} onType={type} onEnter={apply} />
+          <TimeField name="to" label="To" text={to} bad={bad.to} onType={type} onEnter={apply} />
+        </div>
+        <Calendar month={month} today={today} pick={pick} range={range} onStep={step} onPress={press} onPick={setPick} />
+        <div className="dash-time-apply">
+          <button type="button" className="btn btn-primary btn-sm" disabled={range === null} onClick={apply} data-testid="dashboard.time-picker.apply">
+            Apply
+          </button>
+        </div>
+      </div>
+      <div className="dash-time-quick">
+        <QuickTimes at={state.time} time={time} words={words} onTime={onTime} />
+      </div>
+      <div className="dash-time-foot" data-testid="dashboard.time-picker.foot">
+        <span>Times in {zone}</span>
+        {running !== undefined && <span>This quota week started {startedWords(running.starts_at, zone)}</span>}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The range as it is picked, by the fields and on the calendar: the fields' texts and which of them is `bad`,
+ * the `range` they hold, null where they hold none, the calendar's month and its pick, and what typing, a
+ * press of a day and a step to another month do.
+ */
+function useRange(time: Time, window: Rows['window'] | undefined, zone: string, today: Bound) {
   const todayNo = dayNumber(today);
-  const [opening] = useState(() => openingBounds(state.time, window, zone));
+  const [opening] = useState(() => openingBounds(time, window, zone));
   const [from, setFrom] = useState(opening[0] === null ? '' : boundText(opening[0]));
   const [to, setTo] = useState(opening[1] === null ? '' : boundText(opening[1]));
   // A field's time of day is the person's where they typed it, here or in the range at hand: a pick keeps it.
-  const custom = state.time.kind === 'between';
+  const custom = time.kind === 'between';
   const [typed, setTyped] = useState({ from: custom, to: custom });
   const [pick, setPick] = useState<DayPick | null>(null);
   const [month, setMonth] = useState(() => {
@@ -138,25 +183,13 @@ export function TimeForm({ state, window, words, onTime, time }: TimePickerProps
     const shown = dayNumber(at) > todayNo ? today : at;
     return { year: shown.year, month: shown.month };
   });
-  const list = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const own = list.current!;
-    // The time at hand in the list's middle, once the page is shown where it is hidden.
-    return onceSized(own, () => {
-      const on = own.querySelector<HTMLElement>('.on');
-      if (on !== null) own.scrollTop = Math.max(0, on.offsetTop - own.clientHeight / 2);
-    });
-  }, []);
 
   const start = parseBound(from, today.year);
   const end = parseBound(to, today.year);
   const order = start == null || end == null || inOrder(start, end);
-  const range = start !== undefined && end !== undefined && (start !== null || end !== null) && order ? { start, end } : null;
-  const apply = () => {
-    if (range !== null) onTime({ kind: 'between', start: range.start === null ? null : boundKey(range.start), end: range.end === null ? null : boundKey(range.end) });
-  };
+  const range: Bounds | null = start !== undefined && end !== undefined && (start !== null || end !== null) && order ? { start, end } : null;
 
-  const type = (field: 'from' | 'to', text: string) => {
+  const type = (field: FieldName, text: string) => {
     (field === 'from' ? setFrom : setTo)(text);
     setTyped((was) => ({ ...was, [field]: true }));
     setPick(null);
@@ -177,13 +210,20 @@ export function TimeForm({ state, window, words, onTime, time }: TimePickerProps
     const at = new Date(Date.UTC(month.year, month.month - 1 + by, 1));
     setMonth({ year: at.getUTCFullYear(), month: at.getUTCMonth() + 1 });
   };
+  return { from, to, bad: { from: start === undefined, to: end === undefined || !order }, range, month, pick, setPick, type, press, step };
+}
 
-  const ranges = time.ranges ?? [];
-  const weeks = time.quota_weeks ?? [];
-  const running = weeks.find((week) => week.running);
-  const one = state.time.kind === 'weeks' && state.time.starts.length === 1 ? Date.parse(state.time.starts[0]) : null;
+interface TimeFieldProps {
+  name: FieldName;
+  label: string;
+  text: string;
+  bad: boolean;
+  onType: (name: FieldName, text: string) => void;
+  onEnter: () => void;
+}
 
-  const field = (name: 'from' | 'to', label: string, text: string, bad: boolean) => (
+function TimeField({ name, label, text, bad, onType, onEnter }: TimeFieldProps) {
+  return (
     <label className="dash-time-field">
       <span className="lbl">{label}</span>
       <input
@@ -194,74 +234,80 @@ export function TimeForm({ state, window, words, onTime, time }: TimePickerProps
         autoComplete="off"
         spellCheck={false}
         aria-invalid={bad}
-        onChange={(event) => type(name, event.target.value)}
+        onChange={(event) => onType(name, event.target.value)}
         onKeyDown={(event) => {
           if (event.key === 'Enter') {
             event.preventDefault();
-            apply();
+            onEnter();
           }
         }}
         data-testid={`dashboard.time-picker.${name}`}
       />
     </label>
   );
+}
 
+interface QuickTimesProps {
+  /** The time at hand. */
+  at: Time;
+  /** The catalogue's time. */
+  time: Catalogue;
+  words: Words;
+  onTime: (time: Time) => void;
+}
+
+/** The list at the right: the catalogue's ranges, then its quota weeks. */
+function QuickTimes({ at, time, words, onTime }: QuickTimesProps) {
+  const zone = time.zone!;
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const own = list.current!;
+    // The time at hand in the list's middle, once the page is shown where it is hidden.
+    return onceSized(own, () => {
+      const on = own.querySelector<HTMLElement>('.on');
+      if (on !== null) own.scrollTop = Math.max(0, on.offsetTop - own.clientHeight / 2);
+    });
+  }, []);
+
+  const ranges = time.ranges ?? [];
+  const weeks = time.quota_weeks ?? [];
+  const one = at.kind === 'weeks' && at.starts.length === 1 ? Date.parse(at.starts[0]) : null;
   return (
-    <div className="dash-timepick">
-      <div className="dash-time-range">
-        <div className="dash-time-fields">
-          {field('from', 'From', from, start === undefined)}
-          {field('to', 'To', to, end === undefined || !order)}
-        </div>
-        <Calendar month={month} today={today} pick={pick} range={range} onStep={step} onPress={press} onPick={setPick} />
-        <div className="dash-time-apply">
-          <button type="button" className="btn btn-primary btn-sm" disabled={range === null} onClick={apply} data-testid="dashboard.time-picker.apply">
-            Apply
+    <div ref={list} className="list" data-testid="dashboard.time-picker.quick">
+      {ranges.map((each) => {
+        const on = at.kind === 'preset' && at.key === each.key;
+        return (
+          <button
+            key={each.key}
+            type="button"
+            className={cn('menu-item', on && 'on')}
+            aria-pressed={on}
+            title={each.line}
+            onClick={() => onTime({ kind: 'preset', key: each.key })}
+            data-testid="dashboard.time-picker.range"
+          >
+            {each.label}
           </button>
-        </div>
-      </div>
-      <div className="dash-time-quick">
-        <div ref={list} className="list" data-testid="dashboard.time-picker.quick">
-          {ranges.map((each) => {
-            const on = state.time.kind === 'preset' && state.time.key === each.key;
-            return (
-              <button
-                key={each.key}
-                type="button"
-                className={cn('menu-item', on && 'on')}
-                aria-pressed={on}
-                title={each.line}
-                onClick={() => onTime({ kind: 'preset', key: each.key })}
-                data-testid="dashboard.time-picker.range"
-              >
-                {each.label}
-              </button>
-            );
-          })}
-          {weeks.length > 0 && <div className="menu-head">Quota weeks</div>}
-          {weeks.map((week) => {
-            const on = one === Date.parse(week.starts_at);
-            return (
-              <button
-                key={week.starts_at}
-                type="button"
-                className={cn('menu-item', on && 'on')}
-                aria-pressed={on}
-                title={spanWords(week.starts_at, week.ends_at, zone)}
-                onClick={() => onTime({ kind: 'weeks', starts: [week.starts_at] })}
-                data-testid="dashboard.time-picker.week"
-              >
-                <span>Week {weekWords(week.starts_at, { ...words, time })}</span>
-                <span className="sub">{dayWords(week.starts_at, zone)}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-      <div className="dash-time-foot" data-testid="dashboard.time-picker.foot">
-        <span>Times in {zone}</span>
-        {running !== undefined && <span>This quota week started {startedWords(running.starts_at, zone)}</span>}
-      </div>
+        );
+      })}
+      {weeks.length > 0 && <div className="menu-head">Quota weeks</div>}
+      {weeks.map((week) => {
+        const on = one === Date.parse(week.starts_at);
+        return (
+          <button
+            key={week.starts_at}
+            type="button"
+            className={cn('menu-item', on && 'on')}
+            aria-pressed={on}
+            title={spanWords(week.starts_at, week.ends_at, zone)}
+            onClick={() => onTime({ kind: 'weeks', starts: [week.starts_at] })}
+            data-testid="dashboard.time-picker.week"
+          >
+            <span>Week {weekWords(week.starts_at, { ...words, time })}</span>
+            <span className="sub">{dayWords(week.starts_at, zone)}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -272,7 +318,7 @@ interface CalendarProps {
   today: Bound;
   pick: DayPick | null;
   /** The range the fields hold, where it is one. */
-  range: { start: Bound | null; end: Bound | null } | null;
+  range: Bounds | null;
   onStep: (by: number) => void;
   onPress: (day: number) => void;
   onPick: (pick: DayPick) => void;
