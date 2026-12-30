@@ -3,12 +3,14 @@
  * it, on Esc, on its button, and on an action in it that calls `close`; it scrolls inside what
  * holds it, the window or the pane that scrolls it, opening above its button where it does not fit
  * below and has more room there, and moves in where it would run past the window's right or left edge.
- * Given `open`, it is its caller's to open.
+ * Given `open`, it is its caller's to open; opened so in a page that is hidden, it is placed and tells that
+ * it is open once the page is shown.
  */
 
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from './cn';
 import { LAYERS } from './escape';
+import { onceSized } from './measure';
 import { ScrollBar } from './scroll-bar';
 import { useDismiss } from './use-dismiss';
 import { cssPx } from './zoom';
@@ -48,27 +50,13 @@ export function Popover({ label, anchorClassName, className, testId, layer = LAY
     opened.current = onOpened;
   });
 
-  // It runs to 12px short of its bounds' edge, and scrolls past that.
   useLayoutEffect(() => {
     const own = pop.current;
-    if (!open || !own) return;
-    const bounds = boundsOf(own);
-    const below = cssPx(bounds.bottom - own.getBoundingClientRect().top) - EDGE;
-    const above = cssPx(own.parentElement!.getBoundingClientRect().top - bounds.top) - GAP - EDGE;
-    const up = own.scrollHeight > below && above > below;
-    if (up) {
-      own.style.top = 'auto';
-      own.style.bottom = `calc(100% + ${GAP}px)`;
-    }
-    own.style.maxHeight = `${up ? above : below}px`;
-    // It keeps 12px short of the window's right edge, as one whose button stands at a line's end
-    // would not, never moving past its left; one wider than what its button has to its left, which
-    // would run past the left edge, stands 12px inside it.
-    const box = own.getBoundingClientRect();
-    const left = cssPx(box.left);
-    const past = left < 0 ? left - EDGE : Math.min(cssPx(box.right - window.innerWidth) + EDGE, left - EDGE);
-    if (left < 0 || past > 0) own.style.transform = `translateX(${-past}px)`;
-    opened.current?.(body.current!);
+    if (!open || own === null) return undefined;
+    return onceSized(own, () => {
+      place(own);
+      opened.current?.(body.current!);
+    });
   }, [open]);
 
   return (
@@ -84,6 +72,26 @@ export function Popover({ label, anchorClassName, className, testId, layer = LAY
       )}
     </div>
   );
+}
+
+/** The popover at its button: it runs to 12px short of its bounds' edge, and scrolls past that. */
+function place(own: HTMLElement): void {
+  const bounds = boundsOf(own);
+  const below = cssPx(bounds.bottom - own.getBoundingClientRect().top) - EDGE;
+  const above = cssPx(own.parentElement!.getBoundingClientRect().top - bounds.top) - GAP - EDGE;
+  const up = own.scrollHeight > below && above > below;
+  if (up) {
+    own.style.top = 'auto';
+    own.style.bottom = `calc(100% + ${GAP}px)`;
+  }
+  own.style.maxHeight = `${up ? above : below}px`;
+  // It keeps 12px short of the window's right edge, as one whose button stands at a line's end
+  // would not, never moving past its left; one wider than what its button has to its left, which
+  // would run past the left edge, stands 12px inside it.
+  const box = own.getBoundingClientRect();
+  const left = cssPx(box.left);
+  const past = left < 0 ? left - EDGE : Math.min(cssPx(box.right - window.innerWidth) + EDGE, left - EDGE);
+  if (left < 0 || past > 0) own.style.transform = `translateX(${-past}px)`;
 }
 
 /** The box a popover is seen in: the nearest pane that scrolls it, else the window. */

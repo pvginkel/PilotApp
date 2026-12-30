@@ -1,7 +1,7 @@
 /**
  * How a popover closes (F3, F2.7): on a press outside it, on Esc and on its button, a press inside it
- * leaving it open, and that it is its caller's to open; where it stands, at the page's size and at another;
- * and its look in both themes. That a closing press does nothing else is use-dismiss.browser.test.tsx's.
+ * leaving it open, and that it is its caller's to open; where it stands, at the page's size and at another,
+ * and as a page that is hidden is shown; and its look in both themes. That a closing press does nothing else is use-dismiss.browser.test.tsx's.
  */
 
 import type { CSSProperties } from 'react';
@@ -11,6 +11,7 @@ import { render } from 'vitest-browser-react';
 import { Popover } from './popover';
 import { boxOf } from './testing/boxes';
 import { cssColour } from './testing/colours';
+import { hidePage, showPage } from './testing/hiding';
 import { zoomPage } from './zoom';
 
 test('A popover closes on a press outside it, on Esc and on its button', async () => {
@@ -128,6 +129,52 @@ describe.each([1, 33 / 30])('On a page at a zoom of %f it stands', (zoom) => {
     expect(left.pop.left).toBeCloseTo(near(12), 0);
     const right = await openedAt({ top: 40, right: 20 }, [400, 100], true);
     expect(innerWidth - right.pop.right).toBeCloseTo(near(12), 0);
+  });
+});
+
+describe('In a page hidden and shown again', () => {
+  const told = vi.fn();
+  /** A popover too high for the window under its button near the window's right edge, its caller's to open. */
+  const map = (open: boolean) => (
+    <div style={{ position: 'fixed', top: 40, right: 20 }}>
+      <style>{'.map { left: 0; right: auto; }'}</style>
+      <Popover label="The map" className="map" testId="map" open={open} onOpenChange={() => {}} onOpened={told} trigger={() => <button type="button" className="btn">Map</button>}>
+        <div style={{ width: 240, height: 2000 }}>A map</div>
+      </Popover>
+    </div>
+  );
+
+  test('one opened meanwhile is placed as the page is shown, as in a page in sight, and tells it then', async () => {
+    const screen = await render(map(true));
+    const pop = screen.getByTestId('map');
+    const stood = boxOf(pop);
+    expect([innerHeight - stood.bottom, innerWidth - stood.right]).toEqual([expect.closeTo(12, 0), expect.closeTo(12, 0)]);
+    await screen.rerender(map(false));
+    told.mockClear();
+
+    await hidePage();
+    await screen.rerender(map(true));
+    expect(told).not.toHaveBeenCalled();
+    await showPage();
+    expect(boxOf(pop)).toEqual(stood);
+    expect(told.mock.calls).toEqual([[screen.getByTestId('map.body').element()]]);
+
+    // One that is open stands as it was, and tells nothing again.
+    await hidePage();
+    await showPage();
+    expect(boxOf(pop)).toEqual(stood);
+    expect(told).toHaveBeenCalledOnce();
+  });
+
+  test('one opened and closed again meanwhile never tells it', async () => {
+    const screen = await render(map(false));
+    told.mockClear();
+    await hidePage();
+    await screen.rerender(map(true));
+    await screen.rerender(map(false));
+    await showPage();
+    expect(screen.getByTestId('map').query()).toBeNull();
+    expect(told).not.toHaveBeenCalled();
   });
 });
 

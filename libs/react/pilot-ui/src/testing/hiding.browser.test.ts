@@ -8,6 +8,7 @@ function boxOnPage() {
   box.innerHTML = '<div style="height: 500px"></div>';
   document.body.append(box);
   const told: string[] = [];
+  // eslint-disable-next-line no-restricted-globals -- the browser's own, told of the 0 by 0 too
   const sizes = new ResizeObserver(([{ contentRect: { width, height } }]) => told.push(`${width} x ${height}`));
   sizes.observe(box);
   onTestFinished(() => sizes.disconnect());

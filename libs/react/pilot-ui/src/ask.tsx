@@ -10,13 +10,14 @@
  * included, drop it, the focus back on that button. While it stands a clear layer lies over the
  * page under it: a press there drops the question and reaches nothing else, the page does not
  * scroll under the wheel or a swipe, and nothing under the pointer shows its hover. A button gone,
- * or out of sight, drops it. The act is a press that writes (F148), in the danger's colour where it
- * stops work and leaves it stopped and the primary's where it starts or pauses work, with Pilot's
- * mark where it starts Pilot's work (F59.3); while its press is on its way, Cancel is disabled and
- * neither Cancel, Esc nor a press outside drops the question, though its button gone or out of sight
- * still does. What the act's landing does to the question is its caller's: an act
- * that takes its button away takes the question with it. So is what a press that drops it does
- * beyond that, Cancel's or one outside it: a menu the question stands under closes with it.
+ * or out of sight, drops it; a page that is hidden whole leaves it standing. The act is a press that
+ * writes (F148), in the danger's colour where it stops work and leaves it stopped and the primary's
+ * where it starts or pauses work, with Pilot's mark where it starts Pilot's work (F59.3); while its
+ * press is on its way, Cancel is disabled and neither Cancel, Esc nor a press outside drops the
+ * question, though its button gone or out of sight still does. What the act's landing does to the
+ * question is its caller's: an act that takes its button away takes the question with it. So is what
+ * a press that drops it does beyond that, Cancel's or one outside it: a menu the question stands
+ * under closes with it.
  */
 
 import { useEffect, useLayoutEffect, useRef, type ComponentType, type SVGAttributes, type SyntheticEvent } from 'react';
@@ -24,6 +25,7 @@ import { createPortal } from 'react-dom';
 import { BusyIcon } from './busy-icon';
 import { cn } from './cn';
 import { LAYERS, useEscape } from './escape';
+import { hasSize } from './measure';
 import type { Ask } from './use-ask';
 import { cssPx } from './zoom';
 
@@ -121,12 +123,16 @@ function Question<T extends HTMLElement>({
     let last = '';
     const follow = () => {
       if (button === null || !button.isConnected) return close();
-      const box = button.getBoundingClientRect();
-      const now = [box.left, box.top, box.width, box.height, own.offsetWidth, own.offsetHeight, window.innerWidth, window.innerHeight].join();
-      if (now !== last) {
-        if (outOfSight(button)) return close();
-        last = now;
-        place(own, button);
+      // The question's own size tells of the whole page hidden, in which it stands as it was; its button's
+      // tells of what the button stands in gone from sight alone.
+      if (hasSize(own)) {
+        const box = button.getBoundingClientRect();
+        const now = [box.left, box.top, box.width, box.height, own.offsetWidth, own.offsetHeight, window.innerWidth, window.innerHeight].join();
+        if (now !== last) {
+          if (outOfSight(button)) return close();
+          last = now;
+          place(own, button);
+        }
       }
       frame = requestAnimationFrame(follow);
     };

@@ -7,7 +7,8 @@
  * asks. While it stands a clear layer lies over the page
  * under it: a press there drops the question, the focus back on its button, and reaches nothing
  * else, the page does not scroll under the wheel, nothing under the pointer shows its hover, and a
- * swipe on it scrolls nothing; its button leaving the sight drops it, moving no focus. On a phone
+ * swipe on it scrolls nothing; its button leaving the sight drops it, moving no focus, and the whole page
+ * hidden and shown again does not. On a phone
  * a tap outside it only dismisses it. A question in words has them over its buttons, and while its act is on
  * its way nothing drops it but its button gone.
  */
@@ -21,6 +22,7 @@ import { AskPop } from './ask';
 import { cn } from './cn';
 import { advance, stopClock } from './testing/clock';
 import { cssColour } from './testing/colours';
+import { hidePage, showPage } from './testing/hiding';
 import { tap } from './testing/touch';
 import { useAsk } from './use-ask';
 import { pageZoom, zoomPage } from './zoom';
@@ -230,6 +232,38 @@ describe('The one question', () => {
       await expect.element(ask).not.toBeInTheDocument();
       expect(stop.element()).not.toBe(document.activeElement);
     });
+
+    test('drops when the pane its button stands in is hidden alone', async () => {
+      const { pane, stop, ask } = await atTheEnd();
+
+      await stop.click();
+      await expect.element(ask).toBeVisible();
+      (pane.element() as HTMLElement).hidden = true;
+      await expect.element(ask).not.toBeInTheDocument();
+    });
+  });
+
+  test('stands under its button in a page hidden and shown again, the window another meanwhile, and drops as before', async () => {
+    const { stop, ask, cancel } = await asking();
+    await stop.click();
+    const stood = placed(ask, stop);
+
+    await hidePage();
+    expect(ask.query()).not.toBeNull();
+    await showPage();
+    expect(placed(ask, stop)).toEqual(stood);
+
+    await hidePage();
+    await page.viewport(1040, 720);
+    await showPage();
+    const at = placed(ask, stop);
+    expect(at.button.middle).toBeCloseTo(stood.button.middle - 120, 0);
+    expect(at.pop.middle).toBeCloseTo(at.button.middle, 0);
+    expect(at.pointer).toBeCloseTo(at.button.middle, 0);
+    expect(at.pop.top - at.button.bottom).toBeCloseTo(9, 0);
+
+    await cancel.click();
+    await expect.element(ask).not.toBeInTheDocument();
   });
 
   test('is white in the light theme and a step lighter than the page in the dark, its pointer in its colour', async () => {

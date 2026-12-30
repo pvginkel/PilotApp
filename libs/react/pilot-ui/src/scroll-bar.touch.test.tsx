@@ -1,6 +1,7 @@
 /**
  * A pane's drawn scrollbar as a finger finds it (P-378 §18), on a pane over a phone's window: shown
- * under a finger's scroll and taking no touch, until the mouse has it back.
+ * under a finger's scroll and taking no touch, until the mouse has it back; and in a page that is hidden
+ * and shown again.
  */
 
 import { describe, expect, test, vi } from 'vitest';
@@ -9,6 +10,7 @@ import { opened } from '../tests/pane';
 import { BAR_PRESS } from './scroll-bar';
 import { boxOf } from './testing/boxes';
 import { advance, stopClock } from './testing/clock';
+import { hidePage, showPage } from './testing/hiding';
 import { pan, tap } from './testing/touch';
 
 /** How long the bar shows after a scroll, in milliseconds. */
@@ -94,5 +96,21 @@ describe('On a phone, a pane’s drawn scrollbar', () => {
     await expect.element(bar).toHaveAttribute('data-touch', '');
     expect(view.scrollTop).toBe(paged);
     expect(pressed).toHaveBeenCalledTimes(1);
+  });
+
+  test('stands where a finger panned the pane to, in a page that is hidden and shown again', async () => {
+    const { bar, view, at } = await onPhone();
+    const top = view.scrollTop;
+    await pan({ x: 100, y: 300 }, { x: 0, y: 300 });
+    await hidePage();
+    // What the hiding had it do in a frame is done past the next one.
+    await new Promise((drawn) => requestAnimationFrame(drawn));
+    expect(bar.element().hasAttribute('hidden')).toBe(false);
+    await showPage();
+
+    expect(view.scrollTop).toBeLessThan(top);
+    const { top: down, track } = at();
+    expect(down).toBeCloseTo((view.scrollTop / view.scrollHeight) * track.height, 0);
+    await expect.element(bar).toHaveAttribute('data-touch', '');
   });
 });

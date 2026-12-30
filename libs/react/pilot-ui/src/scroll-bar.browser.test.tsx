@@ -3,7 +3,8 @@
  * a drawn one over the pane's right edge, taking none of its width; drawn while the content
  * overflows, shown under the mouse, with the keyboard's focus in the pane, while dragged and for a
  * moment after any scroll; its thumb dragged, its track pressed to page, the wheel over it scrolling
- * the pane; in either theme. What a finger finds of it is scroll-bar.touch.test.tsx's.
+ * the pane; in either theme; as it was in a page that is hidden and shown again. What a finger finds of
+ * it is scroll-bar.touch.test.tsx's.
  */
 
 import { describe, expect, test } from 'vitest';
@@ -11,6 +12,7 @@ import { commands, userEvent } from 'vitest/browser';
 import { opened, VIEW } from '../tests/pane';
 import { advance, stopClock } from './testing/clock';
 import { cssColour } from './testing/colours';
+import { hidePage, showPage } from './testing/hiding';
 
 const CONTENT = 1200;
 
@@ -127,6 +129,36 @@ describe('A pane’s drawn scrollbar', () => {
     const before = view.scrollTop;
     await bar.wheel({ delta: { y: -120 } });
     await expect.poll(() => view.scrollTop).toBe(before - 120);
+  });
+
+  test('goes as its pane’s lines go out of sight alone, and comes back with them', async () => {
+    const { screen, bar } = await opened(CONTENT);
+    await expect.element(bar).not.toHaveAttribute('hidden');
+    const lines = screen.getByTestId('content').element() as HTMLElement;
+    lines.style.display = 'none';
+    await expect.element(bar).toHaveAttribute('hidden');
+    lines.style.display = 'flex';
+    await expect.element(bar).not.toHaveAttribute('hidden');
+  });
+
+  test('is there still in a page that is hidden, and stands where the pane does as that is shown, after a scroll the page was hidden right after and lines that came meanwhile', async () => {
+    const { screen, bar, view, at } = await opened(CONTENT);
+    await expect.element(bar).not.toHaveAttribute('hidden');
+    view.scrollTop = 200;
+    await hidePage();
+    expect(bar.element().hasAttribute('hidden')).toBe(false);
+    await showPage();
+    expect(view.scrollTop).toBe(200);
+    const share = VIEW / CONTENT;
+    await expect.poll(() => at().top).toBeCloseTo(200 * share, 0);
+    expect(at().grip.height).toBeCloseTo(VIEW * share, 0);
+
+    await hidePage();
+    (screen.getByTestId('content').element() as HTMLElement).style.height = `${2 * CONTENT}px`;
+    await showPage();
+    expect(bar.element().hasAttribute('hidden')).toBe(false);
+    await expect.poll(() => at().grip.height).toBeCloseTo((VIEW * share) / 2, 0);
+    expect(at().top).toBeCloseTo((200 * share) / 2, 0);
   });
 
   test('draws its thumb in the muted words’ colour in the light and the dark theme, and widens it with no transition under the reduced-motion setting', async () => {

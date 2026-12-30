@@ -30,6 +30,7 @@ function watch(...watched: Watching[]) {
   const heard: string[][] = [];
   const told: string[][] = [];
   const observer = new SizeObserver((entries) => heard.push(said(entries)));
+  // eslint-disable-next-line no-restricted-globals -- the browser's own, which the piece is held against
   const browsers = new ResizeObserver((entries) => told.push(said(entries)));
   for (const [element, options] of watched) {
     observer.observe(element, options);

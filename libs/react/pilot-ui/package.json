@@ -8,6 +8,10 @@
   "exports": {
     ".": "./src/index.ts",
     "./styles.css": "./src/styles.css",
+    "./lint": {
+      "types": "./src/lint.d.ts",
+      "default": "./src/lint.js"
+    },
     "./testing/lint": "./src/testing/lint.js",
     "./testing/settings": "./src/testing/settings.js",
     "./testing/*": "./src/testing/*.ts"

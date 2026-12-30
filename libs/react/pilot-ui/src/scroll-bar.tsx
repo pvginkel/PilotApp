@@ -15,9 +15,12 @@
  * on its strip, its thumb included, pans the pane, and the first touch of a back swipe from the
  * window's edge neither pages nor drags; a move of the mouse or a pen gives it back. A touch that
  * still lands on it, the first after the mouse, is ignored.
+ *
+ * In a page that is hidden the pane has no size, and the bar stands as it was.
  */
 
 import { useEffect, useRef, type RefObject } from 'react';
+import { hasSize, SizeObserver } from './measure';
 import { smoothly } from './motion';
 import { cssPx, pageZoom } from './zoom';
 
@@ -121,6 +124,7 @@ export function ScrollBar({ view, testId }: ScrollBarProps) {
 
     const place = () => {
       frame = 0;
+      if (!hasSize(pane)) return;
       const { scrollTop, scrollHeight, clientHeight } = pane;
       const over = scrollHeight - clientHeight;
       track.hidden = over < 1;
@@ -168,13 +172,14 @@ export function ScrollBar({ view, testId }: ScrollBarProps) {
 
     const onWheel = (event: WheelEvent) => forwardWheel(pane, event);
 
-    // The pane's height and its content's: each child of the pane is watched, those it gains too.
-    const sizes = new ResizeObserver(schedule);
+    // The pane's height and its content's: each child of the pane is watched, those it gains too, and one
+    // that goes out of sight in a pane that is in it.
+    const sizes = new SizeObserver(schedule);
     const watch = () => {
       sizes.disconnect();
       sizes.observe(pane);
       sizes.observe(track);
-      for (const child of pane.children) sizes.observe(child);
+      for (const child of pane.children) sizes.observe(child, { judgedBy: pane });
     };
     watch();
     const children = new MutationObserver(watch);
