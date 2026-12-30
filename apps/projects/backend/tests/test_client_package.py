@@ -18,13 +18,13 @@ from app.exceptions import (
     RecordNotFoundException,
     ValidationException,
 )
-from app.models import User
+from app.models import Environment, User
 from app.services.caller_environment_service import (
     CALLER_ENVIRONMENT_HEADER,
     CALLER_SESSION_HEADER,
 )
 from app.services.container import ServiceContainer
-from tests.api.projects.support import BASE_URL, _make
+from tests.api.projects.support import BASE_URL, _make, _running
 from tests.support.core import RunningCore, a_port_where_nobody_answers
 from tests.support.serving import Serving
 
@@ -87,6 +87,61 @@ class TestProjects:
         )
         (archived,) = projects.projects(call, archived=True).projects
         assert (archived.id, archived.name) == (made[1], "Photo album")
+
+
+class TestWorkItem:
+    @pytest.fixture
+    def link(
+        self,
+        container: ServiceContainer,
+        session: Session,
+        environment: Environment,
+        person: User,
+    ) -> str:
+        """Of one that runs, the second item of its project."""
+        project = _make(container, name="Recipe box")
+        _running(container, session, project, environment, "Scale the recipes")
+        session.commit()
+        link: str = container.work_item_service().numbered(str(project), 2).now.link
+        return link
+
+    def test_by_its_link_and_by_its_project_and_number(
+        self, projects: Projects, call: Call, link: str
+    ) -> None:
+        found = projects.work_item(call, link=link)
+
+        assert (found.link, found.number, found.title, found.state) == (
+            link,
+            2,
+            "Scale the recipes",
+            "running",
+        )
+        again = projects.work_item(call, project=str(found.project.id), number=2)
+        assert again == found
+
+    def test_what_is_refused_is_in_projects_own_words(
+        self, projects: Projects, call: Call, link: str
+    ) -> None:
+        project = link.partition("/items/")[0]
+        for asked, status, words in (
+            ({}, 400, "Give a link alone, or a project and a number"),
+            (
+                {"project": project, "number": 0},
+                400,
+                "number: Input should be greater than or equal to 1",
+            ),
+            ({"project": "harbour", "number": 2}, 404, "Project harbour was not found"),
+            (
+                {"link": project},
+                409,
+                f"Cannot read {project!r} as a work item because it names the project"
+                f" `{project.rpartition('/')[2]}`, 'Recipe box'",
+            ),
+        ):
+            with pytest.raises(RefusedError) as refused:
+                projects.work_item(call, **asked)  # type: ignore[arg-type]
+
+            assert (refused.value.status, refused.value.words) == (status, words)
 
 
 class TestACall:

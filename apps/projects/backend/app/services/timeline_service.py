@@ -199,18 +199,23 @@ class TimelineService(ReadsLayer):
         Raises:
             RecordNotFoundException: no work item has the id.
         """
-        work = work_status(
+        work = self.works([item_id]).get(item_id)
+        if work is None:
+            raise RecordNotFoundException("Work item", str(item_id))
+        return work
+
+    def works(self, item_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, WorkSchema]:
+        """The status of each work item among `item_ids`, as its line and head
+        show it; an item of another kind is left out."""
+        return work_status(
             self.db,
-            [item_id],
+            item_ids,
             unreachable=self.controller_outage.holds,
             halts=self.usage_halts,
             slots=self.work_slots,
             estimates=self.step_estimates,
             uses=self.session_uses,
-        ).get(item_id)
-        if work is None:
-            raise RecordNotFoundException("Work item", str(item_id))
-        return work
+        )
 
     def timeline(self, project_id: uuid.UUID) -> TimelineSchema:
         """The project's every item in order, as its line and its open form
@@ -405,14 +410,8 @@ class TimelineService(ReadsLayer):
         alerts = standing_alerts(self.db, documents)
         on = jobs_on(self.db, [item.id for item, _, _ in rows])
         job_ids = set(on.shown.values()) | set(on.after_turn.values())
-        works = work_status(
-            self.db,
-            {item.id for item, _, form in rows if form == WORK} | job_ids,
-            unreachable=self.controller_outage.holds,
-            halts=self.usage_halts,
-            slots=self.work_slots,
-            estimates=self.step_estimates,
-            uses=self.session_uses,
+        works = self.works(
+            {item.id for item, _, form in rows if form == WORK} | job_ids
         )
         job_titles = self._titles(job_ids)
         starts = close_starts_work(

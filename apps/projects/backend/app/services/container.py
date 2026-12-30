@@ -93,6 +93,8 @@ from app.services.wait_service import WaitService
 from app.services.wait_timer import WaitTimer
 from app.services.walk_service import WalkService, register_collector_check
 from app.services.week_usage_service import WeekUsageService
+from app.services.work_item_service import WorkItemService
+from app.services.work_now import WorkNowService
 from app.services.write_back_service import WriteBackService
 from app.utils.read_hold import ReadHold
 
@@ -640,6 +642,21 @@ class ServiceContainer(ProcessLayer):
         halt_file_service=ProcessLayer.halt_file_service,
         session_uses=ProcessLayer.session_uses,
         step_estimates=ProcessLayer.step_estimates,
+        base_url=ProcessLayer.config.provided.baseurl,
+    )
+    # One work item as it stands now, for a service (app/api/external/)
+    work_now_service = providers.Factory(
+        WorkNowService,
+        db=ProcessLayer.db_session,
+        timeline_service=timeline_service,
+        base_url=ProcessLayer.config.provided.baseurl,
+    )
+    work_item_service = providers.Factory(
+        WorkItemService,
+        db=ProcessLayer.db_session,
+        project_service=project_service,
+        permalink_service=permalink_service,
+        work_now_service=work_now_service,
         base_url=ProcessLayer.config.provided.baseurl,
     )
     # Things found by words, for a data tool (F150.18)

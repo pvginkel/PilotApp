@@ -584,6 +584,23 @@ def _waiting() -> Select[uuid.UUID]:
     )
 
 
+def latest_of_its_conversation(db: Session, run_id: uuid.UUID) -> bool:
+    """Whether the worker's run `run_id` is the last on its conversation, as
+    `waiting_on_documents` has it; one with no conversation yet is, and a job is
+    no worker's run."""
+    return bool(
+        db.scalar(
+            select(Item.id)
+            .join(AgentSession, AgentSession.id == Item.id)
+            .where(
+                Item.id == run_id,
+                AgentSession.kind_code == WORKERS_RUN,
+                _latest_of_conversation(),
+            )
+        )
+    )
+
+
 def close_refusal(db: Session, item: Item) -> str | None:
     """Why the worker's run `item` takes no close for good as its Item stands
     (DB 345): None while it is open, its Session's state deciding then, and

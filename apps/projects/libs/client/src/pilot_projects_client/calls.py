@@ -8,6 +8,7 @@ from pydantic import BaseModel, ValidationError
 
 from pilot_projects_client.errors import NotLetInError, RefusedError, UnavailableError
 from pilot_projects_client.projects import ProjectsQuerySchema, ProjectsSchema
+from pilot_projects_client.work import WorkItemQuerySchema, WorkItemSchema
 
 ENVIRONMENT_HEADER = "X-Pilot-Environment"
 SESSION_HEADER = "X-Pilot-Session"
@@ -77,6 +78,28 @@ class Projects:
         asked = ProjectsQuerySchema(archived=archived)
         return self._ask(
             call, "GET", "/api/projects/list", ProjectsSchema, params=_sent(asked)
+        )
+
+    def work_item(
+        self,
+        call: Call,
+        *,
+        link: str | None = None,
+        project: str | None = None,
+        number: int | None = None,
+    ) -> WorkItemSchema:
+        """One work item as it stands now, by a link alone, or by its project and its
+        number there."""
+        # Not checked here, so that Projects says in its own words what it doesn't take.
+        asked = WorkItemQuerySchema.model_construct(
+            link=link, project=project, number=number
+        )
+        return self._ask(
+            call,
+            "GET",
+            "/api/projects/work-item",
+            WorkItemSchema,
+            params=_sent(asked),
         )
 
     def _ask[Answer: BaseModel](

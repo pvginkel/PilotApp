@@ -1,7 +1,8 @@
 """Projects' API for Pilot's other apps and for the tools, as Python: the calls to
 Projects, `pilot_projects_client.calls`, what goes wrong with one,
 `pilot_projects_client.errors`, and the shapes of what is asked and answered: those of the
-projects, `pilot_projects_client.projects`.
+projects, `pilot_projects_client.projects`, and of the work items,
+`pilot_projects_client.work`.
 
 Only the external API is in it, never that of Projects' own screen, and nothing that
 answers in Projects' place. Projects' own routes use its shapes, and each app rolls out by
