@@ -69,7 +69,7 @@ export function hasSize(element: Element): boolean {
  * Calls `then` once the element has a size: at once where it has one, else as it is shown, before that is
  * painted, and one time alone. It answers what calls that off. The later call is an observer's: what gives a
  * watched element another size in it does so in the next frame, since the browser reports it as an error
- * otherwise. No observer hears the size of an inline element, so that one is never waited for.
+ * otherwise. No observer hears the size of an inline element, so for one that has none the call never comes.
  */
 export function onceSized(element: Element, then: () => void): () => void {
   if (hasSize(element)) {
