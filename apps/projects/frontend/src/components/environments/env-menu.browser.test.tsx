@@ -11,7 +11,7 @@
 
 import { expect, test, vi } from 'vitest';
 import { page, userEvent, type Locator } from 'vitest/browser';
-import { ToastComponent, ToastStack } from '@/components/primitives/toast';
+import { ToastComponent, ToastStack } from 'pilot-ui';
 import type { FleetEnvironment } from '@/lib/fleet';
 import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { envPopup, EnvsOn, openedPopup, type PopupFrame } from '@/testing/env-popup';

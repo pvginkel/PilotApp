@@ -1,5 +1,5 @@
 import { createContext } from 'react';
-import type { ToastOptions, ToastType } from '@/components/primitives/toast';
+import type { ToastOptions, ToastType } from 'pilot-ui';
 
 export interface ToastContextValue {
   showToast: (message: string, type: ToastType, options?: ToastOptions) => string;

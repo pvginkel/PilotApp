@@ -4,7 +4,7 @@
  * An exception toast swaps its icon for a button that copies the error's
  * diagnostics, where GET /api/projects/ui/ui-setup reports expose_internals. Playwright's
  * backends run under FLASK_ENV=testing, a local stage, which exposes them.
- * What a press copies is src/components/primitives/toast-copy.browser.test.tsx's.
+ * What a press copies is pilot-ui's toast-copy.browser.test.tsx's.
  */
 
 import { test, expect } from '../../support/fixtures'

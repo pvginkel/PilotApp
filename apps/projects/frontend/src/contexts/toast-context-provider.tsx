@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { ToastContainer } from '@/components/primitives/toast'
-import type { Toast, ToastOptions, ToastType } from '@/components/primitives/toast'
+import { ToastComponent, ToastStack } from 'pilot-ui'
+import type { Toast, ToastOptions, ToastType } from 'pilot-ui'
+import { useUiSetup } from '@/hooks/use-ui-setup'
 import { isTestMode } from '@/lib/config/test-mode'
 import { createInstrumentedToastWrapper } from '@/lib/test/toast-instrumentation'
 import { serializeErrorDiagnostics } from '@/lib/utils/error-diagnostics'
@@ -13,6 +14,12 @@ interface ToastProviderProps {
 }
 
 const DEFAULT_TOAST_DURATION_MS = 15000
+
+/** A toast, which reads as it comes whether the backend allows internal detail. */
+function ReadToast(props: { toast: Toast; onRemove: (id: string) => void }) {
+  const uiSetup = useUiSetup()
+  return <ToastComponent {...props} exposeInternals={!!uiSetup?.exposeInternals} />
+}
 
 export function ToastProvider({ children }: ToastProviderProps) {
   const [toasts, setToasts] = useState<Toast[]>([])
@@ -144,10 +151,11 @@ export function ToastProvider({ children }: ToastProviderProps) {
   return (
     <ToastContext.Provider value={contextValue}>
       {children}
-      <ToastContainer
-        toasts={toasts}
-        onRemove={removeToast}
-      />
+      <ToastStack>
+        {toasts.map((toast) => (
+          <ReadToast key={toast.id} toast={toast} onRemove={removeToast} />
+        ))}
+      </ToastStack>
     </ToastContext.Provider>
   )
 }
