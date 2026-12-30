@@ -370,6 +370,7 @@ mkdir -p $root/.kubecoder && cp /work/PilotApp/.kubecoder/project.yaml $root/.ku
 rsync -a --exclude /node_modules --exclude /test-results $app/frontend $lab/
 rsync -a $app/backend/openapi-cache $app/backend/dashboard-states $lab/backend/
 rsync -a $app/backend/tests/fixtures/raw $lab/backend/tests/fixtures/
+rsync -a --exclude node_modules --exclude test-results /work/PilotApp/libs/react $root/libs/
 ln -s $app/frontend/node_modules $lab/frontend/node_modules
 cat > $lab/frontend/lab.config.ts <<'END'
 import { mergeConfig } from 'vitest/config';
@@ -383,7 +384,7 @@ cexec modern-app sh -c "cd $lab/frontend && pnpm vitest run --config lab.config.
 Its packages are the checkout's, linked, so it bundles them into a cache of its own and serves files
 from outside its folder. It is laid out as the repository is, since some tests read the backend's
 files beside the frontend's, some of the tooling's read `.kubecoder/project.yaml` at the root, and the
-Vite config asks git for a commit.
+Vite config reads the library in `libs/react/` and asks git for a commit.
 
 The copy is also where a test is tried on a slow page, by a line at the end of its setup's
 `beforeEach`: `await cdp().send('Emulation.setCPUThrottlingRate', { rate: 8 })`.
