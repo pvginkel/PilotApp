@@ -7,8 +7,9 @@ from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-import pilot_dsl as dsl
 import pytest
+
+import pilot_dsl as dsl
 from pilot_dsl import (
     BlockKind,
     DocumentKind,

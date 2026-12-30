@@ -5,6 +5,17 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
+from scenario_transcript_support import (
+    COUNTING,
+    UNTIL,
+    _blocks,
+    _is_boundary,
+    _lines,
+    _resumed,
+    _shaped,
+    _transcripts,
+)
+
 from pilot_scenario import SCENARIO, Builder, HomeFile
 from pilot_scenario.script import (
     Call,
@@ -17,16 +28,6 @@ from pilot_scenario.script import (
 )
 from pilot_scenario.transcript import MANAGED, stamp
 from pilot_scenario.transcript_tool_calls import text
-from scenario_transcript_support import (
-    COUNTING,
-    UNTIL,
-    _blocks,
-    _is_boundary,
-    _lines,
-    _resumed,
-    _shaped,
-    _transcripts,
-)
 
 SUMMARY = "compact_summary"
 

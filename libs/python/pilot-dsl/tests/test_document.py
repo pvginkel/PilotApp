@@ -1,6 +1,7 @@
 """The block DSL's types."""
 
 import pytest
+
 from pilot_dsl import parse
 
 

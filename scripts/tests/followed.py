@@ -30,7 +30,7 @@ DEPLOY_MODEL = "AaC/PilotDeployDev"
 TREE = {
     "apps/projects/backend/tests/services.py": "",
     "apps/projects/backend/tests/services/test_lamp.py": "",
-    "apps/projects/backend/packages/pilot-dsl/tests/test_reader.py": "",
+    "apps/projects/backend/packages/pilot-collection/tests/test_package.py": "",
     "apps/projects/frontend/tests/shell/lamp.spec.ts": "",
     "apps/projects/frontend/tests/support/lamps.test.ts": "",
     "apps/projects/frontend/src/lib/lamp.test.ts": "",

@@ -5,8 +5,9 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from pilot_scenario import SCENARIO, Builder, labeller_labels, labeller_records
 from scenario_labeller_support import RIDES, UNTIL, _item
+
+from pilot_scenario import SCENARIO, Builder, labeller_labels, labeller_records
 
 
 def _line(kind: str, **fields: Any) -> dict[str, Any]:

@@ -8,8 +8,10 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-import pilot_scenario
 import pytest
+from scenario_builder_support import LENGTH, UNTIL, _at, _built, _calls, _one
+
+import pilot_scenario
 from pilot_scenario import (
     SCENARIO,
     TALLY,
@@ -22,7 +24,6 @@ from pilot_scenario import (
 )
 from pilot_scenario.script import Call, Occurrence, SubAgent, Tokens, ToolUse
 from pilot_scenario.transcript import stamp
-from scenario_builder_support import LENGTH, UNTIL, _at, _built, _calls, _one
 
 
 def _nested(*order: str) -> Scenario:

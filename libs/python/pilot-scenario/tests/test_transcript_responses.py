@@ -4,6 +4,16 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 
 import pytest
+from scenario_transcript_support import (
+    COUNTING,
+    UNTIL,
+    _blocks,
+    _killed,
+    _lines,
+    _resumed,
+    _transcripts,
+)
+
 from pilot_scenario import SCENARIO, Builder
 from pilot_scenario.script import (
     Call,
@@ -17,15 +27,6 @@ from pilot_scenario.script import (
 )
 from pilot_scenario.transcript import INTERRUPTION, SYNTHETIC, stamp
 from pilot_scenario.transcript_tool_calls import _result, text
-from scenario_transcript_support import (
-    COUNTING,
-    UNTIL,
-    _blocks,
-    _killed,
-    _lines,
-    _resumed,
-    _transcripts,
-)
 
 
 class TestTheLines:

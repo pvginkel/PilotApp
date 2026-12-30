@@ -9,8 +9,9 @@
 //   - Core's libraries' and Projects': in the pod, the tests of the client package of each, and no
 //     image.
 //   - Agents' libraries': the tests of pilot-agents-ui in a Job, and no image.
-//   - The root's: in the pod, the tests of the repository's own scripts, and in a Job each those of
-//     pilot-platform and pilot-ui, the libraries in libs/, and those of the moves of data in moves/.
+//   - The root's: in the pod, the tests of the repository's own scripts and those of pilot-dsl and
+//     pilot-scenario, and in a Job each those of pilot-platform and pilot-ui, the other libraries in
+//     libs/, and those of the moves of data in moves/.
 //
 // A part runs, whole, where something of it changed since the last green build, or a library that it
 // uses, and the build's page says which ones did and why. Any other build than a push's runs them all.
@@ -139,7 +140,7 @@ pipeline {
             // golang runs the image this environment's `go` tool runs (.kubecoder/config.yaml), so a
             // failure of the sidecar's or the editors' proxy's tests here is one there too.
             // modern-app-toolchain, the validation Jobs' image, runs the collector's, the client
-            // packages' and the root's.
+            // packages', the root's and those of two libraries.
             yaml podYaml(templates: ['k8s', 'modern-app-toolchain'], images: [
                 [image: 'registry:5000/kube-coder-go-toolchain:latest', name: 'golang'],
             ])
@@ -488,9 +489,46 @@ pipeline {
                     }
                 }
 
-                // The library's tests need a PostgreSQL, which the pod has none of, so they are in a Job, off
-                // the Jenkins nodes and as small as Core's. They are of the root's part, and a change of the
-                // library runs the part of each app that uses it too.
+                // The tests of the block DSL need no service, so they are in the pod, and leave the tree as
+                // the collector's do. They are of the root's part, as those of each library in libs/ are, and
+                // a change of the library runs the part of each app that uses it too.
+                stage('Test pilot-dsl') {
+                    when {
+                        expression { plan.parts.contains('root') }
+                    }
+                    steps {
+                        container('modern-app-toolchain') {
+                            withEnv(['UV_PROJECT_ENVIRONMENT=/tmp/pilot-dsl-venv', 'PYTHONDONTWRITEBYTECODE=1']) {
+                                sh '''
+                                    cd libs/python/pilot-dsl
+                                    uv sync --locked
+                                    uv run --no-sync pytest -p no:cacheprovider
+                                '''
+                            }
+                        }
+                    }
+                }
+
+                // Those of the invented scenario need no service either.
+                stage('Test pilot-scenario') {
+                    when {
+                        expression { plan.parts.contains('root') }
+                    }
+                    steps {
+                        container('modern-app-toolchain') {
+                            withEnv(['UV_PROJECT_ENVIRONMENT=/tmp/pilot-scenario-venv', 'PYTHONDONTWRITEBYTECODE=1']) {
+                                sh '''
+                                    cd libs/python/pilot-scenario
+                                    uv sync --locked
+                                    uv run --no-sync pytest -p no:cacheprovider
+                                '''
+                            }
+                        }
+                    }
+                }
+
+                // Those of pilot-platform need a PostgreSQL, which the pod has none of, so they are in a Job,
+                // off the Jenkins nodes and as small as Core's.
                 stage('Test pilot-platform') {
                     when {
                         expression { plan.parts.contains('root') }
@@ -620,7 +658,8 @@ pipeline {
                     }
                     stages {
                         // The context is the repository's root: the backend takes Core's client
-                        // package by path from apps/core/libs, and its own app's from apps/projects/libs.
+                        // package by path from apps/core/libs, its own app's from apps/projects/libs, and
+                        // libraries from the top-level libs/.
                         // The Dockerfile.dockerignore beside its Dockerfile keeps the context to what
                         // the image copies.
                         stage('Build pilot image') {
@@ -678,8 +717,8 @@ pipeline {
                             }
                         }
 
-                        // The root is the context of this one too: the collector takes packages by path
-                        // from apps/projects/backend/packages.
+                        // The root is the context of this one too: the collector takes one package by path
+                        // from apps/projects/backend/packages and one from the top-level libs/.
                         stage('Build pilot-collector image') {
                             when {
                                 expression { plan.parts.contains('projects') }

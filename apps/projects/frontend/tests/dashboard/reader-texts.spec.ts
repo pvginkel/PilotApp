@@ -116,7 +116,7 @@ test('A call has what came in with it and what it put out under its bar: a brief
 
 test('A tool that failed is told on the call that asked for it, by a sign on the rail and in words on the bar, and one whose use was denied by the record’s event alone; what a tool gave stands as written, and a request that failed in Claude Code’s own words', { tag: '@wire' }, async ({ people, projects, collection, shell, dashboard }) => {
   const { recipes, bikes } = await owned(people, projects);
-  // An errand of each kind of the weeks' (`backend/packages/pilot-scenario/src/pilot_scenario/weeks.py`, `_HAPPENED`), by its place among them.
+  // An errand of each kind of the weeks' (the root's `libs/python/pilot-scenario/src/pilot_scenario/weeks.py`, `_HAPPENED`), by its place among them.
   const errands = await collection.loadScenario('weeks', { 'recipe-box': recipes, 'bike-log': bikes });
   const [errored, denied, failed, saved] = [errands[6], errands[9], errands[10], errands[36]];
   const { reader } = dashboard;

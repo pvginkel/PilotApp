@@ -36,14 +36,14 @@ dependencies = [
     "starlette>=1.10.0,<2",
 ]
 
-# The block DSL, a package of its own that PilotProjects takes from git
-# (design 3 §7), the invented scenario with its builder, which the testing
-# route loads on every stage but prd (F122.2, F122.6), and the shapes that pass
-# between a collector and Pilot, which the collector takes too (F152.1). And Core's
-# client package, a library of another app's, with the check of a sign-in, Core's
-# Users and the MCP server's call for its token, pilot-platform, by which the
-# backend follows Core's events, and the client package that this app has for the
-# others, whose shapes its external API's routes use.
+# The shapes that pass between a collector and Pilot, a package of this backend's
+# that the collector takes too (F152.1). Of the top-level libraries, the block DSL,
+# which PilotProjects takes from git (design 3 §7), the invented scenario with its
+# builder, which the testing route loads on every stage but prd (F122.2, F122.6),
+# and pilot-platform, by which the backend follows Core's events. And Core's client
+# package, a library of another app's, with the check of a sign-in, Core's Users and
+# the MCP server's call for its token, and the client package that this app has for
+# the others, whose shapes its external API's routes use.
 # Editable: uv reinstalls a path dependency installed whole only when its
 # pyproject.toml changes, never its source. The collector is the dev group's:
 # the suite walks a home with it against Pilot's routes (F152.2), and the
@@ -52,10 +52,10 @@ dependencies = [
 pilot-collection = { path = "packages/pilot-collection", editable = true }
 pilot-collector = { path = "../collector", editable = true }
 pilot-core-client = { path = "../../core/libs/client", editable = true }
-pilot-dsl = { path = "packages/pilot-dsl", editable = true }
+pilot-dsl = { path = "../../../libs/python/pilot-dsl", editable = true }
 pilot-platform = { path = "../../../libs/python/pilot-platform", editable = true }
 pilot-projects-client = { path = "../libs/client", editable = true }
-pilot-scenario = { path = "packages/pilot-scenario", editable = true }
+pilot-scenario = { path = "../../../libs/python/pilot-scenario", editable = true }
 
 [project.scripts]
 cli = "app.cli:main"
@@ -148,12 +148,7 @@ module = "app.models.*"
 disable_error_code = ["attr-defined"]
 
 [tool.pytest.ini_options]
-testpaths = [
-    "tests",
-    "packages/pilot-collection/tests",
-    "packages/pilot-dsl/tests",
-    "packages/pilot-scenario/tests",
-]
+testpaths = ["tests", "packages/pilot-collection/tests"]
 python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]

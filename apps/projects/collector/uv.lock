@@ -301,7 +301,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "mypy", specifier = ">=1.8.0,<2" },
-    { name = "pilot-scenario", editable = "../backend/packages/pilot-scenario" },
+    { name = "pilot-scenario", editable = "../../../libs/python/pilot-scenario" },
     { name = "pytest", specifier = ">=9.0.0,<10" },
     { name = "ruff", specifier = ">=0.15.0,<0.16" },
     { name = "types-waitress", specifier = ">=3.0.1.20250801,<4" },
@@ -311,12 +311,17 @@ dev = [
 [[package]]
 name = "pilot-scenario"
 version = "0.1.0"
-source = { editable = "../backend/packages/pilot-scenario" }
+source = { editable = "../../../libs/python/pilot-scenario" }
 
 [package.metadata]
 
 [package.metadata.requires-dev]
-dev = [{ name = "pytest", specifier = ">=9.0.0,<10" }]
+dev = [
+    { name = "mypy", specifier = ">=1.8.0,<2" },
+    { name = "pytest", specifier = ">=9.0.0,<10" },
+    { name = "ruff", specifier = ">=0.15.0,<0.16" },
+    { name = "vulture", specifier = ">=2.14,<3" },
+]
 
 [[package]]
 name = "pluggy"

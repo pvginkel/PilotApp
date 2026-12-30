@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from scenario_labeller_support import RIDES, UNTIL, _item
+
 from pilot_scenario import (
     SCENARIO,
     Builder,
@@ -15,7 +17,6 @@ from pilot_scenario import (
     labeller_labels,
     labeller_records,
 )
-from scenario_labeller_support import RIDES, UNTIL, _item
 
 RECIPES = "8766dbc8-267a-5322-9a1d-cc49ad56eedd"
 

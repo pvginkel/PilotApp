@@ -12,13 +12,13 @@ dependencies = [
     "pilot-collection",
 ]
 
-# The shapes that pass between a collector and Pilot, which the backend takes
-# too, and the invented scenario with its builder, whose transcript files the
-# tests read (F152.1, F122.3). Editable: uv reinstalls a path dependency
+# The shapes that pass between a collector and Pilot, a package of the backend's,
+# and the invented scenario with its builder, a top-level library, whose transcript
+# files the tests read (F152.1, F122.3). Editable: uv reinstalls a path dependency
 # installed whole only when its pyproject.toml changes, never its source.
 [tool.uv.sources]
 pilot-collection = { path = "../backend/packages/pilot-collection", editable = true }
-pilot-scenario = { path = "../backend/packages/pilot-scenario", editable = true }
+pilot-scenario = { path = "../../../libs/python/pilot-scenario", editable = true }
 
 [project.scripts]
 pilot-collector = "pilot_collector.__main__:main"

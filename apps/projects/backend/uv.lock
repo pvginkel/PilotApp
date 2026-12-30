@@ -1012,10 +1012,10 @@ requires-dist = [
     { name = "paste", specifier = ">=3.10.1,<4" },
     { name = "pilot-collection", editable = "packages/pilot-collection" },
     { name = "pilot-core-client", editable = "../../core/libs/client" },
-    { name = "pilot-dsl", editable = "packages/pilot-dsl" },
+    { name = "pilot-dsl", editable = "../../../libs/python/pilot-dsl" },
     { name = "pilot-platform", editable = "../../../libs/python/pilot-platform" },
     { name = "pilot-projects-client", editable = "../libs/client" },
-    { name = "pilot-scenario", editable = "packages/pilot-scenario" },
+    { name = "pilot-scenario", editable = "../../../libs/python/pilot-scenario" },
     { name = "prometheus-flask-exporter", specifier = ">=0.23.0,<0.24" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.1.0,<4" },
     { name = "pydantic", specifier = ">=2.5.0,<3" },
@@ -1085,7 +1085,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "mypy", specifier = ">=1.8.0,<2" },
-    { name = "pilot-scenario", editable = "packages/pilot-scenario" },
+    { name = "pilot-scenario", editable = "../../../libs/python/pilot-scenario" },
     { name = "pytest", specifier = ">=9.0.0,<10" },
     { name = "ruff", specifier = ">=0.15.0,<0.16" },
     { name = "types-waitress", specifier = ">=3.0.1.20250801,<4" },
@@ -1122,7 +1122,7 @@ dev = [
 [[package]]
 name = "pilot-dsl"
 version = "0.1.0"
-source = { editable = "packages/pilot-dsl" }
+source = { editable = "../../../libs/python/pilot-dsl" }
 dependencies = [
     { name = "pyyaml" },
 ]
@@ -1131,7 +1131,13 @@ dependencies = [
 requires-dist = [{ name = "pyyaml", specifier = ">=6.0.3,<7" }]
 
 [package.metadata.requires-dev]
-dev = [{ name = "pytest", specifier = ">=9.0.0,<10" }]
+dev = [
+    { name = "mypy", specifier = ">=1.8.0,<2" },
+    { name = "pytest", specifier = ">=9.0.0,<10" },
+    { name = "ruff", specifier = ">=0.15.0,<0.16" },
+    { name = "types-pyyaml", specifier = ">=6.0.12,<7" },
+    { name = "vulture", specifier = ">=2.14,<3" },
+]
 
 [[package]]
 name = "pilot-platform"
@@ -1189,12 +1195,17 @@ dev = [
 [[package]]
 name = "pilot-scenario"
 version = "0.1.0"
-source = { editable = "packages/pilot-scenario" }
+source = { editable = "../../../libs/python/pilot-scenario" }
 
 [package.metadata]
 
 [package.metadata.requires-dev]
-dev = [{ name = "pytest", specifier = ">=9.0.0,<10" }]
+dev = [
+    { name = "mypy", specifier = ">=1.8.0,<2" },
+    { name = "pytest", specifier = ">=9.0.0,<10" },
+    { name = "ruff", specifier = ">=0.15.0,<0.16" },
+    { name = "vulture", specifier = ">=2.14,<3" },
+]
 
 [[package]]
 name = "platformdirs"

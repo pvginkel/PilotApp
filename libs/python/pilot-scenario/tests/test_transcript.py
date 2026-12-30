@@ -14,17 +14,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from pilot_scenario import SCENARIO, Builder, HomeFile, Scenario, labeller_records
-from pilot_scenario.script import (
-    Call,
-    Launch,
-    Prompt,
-    Session,
-    SubAgent,
-    Tokens,
-    ToolUse,
-)
-from pilot_scenario.transcript import INTERRUPTION, SYNTHETIC, folder
 from scenario_transcript_support import (
     COUNTING,
     UNTIL,
@@ -36,6 +25,18 @@ from scenario_transcript_support import (
     _shaped,
     _transcripts,
 )
+
+from pilot_scenario import SCENARIO, Builder, HomeFile, Scenario, labeller_records
+from pilot_scenario.script import (
+    Call,
+    Launch,
+    Prompt,
+    Session,
+    SubAgent,
+    Tokens,
+    ToolUse,
+)
+from pilot_scenario.transcript import INTERRUPTION, SYNTHETIC, folder
 
 HALVING = "8766dbc8-267a-5322-9a1d-cc49ad56eedd"
 

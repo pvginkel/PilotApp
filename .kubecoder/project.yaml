@@ -41,6 +41,22 @@ projects:
     # each.
     test: cexec modern-app uv run pytest
 
+  pilot-dsl:
+    description: >-
+      pilot-dsl, the block DSL: a document's front matter and blocks read, validated and
+      written — a Python package, a uv project of its own that takes from no app.
+    cwd: libs/python/pilot-dsl
+    setup: cexec modern-app uv sync --locked
+    # Whole, on one process and with no lock: it is over in seconds, with no service. The
+    # build runs it in its own pod, in the stage `Test pilot-dsl`.
+    test: cexec modern-app uv run pytest
+    lint:
+      - cexec modern-app uv run ruff check .
+      - cexec modern-app uv run ruff format --check .
+      - cexec modern-app uv run mypy .
+      - cexec modern-app uv run vulture src/ --min-confidence 80
+      - cexec modern-app uv run --project ../../.. python ../../../scripts/check-app-imports.py .
+
   pilot-platform:
     description: >-
       pilot-platform, how an app saves its events, gives them out, follows another
@@ -51,6 +67,21 @@ projects:
     # Whole, on one process and with no lock: it is over in seconds, on a database
     # that it makes on the environment's PostgreSQL. The build runs it as the suite
     # `pilot-platform` of `run-suite`.
+    test: cexec modern-app uv run pytest
+    lint:
+      - cexec modern-app uv run ruff check .
+      - cexec modern-app uv run ruff format --check .
+      - cexec modern-app uv run mypy .
+      - cexec modern-app uv run vulture src/ --min-confidence 80
+      - cexec modern-app uv run --project ../../.. python ../../../scripts/check-app-imports.py .
+
+  pilot-scenario:
+    description: >-
+      pilot-scenario, the invented fleet and the builder that turns it into what each
+      layer reads — a Python package, a uv project of its own that takes from no app.
+    cwd: libs/python/pilot-scenario
+    setup: cexec modern-app uv sync --locked
+    # As pilot-dsl's, in the build's stage `Test pilot-scenario`.
     test: cexec modern-app uv run pytest
     lint:
       - cexec modern-app uv run ruff check .

@@ -56,7 +56,9 @@ class TestTheList:
                 case(unit, "test_is_sold", "SKIPPED"),
             ],
             backend_too=[
-                case("packages.pilot-dsl.tests.test_reader.TestRead", "test_a_page"),
+                case(
+                    "packages.pilot-collection.tests.test_package.TestIt", "test_a_file"
+                ),
             ],
             frontend=[
                 case("shell/lamp.spec.ts", "A lamp › “On › off” › is read, live"),
@@ -75,7 +77,7 @@ class TestTheList:
             *(
                 f"apps/projects/backend/{name}"
                 for name in [
-                    "packages/pilot-dsl/tests/test_reader.py::TestRead::test_a_page",
+                    "packages/pilot-collection/tests/test_package.py::TestIt::test_a_file",
                     "tests/services/test_lamp.py::TestLamp::TestWick"
                     "::test_burns[a/b.c::d › e-[1]]",
                     "tests/services/test_lamp.py::test_is_dim",

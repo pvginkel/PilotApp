@@ -155,8 +155,9 @@ SUITES = {
     "Test moves": "pilot-moves-validation",
 }
 """The stages of the Jenkinsfile whose suites report to Jenkins, each with the
-Job that names its artifacts' folder. The tests of the repository's own scripts,
-the sidecar's, the collector's and the editors' proxy's do not."""
+Job that names its artifacts' folder. Those that run in the build's own pod do not:
+the tests of the repository's own scripts, the sidecar's, the collector's, the
+editors' proxy's, and those of the client packages, pilot-dsl and pilot-scenario."""
 
 LEFT_OUT = "NOT_EXECUTED"
 """What Jenkins gives of a stage that its `when` left out: one of a part that the build

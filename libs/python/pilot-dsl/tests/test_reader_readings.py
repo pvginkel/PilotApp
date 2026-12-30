@@ -4,8 +4,9 @@ import threading
 from datetime import UTC, datetime
 from typing import Any
 
-import pilot_dsl as dsl
 import pytest
+
+import pilot_dsl as dsl
 from pilot_dsl import (
     DocumentKind,
     Facts,

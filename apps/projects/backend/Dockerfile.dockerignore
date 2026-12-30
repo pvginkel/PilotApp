@@ -15,8 +15,12 @@
 !apps/projects/libs/client/src
 !apps/core/libs/client/pyproject.toml
 !apps/core/libs/client/src
+!libs/python/pilot-dsl/pyproject.toml
+!libs/python/pilot-dsl/src
 !libs/python/pilot-platform/pyproject.toml
 !libs/python/pilot-platform/src
+!libs/python/pilot-scenario/pyproject.toml
+!libs/python/pilot-scenario/src
 apps/projects/backend/packages/*/tests
 **/__pycache__
 **/.venv

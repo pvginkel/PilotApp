@@ -8,6 +8,8 @@ from dataclasses import replace
 from datetime import timedelta
 
 import pytest
+from scenario_builder_support import LENGTH, UNTIL, _at, _built, _calls, _one
+
 from pilot_scenario import COLLECTOR, SCENARIO, Builder, Scenario
 from pilot_scenario.script import (
     Call,
@@ -21,7 +23,6 @@ from pilot_scenario.script import (
     Tokens,
     ToolUse,
 )
-from scenario_builder_support import LENGTH, UNTIL, _at, _built, _calls, _one
 
 
 class TestABuild:

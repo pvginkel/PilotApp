@@ -60,7 +60,6 @@ FIXED_SET = (
     "tests/schemas/**/test_*.py",
     "tests/migrations/**/test_*.py",
     "tests/utils/**/test_*.py",
-    "packages/pilot-dsl/tests/**/test_*.py",
     # Both read the app's source.
     "tests/services/test_session_record_service.py",
     "tests/services/environment_service/test_environment_service.py",

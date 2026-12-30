@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
+
 from pilot_scenario import SCENARIO, Builder, Scenario, labeller_records
 from pilot_scenario.script import Call, Group, Session, Unit
 

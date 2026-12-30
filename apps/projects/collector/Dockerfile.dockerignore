@@ -6,6 +6,6 @@
 !apps/projects/collector/uv.lock
 !apps/projects/collector/src
 !apps/projects/backend/packages/pilot-collection
-!apps/projects/backend/packages/pilot-scenario/pyproject.toml
+!libs/python/pilot-scenario/pyproject.toml
 apps/projects/backend/packages/*/tests
 **/__pycache__
