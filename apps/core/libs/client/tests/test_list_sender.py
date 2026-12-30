@@ -9,6 +9,7 @@ from uuid import UUID
 
 import pytest
 
+from pilot_core_client import list_sender
 from pilot_core_client.errors import RefusedError, UnavailableError
 from pilot_core_client.list_sender import ListSender
 
@@ -92,6 +93,11 @@ def said(caplog: pytest.LogCaptureFixture) -> list[str]:
 
 
 class TestWhenItIsSent:
+    def test_the_times_that_an_app_gets(self) -> None:
+        """The other tests give their own."""
+        assert list_sender.EVERY_SECONDS == 180
+        assert list_sender.RETRY_SECONDS == 5
+
     def test_whole_at_the_start_and_then_nothing(
         self, ships: Ships, start: Start
     ) -> None:

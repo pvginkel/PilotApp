@@ -1,6 +1,7 @@
 """A route's web socket, on the server that a stage runs and on Flask's own. The route is
 one of the test's, on the whole of Core."""
 
+import inspect
 import logging
 import os
 import socket
@@ -122,6 +123,14 @@ def own_app(
 def site(request: pytest.FixtureRequest, own_app: Flask) -> Iterator[Site]:
     with SERVERS[request.param](own_app) as url:
         yield Site(url)
+
+
+def test_the_ping_that_a_route_gets() -> None:
+    """The other tests give their own. The page server cuts a line on which nothing was said
+    for 60 seconds."""
+    given = inspect.signature(run_web_socket).parameters
+
+    assert given["ping_seconds"].default == 20
 
 
 class TestRunWebSocket:

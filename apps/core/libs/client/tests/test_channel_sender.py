@@ -8,6 +8,7 @@ from collections.abc import Callable, Iterator
 
 import pytest
 
+from pilot_core_client import channel_sender
 from pilot_core_client.channel_sender import ChannelSender
 from pilot_core_client.channels import MAX_MESSAGE_BYTES
 from pilot_core_client.core import Core
@@ -80,6 +81,17 @@ def said(caplog: pytest.LogCaptureFixture) -> list[str]:
 )
 def test_the_web_socket_is_where_core_is(url: str, address: str) -> None:
     assert Core(url).channels_url("ships") == address
+
+
+def test_the_pauses_and_the_ping_that_an_app_gets() -> None:
+    """The other tests give their own. A page is back within five seconds of Core, so an app
+    tries again by then too, and the page server cuts a line on which nothing was said for
+    60 seconds."""
+    assert channel_sender.RETRY_SECONDS == 2
+    assert channel_sender.FIRST_PAUSE_SECONDS == 1
+    assert channel_sender.LONGEST_PAUSE_SECONDS == 30
+    assert channel_sender.STOOD_SECONDS == 60
+    assert channel_sender.PING_SECONDS == 20
 
 
 class TestWithoutCore:
