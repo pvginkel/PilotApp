@@ -132,8 +132,11 @@ describe('A pane’s drawn scrollbar', () => {
   });
 
   test('goes as its pane’s lines go out of sight alone, and comes back with them', async () => {
-    const { screen, bar } = await opened(CONTENT);
+    const { screen, bar, view, at } = await opened(CONTENT);
     await expect.element(bar).not.toHaveAttribute('hidden');
+    // At its top, where nothing scrolls as they go.
+    view.scrollTop = 0;
+    await expect.poll(() => at().top).toBeCloseTo(0, 0);
     const lines = screen.getByTestId('content').element() as HTMLElement;
     lines.style.display = 'none';
     await expect.element(bar).toHaveAttribute('hidden');

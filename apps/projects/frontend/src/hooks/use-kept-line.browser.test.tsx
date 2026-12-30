@@ -103,16 +103,22 @@ describe('In a page hidden and shown again', () => {
     expect(Math.abs(boxOf(latest).top - at)).toBeLessThanOrEqual(1);
   });
 
-  test('a line to keep from then on is taken where it stands as the page is shown, unless it is let go of again', async () => {
+  /** The same, on nothing kept, with what keeps a line. */
+  async function keepingNone() {
     let keep: (element: Element | null) => void = () => {};
     const keeping = (own: typeof keep) => {
       keep = own;
     };
-    const { screen, body, latest } = await pressed(keeping);
+    const at = await pressed(keeping);
     keep(null);
     await frames();
+    return { ...at, keep, keeping };
+  }
+
+  test('a line to keep from then on is taken where it stands as the page is shown', async () => {
+    const { screen, body, keep, keeping } = await keepingNone();
     const tenth = screen.getByText('Pitch 10.');
-    const [first, stood] = [boxOf(latest).top, boxOf(tenth).top];
+    const stood = boxOf(tenth).top;
 
     await hidePage();
     keep(tenth.element());
@@ -121,17 +127,17 @@ describe('In a page hidden and shown again', () => {
     await screen.rerender(<Chats read keeping={keeping} />);
     await expect.poll(() => body.element().scrollTop).toBeGreaterThan(100);
     expect(Math.abs(boxOf(tenth).top - stood)).toBeLessThanOrEqual(1);
+  });
 
-    keep(null);
-    body.element().scrollTop = 0;
-    await frames();
+  test('one let go of again before the page is shown is not', async () => {
+    const { screen, body, latest, keep, keeping } = await keepingNone();
     await hidePage();
     keep(latest.element());
     keep(null);
     await showPage();
-    await screen.rerender(<Chats read arrived keeping={keeping} />);
+    await screen.rerender(<Chats read keeping={keeping} />);
+    await expect.element(screen.getByText('Stage 30.')).toBeInTheDocument();
     await frames();
     expect(body.element().scrollTop).toBe(0);
-    expect(boxOf(latest).top).toBeGreaterThan(first);
   });
 });

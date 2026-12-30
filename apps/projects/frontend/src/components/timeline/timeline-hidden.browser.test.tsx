@@ -66,11 +66,19 @@ test('scrolled back to its end right before, it follows that again', async () =>
 });
 
 test('its end put in place right before the page was hidden is no scroll of the reader’s', async () => {
-  const { fromEnd, redraw } = await feedOf({ data: timeline(long) });
+  const { screen, fromEnd, redraw } = await feedOf({ data: timeline(long) });
   await expect.poll(fromEnd).toBeLessThan(2);
   await frames();
+  // Hidden as the item is drawn and the end put in place for it, ahead of that scroll's event.
+  const hidden = new Promise((done) => {
+    const drawn = new MutationObserver(() => {
+      drawn.disconnect();
+      done(hidePage());
+    });
+    drawn.observe(screen.css('.feed-inner').element(), { childList: true });
+  });
   await redraw({ data: timeline([...long, notice('later')]) });
-  await hidePage();
+  await hidden;
   await redraw({ data: timeline([...long, notice('later'), notice('last')]) });
   await showPage();
   expect(fromEnd()).toBeLessThan(2);
