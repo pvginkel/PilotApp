@@ -38,7 +38,7 @@ included, under VITE_TEST_MODE=true, which puts the Playwright bridges into
 the bundle. The whole suite, or the selection --frontend-args gives it, runs
 on that build, the specs tagged @preview with it: they need a production
 build, such as the SSE SharedWorker's, and skip on the dev server. It leaves
-dist/ a test-mode build; .dockerignore keeps dist/ out of the image, whose
+dist/ a test-mode build; its Dockerfile.dockerignore keeps dist/ out of the image, whose
 build stays plain. A direct `pnpm playwright test` stays on the Vite dev
 server.
 

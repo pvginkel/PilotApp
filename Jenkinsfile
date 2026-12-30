@@ -199,14 +199,6 @@ pipeline {
                     git rev-parse HEAD > apps/projects/frontend/git-rev
                     cp apps/projects/frontend/git-rev apps/core/frontend/git-rev
                 '''
-                // apps/projects/frontend/openapi-cache links to ../backend/openapi-cache, outside the pilot-ui
-                // image's build context, where the link would dangle in the image. The copy is made
-                // here and not in that image's stage, beside which the suites take the tree.
-                sh '''
-                    test -f apps/projects/backend/openapi-cache/openapi.json
-                    rm apps/projects/frontend/openapi-cache
-                    cp -r apps/projects/backend/openapi-cache apps/projects/frontend/openapi-cache
-                '''
             }
         }
 
@@ -602,6 +594,7 @@ pipeline {
                             }
                         }
 
+                        // The root here too: the frontend takes libraries by path from the top-level libs/.
                         stage('Build pilot-ui image') {
                             when {
                                 expression { plan.parts.contains('projects') }
@@ -611,7 +604,7 @@ pipeline {
                                     script {
                                         buildImage(
                                             dockerfile: 'apps/projects/frontend/Dockerfile',
-                                            context: 'apps/projects/frontend',
+                                            context: '.',
                                             destinations: ["registry:5000/pilot-ui:dev-${currentBuild.number}"],
                                             trackingTag: 'dev-latest',
                                         )

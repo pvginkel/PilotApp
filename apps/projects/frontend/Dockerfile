@@ -1,4 +1,8 @@
-# Multi-stage build for React frontend with NGINX deployment.
+# The image of today's app's page, pilot-ui: NGINX, which serves the frontend's build and
+# passes the API and the editors on. Its build context is the repository's root, not this
+# folder, so that it can take a library of the top-level libs/. Such a library gets a COPY
+# here and a line in Dockerfile.dockerignore.
+
 # The build image (DockerImages, modern-app-frontend-build) carries Node, curl
 # and corepack; corepack runs the pnpm that package.json's packageManager names.
 FROM registry:5000/modern-app-frontend-build AS build
@@ -6,11 +10,12 @@ FROM registry:5000/modern-app-frontend-build AS build
 # The Jenkins build cache; pass --build-arg BUILD_CACHE_URL=... if it moves.
 ARG BUILD_CACHE_URL
 
-# Set working directory
-WORKDIR /app
+# The frontend's place in the repository, so that the path to a library in its
+# package.json and its lock leads to the same place here.
+WORKDIR /src/apps/projects/frontend
 
 # Copy package files for dependency caching
-COPY package.json pnpm-lock.yaml ./
+COPY apps/projects/frontend/package.json apps/projects/frontend/pnpm-lock.yaml ./
 
 # Restore the pnpm store from the build cache, keyed on the lockfile (the CI
 # suite run uploads it after a miss; a miss only costs time), then install.
@@ -19,8 +24,11 @@ RUN STORE="$(pnpm store path)" && mkdir -p "$STORE" && \
         | tar -xzf - -C "$STORE" || echo "No pnpm store in the build cache"; } && \
     pnpm install --frozen-lockfile
 
-# Copy source code, configuration files, and cached OpenAPI schema
-COPY . .
+# The backend's cached OpenAPI documents, which the frontend's openapi-cache links to
+COPY apps/projects/backend/openapi-cache /src/apps/projects/backend/openapi-cache
+
+# Copy source code and configuration files
+COPY apps/projects/frontend ./
 
 # Build the application (uses cached schema)
 RUN pnpm build
@@ -29,12 +37,12 @@ RUN pnpm build
 FROM nginx:alpine AS production
 
 # Copy custom NGINX configuration and proxy snippet
-COPY nginx.conf /etc/nginx/nginx.conf
+COPY apps/projects/frontend/nginx.conf /etc/nginx/nginx.conf
 RUN mkdir -p /etc/nginx/snippets
-COPY snippets/proxy.conf /etc/nginx/snippets/proxy.conf
+COPY apps/projects/frontend/snippets/proxy.conf /etc/nginx/snippets/proxy.conf
 
 # Copy built static assets from build stage
-COPY --from=build /app/dist /usr/share/nginx/html
+COPY --from=build /src/apps/projects/frontend/dist /usr/share/nginx/html
 
 # Expose port 3500
 EXPOSE 3500
