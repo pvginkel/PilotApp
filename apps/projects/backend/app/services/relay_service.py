@@ -178,6 +178,8 @@ class _Opening:
     the sessions a reused name held the opening is for."""
     conversation_id: str | None
     turn_id: int
+    turn: int
+    """The Turn's number."""
     message: str
     offset: int
     recorded_turn: int
@@ -384,6 +386,7 @@ class RelayService(SendLayer):
                 RecordKind.SERVER,
                 payload={"type": RESTARTING, "text": text},
                 turn_id=opening.turn_id,
+                turn=opening.turn,
             )
             session.current_line = while_starting(text, record.at)
             self._moved(db, session)
@@ -429,18 +432,20 @@ class RelayService(SendLayer):
         its stop leaves to a person is handed then (`hand_over`)."""
         use = self._uses().of(session)
         handing = use.sides(db, session)
+        stopped = db.get_one(Turn, turn_id)
         self._records(db).append(
             session.id,
             RecordKind.SERVER,
             payload={"type": ENVIRONMENT_STOPPED, "cause": cause, "reason": reason},
             turn_id=turn_id,
+            turn=stopped.seq,
         )
         now = datetime.now(UTC)
         for turn in db.scalars(
             select(Turn).where(Turn.session_id == session.id, Turn.ended_at.is_(None))
         ):
             turn.ended_at = now
-        _refresh_turns(db, session, db.get_one(Turn, turn_id))
+        _refresh_turns(db, session, stopped)
         if session.state_code == SessionState.RUNNING:
             session.state_code = SessionState.STOPPED
             session.stopped_at = now
@@ -449,7 +454,7 @@ class RelayService(SendLayer):
             self._moved(db, session, state=True)
             self._slots.left(session, SessionState.RUNNING, use.gate(db, session))
             use.stopped(db, session)
-        use.environment_stopped(db, session, cause, now, db.get_one(Turn, turn_id))
+        use.environment_stopped(db, session, cause, now, stopped)
         use.let_go(db, session)
         self._closes.turn_ended(db, session)
         use.stopped_turn_ended(db, session)
@@ -525,8 +530,8 @@ class RelayService(SendLayer):
         with scoped_session(self._container) as db:
             recorded = self._record(db, opening, frame, payload, progress)
         if not recorded:
-            # The record's own commit wakes the hub; a skipped line wakes it
-            # here, for a record another process's relay committed (§9.4).
+            # A record goes to the hub with its own commit; a skipped line has
+            # it read here what another process's relay committed (§9.4).
             self._streams.wake(opening.session_id)
 
     def _record(
@@ -553,6 +558,7 @@ class RelayService(SendLayer):
             RecordKind.CLAUDE,
             payload=payload,
             turn_id=opening.turn_id,
+            turn=opening.turn,
             raw_offset=frame.offset,
             controller_session=opening.controller_session,
         )
@@ -629,6 +635,7 @@ class RelayService(SendLayer):
                     RecordKind.RESULT,
                     payload=frame.payload,
                     turn_id=opening.turn_id,
+                    turn=opening.turn,
                     raw_offset=offset,
                     controller_session=opening.controller_session,
                 )
@@ -741,6 +748,7 @@ def _opening(db: Session, session_id: uuid.UUID) -> _Opening | None:
         token_hash=session.token_hash,
         conversation_id=session.conversation_id,
         turn_id=turn.id,
+        turn=turn.seq,
         message=turn.message,
         offset=position.raw_offset if position is not None and resumed else 0,
         recorded_turn=_recorded_turn(db, session_id, session.controller_session),

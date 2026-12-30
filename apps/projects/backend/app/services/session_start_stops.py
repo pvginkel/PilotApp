@@ -442,6 +442,7 @@ class StopsLayer(StartLoopLayer):
                 RecordKind.SERVER,
                 payload={"type": STOPPED_UNSENT},
                 turn_id=turn.id,
+                turn=turn.seq,
             )
         self._hand_to_timer(db, session)
         self._moved(db, session, state=True)

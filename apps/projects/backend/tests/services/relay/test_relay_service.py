@@ -265,8 +265,8 @@ class TestRelay:
         streams = container.session_stream_service()
         monkeypatch.setattr(streams, "_clock", lambda: 0.0)
         monkeypatch.setattr(streams, "_start_timer", lambda seconds, run: _NoTimer())
-        connection = connect(idle)
         _send(relays, session, idle, author=person)
+        connection = connect(idle)
         _turn_of(
             fake_controller, controller_session, [json.dumps(line) for line in lines]
         )

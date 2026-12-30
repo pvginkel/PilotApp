@@ -90,13 +90,13 @@ class EffectService:
         if not changes:
             return None
         self.records.lock_session(session_id)
-        turn_id = self.db.scalar(
-            select(Turn.id)
+        in_flight = self.db.execute(
+            select(Turn.id, Turn.seq)
             .where(Turn.session_id == session_id, Turn.ended_at.is_(None))
             .order_by(Turn.seq.desc())
             .limit(1)
-        )
-        if turn_id is None:
+        ).first()
+        if in_flight is None:
             logger.warning(
                 "Session %s changed the record with no turn in flight: %s · %s,"
                 " no effect recorded",
@@ -105,11 +105,13 @@ class EffectService:
                 line.label,
             )
             return None
+        turn_id, turn = in_flight
         record = self.records.append(
             session_id,
             RecordKind.SERVER,
             payload=_payload(tool_use_id, line),
             turn_id=turn_id,
+            turn=turn,
         )
         self.db.add_all(
             Effect(

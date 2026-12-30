@@ -4,7 +4,7 @@
 `read_records` is the only query of `session_records` in the server; a test
 pins it. The writer numbers a record under the Session row's lock, so a
 Session's records run from 1 without a gap in the order written (DB assertion
-217), and wakes the Session's hub once the record is committed.
+217), and hands it to the Session's hub, which sends it once it is committed.
 """
 
 import uuid
@@ -29,7 +29,6 @@ from app.schemas.session_schema import (
     SessionRecordSchema,
 )
 from app.services.session_use import SessionUses
-from app.utils.after_commit import after_commit
 
 if TYPE_CHECKING:
     from app.services.session_stream_service import SessionStreamService
@@ -292,14 +291,19 @@ class SessionRecordService:
         *,
         payload: Any = None,
         turn_id: int | None = None,
+        turn: int | None = None,
         raw_offset: int | None = None,
         controller_session: str | None = None,
     ) -> SessionRecord:
         """Write the Session's next record, numbered under its row's lock.
 
         The lock is held until the transaction ends, so the caller commits one
-        record per transaction. The Session's hub is woken once the
-        transaction has committed; a rollback wakes nothing.
+        record per transaction. The Session's hub sends it once the
+        transaction has committed; a rollback sends nothing.
+
+        Args:
+            turn: The number of the Turn `turn_id`, where the caller has it:
+                without it the hub reads the record back
 
         Raises:
             RecordNotFoundException: No Session has the id
@@ -318,7 +322,7 @@ class SessionRecordService:
         self.db.add(record)
         self.db.flush()
         RECORDS_WRITTEN_TOTAL.labels(kind=kind.value).inc()
-        after_commit(self._streams.waker(session_id))
+        self._streams.written(self.db, session, record, turn)
         self._uses.of(session).recorded(self.db, session, kind, payload)
         return record
 

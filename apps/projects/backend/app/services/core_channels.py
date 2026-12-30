@@ -49,11 +49,13 @@ class CoreChannels:
         )
         lifecycle_coordinator.register_lifecycle_notification(self._on_lifecycle_event)
 
-    def send(self, channel: str, event_name: str, payload: dict[str, Any]) -> None:
+    def send(self, channel: str, event_name: str, payload: dict[str, Any]) -> bool:
         """Send an event on a channel. It never waits, and drops one that comes while there is
-        no web socket: with the next that opens every page reads its data again."""
-        if self._core.there_is_one:
-            self._sender.send(channel, event_name, payload)
+        no web socket: with the next that opens every page reads its data again. The answer is
+        False where Core takes no event as large, and True otherwise."""
+        return not self._core.there_is_one or self._sender.send(
+            channel, event_name, payload
+        )
 
     def _on_lifecycle_event(self, event: LifecycleEvent) -> None:
         match event:

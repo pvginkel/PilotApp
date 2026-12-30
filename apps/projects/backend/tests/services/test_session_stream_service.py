@@ -2,13 +2,15 @@
 §11.1, §11.3), read off test connections' queues."""
 
 import json
+import threading
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from queue import Empty
+from queue import Empty, Queue
 from typing import Any
 
 import pytest
+from flask import Flask
+from sqlalchemy import event, select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
@@ -28,8 +30,16 @@ from app.services.session_stream_service import (
     SessionStreamService,
 )
 from app.services.sse_connection_manager import SSEConnection, SSEConnectionManager
-from app.utils.after_commit import clear_after_commit_callbacks
-from tests.support.supervisor import metric_value
+from app.utils.after_commit import after_commit, clear_after_commit_callbacks
+from tests.support.dashboard import commit_record
+from tests.support.session_lines import (
+    HeldTime,
+    block_start,
+    on_held_time,
+    text_delta,
+)
+from tests.support.statements import sent
+from tests.support.supervisor import WAIT_SECONDS, metric_value
 
 SUBJECT = "subject-ada"
 
@@ -295,6 +305,162 @@ class TestTheCommit:
         assert seqs(frames(connection)) == [1, 2, 3]
 
 
+class TestWhileACommitIsUnderWay:
+    """No text passes a record that was written before it, whoever wrote it, and
+    a record keeps nobody waiting whose commit fails."""
+
+    LINE = block_start()
+
+    @pytest.fixture
+    def connection(
+        self,
+        session: DbSession,
+        streams: SessionStreamService,
+        connect: Connect,
+        project_session: models.Session,
+    ) -> SSEConnection:
+        # A commit of the test's that fails takes back what it wrote, and not
+        # the Session.
+        session.commit()
+        connection = connect("req-1")
+        streams.subscribe(project_session.id, "req-1", "chat", SUBJECT)
+        return connection
+
+    def _written(
+        self,
+        container: ServiceContainer,
+        run: models.Session,
+        meanwhile: Callable[[], None],
+    ) -> None:
+        """A record, and `meanwhile` during its transaction's commit."""
+        with scoped_session(container) as db:
+            container.session_record_service().append(
+                run.id, RecordKind.SERVER, payload={"text": "One"}
+            )
+            # Written by the commit itself.
+            run.error = "Nobody at the tower"
+            event.listen(db, "after_flush", lambda *_: meanwhile(), once=True)
+
+    def test_a_text_waits_and_goes_out_behind_the_record(
+        self,
+        container: ServiceContainer,
+        streams: SessionStreamService,
+        connection: SSEConnection,
+        project_session: models.Session,
+    ) -> None:
+        during: list[Any] = []
+
+        def meanwhile() -> None:
+            streams.forward_partial(project_session.id, self.LINE)
+            during.extend(frames(connection))
+
+        self._written(container, project_session, meanwhile)
+
+        assert during == []
+        record, partial = frames(connection)
+        assert seqs([record]) == [1]
+        assert (partial["frame"], partial["data"]) == ("partial", self.LINE)
+
+    def test_a_commit_that_fails_lets_the_text_go_and_the_next_record_has_its_number(
+        self,
+        container: ServiceContainer,
+        streams: SessionStreamService,
+        connection: SSEConnection,
+        project_session: models.Session,
+    ) -> None:
+        def meanwhile() -> None:
+            streams.forward_partial(project_session.id, self.LINE)
+            raise RuntimeError("the commit fails")
+
+        with pytest.raises(RuntimeError):
+            self._written(container, project_session, meanwhile)
+
+        assert [p["frame"] for p in frames(connection)] == ["partial"]
+        write(container, project_session, "Another one")
+        [record] = frames(connection)
+        assert (record["data"]["seq"], record["data"]["payload"]) == (
+            1,
+            {"text": "Another one"},
+        )
+
+    def test_a_record_whose_commit_went_through_goes_out_though_the_block_fails(
+        self,
+        container: ServiceContainer,
+        connection: SSEConnection,
+        project_session: models.Session,
+    ) -> None:
+        """As one of many that a timer closes, each in a commit of its own."""
+        with pytest.raises(RuntimeError), scoped_session(container) as db:
+            container.session_record_service().append(
+                project_session.id, RecordKind.SERVER, payload={"text": "Closed"}
+            )
+            db.commit()
+            raise RuntimeError("the next one fails")
+
+        assert seqs(frames(connection)) == [1]
+
+    def test_a_record_of_a_savepoint_that_was_rolled_back_is_none(
+        self,
+        container: ServiceContainer,
+        connection: SSEConnection,
+        project_session: models.Session,
+    ) -> None:
+        with scoped_session(container) as db:
+            records = container.session_record_service()
+            savepoint = db.begin_nested()
+            records.append(project_session.id, RecordKind.SERVER, payload={"n": 0})
+            savepoint.rollback()
+            records.append(project_session.id, RecordKind.SERVER, payload={"n": 1})
+
+        [record] = frames(connection)
+        assert (record["data"]["seq"], record["data"]["payload"]) == (1, {"n": 1})
+
+    def test_no_text_passes_a_record_that_another_thread_committed_before_it(
+        self, committed_app: Flask
+    ) -> None:
+        container: ServiceContainer = committed_app.container  # type: ignore[attr-defined]
+        commit_record(committed_app)
+        with scoped_session(container) as db:
+            run_id = db.scalars(
+                select(models.Session.id).where(models.Session.kind_code == "work")
+            ).one()
+        streams = container.session_stream_service()
+        connection = container.sse_connection_manager().on_connect("req-1", SUBJECT)
+        with scoped_session(container):
+            streams.subscribe(run_id, "req-1", "chat", SUBJECT)
+        committed: Queue[int] = Queue()
+        texted: Queue[None] = Queue()
+
+        def write_them() -> None:
+            for number in (1, 2, 3):
+                with scoped_session(container) as db:
+                    container.session_record_service().append(
+                        run_id, RecordKind.SERVER, payload={"n": number}
+                    )
+
+                    # The record is there, and its wake comes behind this.
+                    def there(_: Any, number: int = number) -> None:
+                        committed.put(number)
+                        texted.get(timeout=WAIT_SECONDS)
+
+                    event.listen(db, "after_commit", there)
+
+        writer = threading.Thread(target=write_them)
+        writer.start()
+        for _ in range(3):
+            number = committed.get(timeout=WAIT_SECONDS)
+            streams.forward_partial(run_id, block_start(number))
+            texted.put(None)
+        writer.join(WAIT_SECONDS)
+
+        assert [
+            payload["data"]["seq"]
+            if payload["frame"] == "record"
+            else payload["data"]["uuid"]
+            for payload in frames(connection)
+        ] == [1, "start-1", 2, "start-2", 3, "start-3"]
+
+
 class TestWake:
     def test_a_wake_pushes_what_another_writer_committed_and_nothing_twice(
         self,
@@ -318,8 +484,9 @@ class TestWake:
 
         assert seqs(frames(connection)) == [1, 2]
 
-    def test_a_wake_without_a_hub_reads_nothing(
+    def test_without_a_core_and_a_view_nothing_is_read_and_nothing_kept(
         self,
+        session: DbSession,
         container: ServiceContainer,
         streams: SessionStreamService,
         connect: Connect,
@@ -328,9 +495,36 @@ class TestWake:
         connection = connect("req-1")
 
         write(container, project_session, "Unseen")
-        streams.wake(project_session.id)
+        with sent(session) as statements:
+            streams.wake(project_session.id)
+            streams.forward_partial(project_session.id, block_start())
 
+        assert statements.texts == []
         assert frames(connection) == []
+        assert streams._hubs == {}
+
+    def test_a_record_that_another_process_wrote_is_read_at_the_next(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        streams: SessionStreamService,
+        connect: Connect,
+        project_session: models.Session,
+    ) -> None:
+        connection = connect("req-1")
+        streams.subscribe(project_session.id, "req-1", "chat", SUBJECT)
+        container.session_record_service().append(
+            project_session.id, RecordKind.SERVER, payload={"text": "Elsewhere"}
+        )
+        session.flush()
+        clear_after_commit_callbacks()
+
+        write(container, project_session, "Here")
+
+        assert [p["data"]["payload"]["text"] for p in frames(connection)] == [
+            "Elsewhere",
+            "Here",
+        ]
 
     @pytest.mark.parametrize("state", [SessionState.ENDED, SessionState.FAILED])
     def test_end_follows_the_last_record_once(
@@ -393,22 +587,28 @@ class TestForwardPartial:
 
     def test_a_partial_goes_out_verbatim_after_the_records_before_it(
         self,
-        session: DbSession,
         container: ServiceContainer,
         streams: SessionStreamService,
         connect: Connect,
         project_session: models.Session,
     ) -> None:
+        """One that comes between a record's commit and its wake too."""
         connection = connect("req-1")
         streams.subscribe(project_session.id, "req-1", "chat", SUBJECT)
-        container.session_record_service().append(
-            project_session.id, RecordKind.SERVER, payload={"text": "Before"}
-        )
-        session.flush()
-        clear_after_commit_callbacks()
+        forwarded: list[bool] = []
 
-        assert streams.forward_partial(project_session.id, self.LINE) is True
+        with scoped_session(container):
+            # Registered before the record, so it runs before its wake.
+            after_commit(
+                lambda: forwarded.append(
+                    streams.forward_partial(project_session.id, self.LINE)
+                )
+            )
+            container.session_record_service().append(
+                project_session.id, RecordKind.SERVER, payload={"text": "Before"}
+            )
 
+        assert forwarded == [True]
         record, partial = frames(connection)
         assert record["frame"] == "record"
         assert partial == {
@@ -429,62 +629,6 @@ class TestForwardPartial:
         assert frames(connection) == []
 
 
-@dataclass
-class _Timer:
-    seconds: float
-    run: Callable[[], None]
-    cancelled: bool = False
-
-    def cancel(self) -> None:
-        self.cancelled = True
-
-
-@dataclass
-class _Time:
-    """The hub's clock, which a test moves, and the timers it started, which a
-    test runs."""
-
-    now: float = 1000.0
-    timers: list[_Timer] = field(default_factory=list)
-
-    def clock(self) -> float:
-        return self.now
-
-    def start_timer(self, seconds: float, run: Callable[[], None]) -> _Timer:
-        timer = _Timer(seconds, run)
-        self.timers.append(timer)
-        return timer
-
-    def pass_(self, seconds: float) -> None:
-        self.now += seconds
-
-
-def block_start(index: int = 0) -> dict[str, Any]:
-    return {
-        "type": "stream_event",
-        "parent_tool_use_id": None,
-        "uuid": f"start-{index}",
-        "event": {
-            "type": "content_block_start",
-            "index": index,
-            "content_block": {"type": "text", "text": ""},
-        },
-    }
-
-
-def text_delta(text: str, index: int = 0) -> dict[str, Any]:
-    return {
-        "type": "stream_event",
-        "parent_tool_use_id": None,
-        "uuid": f"delta-{text}",
-        "event": {
-            "type": "content_block_delta",
-            "index": index,
-            "delta": {"type": "text_delta", "text": text},
-        },
-    }
-
-
 def partials(payloads: list[dict[str, Any]]) -> list[dict[str, Any]]:
     assert all(p["frame"] == "partial" for p in payloads)
     return [p["data"] for p in payloads]
@@ -495,20 +639,10 @@ class TestTheTextWindow:
     clock and timers the test holds."""
 
     @pytest.fixture
-    def time(self) -> _Time:
-        return _Time()
-
-    @pytest.fixture
-    def streams(
-        self,
-        streams: SessionStreamService,
-        time: _Time,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> SessionStreamService:
-        """The hubs, on the test's clock and timers."""
-        monkeypatch.setattr(streams, "_clock", time.clock)
-        monkeypatch.setattr(streams, "_start_timer", time.start_timer)
-        return streams
+    def time(
+        self, streams: SessionStreamService, monkeypatch: pytest.MonkeyPatch
+    ) -> HeldTime:
+        return on_held_time(streams, monkeypatch)
 
     @pytest.fixture
     def connection(
@@ -524,7 +658,7 @@ class TestTheTextWindow:
     def test_a_blocks_start_and_its_first_delta_go_out_at_once_as_they_are(
         self,
         streams: SessionStreamService,
-        time: _Time,
+        time: HeldTime,
         connection: SSEConnection,
         project_session: models.Session,
     ) -> None:
@@ -537,7 +671,7 @@ class TestTheTextWindow:
     def test_the_deltas_inside_one_window_go_out_as_one_frame_at_its_end(
         self,
         streams: SessionStreamService,
-        time: _Time,
+        time: HeldTime,
         connection: SSEConnection,
         project_session: models.Session,
     ) -> None:
@@ -567,7 +701,7 @@ class TestTheTextWindow:
     def test_a_held_frame_opens_the_next_window(
         self,
         streams: SessionStreamService,
-        time: _Time,
+        time: HeldTime,
         connection: SSEConnection,
         project_session: models.Session,
     ) -> None:
@@ -597,7 +731,7 @@ class TestTheTextWindow:
         self,
         container: ServiceContainer,
         streams: SessionStreamService,
-        time: _Time,
+        time: HeldTime,
         connection: SSEConnection,
         project_session: models.Session,
     ) -> None:
@@ -620,7 +754,7 @@ class TestTheTextWindow:
     def test_a_wake_with_no_record_leaves_the_text_held(
         self,
         streams: SessionStreamService,
-        time: _Time,
+        time: HeldTime,
         connection: SSEConnection,
         project_session: models.Session,
     ) -> None:
@@ -636,7 +770,7 @@ class TestTheTextWindow:
     def test_the_next_blocks_start_flushes_the_last_ones_text(
         self,
         streams: SessionStreamService,
-        time: _Time,
+        time: HeldTime,
         connection: SSEConnection,
         project_session: models.Session,
     ) -> None:
@@ -665,7 +799,7 @@ class TestTheTextWindow:
         self,
         container: ServiceContainer,
         streams: SessionStreamService,
-        time: _Time,
+        time: HeldTime,
         connection: SSEConnection,
         project_session: models.Session,
     ) -> None:
@@ -686,7 +820,7 @@ class TestTheTextWindow:
         self,
         container: ServiceContainer,
         streams: SessionStreamService,
-        time: _Time,
+        time: HeldTime,
         connection: SSEConnection,
         project_session: models.Session,
     ) -> None:
@@ -703,7 +837,7 @@ class TestTheTextWindow:
         self,
         session: DbSession,
         streams: SessionStreamService,
-        time: _Time,
+        time: HeldTime,
         connection: SSEConnection,
         project_session: models.Session,
     ) -> None:
@@ -728,7 +862,7 @@ class TestTheTextWindow:
         self,
         manager: SSEConnectionManager,
         streams: SessionStreamService,
-        time: _Time,
+        time: HeldTime,
         connection: SSEConnection,
         connect: Connect,
         project_session: models.Session,
@@ -747,7 +881,7 @@ class TestTheTextWindow:
         self,
         session: DbSession,
         streams: SessionStreamService,
-        time: _Time,
+        time: HeldTime,
         connection: SSEConnection,
         project: Project,
         environment: Environment,

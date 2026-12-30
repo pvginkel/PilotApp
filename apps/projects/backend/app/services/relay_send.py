@@ -522,6 +522,7 @@ class SendLayer:
             RecordKind.SERVER,
             payload={"type": SEND_FAILED, "reason": str(error)},
             turn_id=turn.id,
+            turn=turn.seq,
         )
         _refresh_turns(db, session, turn)
         self._uses().of(session).send_failed(db, session)

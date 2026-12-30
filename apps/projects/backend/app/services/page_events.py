@@ -38,9 +38,10 @@ class PageEvents:
         service_type: str,
         *,
         channel: str | None,
-    ) -> None:
+    ) -> bool:
         """Send an event, once the change that it tells of is saved: on today's stream to each
-        of the targets, and to Core once, however many of those there are.
+        of the targets, and to Core once, however many of those there are. The answer is False
+        where Core takes no event as large, and True otherwise.
 
         Args:
             targets: Whose connections it goes to
@@ -52,8 +53,7 @@ class PageEvents:
         """
         for target in targets:
             self._manager.send_event(target, payload, event_name, service_type)
-        if channel is not None:
-            self._channels.send(channel, event_name, payload)
+        return channel is None or self._channels.send(channel, event_name, payload)
 
     def send_task_event(self, caller: TaskCaller, payload: dict[str, Any]) -> None:
         """Send a task's event to whoever started the task: on today's stream by who they are,

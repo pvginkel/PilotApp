@@ -533,13 +533,14 @@ class ProcessLayer(containers.DeclarativeContainer):
         EnvironmentWarnings, db=db_session, environment_store=environment_store
     )
 
-    # A Session's hubs, the live frames on the browsers' connections (design 2
-    # §11)
+    # The Sessions' hubs, the live frames on the browsers' connections (design 2
+    # §11) and on Core's channels
     session_stream_service = providers.Singleton(
         SessionStreamService,
         container=__self__,
         sse_connection_manager=sse_connection_manager,
         page_events=page_events,
+        core_service=core_service,
     )
 
     # The turn-end read of the documents a work item's run registered (TD
