@@ -24,7 +24,7 @@ from app.services.supervisor import (
     LoopHandle,
     Supervisor,
 )
-from app.utils.lifecycle_coordinator import LifecycleCoordinator
+from app.utils.lifecycle_coordinator import LifecycleCoordinator, LifecycleEvent
 from tests.support.supervisor import (
     WAIT_SECONDS,
     LogWaiter,
@@ -704,6 +704,51 @@ class TestSupervisorShutdown:
             in warnings
         )
         assert "Supervisor was not ready within timeout" in warnings
+
+    def test_the_waiter_waits_for_a_loop_in_its_last_line_too(
+        self, app: Flask, supervise: Supervise, supervisor_log: LogWaiter
+    ) -> None:
+        """Its name is free by then. One loop gets there before the stop, one by it."""
+        supervisor, coordinator = supervise(app.container, budget=1)
+        supervisor.register_job("probe", needs_controller=False)
+        last_lines = _Calls()
+        let_go = threading.Event()
+
+        def hold(record: logging.LogRecord) -> bool:
+            if re.fullmatch(r"Loop probe:.* ended", record.getMessage()):
+                last_lines.add(record.getMessage())
+                let_go.wait(WAIT_SECONDS * 2)
+            return True
+
+        def until_both_are_there(event: LifecycleEvent) -> None:
+            if event is LifecycleEvent.PREPARE_SHUTDOWN:
+                last_lines.wait_for(2)
+
+        def told(handle: LoopHandle) -> None:
+            handle.wait(WAIT_SECONDS * 2)
+
+        # Called after the supervisor's own, which stops the loops.
+        coordinator.register_lifecycle_notification(until_both_are_there)
+        logger = logging.getLogger(SUPERVISOR_LOGGER)
+        logger.addFilter(hold)
+        try:
+            coordinator.fire_startup()
+            supervisor.start_loop("probe", lambda handle: None, key="returned")
+            last_lines.wait_for(1)
+            supervisor.start_loop("probe", told, key="told")
+            coordinator.shutdown()
+        finally:
+            let_go.set()
+            logger.removeFilter(hold)
+
+        assert last_lines.items == [
+            "Loop probe:returned ended",
+            "Loop probe:told ended",
+        ]
+        assert supervisor_log.matching(
+            "Supervisor's threads still running at the shutdown deadline: "
+            "job-probe:returned, job-probe:told"
+        )
 
 
 class TestSupervisorWithoutController:

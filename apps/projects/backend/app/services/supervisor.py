@@ -201,6 +201,9 @@ class Supervisor:
         self._timers: list[_Timer] = []
         self._loops: dict[str, _Loop] = {}
         self._threads: list[threading.Thread] = []
+        # The loops' threads, for the shutdown to wait on. A loop gives up its
+        # name, and with it its place in `_loops`, before its thread ends.
+        self._loop_threads: list[threading.Thread] = []
 
         lifecycle_coordinator.register_lifecycle_notification(self._on_lifecycle_event)
         lifecycle_coordinator.register_shutdown_waiter(
@@ -304,6 +307,10 @@ class Supervisor:
         # Under self._lock.
         loop = _Loop(job.name, name, run, self._run_loop, quiet)
         self._loops[name] = loop
+        self._loop_threads = [
+            *(thread for thread in self._loop_threads if thread.is_alive()),
+            loop.thread,
+        ]
         loop.thread.start()
 
     def _run_loop(self, loop: _Loop) -> None:
@@ -438,7 +445,7 @@ class Supervisor:
     def _wait_for_jobs(self, timeout: float) -> bool:
         deadline = time.perf_counter() + timeout
         with self._lock:
-            threads = self._threads + [loop.thread for loop in self._loops.values()]
+            threads = self._threads + self._loop_threads
         for thread in threads:
             thread.join(max(0.0, deadline - time.perf_counter()))
         running = [thread.name for thread in threads if thread.is_alive()]
