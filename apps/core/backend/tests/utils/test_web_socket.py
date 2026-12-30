@@ -26,14 +26,14 @@ from app.config import Settings
 from app.exceptions import AuthenticationException
 from app.utils.web_socket import run_web_socket
 from tests.conftest_infrastructure import _app_on
-from tests.support.servers import SERVERS, THREADS, until
+from tests.support.servers import KEY, SERVERS, THREADS, opened_by_hand, until
 
 MAX_SIZE = 300_000
 
 A_LOT = 60
 """How many messages of that size are more than what is on its way can be."""
 
-KEY = "dGhlIHNhbXBsZSBub25jZQ=="
+GOOD = {"Authorization": "Bearer good"}
 
 
 class Site:
@@ -47,7 +47,7 @@ class Site:
     def talk(self, path: str = "/talk", **other: Any) -> Iterator[ClientConnection]:
         with connect(
             self.url.replace("http://", "ws://") + path,
-            additional_headers={"Authorization": "Bearer good"},
+            additional_headers=GOOD,
             proxy=None,
             **other,
         ) as web_socket:
@@ -198,7 +198,7 @@ class TestRunWebSocket:
         answer = site.get(
             "/talk",
             {
-                "Authorization": "Bearer good",
+                **GOOD,
                 "Connection": "Upgrade",
                 "Upgrade": "websocket",
                 **given,
@@ -292,23 +292,4 @@ def _errors(caplog: pytest.LogCaptureFixture) -> list[str]:
 
 
 def _opened_by_hand(site: Site, path: str = "/talk") -> socket.socket:
-    """The line of a web socket on which nobody says anything by itself."""
-    address = httpx.URL(site.url)
-    line = socket.create_connection((address.host, address.port), timeout=10)
-    line.sendall(
-        "\r\n".join(
-            [
-                f"GET {path} HTTP/1.1",
-                f"Host: {address.host}",
-                "Authorization: Bearer good",
-                "Connection: Upgrade",
-                "Upgrade: websocket",
-                f"Sec-WebSocket-Key: {KEY}",
-                "Sec-WebSocket-Version: 13",
-                "",
-                "",
-            ]
-        ).encode()
-    )
-    assert line.recv(4096).startswith(b"HTTP/1.1 101 ")
-    return line
+    return opened_by_hand(site.url + path, GOOD)

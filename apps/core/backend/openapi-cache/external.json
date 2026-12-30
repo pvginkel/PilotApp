@@ -780,6 +780,80 @@
         "tags": []
       }
     },
+    "/api/core/apps/{name}/channels": {
+      "get": {
+        "description": "Each text message is one event, as JSON: `channel`, whose name begins with the app's own and a slash, `name`, what happened, and `data`, any JSON. Every page that has the channel at that moment gets it, in the order in which the app sent them. An event that no page has asked for is gone.\n\nCore answers with a message only where it dropped an event, with `refused`, why, and `channel`. It ends the web socket for a message of more than 1 MiB, and as it stops. The caller is checked as the web socket opens, and not again. Each opening ends the streams of all pages, which come back and read their data again.\n\nReturns:     101: The web socket is open     400: The call asks for no web socket     401: There is no good token     403: The token is a person's, or of another app, or lacks the role editor     404: No app has the name     503: No token can be checked yet",
+        "operationId": "get__api_core_apps_{name}_channels",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "101": {
+            "description": "The web socket is open"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Send events to the pages, on a web socket that the app holds open.",
+        "tags": []
+      }
+    },
     "/api/core/events": {
       "get": {
         "description": "The stream has no end. One that breaks off is asked for again, with the number of the last event that was handled. It says something every 15 seconds, a sign of life where there is no event, and ends where Core stops.\n\nThere is one kind, person_changed: a User is new, or has another name, email or setting for the alarms. Its data is the User whole, in the shape that the call for the Users gives one in. A kind that the caller doesn't know is to be passed over.",

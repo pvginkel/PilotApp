@@ -11,6 +11,7 @@ from app.app_config import AppSettings
 from app.config import Settings
 from app.services.apps_service import AppsService
 from app.services.auth_service import AuthService
+from app.services.channels_service import ChannelsService
 from app.services.core_telling import CoreTelling
 from app.services.event_clean_up_service import EventCleanUpService
 from app.services.event_stream_service import EventStreamService
@@ -156,6 +157,15 @@ class ServiceContainer(containers.DeclarativeContainer):
         SSEConnectionManager,
         lifecycle_coordinator=lifecycle_coordinator,
     )
+
+    # The apps' events, to the pages' streams
+    channels_service = providers.Singleton(
+        ChannelsService,
+        sse_connection_manager=sse_connection_manager,
+        lifecycle_coordinator=lifecycle_coordinator,
+    )
+    # From the start, so that it hears of the stop also before the first web socket
+    register_for_background_startup(lambda c: c.channels_service())
 
     # Task service - in-memory task management
     task_service = providers.Singleton(

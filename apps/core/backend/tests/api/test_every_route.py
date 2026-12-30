@@ -3,11 +3,14 @@ whoever calls may be anyone: with nothing, with something made up, or with what 
 at another part of the API. That the suites' own routes are refused on a stage is in
 `test_testing_guard.py`."""
 
+import json
 import re
 from collections.abc import Callable
 
 import pytest
 from flask.testing import FlaskClient
+from werkzeug.routing import Rule
+from werkzeug.test import TestResponse
 
 from tests.support.signing_core import SigningCore, bearer, persons_token
 
@@ -39,6 +42,10 @@ OPEN = {
 }
 """What answers anyone, and what it answers to a call that says nothing more."""
 
+WEB_SOCKET = {"Connection": "Upgrade", "Upgrade": "websocket"}
+"""How one is asked for. A plain call of its route is refused before anybody asks who
+calls."""
+
 MADE_UP = {
     "access_token": "made-up",
     "refresh_token": "made-up",
@@ -62,14 +69,31 @@ def _answers(
 ) -> dict[str, int]:
     """The status that every route answers a caller with, by its method and its rule.
     `browser` makes one for each, since a sign-out empties its own."""
+
+    def ask(rule: Rule, method: str) -> TestResponse:
+        return browser().open(
+            re.sub("<.*?>", "none", rule.rule),
+            method=method,
+            headers={**(headers or {}), **(WEB_SOCKET if rule.websocket else {})},
+        )
+
     return {
-        f"{method} {rule.rule}": browser()
-        .open(re.sub("<.*?>", "none", rule.rule), method=method, headers=headers)
-        .status_code
+        f"{method} {rule.rule}": _status(ask(rule, method))
         for rule in core.app.url_map.iter_rules()
         if rule.rule.startswith("/api") and "/testing/" not in rule.rule
         for method in (rule.methods or set()) - {"HEAD", "OPTIONS"}
     }
+
+
+def _status(answer: TestResponse) -> int:
+    """That of the answer, or for the refusal of a page's stream the one that it says."""
+    refused = "event: rejected\ndata: "
+    if answer.mimetype != "text/event-stream":
+        return answer.status_code
+    said = answer.get_data(as_text=True)
+    assert said.startswith(refused)
+    status: int = json.loads(said.removeprefix(refused))["status"]
+    return status
 
 
 def _closed(answers: dict[str, int]) -> dict[str, int]:

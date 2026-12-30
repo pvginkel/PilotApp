@@ -28,7 +28,9 @@ from app.config import Settings
 
 # Import all infrastructure fixtures
 from tests.conftest_infrastructure import *  # noqa: F403
-from tests.conftest_infrastructure import _create_test_app, _dispose_app
+from tests.conftest_infrastructure import _app_on, _create_test_app, _dispose_app
+from tests.support.channels import Site
+from tests.support.servers import on_flasks_own_server, on_the_stages_server
 from tests.support.signing_core import PROJECTS, SigningCore
 
 
@@ -71,6 +73,38 @@ def signing_core(make_signing_core: Callable[..., SigningCore]) -> SigningCore:
     core = make_signing_core()
     core.container.auth_service().read_at_first()
     return core
+
+
+@pytest.fixture
+def signed_site(signing_core: SigningCore) -> Site:
+    """`signing_core` for an app on its web socket and pages on their streams."""
+    return Site(signing_core.url, signing_core.app, signing_core)
+
+
+@pytest.fixture(params=["signed in", "signed in, on the stage's server", "sign-in off"])
+def every_site(request: pytest.FixtureRequest) -> Iterator[Site]:
+    """`signed_site`, the same on the server that a stage runs, and one whose sign-in is
+    off, as in the dev stack."""
+    if request.param == "signed in":
+        yield request.getfixturevalue("signed_site")
+    elif request.param == "sign-in off":
+        app = request.getfixturevalue("unsigned_app")
+        with on_flasks_own_server(app) as url:
+            yield Site(url, app)
+    else:
+        core = request.getfixturevalue("signing_core")
+        with on_the_stages_server(core.app) as url:
+            yield Site(url, core.app, core)
+
+
+@pytest.fixture
+def unsigned_app(
+    app: Flask, test_settings: Settings, test_app_settings: AppSettings
+) -> Iterator[Flask]:
+    """An app of the test's own whose sign-in is off, on the session app's database."""
+    database_url = app.config["SQLALCHEMY_DATABASE_URI"]
+    with _app_on(database_url, test_settings, test_app_settings) as own_app:
+        yield own_app
 
 
 @pytest.fixture

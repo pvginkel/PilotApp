@@ -82,6 +82,53 @@
         "title": "ApiErrorDetailsSchema",
         "type": "object"
       },
+      "ChannelsChangeSchema.02da186": {
+        "description": "What changes of the channels of a page's stream.",
+        "properties": {
+          "add": {
+            "default": [],
+            "description": "The channels that the stream has from here on",
+            "items": {
+              "description": "The name of a channel, whichever: Core refuses none",
+              "examples": [
+                "example/thing-7/log"
+              ],
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Add",
+            "type": "array"
+          },
+          "drop": {
+            "default": [],
+            "description": "Those that it has no longer, but for one that is in `add` too",
+            "items": {
+              "description": "The name of a channel, whichever: Core refuses none",
+              "examples": [
+                "example/thing-7/log"
+              ],
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Drop",
+            "type": "array"
+          },
+          "request_id": {
+            "description": "The page's own id for its stream, without a colon",
+            "examples": [
+              "9f1c5e4a-6f0e-4c39-9d3b-0a3f6b1f2c11"
+            ],
+            "pattern": "^[^:]+$",
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id"
+        ],
+        "title": "ChannelsChangeSchema",
+        "type": "object"
+      },
       "HandleChoiceSchema.f477a1d": {
         "description": "The handle that a person chooses at their first sign-in.",
         "properties": {
@@ -863,6 +910,150 @@
           }
         },
         "summary": "Choose the handle of the person who is signed in, which makes them a User.",
+        "tags": []
+      }
+    },
+    "/api/core/ui/sse/channels": {
+      "post": {
+        "description": "Once it is answered the stream has every event of an added channel from here on, so a page that reads its data behind the answer misses nothing.\n\nReturns:     204: The stream has the added ones, and the dropped ones no longer     400: It names no stream or a channel without a name     401: Nobody is signed in     403: The stream is somebody else's, or whoever is signed in lacks the role editor     409: There is no such stream at this moment. The page asks again once it has one     503: No token can be checked yet",
+        "operationId": "post__api_core_ui_sse_channels",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChannelsChangeSchema.02da186"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Add channels to the page's stream, and take some away.",
+        "tags": []
+      }
+    },
+    "/api/core/ui/sse/stream": {
+      "get": {
+        "description": "It takes the place of an open one with the same request_id, and has the channels of its own address alone. Whoever is signed in is checked as it opens, and not again. It ends as Core stops, where the page doesn't take what it is sent, and where an app's backend is back that was gone, whose events may have been lost: the page opens it again and reads its data again.",
+        "operationId": "get__api_core_ui_sse_stream",
+        "parameters": [
+          {
+            "description": "The page's own id for its stream, without a colon",
+            "in": "query",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "description": "The page's own id for its stream, without a colon",
+              "examples": [
+                "9f1c5e4a-6f0e-4c39-9d3b-0a3f6b1f2c11"
+              ],
+              "pattern": "^[^:]+$",
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A channel that the stream has from its start, once for each",
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "A channel that the stream has from its start, once for each",
+              "items": {
+                "description": "The name of a channel, whichever: Core refuses none",
+                "examples": [
+                  "example/thing-7/log"
+                ],
+                "minLength": 1,
+                "type": "string"
+              },
+              "title": "Channel",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The stream, as text/event-stream: ready, the events and a heartbeat where there are none, or rejected where the caller or the request_id is no good"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "The page's stream, with the events of the channels that it asks for.",
         "tags": []
       }
     },

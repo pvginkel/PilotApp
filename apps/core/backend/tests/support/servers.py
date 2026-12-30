@@ -1,12 +1,14 @@
 """Each of the two servers that Core runs on, on a port of its own: a stage's, by what
 `run.py` makes it with, and Flask's own, which the dev stack and the suites run."""
 
+import socket
 import threading
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
+import httpx
 from waitress.wasyncore import dispatcher
 from werkzeug.serving import make_server
 
@@ -56,3 +58,31 @@ def on_flasks_own_server(app: Any) -> Iterator[str]:
 
 
 SERVERS = {"stage": on_the_stages_server, "flask": on_flasks_own_server}
+
+KEY = "dGhlIHNhbXBsZSBub25jZQ=="
+
+
+def opened_by_hand(address: str, headers: dict[str, str]) -> socket.socket:
+    """The line of a web socket on which nobody says or answers anything by itself."""
+    url = httpx.URL(address)
+    line = socket.create_connection((url.host, url.port), timeout=10)
+    asked = {
+        "Host": url.host,
+        "Connection": "Upgrade",
+        "Upgrade": "websocket",
+        "Sec-WebSocket-Key": KEY,
+        "Sec-WebSocket-Version": "13",
+        **headers,
+    }
+    line.sendall(
+        "\r\n".join(
+            [
+                f"GET {url.raw_path.decode()} HTTP/1.1",
+                *(f"{name}: {value}" for name, value in asked.items()),
+                "",
+                "",
+            ]
+        ).encode()
+    )
+    assert line.recv(4096).startswith(b"HTTP/1.1 101 ")
+    return line
