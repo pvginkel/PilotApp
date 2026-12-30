@@ -16,7 +16,7 @@ Fields are organized by feature flag so each group can be independently enabled:
 - use_database: DATABASE_URL, pool settings, diagnostics, engine options
 - use_oidc: BASEURL, all OIDC_* settings
 - use_s3: all S3_* settings
-- use_sse: SSE_*, FRONTEND_VERSION_URL
+- use_sse: SSE_*
 
 App-specific fields live in app/app_config.py as AppSettings.
 
@@ -262,6 +262,17 @@ class Environment(BaseSettings):
         default="refresh_token", description="Cookie name for storing refresh token"
     )
 
+    # ── use_sse ────────────────────────────────────────────────────────
+
+    SSE_HEARTBEAT_INTERVAL: int = Field(
+        default=5,
+        gt=0,
+        description=(
+            "Seconds an SSE stream stays idle before its heartbeat; the browser counts "
+            "its stream gone after two of them without a frame"
+        ),
+    )
+
 
 class Settings(BaseModel):
     """Application settings with lowercase fields and derived values.
@@ -328,6 +339,10 @@ class Settings(BaseModel):
     oidc_cookie_samesite: str = "Lax"
     oidc_cookie_partitioned: bool = False
     oidc_refresh_cookie_name: str = "refresh_token"
+
+    # ── use_sse ────────────────────────────────────────────────────────
+
+    sse_heartbeat_interval: int = 5
 
     @field_validator("stage", mode="before")
     @classmethod
@@ -425,7 +440,7 @@ class Settings(BaseModel):
 
         This method:
         1. Loads Environment from environment variables
-        2. Computes derived values (sse_heartbeat_interval)
+        2. Computes derived values (oidc_cookie_secure)
         3. Builds default SQLAlchemy engine options
         4. Constructs and returns a Settings instance
 
@@ -509,6 +524,8 @@ class Settings(BaseModel):
             oidc_cookie_samesite=env.OIDC_COOKIE_SAMESITE,
             oidc_cookie_partitioned=env.OIDC_COOKIE_PARTITIONED,
             oidc_refresh_cookie_name=env.OIDC_REFRESH_COOKIE_NAME,
+            # use_sse
+            sse_heartbeat_interval=env.SSE_HEARTBEAT_INTERVAL,
         )
 
 

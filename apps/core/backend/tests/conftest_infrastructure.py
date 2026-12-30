@@ -188,6 +188,8 @@ def _build_test_settings() -> Settings:
         # Shutdown
         graceful_shutdown_timeout=600,
         drain_auth_key="",
+        # SSE
+        sse_heartbeat_interval=1,
     )
 
 

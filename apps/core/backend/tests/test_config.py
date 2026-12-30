@@ -1,5 +1,5 @@
 """The settings of the sign-in: what one leaves out is taken from, and what production
-does not start without."""
+does not start without; and how often a page's stream says that it is there."""
 
 from typing import Any
 
@@ -57,6 +57,11 @@ class TestLoad:
 
         assert said["oidc_client_secret"] == "***"
         assert said["oidc_client_id"] == "'example-app'"
+
+    def test_a_quiet_stream_says_so_every_five_seconds(self) -> None:
+        assert _settings().sse_heartbeat_interval == 5
+        with pytest.raises(ValueError):
+            _settings(SSE_HEARTBEAT_INTERVAL=0)
 
 
 class TestValidateProductionConfig:
