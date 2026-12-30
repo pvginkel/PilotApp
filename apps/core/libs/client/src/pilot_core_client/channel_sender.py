@@ -3,7 +3,11 @@ open, and opens it again where it is lost.
 
 An event may be missed. One that the app has while no web socket is open is dropped, and
 nothing is missed in silence by it: with each that opens Core has every page read its data
-again, and what was dropped is of a change that the app had saved by then."""
+again, and what was dropped is of a change that the app had saved by then.
+
+That none is open is a problem of the app's, `core_channels`, for an app that has its health
+service told of it: from the start until the first is open, and from each loss until the next
+is."""
 
 import json
 import logging
@@ -57,10 +61,17 @@ web socket is opened in place of this one."""
 STOP_SECONDS = 5.0
 """How long `stop()` waits at most."""
 
+PROBLEM = "core_channels"
+"""The name of the problem that the web socket isn't open."""
+
 _OPEN_SECONDS = 5.0
 _CLOSE_SECONDS = 5.0
 
 _AWAY = "Core is away"
+
+
+def _tell_nobody(*_: str) -> None:
+    pass
 
 
 class _Outbox:
@@ -86,6 +97,8 @@ class ChannelSender:
         app: str,
         *,
         token: Callable[[], str] | None = None,
+        report_problem: Callable[[str, str], None] = _tell_nobody,
+        end_problem: Callable[[str], None] = _tell_nobody,
         retry: float = RETRY_SECONDS,
         first_pause: float = FIRST_PAUSE_SECONDS,
         longest_pause: float = LONGEST_PAUSE_SECONDS,
@@ -95,9 +108,15 @@ class ChannelSender:
     ) -> None:
         """`app` is the app's name in Core's list, with which each of its channels begins.
         `token` gives its own token and is asked for one at each opening, `KeptToken.token`
-        for an app. It is None where nobody signs in."""
+        for an app. It is None where nobody signs in.
+
+        `report_problem` takes the name of the problem and what is wrong, in words, and
+        `end_problem` the name of one that is over. They are the app's health service's. The
+        problem is reported again at each try that fails."""
         self._url = core.channels_url(app)
         self._token = token
+        self._report_problem = report_problem
+        self._end_problem = end_problem
         self._retry = retry
         self._first_pause = first_pause
         self._longest_pause = longest_pause
@@ -122,6 +141,7 @@ class ChannelSender:
             return self._outbox is not None and self._outbox.is_open
 
     def start(self) -> None:
+        self._report_problem(PROBLEM, "The web socket to Core is not open yet")
         self._thread.start()
 
     def stop(self, within: float = STOP_SECONDS) -> None:
@@ -233,6 +253,7 @@ class ChannelSender:
         logger.info("The web socket to Core is open")
         with self._changed:
             outbox.is_open = True
+        self._end_problem(PROBLEM)
         # What Core says is read meanwhile, on this thread.
         threading.Thread(
             target=self._send_out,
@@ -260,15 +281,17 @@ class ChannelSender:
             return message
 
     def _say(self, error: Exception, outbox: _Outbox) -> None:
-        """Tell the log why no web socket is open: once that one was lost or that Core is
-        away, and beside that once each thing that doesn't go by itself."""
+        """Say why no web socket is open: as the app's problem each time, and in the log once
+        that one was lost or that Core is away, and beside that once each thing that doesn't
+        go by itself."""
         its_own = not isinstance(
             error, (UnavailableError, RefusedError, OSError, WebSocketException)
         )
         why = _in_words(error)
+        if outbox.is_open and outbox.overran:
+            why = "Core takes the events more slowly than they come"
+        self._report_problem(PROBLEM, f"The web socket to Core is not open: {why}")
         if outbox.is_open:
-            if outbox.overran:
-                why = "Core takes the events more slowly than they come"
             logger.warning(
                 "The web socket to Core is lost, and events are dropped until it is back: %s",
                 why,

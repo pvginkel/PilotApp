@@ -61,6 +61,19 @@ def until(there: Callable[[], bool]) -> None:
         time.sleep(0.005)
 
 
+class Health:
+    """What an app's health service is told of, one behind the other."""
+
+    def __init__(self) -> None:
+        self.told: list[tuple[str, ...]] = []
+
+    def report_problem(self, name: str, words: str) -> None:
+        self.told.append((name, words))
+
+    def end_problem(self, name: str) -> None:
+        self.told.append((name,))
+
+
 def said(caplog: pytest.LogCaptureFixture) -> list[str]:
     return [record.getMessage() for record in caplog.records]
 
@@ -150,6 +163,56 @@ class TestWithoutCore:
             True,
             False,
         ]
+
+    def test_it_is_a_problem_of_the_apps_from_the_start_in_the_words_of_each_try(
+        self, nobody: Core, start: Callable[[ChannelSender], ChannelSender]
+    ) -> None:
+        health = Health()
+        refused = RefusedError(401, "invalid_client", "Invalid client credentials")
+        token = Token(UnavailableError("no token"), refused, KeyError("the secret"))
+        sender = ChannelSender(
+            nobody,
+            "ships",
+            token=token,
+            retry=0.01,
+            report_problem=health.report_problem,
+            end_problem=health.end_problem,
+        )
+        assert health.told == []
+
+        start(sender)
+        assert health.told[0] == (
+            "core_channels",
+            "The web socket to Core is not open yet",
+        )
+
+        until(lambda: len(health.told) > 4)
+        why = "The web socket to Core is not open: "
+        assert health.told[1:5] == [
+            ("core_channels", f"{why}UnavailableError: no token"),
+            (
+                "core_channels",
+                f"{why}RefusedError: invalid_client: Invalid client credentials",
+            ),
+            *[("core_channels", f"{why}KeyError: 'the secret'")] * 2,
+        ]
+
+    def test_a_stop_says_nothing_of_it(self, nobody: Core) -> None:
+        health = Health()
+        sender = ChannelSender(
+            nobody,
+            "ships",
+            token=Token(UnavailableError("no token")),
+            retry=60,
+            report_problem=health.report_problem,
+            end_problem=health.end_problem,
+        )
+        sender.start()
+        until(lambda: len(health.told) == 2)
+
+        sender.stop()
+
+        assert len(health.told) == 2
 
     def test_each_try_comes_as_soon_as_the_one_before(
         self, nobody: Core, start: Callable[[ChannelSender], ChannelSender]
