@@ -9,7 +9,7 @@
 import { expect, test } from 'vitest';
 import type { Locator } from 'vitest/browser';
 import { goToChat } from '@/hooks/use-in-chat';
-import { scrolled, textsOf } from '@/testing/boxes';
+import { scrolled, textsOf } from 'pilot-ui/testing/boxes';
 import { ended, lineIn, recordsOf, said, sent } from '@/testing/chat-lines';
 import { chatOf, projectChat } from '@/testing/project-chat';
 

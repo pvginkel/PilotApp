@@ -7,7 +7,7 @@
 import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { browserState } from '@/lib/browser-state';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 
 /** The type scale, xs to 2xl. */

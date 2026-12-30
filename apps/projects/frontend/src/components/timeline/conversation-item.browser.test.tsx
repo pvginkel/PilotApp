@@ -11,7 +11,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { page, userEvent, type Locator } from 'vitest/browser';
 import type { TimelineConversation, TimelineItem } from '@/hooks/use-timeline';
 import { linker } from '@/lib/links';
-import { stopClock } from '@/testing/clock';
+import { stopClock } from 'pilot-ui/testing/clock';
 import { feedOf } from '@/testing/feed';
 import { ADA, AT_PROJECT } from '@/testing/on-timeline';
 import { block, conversation, done, item, option, timeline } from '@/testing/timeline';

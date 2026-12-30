@@ -9,7 +9,7 @@
 import { expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { ConversationHeadFrame, NewChatTitles } from '@/components/chats/chat-screen';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { chatOf, WholeChatList } from '@/testing/chats';
 import { WholeHomeHead } from '@/testing/heads';
 import { mount } from '@/testing/mount';

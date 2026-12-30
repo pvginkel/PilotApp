@@ -2,7 +2,7 @@
 
 import { expect, test } from 'vitest';
 import { useNow } from '@/hooks/use-now';
-import { advance, setDate, stopClock } from '@/testing/clock';
+import { advance, setDate, stopClock } from 'pilot-ui/testing/clock';
 import { mount } from '@/testing/mount';
 
 const MINUTE = 60_000;

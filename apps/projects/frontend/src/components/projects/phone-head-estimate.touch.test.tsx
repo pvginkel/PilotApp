@@ -13,13 +13,13 @@ import { page, type Locator } from 'vitest/browser';
 import { PhoneHeadFrame } from '@/components/projects/phone-head';
 import { HomeArrow } from '@/components/shell/home-head';
 import { Feed } from '@/components/timeline/timeline';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { InProject } from '@/testing/on-timeline';
 import { projectHead, runningWork } from '@/testing/project';
 import { ShellKeys } from '@/testing/shell-keys';
 import { estimate, item, stepFigures, timeline, work } from '@/testing/timeline';
-import { tap } from '@/testing/touch';
+import { tap } from 'pilot-ui/testing/touch';
 import { writes } from '@/testing/writes';
 
 type Estimate = ReturnType<typeof estimate>;

@@ -21,7 +21,7 @@ import { useFlipPress } from '@/hooks/use-autopilot-flip';
 import { usePageListWidth } from '@/hooks/use-list-width';
 import { useNarrow } from '@/hooks/use-narrow';
 import type { ProjectHead } from '@/hooks/use-projects';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { ADA, BEN, InProject } from '@/testing/on-timeline';
 import { planNote, planTask } from '@/testing/plan';

@@ -8,7 +8,7 @@
 import { expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import type { QuickFilter } from '@/lib/dashboard/queries';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { scopeOf } from '@/testing/scope';
 
 /** A quick filter everyone has, of the chip `condition`, its amount the cost. */

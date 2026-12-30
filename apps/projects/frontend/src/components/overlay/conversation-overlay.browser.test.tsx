@@ -12,7 +12,7 @@ import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { ConversationSheet } from '@/components/overlay/conversation-overlay';
 import { linker } from '@/lib/links';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { InProject } from '@/testing/on-timeline';
 import { SessionLog } from '@/testing/session-log';

@@ -10,7 +10,7 @@
 import { expect, test } from 'vitest';
 import { page, type Locator } from 'vitest/browser';
 import { Line } from '@/components/timeline/work';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { work } from '@/testing/timeline';
 

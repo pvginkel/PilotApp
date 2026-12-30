@@ -17,7 +17,7 @@ import type { FleetEnvironment } from '@/lib/fleet';
 import { WholeChatList } from '@/testing/chats';
 import { pickerIn } from '@/testing/env-picker';
 import { environment } from '@/testing/fleet';
-import { held } from '@/testing/held';
+import { held } from 'pilot-ui/testing/held';
 import { mount } from '@/testing/mount';
 import { ShellKeys } from '@/testing/shell-keys';
 

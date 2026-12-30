@@ -6,7 +6,7 @@
 
 import { expect, test, vi } from 'vitest';
 import type { ViewState } from '@/lib/dashboard/state';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { HeadedView } from '@/testing/dash';
 import { day, seriesAt, strip } from '@/testing/dashboard-series';
 import { mount } from '@/testing/mount';

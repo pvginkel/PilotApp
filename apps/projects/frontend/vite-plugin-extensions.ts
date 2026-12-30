@@ -1,4 +1,5 @@
 import type { PluginOption } from 'vite'
+import { librariesAsTheyStand } from './libraries'
 import { buildCommit } from './vite-build-commit'
 import { appIcons } from './vite-icons'
 
@@ -8,5 +9,5 @@ import { appIcons } from './vite-icons'
  * This file is never overwritten by template updates.
  */
 export function loadAppPlugins(): PluginOption[] {
-  return [appIcons(), buildCommit()]
+  return [appIcons(), buildCommit(), librariesAsTheyStand(__dirname)]
 }

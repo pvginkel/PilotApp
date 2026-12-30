@@ -9,7 +9,7 @@ import { expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { InChatContext, type ChatPlace } from '@/hooks/use-in-chat';
 import type { TimelineItem } from '@/hooks/use-timeline';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { inline, section } from '@/testing/document';
 import { blockIn } from '@/testing/item-box';
 import { drawn } from '@/testing/item-line';

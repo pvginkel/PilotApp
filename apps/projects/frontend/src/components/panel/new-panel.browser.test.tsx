@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { expect, test } from 'vitest';
 import { NewPanel, type NewPanelTab } from '@/components/panel/panel';
-import { textsOf } from '@/testing/boxes';
+import { textsOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 
 const NO_ATTACHMENTS = 'None yet. Pilot attaches here what you point it at in the chat: a card, a handover, a design.';

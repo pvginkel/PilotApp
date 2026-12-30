@@ -12,7 +12,7 @@ import { commands, page, userEvent } from 'vitest/browser';
 import type { Answer } from '@/lib/dashboard/queries';
 import type { Items } from '@/lib/dashboard/items';
 import { readState } from '@/lib/dashboard/state';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { ViewOn } from '@/testing/dash';
 import { answered, answerOf, dimension, row, withFocus } from '@/testing/dashboard';
 import { day, panel, series, WORDS as SERIES_WORDS } from '@/testing/dashboard-series';

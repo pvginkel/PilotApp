@@ -9,7 +9,7 @@ import { describe, expect, test } from 'vitest';
 import { page, userEvent, type Locator } from 'vitest/browser';
 import { AvatarMenu } from '@/components/shell/profile-menu';
 import { TopBarFrame } from '@/components/shell/top-bar';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { person } from '@/testing/people';
 import { ShellKeys } from '@/testing/shell-keys';

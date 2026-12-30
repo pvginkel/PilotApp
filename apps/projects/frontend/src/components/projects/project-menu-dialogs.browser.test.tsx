@@ -11,7 +11,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import type { ProjectHead } from '@/hooks/use-projects';
 import { linker } from '@/lib/links';
-import { textsOf } from '@/testing/boxes';
+import { textsOf } from 'pilot-ui/testing/boxes';
 import { mount, newToasts } from '@/testing/mount';
 import { projectHead, runningWork } from '@/testing/project';
 import { WholeProjectHead } from '@/testing/project-head';

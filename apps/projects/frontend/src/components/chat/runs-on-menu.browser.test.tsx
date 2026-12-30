@@ -10,7 +10,7 @@ import { expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { RunsOnMenu } from '@/components/chat/runs-on-menu';
 import { DEFAULTS, runsOnOf, type Offer } from '@/lib/chat/runs-on';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { Box } from '@/testing/chat';
 import { mount } from '@/testing/mount';
 import { ShellKeys } from '@/testing/shell-keys';

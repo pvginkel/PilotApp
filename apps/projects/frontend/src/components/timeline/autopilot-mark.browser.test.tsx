@@ -9,7 +9,7 @@ import { expect, test } from 'vitest';
 import type { Locator } from 'vitest/browser';
 import type { BodyPart } from '@/hooks/use-timeline';
 import { expectAutopilotIcon } from '@/testing/autopilot-icon';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { documentIn, inline } from '@/testing/document';
 import { boxOfItem } from '@/testing/item-box';
 import { drawn } from '@/testing/item-line';

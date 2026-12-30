@@ -8,7 +8,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import { commands, page, userEvent, type Locator } from 'vitest/browser';
 import type { BodyPart, PilotsWork, TimelineItem } from '@/hooks/use-timeline';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { drawn, lineOf, surveyed, TENT } from '@/testing/item-line';
 import { mount } from '@/testing/mount';
 import { AT_PROJECT, OnTimeline } from '@/testing/on-timeline';

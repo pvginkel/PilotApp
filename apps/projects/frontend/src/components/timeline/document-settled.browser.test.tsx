@@ -11,7 +11,7 @@
 import { describe, expect, test } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import { DEFERRED, type BodyPart } from '@/hooks/use-timeline';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { classesIn, documentIn, inline, section, VAN } from '@/testing/document';
 import { BLOCK_MARGIN, feedOf } from '@/testing/feed';
 import { ADA } from '@/testing/on-timeline';

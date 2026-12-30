@@ -7,7 +7,7 @@
 
 import { expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { feedOf, ITEM_MARGIN } from '@/testing/feed';
 import { ADA } from '@/testing/on-timeline';
 import { pickSize } from '@/testing/size';

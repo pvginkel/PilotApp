@@ -7,12 +7,12 @@ import { expect, test } from 'vitest';
 import { page, userEvent, type Locator } from 'vitest/browser';
 import { ConversationItem } from '@/components/timeline/conversation';
 import { linker } from '@/lib/links';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { OnTimeline } from '@/testing/on-timeline';
 import { ShellKeys } from '@/testing/shell-keys';
 import { conversation } from '@/testing/timeline';
-import { tap } from '@/testing/touch';
+import { tap } from 'pilot-ui/testing/touch';
 import { writes } from '@/testing/writes';
 
 const NAME = 'RecipeBox-2';

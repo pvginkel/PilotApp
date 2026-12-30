@@ -2,7 +2,7 @@
 
 import { expect, test } from 'vitest';
 import { AuthForbidden } from '@/components/auth/auth-gate';
-import { FILLED, fromTheWindow } from '@/testing/boxes';
+import { FILLED, fromTheWindow } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { pickSize } from '@/testing/size';
 

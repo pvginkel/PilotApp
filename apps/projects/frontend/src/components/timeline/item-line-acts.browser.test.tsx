@@ -8,7 +8,7 @@
 
 import { expect, test } from 'vitest';
 import { userEvent, type Locator } from 'vitest/browser';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { lineOf } from '@/testing/item-line';
 import { ADA } from '@/testing/on-timeline';
 import { attachment, block, done, item } from '@/testing/timeline';

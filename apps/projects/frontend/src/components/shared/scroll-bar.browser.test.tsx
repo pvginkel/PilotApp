@@ -9,8 +9,8 @@
 
 import { describe, expect, test } from 'vitest';
 import { commands, userEvent } from 'vitest/browser';
-import { advance, stopClock } from '@/testing/clock';
-import { cssColour } from '@/testing/colours';
+import { advance, stopClock } from 'pilot-ui/testing/clock';
+import { cssColour } from 'pilot-ui/testing/colours';
 import { opened, VIEW } from '@/testing/pane';
 
 const CONTENT = 1200;

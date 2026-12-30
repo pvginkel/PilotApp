@@ -14,8 +14,8 @@ import { HomeHeadFrame } from '@/components/shell/home-head';
 import { AvatarMenu } from '@/components/shell/profile-menu';
 import { TopBarFrame } from '@/components/shell/top-bar';
 import type { Self } from '@/hooks/use-self';
-import { textsOf } from '@/testing/boxes';
-import { cssColour } from '@/testing/colours';
+import { textsOf } from 'pilot-ui/testing/boxes';
+import { cssColour } from 'pilot-ui/testing/colours';
 import { mount } from '@/testing/mount';
 import { newcomer, person } from '@/testing/people';
 

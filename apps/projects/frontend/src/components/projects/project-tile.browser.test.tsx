@@ -14,7 +14,7 @@ import { HomeFrame } from '@/components/projects/phone-home';
 import { DeskBody } from '@/components/shell/desk-frame';
 import { WindowFrame } from '@/components/shell/window-frame';
 import type { ProjectTab } from '@/hooks/use-projects';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { WholeHomeHead } from '@/testing/heads';
 import { mount } from '@/testing/mount';
 import { Column, projectTab, WholeProjectList } from '@/testing/project-list';

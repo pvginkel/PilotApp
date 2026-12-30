@@ -18,7 +18,7 @@ import type { FoldersRead } from '@/hooks/use-folder-pick';
 import { useNewChat } from '@/hooks/use-new-chat';
 import { usePhone } from '@/hooks/use-phone';
 import type { FleetEnvironment } from '@/lib/fleet';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { Box } from '@/testing/chat';
 import { WholeChatList } from '@/testing/chats';
 import { pickerIn } from '@/testing/env-picker';

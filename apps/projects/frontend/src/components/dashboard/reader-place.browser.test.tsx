@@ -7,7 +7,7 @@
 
 import { beforeEach, describe, expect, test } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { readerOf } from '@/testing/drawer';
 import { SPICES } from '@/testing/reader';
 import { pickSize } from '@/testing/size';

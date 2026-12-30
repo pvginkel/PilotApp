@@ -15,8 +15,8 @@ import { DeskBody } from '@/components/shell/desk-frame';
 import { WindowFrame } from '@/components/shell/window-frame';
 import { usePageListWidth } from '@/hooks/use-list-width';
 import { useNarrow } from '@/hooks/use-narrow';
-import { boxOf } from '@/testing/boxes';
-import { cssColour } from '@/testing/colours';
+import { boxOf } from 'pilot-ui/testing/boxes';
+import { cssColour } from 'pilot-ui/testing/colours';
 import { WholeTopBar } from '@/testing/heads';
 import { mount } from '@/testing/mount';
 

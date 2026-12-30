@@ -20,9 +20,9 @@ import { commands, page, userEvent, type Locator } from 'vitest/browser';
 import { AskPop } from '@/components/shared/ask';
 import { useAsk } from '@/hooks/use-ask';
 import { cn } from '@/lib/utils';
-import { cssColour } from '@/testing/colours';
+import { cssColour } from 'pilot-ui/testing/colours';
 import { mount } from '@/testing/mount';
-import { tap } from '@/testing/touch';
+import { tap } from 'pilot-ui/testing/touch';
 
 /** A phone's zoom until a step is picked (src/lib/zoom.ts): a length of the page's in the window's pixels. */
 const PHONE_ZOOM = 32 / 30;

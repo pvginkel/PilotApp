@@ -15,7 +15,7 @@ import { BookText, FileText, NotebookText } from 'lucide-react';
 import { ReadOnlyOverlay } from '@/components/overlay/read-only-overlay';
 import type { ProjectDocument } from '@/hooks/use-document';
 import { DEFERRED, type BodyPart } from '@/hooks/use-timeline';
-import { textsOf } from '@/testing/boxes';
+import { textsOf } from 'pilot-ui/testing/boxes';
 import { blockIn } from '@/testing/item-box';
 import { mount } from '@/testing/mount';
 import { ADA, PROJECT_ID } from '@/testing/on-timeline';

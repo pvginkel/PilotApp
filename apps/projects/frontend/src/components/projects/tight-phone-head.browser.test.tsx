@@ -9,7 +9,7 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { page, type Locator } from 'vitest/browser';
 import type { ProjectHead } from '@/hooks/use-projects';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { lift } from '@/testing/chips';
 import { drawn } from '@/testing/item-line';
 import { mount } from '@/testing/mount';

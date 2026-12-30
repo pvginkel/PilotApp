@@ -14,7 +14,7 @@ import { PhoneBody } from '@/components/shell/phone-frame';
 import { TopBarFrame } from '@/components/shell/top-bar';
 import { WindowFrame } from '@/components/shell/window-frame';
 import { usePageListWidth } from '@/hooks/use-list-width';
-import { boxOf, FILLED, fromTheWindow } from '@/testing/boxes';
+import { boxOf, FILLED, fromTheWindow } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { pickSize } from '@/testing/size';
 

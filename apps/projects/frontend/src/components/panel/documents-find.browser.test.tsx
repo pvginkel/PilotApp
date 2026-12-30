@@ -10,8 +10,8 @@
 import { expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { NewPanel } from '@/components/panel/panel';
-import { boxOf, textsOf } from '@/testing/boxes';
-import { cssColour } from '@/testing/colours';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
+import { cssColour } from 'pilot-ui/testing/colours';
 import { attached, CAMP, documentsTab } from '@/testing/documents-tab';
 import { mount } from '@/testing/mount';
 import { InProject } from '@/testing/on-timeline';

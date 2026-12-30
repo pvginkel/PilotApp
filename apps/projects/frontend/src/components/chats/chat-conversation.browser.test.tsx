@@ -13,11 +13,11 @@ import { describe, expect, test } from 'vitest';
 import type { OpenChat } from '@/hooks/use-open-chat';
 import type { ChatTranscript } from '@/hooks/use-chat-transcript';
 import type { Phantom } from '@/lib/chat/stream-state';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { atRecord, ended, recordsOf, said, sent, server, STARTED, type Entry } from '@/testing/chat-lines';
 import { chatOf, IN_CAMP, OpenedChat, transcriptOf, WholeChatList } from '@/testing/chats';
-import { stopClock } from '@/testing/clock';
-import { cssColour } from '@/testing/colours';
+import { stopClock } from 'pilot-ui/testing/clock';
+import { cssColour } from 'pilot-ui/testing/colours';
 import { environment } from '@/testing/fleet';
 import { mount } from '@/testing/mount';
 

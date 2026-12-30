@@ -14,13 +14,13 @@
 import { describe, expect, test } from 'vitest';
 import { page, userEvent, type Locator } from 'vitest/browser';
 import { EtaBadge } from '@/components/shared/eta-badge';
-import { boxOf, textsOf } from '@/testing/boxes';
-import { computedColour, coloursOf } from '@/testing/colours';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
+import { computedColour, coloursOf } from 'pilot-ui/testing/colours';
 import { mount } from '@/testing/mount';
 import { ShellKeys } from '@/testing/shell-keys';
 import { pickSize } from '@/testing/size';
 import { estimate, stepFigures } from '@/testing/timeline';
-import { tap } from '@/testing/touch';
+import { tap } from 'pilot-ui/testing/touch';
 
 type Estimate = ReturnType<typeof estimate>;
 

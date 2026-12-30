@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { PanelDivider } from '@/components/panel/panel-divider';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 
 /** The project list's width off a phone (F175.7), which the narrow width leaves to the project. */

@@ -9,7 +9,7 @@
 import { describe, expect, test } from 'vitest';
 import { commands } from 'vitest/browser';
 import { Avatar } from '@/components/shared/avatar';
-import { coloursOf, computedColour, hue } from '@/testing/colours';
+import { coloursOf, computedColour, hue } from 'pilot-ui/testing/colours';
 import { mount } from '@/testing/mount';
 
 const SLOTS = [1, 2, 3, 4, 5, 6];

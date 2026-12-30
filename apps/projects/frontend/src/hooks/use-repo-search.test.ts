@@ -8,8 +8,8 @@
 
 import { expect, test, vi } from 'vitest';
 import { searcher } from '@/hooks/use-repo-search';
-import { advance, stopClock } from '@/testing/clock';
-import { held } from '@/testing/held';
+import { advance, stopClock } from 'pilot-ui/testing/clock';
+import { held } from 'pilot-ui/testing/held';
 
 type Ask = Parameters<typeof searcher>[0];
 

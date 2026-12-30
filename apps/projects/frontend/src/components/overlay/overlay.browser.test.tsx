@@ -16,7 +16,7 @@ import { DocTabContext, useDocTabs } from '@/hooks/use-doc-tabs';
 import { PhoneViewContext } from '@/hooks/use-phone-tab';
 import { ShownProjectContext } from '@/hooks/use-project-address';
 import type { DocTab } from '@/lib/browser-state';
-import { scrolled } from '@/testing/boxes';
+import { scrolled } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { AT_PROJECT } from '@/testing/on-timeline';
 import { own } from '@/testing/own';

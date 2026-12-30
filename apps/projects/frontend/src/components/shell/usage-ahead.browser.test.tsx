@@ -13,8 +13,8 @@ import { userEvent, type Locator } from 'vitest/browser';
 import { UsageAhead } from '@/components/shell/usage-ahead';
 import { usePress } from '@/hooks/use-press';
 import type { Ahead } from '@/hooks/use-usage-ahead';
-import { boxOf } from '@/testing/boxes';
-import { held } from '@/testing/held';
+import { boxOf } from 'pilot-ui/testing/boxes';
+import { held } from 'pilot-ui/testing/held';
 import { mount } from '@/testing/mount';
 
 type Kind = Ahead['offers'][number]['kind'];

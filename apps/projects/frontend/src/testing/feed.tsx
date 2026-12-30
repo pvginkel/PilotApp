@@ -3,7 +3,7 @@
 import type { ComponentProps } from 'react';
 import type { Locator } from 'vitest/browser';
 import { Feed, type FeedProps } from '@/components/timeline/timeline';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { InProject } from '@/testing/on-timeline';
 import { writes } from '@/testing/writes';

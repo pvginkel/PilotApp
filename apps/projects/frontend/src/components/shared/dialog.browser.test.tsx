@@ -11,7 +11,7 @@ import { describe, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { ConfirmDialog, Dialog } from '@/components/shared/dialog';
 import { ScreenInView } from '@/hooks/use-screens';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { ShellKeys } from '@/testing/shell-keys';
 import { pickSize } from '@/testing/size';

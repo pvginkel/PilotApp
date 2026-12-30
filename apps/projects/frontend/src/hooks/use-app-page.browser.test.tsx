@@ -9,7 +9,7 @@
 import { expect, test, vi } from 'vitest';
 import { useBeat } from '@/hooks/use-app-page';
 import type { Self } from '@/hooks/use-self';
-import { advance, stopClock } from '@/testing/clock';
+import { advance, stopClock } from 'pilot-ui/testing/clock';
 import { mount } from '@/testing/mount';
 import { newcomer, person } from '@/testing/people';
 

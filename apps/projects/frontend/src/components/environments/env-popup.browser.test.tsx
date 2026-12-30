@@ -8,7 +8,7 @@
 
 import { expect, test } from 'vitest';
 import type { FleetEnvironment } from '@/lib/fleet';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { envPopup } from '@/testing/env-popup';
 import { environment } from '@/testing/fleet';
 

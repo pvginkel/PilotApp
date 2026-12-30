@@ -8,12 +8,12 @@
 
 import { expect, test } from 'vitest';
 import { page, type Locator } from 'vitest/browser';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { SessionLog } from '@/testing/session-log';
 import { Opened } from '@/testing/sheet';
 import { work } from '@/testing/timeline';
-import { tap } from '@/testing/touch';
+import { tap } from 'pilot-ui/testing/touch';
 
 const NAME = 'recipebox-triage-example-0f3c1a';
 

@@ -11,7 +11,7 @@ import { ActionAnswer } from '@/components/timeline/action';
 import type { Answer, Saving, Sent } from '@/hooks/use-answer';
 import { useChoice } from '@/hooks/use-choice';
 import type { Block } from '@/hooks/use-timeline';
-import { advance, stopClock } from '@/testing/clock';
+import { advance, stopClock } from 'pilot-ui/testing/clock';
 import { mount } from '@/testing/mount';
 import { own } from '@/testing/own';
 import { Panel } from '@/testing/panel';

@@ -9,7 +9,7 @@
 import { describe, expect, test } from 'vitest';
 import { commands, type Locator } from 'vitest/browser';
 import type { ProjectTab } from '@/hooks/use-projects';
-import { coloursOf, cssColour } from '@/testing/colours';
+import { coloursOf, cssColour } from 'pilot-ui/testing/colours';
 import { mount } from '@/testing/mount';
 import { Column, projectTab, Tile } from '@/testing/project-list';
 

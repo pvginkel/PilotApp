@@ -10,7 +10,7 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { describe as describeView, measureWords, timeWords, valueName, type Words } from '@/lib/dashboard/describe';
 import { readState } from '@/lib/dashboard/state';
-import { stopClock } from '@/testing/clock';
+import { stopClock } from 'pilot-ui/testing/clock';
 import { dimension, DIMENSIONS, figure, MEASURES } from '@/testing/dashboard';
 
 describe('A measure’s name', () => {

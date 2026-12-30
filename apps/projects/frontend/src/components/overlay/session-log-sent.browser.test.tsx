@@ -8,7 +8,7 @@
  */
 
 import { expect, test } from 'vitest';
-import { boxOf, scrolled, textsOf } from '@/testing/boxes';
+import { boxOf, scrolled, textsOf } from 'pilot-ui/testing/boxes';
 import { ended, recordsOf, said } from '@/testing/chat-lines';
 import { logOf, sentTurns } from '@/testing/session-log';
 import { work } from '@/testing/timeline';

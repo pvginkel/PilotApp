@@ -7,7 +7,7 @@
 
 import { expect, test } from 'vitest';
 import { ALERT, alertIn, FIRST, GEAR, THEN } from '@/testing/alert';
-import { boxOf, scrolled, textsOf } from '@/testing/boxes';
+import { boxOf, scrolled, textsOf } from 'pilot-ui/testing/boxes';
 import { classesIn, documentIn } from '@/testing/document';
 import { boxOfItem } from '@/testing/item-box';
 import { AT_PROJECT } from '@/testing/on-timeline';

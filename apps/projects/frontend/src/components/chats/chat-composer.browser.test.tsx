@@ -16,10 +16,10 @@ import { CLAUDE } from '@/components/chat/party';
 import { chatComposerKey } from '@/hooks/use-chat-acts';
 import type { OpenChat } from '@/hooks/use-open-chat';
 import { useStandIns } from '@/hooks/use-stand-ins';
-import { textsOf } from '@/testing/boxes';
+import { textsOf } from 'pilot-ui/testing/boxes';
 import { ended, recordsOf, said, sent, type Entry } from '@/testing/chat-lines';
 import { chatOf, IN_CAMP, OpenedChat, transcriptOf, WholeChatList } from '@/testing/chats';
-import { held } from '@/testing/held';
+import { held } from 'pilot-ui/testing/held';
 import { mount } from '@/testing/mount';
 import { own } from '@/testing/own';
 

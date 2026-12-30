@@ -8,8 +8,8 @@
  */
 
 import { expect, test } from 'vitest';
-import { boxOf } from '@/testing/boxes';
-import { cssColour } from '@/testing/colours';
+import { boxOf } from 'pilot-ui/testing/boxes';
+import { cssColour } from 'pilot-ui/testing/colours';
 import { feedOf } from '@/testing/feed';
 import { done, item, timeline, work } from '@/testing/timeline';
 

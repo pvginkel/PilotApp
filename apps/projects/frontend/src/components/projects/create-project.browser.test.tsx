@@ -14,7 +14,7 @@ import { expect, onTestFinished, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { Chats } from '@/components/chat/project-chat';
 import { CreateReady } from '@/components/projects/create-project';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { Transcript } from '@/testing/chat';
 import { mount } from '@/testing/mount';
 import { ShellKeys } from '@/testing/shell-keys';

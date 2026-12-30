@@ -7,7 +7,7 @@
 
 import { expect, test } from 'vitest';
 import type { BodyPart } from '@/hooks/use-timeline';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { boxOfItem } from '@/testing/item-box';
 import { own } from '@/testing/own';
 import { confirmation, item, prose } from '@/testing/timeline';

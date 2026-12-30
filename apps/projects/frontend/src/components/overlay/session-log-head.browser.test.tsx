@@ -11,7 +11,7 @@ import { createRef } from 'react';
 import { describe, expect, test } from 'vitest';
 import { SessionLogSheet } from '@/components/overlay/session-log-sheet';
 import { linker } from '@/lib/links';
-import { textsOf } from '@/testing/boxes';
+import { textsOf } from 'pilot-ui/testing/boxes';
 import { recordsOf, server } from '@/testing/chat-lines';
 import { mount } from '@/testing/mount';
 import { InProject } from '@/testing/on-timeline';

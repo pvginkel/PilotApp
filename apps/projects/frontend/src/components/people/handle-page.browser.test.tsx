@@ -10,7 +10,7 @@ import { page } from 'vitest/browser';
 import { HandlePage } from '@/components/people/handle-page';
 import { HomeHeadFrame } from '@/components/shell/home-head';
 import { WindowFrame } from '@/components/shell/window-frame';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 
 /** The page in the screens' box, on a phone under the home's head. */

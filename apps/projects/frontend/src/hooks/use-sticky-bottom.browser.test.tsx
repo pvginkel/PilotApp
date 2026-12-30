@@ -15,7 +15,7 @@ import { chatPeople } from '@/components/chat/people';
 import { ReplyBody } from '@/components/chat/reply';
 import { ScreenInView } from '@/hooks/use-screens';
 import type { ClaudeLine } from '@/lib/chat/claude-lines';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { answered, called, said, STARTED, Transcript, turnOf } from '@/testing/chat';
 import { mount } from '@/testing/mount';
 

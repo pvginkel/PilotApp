@@ -13,7 +13,7 @@ import { expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import type { ItemDocument } from '@/hooks/use-document';
 import type { TimelineWrites } from '@/hooks/use-timeline-writes';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { ADA, AT_PROJECT } from '@/testing/on-timeline';
 import { CUT_OVER, TOKEN } from '@/testing/pilots-work';

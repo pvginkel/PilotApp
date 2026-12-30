@@ -8,9 +8,9 @@
 import { describe, expect, test } from 'vitest';
 import { commands } from 'vitest/browser';
 import { LinkButton } from '@/components/shared/link-button';
-import { copies } from '@/testing/clipboard';
-import { advance, stopClock } from '@/testing/clock';
-import { computedColour, coloursOf } from '@/testing/colours';
+import { copies } from 'pilot-ui/testing/clipboard';
+import { advance, stopClock } from 'pilot-ui/testing/clock';
+import { computedColour, coloursOf } from 'pilot-ui/testing/colours';
 import { mount, newToasts } from '@/testing/mount';
 
 const LINK = 'https://pilot.example.com/projects/camping/items/1-which-tent';

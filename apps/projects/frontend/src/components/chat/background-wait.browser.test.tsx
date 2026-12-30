@@ -9,7 +9,7 @@ import { PILOT } from '@/components/chat/party';
 import { ReplyBody, ReplyCue } from '@/components/chat/reply';
 import type { ClaudeLine } from '@/lib/chat/claude-lines';
 import { answered, atRecord, called, said, turnOf } from '@/testing/chat-lines';
-import { advance, stopClock } from '@/testing/clock';
+import { advance, stopClock } from 'pilot-ui/testing/clock';
 import { mount } from '@/testing/mount';
 
 const TASK = { task_id: 't0example1', tool_use_id: 'toolu_import' };

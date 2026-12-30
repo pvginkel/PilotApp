@@ -9,8 +9,8 @@
 import { expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { FoundProjects } from '@/components/projects/project-column';
-import { textsOf } from '@/testing/boxes';
-import { cssColour } from '@/testing/colours';
+import { textsOf } from 'pilot-ui/testing/boxes';
+import { cssColour } from 'pilot-ui/testing/colours';
 import { mount } from '@/testing/mount';
 import { Column, projectTab, Tile } from '@/testing/project-list';
 

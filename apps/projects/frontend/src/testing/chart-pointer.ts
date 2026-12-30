@@ -6,7 +6,7 @@
 
 import { onTestFinished } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import { boxOf, textsOf } from './boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 
 interface Spot {
   x: number;

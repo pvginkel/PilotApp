@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { describe, expect, test } from 'vitest';
 import { Line } from '@/components/timeline/work';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { iconOf } from '@/testing/lines';
 import { mount } from '@/testing/mount';
 import { work } from '@/testing/timeline';

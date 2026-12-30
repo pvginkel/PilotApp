@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { describe, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { TextField } from '@/components/shared/text-field';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 
 /** A field and its Send in an item at the foot of a timeline that scrolls, `width` wide, `above` high over it. */

@@ -18,10 +18,10 @@ import { StandIns } from '@/components/chat/person-message';
 import { RunsOnMenu } from '@/components/chat/runs-on-menu';
 import { useStandIns } from '@/hooks/use-stand-ins';
 import { DEFAULTS, type Offer } from '@/lib/chat/runs-on';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { Box } from '@/testing/chat';
-import { cssColour } from '@/testing/colours';
-import { held } from '@/testing/held';
+import { cssColour } from 'pilot-ui/testing/colours';
+import { held } from 'pilot-ui/testing/held';
 import { mount } from '@/testing/mount';
 import { own } from '@/testing/own';
 

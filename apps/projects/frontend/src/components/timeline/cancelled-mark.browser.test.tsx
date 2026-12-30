@@ -1,7 +1,7 @@
 /** The line of a document its run's Cancel closed (F13.1, F28.9): its kind's icon in the time's grey with a small cross at its foot, and no Undo. */
 
 import { expect, test } from 'vitest';
-import { cssColour } from '@/testing/colours';
+import { cssColour } from 'pilot-ui/testing/colours';
 import { lineOf } from '@/testing/item-line';
 import { ADA } from '@/testing/on-timeline';
 import { block, done, item } from '@/testing/timeline';

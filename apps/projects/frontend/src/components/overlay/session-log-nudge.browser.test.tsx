@@ -13,7 +13,7 @@ import { SessionLogSheet } from '@/components/overlay/session-log-sheet';
 import type { TimelineItem } from '@/hooks/use-timeline';
 import { initialStreamState } from '@/lib/chat/stream-state';
 import { ended, recordsOf, said, sent } from '@/testing/chat-lines';
-import { advance, stopClock } from '@/testing/clock';
+import { advance, stopClock } from 'pilot-ui/testing/clock';
 import { mount } from '@/testing/mount';
 import { InProject } from '@/testing/on-timeline';
 import { item, work } from '@/testing/timeline';

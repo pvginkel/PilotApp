@@ -70,10 +70,6 @@ export const SHARED = [
   'lib/swallow', // the dashboard's alone to use, and of any drag
   'lib/utils',
   'lib/zoom',
-  'testing/boxes',
-  'testing/clipboard',
-  'testing/clock',
-  'testing/colours',
   'testing/mount',
   'testing/own',
   'testing/people',

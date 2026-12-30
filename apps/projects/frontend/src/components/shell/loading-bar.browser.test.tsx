@@ -11,9 +11,9 @@ import { page } from 'vitest/browser';
 import { HomeHeadFrame } from '@/components/shell/home-head';
 import { LoadingBar } from '@/components/shell/loading-bar';
 import { PhoneBody } from '@/components/shell/phone-frame';
-import { boxOf } from '@/testing/boxes';
-import { advance, stopClock } from '@/testing/clock';
-import { held } from '@/testing/held';
+import { boxOf } from 'pilot-ui/testing/boxes';
+import { advance, stopClock } from 'pilot-ui/testing/clock';
+import { held } from 'pilot-ui/testing/held';
 import { mount } from '@/testing/mount';
 
 type Read = ReturnType<typeof held>;

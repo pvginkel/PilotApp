@@ -13,7 +13,7 @@ import type { Locator } from 'vitest/browser';
 import { figure } from '@/lib/dashboard/figures';
 import type { Rows } from '@/lib/dashboard/rows-layout';
 import { readState } from '@/lib/dashboard/state';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { changesOfCard, drag, letGo, placeOn, pointAt, tipHeads, tipLines } from '@/testing/chart-pointer';
 import { ViewOn } from '@/testing/dash';
 import { answered, answerOf, row } from '@/testing/dashboard';

@@ -10,7 +10,7 @@ import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { NewPhonePanel } from '@/components/panel/panel';
 import { PhoneTabs } from '@/components/projects/phone-project';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 
 const nothing = () => undefined;

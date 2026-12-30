@@ -9,8 +9,8 @@
 import { beforeEach, expect, test } from 'vitest';
 import { page, type Locator } from 'vitest/browser';
 import type { TimelineItem } from '@/hooks/use-timeline';
-import { boxOf } from '@/testing/boxes';
-import { stopClock } from '@/testing/clock';
+import { boxOf } from 'pilot-ui/testing/boxes';
+import { stopClock } from 'pilot-ui/testing/clock';
 import { inline } from '@/testing/document';
 import { drawn } from '@/testing/item-line';
 import { mount } from '@/testing/mount';

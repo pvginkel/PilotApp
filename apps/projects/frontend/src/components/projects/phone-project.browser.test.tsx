@@ -8,8 +8,8 @@
 import { expect, test } from 'vitest';
 import { page, type Locator } from 'vitest/browser';
 import { PhoneTabs } from '@/components/projects/phone-project';
-import { boxOf, textsOf } from '@/testing/boxes';
-import { cssColour } from '@/testing/colours';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
+import { cssColour } from 'pilot-ui/testing/colours';
 import { mount } from '@/testing/mount';
 
 const PHONE = { width: 390, height: 844 };

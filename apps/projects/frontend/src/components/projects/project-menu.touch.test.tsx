@@ -2,11 +2,11 @@
 
 import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { projectHead } from '@/testing/project';
 import { WholePhoneHead } from '@/testing/project-head';
-import { tapOn } from '@/testing/touch';
+import { tapOn } from 'pilot-ui/testing/touch';
 
 test('the menu and its dialog stand within a phone’s window', async () => {
   await page.viewport(390, 844);

@@ -14,8 +14,8 @@ import { page, userEvent } from 'vitest/browser';
 import { DeskBody } from '@/components/shell/desk-frame';
 import { WindowFrame } from '@/components/shell/window-frame';
 import type { ListView, ProjectTab } from '@/hooks/use-projects';
-import { boxOf, textsOf } from '@/testing/boxes';
-import { cssColour } from '@/testing/colours';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
+import { cssColour } from 'pilot-ui/testing/colours';
 import { mount } from '@/testing/mount';
 import { Column, projectTab, WholeProjectList } from '@/testing/project-list';
 

@@ -3,7 +3,7 @@
 import { expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { readState } from '@/lib/dashboard/state';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { ViewOn } from '@/testing/dash';
 import { answered, answerOf, row } from '@/testing/dashboard';
 import { ordered, seriesAt } from '@/testing/dashboard-series';

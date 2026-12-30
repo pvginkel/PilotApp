@@ -11,10 +11,10 @@ import { describe, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { Markdown } from '@/components/shared/markdown';
 import { linker } from '@/lib/links';
-import { boxOf, textsOf } from '@/testing/boxes';
-import { copies } from '@/testing/clipboard';
-import { stopClock } from '@/testing/clock';
-import { computedColour, coloursOf } from '@/testing/colours';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
+import { copies } from 'pilot-ui/testing/clipboard';
+import { stopClock } from 'pilot-ui/testing/clock';
+import { computedColour, coloursOf } from 'pilot-ui/testing/colours';
 import { mount, newToasts } from '@/testing/mount';
 import { headingOf, scaleOf } from '@/testing/prose';
 

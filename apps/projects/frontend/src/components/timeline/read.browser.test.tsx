@@ -7,8 +7,8 @@
 
 import { expect, test, vi } from 'vitest';
 import type { TimelineWrites } from '@/hooks/use-timeline-writes';
-import { advance, stopClock } from '@/testing/clock';
-import { held } from '@/testing/held';
+import { advance, stopClock } from 'pilot-ui/testing/clock';
+import { held } from 'pilot-ui/testing/held';
 import { boxOfItem } from '@/testing/item-box';
 import { ADA } from '@/testing/on-timeline';
 import { done, item, prose } from '@/testing/timeline';

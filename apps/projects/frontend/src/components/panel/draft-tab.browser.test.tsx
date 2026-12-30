@@ -9,7 +9,7 @@ import type { ComponentProps } from 'react';
 import { expect, test } from 'vitest';
 import { DraftSheet } from '@/components/panel/draft-tab';
 import { ScrollingBody } from '@/components/panel/panel';
-import { textsOf } from '@/testing/boxes';
+import { textsOf } from 'pilot-ui/testing/boxes';
 import { draftOf, draftWrites } from '@/testing/draft';
 import { mount } from '@/testing/mount';
 import { InProject, PROJECT_ID } from '@/testing/on-timeline';

@@ -7,7 +7,7 @@ import { chatPeople } from '@/components/chat/people';
 import { Avatar } from '@/components/shared/avatar';
 import { Opening } from '@/components/timeline/opening';
 import { STARTED } from '@/testing/chat';
-import { coloursOf, cssColour, hue, lightness } from '@/testing/colours';
+import { coloursOf, cssColour, hue, lightness } from 'pilot-ui/testing/colours';
 import { mount } from '@/testing/mount';
 import { ADA, OnTimeline } from '@/testing/on-timeline';
 import { item } from '@/testing/timeline';

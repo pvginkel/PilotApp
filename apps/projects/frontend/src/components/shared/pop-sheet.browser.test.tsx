@@ -13,7 +13,7 @@ import { userEvent, type Locator } from 'vitest/browser';
 import { PopSheet } from '@/components/shared/pop-sheet';
 import { Item } from '@/components/timeline/item';
 import type { TimelineItem } from '@/hooks/use-timeline';
-import { boxOf, scrolled } from '@/testing/boxes';
+import { boxOf, scrolled } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { AT_PROJECT, OnTimeline } from '@/testing/on-timeline';
 import { ShellKeys } from '@/testing/shell-keys';

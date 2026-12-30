@@ -2,10 +2,10 @@
 
 import { describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { onEveryPage } from '@/testing/every-page';
 import { mount } from '@/testing/mount';
-import { pan, tap } from '@/testing/touch';
+import { pan, tap } from 'pilot-ui/testing/touch';
 
 test('the page reads a finger for its pointer and no hover, in a desktop’s window and a phone’s', async () => {
   const media = ['hover: none', 'pointer: coarse', 'any-hover: hover', 'any-pointer: fine'];

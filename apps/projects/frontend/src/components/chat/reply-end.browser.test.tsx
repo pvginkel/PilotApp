@@ -9,11 +9,11 @@
 import { expect, test } from 'vitest';
 import type { ChatFrame } from '@/lib/chat/records';
 import { initialStreamState, streamReducer } from '@/lib/chat/stream-state';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { answered, called, ended, lineIn, recordsOf, said, sent } from '@/testing/chat-lines';
-import { copies } from '@/testing/clipboard';
-import { advance, stopClock } from '@/testing/clock';
-import { computedColour, coloursOf } from '@/testing/colours';
+import { copies } from 'pilot-ui/testing/clipboard';
+import { advance, stopClock } from 'pilot-ui/testing/clock';
+import { computedColour, coloursOf } from 'pilot-ui/testing/colours';
 import { newToasts } from '@/testing/mount';
 import { chatOf, projectChat } from '@/testing/project-chat';
 

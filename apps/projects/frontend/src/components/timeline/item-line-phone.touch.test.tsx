@@ -11,15 +11,15 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { page, type Locator } from 'vitest/browser';
 import { PhoneTabs } from '@/components/projects/phone-project';
-import { boxOf, textsOf } from '@/testing/boxes';
-import { copies } from '@/testing/clipboard';
-import { stopClock } from '@/testing/clock';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
+import { copies } from 'pilot-ui/testing/clipboard';
+import { stopClock } from 'pilot-ui/testing/clock';
 import { boxOfItem } from '@/testing/item-box';
 import { drawn } from '@/testing/item-line';
 import { mount, newToasts } from '@/testing/mount';
 import { ADA, AT_PROJECT, OnTimeline } from '@/testing/on-timeline';
 import { attachment, block, done, item } from '@/testing/timeline';
-import { tap } from '@/testing/touch';
+import { tap } from 'pilot-ui/testing/touch';
 import { writes } from '@/testing/writes';
 
 beforeEach(() => page.viewport(390, 844));

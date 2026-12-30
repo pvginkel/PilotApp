@@ -13,7 +13,7 @@ import { expect, test } from 'vitest';
 import type { Locator } from 'vitest/browser';
 import { useKeptScroll } from '@/hooks/use-kept-scroll';
 import { useSelectedRow } from '@/hooks/use-selected-row';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { Dash } from '@/testing/dash';
 import { mount } from '@/testing/mount';
 import { own } from '@/testing/own';

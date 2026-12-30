@@ -13,9 +13,9 @@
 import { describe, expect, test, vi } from 'vitest';
 import { page, userEvent, type Locator } from 'vitest/browser';
 import type { Usage } from '@/hooks/use-usage';
-import { boxOf, textsOf } from '@/testing/boxes';
-import { stopClock } from '@/testing/clock';
-import { cssColour } from '@/testing/colours';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
+import { stopClock } from 'pilot-ui/testing/clock';
+import { cssColour } from 'pilot-ui/testing/colours';
 import { usageLimit, usageOf, WholeHomeHead, WholeTopBar } from '@/testing/heads';
 import { mount } from '@/testing/mount';
 import { ShellKeys } from '@/testing/shell-keys';

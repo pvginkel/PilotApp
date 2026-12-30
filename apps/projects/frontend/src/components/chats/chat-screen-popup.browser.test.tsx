@@ -18,7 +18,7 @@ import { EnvPickerSheet } from '@/components/environments/env-picker';
 import { HomeTabLine } from '@/components/shell/home-tabs';
 import { useChatAddress, useEnvironmentsPopup, useLastChat, usePhoneHistory, usePickers } from '@/hooks/use-chat-screen';
 import { usePhone } from '@/hooks/use-phone';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { EnvsOn } from '@/testing/env-popup';
 import { environment } from '@/testing/fleet';
 import { mount } from '@/testing/mount';

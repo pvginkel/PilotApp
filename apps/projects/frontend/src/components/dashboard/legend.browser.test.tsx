@@ -11,7 +11,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import type { Rows } from '@/lib/dashboard/rows-layout';
 import type { ViewState } from '@/lib/dashboard/state';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { HeadedView } from '@/testing/dash';
 import { answered, answerOf, row } from '@/testing/dashboard';
 import { colored, ordered, seriesAt } from '@/testing/dashboard-series';

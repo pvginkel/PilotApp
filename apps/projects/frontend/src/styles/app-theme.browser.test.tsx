@@ -7,7 +7,7 @@
 
 import { expect, test } from 'vitest';
 import { commands } from 'vitest/browser';
-import { cssColour } from '@/testing/colours';
+import { cssColour } from 'pilot-ui/testing/colours';
 import { mount } from '@/testing/mount';
 
 for (const [theme, border, input] of [

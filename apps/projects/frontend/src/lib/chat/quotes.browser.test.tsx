@@ -2,7 +2,7 @@
 
 import { expect, test } from 'vitest';
 import { Markdown } from '@/components/shared/markdown';
-import { textsOf } from '@/testing/boxes';
+import { textsOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 
 const ITEM = '<quoted_item id="i-1">Which tent?</quoted_item id="i-1">';

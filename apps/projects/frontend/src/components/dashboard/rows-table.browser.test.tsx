@@ -3,8 +3,8 @@
 import { createRef } from 'react';
 import { expect, test } from 'vitest';
 import { RowsTable } from '@/components/dashboard/rows-table';
-import { boxOf, textsOf } from '@/testing/boxes';
-import { stopClock } from '@/testing/clock';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
+import { stopClock } from 'pilot-ui/testing/clock';
 import { Dash } from '@/testing/dash';
 import { answered, answerOf, DIMENSIONS, headsOf, MEASURES, row } from '@/testing/dashboard';
 import { mount } from '@/testing/mount';

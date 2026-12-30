@@ -4,7 +4,7 @@ import { expect, test, vi } from 'vitest';
 import { page, userEvent, type Locator } from 'vitest/browser';
 import { SettledLines } from '@/components/timeline/settled';
 import type { Block } from '@/hooks/use-timeline';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { OnTimeline } from '@/testing/on-timeline';
 import { block, PILOT } from '@/testing/timeline';

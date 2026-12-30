@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { BlockPanel } from '@/components/timeline/block';
 import type { PilotsNoteData } from '@/components/timeline/pilots-note';
 import type { Block } from '@/hooks/use-timeline';
-import { textsOf } from '@/testing/boxes';
+import { textsOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { ADA, OnTimeline } from '@/testing/on-timeline';
 import { block, option, pilotsNote } from '@/testing/timeline';

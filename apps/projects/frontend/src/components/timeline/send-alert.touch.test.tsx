@@ -3,9 +3,9 @@
 import { expect, test } from 'vitest';
 import { page, type Locator } from 'vitest/browser';
 import { alertIn, GEAR } from '@/testing/alert';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { documentOf, sheetOf } from '@/testing/sheet';
-import { tap } from '@/testing/touch';
+import { tap } from 'pilot-ui/testing/touch';
 
 test('is one line, cut with an ellipsis, with a chevron; a tap opens and closes it, and it is closed each time the document opens', async () => {
   await page.viewport(390, 844);

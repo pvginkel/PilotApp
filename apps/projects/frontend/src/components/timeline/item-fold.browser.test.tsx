@@ -12,7 +12,7 @@ import type { ComponentProps } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 import { userEvent, type Locator } from 'vitest/browser';
 import type { TimelineItem } from '@/hooks/use-timeline';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { inline, PITCH, section, TENT, VAN } from '@/testing/document';
 import { feedOf } from '@/testing/feed';
 import { ADA, type InProject } from '@/testing/on-timeline';

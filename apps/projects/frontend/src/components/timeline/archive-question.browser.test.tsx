@@ -10,7 +10,7 @@ import { expect, test, vi } from 'vitest';
 import type { Locator } from 'vitest/browser';
 import type { TimelineItem } from '@/hooks/use-timeline';
 import type { TimelineWrites } from '@/hooks/use-timeline-writes';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { feedOf } from '@/testing/feed';
 import { ADA } from '@/testing/on-timeline';
 import { own } from '@/testing/own';

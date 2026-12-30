@@ -1,10 +1,11 @@
-import type { DepOptimizationOptions, Plugin, PluginOption } from 'vite';
+import type { Plugin, PluginOption } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
 import type { BrowserInstanceOption } from 'vitest/node';
+import { commands, noTimersModule } from 'pilot-ui/testing/settings';
+import { librariesOf } from './libraries';
 import { dependencies } from './package.json';
 import appConfig from './vite.config';
-import { desktopScreen, emulateMedia, finger, freshPage, refuseClipboard } from './src/testing/commands';
 import { listedTests } from './src/testing/listed-tests';
 
 // The zone the tests read their clocks in, Node's and the browser's.
@@ -61,23 +62,15 @@ const chromium = (name: 'browser' | 'touch', screen: { hasTouch?: boolean } = {}
   provider: playwright({ actionTimeout: 5_000, contextOptions: { timezoneId: ZONE, ...screen } }),
 });
 
-// What runs in no page: Tailwind's and the router's build tools.
-const BUILD_ONLY = new Set(['@tailwindcss/vite', '@tanstack/router-cli', 'postcss', 'tailwindcss']);
-
-/**
- * Gives a page Node's `timers` as a module with nothing in it, which the clock's library
- * (src/testing/clock.ts) asks for: Vite's own stand-in for a module of Node's writes a warning into the
- * run at each look of the library's at it.
- */
-const noTimersModule: NonNullable<DepOptimizationOptions['esbuildOptions']>['plugins'] = [
-  {
-    name: 'no-timers-module',
-    setup(build) {
-      build.onResolve({ filter: /^timers(\/promises)?$/ }, ({ path }) => ({ path, namespace: 'empty' }));
-      build.onLoad({ filter: /./, namespace: 'empty' }, () => ({ contents: '' }));
-    },
-  },
-];
+// What runs in no page, Tailwind's and the router's build tools, and the libraries, which are never bundled
+// ahead: vite.config.ts has the packages that they bring (libraries.ts).
+const NOT_BUNDLED = new Set([
+  '@tailwindcss/vite',
+  '@tanstack/router-cli',
+  'postcss',
+  'tailwindcss',
+  ...librariesOf(import.meta.dirname).map(({ name }) => name),
+]);
 
 /**
  * The unit tests, beside the code they test: `*.test.ts` in Node, for logic called with its
@@ -125,14 +118,14 @@ export default defineConfig({
         // CI's or in a new test, reloads the page under the tests that run, which fails them.
         optimizeDeps: {
           include: [
-            ...Object.keys(dependencies).filter((name) => !BUILD_ONLY.has(name)),
+            ...Object.keys(dependencies).filter((name) => !NOT_BUNDLED.has(name)),
             'react/jsx-dev-runtime',
             'react-dom/client',
             'vitest-browser-react',
             'vitest-browser-react/pure',
             '@sinonjs/fake-timers',
           ],
-          esbuildOptions: { plugins: noTimersModule },
+          esbuildOptions: { plugins: [noTimersModule] },
         },
         test: {
           // The two below in one, for `--project`: they share a server and its bundled packages.
@@ -150,7 +143,7 @@ export default defineConfig({
             // The suite's window; a test sizes its own with page.viewport().
             viewport: { width: 1280, height: 720 },
             testerHtmlPath: './src/testing/tester.html',
-            commands: { desktopScreen, emulateMedia, finger, freshPage, refuseClipboard },
+            commands,
             screenshotDirectory: `${RESULTS}/screenshots`,
             // `--browser.trace=retain-on-failure` keeps Playwright's trace of each failed test here.
             trace: { mode: 'off', tracesDir: `${RESULTS}/traces` },

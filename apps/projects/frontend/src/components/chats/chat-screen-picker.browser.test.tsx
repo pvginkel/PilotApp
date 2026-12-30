@@ -21,7 +21,7 @@ import { useChatAddress, useLastChat, usePhoneHistory, usePickers } from '@/hook
 import { useNewChat } from '@/hooks/use-new-chat';
 import { usePhone } from '@/hooks/use-phone';
 import type { Fleet } from '@/lib/fleet';
-import { boxOf, FILLED, fromTheWindow } from '@/testing/boxes';
+import { boxOf, FILLED, fromTheWindow } from 'pilot-ui/testing/boxes';
 import { Box } from '@/testing/chat';
 import { pickerIn } from '@/testing/env-picker';
 import { environment } from '@/testing/fleet';

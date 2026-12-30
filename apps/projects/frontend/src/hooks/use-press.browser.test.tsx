@@ -2,7 +2,7 @@
 
 import { expect, test, vi } from 'vitest';
 import { usePress } from '@/hooks/use-press';
-import { held } from '@/testing/held';
+import { held } from 'pilot-ui/testing/held';
 import { mount } from '@/testing/mount';
 
 test('takes one press that writes at a time: another while one waits does nothing', async () => {

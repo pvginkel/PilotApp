@@ -8,10 +8,10 @@
 
 import { expect, onTestFinished, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { scrolled, textsOf } from '@/testing/boxes';
+import { scrolled, textsOf } from 'pilot-ui/testing/boxes';
 import { ended, recordsOf, said, sent, STARTED } from '@/testing/chat-lines';
-import { stopClock } from '@/testing/clock';
-import { held } from '@/testing/held';
+import { stopClock } from 'pilot-ui/testing/clock';
+import { held } from 'pilot-ui/testing/held';
 import { chatOf, projectChat } from '@/testing/project-chat';
 
 /** How many messages of a person's the page shows, and how many of them stand in for their record, now and after each change of either from the call on. */

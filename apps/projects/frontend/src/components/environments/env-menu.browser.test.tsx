@@ -13,10 +13,10 @@ import { expect, test, vi } from 'vitest';
 import { page, userEvent, type Locator } from 'vitest/browser';
 import { ToastComponent, ToastStack } from '@/components/primitives/toast';
 import type { FleetEnvironment } from '@/lib/fleet';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { envPopup, EnvsOn, openedPopup, type PopupFrame } from '@/testing/env-popup';
 import { environment } from '@/testing/fleet';
-import { held } from '@/testing/held';
+import { held } from 'pilot-ui/testing/held';
 import { newToasts } from '@/testing/mount';
 
 type Status = FleetEnvironment['status'];

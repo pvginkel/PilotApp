@@ -4,6 +4,7 @@
 // copier writes it once and never updates it.
 
 import { join } from 'node:path'
+import { noStandIns } from 'pilot-ui/testing/lint'
 import { crossings, crossingsList } from './eslint.app.crossings.js'
 import * as list from './eslint.app.crossings-list.js'
 import reasonTag from './eslint.app.reason-tag.js'
@@ -38,8 +39,8 @@ export default [
     rules: { 'app/crossings-list': 'error' },
   },
   {
-    // The unit tests (vitest.config.ts) and what they share. setup.browser.ts holds the same line as
-    // a test runs.
+    // The unit tests (vitest.config.ts) and what they share. pilot-ui's testing/faults.ts holds the same
+    // line as a test runs.
     files: ['src/**/*.{test,spec}.{ts,tsx}', 'src/testing/**/*.{ts,tsx}', 'tests/**/*.test.{ts,tsx}'],
     rules: {
       'react-refresh/only-export-components': 'off',
@@ -71,29 +72,7 @@ export default [
           ],
         },
       ],
-      'no-restricted-syntax': [
-        'error',
-        {
-          // No module is replaced: what a component reads for itself is split from it.
-          selector: "CallExpression[callee.object.name='vi'][callee.property.name=/^(mock|doMock|stubGlobal)$/]",
-          message: `No vi.mock(), vi.doMock() or vi.stubGlobal(). ${NO_BACKEND}`,
-        },
-        {
-          // Vitest runs a clock of its own on while a locator acts and a polled assertion looks again.
-          selector: "CallExpression[callee.object.name='vi'][callee.property.name=/^(useFakeTimers|useRealTimers|setSystemTime|advanceTimers)/]",
-          message: 'A test stops its clock with stopClock() of src/testing/clock.ts, which nothing moves but the test.',
-        },
-        {
-          // vi.spyOn(window, 'fetch') and Object.defineProperty(window, 'fetch', …) alike.
-          selector: 'CallExpression > Literal[value=/^(fetch|EventSource)$/]',
-          message: NO_BACKEND,
-        },
-        {
-          selector:
-            'AssignmentExpression > MemberExpression.left:matches([property.name=/^(fetch|EventSource)$/], [property.value=/^(fetch|EventSource)$/])',
-          message: NO_BACKEND,
-        },
-      ],
+      'no-restricted-syntax': ['error', ...noStandIns],
     },
   },
 ]

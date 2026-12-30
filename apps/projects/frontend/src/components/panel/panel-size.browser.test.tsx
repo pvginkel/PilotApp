@@ -10,7 +10,7 @@ import { page, userEvent } from 'vitest/browser';
 import { useAlignedHead } from '@/components/panel/panel';
 import { PanelDivider } from '@/components/panel/panel-divider';
 import { StepButton } from '@/components/projects/plan-popover';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { planTask } from '@/testing/plan';
 import { pickSize } from '@/testing/size';

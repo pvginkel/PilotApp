@@ -7,8 +7,8 @@
 import { describe, expect, test } from 'vitest';
 import { commands, userEvent } from 'vitest/browser';
 import { GoldBadges, GoldBar } from '@/components/shell/gold-bar';
-import { stopClock } from '@/testing/clock';
-import { coloursOf, hue } from '@/testing/colours';
+import { stopClock } from 'pilot-ui/testing/clock';
+import { coloursOf, hue } from 'pilot-ui/testing/colours';
 import { OUTAGE, THAT_AFTERNOON } from '@/testing/conditions';
 import { mount } from '@/testing/mount';
 import { ShellKeys } from '@/testing/shell-keys';

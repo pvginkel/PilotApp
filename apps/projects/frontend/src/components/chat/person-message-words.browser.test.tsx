@@ -13,7 +13,7 @@ import { PersonMessage } from '@/components/chat/person-message';
 import { QuoteButton } from '@/components/chat/quote-chip';
 import { linker } from '@/lib/links';
 import type { QuoteRef } from '@/lib/chat/quotes';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { STARTED, Transcript } from '@/testing/chat';
 import { mount } from '@/testing/mount';
 

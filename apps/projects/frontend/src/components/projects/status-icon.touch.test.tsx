@@ -11,10 +11,10 @@ import { useLocation, useRouter } from '@tanstack/react-router';
 import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import { page, userEvent, type Locator } from 'vitest/browser';
 import { HomeFrame } from '@/components/projects/phone-home';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { Column, projectTab, WholeProjectList } from '@/testing/project-list';
-import { tap } from '@/testing/touch';
+import { tap } from 'pilot-ui/testing/touch';
 
 type OnTurn = Parameters<typeof WholeProjectList>[0]['onTurn'];
 

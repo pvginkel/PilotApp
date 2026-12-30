@@ -1,7 +1,7 @@
 /** Measures of a step line or a working cue: its icon against its words. */
 
 import type { Locator } from 'vitest/browser';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 
 /**
  * Where a line's icon stands: `off`, its middle from the middle of the capitals of the words after

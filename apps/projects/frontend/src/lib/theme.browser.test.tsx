@@ -8,7 +8,7 @@ import { expect, test } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import { THEMES, type Theme } from '@/lib/browser-state';
 import { startTheme, useTheme } from '@/lib/theme';
-import { cssColour } from '@/testing/colours';
+import { cssColour } from 'pilot-ui/testing/colours';
 import { mount } from '@/testing/mount';
 
 /** The theme's choice, as the profile menu offers it. */

@@ -17,7 +17,7 @@ import { itemsOf } from '@/lib/dashboard/items';
 import { readingFrom } from '@/lib/dashboard/reader';
 import type { Rows } from '@/lib/dashboard/rows-layout';
 import { readState, type ViewState } from '@/lib/dashboard/state';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { ViewOn } from '@/testing/dash';
 import { answered, answerOf, figure, MEASURES, row } from '@/testing/dashboard';
 import { WORDS } from '@/testing/dashboard-series';

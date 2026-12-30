@@ -4,7 +4,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { Opening } from '@/components/timeline/opening';
 import type { TimelineItem } from '@/hooks/use-timeline';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { ADA, BEN, OnTimeline } from '@/testing/on-timeline';
 import { item } from '@/testing/timeline';

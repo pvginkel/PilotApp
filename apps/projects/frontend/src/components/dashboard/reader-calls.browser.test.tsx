@@ -7,8 +7,8 @@
 
 import { beforeEach, describe, expect, test } from 'vitest';
 import { commands, page } from 'vitest/browser';
-import { textsOf } from '@/testing/boxes';
-import { stopClock } from '@/testing/clock';
+import { textsOf } from 'pilot-ui/testing/boxes';
+import { stopClock } from 'pilot-ui/testing/clock';
 import { dragLine, readerOf } from '@/testing/drawer';
 import { conversation, SPICES } from '@/testing/reader';
 

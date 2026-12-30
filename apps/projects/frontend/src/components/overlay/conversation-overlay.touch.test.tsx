@@ -11,11 +11,11 @@ import { createRef } from 'react';
 import { expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { ConversationSheet } from '@/components/overlay/conversation-overlay';
-import { boxOf, FILLED, fromTheWindow } from '@/testing/boxes';
+import { boxOf, FILLED, fromTheWindow } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { Opened } from '@/testing/sheet';
 import { conversation } from '@/testing/timeline';
-import { tapOn } from '@/testing/touch';
+import { tapOn } from 'pilot-ui/testing/touch';
 
 const FIX = conversation({ title: 'How is the fix going?', environment: { id: 'env-2', name: 'RecipeBox-2' }, session: 'ui-sweep-triage' });
 

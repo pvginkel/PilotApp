@@ -15,11 +15,11 @@ import { page, userEvent, type Locator } from 'vitest/browser';
 import type { Refusal } from '@/hooks/use-env-acts';
 import { useStarts } from '@/hooks/use-env-starts';
 import type { FleetEnvironment } from '@/lib/fleet';
-import { boxOf, textsOf } from '@/testing/boxes';
-import { advance, stopClock } from '@/testing/clock';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
+import { advance, stopClock } from 'pilot-ui/testing/clock';
 import { envPopup, EnvsOn, openedPopup, type PopupFrame } from '@/testing/env-popup';
 import { environment } from '@/testing/fleet';
-import { held } from '@/testing/held';
+import { held } from 'pilot-ui/testing/held';
 import { newToasts } from '@/testing/mount';
 import { own } from '@/testing/own';
 

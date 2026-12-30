@@ -13,7 +13,7 @@ import { figure } from '@/lib/dashboard/figures';
 import type { Series } from '@/lib/dashboard/series-layout';
 import type { ViewState } from '@/lib/dashboard/state';
 import { placeOn, pointAt, tipHeads, tipLines } from '@/testing/chart-pointer';
-import { stopClock } from '@/testing/clock';
+import { stopClock } from 'pilot-ui/testing/clock';
 import { HeadedView } from '@/testing/dash';
 import { day, ordered, seriesAt } from '@/testing/dashboard-series';
 import { mount } from '@/testing/mount';

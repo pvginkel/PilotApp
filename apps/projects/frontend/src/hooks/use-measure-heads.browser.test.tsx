@@ -13,7 +13,7 @@ import { page, userEvent, type Locator } from 'vitest/browser';
 import { HeadPanelBody } from '@/components/dashboard/measure-heads';
 import type { Heads } from '@/hooks/use-measure-heads';
 import type { ViewState } from '@/lib/dashboard/state';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { HeadedView } from '@/testing/dash';
 import { answerAt } from '@/testing/dashboard';
 import { mount } from '@/testing/mount';

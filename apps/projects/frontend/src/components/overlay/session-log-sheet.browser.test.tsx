@@ -12,7 +12,7 @@ import { page } from 'vitest/browser';
 import { SessionLogSheet } from '@/components/overlay/session-log-sheet';
 import { PhoneViewContext } from '@/hooks/use-phone-tab';
 import type { TimelineItem } from '@/hooks/use-timeline';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { surveyed } from '@/testing/item-line';
 import { mount } from '@/testing/mount';
 import { AT_PROJECT, InProject } from '@/testing/on-timeline';

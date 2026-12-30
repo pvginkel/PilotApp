@@ -13,7 +13,7 @@ import { commands, page, userEvent } from 'vitest/browser';
 import { DEFERRED, type TimelineItem } from '@/hooks/use-timeline';
 import type { TimelineWrites } from '@/hooks/use-timeline-writes';
 import { formatTime } from '@/lib/utils/time-format';
-import { boxOf, scrolled, textsOf } from '@/testing/boxes';
+import { boxOf, scrolled, textsOf } from 'pilot-ui/testing/boxes';
 import { documentIn, PITCH, TENT, trip, VAN } from '@/testing/document';
 import { feedOf } from '@/testing/feed';
 import { mount } from '@/testing/mount';

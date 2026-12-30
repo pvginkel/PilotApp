@@ -13,7 +13,7 @@ import { ReplyBody, ReplyCue } from '@/components/chat/reply';
 import { WorkingCue } from '@/components/chat/working-cue';
 import type { Phantom } from '@/lib/chat/stream-state';
 import { answered, called, said, STARTED, turnOf } from '@/testing/chat';
-import { advance, setDate, stopClock } from '@/testing/clock';
+import { advance, setDate, stopClock } from 'pilot-ui/testing/clock';
 import { mount } from '@/testing/mount';
 
 const read = called('read', 'Read', { file_path: '/work/Example/README.md' });

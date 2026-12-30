@@ -1,7 +1,7 @@
 /** An open item's prose on its timeline: whole, however long (F29.1, F23), and as last published while its latest save is held, a concept (F78). */
 
 import { describe, expect, test } from 'vitest';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { feedOf } from '@/testing/feed';
 import { boxOfItem } from '@/testing/item-box';
 import { item, prose, timeline } from '@/testing/timeline';

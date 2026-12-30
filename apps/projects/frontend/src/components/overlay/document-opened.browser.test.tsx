@@ -9,7 +9,7 @@
 
 import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { classesIn, documentIn, trip } from '@/testing/document';
 import { ADA } from '@/testing/on-timeline';
 import { documentOf, sheetOf } from '@/testing/sheet';

@@ -11,7 +11,7 @@ import { page } from 'vitest/browser';
 import type { Heads } from '@/hooks/use-measure-heads';
 import type { Series } from '@/lib/dashboard/series-layout';
 import { readState, type ViewState } from '@/lib/dashboard/state';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { drag, letGo, placeOn, pointAt, tipHeads, tipLines } from '@/testing/chart-pointer';
 import { HeadedView, ViewOn } from '@/testing/dash';
 import { day, seriesAt, shift, version, week } from '@/testing/dashboard-series';

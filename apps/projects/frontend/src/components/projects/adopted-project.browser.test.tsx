@@ -10,7 +10,7 @@
 import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { FoundProjects } from '@/components/projects/project-column';
-import { textsOf } from '@/testing/boxes';
+import { textsOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { projectHead } from '@/testing/project';
 import { WholePhoneHead, WholeProjectHead } from '@/testing/project-head';

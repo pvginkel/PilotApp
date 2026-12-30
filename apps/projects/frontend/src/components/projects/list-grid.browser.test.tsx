@@ -13,7 +13,7 @@ import { ChatListFrame, ChatRow } from '@/components/chats/chat-list';
 import { FoundProjects } from '@/components/projects/project-column';
 import type { ListedChat } from '@/hooks/use-chat-list';
 import { usePageListWidth } from '@/hooks/use-list-width';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { Column, projectTab, Tile, WholeProjectList } from '@/testing/project-list';
 import '@/components/chats/chats.css';

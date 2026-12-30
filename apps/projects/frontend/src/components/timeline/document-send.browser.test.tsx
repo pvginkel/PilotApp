@@ -5,7 +5,7 @@
  */
 
 import { expect, test, vi } from 'vitest';
-import { textsOf } from '@/testing/boxes';
+import { textsOf } from 'pilot-ui/testing/boxes';
 import { documentIn, inline, trip, VAN } from '@/testing/document';
 import { boxOfItem } from '@/testing/item-box';
 import { ADA } from '@/testing/on-timeline';

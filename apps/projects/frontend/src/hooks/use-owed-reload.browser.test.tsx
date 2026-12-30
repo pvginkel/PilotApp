@@ -8,7 +8,7 @@ import { expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { useOwedReload } from '@/hooks/use-owed-reload';
 import { Box } from '@/testing/chat';
-import { advance, stopClock } from '@/testing/clock';
+import { advance, stopClock } from 'pilot-ui/testing/clock';
 import { boxOfItem } from '@/testing/item-box';
 import { mount } from '@/testing/mount';
 import { own } from '@/testing/own';

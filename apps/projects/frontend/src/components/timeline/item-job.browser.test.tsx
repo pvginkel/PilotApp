@@ -8,7 +8,7 @@
  */
 
 import { expect, test } from 'vitest';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { lineOf } from '@/testing/item-line';
 import { ADA, AT_PROJECT } from '@/testing/on-timeline';
 import { block, done, item, work } from '@/testing/timeline';

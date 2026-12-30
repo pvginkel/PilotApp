@@ -13,7 +13,7 @@ import { page, userEvent } from 'vitest/browser';
 import { ListDivider } from '@/components/shared/list-divider';
 import { usePageListWidth } from '@/hooks/use-list-width';
 import { browserState, rememberInBrowser } from '@/lib/browser-state';
-import { cssColour } from '@/testing/colours';
+import { cssColour } from 'pilot-ui/testing/colours';
 import { mount } from '@/testing/mount';
 
 /** The frame's columns off a phone (desk-frame.tsx), which takes the lists' width to the page. */

@@ -9,7 +9,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import { page, userEvent, type Locator } from 'vitest/browser';
 import type { ViewState } from '@/lib/dashboard/state';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { drag, letGo, placeOn, pointAt, tipHeads, tipLines } from '@/testing/chart-pointer';
 import { HeadedView } from '@/testing/dash';
 import { day, point, seriesAt, strip, version } from '@/testing/dashboard-series';

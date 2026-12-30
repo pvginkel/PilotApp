@@ -3,7 +3,7 @@
 import { expect, test, vi } from 'vitest';
 import { RowsChart } from '@/components/dashboard/rows-chart';
 import type { Heads } from '@/hooks/use-measure-heads';
-import { textsOf } from '@/testing/boxes';
+import { textsOf } from 'pilot-ui/testing/boxes';
 import { Dash } from '@/testing/dash';
 import { answered, answerOf, DIMENSIONS, headsOf, MEASURES, row } from '@/testing/dashboard';
 import { mount } from '@/testing/mount';

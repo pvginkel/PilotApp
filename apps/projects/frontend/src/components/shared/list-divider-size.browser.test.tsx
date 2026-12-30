@@ -12,7 +12,7 @@ import '@/components/chats/chats.css';
 import { ListDivider } from '@/components/shared/list-divider';
 import { SizeSlider } from '@/components/shell/profile-menu';
 import { usePageListWidth } from '@/hooks/use-list-width';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { pickSize } from '@/testing/size';
 

@@ -7,7 +7,7 @@
 
 import { expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { ModalPicker, PagePicker, pickerIn } from '@/testing/env-picker';
 import { environment } from '@/testing/fleet';
 import { mount } from '@/testing/mount';

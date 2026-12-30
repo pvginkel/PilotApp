@@ -8,7 +8,7 @@
 import { expect, test } from 'vitest';
 import { commands } from 'vitest/browser';
 import { ToastComponent, ToastStack, type Toast } from '@/components/primitives/toast';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 
 /** A toast in the app's place for them, as an exception's stands there. */

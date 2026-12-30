@@ -11,10 +11,10 @@ import { expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import type { FoldersRead } from '@/hooks/use-folder-pick';
 import type { FleetEnvironment } from '@/lib/fleet';
-import { cssColour } from '@/testing/colours';
+import { cssColour } from 'pilot-ui/testing/colours';
 import { ModalPicker, PagePicker, pickerIn } from '@/testing/env-picker';
 import { environment } from '@/testing/fleet';
-import { held } from '@/testing/held';
+import { held } from 'pilot-ui/testing/held';
 import { mount } from '@/testing/mount';
 
 /** A read of an environment's folders that answers with these, each time. */

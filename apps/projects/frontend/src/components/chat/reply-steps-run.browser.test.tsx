@@ -10,9 +10,9 @@
 import { expect, test } from 'vitest';
 import { userEvent, type Locator } from 'vitest/browser';
 import { ReplySteps } from '@/components/chat/reply-steps';
-import { textsOf } from '@/testing/boxes';
+import { textsOf } from 'pilot-ui/testing/boxes';
 import { answered, called, said, turnOf } from '@/testing/chat';
-import { computedColour } from '@/testing/colours';
+import { computedColour } from 'pilot-ui/testing/colours';
 import { mount } from '@/testing/mount';
 
 const styleOf = (part: Locator) => getComputedStyle(part.element());

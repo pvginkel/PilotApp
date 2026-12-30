@@ -12,8 +12,8 @@
 import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import type { TimelineItem } from '@/hooks/use-timeline';
-import { boxOf } from '@/testing/boxes';
-import { advance, stopClock } from '@/testing/clock';
+import { boxOf } from 'pilot-ui/testing/boxes';
+import { advance, stopClock } from 'pilot-ui/testing/clock';
 import { boxOfItem } from '@/testing/item-box';
 import { item, work } from '@/testing/timeline';
 

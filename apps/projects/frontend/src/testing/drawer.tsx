@@ -14,7 +14,7 @@ import type { FocusMoves } from '@/hooks/use-focus';
 import { PersonProvider } from '@/hooks/use-self';
 import { UNSORTED } from '@/lib/dashboard/items';
 import { readState } from '@/lib/dashboard/state';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { Dash } from '@/testing/dash';
 import { WORDS } from '@/testing/dashboard-series';
 import { mount } from '@/testing/mount';

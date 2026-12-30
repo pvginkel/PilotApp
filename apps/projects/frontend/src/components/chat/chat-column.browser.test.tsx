@@ -10,7 +10,7 @@ import { DateDivider } from '@/components/chat/session-separator';
 import { PersonMessage } from '@/components/chat/person-message';
 import { chatPeople } from '@/components/chat/people';
 import { ReplyBody } from '@/components/chat/reply';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { said, STARTED, Transcript, turnOf } from '@/testing/chat';
 import { mount } from '@/testing/mount';
 

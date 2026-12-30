@@ -11,9 +11,9 @@
 import { describe, expect, test } from 'vitest';
 import { page, type Locator } from 'vitest/browser';
 import { ReadyBox } from '@/components/shared/ready-box';
-import { boxOf, scrolled } from '@/testing/boxes';
+import { boxOf, scrolled } from 'pilot-ui/testing/boxes';
 import { Transcript } from '@/testing/chat';
-import { computedColour, coloursOf } from '@/testing/colours';
+import { computedColour, coloursOf } from 'pilot-ui/testing/colours';
 import { mount } from '@/testing/mount';
 import { scaleOf } from '@/testing/prose';
 

@@ -11,9 +11,9 @@
 
 import { expect, test, vi } from 'vitest';
 import { userEvent, type Locator } from 'vitest/browser';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { ended, recordsOf, said, sent } from '@/testing/chat-lines';
-import { held } from '@/testing/held';
+import { held } from 'pilot-ui/testing/held';
 import { chatOf, projectChat } from '@/testing/project-chat';
 
 /** The words in the field, a line break a newline. */

@@ -15,11 +15,11 @@ import { PhoneTabs } from '@/components/projects/phone-project';
 import { PlanDonut, PlanPage, StepButton } from '@/components/projects/plan-popover';
 import { DiscussContext } from '@/hooks/use-discuss';
 import type { ProjectHead } from '@/hooks/use-projects';
-import { boxOf, scrolled, textsOf, underMiddle } from '@/testing/boxes';
+import { boxOf, scrolled, textsOf, underMiddle } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { own } from '@/testing/own';
 import { inProgressLook, planNote, planTask, stepLook } from '@/testing/plan';
-import { tap } from '@/testing/touch';
+import { tap } from 'pilot-ui/testing/touch';
 
 type Task = ProjectHead['tasks'][number];
 

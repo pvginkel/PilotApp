@@ -12,13 +12,13 @@ import { page, userEvent } from 'vitest/browser';
 import type { useFlipPress } from '@/hooks/use-autopilot-flip';
 import type { ProjectHead } from '@/hooks/use-projects';
 import { expectAutopilotIcon } from '@/testing/autopilot-icon';
-import { boxOf, textsOf } from '@/testing/boxes';
-import { cssColour } from '@/testing/colours';
-import { held } from '@/testing/held';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
+import { cssColour } from 'pilot-ui/testing/colours';
+import { held } from 'pilot-ui/testing/held';
 import { mount } from '@/testing/mount';
 import { projectHead } from '@/testing/project';
 import { WholePhoneHead } from '@/testing/project-head';
-import { tap, tapOn } from '@/testing/touch';
+import { tap, tapOn } from 'pilot-ui/testing/touch';
 
 type OnFlip = Parameters<typeof useFlipPress>[1];
 

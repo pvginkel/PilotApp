@@ -7,7 +7,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import { lateRequest } from '@/lib/late-request';
 import { SignIn, type Renewal, type Verdict } from '@/lib/sign-in';
-import { advance, setDate, stopClock } from '@/testing/clock';
+import { advance, setDate, stopClock } from 'pilot-ui/testing/clock';
 
 const RENEWED: Renewal = { renewIn: 240 };
 

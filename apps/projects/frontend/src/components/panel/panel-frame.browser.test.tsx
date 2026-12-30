@@ -18,7 +18,7 @@ import { PanelDivider } from '@/components/panel/panel-divider';
 import { ProjectFrame } from '@/components/projects/project-frame';
 import { ProjectHeadFrame } from '@/components/projects/project-head';
 import { documentsIn, usePanel } from '@/hooks/use-panel';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { Box } from '@/testing/chat';
 import { CAMP, DocumentsOn } from '@/testing/documents-tab';
 import { draftOf, draftWrites, SLEEP_LINK } from '@/testing/draft';

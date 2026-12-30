@@ -6,7 +6,7 @@
  */
 
 import { expect, test } from 'vitest';
-import { textsOf } from '@/testing/boxes';
+import { textsOf } from 'pilot-ui/testing/boxes';
 import { classesIn, inline, trip } from '@/testing/document';
 import { feedOf } from '@/testing/feed';
 import { ADA } from '@/testing/on-timeline';

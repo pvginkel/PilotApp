@@ -9,7 +9,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import { page, type Locator } from 'vitest/browser';
 import type { TimelineItem } from '@/hooks/use-timeline';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { boxOfItem } from '@/testing/item-box';
 import { done, item } from '@/testing/timeline';
 import { writes } from '@/testing/writes';

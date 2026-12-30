@@ -11,7 +11,7 @@ import { userEvent } from 'vitest/browser';
 import type { ChatTranscript } from '@/hooks/use-chat-transcript';
 import { ended, lineIn, recordsOf, said, sent } from '@/testing/chat-lines';
 import { chatOf, IN_CAMP, OpenedChat, transcriptOf, WholeChatList } from '@/testing/chats';
-import { held } from '@/testing/held';
+import { held } from 'pilot-ui/testing/held';
 import { mount } from '@/testing/mount';
 import { own } from '@/testing/own';
 

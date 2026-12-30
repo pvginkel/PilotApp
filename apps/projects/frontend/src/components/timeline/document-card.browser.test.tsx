@@ -10,7 +10,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import { page, type Locator } from 'vitest/browser';
 import { DEFERRED, type BodyPart, type TimelineItem } from '@/hooks/use-timeline';
-import { textsOf } from '@/testing/boxes';
+import { textsOf } from 'pilot-ui/testing/boxes';
 import { lift } from '@/testing/chips';
 import { classesIn, documentIn, inline, PITCH, section, TENT, VAN } from '@/testing/document';
 import { boxOfItem } from '@/testing/item-box';

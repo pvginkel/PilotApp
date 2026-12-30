@@ -2,7 +2,7 @@
 
 import { describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { endFlash, feedOf } from '@/testing/feed';
 import { ADA } from '@/testing/on-timeline';
 import { block, item, option, PILOT, prose, timeline } from '@/testing/timeline';

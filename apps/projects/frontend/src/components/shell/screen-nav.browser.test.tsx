@@ -4,7 +4,7 @@
  */
 
 import { expect, test } from 'vitest';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { WholeTopBar } from '@/testing/heads';
 import { mount } from '@/testing/mount';
 

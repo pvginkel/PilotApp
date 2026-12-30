@@ -9,7 +9,7 @@ import { userEvent } from 'vitest/browser';
 import { Tint } from '@/components/shell/connection-tint';
 import { KeysList } from '@/components/shell/keys-list';
 import { AvatarMenu } from '@/components/shell/profile-menu';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { person } from '@/testing/people';
 import { ShellKeys } from '@/testing/shell-keys';

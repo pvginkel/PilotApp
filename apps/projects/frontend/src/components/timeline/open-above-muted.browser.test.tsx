@@ -7,7 +7,7 @@
 
 import { expect, test } from 'vitest';
 import { commands } from 'vitest/browser';
-import { coloursOf, cssColour } from '@/testing/colours';
+import { coloursOf, cssColour } from 'pilot-ui/testing/colours';
 import { feedOf } from '@/testing/feed';
 import { block, item, prose, timeline } from '@/testing/timeline';
 

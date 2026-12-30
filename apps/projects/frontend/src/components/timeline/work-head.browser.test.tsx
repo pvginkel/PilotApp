@@ -10,8 +10,8 @@ import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import type { TimelineItem } from '@/hooks/use-timeline';
 import { linker } from '@/lib/links';
-import { boxOf } from '@/testing/boxes';
-import { stopClock } from '@/testing/clock';
+import { boxOf } from 'pilot-ui/testing/boxes';
+import { stopClock } from 'pilot-ui/testing/clock';
 import { boxOfItem } from '@/testing/item-box';
 import { item, work } from '@/testing/timeline';
 

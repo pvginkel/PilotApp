@@ -7,7 +7,7 @@ import { ChatColumn } from '@/components/chat/chat-column';
 import { ReplyBody } from '@/components/chat/reply';
 import { useKeptLine } from '@/hooks/use-kept-line';
 import { useStickyBottom } from '@/hooks/use-sticky-bottom';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { Box, said, turnOf } from '@/testing/chat';
 import { mount } from '@/testing/mount';
 

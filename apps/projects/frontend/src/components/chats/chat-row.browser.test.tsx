@@ -10,11 +10,11 @@
 import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import type { ListedChat } from '@/hooks/use-chat-list';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { STARTED } from '@/testing/chat-lines';
 import { chatOf, IN_CAMP, WholeChatList } from '@/testing/chats';
-import { stopClock } from '@/testing/clock';
-import { cssColour } from '@/testing/colours';
+import { stopClock } from 'pilot-ui/testing/clock';
+import { cssColour } from 'pilot-ui/testing/colours';
 import { environment } from '@/testing/fleet';
 import { mount } from '@/testing/mount';
 

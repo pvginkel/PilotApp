@@ -13,9 +13,9 @@
 import { expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import type { TimelineItem } from '@/hooks/use-timeline';
-import { boxOf } from '@/testing/boxes';
-import { cssColour } from '@/testing/colours';
-import { held } from '@/testing/held';
+import { boxOf } from 'pilot-ui/testing/boxes';
+import { cssColour } from 'pilot-ui/testing/colours';
+import { held } from 'pilot-ui/testing/held';
 import { boxOfItem } from '@/testing/item-box';
 import { surveyed } from '@/testing/item-line';
 import { ADA, AT_PROJECT } from '@/testing/on-timeline';

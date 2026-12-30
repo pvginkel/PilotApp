@@ -9,7 +9,7 @@
 
 import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { ended, lineIn, recordsOf, said, sent, server } from '@/testing/chat-lines';
 import { chatOf, projectChat } from '@/testing/project-chat';
 

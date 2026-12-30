@@ -12,7 +12,7 @@ import { page, userEvent } from 'vitest/browser';
 import type { MenuAt } from '@/components/environments/env-menu';
 import { Row } from '@/components/environments/env-popup';
 import { PopSheet } from '@/components/shared/pop-sheet';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { envActs } from '@/testing/env-popup';
 import { environment } from '@/testing/fleet';
 import { mount } from '@/testing/mount';

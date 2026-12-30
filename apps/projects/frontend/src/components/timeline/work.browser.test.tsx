@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vitest';
 import { commands } from 'vitest/browser';
 import { Live } from '@/components/timeline/work';
-import { setDate, stopClock } from '@/testing/clock';
+import { setDate, stopClock } from 'pilot-ui/testing/clock';
 import { mount } from '@/testing/mount';
 
 const STARTED = '2026-10-20T09:00:00Z';

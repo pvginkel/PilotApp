@@ -8,7 +8,7 @@
 import { expect, test } from 'vitest';
 import { HeadEta } from '@/components/projects/project-head';
 import { EtaBadge } from '@/components/shared/eta-badge';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { projectHead, runningWork } from '@/testing/project';
 import { estimate } from '@/testing/timeline';

@@ -3,8 +3,8 @@
 import { expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { PlanPage } from '@/components/projects/plan-popover';
-import { boxOf } from '@/testing/boxes';
-import { cssColour } from '@/testing/colours';
+import { boxOf } from 'pilot-ui/testing/boxes';
+import { cssColour } from 'pilot-ui/testing/colours';
 import { mount } from '@/testing/mount';
 import { own } from '@/testing/own';
 import { planNote, planTask } from '@/testing/plan';

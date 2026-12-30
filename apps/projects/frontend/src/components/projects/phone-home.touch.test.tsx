@@ -15,12 +15,12 @@ import { Tint } from '@/components/shell/connection-tint';
 import { PhoneBody } from '@/components/shell/phone-frame';
 import { WindowFrame } from '@/components/shell/window-frame';
 import type { ProjectTab } from '@/hooks/use-projects';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { WholeHomeHead } from '@/testing/heads';
 import { mount } from '@/testing/mount';
 import { projectTab, Tile, WholeProjectList } from '@/testing/project-list';
 import { ShellKeys } from '@/testing/shell-keys';
-import { tap } from '@/testing/touch';
+import { tap } from 'pilot-ui/testing/touch';
 
 const PHONE = { width: 390, height: 844 };
 

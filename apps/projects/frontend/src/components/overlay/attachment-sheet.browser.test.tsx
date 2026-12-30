@@ -10,7 +10,7 @@ import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { AttachmentSheet } from '@/components/overlay/attachment-sheet';
 import type { TimelineItem } from '@/hooks/use-timeline';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { Opened } from '@/testing/sheet';
 import { attachment, item } from '@/testing/timeline';

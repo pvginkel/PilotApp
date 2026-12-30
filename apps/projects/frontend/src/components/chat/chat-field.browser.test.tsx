@@ -13,7 +13,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { page, userEvent, type Locator } from 'vitest/browser';
 import { ChatField, textOf, ThingChip, type ChipProps } from '@/components/chat/chat-field';
 import type { Thing } from '@/hooks/use-permalink';
-import { textsOf } from '@/testing/boxes';
+import { textsOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { itemOf, readOf, thing } from '@/testing/things';
 

@@ -10,7 +10,7 @@ import type { ComponentProps } from 'react';
 import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { DocumentsList } from '@/components/panel/documents-list';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { AT_PROJECT, InProject } from '@/testing/on-timeline';
 

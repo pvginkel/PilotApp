@@ -10,7 +10,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import { commands, page } from 'vitest/browser';
 import type { TimelineWrites } from '@/hooks/use-timeline-writes';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { classesIn, documentIn, inline, PITCH, trip } from '@/testing/document';
 import { BLOCK_MARGIN, feedOf } from '@/testing/feed';
 import { boxOfItem } from '@/testing/item-box';

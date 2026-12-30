@@ -17,7 +17,7 @@ import { EnvPickerSheet, type EnvPick } from '@/components/environments/env-pick
 import { usePickers } from '@/hooks/use-chat-screen';
 import { usePhone } from '@/hooks/use-phone';
 import type { FleetEnvironment } from '@/lib/fleet';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { Box } from '@/testing/chat';
 import { chatOf, OpenedChat, WholeChatList } from '@/testing/chats';
 import { pickerIn } from '@/testing/env-picker';

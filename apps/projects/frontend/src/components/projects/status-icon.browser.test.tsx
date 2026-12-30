@@ -14,8 +14,8 @@ import { useLocation } from '@tanstack/react-router';
 import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import { page, userEvent, type Locator } from 'vitest/browser';
 import type { ProjectTab } from '@/hooks/use-projects';
-import { cssColour } from '@/testing/colours';
-import { held } from '@/testing/held';
+import { cssColour } from 'pilot-ui/testing/colours';
+import { held } from 'pilot-ui/testing/held';
 import { mount } from '@/testing/mount';
 import { Column, projectTab, Tile } from '@/testing/project-list';
 

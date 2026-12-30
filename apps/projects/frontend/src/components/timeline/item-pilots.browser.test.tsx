@@ -14,7 +14,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import type { PilotsWork, TimelineItem } from '@/hooks/use-timeline';
 import type { TimelineWrites } from '@/hooks/use-timeline-writes';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { inline } from '@/testing/document';
 import { feedOf } from '@/testing/feed';
 import { boxOfItem } from '@/testing/item-box';

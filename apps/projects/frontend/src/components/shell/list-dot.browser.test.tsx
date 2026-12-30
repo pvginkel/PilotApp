@@ -10,8 +10,8 @@ import { page } from 'vitest/browser';
 import { DrawerButton } from '@/components/shell/drawer';
 import { HomeArrow } from '@/components/shell/home-head';
 import { TopBarFrame } from '@/components/shell/top-bar';
-import { boxOf } from '@/testing/boxes';
-import { cssColour } from '@/testing/colours';
+import { boxOf } from 'pilot-ui/testing/boxes';
+import { cssColour } from 'pilot-ui/testing/colours';
 import { mount } from '@/testing/mount';
 
 const drawer = { open: false, toggle: () => undefined };

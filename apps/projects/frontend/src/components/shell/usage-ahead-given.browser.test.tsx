@@ -10,7 +10,7 @@ import { expect, test, vi } from 'vitest';
 import type { Locator } from 'vitest/browser';
 import { UsageAhead } from '@/components/shell/usage-ahead';
 import type { Ahead } from '@/hooks/use-usage-ahead';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 
 type Kind = Ahead['offers'][number]['kind'];

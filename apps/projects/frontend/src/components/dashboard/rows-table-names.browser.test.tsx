@@ -2,7 +2,7 @@
 
 import { expect, test } from 'vitest';
 import { readState } from '@/lib/dashboard/state';
-import { textsOf } from '@/testing/boxes';
+import { textsOf } from 'pilot-ui/testing/boxes';
 import { ViewOn } from '@/testing/dash';
 import { answered, answerOf, row } from '@/testing/dashboard';
 import { mount } from '@/testing/mount';

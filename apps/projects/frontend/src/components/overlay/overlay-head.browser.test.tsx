@@ -12,7 +12,7 @@ import { NotebookText } from 'lucide-react';
 import { describe, expect, test, vi } from 'vitest';
 import { AttachmentSheet } from '@/components/overlay/attachment-sheet';
 import { ReadOnlyOverlay } from '@/components/overlay/read-only-overlay';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { ADA, AT_PROJECT, PROJECT_ID } from '@/testing/on-timeline';
 import { documentOf, Opened, sheetOf } from '@/testing/sheet';

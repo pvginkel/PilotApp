@@ -5,7 +5,7 @@ import { expect, test, vi } from 'vitest';
 import { CardHeadFrame } from '@/components/dashboard/card-head';
 import { AddMeasureBody, MeasureMenuBody } from '@/components/dashboard/measure-heads';
 import type { Words } from '@/lib/dashboard/describe';
-import { textsOf } from '@/testing/boxes';
+import { textsOf } from 'pilot-ui/testing/boxes';
 import { HeadedView } from '@/testing/dash';
 import { answerAt, figure, MEASURES, WORDS } from '@/testing/dashboard';
 import { mount } from '@/testing/mount';

@@ -3,7 +3,7 @@
 import { expect, test } from 'vitest';
 import { useState } from 'react';
 import { useHeld } from '@/hooks/use-held';
-import { advance, stopClock } from '@/testing/clock';
+import { advance, stopClock } from 'pilot-ui/testing/clock';
 import { mount } from '@/testing/mount';
 
 /** `useHeld`'s `HOLD_MS`. */

@@ -13,7 +13,7 @@ import { DraftEmpty } from '@/components/panel/draft-tab';
 import { PanelFrame, ScrollingBody } from '@/components/panel/panel';
 import { PanelDivider } from '@/components/panel/panel-divider';
 import { ProjectFrame } from '@/components/projects/project-frame';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { InProject } from '@/testing/on-timeline';
 

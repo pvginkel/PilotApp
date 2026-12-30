@@ -11,7 +11,7 @@ import { expect, test } from 'vitest';
 import { page, userEvent, type Locator } from 'vitest/browser';
 import { FilterPickerBody, ScopeBody } from '@/components/dashboard/scope';
 import { readState } from '@/lib/dashboard/state';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { ViewOn } from '@/testing/dash';
 import { answered, answerOf, row, WORDS } from '@/testing/dashboard';
 import { dragLine, useDrawerSlots } from '@/testing/drawer';

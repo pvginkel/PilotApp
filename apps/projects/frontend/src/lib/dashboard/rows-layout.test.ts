@@ -8,7 +8,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Measure } from '@/lib/dashboard/clip';
 import { layOut, type Layout, type Rows } from '@/lib/dashboard/rows-layout';
-import { stopClock } from '@/testing/clock';
+import { stopClock } from 'pilot-ui/testing/clock';
 import { answered, answerOf, row } from '@/testing/dashboard';
 
 /** Every character 6 pixels wide. */

@@ -10,7 +10,7 @@ import { expect, test, vi } from 'vitest';
 import type { EnvActs } from '@/hooks/use-env-acts';
 import { warningLines } from '@/lib/env-warnings';
 import { labelOf } from '@/lib/fleet';
-import { textsOf } from '@/testing/boxes';
+import { textsOf } from 'pilot-ui/testing/boxes';
 import { envPopup } from '@/testing/env-popup';
 import { environment } from '@/testing/fleet';
 

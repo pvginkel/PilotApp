@@ -10,8 +10,8 @@
 
 import { expect, test } from 'vitest';
 import { page, type Locator } from 'vitest/browser';
-import { boxOf } from '@/testing/boxes';
-import { stopClock } from '@/testing/clock';
+import { boxOf } from 'pilot-ui/testing/boxes';
+import { stopClock } from 'pilot-ui/testing/clock';
 import { inline, section } from '@/testing/document';
 import { feedOf } from '@/testing/feed';
 import { boxOfItem } from '@/testing/item-box';

@@ -17,7 +17,7 @@ import { DocTabLine, TabFace } from '@/components/projects/doc-tabs';
 import type { TabLine } from '@/hooks/use-doc-tabs';
 import type { ProjectHead } from '@/hooks/use-projects';
 import { linker } from '@/lib/links';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { newTabs } from '@/testing/new-tabs';
 import { planNote, planTask } from '@/testing/plan';

@@ -2,7 +2,7 @@
 
 import type { Locator } from 'vitest/browser';
 import type { ProjectHead } from '@/hooks/use-projects';
-import { cssColour } from '@/testing/colours';
+import { cssColour } from 'pilot-ui/testing/colours';
 
 type Task = ProjectHead['tasks'][number];
 type Note = ProjectHead['notes'][number];

@@ -15,7 +15,7 @@ import { SCRATCH, useViewTabMoves, useViewTabs, type ViewTab } from '@/hooks/use
 import { stateOf } from '@/lib/dashboard/queries';
 import { readState } from '@/lib/dashboard/state';
 import { faceOf } from '@/lib/dashboard/tab-face';
-import { textsOf } from '@/testing/boxes';
+import { textsOf } from 'pilot-ui/testing/boxes';
 import { InDash } from '@/testing/dash';
 import { DIMENSIONS, savedView, TIME, WORDS } from '@/testing/dashboard';
 import { mount } from '@/testing/mount';

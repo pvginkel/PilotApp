@@ -8,8 +8,8 @@
 import { expect, test } from 'vitest';
 import { ToastComponent, ToastStack } from '@/components/primitives/toast';
 import { serializeErrorDiagnostics } from '@/lib/utils/error-diagnostics';
-import { copies } from '@/testing/clipboard';
-import { stopClock } from '@/testing/clock';
+import { copies } from 'pilot-ui/testing/clipboard';
+import { stopClock } from 'pilot-ui/testing/clock';
 import { mount } from '@/testing/mount';
 
 test('an exception toast copies its diagnostics', async () => {

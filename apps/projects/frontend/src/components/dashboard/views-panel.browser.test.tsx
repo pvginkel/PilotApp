@@ -10,7 +10,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { NewViewPanel } from '@/components/dashboard/views-panel';
 import type { SavedView } from '@/lib/dashboard/queries';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { InDash } from '@/testing/dash';
 import { savedView, TIME, WORDS } from '@/testing/dashboard';
 import { mount } from '@/testing/mount';

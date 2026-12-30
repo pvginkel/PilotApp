@@ -15,10 +15,10 @@ import { ByList, CardHeadFrame, ColorList } from '@/components/dashboard/card-he
 import type { Words } from '@/lib/dashboard/describe';
 import type { Rows } from '@/lib/dashboard/rows-layout';
 import { isSeries, readState, writeState, type ViewState } from '@/lib/dashboard/state';
-import { textsOf } from '@/testing/boxes';
-import { copies } from '@/testing/clipboard';
-import { stopClock } from '@/testing/clock';
-import { cssColour } from '@/testing/colours';
+import { textsOf } from 'pilot-ui/testing/boxes';
+import { copies } from 'pilot-ui/testing/clipboard';
+import { stopClock } from 'pilot-ui/testing/clock';
+import { cssColour } from 'pilot-ui/testing/colours';
 import { HeadedView, ViewOn } from '@/testing/dash';
 import { answerAt, answered, answerOf, dimension, DIMENSIONS, row, WORDS } from '@/testing/dashboard';
 import { point, seriesAt, week } from '@/testing/dashboard-series';

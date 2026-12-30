@@ -8,7 +8,7 @@
 import { describe, expect, test } from 'vitest';
 import { commands, page } from 'vitest/browser';
 import type { BodyPart, TimelineItem } from '@/hooks/use-timeline';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { BLOCK_MARGIN, endFlash, feedOf, ITEM_MARGIN } from '@/testing/feed';
 import { newToasts } from '@/testing/mount';
 import { ADA } from '@/testing/on-timeline';

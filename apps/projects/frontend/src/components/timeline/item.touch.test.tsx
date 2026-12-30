@@ -1,7 +1,7 @@
 /** A done line's actions on a screen with no hover wider than a phone (F13.8): shown always. Under a mouse they are item.browser.test.tsx's and item-line-acts.browser.test.tsx's. */
 
 import { describe, expect, test } from 'vitest';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { lineOf, surveyed, TENT } from '@/testing/item-line';
 import { ADA } from '@/testing/on-timeline';
 import { done } from '@/testing/timeline';

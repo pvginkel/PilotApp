@@ -12,7 +12,7 @@ import { beforeEach, expect, test } from 'vitest';
 import { page, userEvent, type Locator } from 'vitest/browser';
 import { GoldBadges, GoldBar } from '@/components/shell/gold-bar';
 import type { Condition } from '@/hooks/use-conditions';
-import { stopClock } from '@/testing/clock';
+import { stopClock } from 'pilot-ui/testing/clock';
 import { FIVE_HOUR_HALT, OUTAGE, THAT_AFTERNOON, weekHalt } from '@/testing/conditions';
 import { mount } from '@/testing/mount';
 import { ShellKeys } from '@/testing/shell-keys';

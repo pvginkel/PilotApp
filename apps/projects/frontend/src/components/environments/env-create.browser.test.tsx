@@ -15,10 +15,10 @@ import { CreateView, type CreateProps } from '@/components/environments/env-crea
 import type { Refusal } from '@/hooks/use-env-acts';
 import type { RepoListing } from '@/hooks/use-repo-search';
 import type { FleetEnvironment } from '@/lib/fleet';
-import { boxOf, scrolled, textsOf } from '@/testing/boxes';
+import { boxOf, scrolled, textsOf } from 'pilot-ui/testing/boxes';
 import { envPopup } from '@/testing/env-popup';
 import { environment } from '@/testing/fleet';
-import { held } from '@/testing/held';
+import { held } from 'pilot-ui/testing/held';
 import { mount, newToasts } from '@/testing/mount';
 
 type ViewProps = ComponentProps<typeof CreateView>;

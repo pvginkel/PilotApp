@@ -2,7 +2,7 @@
 
 import { expect, test, vi } from 'vitest';
 import { shownAtEnd, useSeen, useShownAtEnd } from '@/hooks/use-seen';
-import { held } from '@/testing/held';
+import { held } from 'pilot-ui/testing/held';
 import { mount } from '@/testing/mount';
 
 const KEY = 'camping';

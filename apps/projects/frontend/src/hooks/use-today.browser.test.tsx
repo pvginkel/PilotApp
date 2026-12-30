@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { Time } from '@/components/shared/time';
 import { useToday } from '@/hooks/use-today';
 import { rowFormat } from '@/lib/utils/time-format';
-import { advance, stopClock } from '@/testing/clock';
+import { advance, stopClock } from 'pilot-ui/testing/clock';
 import { mount } from '@/testing/mount';
 
 const AT = '2026-10-20T09:00:00Z';

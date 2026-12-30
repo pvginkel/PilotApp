@@ -13,14 +13,14 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { page, type Locator } from 'vitest/browser';
 import { SwitchWarning } from '@/components/projects/autopilot';
 import type { ProjectHead } from '@/hooks/use-projects';
-import { boxOf, textsOf } from '@/testing/boxes';
-import { cssColour } from '@/testing/colours';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
+import { cssColour } from 'pilot-ui/testing/colours';
 import { mount } from '@/testing/mount';
 import { planNote, planTask } from '@/testing/plan';
 import { projectHead } from '@/testing/project';
 import { WholePhoneHead } from '@/testing/project-head';
 import { item, work } from '@/testing/timeline';
-import { tapOn } from '@/testing/touch';
+import { tapOn } from 'pilot-ui/testing/touch';
 
 const PHONE = { width: 390, height: 844 };
 /** A phone's zoom, its page's 32 px to the window's 30. */

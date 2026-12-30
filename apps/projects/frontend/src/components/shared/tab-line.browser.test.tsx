@@ -11,8 +11,8 @@ import { CalendarDays, MessageSquareText } from 'lucide-react';
 import { expect, test } from 'vitest';
 import { commands, page } from 'vitest/browser';
 import { TabLine } from '@/components/shared/tab-line';
-import { boxOf } from '@/testing/boxes';
-import { cssColour } from '@/testing/colours';
+import { boxOf } from 'pilot-ui/testing/boxes';
+import { cssColour } from 'pilot-ui/testing/colours';
 import { mount } from '@/testing/mount';
 
 const PHONE = { width: 390, height: 844 };

@@ -11,7 +11,7 @@ import { HeadPanelBody } from '@/components/dashboard/measure-heads';
 import type { Heads } from '@/hooks/use-measure-heads';
 import type { Words } from '@/lib/dashboard/describe';
 import type { ViewState } from '@/lib/dashboard/state';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { HeadedView } from '@/testing/dash';
 import { figure, MEASURES } from '@/testing/dashboard';
 import { ordered, seriesAt, WORDS } from '@/testing/dashboard-series';

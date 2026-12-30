@@ -15,9 +15,9 @@
 import { describe, expect, test, vi } from 'vitest';
 import { page, userEvent, type Locator } from 'vitest/browser';
 import { PlanPage } from '@/components/projects/plan-popover';
-import { boxOf } from '@/testing/boxes';
-import { copies } from '@/testing/clipboard';
-import { stopClock } from '@/testing/clock';
+import { boxOf } from 'pilot-ui/testing/boxes';
+import { copies } from 'pilot-ui/testing/clipboard';
+import { stopClock } from 'pilot-ui/testing/clock';
 import { documentIn, inline, section } from '@/testing/document';
 import { boxOfItem } from '@/testing/item-box';
 import { mount } from '@/testing/mount';

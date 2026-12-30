@@ -9,7 +9,7 @@ import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { HomeFrame } from '@/components/projects/phone-home';
 import { HomeTabLine } from '@/components/shell/home-tabs';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { chatOf, OpenedChat, WholeChatList } from '@/testing/chats';
 import { WholeHomeHead } from '@/testing/heads';
 import { mount } from '@/testing/mount';

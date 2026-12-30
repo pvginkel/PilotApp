@@ -15,7 +15,7 @@ import { HomeArrow } from '@/components/shell/home-head';
 import { PhoneBody } from '@/components/shell/phone-frame';
 import { WindowFrame } from '@/components/shell/window-frame';
 import { PhoneViewContext } from '@/hooks/use-phone-tab';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { trip } from '@/testing/document';
 import { mount } from '@/testing/mount';
 import { InProject, PROJECT_ID } from '@/testing/on-timeline';

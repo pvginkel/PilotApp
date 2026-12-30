@@ -4,9 +4,9 @@ import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { Play } from 'lucide-react';
 import { BusyIcon } from '@/components/shared/busy-icon';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
-import { tap } from '@/testing/touch';
+import { tap } from 'pilot-ui/testing/touch';
 
 test('on a phone, a button that starts Pilot’s work keeps its icon and never shows the mark, pointed at or tapped', async () => {
   await page.viewport(390, 844);

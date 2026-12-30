@@ -11,7 +11,7 @@
 
 import { expect, test } from 'vitest';
 import { documentsIn } from '@/hooks/use-panel';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { attached, CAMP, documentsTab } from '@/testing/documents-tab';
 import { AT_PROJECT } from '@/testing/on-timeline';
 import { timeline } from '@/testing/timeline';

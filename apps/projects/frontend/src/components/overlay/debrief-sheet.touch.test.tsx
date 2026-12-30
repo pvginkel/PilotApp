@@ -6,9 +6,9 @@
 
 import { expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { debriefOf, SECTIONS } from '@/testing/debrief';
-import { tap } from '@/testing/touch';
+import { tap } from 'pilot-ui/testing/touch';
 
 /** A phone's zoom, its page's 32 px to the window's 30. */
 const PHONE_ZOOM = 32 / 30;

@@ -9,7 +9,7 @@ import type { ReactNode } from 'react';
 import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { ConversationHeadFrame, NewChatTitles, PickedLine } from '@/components/chats/chat-screen';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { chatOf, IN_CAMP, OpenedChat, WholeChatList } from '@/testing/chats';
 import { environment } from '@/testing/fleet';
 import { mount } from '@/testing/mount';

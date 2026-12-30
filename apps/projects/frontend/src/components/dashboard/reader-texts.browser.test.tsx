@@ -8,8 +8,8 @@
 
 import { describe, expect, test } from 'vitest';
 import type { Locator } from 'vitest/browser';
-import { textsOf } from '@/testing/boxes';
-import { cssColour } from '@/testing/colours';
+import { textsOf } from 'pilot-ui/testing/boxes';
+import { cssColour } from 'pilot-ui/testing/colours';
 import { readerOf } from '@/testing/drawer';
 import { person } from '@/testing/people';
 import { at, call, conversation, event, lines, NO_DETAIL, result, shown, texts, tool, user } from '@/testing/reader';

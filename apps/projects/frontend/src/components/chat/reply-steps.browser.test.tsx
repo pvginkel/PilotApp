@@ -15,10 +15,10 @@ import { userEvent, type Locator } from 'vitest/browser';
 import { ReplySteps } from '@/components/chat/reply-steps';
 import { WorkingCue } from '@/components/chat/working-cue';
 import type { ClaudeLine } from '@/lib/chat/claude-lines';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { answered, called, said, turnOf } from '@/testing/chat';
-import { advance, stopClock } from '@/testing/clock';
-import { computedColour } from '@/testing/colours';
+import { advance, stopClock } from 'pilot-ui/testing/clock';
+import { computedColour } from 'pilot-ui/testing/colours';
 import { iconOf } from '@/testing/lines';
 import { mount } from '@/testing/mount';
 

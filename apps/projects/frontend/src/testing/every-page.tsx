@@ -10,12 +10,12 @@ import { ReadyBox } from '@/components/shared/ready-box';
 import { usePhone } from '@/hooks/use-phone';
 import { browserState, rememberInBrowser } from '@/lib/browser-state';
 import { startTheme } from '@/lib/theme';
-import { boxOf } from '@/testing/boxes';
-import { copies } from '@/testing/clipboard';
-import { stopClock } from '@/testing/clock';
+import { boxOf } from 'pilot-ui/testing/boxes';
+import { copies } from 'pilot-ui/testing/clipboard';
+import { stopClock } from 'pilot-ui/testing/clock';
 import { mount } from '@/testing/mount';
 import { pickSize } from '@/testing/size';
-import { tap } from '@/testing/touch';
+import { tap } from 'pilot-ui/testing/touch';
 
 export function onEveryPage() {
   describe('A window', windows);

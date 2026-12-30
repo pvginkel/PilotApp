@@ -9,8 +9,8 @@
 import { describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import type { ProjectHead } from '@/hooks/use-projects';
-import { textsOf } from '@/testing/boxes';
-import { held } from '@/testing/held';
+import { textsOf } from 'pilot-ui/testing/boxes';
+import { held } from 'pilot-ui/testing/held';
 import { mount, newToasts } from '@/testing/mount';
 import { projectHead } from '@/testing/project';
 import { WholeProjectHead } from '@/testing/project-head';

@@ -8,7 +8,7 @@
 import { expect, test } from 'vitest';
 import { StepButton } from '@/components/projects/plan-popover';
 import { goToPlan } from '@/hooks/use-plan-place';
-import { underMiddle } from '@/testing/boxes';
+import { underMiddle } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { own } from '@/testing/own';
 import { planNote, planTask } from '@/testing/plan';

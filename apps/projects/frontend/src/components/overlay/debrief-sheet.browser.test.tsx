@@ -12,8 +12,8 @@
 
 import { describe, expect, test } from 'vitest';
 import { commands, page, userEvent, type Locator } from 'vitest/browser';
-import { boxOf, scrolled, textsOf } from '@/testing/boxes';
-import { cssColour } from '@/testing/colours';
+import { boxOf, scrolled, textsOf } from 'pilot-ui/testing/boxes';
+import { cssColour } from 'pilot-ui/testing/colours';
 import { debriefOf, LONG, RUN, SECTIONS } from '@/testing/debrief';
 import { AT_PROJECT } from '@/testing/on-timeline';
 

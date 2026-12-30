@@ -12,7 +12,7 @@ import { useLocation } from '@tanstack/react-router';
 import { expect, test } from 'vitest';
 import { page, type Locator } from 'vitest/browser';
 import { Feed } from '@/components/timeline/timeline';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { AT_PROJECT, InProject } from '@/testing/on-timeline';
 import { SessionLog } from '@/testing/session-log';

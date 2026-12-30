@@ -14,8 +14,8 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { GoldBadges, GoldBar } from '@/components/shell/gold-bar';
 import type { Condition } from '@/hooks/use-conditions';
-import { textsOf } from '@/testing/boxes';
-import { advance, setDate, stopClock } from '@/testing/clock';
+import { textsOf } from 'pilot-ui/testing/boxes';
+import { advance, setDate, stopClock } from 'pilot-ui/testing/clock';
 import { mount } from '@/testing/mount';
 
 const MINUTE = 60_000;

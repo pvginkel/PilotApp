@@ -8,8 +8,8 @@
 import { describe, expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import type { TimelineWrites } from '@/hooks/use-timeline-writes';
-import { boxOf, textsOf } from '@/testing/boxes';
-import { held } from '@/testing/held';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
+import { held } from 'pilot-ui/testing/held';
 import { boxOfItem } from '@/testing/item-box';
 import { ADA } from '@/testing/on-timeline';
 import { own } from '@/testing/own';

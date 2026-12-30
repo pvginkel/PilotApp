@@ -12,7 +12,7 @@ import { commands, page } from 'vitest/browser';
 import type { ItemDocument } from '@/hooks/use-document';
 import type { TimelineItem } from '@/hooks/use-timeline';
 import { formatTime } from '@/lib/utils/time-format';
-import { scrolled, textsOf } from '@/testing/boxes';
+import { scrolled, textsOf } from 'pilot-ui/testing/boxes';
 import { documentOf, sheetOf } from '@/testing/sheet';
 import { block, option, prose } from '@/testing/timeline';
 

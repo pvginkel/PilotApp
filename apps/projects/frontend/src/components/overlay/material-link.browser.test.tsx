@@ -10,7 +10,7 @@ import { expect, test } from 'vitest';
 import { MaterialLink } from '@/components/overlay/material-link';
 import { Markdown } from '@/components/shared/markdown';
 import { linker } from '@/lib/links';
-import { textsOf } from '@/testing/boxes';
+import { textsOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { AT_PROJECT, InProject } from '@/testing/on-timeline';
 import { attachment, item, timeline } from '@/testing/timeline';

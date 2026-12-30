@@ -4,11 +4,11 @@ import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { Reference } from '@/components/shared/reference';
 import { pathOf } from '@/lib/permalinks';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { OnTimeline } from '@/testing/on-timeline';
 import { readOf, TENT } from '@/testing/things';
-import { tap } from '@/testing/touch';
+import { tap } from 'pilot-ui/testing/touch';
 
 test('A link of Pilot’s own on a phone has no popover, and a tap goes straight to the thing', async () => {
   await page.viewport(390, 844);

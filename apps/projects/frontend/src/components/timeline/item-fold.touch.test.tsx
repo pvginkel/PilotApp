@@ -2,10 +2,10 @@
 
 import { expect, test, vi } from 'vitest';
 import { page, type Locator } from 'vitest/browser';
-import { boxOf } from '@/testing/boxes';
+import { boxOf } from 'pilot-ui/testing/boxes';
 import { feedOf } from '@/testing/feed';
 import { item, prose, timeline } from '@/testing/timeline';
-import { tap } from '@/testing/touch';
+import { tap } from 'pilot-ui/testing/touch';
 import { writes } from '@/testing/writes';
 
 const LONG = Array.from({ length: 12 }, (_, index) => `Paragraph ${index + 1}: tie the tent down before the wind turns.`).join('\n\n');

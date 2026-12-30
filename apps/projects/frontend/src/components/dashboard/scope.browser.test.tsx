@@ -7,7 +7,7 @@
 
 import { expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { boxOf, textsOf } from '@/testing/boxes';
+import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { DIMENSIONS, dimension, WORDS } from '@/testing/dashboard';
 import { scopeOf } from '@/testing/scope';
 

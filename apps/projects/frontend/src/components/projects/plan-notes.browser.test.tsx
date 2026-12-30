@@ -10,7 +10,7 @@ import { userEvent } from 'vitest/browser';
 import { NotesButton } from '@/components/projects/plan-notes';
 import { DiscussContext } from '@/hooks/use-discuss';
 import type { ProjectHead } from '@/hooks/use-projects';
-import { textsOf } from '@/testing/boxes';
+import { textsOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { planNote } from '@/testing/plan';
 import { ShellKeys } from '@/testing/shell-keys';
