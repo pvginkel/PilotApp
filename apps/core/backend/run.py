@@ -4,15 +4,13 @@ import logging
 import os
 import threading
 
-from paste.translogger import TransLogger  # type: ignore[import-untyped]
-from waitress import serve
-
 from app import create_app
 from app.app import App
 from app.config import Settings
 from app.consts import DEFAULT_BACKEND_PORT
 from app.utils.lifecycle_coordinator import LifecycleEvent
 from app.utils.log_formatter import ExtraFieldFormatter, resolve_log_level
+from app.utils.production_server import make_production_server
 
 logger = logging.getLogger(__name__)
 
@@ -77,27 +75,14 @@ def main() -> None:
         lifecycle_coordinator.initialize()
 
         def runner() -> None:
-            # Production: Use Waitress WSGI server
-            wsgi = TransLogger(app, setup_console_handler=False)
-
             # Thread count balances concurrency with DB connection pool size.
             # With pool_size=20 + max_overflow=30 = 50 connections available,
             # we match Waitress threads to avoid silent connection pool queuing.
             threads = int(os.getenv("WAITRESS_THREADS", 50))
-            wsgi.logger.info(f"Using Waitress WSGI server with {threads} threads")
-            serve(
-                wsgi,
-                host=host,
-                port=port,
-                threads=threads,
-                # Keep reading a channel while its request runs, so a client
-                # that closes is seen at once: an SSE stream then ends on its
-                # next write, a heartbeat at the latest, not the third
-                channel_request_lookahead=1,
-                trusted_proxy="*",
-                trusted_proxy_count=1,
-                trusted_proxy_headers="x-forwarded-for x-forwarded-proto x-forwarded-host",
-            )
+            logger.info(f"Using Waitress WSGI server with {threads} threads")
+            server = make_production_server(app, host=host, port=port, threads=threads)
+            server.print_listen("Serving on http://{}:{}")
+            server.run()
 
         thread = threading.Thread(target=runner, daemon=True)
         thread.start()
