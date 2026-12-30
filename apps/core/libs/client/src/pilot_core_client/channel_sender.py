@@ -153,12 +153,13 @@ class ChannelSender:
         if self._thread.is_alive():
             self._thread.join(within)
 
-    def send(self, channel: str, name: str, data: Any) -> None:
+    def send(self, channel: str, name: str, data: Any) -> bool:
         """Send an event, or drop it where no web socket is open: `name` is what happened,
         and `data` any JSON. The app calls it once the change is saved that it tells of.
 
         One that is larger than a message may be is dropped too, and is in the log, as one
-        that Core drops is, with Core's words."""
+        that Core drops is, with Core's words. The answer is then False, open or not, so
+        that the app can send a smaller one in its place."""
         event = ChannelEventSchema(channel=channel, name=name, data=data)
         # Every character of it is one byte. Half of a character can go out so too.
         message = json.dumps(dict(event))
@@ -170,11 +171,11 @@ class ChannelSender:
                 len(message),
                 MAX_MESSAGE_BYTES,
             )
-            return
+            return False
         with self._changed:
             outbox = self._outbox
             if outbox is None or self._stopping:
-                return
+                return True
             if outbox.bytes + len(message) > self._room:
                 outbox.overran = True
                 self._outbox = None
@@ -182,6 +183,7 @@ class ChannelSender:
                 outbox.messages.append(message)
                 outbox.bytes += len(message)
             self._changed.notify_all()
+        return True
 
     def _run(self) -> None:
         behind_one = self._first_pause

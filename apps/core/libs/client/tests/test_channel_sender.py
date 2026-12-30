@@ -242,15 +242,17 @@ class TestWithoutCore:
 
 
 class TestAnEvent:
-    def test_one_over_the_limit_is_dropped_and_the_log_says_so(
+    def test_one_over_the_limit_is_dropped_and_the_log_and_the_answer_say_so(
         self, nobody: Core, caplog: pytest.LogCaptureFixture
     ) -> None:
         sender = ChannelSender(nobody, "ships")
         around = len('{"channel": "ships/7/log", "name": "grew", "data": ""}')
 
-        sender.send(LOG, "grew", "x" * (MAX_MESSAGE_BYTES - around))
+        assert sender.send(LOG, "grew", "x" * (MAX_MESSAGE_BYTES - around)) is True
         assert said(caplog) == []
-        sender.send(LOG, "grew", "x" * (MAX_MESSAGE_BYTES - around + 1))
+        assert (
+            sender.send(LOG, "grew", "x" * (MAX_MESSAGE_BYTES - around + 1)) is False
+        )
 
         assert said(caplog) == [
             "Dropped an event on the channel 'ships/7/log': it makes a message of"
