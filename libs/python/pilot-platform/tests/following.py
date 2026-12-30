@@ -131,5 +131,14 @@ def listening(app: "WSGIApplication", port: int = 0) -> Iterator[str]:
         # would take the sockets away from under it.
         trigger.pull_trigger(lambda: dispatcher.close(server))
         until(lambda: not server.active_channels)
-        trigger.pull_trigger(trigger.close)
+        # A pull queues what it is given before it writes to the pipe that wakes the loop.
+        # A loop that something else woke would close the pipe before that write.
+        pulled = threading.Event()
+
+        def close_the_trigger() -> None:
+            pulled.wait()
+            trigger.close()
+
+        trigger.pull_trigger(close_the_trigger)
+        pulled.set()
         thread.join()
