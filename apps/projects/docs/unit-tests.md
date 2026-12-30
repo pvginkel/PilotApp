@@ -367,11 +367,10 @@ one else's run reads:
 app=/work/PilotApp/apps/projects root=/work/scratch/unit-lab lab=/work/scratch/unit-lab/apps/projects
 mkdir -p $lab/backend/tests/fixtures && git init -q $root && git -C $root commit -q --allow-empty -m lab
 mkdir -p $root/.kubecoder && cp /work/PilotApp/.kubecoder/project.yaml $root/.kubecoder/
-rsync -a --exclude /node_modules --exclude /test-results $app/frontend $lab/
+rsync -a --exclude /frontend/test-results $app/frontend $lab/
 rsync -a $app/backend/openapi-cache $app/backend/dashboard-states $lab/backend/
 rsync -a $app/backend/tests/fixtures/raw $lab/backend/tests/fixtures/
 rsync -a --exclude node_modules --exclude test-results /work/PilotApp/libs/react $root/libs/
-ln -s $app/frontend/node_modules $lab/frontend/node_modules
 cat > $lab/frontend/lab.config.ts <<'END'
 import { mergeConfig } from 'vitest/config';
 import base from './vitest.config';
@@ -381,10 +380,11 @@ END
 cexec modern-app sh -c "cd $lab/frontend && pnpm vitest run --config lab.config.ts src/hooks/use-held.browser.test.tsx"
 ```
 
-Its packages are the checkout's, linked, so it bundles them into a cache of its own and serves files
-from outside its folder. It is laid out as the repository is, since some tests read the backend's
-files beside the frontend's, some of the tooling's read `.kubecoder/project.yaml` at the root, and the
-Vite config reads the library in `libs/react/` and asks git for a commit.
+Its packages are the checkout's, copied with it, so that a library changed in the copy is installed
+again there alone. It bundles them into a cache of its own and serves files from outside its folder. It
+is laid out as the repository is, since some tests read the backend's files beside the frontend's, some
+of the tooling's read `.kubecoder/project.yaml` at the root, and the Vite config reads the library in
+`libs/react/` and asks git for a commit.
 
 The copy is also where a test is tried on a slow page, by a line at the end of its setup's
 `beforeEach`: `await cdp().send('Emulation.setCPUThrottlingRate', { rate: 8 })`.
