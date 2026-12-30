@@ -113,8 +113,11 @@ def test_the_roots_own_suites_are_one_command_each_whatever_the_driver_says_and_
     run_verb: Callable[..., str], variables: dict[str, str]
 ) -> None:
     assert run_verb("root", waits="", **variables) == "uv run pytest"
-    for component in _of_the_root():
-        assert run_verb(component, waits="", **variables) == "uv run pytest"
+    for component, folder in _of_the_root().items():
+        react = (ROOT / folder / "package.json").exists()
+        # On one worker by its config, where a React library's is.
+        command = "pnpm test:unit" if react else "uv run pytest"
+        assert run_verb(component, waits="", **variables) == command
 
 
 @pytest.mark.parametrize(

@@ -1,6 +1,6 @@
 """What `run-suite` runs (`tools/suite_runner/`), the command of the build's Jobs: the
 suites of each app, in the app's own folders, and those of the root's own projects that
-need a service. `uv` and `pnpm` stand in for the suites here, and leave a report as the
+need a service or a browser. `uv` and `pnpm` stand in for the suites here, and leave a report as the
 suites do."""
 
 import os
@@ -14,6 +14,7 @@ from tools.suite_runner import ALL_SUITES, local
 
 CORE = "core-backend,core-frontend"
 PLATFORM = "libs/python/pilot-platform"
+UI = "libs/react/pilot-ui"
 
 _STAND_IN = """\
 #!/bin/sh
@@ -95,6 +96,7 @@ def test_by_default_it_runs_every_suite_each_in_its_own_folder(
         "apps/core/backend: uv run pytest",
         "apps/core/frontend: pnpm playwright test",
         f"{PLATFORM}: uv run pytest",
+        f"{UI}: pnpm test:unit --reporter=default",
         "moves: uv run pytest",
     ]
     # What the pipeline library counts them by.
@@ -110,6 +112,7 @@ def test_a_suite_has_a_name_of_the_pipelines_and_not_its_components() -> None:
         "core-backend",
         "core-frontend",
         "pilot-platform",
+        "pilot-ui",
         "moves",
     ]
 
@@ -126,12 +129,44 @@ def test_a_librarys_is_run_with_its_own_environment_and_nothing_of_an_app(
     ]
 
 
-@pytest.mark.parametrize("red", ["uv sync", "uv run pytest"])
-def test_a_librarys_step_that_fails_is_a_red_run(runner: Runner, red: str) -> None:
-    runner.reds(f"{PLATFORM}: {red}")
+def test_a_react_librarys_is_run_with_its_own_packages_and_a_browser(
+    runner: Runner,
+) -> None:
+    asked = ["--suite", "pilot-ui", "--retries", "2", "--max-failures", "10"]
+    assert runner.ends(*asked) == 0
 
-    assert runner.ends("--suite", "pilot-platform") == 1
+    assert runner.calls() == [
+        f"{UI}: pnpm install --frozen-lockfile --config.confirmModulesPurge=false",
+        f"{UI}: pnpm playwright install chromium",
+        f"{UI}: pnpm test:unit --reporter=default --reporter=junit --bail=10",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("suite", "red"),
+    [
+        ("pilot-platform", f"{PLATFORM}: uv sync"),
+        ("pilot-platform", f"{PLATFORM}: uv run pytest"),
+        ("pilot-ui", f"{UI}: pnpm install"),
+        ("pilot-ui", f"{UI}: pnpm test:unit"),
+    ],
+)
+def test_a_librarys_step_that_fails_is_a_red_run(
+    runner: Runner, suite: str, red: str
+) -> None:
+    runner.reds(red)
+
+    assert runner.ends("--suite", suite) == 1
     assert runner.ends() == 1
+
+
+def test_a_react_librarys_packages_that_do_not_install_leave_its_tests_out(
+    runner: Runner,
+) -> None:
+    runner.reds(f"{UI}: pnpm install")
+    runner.ends("--suite", "pilot-ui")
+
+    assert runner.calls("pnpm test:unit") == []
 
 
 def test_the_moves_are_run_with_the_environments_of_both_apps_backends(

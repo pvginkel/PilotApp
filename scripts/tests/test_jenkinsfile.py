@@ -244,12 +244,14 @@ def test_the_jobs_run_every_suite_of_run_suite_once() -> None:
 def test_only_the_frontends_two_jobs_of_todays_app_are_on_jenkins_nodes() -> None:
     placed = dict(re.findall(r"job: '(.+)',\n +nodes: '(.+)',", PIPELINE))
 
-    # Playwright has the cores of those nodes, and the unit suite after it.
+    # Playwright has the cores of those nodes, and the unit suite after it. Beside it
+    # another suite in a browser runs out of its time.
     assert placed == {
         "pilot-frontend-validation": "jenkins",
         "pilot-frontend-unit-validation": "jenkins",
         "pilot-core-validation": "other",
         "pilot-platform-validation": "other",
+        "pilot-ui-validation": "other",
         "pilot-moves-validation": "other",
     }
     [halves] = re.findall(r"job: job,\n +nodes: '(.+)',", PIPELINE)

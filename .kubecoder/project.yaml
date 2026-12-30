@@ -34,8 +34,9 @@ projects:
     # (scripts/tests/), whole, whatever the driver says changed: on one process,
     # so without the test suite lock, and with none of the driver's variables read.
     # The root also has `run-suite` (tools/suite_runner), CI's entry point to the
-    # suites of each app's backend and frontend, of pilot-platform and of the moves, which
-    # adds the JUnit XML, the retries and the ===SUITE_RESULT:=== markers that the build reads.
+    # suites of each app's backend and frontend, of the libraries in libs/ and of the moves,
+    # which adds the JUnit XML, the retries and the ===SUITE_RESULT:=== markers that the build
+    # reads.
     # It is no part of this verb: the components below run those same suites, once
     # each.
     test: cexec modern-app uv run pytest
@@ -56,6 +57,23 @@ projects:
       - cexec modern-app uv run ruff format --check .
       - cexec modern-app uv run mypy .
       - cexec modern-app uv run vulture src/ --min-confidence 80
+      - cexec modern-app uv run --project ../../.. python ../../../scripts/check-app-imports.py .
+
+  pilot-ui:
+    description: >-
+      pilot-ui, the React parts that every app's screen needs — a TypeScript package, a
+      pnpm project of its own that takes from no app. An app builds it in from its source,
+      so it has no build of its own.
+    cwd: libs/react/pilot-ui
+    setup:
+      - cexec modern-app pnpm install --frozen-lockfile --config.confirmModulesPurge=false
+      - cexec modern-app pnpm playwright install chromium
+    # Whole, on one worker and with no lock: it is over in seconds, in Node and in
+    # headless Chromium, with no service. The build runs it as the suite `pilot-ui` of
+    # `run-suite`.
+    test: cexec modern-app pnpm test:unit
+    lint:
+      - cexec modern-app pnpm check
       - cexec modern-app uv run --project ../../.. python ../../../scripts/check-app-imports.py .
 
   moves:

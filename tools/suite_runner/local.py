@@ -1,13 +1,13 @@
 """Local suite runner — runs the test suites of the apps' backends and frontends, and
-of the root's own projects that need a service for theirs.
+of the root's own projects that need a service or a browser for theirs.
 
 The same command runs locally and in CI (the Jenkinsfile's validation Jobs,
 each with its --suite).
 
 The suites are today's app's, backend, frontend-unit and frontend, Core's,
-core-backend and core-frontend, since its frontend has no unit suite, and two of
-no app: that of the library in libs/python/, pilot-platform, and that of the moves
-of data from one app to another, moves.
+core-backend and core-frontend, since its frontend has no unit suite, and three of
+no app: those of the libraries in libs/, pilot-platform and pilot-ui, and that of the
+moves of data from one app to another, moves.
 
 Flow, one app after the other, each step for the suites that need it. A suite
 of today's app's stands here for Core's of the same kind too:
@@ -42,17 +42,18 @@ dist/ a test-mode build; .dockerignore keeps dist/ out of the image, whose
 build stays plain. A direct `pnpm playwright test` stays on the Vite dev
 server.
 
-The suites of no app come after the apps': the project is installed (uv), and for
+The suites of no app come after the apps'. A Python project is installed (uv), and for
 the moves both apps' backends too, whose migrations it runs. Then comes its pytest,
-which waits for its service by itself.
+which waits for its service by itself. Of a React one, pilot-ui, the npm deps and the
+browser are installed, as a frontend's are, and then come its unit tests (Vitest).
 
 --backend-args, --frontend-args and --workers are for the suites backend and
 frontend alone. Core's two run whole, its Playwright on the config's one
 worker, and so do those of no app: they are over in seconds.
 
 The build cache (--build-cache, or BUILD_CACHE=true, which CI sets) restores
-the frontend's pnpm store before the install and uploads it after a miss,
-keyed on the frontend's pnpm-lock.yaml. scripts/build-cache-get.sh and -put.sh are
+the pnpm store of a frontend or of a React library before the install and uploads it
+after a miss, keyed on its pnpm-lock.yaml. scripts/build-cache-get.sh and -put.sh are
 copies of the Jenkins chart's (HomelabAppsDeploy, jenkins/chart/scripts/).
 
 Playwright's worker count is --workers, or PLAYWRIGHT_WORKERS, which CI sets
@@ -101,7 +102,7 @@ APP_NAME = "PilotApp"
 HAS_PYTHON313 = shutil.which("python3.13") is not None
 
 # The cache key is <prefix>-<sha256 of the lockfile>.tgz, so one prefix serves
-# every app: the same lockfile makes the same store.
+# every project: the same lockfile makes the same store.
 BUILD_CACHE_PREFIX = "pnpm"
 
 
@@ -167,7 +168,7 @@ examples:
                              "output mode (default: a temporary directory)")
     parser.add_argument("--build-cache", action="store_true",
                         default=os.environ.get("BUILD_CACHE") == "true",
-                        help="Restore the frontend's pnpm store from the Jenkins build cache and "
+                        help="Restore the pnpm store from the Jenkins build cache and "
                              "upload it after a miss (default: on when BUILD_CACHE=true, as in CI)")
     args = parser.parse_args(argv)
 
@@ -180,8 +181,7 @@ examples:
 
     args.full = args.output_mode == "full"
 
-    # Absolute: pytest runs in the app's backend/ or in the folder of a project of no
-    # app, Vitest and Playwright in the app's frontend/.
+    # Absolute: each suite runs in the folder of its own project.
     if args.junitxml_dir:
         args.junitxml_dir = str(Path(args.junitxml_dir).resolve())
         Path(args.junitxml_dir).mkdir(parents=True, exist_ok=True)
@@ -221,11 +221,12 @@ def _install_cmd(cmd, *, cwd, timeout=120, env=None):
 # Build cache
 # ---------------------------------------------------------------------------
 
-def _pnpm_store_path(frontend):
-    """The store the frontend's pnpm installs into, or None if pnpm can't say."""
+def _pnpm_store_path(folder):
+    """The store the pnpm of the project in the folder installs into, or None if pnpm
+    can't say."""
     try:
         result = subprocess.run(
-            ["pnpm", "store", "path"], cwd=frontend, capture_output=True, text=True, timeout=60,
+            ["pnpm", "store", "path"], cwd=folder, capture_output=True, text=True, timeout=60,
         )
     except subprocess.TimeoutExpired:
         return None
@@ -233,12 +234,12 @@ def _pnpm_store_path(frontend):
     return path if result.returncode == 0 and path else None
 
 
-def _build_cache(action, frontend, store_path):
+def _build_cache(action, folder, store_path):
     """Get or put the pnpm store. A failure only costs time, so it is no step result."""
     script = SCRIPTS_DIR / f"build-cache-{action}.sh"
     ok, _detail = _install_cmd(
         ["sh", str(script), BUILD_CACHE_PREFIX, "pnpm-lock.yaml", store_path],
-        cwd=frontend, timeout=300,
+        cwd=folder, timeout=300,
     )
     return ok
 
@@ -287,7 +288,7 @@ def _run_pytest(args, report_dir, suite, folder, extra, results):
 
 
 # ---------------------------------------------------------------------------
-# Frontend
+# TypeScript: a frontend, or a React library of no app
 # ---------------------------------------------------------------------------
 
 def _skip(steps, why, results):
@@ -297,46 +298,46 @@ def _skip(steps, why, results):
         results.append(StepResult(step, False, f"Skipped ({why})", None))
 
 
-def _install_frontend(args, app, results):
-    """Install the frontend's npm deps, through the build cache when it is on, and record it.
+def _install_npm(args, name, folder, results):
+    """Install the npm deps of the project in the folder, through the build cache when it
+    is on, and record it.
 
     Returns success.
     """
-    frontend = app.folder / "frontend"
     cache_store = None
     cache_hit = False
-    if args.build_cache and frontend.is_dir():
+    if args.build_cache:
         col = progress_start("Restoring pnpm store from build cache")
-        cache_store = _pnpm_store_path(frontend)
-        cache_hit = bool(cache_store) and _build_cache("get", frontend, cache_store)
+        cache_store = _pnpm_store_path(folder)
+        cache_hit = bool(cache_store) and _build_cache("get", folder, cache_store)
         if cache_hit:
             progress_end(True, col)
         else:
             progress_skip(col)
 
-    # The frontend is a standalone pnpm project (its own lockfile), not a
+    # Each is a standalone pnpm project (its own lockfile), not a
     # workspace member — install it in its own directory.
-    col = progress_start(f"Installing {app.frontend} dependencies")
+    col = progress_start(f"Installing {name} dependencies")
     pnpm_install = ["pnpm", "install", "--frozen-lockfile", "--config.confirmModulesPurge=false"]
-    ok, detail = _install_cmd(pnpm_install, cwd=frontend, timeout=600)
+    ok, detail = _install_cmd(pnpm_install, cwd=folder, timeout=600)
     frozen_ok = ok
     if not ok:
         ok, detail = _install_cmd(
             ["pnpm", "install", "--config.confirmModulesPurge=false"],
-            cwd=frontend, timeout=600,
+            cwd=folder, timeout=600,
         )
     progress_end(ok, col)
-    results.append(StepResult(f"{app.frontend} install", ok, detail, None))
+    results.append(StepResult(f"{name} install", ok, detail, None))
 
     # Only a frozen install's store is the one the lockfile's hash names.
     if cache_store and frozen_ok and not cache_hit:
         col = progress_start("Uploading pnpm store to build cache")
-        progress_end(_build_cache("put", frontend, cache_store), col)
+        progress_end(_build_cache("put", folder, cache_store), col)
 
     return ok
 
 
-def _install_browser(app, results):
+def _install_browser(name, folder, results):
     """Install the Chromium build the installed Playwright pins, for the unit tests and for
     Playwright, and record it.
 
@@ -344,12 +345,12 @@ def _install_browser(app, results):
     browser, so every CI run downloads it. The suites run without it too, and go red by
     themselves.
     """
-    col = progress_start(f"Installing {app.frontend} browser")
+    col = progress_start(f"Installing {name} browser")
     ok, detail = _install_cmd(
-        ["pnpm", "playwright", "install", "chromium"], cwd=app.folder / "frontend", timeout=900
+        ["pnpm", "playwright", "install", "chromium"], cwd=folder, timeout=900
     )
     progress_end(ok, col)
-    results.append(StepResult(f"{app.frontend} browser", ok, detail, None))
+    results.append(StepResult(f"{name} browser", ok, detail, None))
 
 
 def _generate_and_run_vitest(args, report_dir, app, results):
@@ -366,7 +367,9 @@ def _generate_and_run_vitest(args, report_dir, app, results):
     if not ok:
         _skip([f"{app.frontend} unit"], "API client failed", results)
         return False
-    return _run_vitest(args, report_dir, app, results)
+    return _run_vitest(
+        args, report_dir, app.frontend_unit, app.frontend, app.folder / "frontend", results
+    )
 
 
 def _build_and_run_playwright(args, report_dir, app, extra, results):
@@ -389,22 +392,23 @@ def _build_and_run_playwright(args, report_dir, app, extra, results):
     return _run_playwright(args, report_dir, app, extra, results)
 
 
-def _run_vitest(args, report_dir, app, results):
-    """Run the frontend's unit tests, in Node and in the Playwright browser, and record it.
+def _run_vitest(args, report_dir, suite, name, folder, results):
+    """Run the unit tests of the project in the folder, in Node and in the Playwright
+    browser, and record it.
 
     Returns success.
     """
-    report = report_dir / f"{app.frontend_unit}.xml"
+    report = report_dir / f"{suite}.xml"
     report.unlink(missing_ok=True)
     cmd = ["pnpm", "test:unit", "--reporter=default", "--reporter=junit",
            f"--outputFile.junit={report}"]
     if args.max_failures is not None:
         cmd.append(f"--bail={args.max_failures}")
 
-    col = progress_start(f"Running {app.frontend} unit tests")
-    ok, detail, peak_mb = _run_cmd(cmd, cwd=app.folder / "frontend", timeout=2700)
+    col = progress_start(f"Running {name} unit tests")
+    ok, detail, peak_mb = _run_cmd(cmd, cwd=folder, timeout=2700)
     progress_end(ok, col)
-    results.append(StepResult(f"{app.frontend} unit", ok, detail, peak_mb,
+    results.append(StepResult(f"{name} unit", ok, detail, peak_mb,
                               failed_tests=_extract_vitest_failures,
                               counts=report_counts(report)))
     return ok
@@ -462,12 +466,12 @@ def _test_frontend(args, report_dir, app, extra, results):
         return False
 
     unit, playwright = (suite in args.suites for suite in (app.frontend_unit, app.frontend))
-    if not _install_frontend(args, app, results):
+    if not _install_npm(args, app.frontend, frontend, results):
         _skip(([f"{app.frontend} unit"] if unit else [])
               + ([f"{app.frontend} build", f"{app.frontend} playwright"] if playwright else []),
               "install failed", results)
         return False
-    _install_browser(app, results)
+    _install_browser(app.frontend, frontend, results)
 
     ok = True
     if unit:
@@ -527,6 +531,14 @@ def _test_of_no_app(args, report_dir, project, results):
     """
     if project.suite not in args.suites:
         return True
+    if project.is_react:
+        if not _install_npm(args, project.suite, project.folder, results):
+            _skip([f"{project.suite} unit"], "install failed", results)
+            return False
+        _install_browser(project.suite, project.folder, results)
+        return _run_vitest(
+            args, report_dir, project.suite, project.suite, project.folder, results
+        )
     installed = [_install_python(project.suite, project.folder, results)]
     installed += [
         _install_python(app.backend, app.folder / "backend", results) for app in project.beside

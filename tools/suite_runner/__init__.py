@@ -28,17 +28,23 @@ APPS = [
 
 
 class OfNoApp(NamedTuple):
-    """A Python project of the root's whose suite needs a service, as a library of the
-    top-level libs/, and the name of that suite."""
+    """A project of the root's that has a suite here, as a library of the top-level
+    libs/, and the name of that suite: a Python one whose suite needs a service, or a
+    React one, whose suite needs a browser."""
 
     folder: Path
     suite: str
     beside: tuple[App, ...] = ()
     """The apps whose backends the suite runs."""
 
+    @property
+    def is_react(self) -> bool:
+        return (self.folder / "package.json").is_file()
+
 
 OF_NO_APP = [
     OfNoApp(REPO_ROOT / "libs" / "python" / "pilot-platform", "pilot-platform"),
+    OfNoApp(REPO_ROOT / "libs" / "react" / "pilot-ui", "pilot-ui"),
     OfNoApp(REPO_ROOT / "moves", "moves", beside=tuple(APPS)),
 ]
 ALL_SUITES = [

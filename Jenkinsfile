@@ -8,7 +8,7 @@
 //   - Core's: its two suites in one Job, and the pilot-core and pilot-core-ui images.
 //   - Core's libraries': in the pod, the tests of its client package, and no image.
 //   - The root's: in the pod, the tests of the repository's own scripts, and in a Job each those of
-//     pilot-platform, the library in libs/python/, and those of the moves of data in moves/.
+//     pilot-platform and pilot-ui, the libraries in libs/, and those of the moves of data in moves/.
 //
 // A part runs, whole, where something of it changed since the last green build, or a library that it
 // uses, and the build's page says which ones did and why. Any other build than a push's runs them all.
@@ -496,6 +496,34 @@ pipeline {
                                     ]],
                                 ],
                                 env: [:],
+                                secrets: [],
+                            )
+                        }
+                    }
+                }
+
+                // The React library's tests need a browser, which the pod has none of, and no service. Beside
+                // Playwright on the Jenkins nodes they would get too little CPU, as the frontend's unit tests
+                // did. They can't wait for its end as those do, since only a build that runs the projects' part
+                // has a Playwright's. So they are off those nodes, on one core, and the times that their
+                // settings give a test are sized for a busy node (libs/react/pilot-ui/vitest.config.ts).
+                stage('Test pilot-ui') {
+                    when {
+                        expression { plan.parts.contains('root') }
+                    }
+                    steps {
+                        script {
+                            modernApp.testSuites(
+                                job: 'pilot-ui-validation',
+                                nodes: 'other',
+                                cpu: [request: '100m', limit: '1'],
+                                install: 'uv sync --locked --no-dev',
+                                run: 'uv run --no-sync',
+                                suites: ['pilot-ui'],
+                                services: [],
+                                env: [
+                                    BUILD_CACHE: 'true',
+                                ],
                                 secrets: [],
                             )
                         }
