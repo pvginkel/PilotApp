@@ -37,14 +37,16 @@ class Ended(NamedTuple):
 
 def _run(app: Path, *command: str, **settings: str) -> Ended:
     """A command in an app's own environment, with these settings and none of the
-    suite's but uv's."""
+    suite's but uv's. Quiet, so that what it says is the command's alone: uv first
+    brings the environment up to date where its project has changed, and would tell
+    of that in the same output."""
     ours = {
         name: value
         for name, value in os.environ.items()
         if name in ("PATH", "HOME", "LANG") or name.startswith("UV_")
     }
     ended = subprocess.run(
-        ["uv", "run", *command],
+        ["uv", "run", "--quiet", *command],
         cwd=app,
         env=ours | settings,
         stdout=subprocess.PIPE,
