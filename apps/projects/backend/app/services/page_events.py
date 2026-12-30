@@ -12,6 +12,7 @@ from typing import Any
 
 from app.services.core_channels import CoreChannels
 from app.services.sse_connection_manager import SSEConnectionManager, Target
+from app.services.task_service import TaskCaller, task_event_target
 
 
 class PageEvents:
@@ -47,3 +48,13 @@ class PageEvents:
             self._manager.send_event(target, payload, event_name, service_type)
         if channel is not None:
             self._channels.send(channel, event_name, payload)
+
+    def send_task_event(self, caller: TaskCaller, payload: dict[str, Any]) -> None:
+        """Send a task's event to whoever started the task: on today's stream."""
+        self.send(
+            [task_event_target(caller.subject)],
+            payload,
+            "task_event",
+            "task",
+            channel=None,
+        )

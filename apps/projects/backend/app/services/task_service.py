@@ -2,7 +2,9 @@ import logging
 import threading
 import traceback
 import uuid
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
@@ -18,11 +20,7 @@ from app.schemas.task_schema import (
     TaskStatus,
 )
 from app.services.base_task import BaseTask
-from app.services.sse_connection_manager import (
-    LOCAL_ADMIN_TARGET,
-    SSEConnectionManager,
-    Target,
-)
+from app.services.sse_connection_manager import LOCAL_ADMIN_TARGET, Target
 from app.utils.lifecycle_coordinator import LifecycleCoordinatorProtocol, LifecycleEvent
 
 # Task shutdown metric -- owned by TaskService because it knows the
@@ -35,8 +33,25 @@ ACTIVE_TASKS_AT_SHUTDOWN = Gauge(
 logger = logging.getLogger(__name__)
 
 
+@dataclass(frozen=True)
+class TaskCaller:
+    """Who started a task. Its events are for them, and never for everyone."""
+
+    subject: str | None
+    """Their OIDC subject, None where the task belongs to nobody."""
+    request_id: str | None = None
+    """The id that their page gave as it asked for the task, None where it gave none. The
+    page knows it before the task's own id, and can listen by it from before the first
+    event."""
+
+
+type SendTaskEvent = Callable[[TaskCaller, dict[str, Any]], None]
+"""How a task's event, `TaskEvent`'s shape, gets to the task's caller: the app's to say, which
+knows the ways to its pages."""
+
+
 def task_event_target(caller_subject: str | None) -> Target:
-    """Where a task's events go: to its caller, never to everyone.
+    """Which SSE connections a task's events go to: its caller's, never everyone's.
 
     A task without a subject sends to the local admin only: with sign-in off
     that is every connection, and with it on it is nobody. This matches who may read the task through ``/api/projects/ui/tasks``.
@@ -47,17 +62,12 @@ def task_event_target(caller_subject: str | None) -> Target:
 
 
 class TaskProgressHandle:
-    """Implementation of ProgressHandle for sending updates via SSE."""
+    """Implementation of ProgressHandle for sending updates to the task's caller."""
 
-    def __init__(
-        self,
-        task_id: str,
-        sse_connection_manager: SSEConnectionManager,
-        target: Target,
-    ):
+    def __init__(self, task_id: str, send_event: SendTaskEvent, caller: TaskCaller):
         self.task_id = task_id
-        self.sse_connection_manager = sse_connection_manager
-        self.target = target
+        self.send_event = send_event
+        self.caller = caller
         self.progress = 0.0
         self.progress_text = ""
 
@@ -81,7 +91,7 @@ class TaskProgressHandle:
         self._send_progress_event(TaskProgressUpdate(text=text, value=value, data=data))
 
     def _send_progress_event(self, progress: TaskProgressUpdate) -> None:
-        """Send progress update event to the task's target."""
+        """Send progress update event to the task's caller."""
         event = TaskEvent(
             event_type=TaskEventType.PROGRESS_UPDATE,
             task_id=self.task_id,
@@ -89,12 +99,7 @@ class TaskProgressHandle:
         )
         try:
             # Use mode='json' to serialize datetime to ISO format string
-            self.sse_connection_manager.send_event(
-                self.target,
-                event.model_dump(mode="json"),
-                event_name="task_event",
-                service_type="task",
-            )
+            self.send_event(self.caller, event.model_dump(mode="json"))
         except Exception as e:
             # If sending fails, log warning and continue
             logger.warning(
@@ -103,12 +108,12 @@ class TaskProgressHandle:
 
 
 class TaskService:
-    """Service for managing background tasks with SSE progress updates."""
+    """Service for managing background tasks with progress updates."""
 
     def __init__(
         self,
         lifecycle_coordinator: LifecycleCoordinatorProtocol,
-        sse_connection_manager: SSEConnectionManager,
+        send_event: SendTaskEvent,
         max_workers: int = 4,
         task_timeout: int = 300,
         cleanup_interval: int = 600,
@@ -117,7 +122,7 @@ class TaskService:
 
         Args:
             lifecycle_coordinator: Coordinator for lifecycle events and graceful shutdown
-            sse_connection_manager: SSEConnectionManager that delivers task events
+            send_event: Sends each event of a task to its caller
             max_workers: Maximum number of concurrent tasks
             task_timeout: Task execution timeout in seconds
             cleanup_interval: How often to clean up completed tasks in seconds
@@ -126,7 +131,7 @@ class TaskService:
         self.task_timeout = task_timeout
         self.cleanup_interval = cleanup_interval  # 10 minutes in seconds
         self.lifecycle_coordinator = lifecycle_coordinator
-        self.sse_connection_manager = sse_connection_manager
+        self.send_event = send_event
         self._tasks: dict[str, TaskInfo] = {}
         self._task_instances: dict[str, BaseTask] = {}
         self._executor = ThreadPoolExecutor(max_workers=max_workers)
@@ -166,6 +171,7 @@ class TaskService:
         self,
         task: BaseTask,
         caller_subject: str | None = None,
+        request_id: str | None = None,
         **kwargs: Any,
     ) -> TaskStartResponse:
         """
@@ -180,6 +186,8 @@ class TaskService:
                 through ``/api/projects/ui/tasks``. When None, the task belongs to
                 nobody with OIDC on, so its events go to nobody; with OIDC
                 off they go to the local admin. Events are never broadcast.
+            request_id: The id that the caller's page gave as it asked, where it
+                gave one (see ``TaskCaller``).
             **kwargs: Task-specific parameters
 
         Returns:
@@ -212,32 +220,26 @@ class TaskService:
 
             # Submit task to thread pool
             self._executor.submit(
-                self._execute_task, task_id, task, kwargs, caller_subject
+                self._execute_task,
+                task_id,
+                task,
+                kwargs,
+                TaskCaller(caller_subject, request_id),
             )
 
         logger.info(f"Started task {task_id} of type {type(task).__name__}")
 
         return TaskStartResponse(task_id=task_id, status=TaskStatus.PENDING)
 
-    def _send_task_event(self, event: TaskEvent, target: Target) -> None:
-        """Send a task event to the task's target.
+    def _send_task_event(self, event: TaskEvent, caller: TaskCaller) -> None:
+        """Send a task event to the task's caller.
 
         Args:
             event: Task event to send
-            target: Where the task's events go (see ``task_event_target``)
+            caller: Who started the task
         """
         # Use mode='json' to serialize datetime to ISO format string
-        success = self.sse_connection_manager.send_event(
-            target,
-            event.model_dump(mode="json"),
-            event_name="task_event",
-            service_type="task",
-        )
-
-        if not success:
-            logger.debug(
-                f"Task event {event.event_type} reached no connection ({target!r})"
-            )
+        self.send_event(caller, event.model_dump(mode="json"))
 
     def get_task_status(self, task_id: str) -> TaskInfo | None:
         """Get current status of a task."""
@@ -296,10 +298,9 @@ class TaskService:
         task_id: str,
         task: BaseTask,
         kwargs: dict[str, Any],
-        caller_subject: str | None = None,
+        caller: TaskCaller,
     ) -> None:
         """Execute a task in a background thread."""
-        target = task_event_target(caller_subject)
         try:
             # A task cancelled before a worker took it never runs
             with self._lock:
@@ -314,12 +315,10 @@ class TaskService:
                 task_id=task_id,
                 data=None,
             )
-            self._send_task_event(start_event, target)
+            self._send_task_event(start_event, caller)
 
             # Create progress handle
-            progress_handle = TaskProgressHandle(
-                task_id, self.sse_connection_manager, target
-            )
+            progress_handle = TaskProgressHandle(task_id, self.send_event, caller)
 
             # Execute the task
             result = task.execute(progress_handle, **kwargs)
@@ -339,7 +338,7 @@ class TaskService:
                         task_id=task_id,
                         data=result.model_dump() if result else None,
                     )
-                    self._send_task_event(completion_event, target)
+                    self._send_task_event(completion_event, caller)
 
                     logger.info(f"Task {task_id} completed successfully")
 
@@ -364,7 +363,7 @@ class TaskService:
                 task_id=task_id,
                 data={"error": error_msg, "traceback": error_trace},
             )
-            self._send_task_event(failure_event, target)
+            self._send_task_event(failure_event, caller)
 
         finally:
             # On every way out, a cancelled task's included: a shutdown

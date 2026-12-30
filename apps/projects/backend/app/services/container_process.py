@@ -652,7 +652,7 @@ class ProcessLayer(containers.DeclarativeContainer):
     task_service = providers.Singleton(
         TaskService,
         lifecycle_coordinator=lifecycle_coordinator,
-        sse_connection_manager=sse_connection_manager,
+        send_event=page_events.provided.send_task_event,
         max_workers=config.provided.task_max_workers,
         task_timeout=config.provided.task_timeout_seconds,
         cleanup_interval=config.provided.task_cleanup_interval_seconds,
