@@ -3,7 +3,7 @@
 from typing import Any
 
 import httpx
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, RootModel, ValidationError
 
 from pilot_core_client.app_token import (
     AppTokenRequestSchema,
@@ -12,6 +12,7 @@ from pilot_core_client.app_token import (
 )
 from pilot_core_client.apps import AppSchema, AppsSchema, AppTellingSchema
 from pilot_core_client.errors import RefusedError, UnavailableError
+from pilot_core_client.lists import BadgesSchema, ConditionsSchema
 from pilot_core_client.people import UserSchema, UsersQuerySchema, UsersSchema
 from pilot_core_client.sign_in import SignInCheckSchema
 
@@ -30,10 +31,31 @@ _NOT_LET_IN = (401, 403)
 
 
 class _RefusalSchema(BaseModel):
-    """Why Core refuses whoever calls."""
+    """Why Core refuses a call."""
 
     error: str
     code: str
+
+
+def core_refuses(status: int, answer: bytes) -> RefusedError:
+    """The refusal that an answer of Core's is, by its status and its body.
+
+    Raises:
+        ValidationError: it isn't in Core's words.
+    """
+    refusal = _RefusalSchema.model_validate_json(answer)
+    return RefusedError(status, refusal.code, refusal.error)
+
+
+class _WrongFieldSchema(BaseModel):
+    """What is wrong with one field of what Core was sent."""
+
+    loc: list[str | int]
+    msg: str
+
+
+class _ListRefusalSchema(RootModel[_RefusalSchema | list[_WrongFieldSchema]]):
+    """Why Core refuses a list: by its rules, or since it isn't in the form of one."""
 
 
 class Core:
@@ -146,6 +168,62 @@ class Core:
                 f"Core didn't take how the app is: {error!r}"
             ) from error
 
+    def channels_url(self, app: str) -> str:
+        """Where the web socket is on which an app sends its events to the pages, which is
+        opened with the app's token. `ChannelSender` holds it. `app` is the app's name in
+        Core's list."""
+        address = self._http.base_url.join(f"/api/core/apps/{app}/channels")
+        return str(address.copy_with(scheme=address.scheme.replace("http", "ws")))
+
+    def send_badges(self, app: str, badges: BadgesSchema, token: str | None) -> None:
+        """Send all the badges that a source of the app's has now, or all that it has for
+        one person. `badges_sender` calls it when it is time to. `app` is the app's name in
+        Core's list.
+
+        Raises:
+            RefusedError: the list is no good, and Core goes on with the one it had: it
+                says why. Or the token isn't that app's own, or it isn't let in with it.
+            UnavailableError: Core didn't answer, or has no app of that name.
+        """
+        self._send_list(app, "badges", badges, token)
+
+    def send_conditions(
+        self, app: str, conditions: ConditionsSchema, token: str | None
+    ) -> None:
+        """Send all the conditions that a source of the app's has now. `conditions_sender`
+        calls it when it is time to. `app` is the app's name in Core's list.
+
+        Raises:
+            RefusedError: the list is no good, and Core goes on with the one it had: it
+                says why. Or the token isn't that app's own, or it isn't let in with it.
+            UnavailableError: Core didn't answer, or has no app of that name.
+        """
+        self._send_list(app, "conditions", conditions, token)
+
+    def _send_list(
+        self,
+        app: str,
+        what: str,
+        listed: BadgesSchema | ConditionsSchema,
+        token: str | None,
+    ) -> None:
+        try:
+            try:
+                self._call(
+                    "PUT",
+                    f"/api/core/apps/{app}/{what}",
+                    token,
+                    json=listed.model_dump(mode="json"),
+                )
+            except httpx.HTTPStatusError as error:
+                if error.response.status_code != httpx.codes.BAD_REQUEST:
+                    raise
+                raise _refused_list(error.response) from error
+        except (httpx.HTTPError, ValidationError) as error:
+            raise UnavailableError(
+                f"Core didn't take the {what} of {listed.source}: {error!r}"
+            ) from error
+
     def _users(self, asked: UsersQuerySchema, token: str | None) -> UsersSchema:
         try:
             answer = self._call(
@@ -169,6 +247,13 @@ class Core:
             **sent,
         )
         if answer.status_code in _NOT_LET_IN:
-            refusal = _RefusalSchema.model_validate_json(answer.content)
-            raise RefusedError(answer.status_code, refusal.code, refusal.error)
+            raise core_refuses(answer.status_code, answer.content)
         return answer.raise_for_status()
+
+
+def _refused_list(answer: httpx.Response) -> RefusedError:
+    why = _ListRefusalSchema.model_validate_json(answer.content).root
+    if isinstance(why, _RefusalSchema):
+        return RefusedError(answer.status_code, why.code, why.error)
+    wrong = "; ".join(f"{'.'.join(map(str, each.loc))}: {each.msg}" for each in why)
+    return RefusedError(answer.status_code, "VALIDATION_FAILED", wrong)

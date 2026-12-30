@@ -32,9 +32,19 @@ class SigningCore:
     """Core with sign-in on, answering at `url` too, from where it is asked by its own
     calls to Keycloak and by the client package. A test calls it by `browser()`."""
 
-    def __init__(self, build: Callable[[dict[str, Any]], Flask], **other: Any) -> None:
-        """`build` makes the app with these settings, and `other` in place of one."""
-        self._server = _server(0, _nothing_yet)
+    def __init__(
+        self,
+        build: Callable[[dict[str, Any]], Flask],
+        *,
+        in_place_of: "SigningCore | None" = None,
+        **other: Any,
+    ) -> None:
+        """`build` makes the app with these settings, and `other` in place of one. A Core
+        that comes `in_place_of` another one, which is stopped, has its address and its
+        Keycloak."""
+        self._server = _server(
+            0 if in_place_of is None else in_place_of._server.port, _nothing_yet
+        )
         self.url = f"http://127.0.0.1:{self._server.port}"
         self.app = build(
             {
@@ -46,6 +56,12 @@ class SigningCore:
                 **other,
             }
         )
+        if in_place_of is not None:
+            self.container.fake_keycloak.override(in_place_of.keycloak)
+        # As Core does on its start, which the suite leaves out: of two calls that need one
+        # at the same moment, each would make its own.
+        self.container.auth_service()
+        self.container.channels_service()
         self._server.app = self.app
         self._listen()
 

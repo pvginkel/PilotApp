@@ -965,6 +965,7 @@ dependencies = [
     { name = "httpx" },
     { name = "pydantic" },
     { name = "pyjwt", extra = ["crypto"] },
+    { name = "websockets" },
 ]
 
 [package.metadata]
@@ -972,6 +973,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.28.1,<0.29" },
     { name = "pydantic", specifier = ">=2.5.0,<3" },
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.11.0,<3" },
+    { name = "websockets", specifier = ">=17.0,<18" },
 ]
 
 [package.metadata.requires-dev]

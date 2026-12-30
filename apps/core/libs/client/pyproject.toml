@@ -8,6 +8,7 @@ dependencies = [
     "httpx>=0.28.1,<0.29",
     "pydantic>=2.5.0,<3",
     "pyjwt[crypto]>=2.11.0,<3",
+    "websockets>=17.0,<18",
 ]
 
 [dependency-groups]

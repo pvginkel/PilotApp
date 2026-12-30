@@ -1,10 +1,14 @@
 """Core's client package on Core's own routes: what another app's backend does with
-them, `pilot_core_client.kept` on `pilot_core_client.core`."""
+them, `pilot_core_client.kept` on `pilot_core_client.core`. What it sends to Core by itself
+is in `test_tiny_app_channels.py` and `test_tiny_app_lists.py`."""
 
+import re
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from typing import Any
+from uuid import uuid4
 
 import httpx
 import pytest
@@ -13,6 +17,7 @@ from pilot_core_client.core import Core
 from pilot_core_client.errors import RefusedError, UnavailableError
 from pilot_core_client.events import PERSON_CHANGED, EventsQuerySchema
 from pilot_core_client.kept import KeptCheck, KeptToken
+from pilot_core_client.lists import ConditionSchema, ConditionsSchema
 from pilot_core_client.people import UserSchema
 from pilot_core_client.tokens import (
     CannotCheckYetError,
@@ -23,6 +28,8 @@ from pilot_platform.events.stream import read
 
 from app.database import scoped_session
 from app.services.fake_keycloak import Person
+from tests.support.channels import Site
+from tests.support.lists import a_condition, badges
 from tests.support.people import a_person, a_service_user
 from tests.support.signing_core import AWAY, PROJECTS, SigningCore, bearer
 
@@ -356,6 +363,123 @@ class TestHowTheAppsAre:
 
         _, projects = calls.apps(None)
         assert projects.told is not None
+
+
+class TestWhatStandsNow:
+    """The calls that send a list. What sends one when it is time to is in
+    `test_tiny_app_lists.py`."""
+
+    FOG = ConditionsSchema(
+        source="projects/weather",
+        conditions=[ConditionSchema.model_validate(a_condition("fog"))],
+    )
+
+    def test_an_app_sends_its_conditions_and_its_badges(
+        self, committed_core: SigningCore
+    ) -> None:
+        ada = a_person("ada", 1)
+        with committed_core.container.session_maker().begin() as session:
+            session.add(ada)
+            session.flush()
+            crew = badges("projects/crew", (ada.id, "ships"))
+        calls = Core(committed_core.url)
+        token = committed_core.services_token(client=PROJECTS)
+
+        calls.send_conditions("projects", self.FOG, token)
+        calls.send_badges("projects", crew, token)
+
+        site = Site(committed_core.url, committed_core.app, committed_core)
+        [shown] = site.read("conditions")["conditions"]
+        assert shown.pop("id")
+        assert ConditionSchema.model_validate(shown) == self.FOG.conditions[0]
+        assert site.read("badges") == {"entries": ["ships"]}
+
+    def test_one_that_breaks_a_rule_of_cores_is_refused_in_its_words(
+        self, committed_core: SigningCore
+    ) -> None:
+        calls = Core(committed_core.url)
+        token = committed_core.services_token(client=PROJECTS)
+        twice = self.FOG.model_copy(update={"conditions": self.FOG.conditions * 2})
+        others = self.FOG.model_copy(update={"source": "ships/weather"})
+        unknown = badges("projects/crew", (uuid4(), "ships"))
+
+        for call, why in (
+            (partial(calls.send_conditions, "projects", twice), "'fog'"),
+            (partial(calls.send_conditions, "projects", others), "'ships/weather'"),
+            (
+                partial(calls.send_badges, "projects", unknown),
+                f"Core has no User {unknown.badges[0].user_id}",
+            ),
+        ):
+            with pytest.raises(RefusedError, match=re.escape(why)) as refused:
+                call(token)
+            assert (refused.value.status, refused.value.error) == (
+                400,
+                "VALIDATION_FAILED",
+            )
+
+    def test_so_is_one_that_an_older_core_doesnt_know_the_form_of(
+        self, committed_core: SigningCore
+    ) -> None:
+        newer = self.FOG.conditions[0].model_copy(
+            update={"icon": "anchor", "weight": "heavy"}
+        )
+        given = self.FOG.model_copy(update={"conditions": [newer]})
+
+        with (
+            pytest.raises(RefusedError) as refused,
+            pytest.warns(UserWarning, match="PydanticSerializationUnexpectedValue"),
+        ):
+            Core(committed_core.url).send_conditions(
+                "projects", given, committed_core.services_token(client=PROJECTS)
+            )
+
+        assert refused.value.status == 400
+        assert refused.value.description.startswith(
+            "conditions.0.weight: Input should be a valid integer"
+        )
+        assert "; conditions.0.icon: Input should be 'server-off'" in (
+            refused.value.description
+        )
+
+    def test_another_app_isnt_let_in(self, signing_core: SigningCore) -> None:
+        calls, token = Core(signing_core.url), signing_core.services_token()
+
+        for call in (
+            partial(calls.send_conditions, "projects", self.FOG),
+            partial(calls.send_badges, "projects", badges("projects/crew")),
+        ):
+            with pytest.raises(RefusedError, match="Only projects itself") as refused:
+                call(token)
+            assert refused.value.status == 403
+
+    @pytest.mark.parametrize(
+        "answer",
+        [
+            ("Bad Request", 400),
+            ({"error": "Resource not found", "details": {}}, 404),
+            ({"error": "Cannot check", "code": "SIGN_IN_UNAVAILABLE"}, 503),
+        ],
+        ids=["not Core's word", "an older Core", "not yet"],
+    )
+    def test_an_answer_that_says_nothing_of_the_list_is_none(
+        self, make_signing_core: Callable[..., SigningCore], answer: tuple[Any, int]
+    ) -> None:
+        core = make_signing_core()
+        core.app.before_request(
+            lambda: answer if request.path.endswith("/conditions") else None
+        )
+
+        with pytest.raises(UnavailableError, match="conditions of projects/weather"):
+            Core(core.url).send_conditions("projects", self.FOG, "a-token")
+
+    def test_nor_has_a_core_that_is_away_one(self, signing_core: SigningCore) -> None:
+        signing_core.stop()
+
+        with pytest.raises(UnavailableError, match="ConnectError"):
+            Core(signing_core.url).send_conditions("projects", self.FOG, None)
+
+        signing_core.start_again()
 
 
 class TestTheUsersAreNotGiven:

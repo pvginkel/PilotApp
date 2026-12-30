@@ -8,8 +8,8 @@ class UnavailableError(Exception):
 
 class RefusedError(Exception):
     """Who was asked refuses what it was asked with, and does so again until that is
-    put right: a name, a secret or a token that is no good, or an app that isn't let
-    in."""
+    put right: a name, a secret or a token that is no good, an app that isn't let in,
+    or a list that can't be taken."""
 
     def __init__(self, status: int, error: str, description: str) -> None:
         self.status = status

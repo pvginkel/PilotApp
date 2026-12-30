@@ -77,6 +77,10 @@ class Site:
         container: ServiceContainer = self.app.container  # type: ignore[attr-defined]
         return container
 
+    @property
+    def signs_in(self) -> bool:
+        return self._core is not None
+
     def cookies(self, subject: str) -> dict[str, str]:
         """Those of somebody's page."""
         if self._core is None:

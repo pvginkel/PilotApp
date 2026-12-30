@@ -32,6 +32,7 @@ from tests.conftest_infrastructure import _app_on, _create_test_app, _dispose_ap
 from tests.support.channels import Site
 from tests.support.servers import on_flasks_own_server, on_the_stages_server
 from tests.support.signing_core import PROJECTS, SigningCore
+from tests.support.tiny_app import ItsCore, TinyApp
 
 
 @pytest.fixture(scope="session")
@@ -49,13 +50,13 @@ def make_signing_core(
     a process has one app's routes at a time (`_ApiWiring`)."""
     made: list[SigningCore] = []
 
-    def build(update: dict[str, Any]) -> Flask:
-        # The session app's database, on which the sign-in keeps nothing.
-        database = {"database_url": app.config["SQLALCHEMY_DATABASE_URI"]}
-        settings = test_settings.model_copy(update={**database, **update})
-        return _create_test_app(settings, test_app_settings)
+    def make(apps: AppSettings = test_app_settings, **other: Any) -> SigningCore:
+        def build(update: dict[str, Any]) -> Flask:
+            # The session app's database, on which the sign-in keeps nothing.
+            database = {"database_url": app.config["SQLALCHEMY_DATABASE_URI"]}
+            settings = test_settings.model_copy(update={**database, **update})
+            return _create_test_app(settings, apps)
 
-    def make(**other: Any) -> SigningCore:
         core = SigningCore(build, **other)
         made.append(core)
         return core
@@ -124,3 +125,28 @@ def committed_core(
 def committed_site(committed_core: SigningCore) -> Site:
     """`signed_site` on `committed_core`, where a test can save something."""
     return Site(committed_core.url, committed_core.app, committed_core)
+
+
+@pytest.fixture
+def its_core(
+    committed_app: Flask, make_signing_core: Callable[..., SigningCore]
+) -> ItsCore:
+    """The tiny app's Core, on a database that is the test's own."""
+    database_url: str = committed_app.config["SQLALCHEMY_DATABASE_URI"]
+    return ItsCore(make_signing_core, database_url)
+
+
+@pytest.fixture
+def make_tiny_app(its_core: ItsCore) -> Iterator[Callable[..., TinyApp]]:
+    """Makes a backend of the tiny app's for the test to start, at `its_core` or at the
+    address that it gives. The test's end stops it."""
+    made: list[TinyApp] = []
+
+    def make(url: str | None = None, **other: Any) -> TinyApp:
+        tiny = TinyApp(url or its_core.core.url, **other)
+        made.append(tiny)
+        return tiny
+
+    yield make
+    for tiny in made:
+        tiny.stop()
