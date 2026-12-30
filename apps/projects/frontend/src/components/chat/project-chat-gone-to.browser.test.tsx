@@ -66,14 +66,17 @@ describe('In a page hidden and shown again', () => {
     await expect.poll(() => scrolled(body).furthest - scrolled(body).top).toBeLessThan(2);
 
     await hidePage();
-    goToChat(project, { chat: chat.id, seq: 2 });
-    goToChat(project, { chat: chat.id, seq: 5 });
     // No mark is given: one made on the way there fails the test.
-    await redraw({ chats: [chat], unread: true });
+    for (const seq of [2, 5]) {
+      goToChat(project, { chat: chat.id, seq });
+      await redraw({ chats: [chat], unread: true });
+    }
     await showPage();
     expect(scrolled(body).top).toBe(stood);
+    await expect.element(messages.nth(1)).toHaveClass('flash');
+    // Looked at once: a flash of the first would be over a moment later.
+    expect(messages.first().element().classList.contains('flash')).toBe(false);
     await expectGoneTo(messages.nth(1), messages.first());
-    await expect.element(messages.first()).not.toHaveClass('flash');
 
     // Its end is let go: what comes there leaves the message where it is.
     await redraw({ chats: [three(lineIn(3, said('And one stage more.')))], unread: true });

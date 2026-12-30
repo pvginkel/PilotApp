@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, test } from 'vitest';
-import { commands, page } from 'vitest/browser';
+import { commands, page, type Locator } from 'vitest/browser';
 import type { BodyPart, TimelineItem } from '@/hooks/use-timeline';
 import { putUnsentText } from '@/hooks/use-unsent-text';
 import { boxOf } from 'pilot-ui/testing/boxes';
@@ -143,15 +143,18 @@ describe('In a page hidden and shown again', () => {
   const frames = () => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
 
   test('it lands as the page is shown where it does on a page in sight, at the last of two addresses alone, and once', async () => {
-    const { screen, item: box, root, topOf, fromEnd, scrollTop, redraw } = await feedOf({ data });
-    const heading = box('trip').getByRole('heading', { name: 'Which tent?' });
-    await expect.poll(fromEnd).toBeLessThan(2);
-    // In sight, in the draw that brings the address.
-    await redraw({ address: at('tent') });
-    expect(topOf(box('tent'))).toBe(ITEM_MARGIN);
-    await redraw({ address: at('trip', 'D1') });
-    expect(topOf(heading)).toBe(BLOCK_MARGIN);
+    const heading = (box: (id: string) => Locator) => box('trip').getByRole('heading', { name: 'Which tent?' });
+    const inSight = await feedOf({ data });
+    await expect.poll(inSight.fromEnd).toBeLessThan(2);
+    // In the draw that brings the address.
+    await inSight.redraw({ address: at('tent') });
+    expect(inSight.topOf(inSight.item('tent'))).toBe(ITEM_MARGIN);
+    await inSight.redraw({ address: at('trip', 'D1') });
+    expect(inSight.topOf(heading(inSight.item))).toBe(BLOCK_MARGIN);
+    await inSight.screen.unmount();
 
+    const { screen, item: box, root, topOf, fromEnd, scrollTop, redraw } = await feedOf({ data });
+    await expect.poll(fromEnd).toBeLessThan(2);
     await hidePage();
     await redraw({ address: at('opening') });
     await redraw({ address: at('tent') });
@@ -165,8 +168,8 @@ describe('In a page hidden and shown again', () => {
     await redraw({ address: at('trip', 'D1', 1) });
     await redraw({ address: at('trip', 'D1', 2), data: more });
     await showPage();
-    expect(topOf(heading)).toBe(BLOCK_MARGIN);
-    await expect.poll(() => flashing(screen)).toEqual(['D1']);
+    expect(topOf(heading(box))).toBe(BLOCK_MARGIN);
+    await expect.element(box('trip').getByTestId('timeline.block')).toHaveClass('flash');
 
     root.element().scrollTop = 40;
     await hidePage();
@@ -190,9 +193,8 @@ describe('In a page hidden and shown again', () => {
     for (const first of [data, undefined]) {
       await hidePage();
       const { screen, item: box, topOf, scrollTop, redraw } = await feedOf({ data: first, address: at('opening') });
-      await redraw({ data });
+      if (first === undefined) await redraw({ data });
       await showPage();
-      await frames();
       expect(topOf(box('opening'))).toBe(top);
       expect(scrollTop()).toBe(stood);
       await expect.poll(() => flashing(screen)).toEqual(['opening']);

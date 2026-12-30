@@ -284,6 +284,15 @@ describe('The line', () => {
     await showPage();
     expect(offMiddle()).toBeCloseTo(0, 0);
 
+    // One out of sight showed, and one in sight does again: the line stands as it was.
+    const stood = row.element().scrollLeft;
+    await hidePage();
+    await screen.rerender(line(tabs[2].key));
+    await screen.rerender(line(tabs[21].key));
+    await showPage();
+    expect(row.element().scrollLeft).toBe(stood);
+
+    await screen.rerender(line(tabs[20].key));
     row.element().scrollLeft = 0;
     await hidePage();
     await screen.rerender(line(tabs[20].key));

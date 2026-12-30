@@ -116,9 +116,10 @@ describe('An ask gone to', () => {
 
     const { redraw, top, flashing, body } = await drafted();
     await hidePage();
-    goToDraftBlock(PROJECT_ID, 'D1');
-    goToDraftBlock(PROJECT_ID, 'Q1');
-    await redraw(read());
+    for (const id of ['D1', 'Q1']) {
+      goToDraftBlock(PROJECT_ID, id);
+      await redraw(read());
+    }
     await showPage();
     expect(top()).toBe(stood);
     await expect.poll(flashing).toEqual(['Q1']);

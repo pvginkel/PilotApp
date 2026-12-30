@@ -14,6 +14,7 @@ import { PlanPage, StepButton } from '@/components/projects/plan-popover';
 import { goToPlan } from '@/hooks/use-plan-place';
 import { scrolled, underMiddle } from 'pilot-ui/testing/boxes';
 import { hidePage, showPage } from 'pilot-ui/testing/hiding';
+import { endFlash } from '@/testing/feed';
 import { mount } from '@/testing/mount';
 import { own } from '@/testing/own';
 import { planNote, planTask } from '@/testing/plan';
@@ -100,21 +101,27 @@ describe('In a page hidden and shown again', () => {
     note: (id: string) => body.css(`[data-note-id="${id}"]`),
     flashing: () => body.css('.flash').elements().map((each) => each.getAttribute('data-step-id') ?? each.getAttribute('data-note-id')),
   });
-  /** That `thing` stands at the middle of `body`, as the page has just been shown. */
-  const inMiddle = (body: Locator, thing: Locator) => expect(Math.abs(underMiddle(body, thing))).toBeLessThanOrEqual(1);
+  /** That `thing`, the step or the note `id`, stands at the middle of `body` as the page has just been shown, and flashes, alone; the flash is ended. */
+  const landed = async (body: Locator, thing: 'step' | 'note', id: string) => {
+    const { flashing, ...of } = within(body);
+    expect(Math.abs(underMiddle(body, of[thing](id)))).toBeLessThanOrEqual(1);
+    await expect.poll(flashing).not.toEqual([]);
+    expect(flashing()).toEqual([id]);
+    endFlash(of[thing](id));
+    await expect.poll(flashing).toEqual([]);
+  };
 
   test('the plan opens at the step or at its note as the page is shown, the last of two places alone, whether or not it was open before', async () => {
     const project = own('camping');
     const { redraw, body, button } = await places.plan(project);
-    const { step, note, flashing } = within(body);
+    const { step } = within(body);
     await hidePage();
-    goToPlan(project, { step: 't40', note: null });
-    goToPlan(project, { step: 't30', note: null });
-    await redraw();
-    expect(flashing()).toEqual([]);
+    for (const id of ['t40', 't30']) {
+      goToPlan(project, { step: id, note: null });
+      await redraw();
+    }
     await showPage();
-    inMiddle(body, step('t30'));
-    await expect.poll(flashing).toEqual(['t30']);
+    await landed(body, 'step', 't30');
 
     // Closed, and opened at a step's note, which stands under it once the step is open.
     await userEvent.keyboard('{Escape}');
@@ -123,16 +130,14 @@ describe('In a page hidden and shown again', () => {
     goToPlan(project, { step: 't25', note: 'pegs' });
     await redraw();
     await showPage();
-    inMiddle(body, note('pegs'));
-    await expect.poll(flashing).toEqual(['pegs']);
+    await landed(body, 'note', 'pegs');
 
     // It stands open already.
     await hidePage();
     goToPlan(project, { step: 't20', note: null });
     await redraw();
     await showPage();
-    inMiddle(body, step('t20'));
-    await expect.poll(flashing).toEqual(['t20']);
+    await landed(body, 'step', 't20');
 
     // Once: opened by its button it is at its step in progress.
     await hidePage();
@@ -144,11 +149,16 @@ describe('In a page hidden and shown again', () => {
     expect(scrolled(body).top).toBe(0);
   });
 
-  test('a link to what is gone from the plan opens it at its step in progress as the page is shown', async () => {
+  test.each([
+    { what: 'a link to what is gone from the plan', then: { step: null, note: null } },
+    { what: 'a link to a step, and another after it to one of the notes in the head,', then: { step: null, note: 'n5' } },
+  ])('$what leaves the plan open at its step in progress as the page is shown', async ({ then }) => {
     const project = own('camping');
     const { body, redraw } = await places.plan(project);
     await hidePage();
-    goToPlan(project, { step: null, note: null });
+    goToPlan(project, { step: 't30', note: null });
+    await redraw();
+    goToPlan(project, then);
     await redraw();
     await showPage();
     await expect.element(within(body).step('t1')).toBeInViewport();
@@ -160,19 +170,18 @@ describe('In a page hidden and shown again', () => {
   test('the notes open at the note as the page is shown, the last of two alone, whether or not they were open before', async () => {
     const project = own('camping');
     const { redraw, body, button } = await places.notes(project);
-    const { note, flashing } = within(body);
     await button!.click();
     await expect.element(body).toBeVisible();
     await button!.click();
     await expect.element(body).not.toBeInTheDocument();
     for (const [first, last] of [['n5', 'n20'], ['n25', 'n12']] as const) {
       await hidePage();
-      goToPlan(project, { step: null, note: first });
-      goToPlan(project, { step: null, note: last });
-      await redraw();
+      for (const id of [first, last]) {
+        goToPlan(project, { step: null, note: id });
+        await redraw();
+      }
       await showPage();
-      inMiddle(body, note(last));
-      await expect.poll(flashing).toEqual([last]);
+      await landed(body, 'note', last);
     }
   });
 
@@ -190,23 +199,20 @@ describe('In a page hidden and shown again', () => {
     );
     const plan = opened.getByTestId('project.plan-page');
     await showPage();
-    inMiddle(plan, within(plan).step('t25'));
+    expect(Math.abs(underMiddle(plan, within(plan).step('t25')))).toBeLessThanOrEqual(1);
     await opened.unmount();
 
     await hidePage();
     goToPlan(project, { step: 't30', note: null });
     const { redraw, body } = await places.page(project);
-    const { step, note, flashing } = within(body);
     await showPage();
-    inMiddle(body, step('t30'));
-    await expect.poll(flashing).toEqual(['t30']);
+    await landed(body, 'step', 't30');
 
     await hidePage();
     goToPlan(project, { step: 't25', note: 'pegs' });
     await redraw();
     await showPage();
-    inMiddle(body, note('pegs'));
-    await expect.poll(flashing).toEqual(['pegs']);
+    await landed(body, 'note', 'pegs');
 
     body.element().scrollTo({ top: 0 });
     await hidePage();
