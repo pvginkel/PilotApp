@@ -13,7 +13,7 @@ import { apiParts, apiPath } from '../support/api-routes';
 import { watchConnection } from '../support/connection';
 import { test, expect } from '../support/fixtures';
 import { expectConsoleError, makeUnique } from '../support/helpers';
-import { waitForSseEvent } from '../support/helpers/test-events';
+import { getTestEventBuffer, waitForSseEvent } from '../support/helpers/test-events';
 import { attachmentAddress } from '../support/page-objects/timeline-page';
 import { projectAddress } from '../support/projects';
 
@@ -109,6 +109,10 @@ test.describe('A sign-in that ran out under an open page', () => {
     await people.signInRanOut({ subject });
     await block.answerSend.click();
     await expect.poll(() => renewals.statuses.length).toBeGreaterThan(0);
+    // The page's clock jumps past the call's 8 s with no time for a beat of the server's, and two beats
+    // without a frame close the stream: the jump starts at a beat.
+    getTestEventBuffer(page).clear();
+    await waitForSseEvent(page, { streamId: 'connection', phase: 'message', event: 'heartbeat' });
     await page.clock.runFor(8_500);
     await expect(shell.connectionBadge).toHaveText('Connecting…');
     // The stream stands: it is the call that waits.
