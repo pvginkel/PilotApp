@@ -854,9 +854,12 @@ The Playwright suite's fixtures (`frontend/tests/support/fixtures.ts`):
   `src/components/shell/connection-tint.browser.test.tsx` the tint over an open dialog or menu. It
   lives through none of the page's own waits: with `page.clock.install()` before the page is opened,
   `page.clock.runFor(4_000)` runs the page's timers of the next four seconds in turn, while the
-  network goes on beside it. The SharedWorker keeps a clock of its own. A
-  spec that holds a request for more than 8 s tints the page, and a press under the tint lands on
-  it; one that holds a read of the dashboard as long leaves it untinted.
+  network goes on beside it. The server's beat keeps to the real time, and the page closes a direct
+  stream that has brought no frame for 10 s of its own clock ([`sign-in.md`](sign-in.md)). So a spec
+  that runs the clock on by most of that, and needs the stream to stand, waits for a frame of the
+  stream's right before, as `tests/shell/sign-in.spec.ts` does for a `heartbeat`. The SharedWorker
+  keeps a clock of its own. A spec that holds a request for more than 8 s tints the page, and a press
+  under the tint lands on it; one that holds a read of the dashboard as long leaves it untinted.
 - `auth` works the worker's Core and that Core's Keycloak ([`sign-in.md`](sign-in.md#testing-it)).
 - `routeGuard` stands over every test and fails one whose page asked the API at an address that [no
   route has, or that is not the page's](../../../docs/suites.md#what-a-tests-teardown-checks).

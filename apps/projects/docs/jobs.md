@@ -71,15 +71,16 @@ a registration after STARTUP raises `InvalidOperationException`.
   `write-back`, `notification`, `alarm`) on a thread of the
   supervisor's, not the lifecycle coordinator's, so the server serves while they run. One that
   raises is logged, and its job's loops start regardless.
-- **A loop**: `start_loop(job, run, key=None, *, again=False, quiet=False) -> bool` runs `run(handle)` on a
-  daemon thread named `job` or `job:key`, one live loop per name. A loop requested before its job's
-  reconcile has run waits for it. A request for a name with a live or waiting loop does nothing, a
-  loop past its last action whose thread has not yet ended included; with `again`, a request for a
-  live loop has it run `run` once more after the current run returns. It returns False for a
+- **A loop**: `start_loop(job, run, key=None, *, again=False, quiet=False) -> bool` runs `run(handle)` as the
+  loop `job` or `job:key`, on a daemon thread of its own, one live loop per name. A loop requested
+  before its job's reconcile has run waits for it. A request for a name with a live or waiting loop
+  does nothing, a loop whose run is past its last action and has not returned included; with `again`,
+  a request for a live loop has it run `run` once more after the current run returns. A loop gives up
+  its name before its thread ends, whose last act is to log `ended`. `start_loop` returns False for a
   request that did nothing, at and after PREPARE_SHUTDOWN, and for a job that needs the controller
-  when none is configured With `quiet`, the loop's `started`, `runs
-  again` and `ended` lines are logged at DEBUG: a timer's loop that finds nothing to do at most
-  ticks says nothing at INFO (the halt file's re-writes, P-354); a raise is logged as ever.
+  when none is configured. With `quiet`, the loop's `started`, `runs again` and `ended` lines are
+  logged at DEBUG: a timer's loop that finds nothing to do at most ticks says nothing at INFO, as the
+  halt file's re-writes; a raise is logged as ever.
 - **A run that returns** ends its loop, on purpose. **One that raises** is run again after 1 s, the
   delay doubling to 30 s, and back to 1 s after a run that lasted 30 s or more. Nothing is run again
   once the loop is told to stop.
@@ -108,10 +109,11 @@ test red with nothing wrong. A test is not written to pass by waiting it out.
 
 At PREPARE_SHUTDOWN the supervisor drops the loops still waiting for a reconcile, tells every loop
 to stop and closes the I/O each holds; the scheduler finishes the timer it is running. Its shutdown
-waiter joins the threads within the coordinator's budget, `GRACEFUL_SHUTDOWN_TIMEOUT` (the
-template's setting, 600 s by default, 20 s in both deployed stages). Every thread is a daemon, so
-the process exits at the end of the budget even with a loop still running: whatever it was doing,
-the next process resumes from the rows. The pod's timing around it is in
+waiter joins the threads, that of a loop which has given up its name already among them, within the
+coordinator's budget, `GRACEFUL_SHUTDOWN_TIMEOUT` (the template's setting, 600 s by default, 20 s in
+both deployed stages), and logs the names of those that still run at its end. Every thread is a
+daemon, so the process exits at the end of the budget even with a loop still running: whatever it was
+doing, the next process resumes from the rows. The pod's timing around it is in
 [`deployment.md`](../../../docs/deployment.md).
 
 Each write a job makes is conditional on rows it reads under their lock. Four cases need that:
@@ -151,5 +153,6 @@ The metrics, on the backend's `/metrics`:
 - `pilot_timer_runs_total{timer, outcome}`: each timer's runs, `ok` or `error`.
 
 The log lines: `Loop <name> started`, `Loop <name> raised; restarting in <n> s` with its traceback,
-`Loop <name> runs again`, `Loop <name> ended`, `Reconciling job <job>`, `Timer <name> raised`, and
-`Supervisor stopping <n> loops` at PREPARE_SHUTDOWN.
+`Loop <name> runs again`, `Loop <name> ended`, `Reconciling job <job>`, `Timer <name> raised`,
+`Supervisor stopping <n> loops` at PREPARE_SHUTDOWN, and `Supervisor's threads still running at the
+shutdown deadline: <names>`, a loop's thread as `job-<name>`.
