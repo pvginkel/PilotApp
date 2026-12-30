@@ -19,6 +19,7 @@ from app.services.usage_halts import UsageWatcher
 from app.services.usage_service import UsageService
 from tests.support.sign_in import sign_in
 from tests.support.supervisor import Supervise
+from tests.support.unrouted_requests import UnroutedRequests
 
 OVERRULES = "/api/projects/ui/quota-overrules"
 
@@ -280,6 +281,153 @@ class TestMakeQuotaOverrule:
         response = oidc_client.post(OVERRULES, json={"kind": "allowance"})
 
         assert response.status_code == 401
+
+
+class TestPressQuotaOverrule:
+    """The button of the week's halt among Core's conditions: a press has no body, and
+    its answer is what the page shows."""
+
+    @pytest.mark.parametrize(
+        ("week", "kind", "target", "done"),
+        [
+            (
+                0.91,
+                "allowance",
+                0.96,
+                "Work items go on until 96% of the week’s quota is used.",
+            ),
+            (
+                0.98,
+                "run_out",
+                None,
+                "Work items go on until the week’s quota runs out.",
+            ),
+        ],
+    )
+    def test_it_makes_the_overrule_and_says_what_it_did(
+        self,
+        client: FlaskClient,
+        session: Session,
+        person: User,
+        watcher: _Watcher,
+        week: float,
+        kind: str,
+        target: float | None,
+        done: str,
+    ) -> None:
+        _week(session, week)
+        _sign_in(client)
+
+        response = client.post(f"{OVERRULES}/{kind}")
+
+        assert response.status_code == 201
+        assert response.get_json() == {"done": done}
+        (made,) = session.scalars(select(QuotaOverrule))
+        assert (made.kind_code.value, made.target) == (kind, target)
+        assert made.made_by_user_id == person.id
+        assert client.get("/api/projects/ui/conditions").get_json() == {
+            "conditions": []
+        }
+        assert watcher.overruled_calls == 1
+
+    def test_its_words_have_the_target_as_the_overrule_was_made(
+        self,
+        client: FlaskClient,
+        session: Session,
+        person: User,
+        watcher: _Watcher,
+    ) -> None:
+        """The button said 95% when the page got it, and another reading has come."""
+        _week(session, 0.9)
+        _sign_in(client)
+        _week(session, 0.92)
+
+        response = client.post(f"{OVERRULES}/allowance")
+
+        assert response.get_json() == {
+            "done": "Work items go on until 97% of the week’s quota is used."
+        }
+
+    @pytest.mark.parametrize(
+        ("week", "kind", "refusal"),
+        [
+            (
+                0.5,
+                "allowance",
+                "Cannot add the week's allowance because the week's halt does not hold",
+            ),
+            (
+                0.91,
+                "run_out",
+                "Cannot run out the week's quota because the week's share is under the "
+                "second limit, where the allowance is offered",
+            ),
+            (
+                1.0,
+                "run_out",
+                "Cannot run out the week's quota because the week's share is at the "
+                "wall, where no overrule is offered",
+            ),
+        ],
+        ids=["no-halt", "the-other-kind", "at-the-wall"],
+    )
+    def test_what_the_halt_does_not_offer_now_is_a_conflict(
+        self,
+        client: FlaskClient,
+        session: Session,
+        person: User,
+        watcher: _Watcher,
+        week: float,
+        kind: str,
+        refusal: str,
+    ) -> None:
+        _week(session, week)
+        _sign_in(client)
+
+        response = client.post(f"{OVERRULES}/{kind}")
+
+        assert response.status_code == 409
+        assert response.get_json()["error"] == refusal
+        assert watcher.overruled_calls == 0
+
+    def test_a_second_press_is_a_conflict(
+        self,
+        client: FlaskClient,
+        session: Session,
+        person: User,
+        watcher: _Watcher,
+    ) -> None:
+        _week(session, 0.91)
+        _sign_in(client)
+        client.post(f"{OVERRULES}/allowance")
+
+        response = client.post(f"{OVERRULES}/allowance")
+
+        assert response.status_code == 409
+        assert response.get_json()["error"] == (
+            "Cannot add the week's allowance because an overrule holds already"
+        )
+
+    def test_a_kind_that_is_no_overrules_has_no_address(
+        self,
+        client: FlaskClient,
+        person: User,
+        unrouted_requests: UnroutedRequests,
+    ) -> None:
+        _sign_in(client)
+
+        assert client.post(f"{OVERRULES}/add_five").status_code == 404
+        assert len(unrouted_requests.drain()) == 1
+
+    def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
+        _sign_in(client, subject="someone", roles=())
+
+        assert client.post(f"{OVERRULES}/allowance").status_code == 403
+
+    def test_without_a_token_it_is_unauthenticated(
+        self, oidc_client: FlaskClient
+    ) -> None:
+        assert oidc_client.post(f"{OVERRULES}/allowance").status_code == 401
 
 
 class TestMakeQuotaOverruleAhead:

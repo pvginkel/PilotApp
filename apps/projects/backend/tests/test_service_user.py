@@ -146,6 +146,7 @@ def _writes(
             "/api/projects/ui/quota-overrules",
             {"kind": "run_out", "ahead_of": 0.9},
         ),
+        ("POST", "/api/projects/ui/quota-overrules/allowance", None),
         ("POST", "/api/projects/ui/quota-overrules/1/take-back", None),
         ("POST", f"/api/projects/ui/sessions/{work}/stop", None),
     ]

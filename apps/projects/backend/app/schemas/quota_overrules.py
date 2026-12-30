@@ -48,3 +48,15 @@ class QuotaOverruleSchema(BaseModel):
         examples=[0.96],
     )
     made_at: datetime = Field(description="When it was made")
+
+
+class QuotaOverruleDoneSchema(BaseModel):
+    """What a press on the button of the week's halt did."""
+
+    done: str = Field(
+        description=(
+            "What it did, in finished words for the page to show, with the target "
+            "of the overrule as it was made"
+        ),
+        examples=["Work items go on until 96% of the week’s quota is used."],
+    )

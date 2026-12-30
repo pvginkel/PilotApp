@@ -22216,6 +22216,24 @@
         "title": "QuickFilterSchema",
         "type": "object"
       },
+      "QuotaOverruleDoneSchema.72d99af": {
+        "description": "What a press on the button of the week's halt did.",
+        "properties": {
+          "done": {
+            "description": "What it did, in finished words for the page to show, with the target of the overrule as it was made",
+            "examples": [
+              "Work items go on until 96% of the week’s quota is used."
+            ],
+            "title": "Done",
+            "type": "string"
+          }
+        },
+        "required": [
+          "done"
+        ],
+        "title": "QuotaOverruleDoneSchema",
+        "type": "object"
+      },
       "QuotaOverruleRequestSchema.72d99af": {
         "description": "The overrule the signed-in person makes.",
         "properties": {
@@ -51827,6 +51845,81 @@
         "summary": "Overrule the week's usage halt, as the signed-in person, now or, with `ahead_of`, ahead of the next one, a pre-approval.",
         "tags": [],
         "x-required-role": "editor"
+      }
+    },
+    "/api/projects/ui/quota-overrules/{kind}": {
+      "post": {
+        "description": "Returns:     201: What the press did     401: No one is signed in     403: The caller lacks the editor role     409: The caller has not chosen a handle, an overrule holds already,         the week's halt does not hold, or it offers the other kind or none",
+        "operationId": "post__api_projects_ui_quota-overrules_{kind}",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "allowance",
+                "run_out"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotaOverruleDoneSchema.72d99af"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Overrule the week's usage halt that holds now, as the signed-in person, by a press that has no body: the button of the week's halt among Core's conditions. The overrule is made as by the call with a body.",
+        "tags": []
       }
     },
     "/api/projects/ui/quota-overrules/{overrule_id}/take-back": {

@@ -52,6 +52,7 @@ from app.services.container_process import (
 from app.services.conversation_call_service import ConversationCallService
 from app.services.conversation_read_service import ConversationReadService
 from app.services.conversation_service import ConversationService
+from app.services.core_conditions import CoreConditions
 from app.services.dashboard_store_service import DashboardStoreService
 from app.services.draft_service import DraftService
 from app.services.effect_service import EffectService
@@ -577,6 +578,15 @@ class ServiceContainer(ProcessLayer):
         usage_halts=ProcessLayer.usage_halts,
     )
     register_for_background_startup(lambda c: c.condition_service())
+    # The conditions as Core has them, for the gold bar of every page; it hears them
+    # and STARTUP once it is built
+    core_conditions = providers.Singleton(
+        CoreConditions,
+        core_service=ProcessLayer.core_service,
+        condition_service=condition_service,
+        lifecycle_coordinator=ProcessLayer.lifecycle_coordinator,
+    )
+    register_for_background_startup(lambda c: c.core_conditions())
     # The week's usage, on the usage ring (F196), told to every browser as the
     # usage watcher finds it moved
     week_usage_service = providers.Singleton(

@@ -1,10 +1,12 @@
 """Core, as this app calls it: at one address, and signed in as itself."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 
 from pilot_core_client.channel_sender import ChannelSender
 from pilot_core_client.core import Core
 from pilot_core_client.kept import KeptToken
+from pilot_core_client.list_sender import ListSender, conditions_sender
+from pilot_core_client.lists import ConditionSchema, ConditionsSchema
 from pilot_core_client.people import UserSchema, UsersSchema
 
 _THIS_APP = "projects"
@@ -13,8 +15,8 @@ _THIS_APP = "projects"
 
 class CoreService:
     """Gives what Core has of the Users, what this app needs to follow its events, and
-    what sends this app's own to the pages, and tells Core how this app is. It may be
-    called from any thread."""
+    what sends this app's own to the pages and what stands now to Core, and tells Core
+    how this app is. It may be called from any thread."""
 
     def __init__(
         self,
@@ -73,6 +75,26 @@ class CoreService:
             end_problem=end_problem,
             retry=retry,
             first_pause=first_pause,
+        )
+
+    def conditions_sender(
+        self,
+        source: str,
+        read: Callable[[], Iterable[ConditionSchema]],
+        *,
+        every: float,
+        retry: float,
+    ) -> ListSender[ConditionsSchema]:
+        """What sends the conditions of a source of this app's, which is made once for each
+        and not started here. Its arguments are those of the client package's function."""
+        return conditions_sender(
+            self._there(),
+            _THIS_APP,
+            source,
+            read,
+            token=self._token,
+            every=every,
+            retry=retry,
         )
 
     def users(self) -> UsersSchema:

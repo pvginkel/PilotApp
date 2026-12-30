@@ -1,5 +1,6 @@
 """A person's overrule of the week's usage halt (F135.2, F135.11; DB Quota
-Overrule): the gold bar's button, and the usage ring's popover's, which make one
+Overrule): the gold bar's button, which today's page presses with a body and a page
+of Core's conditions without one, and the usage ring's popover's, which make one
 ahead of its halt and take it back."""
 
 from typing import Any
@@ -9,8 +10,14 @@ from flask import Blueprint, request
 from spectree import Response as SpectreeResponse
 
 from app.api.caller import caller
+from app.models.reference import OverruleKind
 from app.schemas.common import ApiErrorResponseSchema
-from app.schemas.quota_overrules import QuotaOverruleRequestSchema, QuotaOverruleSchema
+from app.schemas.quota_overrules import (
+    QuotaOverruleDoneSchema,
+    QuotaOverruleRequestSchema,
+    QuotaOverruleSchema,
+)
+from app.services.condition_words import overrule_words
 from app.services.container import ServiceContainer
 from app.services.quota_overrule_service import QuotaOverruleService
 from app.utils.spectree_config import api
@@ -73,6 +80,39 @@ def make_quota_overrule(
     return QuotaOverruleSchema(
         id=made.id, kind=made.kind_code, target=made.target, made_at=made.made_at
     ).model_dump(mode="json"), 201
+
+
+@quota_overrules_bp.route("/<any(allowance, run_out):kind>", methods=["POST"])
+@api.validate(
+    resp=SpectreeResponse(
+        HTTP_201=QuotaOverruleDoneSchema,
+        HTTP_401=ApiErrorResponseSchema,
+        HTTP_403=ApiErrorResponseSchema,
+        HTTP_409=ApiErrorResponseSchema,
+    ),
+)
+@inject
+def press_quota_overrule(
+    kind: str,
+    quota_overrule_service: QuotaOverruleService = Provide[
+        ServiceContainer.quota_overrule_service
+    ],
+) -> Any:
+    """Overrule the week's usage halt that holds now, as the signed-in person, by a
+    press that has no body: the button of the week's halt among Core's conditions.
+    The overrule is made as by the call with a body.
+
+    Returns:
+        201: What the press did
+        401: No one is signed in
+        403: The caller lacks the editor role
+        409: The caller has not chosen a handle, an overrule holds already,
+            the week's halt does not hold, or it offers the other kind or none
+    """
+    made = quota_overrule_service.make(caller(), OverruleKind(kind))
+    return QuotaOverruleDoneSchema(
+        done=overrule_words(made.kind_code, made.target).does
+    ).model_dump(), 201
 
 
 @quota_overrules_bp.route("/<int:overrule_id>/take-back", methods=["POST"])
