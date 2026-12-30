@@ -49,6 +49,8 @@ class AuthContext:
     roles: set[str]
     let_in: bool = False
     """Whether they have the role that lets somebody in, by whoever checked them."""
+    app: str | None = None
+    """The client of the app or the program that is calling, and None for a person."""
 
 
 LOCAL_ADMIN = AuthContext(
@@ -128,6 +130,7 @@ class AuthService:
             subject=caller.subject,
             roles=set(caller.roles),
             let_in=caller.let_in,
+            app=caller.app,
         )
 
     def _checked(self, check: KeptCheck, token: str) -> Caller:

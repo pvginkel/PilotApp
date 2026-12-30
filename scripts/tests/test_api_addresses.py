@@ -12,6 +12,7 @@ import pytest
 from scripts.tests.support import ROOT, load
 
 DESCRIPTION = ROOT / "apps/projects/backend/openapi-cache/openapi.json"
+EXTERNAL = DESCRIPTION.with_name("external.json")
 CORES = [
     ROOT / "apps/core/backend/openapi-cache" / name
     for name in ("external.json", "ui.json")
@@ -92,7 +93,11 @@ def test_the_roll_check_reads_an_address_that_no_route_has(
 ) -> None:
     _, probe = load("roll-check", monkeypatch).PROBES
     address = urlsplit(probe).path
-    paths = json.loads(DESCRIPTION.read_text())["paths"]
+    paths = {
+        path
+        for description in (DESCRIPTION, EXTERNAL)
+        for path in json.loads(description.read_text())["paths"]
+    }
     routes = [re.sub(r"\{\w+\}", "[^/]+", path) for path in paths]
 
     assert address.startswith("/api/projects/")

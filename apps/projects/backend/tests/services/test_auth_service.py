@@ -40,7 +40,7 @@ class TestCallerOf:
         self, auth_service: AuthService, core: RunningCore
     ) -> None:
         assert auth_service.caller_of(core.service_token("the-ferry")) == AuthContext(
-            subject="the-ferry", roles={"editor"}, let_in=True
+            subject="the-ferry", roles={"editor"}, let_in=True, app="the-ferry"
         )
 
     def test_whom_core_does_not_let_in_is_known_and_not_let_in(

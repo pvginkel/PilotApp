@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from app import models
 from app.config import Settings
+from app.engine.permalinks import project_link
 from app.exceptions import RecordNotFoundException
 from app.models import (
     Environment,
@@ -177,6 +178,35 @@ class TestPlanProgress:
 
     def test_no_steps_is_no_progress(self) -> None:
         assert plan_progress([]) == PlanProgress(done=0, total=0, in_progress=())
+
+
+@pytest.mark.usefixtures("person")
+class TestListed:
+    @pytest.mark.parametrize("archived", [False, True])
+    def test_what_every_viewers_tabs_have_and_the_address_of_its_page(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        environment: Environment,
+        archived: bool,
+    ) -> None:
+        for state in ("draft", "finished"):
+            _make(container, name=state, state=state, archived=archived)
+        _make(container, tasks=_tasks("done", "pending"), archived=archived)
+        running = _make(container, archived=archived)
+        _run(container, session, running, environment, SessionState.RUNNING)
+        _make(container, archived=not archived)
+
+        listed = container.project_service().listed(archived)
+
+        tabs = container.project_service().tabs(ADA, archived)
+        assert [(each.project, each.status, each.progress) for each in listed] == [
+            (tab.project, tab.status, tab.progress) for tab in tabs
+        ]
+        assert len({each.status for each in listed}) == 3
+        assert [each.url for each in listed] == [
+            project_link("http://localhost:3500", tab.project) for tab in tabs
+        ]
 
 
 @pytest.mark.usefixtures("person")

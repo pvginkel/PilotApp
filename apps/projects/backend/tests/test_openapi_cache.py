@@ -1,14 +1,13 @@
-"""The frontend's committed OpenAPI cache matches the backend's document.
+"""The committed OpenAPI cache matches the backend's documents.
 
-The frontend generates its API client from frontend/openapi-cache/openapi.json,
-a committed copy of this backend's /api/projects/docs/openapi.json. An API change that
-is committed without refreshing the cache leaves the client describing the old
-API, and nothing else fails. This test does.
+openapi-cache/ has a committed copy of each of this backend's two documents:
+openapi.json, /api/projects/docs/openapi.json, which the frontend generates its
+API client from, through the link frontend/openapi-cache, and external.json,
+/api/projects/docs/external/openapi.json, which describes the calls that a service's
+token alone opens. An API change that is committed without refreshing the cache leaves
+them, and the client, describing the old API, and nothing else fails. This test does.
 
-It runs where the backend sits beside a frontend, as in the app's monorepo
-(the suite runner's backend suite and CI's included), and skips elsewhere.
-
-The document comes from an app built in a process of its own, from the
+The documents come from an app built in a process of its own, from the
 environment and ``.env`` alone: the suite's fixtures (``test_settings``,
 ``test_app_settings``) don't reach it. So a setting the app cannot start
 without, which the suite gives only through those fixtures, is missing there.
@@ -26,23 +25,29 @@ from typing import Any
 import pytest
 
 _BACKEND_DIR = Path(__file__).resolve().parent.parent
-_CACHE_FILE = _BACKEND_DIR.parent / "frontend" / "openapi-cache" / "openapi.json"
+_CACHE_DIR = _BACKEND_DIR / "openapi-cache"
+
+_DOCUMENTS = {
+    "openapi.json": "/api/projects/docs/openapi.json",
+    "external.json": "/api/projects/docs/external/openapi.json",
+}
 
 # Spectree documents only the first app a process creates, and the suite
-# creates many, so the document comes from an app built in a fresh process.
-# It goes to a file: the app may log to stdout or stderr while it starts.
-_DUMP_DOCUMENT = """
+# creates many, so the documents come from an app built in a fresh process.
+# They go to files: the app may log to stdout or stderr while it starts.
+_DUMP_DOCUMENTS = """
 import json
 import sys
+from pathlib import Path
 
 from app import create_app
 
 app = create_app(skip_background_services=True)
-response = app.test_client().get("/api/projects/docs/openapi.json")
-if response.status_code != 200:
-    sys.exit(f"GET /api/projects/docs/openapi.json answered {response.status_code}")
-with open(sys.argv[1], "w", encoding="utf-8") as f:
-    json.dump(response.get_json(), f)
+for name, address in json.loads(sys.argv[2]).items():
+    response = app.test_client().get(address)
+    if response.status_code != 200:
+        sys.exit(f"GET {address} answered {response.status_code}")
+    (Path(sys.argv[1]) / name).write_text(json.dumps(response.get_json()))
 """
 
 
@@ -64,33 +69,36 @@ def _differences(cached: dict[str, Any], current: dict[str, Any]) -> list[str]:
     return lines
 
 
-def test_frontend_openapi_cache_matches_the_backend(tmp_path: Path) -> None:
-    if not _CACHE_FILE.exists():
-        pytest.skip(f"no frontend OpenAPI cache beside the backend ({_CACHE_FILE})")
-
-    document_file = tmp_path / "openapi.json"
+@pytest.fixture(scope="module")
+def documents(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The folder with the backend's documents, each by its name in the cache."""
+    folder = tmp_path_factory.mktemp("documents")
     result = subprocess.run(
-        [sys.executable, "-c", _DUMP_DOCUMENT, str(document_file)],
+        [sys.executable, "-c", _DUMP_DOCUMENTS, str(folder), json.dumps(_DOCUMENTS)],
         cwd=_BACKEND_DIR,
         capture_output=True,
         text=True,
         timeout=120,
     )
     assert result.returncode == 0, (
-        "Building the app for its OpenAPI document failed. It is built from the "
+        "Building the app for its OpenAPI documents failed. It is built from the "
         "environment alone, not from the suite's fixtures: a setting it needs "
         "gets a default in tests/conftest.py (see this module's docstring).\n"
         f"{result.stderr[-4000:]}"
     )
+    return folder
 
-    current = json.loads(document_file.read_text(encoding="utf-8"))
-    cached = json.loads(_CACHE_FILE.read_text(encoding="utf-8"))
+
+@pytest.mark.parametrize("name", _DOCUMENTS)
+def test_the_openapi_cache_matches_the_backend(documents: Path, name: str) -> None:
+    current = json.loads((documents / name).read_text(encoding="utf-8"))
+    cached = json.loads((_CACHE_DIR / name).read_text(encoding="utf-8"))
 
     if cached != current:
         pytest.fail(
-            "apps/projects/frontend/openapi-cache/openapi.json does not match the "
-            "backend's OpenAPI document. Run scripts/regenerate-openapi.py --frontend "
-            "from the repository root, and commit the cache with the regenerated "
-            "client.\n" + "\n".join(_differences(cached, current)),
+            f"apps/projects/backend/openapi-cache/{name} does not match the backend's "
+            f"{_DOCUMENTS[name]}. Run scripts/regenerate-openapi.py --frontend from the "
+            "repository root, and commit the cache.\n"
+            + "\n".join(_differences(cached, current)),
             pytrace=False,
         )

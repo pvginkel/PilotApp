@@ -63,6 +63,17 @@ class PlanProgress:
 
 
 @dataclass(frozen=True)
+class ListedProject:
+    """A project in a list, as every viewer has it."""
+
+    project: Project
+    progress: PlanProgress
+    status: ProjectStatus | None
+    url: str
+    """The project's page in the app."""
+
+
+@dataclass(frozen=True)
 class ProjectTab:
     project: Project
     finished_at: datetime | None
@@ -218,10 +229,12 @@ def plan_progress(tasks: Iterable[PlanTask]) -> PlanProgress:
 
 
 class ProjectService(StandingLayer):
-    def tabs(self, auth: AuthContext, archived: bool) -> list[ProjectTab]:
+    def listed(self, archived: bool) -> list[ListedProject]:
         """The archived projects, or every other, in the order they were
-        created, with what their tabs show to the caller: the project's
-        status (F141.1), and the badge counting what waits on them (F1.4)."""
+        created, each with its status (F141.1): the same whoever asks."""
+        return self._listed(archived, Reading(self.db))
+
+    def _listed(self, archived: bool, reading: Reading) -> list[ListedProject]:
         projects = list(
             self.db.scalars(
                 select(Project)
@@ -229,7 +242,32 @@ class ProjectService(StandingLayer):
                 .order_by(Project.number)
             )
         )
-        ids = [project.id for project in projects]
+        steps: dict[uuid.UUID, list[PlanTask]] = {}
+        for task in self._steps([project.id for project in projects]):
+            steps.setdefault(task.project_id, []).append(task)
+        activities = self._activities(projects, reading)
+        listed = []
+        for project in projects:
+            progress = plan_progress(steps.get(project.id, []))
+            listed.append(
+                ListedProject(
+                    project=project,
+                    progress=progress,
+                    status=project_status(
+                        project, activities.get(project.id, _QUIET), progress
+                    ),
+                    url=project_link(self.base_url, project),
+                )
+            )
+        return listed
+
+    def tabs(self, auth: AuthContext, archived: bool) -> list[ProjectTab]:
+        """The archived projects, or every other, in the order they were
+        created, with what their tabs show to the caller: the project's
+        status (F141.1), and the badge counting what waits on them (F1.4)."""
+        reading = Reading(self.db)
+        listed = self._listed(archived, reading)
+        ids = [each.project.id for each in listed]
         memberships = self._memberships(auth, ids)
         finished = dict(
             self.db.execute(
@@ -241,35 +279,23 @@ class ProjectService(StandingLayer):
                 .group_by(ProjectTransition.project_id)
             ).all()
         )
-        steps: dict[uuid.UUID, list[PlanTask]] = {}
-        for task in self._steps(ids):
-            steps.setdefault(task.project_id, []).append(task)
-        progress = {
-            project.id: plan_progress(steps.get(project.id, [])) for project in projects
-        }
-        reading = Reading(self.db)
-        activities = self._activities(projects, reading)
         badges = self.timeline_service.badges(
             self.people_service.find(auth), ids, reading
         )
         return [
             ProjectTab(
-                project=project,
+                project=each.project,
                 finished_at=(
-                    finished[project.id]
-                    if project.state_code is ProjectState.FINISHED
+                    finished[each.project.id]
+                    if each.project.state_code is ProjectState.FINISHED
                     else None
                 ),
-                status=project_status(
-                    project,
-                    activities.get(project.id, _QUIET),
-                    progress[project.id],
-                ),
-                member=project.id in memberships,
-                progress=progress[project.id],
-                badge=badges.get(project.id, Badge(0, False, 0)),
+                status=each.status,
+                member=each.project.id in memberships,
+                progress=each.progress,
+                badge=badges.get(each.project.id, Badge(0, False, 0)),
             )
-            for project in projects
+            for each in listed
         ]
 
     def at_address(self, address: str) -> Project:

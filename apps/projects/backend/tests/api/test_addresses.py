@@ -1,7 +1,12 @@
 """Where the API answers, by who calls a route (`app/api/__init__.py`): another
-program under `/api/projects`, and the screen under `/api/projects/ui`."""
+program under `/api/projects`, and the screen under `/api/projects/ui`; and which of the
+app's two descriptions a route is in."""
 
+import json
+import re
 import uuid
+from collections import Counter
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -61,6 +66,15 @@ EXTERNAL = BOTH | {
 """What another program calls: Pilot's MCP server, the collector, the store's
 sidecar, the tracker and the LED board, each written against these addresses."""
 
+SERVICES = {
+    "GET /list",
+}
+"""What a service calls by the client package (`app/api/external/`), a gate and a
+description of their own over it. Each address is there for good, and was never
+another's."""
+
+CACHE = Path(__file__).resolve().parents[2] / "openapi-cache"
+
 
 def _operations(app: Flask) -> dict[str, str]:
     """Each operation of the API, as its method and its rule, with the endpoint
@@ -79,6 +93,17 @@ def _under(operations: dict[str, str], address: str) -> dict[str, str]:
         operation.replace(f" {address}/", " /"): endpoint
         for operation, endpoint in operations.items()
         if f" {address}/" in operation
+    }
+
+
+def _described(name: str) -> set[str]:
+    """The operations of a committed description, which `tests/test_openapi_cache.py`
+    holds to be the backend's."""
+    paths = json.loads((CACHE / name).read_text(encoding="utf-8"))["paths"]
+    return {
+        f"{method.upper()} {path}"
+        for path, operations in paths.items()
+        for method in operations
     }
 
 
@@ -103,7 +128,28 @@ class TestTheAddresses:
             if operation.split("/")[1] not in inside
         }
 
-        assert external == EXTERNAL
+        assert external == EXTERNAL | SERVICES
+
+    def test_the_gate_for_a_services_token_alone_is_over_these_and_no_other(
+        self, app: Flask
+    ) -> None:
+        gated = {
+            operation
+            for operation, endpoint in _operations(app).items()
+            if endpoint.startswith("external.")
+        }
+
+        assert {each.replace(f" {API}/", " /") for each in gated} == SERVICES
+
+    def test_no_address_has_two_routes(self, app: Flask) -> None:
+        """The one registered first would answer, and nothing would say so."""
+        routes = Counter(
+            f"{method} {re.sub('<.*?>', '<>', rule.rule)}"
+            for rule in app.url_map.iter_rules()
+            for method in (rule.methods or set()) - {"HEAD", "OPTIONS"}
+        )
+
+        assert [route for route, count in routes.items() if count > 1] == []
 
     def test_the_stream_alone_is_let_through_the_gate_to_check_its_caller_itself(
         self, app: Flask
@@ -132,6 +178,16 @@ class TestTheAddresses:
             ours, theirs = screens[operation], external[operation]
             assert ours != theirs
             assert app.view_functions[ours] is app.view_functions[theirs]
+
+
+class TestTheDescriptions:
+    def test_what_a_service_calls_is_in_its_own_and_in_no_other(self) -> None:
+        services = {each.replace(" /", f" {API}/") for each in SERVICES}
+
+        assert _described("external.json") == {
+            re.sub(r"<(?:\w+:)?(\w+)>", r"{\1}", each) for each in services
+        }
+        assert not _described("external.json") & _described("openapi.json")
 
 
 @pytest.mark.parametrize("address", [API, f"{API}/ui"], ids=["external", "the-screens"])
