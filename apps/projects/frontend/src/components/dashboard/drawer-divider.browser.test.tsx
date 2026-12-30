@@ -3,7 +3,8 @@
  * until it is dragged or moved by the arrow keys, then a share of the window the browser keeps, no narrower
  * than 360 px and leaving 440 px to the main area, a width held in for want of room kept as it was; the
  * chart at the width it leaves; what opens in the main area kept in its sight, and closed by Esc before the
- * drawer; and the pointer followed at 110 %, by the divider and by the chart's crosshair.
+ * drawer; the pointer followed at 110 %, by the divider and by the chart's crosshair; and the width in a
+ * page that is hidden and shown again.
  */
 
 import { useState } from 'react';

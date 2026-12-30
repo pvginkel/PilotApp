@@ -182,6 +182,18 @@ describe('In a page hidden and shown again', () => {
     expect(reader.inSight(reader.line('Call 5'))).toBe(true);
   });
 
+  test('a call selected meanwhile, and let go of again, is not', async () => {
+    const reader = await opened(220);
+    await reader.line('Call 2').click();
+    await hidePage();
+    await reader.draw({ selection: { call: 7, from: 'chart' } });
+    await reader.draw({ selection: null });
+    await showPage();
+
+    expect(reader.selected()).toEqual({ lines: [], bars: [] });
+    await stands(() => reader.beginsAt('Call 2'), 0);
+  });
+
   test('a conversation whose calls come meanwhile opens at the call selected as on a page in sight', async () => {
     const at = { selection: { call: 5, from: 'drawer' }, calls: undefined } as const;
     await page.viewport(2000, 220);
@@ -195,7 +207,9 @@ describe('In a page hidden and shown again', () => {
 
     const reader = await readerOf(at);
     await hidePage();
-    await reader.draw({ calls: SPICES.calls });
+    // Another one first: the reader opens at the last as at the only one.
+    await reader.draw({ calls: SPICES.calls, selection: { call: 3, from: 'drawer' } });
+    await reader.draw({ selection: { ...at.selection } });
     await showPage();
     await stands(() => reader.beginsAt('Call 5'), 0);
     expect(onRail(reader, 'Call 5')).toBeCloseTo(stood, 0);

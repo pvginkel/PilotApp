@@ -1,10 +1,11 @@
-/** A measure's heading's panel (measure-heads.tsx; F163.4): the aggregates and the grains its figure takes, one picked changing the measure in place with the panel left open and the sort following its column. The rules are measures.test.ts's and sorts.test.ts's. */
+/** A measure's heading's panel (measure-heads.tsx; F163.4): the aggregates and the grains its figure takes, one picked changing the measure in place with the panel left open and the sort following its column; and where it stands once a page that is hidden is shown again. The rules are measures.test.ts's and sorts.test.ts's. */
 
 import { expect, test, vi } from 'vitest';
 import { page, userEvent, type Locator } from 'vitest/browser';
 import { HeadPanelBody } from '@/components/dashboard/measure-heads';
 import type { Heads } from '@/hooks/use-measure-heads';
 import type { Words } from '@/lib/dashboard/describe';
+import type { ViewState } from '@/lib/dashboard/state';
 import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { HeadedView } from '@/testing/dash';
@@ -68,9 +69,11 @@ test('holds the aggregate and the grain, stays open over a change, the sort foll
   await expect.element(pane).not.toBeInTheDocument();
 });
 
-test('stands under its heading in a page hidden and shown again, an answer come meanwhile and the window another', async () => {
-  const drawn = (figures: Parameters<typeof answerAt>[1]) => <HeadedView from="t=all&by=project&m=cost.sum&m=calls.count" words={ALL} answer={(state) => answerAt(state, figures)} panel={Panel} />;
-  const screen = await mount(drawn(FIGURES));
+test('stands under its heading in a page hidden and shown again, a line come over that meanwhile and the window another', async () => {
+  const answer = (state: ViewState) => answerAt(state, FIGURES);
+  /** The view under the lines of its scope, `lines` of them. */
+  const drawn = (lines: number) => <HeadedView from="t=all&by=project&m=cost.sum&m=calls.count" words={ALL} answer={answer} panel={Panel} scope={<div style={{ height: lines * 34 }} />} />;
+  const screen = await mount(drawn(1));
   const head = screen.getByTestId('dashboard.measure').last();
   await head.hover();
   await head.getByTestId('dashboard.measure.menu').click();
@@ -80,17 +83,17 @@ test('stands under its heading in a page hidden and shown again, an answer come 
   const from = () => ({ across: boxOf(pane).left - boxOf(head).left, under: boxOf(pane).top - boxOf(head).bottom });
   const under = { across: expect.closeTo(0, 0), under: expect.closeTo(6, 0) };
   expect(from()).toEqual(under);
-  const stood = boxOf(pane).left;
+  const stood = boxOf(head);
 
   await hidePage();
-  await screen.rerender(drawn({ ...FIGURES, Spices: { 'cost.sum': 2, 'calls.count': 1 } }));
+  await screen.rerender(drawn(2));
   await showPage();
+  expect(boxOf(head).top).toBe(stood.top + 34);
   expect(from()).toEqual(under);
-  expect(boxOf(pane).left).toBe(stood);
 
   await hidePage();
   await page.viewport(1000, 720);
   await showPage();
-  await expect.poll(() => boxOf(pane).left).toBeLessThan(stood - 50);
+  await expect.poll(() => boxOf(pane).left).toBeLessThan(stood.left);
   await expect.poll(from).toEqual(under);
 });

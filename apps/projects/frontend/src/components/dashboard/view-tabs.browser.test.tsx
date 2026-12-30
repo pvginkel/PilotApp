@@ -1,9 +1,10 @@
 /**
  * The dashboard's view tabs (view-tabs.tsx, use-view-tabs.ts; F161.2, F28.8), drawn as the screen has
  * them, over the new tab's panel, which opens a view in the tab at hand: a press on copy-plus, on a
- * tab, on its cross and on Close all, what shows then and the entries it leaves in the history. That
- * a tab's view, its toolbar and its scroll come with it, and come back after a reload, is
- * tests/dashboard/tabs.spec.ts's, and Back into a tab tests/dashboard/history.spec.ts's.
+ * tab, on its cross and on Close all, what shows then and the entries it leaves in the history; and
+ * the tab at hand in sight on a line that is too short. That a tab's view, its toolbar and its scroll
+ * come with it, and come back after a reload, is tests/dashboard/tabs.spec.ts's, and Back into a tab
+ * tests/dashboard/history.spec.ts's.
  */
 
 import type { ComponentProps } from 'react';

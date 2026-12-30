@@ -1,10 +1,11 @@
 /**
  * The main area set back to where its view was left (use-kept-scroll.ts), and what moves it there: a line
  * that comes over the rows while the quick filters' counts are still to come, the person's own scroll, and
- * the browser's anchoring, which use-selected-row.ts turns off as well. The view stands in the dashboard's
- * own boxes, its rows and what is over them of a height the test gives. That each place comes back where the
- * person left it, over the server's answers and a reload, is Playwright's (tests/dashboard/tabs.spec.ts,
- * call-selected.spec.ts, items.spec.ts, reader-folds.spec.ts).
+ * the browser's anchoring, which use-selected-row.ts turns off as well; and where it and its rows stand once
+ * a page that is hidden is shown again. The view stands in the dashboard's own boxes, its rows and what is
+ * over them of a height the test gives. That each place comes back where the person left it, over the
+ * server's answers and a reload, is Playwright's (tests/dashboard/tabs.spec.ts, call-selected.spec.ts,
+ * items.spec.ts, reader-folds.spec.ts).
  */
 
 import { useRef, useState } from 'react';
@@ -41,7 +42,7 @@ function View({ tab, steps }: { tab: string; steps: Partial<Shown>[] }) {
       <button type="button" onClick={() => steps.forEach((step) => flushSync(() => setShown((now) => ({ ...now, ...step }))))}>
         Go on
       </button>
-      <Dash mainRef={scrollRef} filling={shown.filling} scope={<div style={{ height: shown.lines * LINE }} />}>
+      <Dash mainRef={scrollRef} filling={shown.filling} scope={shown.lines > 0 && <div style={{ height: shown.lines * LINE }} />}>
         <div ref={chart}>
           {Array.from({ length: 40 }, (_, index) => (
             <div key={index} style={{ height: LINE }}>
@@ -57,21 +58,25 @@ function View({ tab, steps }: { tab: string; steps: Partial<Shown>[] }) {
 /** Two frames: the scroll's event and the observer of the box's sizes come with them. */
 const frames = () => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
 
-/** The view drawn, by its parts: `go` takes it through more steps, and has them drawn. */
+/** The view drawn, by its parts: `ready` answers with what takes it through more steps at once, and `go` takes it through them, and has them drawn. */
 async function viewOf() {
   const tab = own('tab');
   const screen = await mount(<View tab={tab} steps={[]} />);
   const main = screen.getByTestId('dashboard.main');
-  const go = async (...steps: Partial<Shown>[]) => {
+  const ready = async (...steps: Partial<Shown>[]) => {
     await screen.rerender(<View tab={tab} steps={steps} />);
-    (screen.getByRole('button', { name: 'Go on', includeHidden: true }).element() as HTMLElement).click();
+    const button = screen.getByRole('button', { name: 'Go on', includeHidden: true }).element() as HTMLElement;
+    return () => button.click();
+  };
+  const go = async (...steps: Partial<Shown>[]) => {
+    (await ready(...steps))();
     await frames();
   };
   const scrollTo = async (top: number) => {
     main.element().scrollTop = top;
     await frames();
   };
-  return { main, go, scrollTo, ride: screen.getByText('Ride 9', { exact: true }) };
+  return { main, ready, go, scrollTo, ride: screen.getByText('Ride 9', { exact: true }) };
 }
 
 const topOf = (main: Locator) => main.element().scrollTop;
@@ -128,6 +133,23 @@ test('has the browser’s anchoring off while it is set back and while its rows 
   expect(anchoring()).toBe('auto');
 });
 
+test('is set back no more once what stood over its rows goes from the page, nothing else to come', async () => {
+  const { main, go } = await leftAt100();
+  await go({ place: 'rides', lines: 1, filling: true });
+  await go({ lines: 0, filling: false });
+  expect(getComputedStyle(main.element()).overflowAnchor).toBe('auto');
+});
+
+test('has its rows held as what stood over them goes from the page', async () => {
+  const { main, go, scrollTo, ride } = await viewOf();
+  await go({ holds: true });
+  await scrollTo(100);
+  const stood = boxOf(ride).top;
+  await go({ lines: 0 });
+  expect(boxOf(ride).top).toBe(stood);
+  expect(topOf(main)).toBe(100 - 2 * LINE);
+});
+
 describe('In a page hidden and shown again', () => {
   test('stands where the person left it, and is kept there, a scroll whose event came after the hiding too', async () => {
     const { main, go, scrollTo } = await viewOf();
@@ -147,13 +169,27 @@ describe('In a page hidden and shown again', () => {
     await scrollTo(100);
     main.element().scrollTop = 130;
     await hidePage();
-    await go({ place: 'walks' });
+    await go({ place: 'walks', filling: true });
     await showPage();
     expect(topOf(main)).toBe(0);
+    // It stands there, and is not being set back, though it is being filled.
+    expect(getComputedStyle(main.element()).overflowAnchor).toBe('auto');
 
     // The scroll had no size to be read at before the place was gone.
     await go({ place: 'rides' });
     expect(topOf(main)).toBe(100);
+  });
+
+  test('shows another place at its top where the event of the last scroll of the one before comes to it', async () => {
+    const { main, ready, scrollTo } = await viewOf();
+    await scrollTo(100);
+    const another = await ready({ place: 'walks' });
+    main.element().scrollTop = 130;
+    const hidden = hidePage();
+    another();
+    await hidden;
+    await showPage();
+    expect(topOf(main)).toBe(0);
   });
 
   test('is set back once shown, and again as the line of the counts comes', async () => {

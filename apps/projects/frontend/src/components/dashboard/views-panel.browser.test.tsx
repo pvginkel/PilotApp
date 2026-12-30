@@ -1,8 +1,9 @@
 /**
  * The new tab's panel (views-panel.tsx; F161.4) on the views and the stars it is given: its block
- * centred, what a row says and offers, the find over both lists, the starred first, and a rename's
- * field. That the views and the words are the server's, and that a star, a rename and a remove reach
- * the view pressed and stand after a reload, is tests/dashboard/tabs.spec.ts's.
+ * centred, what a row says and offers, the find over both lists, the starred first, a rename's field,
+ * and the line under the heading of a list that is scrolled. That the views and the words are the
+ * server's, and that a star, a rename and a remove reach the view pressed and stand after a reload,
+ * is tests/dashboard/tabs.spec.ts's.
  */
 
 import type { ComponentProps } from 'react';

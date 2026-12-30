@@ -4,7 +4,7 @@
  * it, and a row that is a button where the view drills into it and none where it does not (F162.3);
  * the color's split and its legend, a label cut to its room as a canvas measures it, whole in the
  * pointer's panel over it, the headings in sight while the rows scroll, an empty scope, and past 40
- * rows Show all.
+ * rows Show all; and the chart in a page that is hidden and shown again.
  */
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';

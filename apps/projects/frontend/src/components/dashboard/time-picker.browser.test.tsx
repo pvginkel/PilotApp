@@ -1,9 +1,10 @@
 /**
  * The view's time (time-picker.tsx; F162.1, F162.2) on the catalogue's time it is given: collapsed,
  * its words, and its title from the answer's window; and its form, the ranges and the quota weeks,
- * From and To as they are typed, and two days picked on the calendar. The words and the bounds
- * themselves are describe.test.ts's and time.test.ts's. That a time set is a new entry, which lets the
- * drawer's row go and reads the view again, is tests/dashboard/time.spec.ts's.
+ * From and To as they are typed, two days picked on the calendar, and the time at hand in the middle
+ * of its list. The words and the bounds themselves are describe.test.ts's and time.test.ts's. That a
+ * time set is a new entry, which lets the drawer's row go and reads the view again, is
+ * tests/dashboard/time.spec.ts's.
  */
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';

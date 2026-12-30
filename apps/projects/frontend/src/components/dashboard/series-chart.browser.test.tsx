@@ -5,8 +5,8 @@
  * rings, what the state's look leaves out, and with the columns off a sum's points; Relative in multiples
  * of the median; what a panel says of itself in the room its title leaves; and the lines over and under
  * the chart. Its plot is painted by hand into a node a render of the card leaves alone, anew at a new
- * width, down to 320 px. Where the marks stand and what is said of them are series-layout.test.ts's and
- * series-words.test.ts's.
+ * width, down to 320 px, and stands in a page that is hidden. Where the marks stand and what is said of
+ * them are series-layout.test.ts's and series-words.test.ts's.
  */
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';

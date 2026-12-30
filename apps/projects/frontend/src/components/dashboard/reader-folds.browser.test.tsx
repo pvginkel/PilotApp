@@ -1,9 +1,9 @@
 /**
- * The long texts of a conversation in the reader (reader-fold.tsx; F165.5, F154.7): each kind at its fold,
- * its height and its fade, opened in place from its title, its fade or its own control and folded again; a
- * message by the width it wraps in; what the browser's search finds in one opened, the hit in sight; and one
- * whose rest is on its way, growing where it stands as that comes. Where a text parts and how the whole is
- * put in its place are reader-folds.test.ts's and reader-whole.test.ts's.
+ * The long texts of a conversation in the reader (reader-fold.tsx; F165.5, F154.7): each kind at its fold, its
+ * height and its fade, opened in place from its title, its fade or its own control and folded again; a message
+ * by the width it wraps in, also in a page hidden and shown again; what the browser's search finds in one
+ * opened, the hit in sight; and one whose rest is on its way, growing where it stands as that comes. Where a
+ * text parts and how the whole is put in its place are reader-folds.test.ts's and reader-whole.test.ts's.
  */
 
 import { describe, expect, test } from 'vitest';
