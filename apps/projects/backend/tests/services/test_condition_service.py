@@ -39,14 +39,13 @@ def manager(container: ServiceContainer) -> SSEConnectionManager:
 def conditions(
     container: ServiceContainer,
     controller_outage: ControllerOutage,
-    manager: SSEConnectionManager,
     supervise: Supervise,
 ) -> ConditionService:
     """A service of its own, on the test's outage and a supervisor of its
     own, which never starts: the outage's turns are told by no loop."""
     supervisor, _ = supervise(container, controller_configured=False)
     return ConditionService(
-        container, supervisor, controller_outage, container.usage_halts(), manager
+        container, supervisor, controller_outage, container.usage_halts()
     )
 
 
@@ -183,7 +182,6 @@ class TestConditionService:
         self,
         container: ServiceContainer,
         controller_outage: ControllerOutage,
-        manager: SSEConnectionManager,
         session: DbSession,
         supervise: Supervise,
         week_halt: HaltSetting,
@@ -198,9 +196,7 @@ class TestConditionService:
             five_hour_halt=five_hour_halt,
         )
         supervisor, _ = supervise(container, controller_configured=False)
-        conditions = ConditionService(
-            container, supervisor, controller_outage, halts, manager
-        )
+        conditions = ConditionService(container, supervisor, controller_outage, halts)
         _usage(session, week=0.92, five_hour=0.8)
 
         held = conditions.conditions().model_dump(mode="json")["conditions"]
@@ -329,7 +325,6 @@ class TestConditionServiceOutageTurn:
             supervisor,
             outage,
             container.usage_halts(),
-            container.sse_connection_manager(),
         )
         coordinator.fire_startup()
         return service

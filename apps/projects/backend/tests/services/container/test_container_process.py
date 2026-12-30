@@ -48,7 +48,12 @@ from tests.support.core import RunningCore, as_the_app_of
 from tests.support.environments import store_environment
 from tests.support.fake_controller import ServedFakeController, client_of
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
-from tests.support.supervisor import WAIT_SECONDS, metric_value, wait_until
+from tests.support.supervisor import (
+    WAIT_SECONDS,
+    listening,
+    metric_value,
+    wait_until,
+)
 from tests.support.tls import invent_ca
 from tests.worker_database import WorkerDatabase
 
@@ -402,7 +407,7 @@ class TestRequireCore:
         assert not container.auth_service().enabled
         assert not container.core_service().there_is_one
 
-    def test_an_app_that_serves_reads_from_core_follows_it_and_tells_it_by_itself(
+    def test_an_app_that_serves_has_all_that_leads_to_core_and_back_by_itself(
         self,
         core: RunningCore,
         worker_database: WorkerDatabase,
@@ -412,20 +417,22 @@ class TestRequireCore:
             _clear_prometheus_registry()
             # A metric of a module's own, which the line above took out for the process.
             REGISTRY.register(STUCK_EVENT_SECONDS)
-            app = create_app(
-                test_settings.model_copy(update={"database_url": url}),
-                app_settings=AppSettings(**as_the_app_of(core.url)),
-            )
-            try:
-                wait_for_the_sign_in_check(app.container.auth_service())
-                wait_until(lambda: _follows_core(app), "Core's Users taken")
-                wait_until(
-                    lambda: metric_value(JOB_UP, job="core-telling") == 1,
-                    "the job that tells Core how the app is",
+            with listening("pilot_core_client.channel_sender") as log:
+                app = create_app(
+                    test_settings.model_copy(update={"database_url": url}),
+                    app_settings=AppSettings(**as_the_app_of(core.url)),
                 )
-                metrics = app.test_client().get("/metrics").get_data(as_text=True)
-            finally:
-                _dispose_app(app)
+                try:
+                    wait_for_the_sign_in_check(app.container.auth_service())
+                    wait_until(lambda: _follows_core(app), "Core's Users taken")
+                    wait_until(
+                        lambda: metric_value(JOB_UP, job="core-telling") == 1,
+                        "the job that tells Core how the app is",
+                    )
+                    log.wait_for("The web socket to Core is open")
+                    metrics = app.test_client().get("/metrics").get_data(as_text=True)
+                finally:
+                    _dispose_app(app)
         assert 'pilot_stuck_event_seconds{follows="core"} 0.0' in metrics
 
     @pytest.fixture

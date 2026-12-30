@@ -94,7 +94,7 @@ def usage(container: ServiceContainer) -> UsageService:
 
 @pytest.fixture
 def week(container: ServiceContainer) -> WeekUsageService:
-    return WeekUsageService(container, HALTS, container.sse_connection_manager())
+    return WeekUsageService(container, HALTS)
 
 
 def _read(week: WeekUsageService) -> dict[str, Any]:
@@ -591,7 +591,7 @@ class TestTell:
         sending, go_on = threading.Event(), threading.Event()
         sent: list[float] = []
 
-        def send(_container: Any, _manager: Any, payload: Any, *_: Any) -> None:
+        def send(_container: Any, payload: Any, *_: Any, **_kwargs: Any) -> None:
             if payload["share"] == 0.4:
                 sending.set()
                 assert go_on.wait(WAIT_SECONDS)

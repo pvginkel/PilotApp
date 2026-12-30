@@ -44,7 +44,7 @@ def second_browser(
     clear_after_commit_callbacks()
     bus = container.engine_bus()
     manager = container.sse_connection_manager()
-    service = ProjectEventService(container, bus, manager)
+    service = ProjectEventService(container, bus)
     connection = manager.on_connect("ada-other-browser", person.subject)
     yield connection
     manager.on_disconnect(connection)

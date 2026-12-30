@@ -22,7 +22,6 @@ from app.models import Transcript, Walk
 from app.schemas.walk import CollectionChangedSchema
 from app.services.every_person import tell_every_person
 from app.services.health_service import CheckResult, CheckStatus
-from app.services.sse_connection_manager import SSEConnectionManager
 from app.utils.after_commit import after_commit
 
 if TYPE_CHECKING:
@@ -31,6 +30,9 @@ if TYPE_CHECKING:
 EVENT_NAME = "collection_changed"
 """The SSE event a walk that wrote a row raises, `CollectionChangedSchema`'s
 shape."""
+
+CHANNEL = "projects/collection"
+"""The channel of Core's that it goes on."""
 
 COLLECTOR_CHECK = "collector"
 """The readiness check's name in readyz."""
@@ -61,15 +63,9 @@ def latest_walk_end(db: Session) -> datetime | None:
 class WalkService:
     """Takes a walk's end on the caller's transaction."""
 
-    def __init__(
-        self,
-        db: Session,
-        container: "ServiceContainer",
-        sse_connection_manager: SSEConnectionManager,
-    ):
+    def __init__(self, db: Session, container: "ServiceContainer"):
         self.db = db
         self._container = container
-        self._manager = sse_connection_manager
 
     def end(self) -> WalkEnd:
         """Stamp a Walk now, keep the latest `WALKS_KEPT`, and, where a
@@ -97,10 +93,10 @@ class WalkService:
                 partial(
                     tell_every_person,
                     self._container,
-                    self._manager,
                     payload,
                     EVENT_NAME,
                     "collection",
+                    channel=CHANNEL,
                 )
             )
         return WalkEnd(ended_at=ended_at, announced=wrote)

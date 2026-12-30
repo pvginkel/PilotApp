@@ -63,11 +63,14 @@ class TestTellEveryPerson:
     def test_every_persons_connections_hear_it_and_no_one_elses(
         self,
         container: ServiceContainer,
-        manager: SSEConnectionManager,
         tabs: dict[str, SSEConnection],
     ) -> None:
         tell_every_person(
-            container, manager, PAYLOAD, "collection_changed", "collection"
+            container,
+            PAYLOAD,
+            "collection_changed",
+            "collection",
+            channel="projects/collection",
         )
 
         assert {name: heard(tab) for name, tab in tabs.items()} == {
@@ -81,15 +84,14 @@ class TestTellEveryPerson:
     def test_with_the_service_users_theirs_hear_it_too(
         self,
         container: ServiceContainer,
-        manager: SSEConnectionManager,
         tabs: dict[str, SSEConnection],
     ) -> None:
         tell_every_person(
             container,
-            manager,
             PAYLOAD,
             "project_changed",
             "project",
+            channel="projects/projects",
             service_users=True,
         )
 

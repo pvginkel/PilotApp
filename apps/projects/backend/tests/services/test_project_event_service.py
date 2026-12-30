@@ -58,12 +58,10 @@ def manager(container: ServiceContainer) -> SSEConnectionManager:
 
 
 @pytest.fixture
-def events(
-    container: ServiceContainer, manager: SSEConnectionManager
-) -> Iterator[ProjectEventService]:
+def events(container: ServiceContainer) -> Iterator[ProjectEventService]:
     """A service of its own on the app's bus, taken off it afterwards."""
     bus = container.engine_bus()
-    service = ProjectEventService(container, bus, manager)
+    service = ProjectEventService(container, bus)
     yield service
     bus.unsubscribe(service.deliver)
 

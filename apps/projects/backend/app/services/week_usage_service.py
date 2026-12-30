@@ -29,7 +29,6 @@ from app.schemas.usage import (
     UsageSchema,
 )
 from app.services.every_person import tell_every_person
-from app.services.sse_connection_manager import SSEConnectionManager
 from app.services.usage_answer import plan_limits, week_by_product
 from app.services.usage_halts import Ahead, UsageHalts
 from app.services.usage_service import Usage, answer_with
@@ -40,6 +39,9 @@ if TYPE_CHECKING:
 EVENT_NAME = "usage_changed"
 """The SSE event the week's usage travels as, `UsageSchema`'s shape."""
 
+CHANNEL = "projects/usage"
+"""The channel of Core's that it goes on."""
+
 
 class WeekUsageService:
     """The week's usage, read and told."""
@@ -48,18 +50,15 @@ class WeekUsageService:
         self,
         container: "ServiceContainer",
         usage_halts: UsageHalts,
-        sse_connection_manager: SSEConnectionManager,
     ) -> None:
         """Read the usage by the halts' rules.
 
         Args:
             container: Gives each read its database session
             usage_halts: Says how the week stands
-            sse_connection_manager: Every person's connections
         """
         self._container = container
         self._halts = usage_halts
-        self._manager = sse_connection_manager
         self._telling = threading.Lock()
 
     def usage(self) -> UsageSchema:
@@ -77,7 +76,7 @@ class WeekUsageService:
         with self._telling:
             payload = self.usage().model_dump(mode="json")
             tell_every_person(
-                self._container, self._manager, payload, EVENT_NAME, "usage"
+                self._container, payload, EVENT_NAME, "usage", channel=CHANNEL
             )
 
     def _usage(self, db: Session) -> UsageSchema:

@@ -50,7 +50,7 @@ from app.schemas.standalone_chats import StandaloneChatChangedSchema
 from app.services.session_record_service import StoredRecord, read_records
 from app.services.sse_connection_manager import Target
 from app.services.standalone_chat_service import ChatEnvironment, chat_environment
-from app.services.standalone_chat_use import ANSWERING, EVENT_NAME
+from app.services.standalone_chat_use import ANSWERING, CHANNEL, EVENT_NAME
 from app.utils.after_commit import after_commit
 
 if TYPE_CHECKING:
@@ -110,6 +110,11 @@ class TranscriptPage:
     runs: list[TranscriptRun]
     records: list[tuple[uuid.UUID, StoredRecord]]
     more: bool
+
+
+def read_marks_channel(handle: str) -> str:
+    """The channel of Core's that the moves of a person's read marks go on."""
+    return f"{CHANNEL}/{handle}"
 
 
 class StandaloneChatReadService:
@@ -198,7 +203,7 @@ class StandaloneChatReadService:
         ).one()
         # A person's row has a subject (`ck_users_person`).
         assert person.subject is not None
-        after_commit(_ReadMoved(self.container, person.subject, chat.id))
+        after_commit(_ReadMoved(self.container, person.subject, person.handle, chat.id))
         (listed,) = self._listed([chat], person)
         return ReadMark(read_at, listed.unread)
 
@@ -363,13 +368,15 @@ class _ReadMoved:
     # `after_commit()` runs a callback equal to one it holds once.
     container: "ServiceContainer"
     subject: str
+    handle: str
     chat_id: uuid.UUID
 
     def __call__(self) -> None:
         payload = StandaloneChatChangedSchema(chat_id=self.chat_id, change="read")
-        self.container.sse_connection_manager().send_event(
-            Target.subject(self.subject),
+        self.container.page_events().send(
+            [Target.subject(self.subject)],
             payload.model_dump(mode="json"),
             EVENT_NAME,
             "chat",
+            channel=read_marks_channel(self.handle),
         )

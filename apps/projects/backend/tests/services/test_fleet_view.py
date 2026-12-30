@@ -109,7 +109,6 @@ def view(committed_app: Flask, supervise: Supervise) -> View:
         fleet_view = FleetView(
             container=container,
             fleet_consumer=consumer,
-            sse_connection_manager=container.sse_connection_manager(),
         )
         coordinator.fire_startup()
         wait_until(lambda: metric_value(FLEET_STREAM_CONNECTED) == 1, "connected")
@@ -161,7 +160,6 @@ class TestFleetView:
         fleet_view = FleetView(
             container=container,
             fleet_consumer=consumer,
-            sse_connection_manager=container.sse_connection_manager(),
         )
 
         fleet = fleet_view.fleet()

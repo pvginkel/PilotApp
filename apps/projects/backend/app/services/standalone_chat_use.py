@@ -108,6 +108,9 @@ EVENT_NAME = "standalone_chat_changed"
 """The SSE event a chat's move travels as, `StandaloneChatChangedSchema`'s
 shape."""
 
+CHANNEL = "projects/chats"
+"""The channel of Core's that it goes on, but for a move of a read mark."""
+
 GATE = frozenset({HeldReason.CONTROLLER_UNREACHABLE})
 """The gate's reasons that can hold a run's start outside the store."""
 
@@ -468,8 +471,8 @@ class _Told:
         payload = StandaloneChatChangedSchema(chat_id=self.chat_id, change=self.change)
         tell_every_person(
             self.container,
-            self.container.sse_connection_manager(),
             payload.model_dump(mode="json"),
             EVENT_NAME,
             "chat",
+            channel=CHANNEL,
         )

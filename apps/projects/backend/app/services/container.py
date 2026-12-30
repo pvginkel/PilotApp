@@ -388,7 +388,6 @@ class ServiceContainer(ProcessLayer):
         WalkService,
         db=ProcessLayer.db_session,
         container=__self__,
-        sse_connection_manager=ProcessLayer.sse_connection_manager,
     )
     register_for_background_startup(lambda c: register_collector_check(c))
 
@@ -566,7 +565,6 @@ class ServiceContainer(ProcessLayer):
         ProjectEventService,
         container=__self__,
         engine_bus=engine_bus,
-        sse_connection_manager=ProcessLayer.sse_connection_manager,
     )
     register_for_background_startup(lambda c: c.project_event_service())
     # The conditions that hold all work, on the gold bar (UC), told to every
@@ -577,7 +575,6 @@ class ServiceContainer(ProcessLayer):
         supervisor=ProcessLayer.supervisor,
         controller_outage=ProcessLayer.controller_outage,
         usage_halts=ProcessLayer.usage_halts,
-        sse_connection_manager=ProcessLayer.sse_connection_manager,
     )
     register_for_background_startup(lambda c: c.condition_service())
     # The week's usage, on the usage ring (F196), told to every browser as the
@@ -586,7 +583,6 @@ class ServiceContainer(ProcessLayer):
         WeekUsageService,
         container=__self__,
         usage_halts=ProcessLayer.usage_halts,
-        sse_connection_manager=ProcessLayer.sse_connection_manager,
     )
     register_for_background_startup(lambda c: c.week_usage_service())
     # The alarms, a push to a person for each condition that alarms, begun

@@ -75,7 +75,7 @@ from app.services.environment_service import (
     newest_error,
 )
 from app.services.every_person import tell_every_person
-from app.services.sse_connection_manager import SSEConnectionManager
+from app.services.fleet_view import CHANNEL
 
 if TYPE_CHECKING:
     from app.services.container import ServiceContainer
@@ -237,7 +237,6 @@ class PersonStart:
         container: "ServiceContainer",
         environment_service: EnvironmentService,
         outage: ControllerOutage,
-        sse_connection_manager: SSEConnectionManager,
     ) -> None:
         """Keep the core and the outage.
 
@@ -246,13 +245,10 @@ class PersonStart:
             environment_service: Brings the environment up
             outage: Fails a start at once while the controller does not
                 answer
-            sse_connection_manager: Every person's connections, told of each
-                start's end
         """
         self._container = container
         self._environments = environment_service
         self._outage = outage
-        self._manager = sse_connection_manager
         self._lock = threading.Lock()
         self._under_way: dict[str, StartUnderWay] = {}
 
@@ -359,10 +355,10 @@ class PersonStart:
             told = _answer(env_id, "failed", PersonStartFailed(env_id, FAILED))
         tell_every_person(
             self._container,
-            self._manager,
             told.model_dump(mode="json"),
             EVENT_NAME,
             "environment",
+            channel=CHANNEL,
         )
 
     def _bring_up(self, start: StartUnderWay) -> ControllerEnvironment:

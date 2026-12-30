@@ -237,7 +237,7 @@ class TestABearer:
         session.flush()
         clear_after_commit_callbacks()
         bus = container.engine_bus()
-        events = ProjectEventService(container, bus, oidc.manager)
+        events = ProjectEventService(container, bus)
         try:
             with oidc.open("req-fleet", bearer=fleet) as frames:
                 assert next(frames) == oidc.ready

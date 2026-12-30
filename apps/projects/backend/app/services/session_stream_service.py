@@ -34,6 +34,7 @@ from sqlalchemy.orm import Session
 
 from app.exceptions import AuthorizationException, StreamNotConnectedException
 from app.models import Session as AgentSession
+from app.services.page_events import PageEvents
 from app.services.session_record_service import (
     STREAM_ENDED_STATES,
     last_record,
@@ -137,15 +138,18 @@ class SessionStreamService:
         self,
         container: "ServiceContainer",
         sse_connection_manager: SSEConnectionManager,
+        page_events: PageEvents,
     ) -> None:
         """Drop a connection's views when it goes, or is replaced.
 
         Args:
             container: Gives each pass a database session of its own
             sse_connection_manager: The browsers' connections
+            page_events: Sends each frame
         """
         self._container = container
         self._manager = sse_connection_manager
+        self._events = page_events
         # A window's clock and the timer that ends it; the tests put their own
         # in their place.
         self._clock: Callable[[], float] = time.perf_counter
@@ -330,11 +334,12 @@ class SessionStreamService:
         payload: dict[str, Any] = {"session": str(hub.session_id), "frame": frame}
         if data is not None:
             payload["data"] = data
-        self._manager.send_event(
-            Target.channel(session_channel(hub.session_id)),
+        self._events.send(
+            [Target.channel(session_channel(hub.session_id))],
             payload,
             EVENT_NAME,
             "session",
+            channel=None,
         )
 
     def _open_session(self) -> Session:

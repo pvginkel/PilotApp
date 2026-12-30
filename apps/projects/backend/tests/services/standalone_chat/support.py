@@ -139,7 +139,6 @@ def _person_start(container: ServiceContainer) -> PersonStart:
         container=container,
         environment_service=container.environment_service(),
         outage=container.controller_outage(),
-        sse_connection_manager=container.sse_connection_manager(),
     )
     container.environment_person_start.override(providers.Object(start))
     return start

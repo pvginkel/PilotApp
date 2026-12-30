@@ -19,7 +19,6 @@ from app.models.reference import UsageWindow
 from app.schemas.conditions import ConditionCode, ConditionSchema, ConditionsSchema
 from app.services.controller_outage import ControllerOutage
 from app.services.every_person import tell_every_person
-from app.services.sse_connection_manager import SSEConnectionManager
 from app.services.store_update_service import unlifted
 from app.services.supervisor import LoopHandle, Supervisor
 from app.services.usage_halts import UsageHalts
@@ -31,6 +30,9 @@ CONDITIONS_JOB = "conditions"
 
 EVENT_NAME = "conditions_changed"
 """The SSE event the conditions travel as, `ConditionsSchema`'s shape."""
+
+CHANNEL = "projects/conditions"
+"""The channel of Core's that they go on."""
 
 type ConditionListener = Callable[[], None]
 
@@ -50,7 +52,6 @@ class ConditionService:
         supervisor: Supervisor,
         controller_outage: ControllerOutage,
         usage_halts: UsageHalts,
-        sse_connection_manager: SSEConnectionManager,
     ) -> None:
         """Register the job `conditions`, and hear the outage's turns.
 
@@ -59,13 +60,11 @@ class ConditionService:
             supervisor: Runs the loop that tells of the outage's turn
             controller_outage: The outage, a condition, whose turns are told
             usage_halts: Decides which halts hold
-            sse_connection_manager: Every person's connections
         """
         self._container = container
         self._supervisor = supervisor
         self._outage = controller_outage
         self._halts = usage_halts
-        self._manager = sse_connection_manager
         self._listeners: tuple[ConditionListener, ...] = ()
         supervisor.register_job(CONDITIONS_JOB, needs_controller=False)
         controller_outage.subscribe(self._outage_turned)
@@ -87,7 +86,7 @@ class ConditionService:
         with self._open_session() as db:
             payload = self._conditions(db).model_dump(mode="json")
         tell_every_person(
-            self._container, self._manager, payload, EVENT_NAME, "conditions"
+            self._container, payload, EVENT_NAME, "conditions", channel=CHANNEL
         )
 
     def _outage_turned(self) -> None:

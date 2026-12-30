@@ -27,7 +27,6 @@ from app.schemas.environments import (
 from app.services.controller_shapes import ControllerEnvironment
 from app.services.every_person import tell_every_person
 from app.services.fleet_consumer import FleetConsumer
-from app.services.sse_connection_manager import SSEConnectionManager
 
 if TYPE_CHECKING:
     from app.services.container import ServiceContainer
@@ -36,6 +35,9 @@ logger = logging.getLogger(__name__)
 
 EVENT_NAME = "fleet_changed"
 """The SSE event the fleet's changes travel as, `FleetChangedSchema`'s shape."""
+
+CHANNEL = "projects/environments"
+"""The channel of Core's that they go on, and the end of a start for a person."""
 
 
 class FleetView:
@@ -46,17 +48,14 @@ class FleetView:
         self,
         container: "ServiceContainer",
         fleet_consumer: FleetConsumer,
-        sse_connection_manager: SSEConnectionManager,
     ) -> None:
         """Hear the fleet consumer.
 
         Args:
             container: Gives each tell its database session
             fleet_consumer: Tells of each list and each environment's frame
-            sse_connection_manager: Every person's connections
         """
         self._container = container
-        self._manager = sse_connection_manager
         self._lock = threading.Lock()
         self._read = False
         self._environments: dict[str, EnvironmentSchema] = {}
@@ -109,7 +108,9 @@ class FleetView:
         payload = FleetChangedSchema(environments=came, left=left).model_dump(
             mode="json"
         )
-        tell_every_person(self._container, self._manager, payload, EVENT_NAME, "fleet")
+        tell_every_person(
+            self._container, payload, EVENT_NAME, "fleet", channel=CHANNEL
+        )
 
 
 def _view(environment: ControllerEnvironment) -> EnvironmentSchema | None:

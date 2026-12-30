@@ -19,6 +19,7 @@ from app.services.chat_close_service import ChatCloseService
 from app.services.controller_client import ControllerClient
 from app.services.controller_outage import ControllerOutage
 from app.services.conversation_use import ConversationUse
+from app.services.core_channels import CoreChannels
 from app.services.core_following import CoreFollowing
 from app.services.core_service import CoreService
 from app.services.core_telling import CoreTelling
@@ -45,6 +46,7 @@ from app.services.halt_file_service import HaltFileService
 from app.services.health_service import HealthService
 from app.services.job_use import JobUse
 from app.services.metrics_service import MetricsService
+from app.services.page_events import PageEvents
 from app.services.pilot_server import PilotServer
 from app.services.project_chat_use import ProjectChatUse
 from app.services.quota_week_service import QuotaWeekService
@@ -362,6 +364,15 @@ class ProcessLayer(containers.DeclarativeContainer):
     )
     register_for_background_startup(lambda c: c.core_telling())
 
+    # The web socket to Core for the events, which hears STARTUP once it is built.
+    core_channels = providers.Singleton(
+        CoreChannels,
+        core_service=core_service,
+        health_service=health_service,
+        lifecycle_coordinator=lifecycle_coordinator,
+    )
+    register_for_background_startup(lambda c: c.core_channels())
+
     # The fleet consumer keeps the Environment rows current; the environment
     # service starts environments and runs the shutdown and delete timers
     # (design 2 §13).
@@ -484,6 +495,13 @@ class ProcessLayer(containers.DeclarativeContainer):
         queue_max_frames=config.provided.sse_queue_max_frames,
     )
 
+    # Every event for the open pages, to those connections and to Core
+    page_events = providers.Singleton(
+        PageEvents,
+        sse_connection_manager=sse_connection_manager,
+        core_channels=core_channels,
+    )
+
     # Pilot's start of any environment for a person (F183.1), one under way
     # per environment, which an ask meanwhile joins; each start's end told to
     # every person's connections.
@@ -492,7 +510,6 @@ class ProcessLayer(containers.DeclarativeContainer):
         container=__self__,
         environment_service=environment_service,
         outage=controller_outage,
-        sse_connection_manager=sse_connection_manager,
     )
     # The fleet as the browser reads it, live (F176.3, F177.12); built at
     # startup so that it hears the fleet consumer's first list.
@@ -500,7 +517,6 @@ class ProcessLayer(containers.DeclarativeContainer):
         FleetView,
         container=__self__,
         fleet_consumer=fleet_consumer,
-        sse_connection_manager=sse_connection_manager,
     )
     register_for_background_startup(lambda c: c.fleet_view())
     # An environment's folders, read for the picker's folder screen (F176.6)
@@ -523,6 +539,7 @@ class ProcessLayer(containers.DeclarativeContainer):
         SessionStreamService,
         container=__self__,
         sse_connection_manager=sse_connection_manager,
+        page_events=page_events,
     )
 
     # The turn-end read of the documents a work item's run registered (TD

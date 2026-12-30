@@ -77,7 +77,6 @@ def _service(
             supervisor,
             outage,
             container.usage_halts(),
-            container.sse_connection_manager(),
         ),
         web_push_service=web_push_service,
         base_url=container.config().baseurl,

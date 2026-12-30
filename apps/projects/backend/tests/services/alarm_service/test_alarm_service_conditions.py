@@ -322,7 +322,6 @@ class TestAlarmServiceNoKey:
             supervisor,
             ControllerOutage(),
             container.usage_halts(),
-            container.sse_connection_manager(),
         )
 
         with (

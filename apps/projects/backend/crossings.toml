@@ -160,7 +160,6 @@ dashboard_imports_main = [
     "app.services.quota_week_service -> app.services.usage_service",
     "app.services.walk_service -> app.services.every_person",
     "app.services.walk_service -> app.services.health_service",
-    "app.services.walk_service -> app.services.sse_connection_manager",
 ]
 
 shared_imports_dashboard = [

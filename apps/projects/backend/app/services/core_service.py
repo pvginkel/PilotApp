@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 
+from pilot_core_client.channel_sender import ChannelSender
 from pilot_core_client.core import Core
 from pilot_core_client.kept import KeptToken
 from pilot_core_client.people import UserSchema, UsersSchema
@@ -11,8 +12,9 @@ _THIS_APP = "projects"
 
 
 class CoreService:
-    """Gives what Core has of the Users, and what this app needs to follow its
-    events, and tells Core how this app is. It may be called from any thread."""
+    """Gives what Core has of the Users, what this app needs to follow its events, and
+    what sends this app's own to the pages, and tells Core how this app is. It may be
+    called from any thread."""
 
     def __init__(
         self,
@@ -52,6 +54,26 @@ class CoreService:
     def events_url(self) -> str:
         """Where Core's events are."""
         return self._there().events_url
+
+    def channel_sender(
+        self,
+        *,
+        report_problem: Callable[[str, str], None],
+        end_problem: Callable[[str], None],
+        retry: float,
+        first_pause: float,
+    ) -> ChannelSender:
+        """What sends this app's events on Core's channels, which is made once and not
+        started here. Its arguments are `ChannelSender`'s."""
+        return ChannelSender(
+            self._there(),
+            _THIS_APP,
+            token=self._token,
+            report_problem=report_problem,
+            end_problem=end_problem,
+            retry=retry,
+            first_pause=first_pause,
+        )
 
     def users(self) -> UsersSchema:
         """Every User, and up to which event they are current.

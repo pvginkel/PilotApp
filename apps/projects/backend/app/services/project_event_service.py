@@ -14,15 +14,19 @@ other events every person hears stay theirs.
 
 Only the process that holds a connection delivers to it: an event another
 process sends reaches nobody there (design 2 §8.1).
+
+On Core's channels a project's change is on one with every other project's,
+for whoever shows the projects, and a work item's moved status on its
+project's own.
 """
 
+import uuid
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy.orm import Session
 
 from app.engine.bus import EngineBus, EngineEvent, ProjectChanged, WorkMoved
 from app.services.every_person import tell_every_person
-from app.services.sse_connection_manager import SSEConnectionManager
 from app.services.timeline_status import work_status
 from app.utils.sender import current_sender
 
@@ -33,9 +37,17 @@ EVENT_NAME = "project_changed"
 """The SSE event a project's change travels as, `{"project_id": <id>}`, with
 `"sender": <page>` where the request that committed it named its page."""
 
+CHANNEL = "projects/projects"
+"""The channel of Core's that a project's change goes on."""
+
 WORK_EVENT_NAME = "work_moved"
 """The SSE event a work item's moved status travels as, `{"project_id": <id>,
 "item_id": <id>, "work": <the timeline item's `work`>}`."""
+
+
+def feed_channel(project_id: uuid.UUID) -> str:
+    """The channel of Core's that the moves of a project's work items go on."""
+    return f"projects/project-{project_id}/feed"
 
 
 class ProjectEventService:
@@ -45,20 +57,18 @@ class ProjectEventService:
         self,
         container: "ServiceContainer",
         engine_bus: EngineBus,
-        sse_connection_manager: SSEConnectionManager,
     ) -> None:
         self._container = container
-        self._manager = sse_connection_manager
         engine_bus.subscribe(self.deliver)
 
     def deliver(self, event: EngineEvent) -> None:
         """Send a `ProjectChanged`, or a `WorkMoved` with the work item's
         status as it reads now, to every person's and every service user's
-        connections. A `WorkMoved` of a Session with no work item sends
-        nothing."""
+        connections, and to Core. A `WorkMoved` of a Session with no work item
+        sends nothing."""
         if not isinstance(event, ProjectChanged | WorkMoved):
             return
-        name = EVENT_NAME
+        name, channel = EVENT_NAME, CHANNEL
         payload: dict[str, Any] = {"project_id": str(event.project_id)}
         # Within a request the bus delivers before the response is written,
         # at its teardown's commit or a block's of its own: the page that
@@ -78,15 +88,15 @@ class ProjectEventService:
                 ).get(event.work_id)
                 if work is None:
                     return
-                name = WORK_EVENT_NAME
+                name, channel = WORK_EVENT_NAME, feed_channel(event.project_id)
                 payload["item_id"] = str(event.work_id)
                 payload["work"] = work.model_dump(mode="json")
         tell_every_person(
             self._container,
-            self._manager,
             payload,
             name,
             "project",
+            channel=channel,
             service_users=True,
         )
 
