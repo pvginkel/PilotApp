@@ -1,8 +1,8 @@
 /**
  * A project's head whole, off a phone and on one, as the app composes it (F2): auto pilot's switch or
- * the menu's row, the warning triangle's place and the project's menu in their slots, with the
- * shell's keys beside them. What they write is the test's own calls, and every other one is refused
- * with a `console.error` that names it, which fails the test.
+ * the menu's row, the warning triangle's place and the project's menu in their slots. What they write
+ * is the test's own calls, and every other one is refused with a `console.error` that names it, which
+ * fails the test.
  */
 
 import type { ReactNode } from 'react';
@@ -14,7 +14,6 @@ import { HomeArrow } from '@/components/shell/home-head';
 import { useFlipPress } from '@/hooks/use-autopilot-flip';
 import type { ProjectHead } from '@/hooks/use-projects';
 import { InProject } from '@/testing/on-timeline';
-import { ShellKeys } from '@/testing/shell-keys';
 
 interface HeadWrites {
   onFlip: Parameters<typeof useFlipPress>[1];
@@ -58,7 +57,6 @@ export function WholeProjectHead({ project, width, height = 300, warning = null,
   const flip = useFlipPress(project, onFlip);
   return (
     <InProject discuss={discuss} archived={project.archived} autopilotOff={!project.autopilot}>
-      <ShellKeys />
       <div className="project-main" style={{ width, height, flex: 'none' }}>
         <ProjectHeadFrame
           project={project}
@@ -84,7 +82,6 @@ export function WholePhoneHead({ project, warning = null, discuss, onHome = noth
   const flip = useFlipPress(project, onFlip);
   return (
     <InProject discuss={discuss} archived={project.archived} autopilotOff={!project.autopilot}>
-      <ShellKeys />
       <div className="project-main h-window">
         <PhoneHeadFrame
           project={project}

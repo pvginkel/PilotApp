@@ -1,0 +1,27 @@
+/* The popover that drops from its button (popover.tsx). */
+
+@layer components {
+  .popover-anchor { position: relative; }
+  .popover {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 15;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    background: hsl(var(--background));
+    box-shadow: var(--shadow-lg);
+    color: hsl(var(--foreground));
+    font-size: var(--text-base);
+    font-weight: 400;
+    text-align: left;
+    white-space: normal;
+    cursor: default;
+    overflow: hidden;
+  }
+  /* What it holds, scrolling under its drawn bar once it reaches its bounds. */
+  .popover-body { padding: 10px 0; overflow-y: auto; }
+  .popover h3 { margin: 0 0 6px; padding: 0 14px; font-size: var(--text-sm); font-weight: 600; color: hsl(var(--muted-foreground)); }
+}

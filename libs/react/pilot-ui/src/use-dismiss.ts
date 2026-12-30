@@ -4,13 +4,13 @@
  */
 
 import { useEffect, useRef, type RefObject } from 'react';
-import { useEscape, type EscapeLayer } from '@/lib/keys';
+import { useEscape } from './escape';
 
 /**
  * While `open`, a press outside the element the ref is put on, or Esc when it is the top-most
  * open thing of `layer`, calls `close`. The press's click reaches nothing.
  */
-export function useDismiss(layer: EscapeLayer, open: boolean, close: () => void): RefObject<HTMLDivElement | null> {
+export function useDismiss(layer: number, open: boolean, close: () => void): RefObject<HTMLDivElement | null> {
   const anchor = useRef<HTMLDivElement>(null);
   useEscape(layer, open, close);
   useEffect(() => {

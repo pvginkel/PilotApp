@@ -4,14 +4,14 @@ import { useState } from 'react';
 import { describe, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { KeysList } from '@/components/shell/keys-list';
-import { useShellKeys } from '@/lib/keys';
+import { useKeysListKey } from '@/lib/keys';
 import { textsOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 
 /** The list as the shell opens and closes it. */
 function Shell() {
   const [open, setOpen] = useState(false);
-  useShellKeys(() => setOpen(!open));
+  useKeysListKey(() => setOpen(!open));
   return open && <KeysList onClose={() => setOpen(false)} />;
 }
 

@@ -1,7 +1,7 @@
 /**
  * A project's status as one icon on its tab, before the project's name (F1.3, F141.1), the running
  * glyph the mockup's live dot, pulsing; and the pause (F141.2). A click, a key, or a tap on the
- * phone asks first, in the app's one question under the icon (F67.1; ask.tsx): Pause for a project
+ * phone asks first, in the app's one question under the icon (F67.1; pilot-ui's ask.tsx): Pause for a project
  * that is not paused, the pause glyph showing under the pointer, and Resume for one paused or
  * pausing, the play glyph showing there, each in the primary with its glyph and no mark of Pilot's
  * work (F59.3); while it asks, the icon holds that glyph on its hover's tint. The act is a press
@@ -15,8 +15,7 @@
 
 import { useRef, type KeyboardEvent, type MouseEvent, type PointerEvent, type SyntheticEvent } from 'react';
 import { Pause, Play, type LucideIcon } from 'lucide-react';
-import { AskPop } from '@/components/shared/ask';
-import { useAsk } from '@/hooks/use-ask';
+import { AskPop, useAsk } from 'pilot-ui';
 import { usePress } from '@/hooks/use-press';
 import type { ProjectTab as Project } from '@/hooks/use-projects';
 import { usePostProjectsTransitionsByProjectId } from '@/lib/api/generated/hooks';

@@ -37,7 +37,7 @@
 import { useCallback, useLayoutEffect, useRef, useState, type AnimationEvent, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Check, CircleDashed, FileText, MessagesSquare, ScrollText, StickyNote, TriangleAlert, Undo2, X } from 'lucide-react';
-import { BusyIcon } from 'pilot-ui';
+import { BusyIcon, LAYERS, useDismiss } from 'pilot-ui';
 import { DiscussPair } from '@/components/chat/discuss-button';
 import { InChatButton } from '@/components/chat/in-chat-button';
 import { LinkButton } from '@/components/shared/link-button';
@@ -71,7 +71,6 @@ import { LineClose, WorkItem, type LineFocus } from '@/components/timeline/work'
 import { PilotWriting } from '@/components/timeline/writing';
 import { useNoChoice } from '@/hooks/use-choice';
 import { useDiscuss } from '@/hooks/use-discuss';
-import { useDismiss } from '@/hooks/use-dismiss';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import type { ItemWrites } from '@/hooks/use-item-writes';
 import { useMarkPress } from '@/hooks/use-marks';
@@ -372,7 +371,7 @@ interface MenuLineProps {
 function MenuLine({ item, job, line }: MenuLineProps) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
-  const anchor = useDismiss('menu', open, close);
+  const anchor = useDismiss(LAYERS.menu, open, close);
   const discuss = useDiscuss();
   return (
     <div ref={anchor}>

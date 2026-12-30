@@ -6,10 +6,11 @@
  * handle step stands under the home's head (F137). The loading bar lies at the page's top. Chat,
  * once drawn, lies in the centre's place under the gold bar, a view over the home (F175.6), drawn
  * beside the frame (`_shell.tsx`); while it shows, the centre is out of sight, inert and out of view
- * (`ScreenInView`), keeping its scroll.
+ * (`InView`), keeping its scroll.
  */
 
 import type { ReactNode } from 'react';
+import { InView } from 'pilot-ui';
 import { HandleStep } from '@/components/people/handle-step';
 import { LinksProvider } from '@/components/shared/linked-text';
 import { GoldBar } from '@/components/shell/gold-bar';
@@ -18,7 +19,6 @@ import { LoadingBar } from '@/components/shell/loading-bar';
 import { NotificationsOffer } from '@/components/shell/notifications-offer';
 import type { Condition } from '@/hooks/use-conditions';
 import { useOverrule, type MakeOverrule } from '@/hooks/use-overrule';
-import { ScreenInView } from '@/hooks/use-screens';
 import { isPerson, PersonProvider, type Self } from '@/hooks/use-self';
 
 interface PhoneFrameProps {
@@ -65,11 +65,11 @@ export function PhoneBody({ offer, conditions, onOverrule, away, children }: Pho
       <LoadingBar />
       <GoldBar conditions={conditions} onOverrule={onOverrule} />
       <div className="app" data-testid="shell.app">
-        <ScreenInView value={!away}>
+        <InView value={!away}>
           <main className={away ? 'centre away' : 'centre'} inert={away} data-testid="shell.centre">
             {children}
           </main>
-        </ScreenInView>
+        </InView>
       </div>
     </>
   );

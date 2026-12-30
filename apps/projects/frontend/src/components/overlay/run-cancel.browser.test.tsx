@@ -14,11 +14,9 @@ import { page, userEvent } from 'vitest/browser';
 import type { ItemDocument } from '@/hooks/use-document';
 import type { TimelineWrites } from '@/hooks/use-timeline-writes';
 import { boxOf } from 'pilot-ui/testing/boxes';
-import { mount } from '@/testing/mount';
 import { ADA, AT_PROJECT } from '@/testing/on-timeline';
 import { CUT_OVER, TOKEN } from '@/testing/pilots-work';
 import { documentOf, sheetOf } from '@/testing/sheet';
-import { ShellKeys } from '@/testing/shell-keys';
 import { block, done } from '@/testing/timeline';
 import { writes } from '@/testing/writes';
 
@@ -68,7 +66,6 @@ async function opened(given: Parameters<typeof sheetOf>[0]) {
 }
 
 test('says it is part of the work on the first document and names the action it takes back; asks first, its act End that work in the danger’s colour, the focus on Cancel; Cancel, Esc and a press outside, on the line’s link too, leave the run as it was', async () => {
-  await mount(<ShellKeys />);
   const onClose = vi.fn();
   const { line, links, button, ask, yes, cancel, address } = await opened({ data: asking(), onClose });
 

@@ -15,17 +15,16 @@
 
 import { useLayoutEffect, useRef, type AnimationEvent, type MouseEvent } from 'react';
 import { Check, StickyNote } from 'lucide-react';
+import { cssPx, Popover } from 'pilot-ui';
 import { toMiddle } from '@/components/overlay/scroll-to';
 import { DiscussPair } from '@/components/chat/discuss-button';
 import { NoteList } from '@/components/projects/plan-notes';
 import { LinkedText } from '@/components/shared/linked-text';
-import { Popover } from '@/components/shared/popover';
 import type { Flashing } from '@/components/timeline/flash';
 import { onControl } from '@/components/timeline/line-tap';
 import type { ProjectHead } from '@/hooks/use-projects';
 import { cn } from '@/lib/utils';
 import { stepMarkLabel, stepReading, type StepMark } from '@/lib/utils/status-labels';
-import { cssPx } from '@/lib/zoom';
 
 /** A step's open notes: whether they show, and the press on the step that shows or hides them. */
 interface StepNotes {

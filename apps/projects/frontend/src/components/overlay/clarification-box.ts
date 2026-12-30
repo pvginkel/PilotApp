@@ -7,9 +7,9 @@
  */
 
 import { useLayoutEffect, useRef } from 'react';
+import { smoothly } from 'pilot-ui';
 import { scrollToIn } from '@/components/overlay/scroll-to';
 import { useFlashes } from '@/components/timeline/flash';
-import { smoothly } from '@/lib/motion';
 
 const BOX = 'clarification';
 

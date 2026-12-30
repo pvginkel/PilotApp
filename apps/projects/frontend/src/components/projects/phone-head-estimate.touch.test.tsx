@@ -17,7 +17,6 @@ import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { InProject } from '@/testing/on-timeline';
 import { projectHead, runningWork } from '@/testing/project';
-import { ShellKeys } from '@/testing/shell-keys';
 import { estimate, item, stepFigures, timeline, work } from '@/testing/timeline';
 import { tap } from 'pilot-ui/testing/touch';
 import { writes } from '@/testing/writes';
@@ -33,7 +32,6 @@ const TITLE = 'Running slice 049';
 /** The project's head over its timeline, a work item running there with the estimate `left`. */
 const Phone = ({ left }: { left: Estimate }) => (
   <InProject>
-    <ShellKeys />
     <div className="flex h-window flex-col">
       <PhoneHeadFrame
         project={projectHead({ estimate: { ...left, item_id: ID }, running_work: [runningWork(ID, TITLE)] })}

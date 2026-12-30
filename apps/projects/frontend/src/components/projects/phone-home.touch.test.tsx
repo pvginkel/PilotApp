@@ -19,7 +19,6 @@ import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { WholeHomeHead } from '@/testing/heads';
 import { mount } from '@/testing/mount';
 import { projectTab, Tile, WholeProjectList } from '@/testing/project-list';
-import { ShellKeys } from '@/testing/shell-keys';
 import { tap } from 'pilot-ui/testing/touch';
 
 const PHONE = { width: 390, height: 844 };
@@ -38,25 +37,22 @@ function Home({ projects, archived, down = false }: HomeProps) {
   const view = useRouterState({ select: (state) => state.location.state.homeView });
   const navigate = useNavigate();
   return (
-    <>
-      <ShellKeys />
-      <WindowFrame>
-        <div className="screen-stack">
-          <PhoneBody conditions={[]} onOverrule={() => Promise.reject(new Error('An overrule was made'))} away={false}>
-            {view === undefined ? (
-              <HomeFrame head={<WholeHomeHead />} tabs={null}>
-                <WholeProjectList projects={projects} onView={(homeView) => void navigate({ to: '/', state: { homeView } })} />
-              </HomeFrame>
-            ) : (
-              <HomeView view={view}>
-                <FoundProjects view={view} projects={archived} tile={(project) => <Tile project={project} archived />} />
-              </HomeView>
-            )}
-          </PhoneBody>
-        </div>
-        {down && <Tint retrying={false} />}
-      </WindowFrame>
-    </>
+    <WindowFrame>
+      <div className="screen-stack">
+        <PhoneBody conditions={[]} onOverrule={() => Promise.reject(new Error('An overrule was made'))} away={false}>
+          {view === undefined ? (
+            <HomeFrame head={<WholeHomeHead />} tabs={null}>
+              <WholeProjectList projects={projects} onView={(homeView) => void navigate({ to: '/', state: { homeView } })} />
+            </HomeFrame>
+          ) : (
+            <HomeView view={view}>
+              <FoundProjects view={view} projects={archived} tile={(project) => <Tile project={project} archived />} />
+            </HomeView>
+          )}
+        </PhoneBody>
+      </div>
+      {down && <Tint retrying={false} />}
+    </WindowFrame>
   );
 }
 

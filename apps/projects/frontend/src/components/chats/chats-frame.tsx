@@ -8,8 +8,8 @@
  */
 
 import { useState, type ReactNode } from 'react';
+import { InView } from 'pilot-ui';
 import { ListDivider } from '@/components/shared/list-divider';
-import { ScreenInView } from '@/hooks/use-screens';
 import { cn } from '@/lib/utils';
 
 interface ChatsFrameProps {
@@ -38,7 +38,7 @@ export function ChatsFrame({ phone, shown, over, covered, list, tabs, children, 
   // On a phone the list lies out of sight under every view.
   const under = phone && (over || picker !== null || popup !== null);
   return (
-    <ScreenInView value={shown}>
+    <InView value={shown}>
       <section className={shown ? 'chats' : 'chats away'} inert={!shown} aria-label="Chat" data-testid="chats">
         <div ref={setColumns} className="cs">
           <div className={cn('cl-page', under && 'under')} inert={under}>
@@ -55,6 +55,6 @@ export function ChatsFrame({ phone, shown, over, covered, list, tabs, children, 
         {phone && picker}
         {popup}
       </section>
-    </ScreenInView>
+    </InView>
   );
 }

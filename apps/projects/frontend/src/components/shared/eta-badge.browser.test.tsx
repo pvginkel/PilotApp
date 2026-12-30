@@ -17,7 +17,6 @@ import { EtaBadge } from '@/components/shared/eta-badge';
 import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { computedColour, coloursOf } from 'pilot-ui/testing/colours';
 import { mount } from '@/testing/mount';
-import { ShellKeys } from '@/testing/shell-keys';
 import { pickSize } from '@/testing/size';
 import { estimate, stepFigures } from '@/testing/timeline';
 import { tap } from 'pilot-ui/testing/touch';
@@ -38,7 +37,6 @@ interface BothProps {
 /** The badge in both its places: after the project's name in its head, and in the head of the work item on the timeline. */
 const Both = ({ of, phone = false, width = '100%', before = 80 }: BothProps) => (
   <div className="flex h-window flex-col">
-    <ShellKeys />
     <header className={phone ? 'feed-head phone-head' : 'feed-head'}>
       <h1 data-testid="name">Camping</h1>
       <EtaBadge estimate={of} title={TITLE} testId="head" />

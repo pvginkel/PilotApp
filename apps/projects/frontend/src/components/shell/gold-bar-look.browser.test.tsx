@@ -11,7 +11,6 @@ import { stopClock } from 'pilot-ui/testing/clock';
 import { coloursOf, hue } from 'pilot-ui/testing/colours';
 import { OUTAGE, THAT_AFTERNOON } from '@/testing/conditions';
 import { mount } from '@/testing/mount';
-import { ShellKeys } from '@/testing/shell-keys';
 
 /** The outage's badge and its line on a phone, drawn beside each other, and a button of the app's. */
 async function drawn() {
@@ -19,7 +18,6 @@ async function drawn() {
   const gold = { conditions: [OUTAGE], onOverrule: () => Promise.reject(new Error('An overrule was made')) };
   const screen = await mount(
     <>
-      <ShellKeys />
       <GoldBadges {...gold} />
       <GoldBar {...gold} />
       <button type="button" className="btn">

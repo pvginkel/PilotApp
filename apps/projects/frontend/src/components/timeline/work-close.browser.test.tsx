@@ -1,6 +1,6 @@
 /**
  * Close beside Resume on a stopped or a failed work item (F67; DB decisions 78, 345): it asks first in
- * the app's one question under it, as Stop does (F67.1; src/components/shared/ask.browser.test.tsx), its
+ * the app's one question under it, as Stop does (F67.1; pilot-ui's ask.browser.test.tsx), its
  * act Close for good, in the danger's colour, its words its tooltip; Esc and Cancel dismiss the question,
  * the focus back on Close. Closed, the item is its quiet line, under the cancelled mark in the time's
  * grey, with no Undo and no Resume (F13.1), the focus on its title. The Close on the done line of a run

@@ -3,7 +3,7 @@
  * head's `create_refusal` is null: Pilot's turn over and a draft with a valid slug written. While
  * the head gives a reason there is no button at all, and it is never shown disabled. The ready box
  * (ready-box.tsx) holds the button and a muted line saying the project is ready to be created.
- * It asks first, in the app's one question under it (F67.1; ask.tsx), its act *Create project* in
+ * It asks first, in the app's one question under it (F67.1; pilot-ui's ask.tsx), its act *Create project* in
  * the primary, with the button's tooltip for its own. The act makes the `opened` transition, by the
  * person, a press that writes (F148); a refusal the head cannot give, no controller or no store
  * environment, comes back as the request's error. It places the setup, Pilot's work, so the act's
@@ -11,9 +11,8 @@
  */
 
 import { Plus } from 'lucide-react';
-import { AskPop } from '@/components/shared/ask';
+import { AskPop, useAsk } from 'pilot-ui';
 import { ReadyBox } from '@/components/shared/ready-box';
-import { useAsk } from '@/hooks/use-ask';
 import { told } from '@/hooks/use-item-writes';
 import { usePress } from '@/hooks/use-press';
 import type { ProjectHead as Project } from '@/hooks/use-projects';

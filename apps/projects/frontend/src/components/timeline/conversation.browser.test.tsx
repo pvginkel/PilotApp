@@ -10,7 +10,6 @@ import { linker } from '@/lib/links';
 import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { OnTimeline } from '@/testing/on-timeline';
-import { ShellKeys } from '@/testing/shell-keys';
 import { conversation } from '@/testing/timeline';
 import { tap } from 'pilot-ui/testing/touch';
 import { writes } from '@/testing/writes';
@@ -37,7 +36,6 @@ test('on a phone the environment is its icon alone, linking nowhere, whose tap s
   const screen = await mount(
     <OnTimeline>
       <ConversationItem conversation={asked} fresh={false} onFlashed={() => undefined} onStop={writes().stopConversation} />
-      <ShellKeys />
     </OnTimeline>,
     { link: ENVIRONMENTS },
   );

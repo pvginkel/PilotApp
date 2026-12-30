@@ -16,7 +16,6 @@ import { boxOf } from 'pilot-ui/testing/boxes';
 import { stopClock } from 'pilot-ui/testing/clock';
 import { THAT_AFTERNOON, weekHalt } from '@/testing/conditions';
 import { mount, newToasts } from '@/testing/mount';
-import { ShellKeys } from '@/testing/shell-keys';
 
 const goOnTo = (percent: number) => `Work items go on until ${percent}% of the week’s quota is used.`;
 const RUN_OUT = 'Work items go on until the week’s quota runs out.';
@@ -27,10 +26,7 @@ async function topBar(made: MakeOverrule = () => Promise.reject(new Error('An ov
   stopClock(THAT_AFTERNOON);
   const [onOverrule, toasts] = [vi.fn(made), newToasts()];
   const screen = await mount(
-    <>
-      <ShellKeys />
-      <TopBarFrame conditions={[weekHalt()]} onOverrule={onOverrule} />
-    </>,
+    <TopBarFrame conditions={[weekHalt()]} onOverrule={onOverrule} />,
     { toasts },
   );
   const popover = screen.getByTestId('shell.gold-badges.popover');

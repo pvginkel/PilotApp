@@ -9,7 +9,7 @@
 import type { ReactNode } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Files, Paperclip } from 'lucide-react';
-import { Menu, MenuItem } from '@/components/shared/menu';
+import { Menu, MenuItem } from 'pilot-ui';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import { useShownProject } from '@/hooks/use-project-address';
 import type { Attachment, TimelineItem } from '@/hooks/use-timeline';

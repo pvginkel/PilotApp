@@ -9,16 +9,15 @@
  */
 
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { cssPx, ScrollBar } from 'pilot-ui';
 import { ProjectChat } from '@/components/chat/project-chat';
 import { DocumentsTab, NewDocumentsTab } from '@/components/panel/documents-tab';
 import { DraftEmpty, DraftTab } from '@/components/panel/draft-tab';
-import { ScrollBar } from '@/components/shared/scroll-bar';
 import { useChatDot } from '@/hooks/use-chats';
 import { usePanelDocuments, type PanelDocuments } from '@/hooks/use-panel';
 import type { components } from '@/lib/api/generated/types';
 import type { PanelTab } from '@/lib/browser-state';
 import { cn } from '@/lib/utils';
-import { cssPx } from '@/lib/zoom';
 
 type Member = components['schemas']['ProjectHeadSchema.e86ccd6.MemberSchema'];
 

@@ -10,8 +10,8 @@
 
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInView } from 'pilot-ui';
 import { shapeOf, useFailureShown } from '@/hooks/use-dashboard-view';
-import { useScreenInView } from '@/hooks/use-screens';
 import { openedOn, refusesAll, type Focus } from '@/lib/dashboard/focus';
 import { answerQuery, entryQuery, knowLabel, stateOf } from '@/lib/dashboard/queries';
 import { answerKey, readState, type ViewState } from '@/lib/dashboard/state';
@@ -35,7 +35,7 @@ export interface FocusMoves {
 
 export function useFocus({ now, state, place, landed }: View): FocusMoves {
   const queryClient = useQueryClient();
-  const inView = useScreenInView();
+  const inView = useInView();
   // The opening pressed last, from the state it was pressed at: a press on the same ring after a failure is another.
   const [asked, setAsked] = useState<{ focus: Focus; from: string; press: number } | null>(null);
   const opening = asked !== null && asked.from === now && inView ? asked : null;

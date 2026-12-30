@@ -1,10 +1,11 @@
 /** The keys list (F110), which `?` opens: Pilot's own keys. */
 
-import { Dialog } from '@/components/shared/dialog';
+import { Dialog } from 'pilot-ui';
+import { APP_LAYERS } from '@/lib/keys';
 
 export function KeysList({ onClose }: { onClose: () => void }) {
   return (
-    <Dialog layer="keys" title="Keys" onClose={onClose} testId="shell.keys">
+    <Dialog layer={APP_LAYERS.keys} title="Keys" onClose={onClose} testId="shell.keys">
       <dl className="keys">
         <dt>
           <kbd>Ctrl</kbd>+<kbd>Enter</kbd>

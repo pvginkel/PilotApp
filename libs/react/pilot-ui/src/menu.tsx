@@ -1,5 +1,5 @@
 /**
- * The app's menu (the mockup's `.menu-pop`): it takes the focus on its first item as it opens, ↓
+ * A menu (the mockup's `.menu-pop`): it takes the focus on its first item as it opens, ↓
  * and ↑ moving it over its items, and gives it back as it closes, where the focus is lost then, to
  * what had it as it opened: Esc's close puts it back on the button the menu came from. One that
  * drops from its button (`Menu`) closes on a press outside it, on Esc, and when one of its items is
@@ -8,9 +8,10 @@
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { focusLost } from '@/components/shared/pop-sheet';
-import { useDismiss } from '@/hooks/use-dismiss';
-import { cn } from '@/lib/utils';
+import { cn } from './cn';
+import { LAYERS } from './escape';
+import { focusLost } from './pop-sheet';
+import { useDismiss } from './use-dismiss';
 
 const CloseMenu = createContext<() => void>(() => undefined);
 
@@ -27,7 +28,7 @@ interface MenuProps {
 export function Menu({ label, anchorClassName, testId, trigger, children }: MenuProps) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
-  const anchor = useDismiss('menu', open, close);
+  const anchor = useDismiss(LAYERS.menu, open, close);
 
   return (
     <div className={cn('menu-anchor', anchorClassName)} ref={anchor}>

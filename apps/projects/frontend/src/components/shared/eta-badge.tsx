@@ -13,10 +13,9 @@
 
 import { useCallback, useState, type ReactNode } from 'react';
 import { Clock, ClockAlert } from 'lucide-react';
-import { useDismiss } from '@/hooks/use-dismiss';
+import { cssPx, LAYERS, useDismiss } from 'pilot-ui';
 import type { components } from '@/lib/api/generated/types';
 import { cn } from '@/lib/utils';
-import { cssPx } from '@/lib/zoom';
 import { estimateAlertSentence, estimateBadge, estimateLeftLabel, estimateRedLine, minutesWords } from '@/lib/utils/status-labels';
 
 type Estimate = components['schemas']['TimelineSchema.1fdd8ae.EstimateSchema'];
@@ -75,7 +74,7 @@ interface FiguresProps {
 function Figures({ estimate, alert, text, name, testId, children }: FiguresProps) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
-  const anchor = useDismiss('plan', open, close);
+  const anchor = useDismiss(LAYERS.popover, open, close);
   const { step_figures: steps, run_figures: run } = estimate;
   const table = steps.length > 0 || run !== null;
   const Icon = alert ? ClockAlert : Clock;

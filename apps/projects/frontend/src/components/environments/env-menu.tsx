@@ -1,6 +1,6 @@
 /**
  * A row's menu in the Environments popup (F177.7): KubeCoder's `CONTEXT_MENU` (`env-actions.ts`) by
- * state, the app's menu (`menu.tsx`) with the verbs as words: running Restart, Delete and Rename;
+ * state, the app's menu (pilot-ui's `MenuPop`) with the verbs as words: running Restart, Delete and Rename;
  * stopped Reset, Delete and Rename; error, provisioning and starting Delete and Rename; stopping
  * Rename; deleting Delete. It stands in the page's body: under the ⋯ at the row's right end, at the
  * pointer on a right-click, under the row from its left on Shift+F10 or the menu key, and under the
@@ -26,16 +26,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { RefreshCw, RotateCcw, Trash2, type LucideIcon } from 'lucide-react';
-import { BusyIcon } from 'pilot-ui';
-import { AskPop } from '@/components/shared/ask';
-import { MenuPop } from '@/components/shared/menu';
-import { useAsk } from '@/hooks/use-ask';
+import { AskPop, BusyIcon, cssPx, LAYERS, MenuPop, useAsk, useEscape } from 'pilot-ui';
 import { useEnvCheck, useEnvWrite, type EnvActs, type EnvCheck, type EnvWrite } from '@/hooks/use-env-acts';
 import { CONTEXT_MENU, VERB_WORDS, type ContextMenuVerb } from '@/lib/env-actions';
 import { labelOf, type FleetEnvironment } from '@/lib/fleet';
-import { useEscape } from '@/lib/keys';
 import { cn } from '@/lib/utils';
-import { cssPx } from '@/lib/zoom';
 
 /** Where a row's menu opens: under what was pressed, at its right end, or at a point in the page's pixels. */
 export type MenuAt = { anchor: HTMLElement } | { x: number; y: number };
@@ -83,7 +78,7 @@ export function RowMenu({ environment, acts, at, phone, onClose, onRename, fallb
   useLayoutEffect(() => {
     closing.current = onClose;
   });
-  useEscape('menu', true, onClose);
+  useEscape(LAYERS.menu, true, onClose);
   useLayoutEffect(() => place(holder.current!, at), [at]);
   useEffect(() => {
     const pressAway = (event: PointerEvent) => {

@@ -10,11 +10,10 @@
 
 import { useRef, useState } from 'react';
 import { Archive, ArchiveRestore, BotOff, Ellipsis, Flag, RotateCcw, UserMinus, UserPlus, type LucideIcon } from 'lucide-react';
+import { ConfirmDialog, Menu, MenuItem } from 'pilot-ui';
 import { AutopilotRow } from '@/components/projects/autopilot';
 import { AutopilotDialog } from '@/components/projects/autopilot-dialog';
-import { ConfirmDialog } from '@/components/shared/dialog';
 import { LinkedText } from '@/components/shared/linked-text';
-import { Menu, MenuItem } from '@/components/shared/menu';
 import type { AutopilotFlip } from '@/hooks/use-autopilot-flip';
 import { usePress } from '@/hooks/use-press';
 import type { ProjectHead as Project } from '@/hooks/use-projects';

@@ -10,8 +10,7 @@
 
 import { useLayoutEffect, useRef } from 'react';
 import { Check } from 'lucide-react';
-import { BusyIcon } from 'pilot-ui';
-import { focusLost } from '@/components/shared/pop-sheet';
+import { BusyIcon, focusLost } from 'pilot-ui';
 import type { Ahead, AheadPress } from '@/hooks/use-usage-ahead';
 import { cn } from '@/lib/utils';
 import { overruleWords, sharePercent } from '@/lib/utils/status-labels';

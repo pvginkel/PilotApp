@@ -1,0 +1,44 @@
+/* The switch: a button of role switch, `switch`, and a menu's row that is one, `menu-switch` (menu.tsx). */
+
+@layer components {
+  /* Its knob moves right when it is on (aria-checked); a menu's row has its track at its end. */
+  .switch {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: var(--text-sm);
+    color: hsl(var(--muted-foreground));
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  :is(.switch, .menu-switch) .track {
+    position: relative;
+    top: 1px;
+    align-self: center;
+    width: 32px;
+    height: 18px;
+    border-radius: 999px;
+    background: hsl(var(--muted-foreground) / 0.35);
+    transition: background-color 0.15s;
+  }
+  :is(.switch, .menu-switch) .knob {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+    transition: transform 0.15s;
+  }
+  :is(.switch, .menu-switch)[aria-checked="true"] .track { background: hsl(var(--primary)); }
+  :is(.switch, .menu-switch)[aria-checked="true"] .knob { transform: translateX(14px); }
+  .switch:disabled { opacity: 0.55; cursor: default; }
+  .switch:focus-visible { outline: none; }
+  .switch:focus-visible .track { box-shadow: 0 0 0 2px hsl(var(--ring)); }
+}

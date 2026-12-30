@@ -13,7 +13,6 @@ import { DEFAULTS, runsOnOf, type Offer } from '@/lib/chat/runs-on';
 import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { Box } from '@/testing/chat';
 import { mount } from '@/testing/mount';
-import { ShellKeys } from '@/testing/shell-keys';
 
 const OFFER: Offer = {
   default_model: 'opus',
@@ -27,7 +26,6 @@ function NewChat() {
   const [picked, setPicked] = useState(DEFAULTS);
   return (
     <div className="flex h-window flex-col justify-between">
-      <ShellKeys />
       <h1>New chat</h1>
       <Box home="feed" runsOn={runsOnOf(OFFER, picked)} menu={<RunsOnMenu offer={OFFER} picked={picked} onPick={setPicked} disabled={false} />} />
     </div>

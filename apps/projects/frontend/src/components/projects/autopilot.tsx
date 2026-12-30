@@ -7,10 +7,9 @@
 
 import type { ReactNode } from 'react';
 import { TriangleAlert } from 'lucide-react';
+import { MenuSwitch, Popover } from 'pilot-ui';
 import { AutopilotDialog } from '@/components/projects/autopilot-dialog';
 import { AutopilotIcon } from '@/components/shared/autopilot-icon';
-import { MenuSwitch } from '@/components/shared/menu';
-import { Popover } from '@/components/shared/popover';
 import { useAutopilotFlip, type AutopilotFlip } from '@/hooks/use-autopilot-flip';
 import type { ProjectHead as Project } from '@/hooks/use-projects';
 import type { TimelineItem } from '@/hooks/use-timeline';

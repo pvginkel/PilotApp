@@ -224,7 +224,7 @@
     .doc-head > .pilots-slot { display: flex; flex: 1000 1 0; gap: 10px; min-width: 0; max-width: max-content; }
 
     /* The session log off a phone (the mockup's `.log-pop`): a popover over the tab showing, in the
-       popover frame (shared.css, `.pop-sheet`), 90 % of the column's text width and centred on it;
+       popover frame (pilot-ui's `PopSheet`), 90 % of the column's text width and centred on it;
        between the stage's top and bottom, at most 560px high. */
     .sheet.pop {
       --column-w: calc(min(var(--column), 100%) - 48px);

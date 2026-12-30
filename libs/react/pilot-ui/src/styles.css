@@ -12,11 +12,19 @@
  */
 @import "./theme.css";
 @import "./palette.css";
+@import "./zoom.css";
 @import "./base.css";
 @import "./motion.css";
 @import "./icon.css";
 @import "./button.css";
 @import "./avatar.css";
+@import "./switch.css";
+@import "./menu.css";
+@import "./popover.css";
+@import "./pop-sheet.css";
+@import "./ask.css";
+@import "./dialog.css";
+@import "./scroll-bar.css";
 
 /* The Tailwind classes that the library's parts have. Tailwind looks for none in an installed package unless
    it is told to, and doesn't say when a page is drawn without them. No page draws the tests or their tools. */

@@ -1,0 +1,39 @@
+/* The menu (menu.tsx) and its items. Its row that is a switch has the switch's look (switch.css). */
+
+@layer components {
+  .menu-anchor { position: relative; }
+  .menu-pop {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 15;
+    min-width: 220px;
+    padding: 6px;
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    background: hsl(var(--background));
+    box-shadow: var(--shadow-lg);
+    color: hsl(var(--foreground));
+    font-size: var(--text-base);
+    line-height: 1.6;
+  }
+  .menu-item {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    width: 100%;
+    padding: 7px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: var(--text-base);
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .menu-item:hover { background: hsl(var(--accent)); }
+  .menu-item .icon { position: relative; top: calc(0.5em - 0.5cap); color: hsl(var(--muted-foreground)); }
+  .menu-switch-name { flex: 1; }
+}

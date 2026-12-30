@@ -21,8 +21,6 @@
 @import "../components/panel/panel.css";
 
 :root {
-  /* The page's zoom, the UI's size, which src/lib/zoom.ts sets on the root with the zoom itself. */
-  --zoom: 1;
   --column: 820px;
   --topbar: 56px;
   /* A screen's head on a phone, and the home's. */
@@ -38,7 +36,7 @@
 /* What moves of the app's own under the reduced-motion setting, beside the library's rules for it
    (pilot-ui's motion.css): a streamed text's deltas stand on their last frame, too. A flash holds its ring
    for its time (timeline.css), its end still clearing it, and the dancing dots, run by script (el.animate),
-   go on, as what says that something runs does (D176). A smooth scroll is lib/motion.ts's. */
+   go on, as what says that something runs does (D176). A smooth scroll is pilot-ui's `smoothly()`. */
 @media (prefers-reduced-motion: reduce) {
   .delta-fresh { animation-duration: 0s; }
 }

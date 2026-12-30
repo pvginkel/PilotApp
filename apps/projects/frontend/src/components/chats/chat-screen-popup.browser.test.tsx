@@ -23,7 +23,6 @@ import { EnvsOn } from '@/testing/env-popup';
 import { environment } from '@/testing/fleet';
 import { mount } from '@/testing/mount';
 import { scaleOf } from '@/testing/prose';
-import { ShellKeys } from '@/testing/shell-keys';
 import '@/components/chats/chats.css';
 
 /** A phone's zoom until a size is picked, 107 % (src/lib/zoom.ts). */
@@ -48,7 +47,6 @@ function Screen({ shown = true }: { shown?: boolean }) {
   const [find, setFind] = useState('');
   return (
     <div className="h-window flex flex-col">
-      <ShellKeys />
       <output hidden data-testid="address">
         {address}
       </output>

@@ -1,7 +1,7 @@
 /**
- * The Environments popup whole, over its screen, with what opens it and closes it again and the
- * shell's keys, on a fleet the test builds and draws anew. What it reads and writes is the test's own
- * calls, and every other one is refused with a `console.error` that names it, which fails the test.
+ * The Environments popup whole, over its screen, with what opens it and closes it again, on a fleet
+ * the test builds and draws anew. What it reads and writes is the test's own calls, and every other
+ * one is refused with a `console.error` that names it, which fails the test.
  */
 
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
@@ -11,7 +11,6 @@ import type { EnvActs } from '@/hooks/use-env-acts';
 import type { EnvStarts } from '@/hooks/use-env-starts';
 import type { FleetEnvironment } from '@/lib/fleet';
 import { mount } from '@/testing/mount';
-import { ShellKeys } from '@/testing/shell-keys';
 
 const unexpected = (name: string) => (): Promise<never> => {
   console.error(`The test gave no \`${name}\``);
@@ -63,7 +62,6 @@ function Screen({ popup }: { popup: (frame: PopupFrame) => ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="relative h-window">
-      <ShellKeys />
       <button type="button" onClick={() => setOpen(true)} data-testid="opener">
         Environments
       </button>

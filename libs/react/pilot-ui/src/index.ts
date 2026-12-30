@@ -3,8 +3,20 @@
  * tools of a test are in `testing/`, each under a name of its own.
  */
 
+export { AskPop } from './ask';
 export { Avatar } from './avatar';
 export { BusyIcon } from './busy-icon';
+export { ConfirmDialog, Dialog } from './dialog';
+export { InView, isPageKey, LAYERS, useEscape, useInView } from './escape';
 export { CutGlyph, PLAY, StartsWork } from './job-glyph';
 export { hasSize, onceSized, SizeObserver } from './measure';
+export { Menu, MenuItem, MenuPop, MenuSwitch } from './menu';
+export { smoothly } from './motion';
 export { PILOT_MARK } from './pilot-mark';
+export { focusLost, PopSheet } from './pop-sheet';
+export { Popover } from './popover';
+export { BAR_PRESS, ScrollBar } from './scroll-bar';
+export { ToastComponent, ToastStack, type Toast, type ToastOptions, type ToastType } from './toast';
+export { useAsk, type Ask } from './use-ask';
+export { useDismiss } from './use-dismiss';
+export { cssPx, pageZoom, zoomPage } from './zoom';

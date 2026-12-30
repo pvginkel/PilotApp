@@ -8,8 +8,7 @@
  */
 
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
-import { BAR_PRESS } from '@/lib/scroll-bar';
-import { cssPx } from '@/lib/zoom';
+import { BAR_PRESS, cssPx } from 'pilot-ui';
 
 /** The reader's own input, a press on the drawn bar among it. */
 const READER = ['wheel', 'touchstart', 'pointerdown', 'keydown', BAR_PRESS] as const;

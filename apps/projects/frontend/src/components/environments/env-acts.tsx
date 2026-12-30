@@ -18,11 +18,8 @@
 
 import { useCallback, useLayoutEffect, useRef, useState, type ComponentType, type RefObject, type SVGAttributes } from 'react';
 import { Ban, Ellipsis, Play, RotateCw } from 'lucide-react';
-import { BusyIcon } from 'pilot-ui';
+import { AskPop, BusyIcon, focusLost, useAsk } from 'pilot-ui';
 import { DebugStop } from '@/components/environments/env-icons';
-import { AskPop } from '@/components/shared/ask';
-import { focusLost } from '@/components/shared/pop-sheet';
-import { useAsk } from '@/hooks/use-ask';
 import { useEnvCheck, useEnvWrite, type EnvActs, type EnvCheck, type EnvWrite } from '@/hooks/use-env-acts';
 import type { StartVerb } from '@/hooks/use-env-starts';
 import { LIFECYCLE_SLOT, VERB_WORDS, type LifecycleVerb } from '@/lib/env-actions';

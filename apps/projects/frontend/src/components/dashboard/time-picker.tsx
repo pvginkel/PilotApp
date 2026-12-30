@@ -18,7 +18,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarClock, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
-import { Popover } from '@/components/shared/popover';
+import { Popover } from 'pilot-ui';
 import { timeWords, weekWords, type Words } from '@/lib/dashboard/describe';
 import { catalogueQuery, type Catalogue } from '@/lib/dashboard/queries';
 import type { Rows } from '@/lib/dashboard/rows-layout';

@@ -1,0 +1,49 @@
+/* The one question of an act (ask.tsx), the mockup's `.ask-pop` and `.ask-layer`. */
+
+@layer components {
+  /* The popover, standing in the page's body over every pane, 9px off its button; a triangle on its
+     edge, 6px out of it in its border and its background, points at the button's middle
+     (--arrow-x, from its left), on its foot where it stands over the button (`.above`). The dark
+     theme's is a step lighter than the page, the light theme's white. */
+  .ask { display: contents; }
+  .ask-pop {
+    --ask-bg: hsl(var(--background));
+    position: fixed;
+    z-index: 41;
+    display: flex;
+    gap: 6px;
+    padding: 6px;
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    background: var(--ask-bg);
+    box-shadow: var(--shadow-lg);
+    color: hsl(var(--foreground));
+  }
+  :root[data-theme="dark"] .ask-pop { --ask-bg: hsl(217 32% 12%); }
+  .ask-pop::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: -6px;
+    left: calc(var(--arrow-x, 50%) - 6px);
+    box-sizing: border-box;
+    width: 10px;
+    height: 10px;
+    border: 1px solid hsl(var(--border));
+    border-right: 0;
+    border-bottom: 0;
+    background: var(--ask-bg);
+    transform: rotate(45deg);
+  }
+  .ask-pop.above::before { top: auto; bottom: -6px; border: 1px solid hsl(var(--border)); border-top: 0; border-left: 0; }
+  .ask-pop .btn .icon { width: 14px; height: 14px; }
+  /* A question in words: its head and lines over the two buttons, at most 400px wide. */
+  .ask-pop.worded { flex-direction: column; gap: 8px; width: max-content; max-width: min(400px, calc(100vw / var(--zoom) - 16px)); padding: 12px 14px 10px; }
+  .ask-words { display: flex; flex-direction: column; gap: 6px; font-size: var(--text-sm); line-height: 1.5; color: hsl(var(--muted-foreground)); }
+  .ask-words p { margin: 0; }
+  .ask-words .ask-head { font-size: var(--text-base); font-weight: 600; color: hsl(var(--foreground)); }
+  .ask-buttons { display: flex; justify-content: flex-end; gap: 6px; }
+  /* Under the popover, the whole page, over the page's bars and popovers and under a dialog: a press
+     on it drops the question alone, and a swipe on it scrolls nothing. */
+  .ask-layer { position: fixed; inset: 0; z-index: 40; touch-action: none; }
+}

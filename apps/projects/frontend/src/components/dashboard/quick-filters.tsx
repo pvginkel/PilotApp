@@ -17,7 +17,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Diamond, Trash2, X } from 'lucide-react';
-import { ConfirmDialog } from '@/components/shared/dialog';
+import { ConfirmDialog } from 'pilot-ui';
 import { useSseContext } from '@/contexts/sse-context';
 import { useFailureShown } from '@/hooks/use-dashboard-view';
 import { useQuickFilterWrites } from '@/hooks/use-view-writes';

@@ -17,11 +17,9 @@ import { alertIn } from '@/testing/alert';
 import { boxOf } from 'pilot-ui/testing/boxes';
 import { coloursOf, hue } from 'pilot-ui/testing/colours';
 import { trip } from '@/testing/document';
-import { mount } from '@/testing/mount';
 import { ADA, AT_PROJECT } from '@/testing/on-timeline';
 import { CLAIM_NOTE, CUT_OVER, cutOver, DAY, DOING, HELD, ROTATING, UNDONE } from '@/testing/pilots-work';
 import { documentOf, sheetOf } from '@/testing/sheet';
-import { ShellKeys } from '@/testing/shell-keys';
 import { pilotsNote, work } from '@/testing/timeline';
 import { writes } from '@/testing/writes';
 
@@ -171,7 +169,6 @@ test('shows neither Pilot’s notes nor Pilot’s alert, which stand once the do
 
 describe('Stop and take over', () => {
   test('asks first, its act in the danger’s colour under a square, the focus on Cancel; Cancel, Esc and a press outside, on the strip’s link too, leave the work running and the focus back on it', async () => {
-    await mount(<ShellKeys />);
     const onClose = vi.fn();
     const { root, link, stop, ask, yes, cancel, address } = await opened({ data: claimedOut(), onClose });
 

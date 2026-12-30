@@ -12,11 +12,11 @@ import { useState, type ComponentProps, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { describe, expect, test } from 'vitest';
 import { commands, page, userEvent, type Locator } from 'vitest/browser';
+import { PopSheet } from 'pilot-ui';
 import { chatPeople } from '@/components/chat/people';
 import { PersonMessage } from '@/components/chat/person-message';
 import { PhantomReply } from '@/components/chat/phantom-reply';
 import { Markdown } from '@/components/shared/markdown';
-import { PopSheet } from '@/components/shared/pop-sheet';
 import { Reference } from '@/components/shared/reference';
 import type { Thing } from '@/hooks/use-permalink';
 import { linker } from '@/lib/links';
@@ -26,7 +26,6 @@ import { STARTED, Transcript } from '@/testing/chat';
 import { cssColour } from 'pilot-ui/testing/colours';
 import { mount } from '@/testing/mount';
 import { InProject, OnTimeline } from '@/testing/on-timeline';
-import { ShellKeys } from '@/testing/shell-keys';
 import { CAMPING, itemOf, linkTo, readOf, TENT, TENT_CUT, thing, WOOD } from '@/testing/things';
 
 const FIREWOOD = { ...thing('item', 'items/2-firewood', 'Firewood for the whole week by the lake, split and stacked', { item: itemOf(2, 'notice') }), link: linkTo('items/2-firewood', WOOD) };
@@ -558,7 +557,6 @@ describe('The popover of a link of Pilot’s own', () => {
   test('is hidden by an Esc before what lies under it, the link keeping the focus, till it is focused or hovered anew; the next Esc closes the sheet it stands in', async () => {
     const screen = await mount(
       <InProject>
-        <ShellKeys />
         <Debrief />
       </InProject>,
     );

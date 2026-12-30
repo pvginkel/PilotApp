@@ -9,8 +9,8 @@
  */
 
 import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { cssPx } from 'pilot-ui';
 import { useCallShown, type CallSelection } from '@/hooks/use-call-selection';
-import { cssPx } from '@/lib/zoom';
 
 /** What a row in sight stands clear of the main area's top by, under the headings there, and of its foot. */
 const CLEAR_TOP = 60;

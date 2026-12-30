@@ -1,30 +1,31 @@
 /**
- * The app's one question for every act that asks first (F67.1; ui-conventions.md, "One question
- * for every act that asks first"), on a button of the test's own
- * (src/components/timeline/work-stop.browser.test.tsx has it on a running work item's Stop, with its
- * act, its words and its keys): a popover under the button, centred on it and 9px off it, a triangle
- * on its edge pointing at the button's middle, kept 8px
- * inside the window and over the button where the room under it is short, moving with the button as
- * the window is resized; white in the light theme and a step lighter than the page in the dark; the
- * button keeping its hover's look while it asks. While it stands a clear layer lies over the page
+ * The one question for every act that asks first (F67.1; ui-conventions.md, "One question for every act
+ * that asks first"), on a button of the test's own: a popover under the button, centred on it and 9px off
+ * it, a triangle on its edge pointing at the button's middle, kept 8px inside the window and over the
+ * button where the room under it is short, moving with the button as the window is resized; white in the
+ * light theme and a step lighter than the page in the dark; the button keeping its hover's look while it
+ * asks. While it stands a clear layer lies over the page
  * under it: a press there drops the question, the focus back on its button, and reaches nothing
  * else, the page does not scroll under the wheel, nothing under the pointer shows its hover, and a
  * swipe on it scrolls nothing; its button leaving the sight drops it, moving no focus. On a phone
- * a tap outside it only dismisses it.
+ * a tap outside it only dismisses it. A question in words has them over its buttons, and while its act is on
+ * its way nothing drops it but its button gone.
  */
 
 import type { CSSProperties, ReactNode } from 'react';
 import { Square } from 'lucide-react';
 import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import { commands, page, userEvent, type Locator } from 'vitest/browser';
-import { AskPop } from '@/components/shared/ask';
-import { useAsk } from '@/hooks/use-ask';
-import { cn } from '@/lib/utils';
-import { cssColour } from 'pilot-ui/testing/colours';
-import { mount } from '@/testing/mount';
-import { tap } from 'pilot-ui/testing/touch';
+import { render } from 'vitest-browser-react';
+import { AskPop } from './ask';
+import { cn } from './cn';
+import { advance, stopClock } from './testing/clock';
+import { cssColour } from './testing/colours';
+import { tap } from './testing/touch';
+import { useAsk } from './use-ask';
+import { pageZoom, zoomPage } from './zoom';
 
-/** A phone's zoom until a step is picked (src/lib/zoom.ts): a length of the page's in the window's pixels. */
+/** The zoom that the test of a phone has its page at: a length of the page's in the window's pixels. */
 const PHONE_ZOOM = 32 / 30;
 
 /** A button that asks before it stops, as its callers draw one. */
@@ -43,7 +44,7 @@ function Stop() {
 
 /** The question on a button in the middle of a line, `around` beside it; `at` places the line in the window. */
 async function asking({ at, around }: { at?: CSSProperties; around?: ReactNode } = {}) {
-  const screen = await mount(
+  const screen = await render(
     <div style={{ display: 'flex', justifyContent: 'center', gap: 8, padding: '100px 0 0', ...at }}>
       {around}
       <Stop />
@@ -63,12 +64,11 @@ function placed(pop: Locator, button: Locator) {
   const [box, anchor] = [pop, button].map((each) => each.element().getBoundingClientRect());
   const tip = getComputedStyle(pop.element(), '::before');
   // The pointer's place in the popover is the page's, which the page's zoom takes to the window's.
-  const zoom = Number(document.documentElement.style.getPropertyValue('--zoom'));
   return {
     pop: { left: box.left, right: box.right, top: box.top, bottom: box.bottom, middle: box.left + box.width / 2 },
     button: { top: anchor.top, bottom: anchor.bottom, middle: anchor.left + anchor.width / 2 },
     /** The middle of the pointer along the popover's edge, and whether it stands on its foot. */
-    pointer: box.left + (pop.element().clientLeft + parseFloat(tip.left) + parseFloat(tip.width) / 2) * zoom,
+    pointer: box.left + (pop.element().clientLeft + parseFloat(tip.left) + parseFloat(tip.width) / 2) * pageZoom(),
     above: pop.element().classList.contains('above'),
   };
 }
@@ -132,7 +132,7 @@ describe('The one question', () => {
     const { screen, stop, ask } = await asking({
       around: (
         <>
-          <a href="#log">Session log</a>
+          <a href="#map">Map</a>
           <button type="button" className="btn btn-sm" onClick={pressed}>
             Menu
           </button>
@@ -144,7 +144,7 @@ describe('The one question', () => {
 
     // A link and a button beside the one that asks, and the page's empty foot.
     for (const press of [
-      () => screen.getByRole('link', { name: 'Session log' }).click({ force: true }),
+      () => screen.getByRole('link', { name: 'Map' }).click({ force: true }),
       () => screen.getByRole('button', { name: 'Menu' }).click({ force: true }),
       () => userEvent.pointer({ coords: { x: 2, y: 718 }, keys: '[MouseLeft]' }),
     ]) {
@@ -168,13 +168,13 @@ describe('The one question', () => {
   describe('in a pane that scrolls', () => {
     /** The button at the foot of a pane scrolled to its end, a ghost button beside it. */
     async function atTheEnd() {
-      const screen = await mount(
+      const screen = await render(
         <div data-testid="pane" style={{ height: 520, overflowY: 'auto' }}>
           <div style={{ height: 1400 }} />
           <div style={{ display: 'flex', gap: 8, padding: '0 40px 80px' }}>
             <Stop />
             <button type="button" className="btn btn-ghost btn-sm">
-              Session log
+              Map
             </button>
           </div>
         </div>,
@@ -184,7 +184,7 @@ describe('The one question', () => {
       return {
         pane,
         stop: screen.getByRole('button', { name: 'Stop' }).first(),
-        log: screen.getByRole('button', { name: 'Session log' }),
+        map: screen.getByRole('button', { name: 'Map' }),
         ask: page.getByTestId('ask'),
         cancel: page.getByTestId('ask.cancel'),
         layer: page.getByTestId('ask.layer'),
@@ -192,7 +192,7 @@ describe('The one question', () => {
     }
 
     test('holds the page still while it stands: the wheel scrolls nothing, nothing under the pointer shows its hover, and a swipe on the layer would scroll nothing', async () => {
-      const { pane, stop, log, ask, cancel, layer } = await atTheEnd();
+      const { pane, stop, map, ask, cancel, layer } = await atTheEnd();
       const before = pane.element().scrollTop;
       expect(before).toBeGreaterThan(400);
 
@@ -208,13 +208,13 @@ describe('The one question', () => {
       expect(pane.element().scrollTop).toBe(before);
 
       // The other button at rest, muted; under the pointer, with no question, its hover's colour.
-      const colour = () => getComputedStyle(log.element()).color;
+      const colour = () => getComputedStyle(map.element()).color;
       const muted = colour();
-      await log.hover({ force: true });
+      await map.hover({ force: true });
       expect(colour()).toBe(muted);
 
       await cancel.click();
-      await log.hover();
+      await map.hover();
       await expect.poll(colour).not.toBe(muted);
       await pane.wheel({ delta: { y: -400 } });
       await expect.poll(() => pane.element().scrollTop).toBe(before - 400);
@@ -249,7 +249,8 @@ describe('The one question', () => {
 test('On a phone the one question is kept 8px inside the window, its pointer at its button’s middle; a tap outside it only dismisses it', async () => {
   // Held sideways, the button that asks at the end of its line.
   await page.viewport(844, 390);
-  const { screen, stop, ask, cancel } = await asking({ at: { justifyContent: 'flex-end', padding: '100px 12px 0' }, around: <a href="#log">Session log</a> });
+  zoomPage(PHONE_ZOOM);
+  const { screen, stop, ask, cancel } = await asking({ at: { justifyContent: 'flex-end', padding: '100px 12px 0' }, around: <a href="#map">Map</a> });
   const middleOf = (locator: Locator) => {
     const box = locator.element().getBoundingClientRect();
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -265,9 +266,67 @@ test('On a phone the one question is kept 8px inside the window, its pointer at 
 
   // The link under the layer.
   const heard = heardClicks();
-  await tap(middleOf(screen.getByRole('link', { name: 'Session log' })));
+  await tap(middleOf(screen.getByRole('link', { name: 'Map' })));
   await expect.element(ask).not.toBeInTheDocument();
   await expect.element(stop).toHaveFocus();
   expect(location.href).toBe(address);
   expect(heard).not.toHaveBeenCalled();
+});
+
+test('one in words has its head and its lines over its buttons; while its act is on its way no press and no Esc drops it, and its button gone does', async () => {
+  stopClock();
+  const [acted, away] = [vi.fn(), vi.fn()];
+  function Strike({ pending, gone = false }: { pending: boolean; gone?: boolean }) {
+    const ask = useAsk();
+    const { anchor } = ask;
+    return (
+      <div style={{ padding: 100 }}>
+        {!gone && (
+          <button ref={anchor} type="button" className="btn" {...ask.trigger}>
+            Camp
+          </button>
+        )}
+        <AskPop
+          ask={ask}
+          label="Strike"
+          icon={Square}
+          tone="primary"
+          title="Strikes the camp"
+          head="Strike the camp?"
+          lines={['The tents come down.', 'It rains.']}
+          pending={pending}
+          onAct={acted}
+          onPressAway={away}
+          testId="ask"
+        />
+      </div>
+    );
+  }
+  const screen = await render(<Strike pending={false} />);
+  await screen.getByRole('button', { name: 'Camp' }).click();
+  const [ask, yes, cancel, layer] = ['ask', 'ask.yes', 'ask.cancel', 'ask.layer'].map((id) => page.getByTestId(id));
+  await expect.element(page.getByTestId('ask.head')).toHaveTextContent('Strike the camp?');
+  expect(page.getByTestId('ask.line').elements().map((line) => line.textContent)).toEqual(['The tents come down.', 'It rains.']);
+  expect(ask.element().getBoundingClientRect().width).toBeLessThanOrEqual(400);
+  await expect.element(yes).toHaveAttribute('title', 'Strikes the camp');
+  await yes.click();
+  expect(acted.mock.calls).toEqual([[yes.element()]]);
+
+  await screen.rerender(<Strike pending />);
+  await advance(333);
+  await expect.element(yes.css('.spinner')).toBeInTheDocument();
+  await expect.element(cancel).toBeDisabled();
+  await layer.click({ position: { x: 2, y: 2 } });
+  await userEvent.keyboard('{Escape}');
+  await expect.element(ask).toBeVisible();
+  expect(away).not.toHaveBeenCalled();
+
+  await screen.rerender(<Strike pending={false} />);
+  await layer.click({ position: { x: 2, y: 2 } });
+  await expect.element(ask).not.toBeInTheDocument();
+  expect(away).toHaveBeenCalledOnce();
+
+  await screen.getByRole('button', { name: 'Camp' }).click();
+  await screen.rerender(<Strike pending gone />);
+  await expect.element(ask).not.toBeInTheDocument();
 });

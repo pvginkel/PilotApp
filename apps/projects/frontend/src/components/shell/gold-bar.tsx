@@ -13,8 +13,7 @@
  */
 
 import { ChevronDown, Play } from 'lucide-react';
-import { StartsWork } from 'pilot-ui';
-import { Popover } from '@/components/shared/popover';
+import { Popover, StartsWork } from 'pilot-ui';
 import { Time } from '@/components/shared/time';
 import type { Condition } from '@/hooks/use-conditions';
 import type { MakeOverrule, OverruleKind } from '@/hooks/use-overrule';

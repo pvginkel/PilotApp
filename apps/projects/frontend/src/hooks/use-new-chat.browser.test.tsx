@@ -19,7 +19,6 @@ import { pickerIn } from '@/testing/env-picker';
 import { environment } from '@/testing/fleet';
 import { held } from 'pilot-ui/testing/held';
 import { mount } from '@/testing/mount';
-import { ShellKeys } from '@/testing/shell-keys';
 
 /** Its folders are read once the test says so; each of the others has the one, taken at once. */
 const HELD = environment('held', { status: 'stopped' });
@@ -39,38 +38,35 @@ function Screen({ readFolders, start, onPage }: ScreenProps) {
   const { picked, pickOnPage, pickInModal } = useNewChat({ phone: false, open, modal: pickers.modal, closePicker: pickers.close, start });
   const picker = { pilot: true, folders: true, fleet: FLEET, readFolders } as const;
   return (
-    <>
-      <ShellKeys />
-      <WholeChatList
-        chats={[]}
-        onNewChat={pickers.openPicker}
-        picker={
-          pickers.modal ? (
-            <EnvPickerSheet
-              form="modal"
-              {...picker}
-              onPick={pickInModal}
-              onClose={pickers.close}
-              opener={(target) => target.closest('[data-testid="chats.list.new"]') !== null}
-              testId="modal"
-            />
-          ) : null
-        }
-      >
-        <NewChatTitles line={picked === null ? null : <PickedLine picked={picked} fleet={FLEET} />} />
-        {picked === null && (
+    <WholeChatList
+      chats={[]}
+      onNewChat={pickers.openPicker}
+      picker={
+        pickers.modal ? (
           <EnvPickerSheet
-            form="page"
+            form="modal"
             {...picker}
-            onPick={(pick) => {
-              pickOnPage(pick);
-              onPage(pick);
-            }}
-            testId="page"
+            onPick={pickInModal}
+            onClose={pickers.close}
+            opener={(target) => target.closest('[data-testid="chats.list.new"]') !== null}
+            testId="modal"
           />
-        )}
-      </WholeChatList>
-    </>
+        ) : null
+      }
+    >
+      <NewChatTitles line={picked === null ? null : <PickedLine picked={picked} fleet={FLEET} />} />
+      {picked === null && (
+        <EnvPickerSheet
+          form="page"
+          {...picker}
+          onPick={(pick) => {
+            pickOnPage(pick);
+            onPage(pick);
+          }}
+          testId="page"
+        />
+      )}
+    </WholeChatList>
   );
 }
 

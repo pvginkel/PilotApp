@@ -15,10 +15,8 @@
 import { useRef } from 'react';
 import { Link } from '@tanstack/react-router';
 import { RotateCw } from 'lucide-react';
-import { Avatar } from 'pilot-ui';
-import { AskPop } from '@/components/shared/ask';
+import { AskPop, Avatar, useAsk } from 'pilot-ui';
 import { PilotIcon } from '@/components/shared/pilot-icon';
-import { useAsk } from '@/hooks/use-ask';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import type { ItemWrites } from '@/hooks/use-item-writes';
 import { useShownProject } from '@/hooks/use-project-address';
@@ -119,7 +117,7 @@ export function JobMenuRow({ job, onOpen }: { job: Job; onOpen: () => void }) {
 }
 
 /**
- * Retry, asking first in the app's one question under it (F26.8, F67.1; ask.tsx), its act Retry in
+ * Retry, asking first in the app's one question under it (F26.8, F67.1; pilot-ui's ask.tsx), its act Retry in
  * the primary, placing a fresh job for the same trigger, which the item then shows. It starts
  * Pilot's work, so the act carries the job's mark, Retry, which only asks, keeping its own (F59.3).
  * Its act pressed from the keyboard, the focus goes to the job's button once Retry, gone with the

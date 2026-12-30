@@ -10,8 +10,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { LogOut, UserRound } from 'lucide-react';
-import { Avatar } from 'pilot-ui';
-import { Menu, MenuItem } from '@/components/shared/menu';
+import { Avatar, Menu, MenuItem } from 'pilot-ui';
 import { useAuthContext } from '@/contexts/auth-context';
 import { useSignOut } from '@/hooks/use-device-notifications';
 import { usePhone } from '@/hooks/use-phone';

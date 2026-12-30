@@ -28,9 +28,7 @@
 import { useLayoutEffect, useRef, useState, type ComponentType, type RefObject } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Ellipsis, Filter, Pencil, Plus, Trash2, X } from 'lucide-react';
-import { ConfirmDialog } from '@/components/shared/dialog';
-import { Popover } from '@/components/shared/popover';
-import { useDismiss } from '@/hooks/use-dismiss';
+import { ConfirmDialog, cssPx, LAYERS, Popover, useDismiss } from 'pilot-ui';
 import type { Heads } from '@/hooks/use-measure-heads';
 import { useWordsAgain } from '@/hooks/use-view-words';
 import { useRatioWrites } from '@/hooks/use-view-writes';
@@ -39,7 +37,6 @@ import { added, aggregatesOf, grainOf, grainsOf, measureMenu, overGrain, RATIOS 
 import { catalogueQuery, type CustomRatio } from '@/lib/dashboard/queries';
 import { measureKey, readState, scopeKey, type ViewState } from '@/lib/dashboard/state';
 import { cn } from '@/lib/utils';
-import { cssPx } from '@/lib/zoom';
 import { RatioForm, type RatioFormProps } from './ratio-form';
 import { Segmented } from './segmented';
 import { ThresholdPane, type ThresholdPaneProps } from './threshold-pane';
@@ -61,7 +58,7 @@ export function MeasureHead({ heads, words, j, cut }: MeasureHeadProps) {
   const answered = heads.answer.measures[j];
   const name = heads.names[j];
   const open = heads.open === j;
-  const anchor = useDismiss('plan', open, heads.close);
+  const anchor = useDismiss(LAYERS.popover, open, heads.close);
   const [pointed, setPointed] = useState(false);
   const [focused, setFocused] = useState(false);
   const sorted = heads.sorted?.column === answered.key ? heads.sorted.direction : null;

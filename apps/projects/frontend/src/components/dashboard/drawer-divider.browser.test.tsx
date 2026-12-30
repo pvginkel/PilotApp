@@ -16,7 +16,6 @@ import { ViewOn } from '@/testing/dash';
 import { answered, answerOf, row, WORDS } from '@/testing/dashboard';
 import { dragLine, useDrawerSlots } from '@/testing/drawer';
 import { mount } from '@/testing/mount';
-import { ShellKeys } from '@/testing/shell-keys';
 import { pickSize } from '@/testing/size';
 
 const ROWS = answerOf([answered('cost.sum', 'Cost')], [row('b1', 'Bikes', [1.18]), row('r1', 'Recipes', [1.11])]);
@@ -41,10 +40,7 @@ function View({ chip = '' }: { chip?: string }) {
     />
   );
   return (
-    <>
-      <ShellKeys />
-      <ViewOn state={state} answer={ROWS} scope={scope} {...slots} />
-    </>
+    <ViewOn state={state} answer={ROWS} scope={scope} {...slots} />
   );
 }
 

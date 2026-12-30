@@ -9,11 +9,11 @@
  * (F160.9).
  *
  * The screen out of sight shows nothing to what reads "this page shows" (F160.5): each screen says
- * under it whether it is in view (`ScreenInView`), and outside them, the top bar and what the shell
+ * under it whether it is in view (pilot-ui's `InView`), and outside them, the top bar and what the shell
  * opens over everything, are in view always.
  */
 
-import { createContext, useContext, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { chatScreenHref, DASH, hashOf, screenOf, type Screen } from '@/lib/screens';
 
@@ -46,14 +46,4 @@ export function useScreens(phone: boolean, open: boolean): Screens {
   }, [phone, href, router]);
   const path = href.slice(0, href.length - hash.length);
   return { shown, drawn, href: { projects: path, chat: chatScreenHref(path), dashboard: path + left } };
-}
-
-const ScreenInViewContext = createContext(true);
-
-/** Says under it whether its screen is in view. */
-export const ScreenInView = ScreenInViewContext.Provider;
-
-/** Whether the screen this lies in is in view; outside both screens, true. */
-export function useScreenInView(): boolean {
-  return useContext(ScreenInViewContext);
 }

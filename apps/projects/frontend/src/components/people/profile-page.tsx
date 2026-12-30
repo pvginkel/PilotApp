@@ -5,10 +5,9 @@
  */
 
 import { useRef } from 'react';
-import { Avatar } from 'pilot-ui';
+import { Avatar, ScrollBar } from 'pilot-ui';
 import { JoinCallsSwitch } from '@/components/people/profile-membership';
 import { AlarmsSwitch, DeviceSwitch } from '@/components/people/profile-notifications';
-import { ScrollBar } from '@/components/shared/scroll-bar';
 import type { DeviceNotifications } from '@/hooks/use-device-notifications';
 import type { usePerson } from '@/hooks/use-self';
 

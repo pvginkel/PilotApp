@@ -20,6 +20,7 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, X } from 'lucide-react';
+import { useEscape } from 'pilot-ui';
 import { useFailureShown } from '@/hooks/use-dashboard-view';
 import type { CallSelection } from '@/hooks/use-call-selection';
 import type { DrawerMoves } from '@/hooks/use-drawer';
@@ -54,8 +55,8 @@ import { readIn } from '@/lib/dashboard/reader';
 import { asked, openedNamed, rowDimension, type LabelOf } from '@/lib/dashboard/scope';
 import type { Sort } from '@/lib/dashboard/sorts';
 import { itemsKey, type ViewState } from '@/lib/dashboard/state';
+import { APP_LAYERS } from '@/lib/keys';
 import { useUiStateInstrumentation } from '@/lib/test/ui-state';
-import { useEscape } from '@/lib/keys';
 import { cn } from '@/lib/utils';
 import { DrawerDivider } from './drawer-divider';
 import { FocusButton } from './focus-ring';
@@ -103,7 +104,7 @@ interface DrawerFrameProps extends Pick<ItemsDrawerProps, 'body'> {
 /** The drawer around the list or the conversation: the divider at its left edge, its panel, and Esc. */
 export function DrawerFrame({ body, reads, onClose, children }: DrawerFrameProps) {
   const [drawer, setDrawer] = useState<HTMLElement | null>(null);
-  useEscape('drawer', true, onClose);
+  useEscape(APP_LAYERS.drawer, true, onClose);
   return (
     <>
       <DrawerDivider body={body} drawer={drawer} />

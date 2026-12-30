@@ -1,6 +1,6 @@
 /* The environment picker (env-picker.tsx; PilotAppSpecs design/mockup/shared/shared.css,
    `.env-picker`) and the Environments popup (env-popup.tsx; the mockup's `.envpop` and
-   `.ek-*`), loaded with the screen that holds them, on the popover frame's chrome (shared.css,
+   `.ek-*`), loaded with the screen that holds them, on the popover frame's chrome (pilot-ui's pop-sheet.css,
    `.pop-sheet`); and an environment and a folder in one form (env-where.tsx, `.env-where`). */
 
 @layer components {

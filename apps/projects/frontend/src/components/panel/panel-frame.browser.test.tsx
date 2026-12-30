@@ -25,7 +25,6 @@ import { draftOf, draftWrites, SLEEP_LINK } from '@/testing/draft';
 import { mount } from '@/testing/mount';
 import { InProject, PROJECT_ID } from '@/testing/on-timeline';
 import { projectHead } from '@/testing/project';
-import { ShellKeys } from '@/testing/shell-keys';
 import { timeline } from '@/testing/timeline';
 
 /** The project list's width off a phone (F175.7), which the narrow width leaves to the project. */
@@ -52,7 +51,6 @@ function Page({ draft = false, list = 0, discuss }: PageProps) {
   };
   return (
     <InProject discuss={discuss}>
-      <ShellKeys />
       <div className="flex h-window flex-col" style={{ marginLeft: list }}>
         <ProjectFrame
           ref={setFrame}

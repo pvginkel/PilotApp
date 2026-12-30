@@ -3,6 +3,4 @@
  * reaches for a scroll a script asks to be smooth.
  */
 
-const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-
-export const smoothly = (): ScrollBehavior => (reduced.matches ? 'instant' : 'smooth');
+export const smoothly = (): ScrollBehavior => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth');

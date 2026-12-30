@@ -10,9 +10,9 @@
  */
 
 import { useEffect, useLayoutEffect, useState, type MouseEvent, type RefObject } from 'react';
+import { cssPx } from 'pilot-ui';
 import { paintTip } from '@/components/dashboard/pointer-paint';
 import type { Spot, TipLine } from '@/lib/dashboard/pointer';
-import { cssPx } from '@/lib/zoom';
 
 /** What a chart draws and says with the pointer at a spot of it: the lines of its panel; with none, as the pointer has left, it takes away what it drew. */
 type ReadPointer = (at: Spot | null) => readonly TipLine[];

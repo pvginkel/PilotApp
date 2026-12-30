@@ -15,7 +15,6 @@ import { HomeArrow } from '@/components/shell/home-head';
 import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { ADA, InProject, PROJECT_ID } from '@/testing/on-timeline';
-import { ShellKeys } from '@/testing/shell-keys';
 import { item, work } from '@/testing/timeline';
 import { tap } from 'pilot-ui/testing/touch';
 
@@ -64,7 +63,6 @@ test('a tap on it shows its words whole in a popover under it, inside the window
   await page.viewport(390, 844);
   const screen = await mount(
     <InProject>
-      <ShellKeys />
       <div className="project-main">
         <PhoneHeadFrame
           project={PROJECT}

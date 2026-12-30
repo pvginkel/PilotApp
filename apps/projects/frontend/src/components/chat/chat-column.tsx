@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
-import { ScrollBar } from '@/components/shared/scroll-bar';
+import { ScrollBar } from 'pilot-ui';
 import { cn } from '@/lib/utils';
 import type { ChatHome } from './chat-empty-state';
 

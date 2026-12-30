@@ -28,6 +28,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, type ComponentType, type ReactNode } from 'react';
 import { ChevronUp } from 'lucide-react';
+import { cssPx } from 'pilot-ui';
 import { useFlashes } from '@/components/timeline/flash';
 import { useChatReach } from '@/hooks/use-chat-reach';
 import { chatsChangedUnshown, useProjectChats, useSeenMark, type ChatRead, type SeenMark } from '@/hooks/use-chats';
@@ -39,7 +40,6 @@ import { usePerson } from '@/hooks/use-self';
 import { useStandIns } from '@/hooks/use-stand-ins';
 import { useStickyBottom } from '@/hooks/use-sticky-bottom';
 import type { components } from '@/lib/api/generated/types';
-import { cssPx } from '@/lib/zoom';
 import { ChatColumn } from './chat-column';
 import { ChatEmptyState, type ChatHome } from './chat-empty-state';
 import { ChatSection, messageKey, type ChatSectionProps } from './chat-section';

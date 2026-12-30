@@ -1,6 +1,6 @@
 /**
  * The environment picker (F176): one component that picks where a chat runs, its switches set where
- * it opens (F176.13), in the session log's frame (`pop-sheet.tsx`, F176.1) in two forms. The modal
+ * it opens (F176.13), in the session log's frame (pilot-ui's `PopSheet`, F176.1) in two forms. The modal
  * stands over its host, 420 by 440 px and centred in it, with no backdrop, its cross, Esc, a press
  * outside it and a press on what opened it closing it; the page form is the same frame standing on
  * a page with nothing picked, with no cross, and closes on nothing. Each opens on your environments
@@ -48,15 +48,14 @@
 
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { ArrowLeft, ChevronRight, Folder, FolderCog, TriangleAlert } from 'lucide-react';
+import { focusLost, LAYERS, PopSheet, useEscape } from 'pilot-ui';
 import { EnvGlyph } from '@/components/environments/env-glyph';
 import { FindField } from '@/components/shared/find-field';
 import { PilotIcon } from '@/components/shared/pilot-icon';
-import { focusLost, PopSheet } from '@/components/shared/pop-sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFleet } from '@/hooks/use-fleet';
 import { readFolders, useFolderPick, type FoldersRead } from '@/hooks/use-folder-pick';
 import { usePhone } from '@/hooks/use-phone';
-import { useEscape } from '@/lib/keys';
 import { cwdLabel, labelOf, matches, named, splitFleet, type Fleet, type FleetEnvironment } from '@/lib/fleet';
 import { cn } from '@/lib/utils';
 import './environments.css';
@@ -141,7 +140,7 @@ export function EnvPickerSheet(props: EnvPickerSheetProps) {
   const level = onFolders ? 'folders' : back ? 'managed' : 'list';
 
   const { field, frame, folderList, keyMoved } = usePickerFocus({ modal, onFolders, asked, highlight, folderHighlight });
-  useEscape('overlay', view, () => onClose!());
+  useEscape(LAYERS.sheet, view, () => onClose!());
 
   const switchTo = (toManaged: boolean) => {
     setManagedView(toManaged);

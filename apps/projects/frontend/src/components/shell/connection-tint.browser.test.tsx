@@ -12,7 +12,6 @@ import { AvatarMenu } from '@/components/shell/profile-menu';
 import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { person } from '@/testing/people';
-import { ShellKeys } from '@/testing/shell-keys';
 
 /** Beside the dialog and the menu alike, in the window's corner. */
 const BESIDE = { x: 4, y: 4 };
@@ -25,7 +24,6 @@ function Keys({ down }: { down: boolean }) {
   const [open, setOpen] = useState(true);
   return (
     <>
-      <ShellKeys />
       {open && <KeysList onClose={() => setOpen(false)} />}
       {down && <Tint retrying />}
     </>

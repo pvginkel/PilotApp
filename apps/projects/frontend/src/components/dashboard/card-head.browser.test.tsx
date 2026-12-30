@@ -23,7 +23,6 @@ import { HeadedView, ViewOn } from '@/testing/dash';
 import { answerAt, answered, answerOf, dimension, DIMENSIONS, row, WORDS } from '@/testing/dashboard';
 import { point, seriesAt, week } from '@/testing/dashboard-series';
 import { mount, newToasts } from '@/testing/mount';
-import { ShellKeys } from '@/testing/shell-keys';
 
 /** The catalogue with two attributes more, and a time dimension, by which a view stands over time. */
 const CATALOGUE: Words = {
@@ -76,28 +75,25 @@ function Headed({ from, answer, onMoved, onStar }: HeadedProps) {
     },
   });
   return (
-    <>
-      <ShellKeys />
-      <ViewOn
-        state={state}
-        answer={answer}
-        words={CATALOGUE}
-        head={
-          <CardHeadFrame
-            state={state}
-            rows={answer}
-            words={CATALOGUE}
-            tools={null}
-            options={null}
-            addMeasure={<AddMeasureBody state={state} words={CATALOGUE} onState={moved} pending={false} onRemove={vi.fn()} menu={() => null} />}
-            byPanel={(panel) => <ByList {...panel} {...starred('by')} counts={COUNTS} />}
-            colorPanel={(panel) => <ColorList {...panel} {...starred('color')} />}
-            onItems={vi.fn()}
-            onState={moved}
-          />
-        }
-      />
-    </>
+    <ViewOn
+      state={state}
+      answer={answer}
+      words={CATALOGUE}
+      head={
+        <CardHeadFrame
+          state={state}
+          rows={answer}
+          words={CATALOGUE}
+          tools={null}
+          options={null}
+          addMeasure={<AddMeasureBody state={state} words={CATALOGUE} onState={moved} pending={false} onRemove={vi.fn()} menu={() => null} />}
+          byPanel={(panel) => <ByList {...panel} {...starred('by')} counts={COUNTS} />}
+          colorPanel={(panel) => <ColorList {...panel} {...starred('color')} />}
+          onItems={vi.fn()}
+          onState={moved}
+        />
+      }
+    />
   );
 }
 

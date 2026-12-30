@@ -10,7 +10,7 @@
  */
 
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { useScreenInView } from '@/hooks/use-screens';
+import { useInView } from 'pilot-ui';
 import { trackFormError, trackFormSubmit, trackFormSuccess } from '@/lib/test/form-instrumentation';
 
 /** The chats of one use this page shows at their end now, by their key. */
@@ -63,7 +63,7 @@ interface SeenUse {
 /** The use's chat `key`, which this page shows at its end while `atEnd`, marked seen while the server says it `unread`. */
 export function useSeen(key: string, atEnd: boolean, unread: boolean, { shown: atEndNow, form, fields, mark, pending }: SeenUse): void {
   const visible = useSyncExternalStore(subscribeVisibility, () => document.visibilityState === 'visible');
-  const inView = useScreenInView();
+  const inView = useInView();
   const shown = atEnd && visible && inView;
   const tried = useRef(false);
   const latest = useRef({ form, fields, mark });

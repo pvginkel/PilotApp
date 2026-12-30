@@ -35,7 +35,7 @@ import { useProjectEvents } from '@/hooks/use-project-events';
 import { useScreens } from '@/hooks/use-screens';
 import { isPerson, PersonProvider, useSelf } from '@/hooks/use-self';
 import { useUsageTold } from '@/hooks/use-usage';
-import { useShellKeys } from '@/lib/keys';
+import { useKeysListKey } from '@/lib/keys';
 import { screenShown } from '@/lib/screen-reads';
 import { registerServiceWorker } from '@/lib/service-worker';
 import { startTheme } from '@/lib/theme';
@@ -73,7 +73,7 @@ function Shell() {
     close: () => setDrawerOn(null),
   };
   const [keysList, setKeysList] = useState(false);
-  useShellKeys(() => setKeysList(!keysList));
+  useKeysListKey(() => setKeysList(!keysList));
   useProjectEvents();
   useUsageTold();
   const conditions = useConditions();

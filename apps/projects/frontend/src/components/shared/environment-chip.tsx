@@ -8,7 +8,7 @@
  */
 
 import { Server } from 'lucide-react';
-import { Popover } from '@/components/shared/popover';
+import { Popover } from 'pilot-ui';
 
 /** `testId` names the chip; its popover and its icon take it with `.popover` and `.icon`. */
 export function EnvironmentChip({ name, testId }: { name: string; testId: string }) {

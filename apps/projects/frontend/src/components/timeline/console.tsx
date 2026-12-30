@@ -11,10 +11,10 @@
 
 import { useEffect, useRef, type Ref } from 'react';
 import { Send, X } from 'lucide-react';
-import { BusyIcon } from 'pilot-ui';
+import { BusyIcon, useEscape } from 'pilot-ui';
 import { TextField } from '@/components/shared/text-field';
 import { useUnsentText } from '@/hooks/use-unsent-text';
-import { useEscape } from '@/lib/keys';
+import { APP_LAYERS } from '@/lib/keys';
 import { cn } from '@/lib/utils';
 
 interface ConsoleProps {
@@ -76,7 +76,7 @@ interface ConsoleBoxProps {
 
 /** The console's box over words held outside it: a one-ask item's, which its block's Send sends. */
 export function ConsoleBox({ text, onChange, label, placeholder, send, autoFocus, fieldRef, className, testId, onSend, onClose }: ConsoleBoxProps) {
-  useEscape('console', true, onClose);
+  useEscape(APP_LAYERS.console, true, onClose);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const keep = () => {

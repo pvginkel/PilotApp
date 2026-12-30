@@ -16,6 +16,7 @@
 import { useRef } from 'react';
 import { Link } from '@tanstack/react-router';
 import { ArrowLeft, ChevronRight, NotebookPen } from 'lucide-react';
+import { smoothly } from 'pilot-ui';
 import { DidNotLoad, Overlay } from '@/components/overlay/overlay';
 import { scrollToIn } from '@/components/overlay/scroll-to';
 import { LinkedText } from '@/components/shared/linked-text';
@@ -27,7 +28,6 @@ import { usePhone } from '@/hooks/use-phone';
 import { useShownProject } from '@/hooks/use-project-address';
 import { titleOf, type TimelineItem } from '@/hooks/use-timeline';
 import type { components } from '@/lib/api/generated/types';
-import { smoothly } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import { took } from '@/lib/utils/time-format';
 

@@ -7,16 +7,16 @@
 
 import { expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { Popover } from '@/components/shared/popover';
+import { Popover } from 'pilot-ui';
 import type { TimelineWrites } from '@/hooks/use-timeline-writes';
 import { DEFERRED } from '@/hooks/use-timeline';
+import { APP_LAYERS } from '@/lib/keys';
 import { boxOf } from 'pilot-ui/testing/boxes';
 import { held } from 'pilot-ui/testing/held';
 import { blockIn, boxOfItem } from '@/testing/item-box';
 import { mount } from '@/testing/mount';
 import { own } from '@/testing/own';
 import { documentOf, sheetOf } from '@/testing/sheet';
-import { ShellKeys } from '@/testing/shell-keys';
 import { block, item, option, PILOT } from '@/testing/timeline';
 import { kept, writes } from '@/testing/writes';
 
@@ -178,22 +178,19 @@ test('Other’s console closes on its cross and on Esc in its field, keeping wha
 
 test('Esc outside its field closes Other’s console after everything else, the usage ring’s popover too, though that opened first', async () => {
   const beside = await mount(
-    <>
-      <ShellKeys />
-      <Popover
-        label="The week’s usage"
-        className="usage-pop"
-        testId="usage"
-        layer="usage"
-        trigger={({ toggle }) => (
-          <button type="button" className="btn" onClick={toggle}>
-            Usage
-          </button>
-        )}
-      >
-        <p>38 % of the week</p>
-      </Popover>
-    </>,
+    <Popover
+      label="The week’s usage"
+      className="usage-pop"
+      testId="usage"
+      layer={APP_LAYERS.usage}
+      trigger={({ toggle }) => (
+        <button type="button" className="btn" onClick={toggle}>
+          Usage
+        </button>
+      )}
+    >
+      <p>38 % of the week</p>
+    </Popover>,
   );
   const popover = beside.getByTestId('usage');
   const { block: tent } = await boxOfItem(decision('esc'));

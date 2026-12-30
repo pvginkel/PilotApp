@@ -9,7 +9,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { Info, SlidersHorizontal, X } from 'lucide-react';
-import { Popover } from '@/components/shared/popover';
+import { Popover } from 'pilot-ui';
 import { whole } from '@/lib/dashboard/figures';
 import { cn } from '@/lib/utils';
 

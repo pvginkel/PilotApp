@@ -18,7 +18,6 @@ import { stopClock } from 'pilot-ui/testing/clock';
 import { cssColour } from 'pilot-ui/testing/colours';
 import { usageLimit, usageOf, WholeHomeHead, WholeTopBar } from '@/testing/heads';
 import { mount } from '@/testing/mount';
-import { ShellKeys } from '@/testing/shell-keys';
 
 const PHONE = { width: 390, height: 844 };
 /** A phone's zoom until a step is picked, 107 %. */
@@ -58,10 +57,7 @@ function partsOf(screen: Screen) {
 }
 
 const topBar = (usage: Usage) => (
-  <>
-    <ShellKeys />
-    <WholeTopBar usage={usage} />
-  </>
+  <WholeTopBar usage={usage} />
 );
 
 /** The popover opened from the top bar's ring, on that morning; `show` draws the next usage in it. */

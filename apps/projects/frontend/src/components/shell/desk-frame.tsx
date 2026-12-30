@@ -8,22 +8,22 @@
  * step stands under the top bar in their place (F137). The loading bar lies at the top of what is
  * under the top bar. While Chat or the dashboard shows, the Projects screen is out of sight, inert,
  * and the top bar has no drawer's toggle (F160.2), and what lies under it is out of view
- * (`ScreenInView`, F160.5).
+ * (`InView`, F160.5).
  */
 
 import { useRef, useState, type ReactNode } from 'react';
+import { InView, ScrollBar } from 'pilot-ui';
 import { HandleStep } from '@/components/people/handle-step';
 import { LoadingBar } from '@/components/shell/loading-bar';
 import { ProjectColumn } from '@/components/projects/project-column';
 import { LinksProvider } from '@/components/shared/linked-text';
 import { ListDivider } from '@/components/shared/list-divider';
-import { ScrollBar } from '@/components/shared/scroll-bar';
 import type { Drawer } from '@/components/shell/drawer';
 import { NotificationsOffer } from '@/components/shell/notifications-offer';
 import { TopBar } from '@/components/shell/top-bar';
 import type { Condition } from '@/hooks/use-conditions';
 import { usePageListWidth } from '@/hooks/use-list-width';
-import { ScreenInView, type Screens } from '@/hooks/use-screens';
+import type { Screens } from '@/hooks/use-screens';
 import { isPerson, PersonProvider, type Self } from '@/hooks/use-self';
 
 interface DeskFrameProps {
@@ -69,7 +69,7 @@ export function DeskBody({ away, drawer, list, children }: DeskBodyProps) {
   const side = useRef<HTMLDivElement>(null);
   const [columns, setColumns] = useState<HTMLDivElement | null>(null);
   return (
-    <ScreenInView value={!away}>
+    <InView value={!away}>
       <div
         ref={setColumns}
         className={away ? 'app away' : 'app'}
@@ -90,6 +90,6 @@ export function DeskBody({ away, drawer, list, children }: DeskBodyProps) {
           {children}
         </main>
       </div>
-    </ScreenInView>
+    </InView>
   );
 }

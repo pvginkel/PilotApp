@@ -9,9 +9,9 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useRouter, useRouterState, type HistoryState } from '@tanstack/react-router';
+import { LAYERS, useEscape } from 'pilot-ui';
 import { putHomeUnder } from '@/hooks/use-phone-home';
 import { browserState, rememberInBrowser } from '@/lib/browser-state';
-import { useEscape } from '@/lib/keys';
 import { chatHref, chatNamed, chatScreenHref, hashOf, namesNoChat, newChatHref, screenOf } from '@/lib/screens';
 
 declare module '@tanstack/react-router' {
@@ -194,7 +194,7 @@ export function usePhoneHistory(phone: boolean, shown: boolean, over: boolean, {
     putHomeUnder(router.history, [{ href, state: { ...state, overHome: true } }]);
   }, [phone, shown, router]);
   // On a phone a chat's view, or a new chat's: Esc is its arrow (F98.5).
-  useEscape('overlay', phone && shown && over, toList);
+  useEscape(LAYERS.sheet, phone && shown && over, toList);
   // A window that crosses a phone's width takes the view's entry off.
   useEffect(() => {
     if (!phone && (viewModal || viewPopup || viewGone)) router.history.back();

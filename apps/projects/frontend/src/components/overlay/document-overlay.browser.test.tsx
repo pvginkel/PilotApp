@@ -16,11 +16,9 @@ import { formatTime } from '@/lib/utils/time-format';
 import { boxOf, scrolled, textsOf } from 'pilot-ui/testing/boxes';
 import { documentIn, PITCH, TENT, trip, VAN } from '@/testing/document';
 import { feedOf } from '@/testing/feed';
-import { mount } from '@/testing/mount';
 import { ADA } from '@/testing/on-timeline';
 import { own } from '@/testing/own';
 import { documentOf, sheetOf } from '@/testing/sheet';
-import { ShellKeys } from '@/testing/shell-keys';
 import { block, done, item, option, PILOT, prose, timeline } from '@/testing/timeline';
 import { kept, writes } from '@/testing/writes';
 
@@ -71,7 +69,6 @@ test('an answered block fills its segment in the head and has the document read 
 });
 
 test('Send answers asks over its tab before it sends with recommendations: Esc closes the dialog alone, Confirm sends and closes the tab', async () => {
-  await mount(<ShellKeys />);
   const [send, onClose] = [vi.fn(() => Promise.resolve()), vi.fn()];
   // An action's Done is an answer: the two blocks left each have a recommendation.
   const data = documentOf({ body: trip({ van: BOOKED }) });

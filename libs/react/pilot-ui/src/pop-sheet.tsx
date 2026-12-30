@@ -1,10 +1,9 @@
 /**
- * The popover frame, the session log's (F69.1), which whatever else stands over a screen as it
- * does takes with its chrome unchanged (F176.1, F177.1): a sheet on the side's tint, a 1 px edge,
- * its radius and the large shadow, with a head over what it holds — an arrow back where it has one,
- * its titles, the title in the base size and semibold, its buttons level with the title's line,
- * its cross and the head's last line — padded 8 by 16 px, a rule under it. Its place and its size
- * are its user's. One that closes is a dialog: its cross, Esc and a press outside it close it, the
+ * The popover frame (F69.1), which whatever stands over a screen takes with its chrome unchanged
+ * (F176.1, F177.1): a sheet on the side's tint, a 1 px edge, its radius and the large shadow, with
+ * a head over what it holds — an arrow back where it has one, its titles, the title in the base
+ * size and semibold, its buttons level with the title's line, its cross and the head's last line —
+ * padded 8 by 16 px, a rule under it. Its place and its size are its user's. One that closes is a dialog: its cross, Esc and a press outside it close it, the
  * press doing what it does, and so does a click on what opened it, a press there or on a toast
  * leaving it open; it takes the focus as it opens, and again as what it shows changes, where the
  * focus is not in it, and gives it back as it closes to what had it before where the focus is lost
@@ -14,8 +13,8 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
-import { useEscape } from '@/lib/keys';
-import { cn } from '@/lib/utils';
+import { cn } from './cn';
+import { LAYERS, useEscape } from './escape';
 
 interface PopSheetProps {
   /** Its place and its size: its user's classes. */
@@ -99,7 +98,7 @@ export function PopSheet({
       document.removeEventListener('click', click, true);
     };
   }, [closes]);
-  useEscape('overlay', closes, () => closing.current!());
+  useEscape(LAYERS.sheet, closes, () => closing.current!());
 
   return (
     <section

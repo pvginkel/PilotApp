@@ -9,7 +9,7 @@
  */
 
 import { useRef, useState, type HTMLAttributes, type KeyboardEvent, type PointerEvent } from 'react';
-import { cssPx } from '@/lib/zoom';
+import { cssPx } from 'pilot-ui';
 
 /** How far an arrow key moves a drag line. */
 const STEP = 16;

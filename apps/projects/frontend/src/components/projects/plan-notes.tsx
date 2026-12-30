@@ -9,10 +9,10 @@
 
 import { useLayoutEffect, useRef, useState, type AnimationEvent } from 'react';
 import { StickyNote } from 'lucide-react';
+import { Popover } from 'pilot-ui';
 import { DiscussPair } from '@/components/chat/discuss-button';
 import { toMiddle } from '@/components/overlay/scroll-to';
 import { LinkedText } from '@/components/shared/linked-text';
-import { Popover } from '@/components/shared/popover';
 import { useFlashes, type Flashing } from '@/components/timeline/flash';
 import { isOwnNote, noteKey, usePlanPlace, type PlanPlace } from '@/hooks/use-plan-place';
 import type { ProjectHead } from '@/hooks/use-projects';

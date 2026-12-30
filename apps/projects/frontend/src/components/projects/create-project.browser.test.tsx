@@ -17,7 +17,6 @@ import { CreateReady } from '@/components/projects/create-project';
 import { boxOf } from 'pilot-ui/testing/boxes';
 import { Transcript } from '@/testing/chat';
 import { mount } from '@/testing/mount';
-import { ShellKeys } from '@/testing/shell-keys';
 
 const HOW = 'Hand the project to Pilot: it sets it up and starts the plan';
 
@@ -32,14 +31,11 @@ const unexpected = (): Promise<never> => {
 };
 
 const chat = ({ read = 'read', refusal = null, onCreate = unexpected }: Given) => (
-  <>
-    <ShellKeys />
-    <Transcript home="feed" width="100%">
-      <Chats read={read} end={<CreateReady refusal={refusal} onCreate={onCreate} />}>
-        <p data-testid="reply">I drafted the trip; where you sleep is still open.</p>
-      </Chats>
-    </Transcript>
-  </>
+  <Transcript home="feed" width="100%">
+    <Chats read={read} end={<CreateReady refusal={refusal} onCreate={onCreate} />}>
+      <p data-testid="reply">I drafted the trip; where you sleep is still open.</p>
+    </Chats>
+  </Transcript>
 );
 
 /** The definition chat by its parts, drawn again as the head or the chat is read. */

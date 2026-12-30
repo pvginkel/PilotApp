@@ -1,0 +1,29 @@
+/* The dialogs (dialog.tsx), over the whole page. */
+
+@layer components {
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: grid;
+    place-items: center;
+    background: rgb(0 0 0 / 0.35);
+  }
+  .dialog {
+    min-width: 380px;
+    padding: 20px 24px;
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    background: hsl(var(--background));
+    box-shadow: var(--shadow-lg);
+  }
+  /* The dialog holds the focus itself only where nothing in it takes it. */
+  .dialog:focus-visible { outline: none; }
+  .dialog h2 { margin: 0 0 12px; font-size: var(--text-lg); font-weight: 700; }
+  /* A confirm dialog: what the act does, a note, then Cancel and the act. */
+  .dialog.confirm { width: min(480px, calc(100vw / var(--zoom) - 32px)); min-width: 0; }
+  .dialog-list { margin: 0 0 14px; padding-left: 1.2em; font-size: var(--text-base); }
+  .dialog-list li { margin: 4px 0; }
+  .dialog-note { margin: 0 0 18px; font-size: var(--text-base); color: hsl(var(--muted-foreground)); }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+}

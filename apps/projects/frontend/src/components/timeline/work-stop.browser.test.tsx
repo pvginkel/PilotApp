@@ -1,7 +1,7 @@
 /**
  * Stop and Resume on an open work item (F67, F26.8): Stop, while its session runs, starts or is held,
  * or idle with its nudge owed, a red icon in the head after Session log's, asks first in the app's one
- * question under it (F67.1; src/components/shared/ask.browser.test.tsx), its act's words telling a
+ * question under it (F67.1; pilot-ui's ask.browser.test.tsx), its act's words telling a
  * running item alone that its turn ends where it is; Resume, in the row under the line, Close beside
  * it, on a stopped item, a failed start and a turn ended in error, both disabled while the project is
  * archived. The keyboard focus on the button this browser's act takes away goes to the other, unless

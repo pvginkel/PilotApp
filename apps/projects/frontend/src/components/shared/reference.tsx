@@ -24,6 +24,7 @@ import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, use
 import { createPortal } from 'react-dom';
 import { useNavigate } from '@tanstack/react-router';
 import { Link2Off } from 'lucide-react';
+import { cssPx, useEscape } from 'pilot-ui';
 import { ProjectIcon, ThingIcon } from '@/components/shared/thing-icon';
 import { TabMovesContext } from '@/hooks/use-doc-tabs';
 import type { Permalink, Thing } from '@/hooks/use-permalink';
@@ -31,9 +32,8 @@ import { isPhone } from '@/hooks/use-phone';
 import { ShownProjectContext } from '@/hooks/use-project-address';
 import { pressed } from '@/hooks/use-reached';
 import { sizeOf } from '@/lib/file-size';
-import { useEscape } from '@/lib/keys';
+import { APP_LAYERS } from '@/lib/keys';
 import { cutName, folderOf, NAME, pathOf, wordsAreLink } from '@/lib/permalinks';
-import { cssPx } from '@/lib/zoom';
 
 /** How the popover shown hides, one at a time: the link under the mouse takes it from the one with the focus. */
 let popped: (() => void) | null = null;
@@ -66,7 +66,7 @@ export function Reference({ href, words, children = words, as = 'link', read, br
   const named = thing !== null && !thing.gone ? thing : null;
   const broken = read !== undefined && (thing === null ? brokenAt(href) : thing.gone);
   const name = thing !== null && wordsAreLink(words, href, thing) ? cutName(thing.name, NAME) : null;
-  useEscape('reference', under !== null && named !== null, unpop);
+  useEscape(APP_LAYERS.reference, under !== null && named !== null, unpop);
   if (as === 'plain') return <>{name ?? children}</>;
   let drawn = children;
   if (named !== null || broken) {

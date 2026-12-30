@@ -15,7 +15,6 @@ import type { Condition } from '@/hooks/use-conditions';
 import { stopClock } from 'pilot-ui/testing/clock';
 import { FIVE_HOUR_HALT, OUTAGE, THAT_AFTERNOON, weekHalt } from '@/testing/conditions';
 import { mount } from '@/testing/mount';
-import { ShellKeys } from '@/testing/shell-keys';
 
 const CONDITIONS: Condition[] = [OUTAGE, weekHalt({ share: 0.9 }), { ...FIVE_HOUR_HALT, setting: 'hard_stop', share: 0.75 }];
 const CODES = ['outage', 'week_halt', 'five_hour_halt'];
@@ -50,10 +49,7 @@ test('the outage’s and both halts’ badges stand in their order, the week’s
 test('on a phone a line each in their order, a tap opening its whole line in a flyout, the week’s alone with its overrule', async () => {
   await page.viewport(390, 844);
   const screen = await mount(
-    <>
-      <ShellKeys />
-      <GoldBar conditions={CONDITIONS} onOverrule={none} />
-    </>,
+    <GoldBar conditions={CONDITIONS} onOverrule={none} />,
   );
   const lines = screen.getByTestId('shell.gold-bar.line');
   const flyout = screen.getByRole('dialog');

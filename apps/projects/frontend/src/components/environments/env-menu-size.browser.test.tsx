@@ -9,14 +9,13 @@
 import { useState } from 'react';
 import { expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { PopSheet } from 'pilot-ui';
 import type { MenuAt } from '@/components/environments/env-menu';
 import { Row } from '@/components/environments/env-popup';
-import { PopSheet } from '@/components/shared/pop-sheet';
 import { boxOf } from 'pilot-ui/testing/boxes';
 import { envActs } from '@/testing/env-popup';
 import { environment } from '@/testing/fleet';
 import { mount } from '@/testing/mount';
-import { ShellKeys } from '@/testing/shell-keys';
 import { pickSize } from '@/testing/size';
 
 /** The last step's zoom, 110 %. */
@@ -34,7 +33,6 @@ function Popup({ phone }: { phone: boolean }) {
   const [menu, setMenu] = useState<{ id: string; at: MenuAt } | null>(null);
   return (
     <div className="relative h-window">
-      <ShellKeys />
       <PopSheet className={phone ? 'envpop phone' : 'envpop'} titles={<h2>Environments</h2>} testId="envs">
         <div className="ek-body">
           <div role="list">

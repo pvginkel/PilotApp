@@ -10,7 +10,7 @@
  * it. An address naming a chat Pilot does not hold reads as `#chat/`, its entry replaced, with no
  * message. The chat open stays while another screen's address shows, and out of sight the screen
  * lies under the one that shows, its visibility off and inert, never rebuilt, so that it is found as
- * it was left (F175.3), and what lies under it is out of view (`ScreenInView`).
+ * it was left (F175.3), and what lies under it is out of view (`InView`).
  *
  * A new chat's page has its head on the side's tint, "New chat" over the line a pick puts under it,
  * which keeps its height while nothing is picked (F179.2). New chat, in the list's head, opens the

@@ -22,9 +22,8 @@
 
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { ArrowLeft, Plus } from 'lucide-react';
-import { AskPop } from '@/components/shared/ask';
+import { AskPop, useAsk } from 'pilot-ui';
 import { FindField } from '@/components/shared/find-field';
-import { useAsk } from '@/hooks/use-ask';
 import { causeOf, type Refusal } from '@/hooks/use-env-acts';
 import { usePress } from '@/hooks/use-press';
 import { useRepoSearch, type RepoListing } from '@/hooks/use-repo-search';

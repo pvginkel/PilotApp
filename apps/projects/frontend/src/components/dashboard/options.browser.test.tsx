@@ -8,7 +8,6 @@ import { ViewOn } from '@/testing/dash';
 import { answered, answerOf, row } from '@/testing/dashboard';
 import { ordered, seriesAt } from '@/testing/dashboard-series';
 import { mount } from '@/testing/mount';
-import { ShellKeys } from '@/testing/shell-keys';
 
 const TURNS = 't=all&by=pturn&m=cost.sum&col=none';
 const ROWS = answerOf([answered('cost.sum', 'Cost')], [row('t1', 'Turn 1', [2]), row('t2', 'Turn 2', [1])], { address: `#dash/${TURNS}`, by: { key: 'pturn', label: 'Pilot turn', group: 'part' } });
@@ -19,10 +18,7 @@ const order = readState('t=all&by=pturn&p=order&m=cost.sum&col=none');
 const IN_ORDER = seriesAt(order, [ordered('2026-11-12T10:00:00Z', []), ordered('2026-11-12T10:20:00Z', [])], { 'cost.sum': [2, 1] });
 
 const on = (state: typeof rows) => (
-  <>
-    <ShellKeys />
-    <ViewOn cardHead state={state} answer={state === order ? IN_ORDER : ROWS} />
-  </>
+  <ViewOn cardHead state={state} answer={state === order ? IN_ORDER : ROWS} />
 );
 
 test('Options is greyed over rows and a table, which have nothing to choose, and its panel closes with a press outside it, Esc and its cross', async () => {

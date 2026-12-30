@@ -10,8 +10,8 @@
  */
 
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { ScrollBar } from 'pilot-ui';
 import { toMiddle } from '@/components/overlay/scroll-to';
-import { ScrollBar } from '@/components/shared/scroll-bar';
 import { showCurrentStep, StepRing, StepRow, StepsButton, stepsTooltip, type Step } from '@/components/shared/steps-button';
 import { useFlashes } from '@/components/timeline/flash';
 import { useOpenSteps, type OpenSteps } from '@/hooks/use-open-steps';

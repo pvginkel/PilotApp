@@ -10,10 +10,10 @@
 
 import { describe, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { InView } from 'pilot-ui';
 import { PersonMessage } from '@/components/chat/person-message';
 import { chatPeople } from '@/components/chat/people';
 import { ReplyBody } from '@/components/chat/reply';
-import { ScreenInView } from '@/hooks/use-screens';
 import type { ClaudeLine } from '@/lib/chat/claude-lines';
 import { boxOf } from 'pilot-ui/testing/boxes';
 import { answered, called, said, STARTED, Transcript, turnOf } from '@/testing/chat';
@@ -114,7 +114,7 @@ describe('A transcript', () => {
   });
 
   test('keeps its end at a key moving up while its screen is out of view, and lets go of it once that is in view', async () => {
-    const inView = (shown: boolean, ...names: string[]) => <ScreenInView value={shown}>{reply(names.map(long))}</ScreenInView>;
+    const inView = (shown: boolean, ...names: string[]) => <InView value={shown}>{reply(names.map(long))}</InView>;
     const screen = await mount(inView(false, 'Tent'));
     await atEnd(screen);
 

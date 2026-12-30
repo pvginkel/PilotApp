@@ -17,7 +17,6 @@ import { boxOf } from 'pilot-ui/testing/boxes';
 import { stopClock } from 'pilot-ui/testing/clock';
 import { FIVE_HOUR_HALT, OUTAGE, THAT_AFTERNOON, weekHalt } from '@/testing/conditions';
 import { mount } from '@/testing/mount';
-import { ShellKeys } from '@/testing/shell-keys';
 
 const PHONE = { width: 390, height: 844 };
 /** A phone's zoom until a step is picked, 107 %. */
@@ -46,7 +45,6 @@ async function phone(...conditions: Condition[]) {
   await page.viewport(PHONE.width, PHONE.height);
   const screen = await mount(
     <WindowFrame>
-      <ShellKeys />
       <div className="screen-stack">
         <PhoneBody conditions={conditions} onOverrule={() => Promise.reject(new Error('An overrule was made'))} away={false}>
           <Home />

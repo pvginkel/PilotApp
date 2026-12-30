@@ -12,7 +12,6 @@ import { readState, writeState, type ViewState } from '@/lib/dashboard/state';
 import { Dash } from '@/testing/dash';
 import { WORDS } from '@/testing/dashboard';
 import { mount } from '@/testing/mount';
-import { ShellKeys } from '@/testing/shell-keys';
 
 type Scope = ComponentProps<typeof ScopeBody>;
 type Pane = ComponentProps<typeof ValuePaneBody>;
@@ -88,7 +87,7 @@ export async function scopeOf(written: string, { words = WORDS, label = (_, valu
     };
     return (
       <Dash scope={<ScopeBody state={state} label={label} words={words} onState={onState} pane={ValuePane} threshold={Threshold} picker={Picker} quickFilters={Quick} />}>
-        <ShellKeys />
+        {null}
       </Dash>
     );
   }

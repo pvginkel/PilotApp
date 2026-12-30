@@ -20,6 +20,7 @@
  */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+import { cssPx } from 'pilot-ui';
 import { HeadPanel, type HeadPanelProps } from '@/components/dashboard/measure-heads';
 import type { Words } from '@/lib/dashboard/describe';
 import { changed, measureNames, moved, removed } from '@/lib/dashboard/measures';
@@ -27,7 +28,6 @@ import { stateOf, type Answer } from '@/lib/dashboard/queries';
 import { sortedBy, type Sort } from '@/lib/dashboard/sorts';
 import { measureKey, readState, type Chip, type ViewState } from '@/lib/dashboard/state';
 import { swallow } from '@/lib/swallow';
-import { cssPx } from '@/lib/zoom';
 
 type Measure = ViewState['measures'][number];
 

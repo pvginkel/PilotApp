@@ -18,9 +18,14 @@
  */
 
 import { useEffect, useRef, type RefObject } from 'react';
-import { smoothly } from '@/lib/motion';
-import { BAR_PRESS, onTouch } from '@/lib/scroll-bar';
-import { cssPx, pageZoom } from '@/lib/zoom';
+import { smoothly } from './motion';
+import { cssPx, pageZoom } from './zoom';
+
+/**
+ * The event a pane's bar sends the pane when it is pressed: the bar stands beside the pane, so that a press
+ * on it is no press in the pane, and a pane that follows its end takes this one as such a press.
+ */
+export const BAR_PRESS = 'scrollbar-press';
 
 /** The thumb's least length, in pixels. */
 const MIN_THUMB = 32;
@@ -35,6 +40,41 @@ interface ScrollBarProps {
   /** The pane it scrolls: its sibling. */
   view: RefObject<HTMLElement | null>;
   testId: string;
+}
+
+/**
+ * Whether the last pointer was a finger, a coarse primary pointer until one is heard, from the first
+ * bar on: read on the window before any bar hears its own press, so that a touch has the bars out of
+ * the hit test before its next one.
+ */
+let touch: boolean | undefined;
+const listeners = new Set<(touch: boolean) => void>();
+
+function sense(event: PointerEvent): void {
+  const now = event.pointerType === 'touch';
+  if (now === touch) return;
+  touch = now;
+  listeners.forEach((listener) => listener(now));
+}
+
+/**
+ * Calls `listener` with whether the last pointer was a finger, now and whenever that changes;
+ * returns its removal.
+ */
+function onTouch(listener: (touch: boolean) => void): () => void {
+  if (listeners.size === 0) {
+    window.addEventListener('pointerdown', sense, { capture: true, passive: true });
+    window.addEventListener('pointermove', sense, { capture: true, passive: true });
+  }
+  touch ??= window.matchMedia('(pointer: coarse)').matches;
+  listeners.add(listener);
+  listener(touch);
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size > 0) return;
+    window.removeEventListener('pointerdown', sense, { capture: true });
+    window.removeEventListener('pointermove', sense, { capture: true });
+  };
 }
 
 /**

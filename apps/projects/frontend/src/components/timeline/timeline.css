@@ -720,7 +720,7 @@
      quiet one's, so they add no height. The attachments' indicator after them touches them while
      they show. Hidden, each stays a box of no size that can take the focus, which shows them: a
      sheet closing gives the focus back to the one that opened it. One whose press waits on its
-     spinner stays (F148), and they show while one of them asks (ask.tsx). */
+     spinner stays (F148), and they show while one of them asks (pilot-ui's ask.tsx). */
   .line-acts { display: contents; }
   .line .line-acts .btn { margin-block: -4px; }
   .line .line-acts:not(:empty) + :is(.btn-icon, .menu-anchor) { margin-left: -10px; }

@@ -3,13 +3,13 @@
  * left: *Model* (Sonnet, Opus, Fable) and *Effort* (Low, Medium, High, Extra, Max), in the offer's
  * order, a check on the one chosen, the server's default while none is, and "Default" beside the
  * server's default. It opens upward over the chat, flush with the box's left edge, the app's menu
- * (menu.tsx); a pick keeps it open, so that both can be set, and a press outside it or Esc closes
+ * (pilot-ui's `Menu`); a pick keeps it open, so that both can be set, and a press outside it or Esc closes
  * it, the focus back in the field. It holds no *Start new chat*: New chat is that.
  */
 
 import type { MouseEvent } from 'react';
 import { Check, Ellipsis } from 'lucide-react';
-import { Menu } from '@/components/shared/menu';
+import { Menu } from 'pilot-ui';
 import { EFFORTS, MODELS, runsOnOf, type Offer, type RunsOnPick } from '@/lib/chat/runs-on';
 
 /** A press on its button leaves the focus in the field, which the menu gives it back to as it closes. */

@@ -23,7 +23,6 @@ import { boxOf, scrolled, textsOf, underMiddle } from 'pilot-ui/testing/boxes';
 import { cssColour } from 'pilot-ui/testing/colours';
 import { mount } from '@/testing/mount';
 import { inProgressLook, stepLook } from '@/testing/plan';
-import { ShellKeys } from '@/testing/shell-keys';
 
 const PHONE = { width: 390, height: 844 };
 
@@ -34,7 +33,6 @@ const code = (index: number) => String(index + 1).padStart(2, '0');
 function Progress({ steps, above = null }: { steps: Step[]; above?: ReactNode }) {
   return (
     <div className="feed scroll-view" style={{ height: '100vh' }} data-testid="feed">
-      <ShellKeys />
       <div className="feed-inner">
         {above}
         <article className="item open" data-testid="item">

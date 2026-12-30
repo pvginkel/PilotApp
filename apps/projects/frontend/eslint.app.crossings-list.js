@@ -59,7 +59,6 @@ export const SHARED = [
   'lib/test/',
   'lib/utils/',
   'types/',
-  'hooks/use-dismiss',
   'hooks/use-self',
   'hooks/use-side-width', // the side panel's and the drawer's
   'hooks/use-sse-task', // the dashboard's alone to use, and of any task
@@ -69,23 +68,17 @@ export const SHARED = [
   'lib/sign-in',
   'lib/swallow', // the dashboard's alone to use, and of any drag
   'lib/utils',
-  'lib/zoom',
   'testing/mount',
   'testing/own',
   'testing/people',
-  'testing/shell-keys',
   'testing/size',
 ]
 
 /** Files of the dashboard's, each with one of the main app's that it imports. */
 export const FROM_DASHBOARD = [
-  'components/dashboard/dashboard-screen -> hooks/use-screens',
   'components/dashboard/drawer-divider -> lib/browser-state',
   'components/dashboard/reader-texts -> components/chat/quote-chip',
   'components/dashboard/reader-texts -> lib/chat/quotes',
-  'hooks/use-call-reads -> hooks/use-screens',
-  'hooks/use-chart-window -> hooks/use-screens',
-  'hooks/use-focus -> hooks/use-screens',
   'hooks/use-kept-scroll -> lib/browser-state',
   'hooks/use-view-tabs -> lib/browser-state',
   'hooks/use-view-tabs -> lib/screens',

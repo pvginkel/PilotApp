@@ -14,7 +14,7 @@ import { AutopilotSwitch } from '@/components/projects/autopilot';
 import { KeysList } from '@/components/shell/keys-list';
 import { useFlipPress } from '@/hooks/use-autopilot-flip';
 import type { ProjectHead } from '@/hooks/use-projects';
-import { useShellKeys } from '@/lib/keys';
+import { useKeysListKey } from '@/lib/keys';
 import { textsOf } from 'pilot-ui/testing/boxes';
 import { held } from 'pilot-ui/testing/held';
 import { mount } from '@/testing/mount';
@@ -139,7 +139,7 @@ describe('Auto pilot turning on', () => {
 /** The keys list over what is drawn, as the shell opens and closes it. */
 function Shell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
-  useShellKeys(() => setOpen(!open));
+  useKeysListKey(() => setOpen(!open));
   return (
     <>
       {children}

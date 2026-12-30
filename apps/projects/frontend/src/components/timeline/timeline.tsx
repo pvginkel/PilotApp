@@ -41,8 +41,8 @@
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { ArrowDown, ArrowUp, Flag, TriangleAlert } from 'lucide-react';
+import { cssPx, pageZoom, ScrollBar, smoothly } from 'pilot-ui';
 import { LinkedText } from '@/components/shared/linked-text';
-import { ScrollBar } from '@/components/shared/scroll-bar';
 import { Time } from '@/components/shared/time';
 import { ConversationItem } from '@/components/timeline/conversation';
 import { blockKey, FlashContext, GoToContext } from '@/components/timeline/flash';
@@ -58,9 +58,7 @@ import { useBadgeRing } from '@/hooks/use-projects';
 import { useReached } from '@/hooks/use-reached';
 import { isLine, titleOf, useTimeline, type TimelineItem } from '@/hooks/use-timeline';
 import { useTimelineWrites, type TimelineWrites } from '@/hooks/use-timeline-writes';
-import { smoothly } from '@/lib/motion';
 import { cn } from '@/lib/utils';
-import { cssPx, pageZoom } from '@/lib/zoom';
 
 /** How far from the end, in pixels, still reads as at the end. */
 const END_SLACK = 48;

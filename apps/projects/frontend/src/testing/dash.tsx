@@ -20,7 +20,6 @@ import { answerKey, isSeries, readState, writeState, type ViewState } from '@/li
 import { windowed, type Steps } from '@/lib/dashboard/window';
 import { headsOf } from './dashboard';
 import { WORDS } from './dashboard-series';
-import { ShellKeys } from './shell-keys';
 import '@/components/dashboard/dashboard.css';
 
 type Frame = ComponentProps<typeof ViewFrame>;
@@ -146,7 +145,7 @@ interface HeadedViewProps extends Omit<ViewOnProps, 'state' | 'answer' | 'heads'
   head?: (state: ViewState, place: Place) => ReactNode;
 }
 
-/** A view that holds its state as the screen does, moved by its headings, its legend, its window and its card's head: a sort follows its column, the window goes with the place it lies in, and the shell's keys are there. */
+/** A view that holds its state as the screen does, moved by its headings, its legend, its window and its card's head: a sort follows its column, and the window goes with the place it lies in. */
 export function HeadedView({ from, answer: answerAt, onState, panel = NoPanel, head, words = WORDS, ...view }: HeadedViewProps) {
   const [state, setState] = useState(() => readState(from));
   const key = answerKey(state);
@@ -158,9 +157,6 @@ export function HeadedView({ from, answer: answerAt, onState, panel = NoPanel, h
   };
   const heads = useMeasureHeads(state, answer, place, words)!;
   return (
-    <>
-      <ShellKeys />
-      <ViewOn {...view} state={state} answer={answer} words={words} heads={{ ...heads, panel }} head={head?.(state, place)} onState={place} />
-    </>
+    <ViewOn {...view} state={state} answer={answer} words={words} heads={{ ...heads, panel }} head={head?.(state, place)} onState={place} />
   );
 }

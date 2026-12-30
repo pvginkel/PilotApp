@@ -1,12 +1,11 @@
 /**
- * The app's one question for every act that asks first (F67.1; ui-conventions.md, "One question
+ * The one question for every act that asks first (F67.1; ui-conventions.md, "One question
  * for every act that asks first"), the mockup's `askOn()`, `placeAskPop()` and `dropAsk()`: a press
  * on the act's button opens a popover under it, centred on it and 9px off it, kept 8px inside the
  * window and over the button where the room under it is short, a triangle on its edge pointing at
  * the button's middle. It holds the act and Cancel and no words, the act's button carrying them in
- * its tooltip; a question in words (`head`, the Environments popup's) puts its head and its lines
- * over the two, at most 400px wide. The button that asks keeps its hover's look while it asks
- * (`asking`). Cancel has
+ * its tooltip; a question in words (`head`) puts its head and its lines over the two, at most
+ * 400px wide. The button that asks keeps its hover's look while it asks (`asking`). Cancel has
  * the focus as it opens; Cancel, Esc and a press anywhere outside the popover, that button's own
  * included, drop it, the focus back on that button. While it stands a clear layer lies over the
  * page under it: a press there drops the question and reaches nothing else, the page does not
@@ -22,11 +21,11 @@
 
 import { useEffect, useLayoutEffect, useRef, type ComponentType, type SVGAttributes, type SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { BusyIcon } from 'pilot-ui';
-import type { Ask } from '@/hooks/use-ask';
-import { useEscape } from '@/lib/keys';
-import { cn } from '@/lib/utils';
-import { cssPx } from '@/lib/zoom';
+import { BusyIcon } from './busy-icon';
+import { cn } from './cn';
+import { LAYERS, useEscape } from './escape';
+import type { Ask } from './use-ask';
+import { cssPx } from './zoom';
 
 interface AskPopProps<T extends HTMLElement> {
   ask: Ask<T>;
@@ -36,7 +35,7 @@ interface AskPopProps<T extends HTMLElement> {
   tone: 'danger' | 'primary';
   /** The act's words in full, its button's tooltip. */
   title: string;
-  /** The question in words over the two buttons, "Kill PilotApp-1?", and the lines under it. */
+  /** The question in words over the two buttons, and the lines under it. */
   head?: string;
   lines?: readonly string[];
   /** The act starts Pilot's work. */
@@ -107,7 +106,7 @@ function Question<T extends HTMLElement>({
     drop();
     onPressAway?.();
   };
-  useEscape('menu', true, dismiss);
+  useEscape(LAYERS.menu, true, dismiss);
 
   useLayoutEffect(() => {
     place(pop.current!, button!);
@@ -167,7 +166,7 @@ function Question<T extends HTMLElement>({
     <div
       className="ask"
       {...KEPT}
-      // The page's keys are not the question's: Esc drops it here, as the shell's Esc would.
+      // The page's keys are not the question's: Esc drops it here, as the page's would.
       onKeyDown={(event) => {
         event.stopPropagation();
         if (event.key !== 'Escape') return;

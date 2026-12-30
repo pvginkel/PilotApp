@@ -11,7 +11,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Save } from 'lucide-react';
-import { Popover } from '@/components/shared/popover';
+import { Popover } from 'pilot-ui';
 import type { useViewTabMoves, ViewTab } from '@/hooks/use-view-tabs';
 import { useSaveView } from '@/hooks/use-view-writes';
 import { addressQuery, catalogueQuery, type SavedView } from '@/lib/dashboard/queries';

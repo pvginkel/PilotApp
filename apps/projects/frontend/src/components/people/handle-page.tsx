@@ -5,8 +5,7 @@
  */
 
 import { useId, useRef, useState, type FormEvent } from 'react';
-import { BusyIcon } from 'pilot-ui';
-import { ScrollBar } from '@/components/shared/scroll-bar';
+import { BusyIcon, ScrollBar } from 'pilot-ui';
 import { usePress } from '@/hooks/use-press';
 
 interface HandlePageProps {

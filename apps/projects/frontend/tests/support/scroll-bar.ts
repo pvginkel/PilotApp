@@ -1,6 +1,6 @@
 import { expect, type CDPSession, type Locator, type Page } from '@playwright/test';
 
-/** A pane's drawn scrollbar (scroll-bar.tsx), by its test id: the bar and its thumb. */
+/** A pane's drawn scrollbar (pilot-ui's scroll-bar.tsx), by its test id: the bar and its thumb. */
 export class DrawnBar {
   readonly root: Locator;
   readonly thumb: Locator;

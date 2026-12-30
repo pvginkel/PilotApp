@@ -3,15 +3,14 @@
  * a drawn one over the pane's right edge, taking none of its width; drawn while the content
  * overflows, shown under the mouse, with the keyboard's focus in the pane, while dragged and for a
  * moment after any scroll; its thumb dragged, its track pressed to page, the wheel over it scrolling
- * the pane; in either theme. What a finger finds of it is scroll-bar.touch.test.tsx's, and that every
- * pane of the app draws its own scrollbar.spec.ts's.
+ * the pane; in either theme. What a finger finds of it is scroll-bar.touch.test.tsx's.
  */
 
 import { describe, expect, test } from 'vitest';
 import { commands, userEvent } from 'vitest/browser';
-import { advance, stopClock } from 'pilot-ui/testing/clock';
-import { cssColour } from 'pilot-ui/testing/colours';
-import { opened, VIEW } from '@/testing/pane';
+import { opened, VIEW } from '../tests/pane';
+import { advance, stopClock } from './testing/clock';
+import { cssColour } from './testing/colours';
 
 const CONTENT = 1200;
 

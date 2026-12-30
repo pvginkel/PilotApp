@@ -18,7 +18,7 @@
  * F141.3), or the reset or the next try that a run a usage limit cut off waits for, "Waiting for the
  * usage limit’s reset · 11:00" (D381). Session log, in every state, opens the session's records in the overlay (F26.3, F69).
  * Stop, while it runs, starts or is held, or idle with its nudge owed (D169), asks first in the
- * app's one question under its icon, its act Stop (F67.1; ask.tsx); Resume, in the row under the line once it stopped or failed, carries it on (F67), disabled while the
+ * app's one question under its icon, its act Stop (F67.1; pilot-ui's ask.tsx); Resume, in the row under the line once it stopped or failed, carries it on (F67), disabled while the
  * project is archived, as its head's switch is (D012). Close stands beside every Resume, a stopped item's or a failed one's: it closes
  * the item for good, cancelled by the person, and asks first in the one question under it, its act Close for good; closed, the item's line stands for it under the
  * cancelled mark (item.tsx). A worker's run whose turn ended while a document of its conversation is open, which the
@@ -42,16 +42,14 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { CircleAlert, Play, RotateCw, ScrollText, Square, X } from 'lucide-react';
-import { BusyIcon } from 'pilot-ui';
+import { type Ask, AskPop, BusyIcon, useAsk } from 'pilot-ui';
 import { WorkingCue } from '@/components/chat/working-cue';
-import { AskPop } from '@/components/shared/ask';
 import { EnvironmentChip } from '@/components/shared/environment-chip';
 import { EtaBadge } from '@/components/shared/eta-badge';
 import { LinkedText } from '@/components/shared/linked-text';
 import { StepsButton } from '@/components/shared/steps-button';
 import { Time } from '@/components/shared/time';
 import { ItemHead } from '@/components/timeline/item-head';
-import { useAsk, type Ask } from '@/hooks/use-ask';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import { useNow } from '@/hooks/use-now';
 import { isPhone } from '@/hooks/use-phone';

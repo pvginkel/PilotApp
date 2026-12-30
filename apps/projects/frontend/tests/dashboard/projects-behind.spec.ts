@@ -1,7 +1,7 @@
 /**
  * The Projects screen behind the dashboard (F160.5): it shows nothing to what reads "this page
  * shows", so Esc closes nothing open in it but a dialog, which stands over the page whichever
- * screen shows (src/components/shared/dialog.browser.test.tsx), the shell's own keys acting on the
+ * screen shows (pilot-ui's dialog.browser.test.tsx), the shell's own keys acting on the
  * dashboard still, and its project's chat, at its end behind, marks no reply seen; that it moves at
  * no key there is src/hooks/use-sticky-bottom.browser.test.tsx's. And it still hears its events and
  * stays current, so that Projects shows what came meanwhile with nothing read again. Its beat and its

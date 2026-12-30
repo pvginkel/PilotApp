@@ -3,15 +3,15 @@
  * it, on Esc, on its button, and on an action in it that calls `close`; it scrolls inside what
  * holds it, the window or the pane that scrolls it, opening above its button where it does not fit
  * below and has more room there, and moves in where it would run past the window's right or left edge.
- * Given `open`, it is its caller's to open, as a landing in the plan opens the plan's (F185.6).
+ * Given `open`, it is its caller's to open.
  */
 
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ScrollBar } from '@/components/shared/scroll-bar';
-import { useDismiss } from '@/hooks/use-dismiss';
-import type { EscapeLayer } from '@/lib/keys';
-import { cn } from '@/lib/utils';
-import { cssPx } from '@/lib/zoom';
+import { cn } from './cn';
+import { LAYERS } from './escape';
+import { ScrollBar } from './scroll-bar';
+import { useDismiss } from './use-dismiss';
+import { cssPx } from './zoom';
 
 interface PopoverProps {
   /** The popover's accessible name. */
@@ -20,8 +20,8 @@ interface PopoverProps {
   anchorClassName?: string;
   className: string;
   testId: string;
-  /** Where it stands in Esc's order; a popover of a head's, the plan's rank. */
-  layer?: EscapeLayer;
+  /** Where it stands in Esc's order; with the other popovers by default. */
+  layer?: number;
   trigger: (state: { open: boolean; toggle: () => void }) => ReactNode;
   /** Called with the popover's scrolling body once it has opened and has its height. */
   onOpened?: (popover: HTMLElement) => void;
@@ -35,7 +35,7 @@ interface PopoverProps {
 const GAP = 6;
 const EDGE = 12;
 
-export function Popover({ label, anchorClassName, className, testId, layer = 'plan', trigger, onOpened, open: kept, onOpenChange, children }: PopoverProps) {
+export function Popover({ label, anchorClassName, className, testId, layer = LAYERS.popover, trigger, onOpened, open: kept, onOpenChange, children }: PopoverProps) {
   const [own, setOwn] = useState(false);
   const open = kept ?? own;
   const setOpen = onOpenChange ?? setOwn;

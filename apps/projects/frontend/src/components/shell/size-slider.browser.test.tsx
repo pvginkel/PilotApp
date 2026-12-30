@@ -12,7 +12,6 @@ import { TopBarFrame } from '@/components/shell/top-bar';
 import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { person } from '@/testing/people';
-import { ShellKeys } from '@/testing/shell-keys';
 
 const STEPS = [29 / 30, 1, 31 / 30, 32 / 30, 33 / 30];
 
@@ -35,14 +34,11 @@ function stepPoint(slider: Locator, step: number) {
 /** The profile menu open in the top bar. */
 async function opened() {
   const screen = await mount(
-    <>
-      <ShellKeys />
-      <TopBarFrame
-        conditions={[]}
-        onOverrule={() => Promise.reject(new Error('An overrule was made'))}
-        menu={<AvatarMenu self={person()} onProfile={() => undefined} onSignOut={() => undefined} />}
-      />
-    </>,
+    <TopBarFrame
+      conditions={[]}
+      onOverrule={() => Promise.reject(new Error('An overrule was made'))}
+      menu={<AvatarMenu self={person()} onProfile={() => undefined} onSignOut={() => undefined} />}
+    />,
   );
   await screen.getByTestId('app-shell.topbar.user').click();
   const size = screen.getByRole('slider', { name: 'Size' });

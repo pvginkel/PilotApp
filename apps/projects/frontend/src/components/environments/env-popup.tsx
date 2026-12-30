@@ -1,6 +1,6 @@
 /**
  * The Environments popup (F177): KubeCoder's VS Code environment list in Pilot, for upkeep alone,
- * in parity with it (D300). In the session log's frame (`pop-sheet.tsx`, F177.1), over the screen
+ * in parity with it (D300). In the session log's frame (pilot-ui's `PopSheet`, F177.1), over the screen
  * that opens it: on the side's tint, 90 % of the screen's width up to 640 px, up to 560 px tall,
  * centred both ways; its cross, Esc, a press outside it and a press on what opened it closing it,
  * and its opener closing it as the screen goes out of sight or the window crosses a phone's width.
@@ -49,12 +49,12 @@
 
 import { useCallback, useLayoutEffect, useRef, useState, type ComponentType, type SyntheticEvent } from 'react';
 import { ArrowLeft, CircleHelp, Eye, Plus } from 'lucide-react';
+import { cssPx, focusLost, LAYERS, PopSheet, useEscape } from 'pilot-ui';
 import { RowActs } from '@/components/environments/env-acts';
 import { Create, type CreateProps } from '@/components/environments/env-create';
 import { EnvStateIcon } from '@/components/environments/env-icons';
 import { RowMenu, type MenuAt } from '@/components/environments/env-menu';
 import { RenameField } from '@/components/environments/env-rename';
-import { focusLost, PopSheet } from '@/components/shared/pop-sheet';
 import { useEnvActs, type EnvActs } from '@/hooks/use-env-acts';
 import { useEnvStarts, type EnvStarts, type StartVerb } from '@/hooks/use-env-starts';
 import { useFleet } from '@/hooks/use-fleet';
@@ -63,9 +63,7 @@ import { CONTEXT_MENU } from '@/lib/env-actions';
 import { environmentList } from '@/lib/env-list';
 import { environmentTooltip } from '@/lib/env-row';
 import { labelOf, named, type Fleet, type FleetEnvironment } from '@/lib/fleet';
-import { useEscape } from '@/lib/keys';
 import { cn } from '@/lib/utils';
-import { cssPx } from '@/lib/zoom';
 import './environments.css';
 
 /** KubeCoder's manual. */
@@ -119,9 +117,9 @@ export function EnvSheet({ fleet, starts, acts, create: CreateSlot, onClose, ope
     };
   }, [hiddenShown]);
   const { rows, description, anyHidden } = environmentList(fleet?.environments ?? [], hiddenShown);
-  useEscape('overlay', phone, onClose);
+  useEscape(LAYERS.sheet, phone, onClose);
   const toList = () => setCreating(false);
-  useEscape('overlay', creating, toList);
+  useEscape(LAYERS.sheet, creating, toList);
   const [menu, setMenu] = useState<OpenMenu | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
   // A menu goes as its row leaves the list or its state offers nothing there.

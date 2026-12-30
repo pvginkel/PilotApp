@@ -2,7 +2,7 @@
  * The strip under an opened document's head while the document is Pilot's (F28.9), gold as the gold
  * bar is: Pilot's mark, what Pilot does on it in a sentence, linking the work item doing it or the
  * run's document awaiting the person's answer, and *Stop and take over* while something of Pilot's
- * on it runs. It asks first, in the app's one question under it (F67.1; ask.tsx), its act *Stop
+ * on it runs. It asks first, in the app's one question under it (F67.1; pilot-ui's ask.tsx), its act *Stop
  * and take over* in the danger's colour, with the button's tooltip for its own. The act stops, by
  * the person, what holds the document, and the document is theirs on the read that follows it,
  * which takes the strip away and the question with it, a press that writes (F148); a refusal is the
@@ -12,9 +12,7 @@
 
 import { Link } from '@tanstack/react-router';
 import { Square } from 'lucide-react';
-import { Avatar } from 'pilot-ui';
-import { AskPop } from '@/components/shared/ask';
-import { useAsk } from '@/hooks/use-ask';
+import { AskPop, Avatar, useAsk } from 'pilot-ui';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import { useMarkPress } from '@/hooks/use-marks';
 import { useShownProject } from '@/hooks/use-project-address';

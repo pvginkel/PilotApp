@@ -22,7 +22,6 @@ import { stopClock } from 'pilot-ui/testing/clock';
 import { FIVE_HOUR_HALT, OUTAGE, THAT_AFTERNOON, weekHalt } from '@/testing/conditions';
 import { mount } from '@/testing/mount';
 import { person } from '@/testing/people';
-import { ShellKeys } from '@/testing/shell-keys';
 
 const SCREENS: Screens = {
   shown: 'projects',
@@ -36,7 +35,6 @@ async function frame(conditions: Condition[], { toggle = false } = {}) {
   stopClock(THAT_AFTERNOON);
   const screen = await mount(
     <WindowFrame>
-      <ShellKeys />
       <div className="screen-stack">
         <TopBarFrame
           toggle={toggle && <DrawerButton drawer={{ open: false, toggle: nothing }} tinted={false} />}

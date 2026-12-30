@@ -78,50 +78,6 @@
   }
   .find > input::placeholder { color: hsl(var(--muted-foreground)); }
 
-  /* ---- Switches: Auto pilot, the alarms ------------------------------------------------- */
-
-  /* A button of role switch, its knob moving right when it is on (aria-checked), and a menu's row
-     that is one, its track at the row's end (menu.tsx). */
-  .switch {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 8px;
-    padding: 0;
-    border: 0;
-    background: none;
-    font: inherit;
-    font-size: var(--text-sm);
-    color: hsl(var(--muted-foreground));
-    white-space: nowrap;
-    cursor: pointer;
-  }
-  :is(.switch, .menu-switch) .track {
-    position: relative;
-    top: 1px;
-    align-self: center;
-    width: 32px;
-    height: 18px;
-    border-radius: 999px;
-    background: hsl(var(--muted-foreground) / 0.35);
-    transition: background-color 0.15s;
-  }
-  :is(.switch, .menu-switch) .knob {
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: #fff;
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
-    transition: transform 0.15s;
-  }
-  :is(.switch, .menu-switch)[aria-checked="true"] .track { background: hsl(var(--primary)); }
-  :is(.switch, .menu-switch)[aria-checked="true"] .knob { transform: translateX(14px); }
-  .switch:disabled { opacity: 0.55; cursor: default; }
-  .switch:focus-visible { outline: none; }
-  .switch:focus-visible .track { box-shadow: 0 0 0 2px hsl(var(--ring)); }
-
   /* ---- Links in text (linked-text.tsx) ---------------------------------------------------- */
 
   /* A ticket id, a repo or an environment, in the colour of the text around it. */
@@ -279,44 +235,6 @@
   /* Its symbol alone, a size under an avatar's, in the muted ink. */
   .claude-mark { flex: none; width: 20px; height: 20px; fill: hsl(var(--muted-foreground)); }
 
-  /* ---- Menus (menu.tsx) ----------------------------------------------------------------- */
-
-  .menu-anchor { position: relative; }
-  .menu-pop {
-    position: absolute;
-    top: calc(100% + 6px);
-    right: 0;
-    z-index: 15;
-    min-width: 220px;
-    padding: 6px;
-    border: 1px solid hsl(var(--border));
-    border-radius: var(--radius);
-    background: hsl(var(--background));
-    box-shadow: var(--shadow-lg);
-    color: hsl(var(--foreground));
-    font-size: var(--text-base);
-    line-height: 1.6;
-  }
-  .menu-item {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    width: 100%;
-    padding: 7px 10px;
-    border: 0;
-    border-radius: 6px;
-    background: none;
-    color: inherit;
-    font: inherit;
-    font-size: var(--text-base);
-    text-align: left;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-  .menu-item:hover { background: hsl(var(--accent)); }
-  .menu-item .icon { position: relative; top: calc(0.5em - 0.5cap); color: hsl(var(--muted-foreground)); }
-  .menu-switch-name { flex: 1; }
-
   /* ---- The time a running work item still takes (eta-badge.tsx; PilotAppSpecs design/mockup
      style.css, "The ETA, a badge") ----------------------------------------------------------- */
 
@@ -381,113 +299,6 @@
   .eta-pop .eta-red + .eta-red { margin-top: 2px; }
   .eta-badge[aria-expanded="true"] + .eta-pop { display: block; }
   @media (hover: hover) { .eta-wrap:hover .eta-pop { display: block; } }
-
-  /* ---- Popovers (popover.tsx) ----------------------------------------------------------- */
-
-  .popover-anchor { position: relative; }
-  .popover {
-    position: absolute;
-    top: calc(100% + 6px);
-    right: 0;
-    z-index: 15;
-    display: flex;
-    flex-direction: column;
-    border: 1px solid hsl(var(--border));
-    border-radius: var(--radius);
-    background: hsl(var(--background));
-    box-shadow: var(--shadow-lg);
-    color: hsl(var(--foreground));
-    font-size: var(--text-base);
-    font-weight: 400;
-    text-align: left;
-    white-space: normal;
-    cursor: default;
-    overflow: hidden;
-  }
-  /* What it holds, scrolling under its drawn bar once it reaches its bounds. */
-  .popover-body { padding: 10px 0; overflow-y: auto; }
-  .popover h3 { margin: 0 0 6px; padding: 0 14px; font-size: var(--text-sm); font-weight: 600; color: hsl(var(--muted-foreground)); }
-
-  /* ---- The popover frame (pop-sheet.tsx; the mockup's .log-pop and .log-head) ------------- */
-
-  /* The session log's chrome, which the environment picker and the Environments popup take too: on
-     the side's tint, a 1 px edge, the radius and the large shadow; its place and size its user's. */
-  .pop-sheet {
-    --background: var(--side);
-    --card: var(--side);
-    display: flex;
-    flex-direction: column;
-    border: 1px solid hsl(var(--border));
-    border-radius: var(--radius);
-    background: hsl(var(--background));
-    box-shadow: var(--shadow-lg);
-    overflow: hidden;
-  }
-  /* It takes the focus as it opens, as a dialog does, with no ring round the whole of it. */
-  .pop-sheet:focus-visible { outline: none; }
-  /* The head: the title in the base size, semibold, and the line under it; its buttons level with the
-     title's line, however many lines the head has. Over a head class of its user's, the overlay's. */
-  .pop-sheet > .pop-head {
-    --title-line: calc(var(--text-base) * 1.4);
-    flex: none;
-    display: flex;
-    align-items: flex-start;
-    gap: 6px;
-    padding: 8px 8px 8px 16px;
-    border-bottom: 1px solid hsl(var(--border));
-  }
-  .pop-head > .btn-sm { flex: none; margin-block: calc((var(--title-line) - var(--h)) / 2); }
-  .pop-head .titles { flex: 1; min-width: 0; }
-  .pop-sheet > .pop-head h2 { margin: 0; font-size: var(--text-base); font-weight: 600; line-height: var(--title-line); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pop-sheet > .pop-head .sub { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: var(--text-sm); color: hsl(var(--muted-foreground)); }
-
-  /* ---- The one question (ask.tsx; the mockup's .ask-pop and .ask-layer) ------------------- */
-
-  /* The popover, standing in the page's body over every pane, 9px off its button; a triangle on its
-     edge, 6px out of it in its border and its background, points at the button's middle
-     (--arrow-x, from its left), on its foot where it stands over the button (`.above`). The dark
-     theme's is a step lighter than the page, the light theme's white. */
-  .ask { display: contents; }
-  .ask-pop {
-    --ask-bg: hsl(var(--background));
-    position: fixed;
-    z-index: 41;
-    display: flex;
-    gap: 6px;
-    padding: 6px;
-    border: 1px solid hsl(var(--border));
-    border-radius: var(--radius);
-    background: var(--ask-bg);
-    box-shadow: var(--shadow-lg);
-    color: hsl(var(--foreground));
-  }
-  :root[data-theme="dark"] .ask-pop { --ask-bg: hsl(217 32% 12%); }
-  .ask-pop::before {
-    content: '';
-    position: absolute;
-    z-index: -1;
-    top: -6px;
-    left: calc(var(--arrow-x, 50%) - 6px);
-    box-sizing: border-box;
-    width: 10px;
-    height: 10px;
-    border: 1px solid hsl(var(--border));
-    border-right: 0;
-    border-bottom: 0;
-    background: var(--ask-bg);
-    transform: rotate(45deg);
-  }
-  .ask-pop.above::before { top: auto; bottom: -6px; border: 1px solid hsl(var(--border)); border-top: 0; border-left: 0; }
-  .ask-pop .btn .icon { width: 14px; height: 14px; }
-  /* A question in words: its head and lines over the two buttons, at most 400px wide. */
-  .ask-pop.worded { flex-direction: column; gap: 8px; width: max-content; max-width: min(400px, calc(100vw / var(--zoom) - 16px)); padding: 12px 14px 10px; }
-  .ask-words { display: flex; flex-direction: column; gap: 6px; font-size: var(--text-sm); line-height: 1.5; color: hsl(var(--muted-foreground)); }
-  .ask-words p { margin: 0; }
-  .ask-words .ask-head { font-size: var(--text-base); font-weight: 600; color: hsl(var(--foreground)); }
-  .ask-buttons { display: flex; justify-content: flex-end; gap: 6px; }
-  /* Under the popover, the whole page, over the app's bars and popovers and under a dialog: a press
-     on it drops the question alone, and a swipe on it scrolls nothing. */
-  .ask-layer { position: fixed; inset: 0; z-index: 40; touch-action: none; }
 
   /* ---- The env chip (environment-chip.tsx): a work item's, its session log's, a conversation's */
 
@@ -558,34 +369,6 @@
      longest word of a why, breaks at the popover's edge. */
   .plan-step .why { display: block; margin-top: -1px; font-size: var(--text-sm); line-height: 1.4; color: hsl(var(--muted-foreground)); overflow-wrap: anywhere; }
 
-  /* ---- Dialogs (dialog.tsx) ------------------------------------------------------------- */
-
-  .overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 50;
-    display: grid;
-    place-items: center;
-    background: rgb(0 0 0 / 0.35);
-  }
-  .dialog {
-    min-width: 380px;
-    padding: 20px 24px;
-    border: 1px solid hsl(var(--border));
-    border-radius: var(--radius);
-    background: hsl(var(--background));
-    box-shadow: var(--shadow-lg);
-  }
-  /* The dialog holds the focus itself only where nothing in it takes it, as in the keys list. */
-  .dialog:focus-visible { outline: none; }
-  .dialog h2 { margin: 0 0 12px; font-size: var(--text-lg); font-weight: 700; }
-  /* A confirm dialog (the mockup's Finish): what the act does, a note, then Cancel and the act. */
-  .dialog.confirm { width: min(480px, calc(100vw / var(--zoom) - 32px)); min-width: 0; }
-  .dialog-list { margin: 0 0 14px; padding-left: 1.2em; font-size: var(--text-base); }
-  .dialog-list li { margin: 4px 0; }
-  .dialog-note { margin: 0 0 18px; font-size: var(--text-base); color: hsl(var(--muted-foreground)); }
-  .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
-
   /* ---- A drag line (use-drag-line.ts; the mockup's .list-divider): the divider between what it
      sizes and what stands beside it, the side panel's and the lists', over the rule between them,
      taking no room; the rule in the primary while it is pointed at, dragged or focused ---------- */
@@ -602,41 +385,4 @@
   .drag-line::after { content: ""; position: absolute; inset: 0 auto 0 2px; width: 2px; }
   .drag-line:is(:hover, [data-dragging], :focus-visible)::after { background: hsl(var(--primary)); }
   .drag-line:focus-visible { outline: none; }
-
-  /* ---- A pane's drawn scrollbar (scroll-bar.tsx) ------------------------------------------- */
-
-  /* The pane, its own bar hidden, and what holds it and its drawn bar: positioned, so that the bar
-     stands over the pane's right edge. A frame in a column takes the pane's place in it. */
-  .scroll-frame { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  .scroll-view { flex: 1; min-height: 0; scrollbar-width: none; }
-  /* Over what scrolls in the pane, its pinned banner among it; under a tab over the pane. */
-  .scrollbar {
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 6;
-    width: 12px;
-    opacity: 0;
-    pointer-events: none;
-    touch-action: none;
-    transition: opacity 150ms ease-out;
-  }
-  .scrollbar-thumb {
-    position: absolute;
-    top: 0;
-    right: 2px;
-    width: 6px;
-    border-radius: 999px;
-    background: hsl(var(--muted-foreground) / 0.45);
-    transition: width 120ms ease-out;
-  }
-  /* A touch screen keeps what it last tapped under the mouse: there the bar shows on a scroll alone. */
-  @media (hover: hover) {
-    :hover > .scrollbar { opacity: 1; pointer-events: auto; }
-  }
-  :has(:focus-visible) > .scrollbar, .scrollbar:is([data-scrolled], [data-dragging]) { opacity: 1; pointer-events: auto; }
-  .scrollbar:is(:hover, [data-dragging]) > .scrollbar-thumb { width: 10px; background: hsl(var(--muted-foreground) / 0.6); }
-  /* To a finger it only shows: a touch on its strip goes to the pane under it (scroll-bar.tsx). */
-  .scrollbar[data-touch] { pointer-events: none; }
 }

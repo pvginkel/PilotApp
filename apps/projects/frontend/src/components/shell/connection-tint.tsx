@@ -51,7 +51,7 @@ export function Tint({ retrying }: { retrying: boolean }) {
     <div
       className="link-down"
       // An open dialog or menu closes on a press that reaches the document (Radix's dismissable
-      // layer, `use-dismiss.ts`).
+      // layer, pilot-ui's use-dismiss.ts).
       onPointerDown={(event) => event.stopPropagation()}
       data-testid="shell.connection"
     >

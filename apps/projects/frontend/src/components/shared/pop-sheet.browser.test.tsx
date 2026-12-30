@@ -10,13 +10,12 @@ import type { ReactNode } from 'react';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { describe, expect, test } from 'vitest';
 import { userEvent, type Locator } from 'vitest/browser';
-import { PopSheet } from '@/components/shared/pop-sheet';
+import { PopSheet } from 'pilot-ui';
 import { Item } from '@/components/timeline/item';
 import type { TimelineItem } from '@/hooks/use-timeline';
 import { boxOf, scrolled } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { AT_PROJECT, OnTimeline } from '@/testing/on-timeline';
-import { ShellKeys } from '@/testing/shell-keys';
 import { done, item, work } from '@/testing/timeline';
 import { writes } from '@/testing/writes';
 
@@ -54,7 +53,6 @@ const drawn = (which: TimelineItem) => <Item key={which.id} item={which} fresh={
 async function project({ above = null, under = null }: { above?: ReactNode; under?: ReactNode } = {}) {
   const screen = await mount(
     <div className="flex h-window flex-col">
-      <ShellKeys />
       <button type="button" role="tab">
         Documents
       </button>

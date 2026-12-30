@@ -1,16 +1,15 @@
 /**
  * A pane's drawn scrollbar as a finger finds it (P-378 §18), on a pane over a phone's window: shown
- * under a finger's scroll and taking no touch, until the mouse has it back. That the app's own timeline
- * pans so is scrollbar.spec.ts's.
+ * under a finger's scroll and taking no touch, until the mouse has it back.
  */
 
 import { describe, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import { BAR_PRESS } from '@/lib/scroll-bar';
-import { boxOf } from 'pilot-ui/testing/boxes';
-import { advance, stopClock } from 'pilot-ui/testing/clock';
-import { opened } from '@/testing/pane';
-import { pan, tap } from 'pilot-ui/testing/touch';
+import { opened } from '../tests/pane';
+import { BAR_PRESS } from './scroll-bar';
+import { boxOf } from './testing/boxes';
+import { advance, stopClock } from './testing/clock';
+import { pan, tap } from './testing/touch';
 
 /** How long the bar shows after a scroll, in milliseconds. */
 const SHOWN = 800;

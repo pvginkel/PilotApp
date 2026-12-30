@@ -18,7 +18,7 @@
  * Only the reader's own input lets go of the bottom: the wheel or a key moving up, a key only while
  * its screen is in view (F160.5), a scroll while a finger or pointer is down (a drag on the
  * scrollbar, a selection), or an open that takes the end out of reach. The drawn scrollbar stands beside the container: a press on it comes as its
- * `BAR_PRESS`, the wheel over it as the container's own wheel (scroll-bar.tsx). A scroll event alone is not taken as the reader's: when the content shrinks —
+ * `BAR_PRESS`, the wheel over it as the container's own wheel (pilot-ui's scroll-bar.tsx). A scroll event alone is not taken as the reader's: when the content shrinks —
  * a table's columns rebalancing as a reply streams — the browser clamps the view, and the event
  * for that comes a frame later, often after the next delta has grown the content again, when it
  * looks just like a scroll up. DesignAssistant's hook let go there. A scroll down into the bottom
@@ -30,10 +30,9 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { BAR_PRESS, useInView } from 'pilot-ui';
 import { useOwnGrowth } from '@/hooks/use-own-growth';
-import { useScreenInView } from '@/hooks/use-screens';
 import { isTestMode } from '@/lib/config/test-mode';
-import { BAR_PRESS } from '@/lib/scroll-bar';
 import { endUiState } from '@/lib/test/ui-state';
 
 /** Pixels from the bottom within which the view counts as stuck to it. */
@@ -118,7 +117,7 @@ export function useStickyBottom(
   const pinnedRef = useRef(false);
   const [stuckNow, setStuckNow] = useState(true);
   const own = useOwnGrowth(containerRef);
-  const inView = useScreenInView();
+  const inView = useInView();
   const inViewRef = useRef(inView);
   useEffect(() => {
     inViewRef.current = inView;

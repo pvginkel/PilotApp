@@ -17,7 +17,7 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Pencil, Plus, Star, Trash2 } from 'lucide-react';
-import { ConfirmDialog } from '@/components/shared/dialog';
+import { ConfirmDialog, cssPx } from 'pilot-ui';
 import { failureOf } from '@/hooks/use-dashboard-view';
 import { SCRATCH, type useViewTabMoves, type ViewTab } from '@/hooks/use-view-tabs';
 import { isNameTaken, useViewWrites } from '@/hooks/use-view-writes';
@@ -25,7 +25,6 @@ import { describe, type Words } from '@/lib/dashboard/describe';
 import { catalogueQuery, favouritesQuery, stateOf, type SavedView } from '@/lib/dashboard/queries';
 import { readState } from '@/lib/dashboard/state';
 import { cn } from '@/lib/utils';
-import { cssPx } from '@/lib/zoom';
 import { Banner, type Wrote } from './banner';
 import { ViewIcon } from './view-tabs';
 

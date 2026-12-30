@@ -26,8 +26,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, Download, PanelRight, Star } from 'lucide-react';
+import { Popover } from 'pilot-ui';
 import { CopyButton } from '@/components/shared/copy-button';
-import { Popover } from '@/components/shared/popover';
 import { useByCounts } from '@/hooks/use-by-counts';
 import { useFailureShown } from '@/hooks/use-dashboard-view';
 import { useDimensionsAgain } from '@/hooks/use-view-words';

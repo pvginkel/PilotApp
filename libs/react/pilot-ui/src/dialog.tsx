@@ -1,22 +1,22 @@
 /**
  * A modal dialog over the page (the mockup's `.overlay` and `.dialog`), on Radix's dialog: a click
  * beside it or Esc closes it, and while it is open the focus stays in it. It takes the focus as it
- * opens and gives it back as it closes. A confirm dialog asks before an act, as the mockup's Finish
- * does, its act's icon the spinner while the act waits (F148).
+ * opens and gives it back as it closes. A confirm dialog asks before an act, its act's icon the
+ * spinner while the act waits (F148).
  */
 
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import type { LucideIcon } from 'lucide-react';
-import { BusyIcon } from 'pilot-ui';
-import { useEscape } from '@/lib/keys';
-import { cn } from '@/lib/utils';
+import { BusyIcon } from './busy-icon';
+import { cn } from './cn';
+import { LAYERS, useEscape } from './escape';
 
 interface DialogProps {
   title: ReactNode;
   onClose: () => void;
-  /** Where it stands in Esc's order: the keys list lies over every other dialog. */
-  layer?: 'dialog' | 'keys';
+  /** Where it stands in Esc's order; with the other dialogs by default. */
+  layer?: number;
   /** What takes the focus as it opens; else the first thing in it that takes it, or the dialog itself. */
   initialFocus?: RefObject<HTMLElement | null>;
   /** What takes the focus back as it closes; else what had it as it opened, if that is still there. */
@@ -26,7 +26,7 @@ interface DialogProps {
   children: ReactNode;
 }
 
-export function Dialog({ title, onClose, layer = 'dialog', initialFocus, returnFocus, className, testId, children }: DialogProps) {
+export function Dialog({ title, onClose, layer = LAYERS.dialog, initialFocus, returnFocus, className, testId, children }: DialogProps) {
   useEscape(layer, true, onClose);
   const [opener] = useState(() => document.activeElement);
   return (
@@ -41,7 +41,7 @@ export function Dialog({ title, onClose, layer = 'dialog', initialFocus, returnF
           <DialogPrimitive.Content
             className={cn('dialog', className)}
             aria-modal="true"
-            // Esc is the shell's (lib/keys.ts), which closes the top-most open thing, one per press.
+            // Esc is the page's (escape.ts), which closes the top-most open thing, one per press.
             onEscapeKeyDown={(event) => event.preventDefault()}
             onOpenAutoFocus={(event) => {
               if (!initialFocus?.current) return;

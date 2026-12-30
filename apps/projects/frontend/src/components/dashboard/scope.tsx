@@ -27,7 +27,7 @@
 import { Fragment, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Diamond, Filter, Plus, X } from 'lucide-react';
-import { Popover } from '@/components/shared/popover';
+import { cssPx, Popover } from 'pilot-ui';
 import { useFailureShown } from '@/hooks/use-dashboard-view';
 import { useDimensionsAgain, useWordsAgain } from '@/hooks/use-view-words';
 import { dimensionLabel, type Words } from '@/lib/dashboard/describe';
@@ -37,7 +37,6 @@ import { chipDoes, chipText, chipWords, pathWords, quickFilterName, unchipped, u
 import { scopeKey, type Chip, type ViewState } from '@/lib/dashboard/state';
 import { cn } from '@/lib/utils';
 import { useDebouncedValue } from '@/lib/utils/debounce';
-import { cssPx } from '@/lib/zoom';
 import { QuickFilterName, QuickFilters, type QuickFilterNameProps, type QuickFiltersProps } from './quick-filters';
 import { Segmented } from './segmented';
 import { ThresholdPane, type ThresholdPaneProps } from './threshold-pane';
@@ -408,7 +407,7 @@ export function ValuePaneBody({ dimension, chip, label, words, onDone, onClose, 
         spellCheck={false}
         onChange={(event) => onSearch(event.target.value)}
         onKeyDown={(event) => {
-          // The shell's keys pass over Esc in a text field: what is typed is cleared, then the pane closes.
+          // The page's Esc is not heard in a text field: what is typed is cleared, then the pane closes.
           if (event.key !== 'Escape') return;
           event.preventDefault();
           if (search === '') onClose();

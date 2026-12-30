@@ -1,8 +1,8 @@
-/** A pane that scrolls, with its drawn scrollbar beside it, as the app's panes have it. */
+/** A pane that scrolls, with its drawn scrollbar beside it. */
 
 import { useRef, type CSSProperties } from 'react';
-import { ScrollBar } from '@/components/shared/scroll-bar';
-import { mount } from '@/testing/mount';
+import { render } from 'vitest-browser-react';
+import { ScrollBar } from '../src/scroll-bar';
 
 export const VIEW = 400;
 
@@ -25,9 +25,9 @@ function Pane({ content, holder }: { content: number; holder?: CSSProperties }) 
   );
 }
 
-/** The pane at its end, as a timeline opens, with its bar; `holder`'s styles over those of what holds the two. */
+/** The pane at its end, with its bar; `holder`'s styles over those of what holds the two. */
 export async function opened(content: number, holder?: CSSProperties) {
-  const screen = await mount(<Pane content={content} holder={holder} />);
+  const screen = await render(<Pane content={content} holder={holder} />);
   const [pane, bar, thumb] = ['pane', 'bar', 'bar.thumb'].map((testId) => screen.getByTestId(testId));
   const view = pane.element();
   if (view.scrollHeight > view.clientHeight) {

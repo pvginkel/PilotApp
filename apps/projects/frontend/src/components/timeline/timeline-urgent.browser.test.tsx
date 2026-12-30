@@ -154,7 +154,7 @@ describe('“N open above”', () => {
     // The jump lands at the item's top, its scroll margin clear of the chip.
     await expect.poll(() => at.topOf(at.item('second'))).toBe(ITEM_MARGIN);
     await expect.element(chip).toHaveTextContent('1 open above');
-    // Under no preference it glides there (src/lib/motion.ts): in the press's own task, where a jump
+    // Under no preference it glides there (pilot-ui's motion.ts): in the press's own task, where a jump
     // is there at once, the timeline has not moved yet.
     await commands.emulateMedia({ reducedMotion: 'no-preference' });
     const before = at.scrollTop();

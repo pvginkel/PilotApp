@@ -15,7 +15,6 @@ import { EnvPickerSheet, type EnvPick, type Pick as Picked } from '@/components/
 import type { FoldersRead } from '@/hooks/use-folder-pick';
 import type { FleetEnvironment } from '@/lib/fleet';
 import { Box } from '@/testing/chat';
-import { ShellKeys } from '@/testing/shell-keys';
 import '@/components/chats/chats.css';
 
 const noPick = () => console.error('The test gave no `onPick`');
@@ -48,7 +47,6 @@ const switchesOf = (whose: Whose, close: () => void = () => undefined) =>
 /** The page form, in the column of a new chat with nothing picked, over its composer. */
 export const PagePicker = ({ environments = [], readFolders = noRead, testId = 'picker', ...whose }: Given) => (
   <div className="chats h-window flex flex-col">
-    <ShellKeys />
     <ChatColumn home="feed" covered={false} composer={<Box home="feed" off={NOWHERE} />} testId="chats.chat">
       <div className="cn">
         <EnvPickerSheet form="page" {...switchesOf(whose)} fleet={{ read: true, environments }} readFolders={readFolders} testId={testId} />
@@ -64,7 +62,6 @@ export function ModalPicker({ environments = [], readFolders = noRead, testId = 
   const close = () => setOpen(false);
   return (
     <div className="relative h-window">
-      <ShellKeys />
       <button ref={opener} type="button" onClick={() => setOpen(true)} data-testid="opener">
         Open the picker
       </button>

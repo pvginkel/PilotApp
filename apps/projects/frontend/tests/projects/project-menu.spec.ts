@@ -8,7 +8,7 @@
  * src/components/projects/project-menu.browser.test.tsx's, the dialogs' words, what cancels them and
  * their focus project-menu-dialogs.browser.test.tsx's beside it, a phone's
  * project-menu.touch.test.tsx's. The menu's keys and what closes it, the app's menu's (F177.7), are
- * src/components/shared/menu.browser.test.tsx's, and the focus held in a dialog
+ * pilot-ui's menu.browser.test.tsx's, and the focus held in a dialog
  * dialog.browser.test.tsx's.
  */
 

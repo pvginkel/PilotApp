@@ -9,8 +9,7 @@
 
 import { useRef, type RefObject } from 'react';
 import { Check } from 'lucide-react';
-import { BusyIcon } from 'pilot-ui';
-import { Dialog } from '@/components/shared/dialog';
+import { BusyIcon, Dialog } from 'pilot-ui';
 import type { AutopilotQuestion } from '@/hooks/use-autopilot-flip';
 
 const TEST_ID = 'project.autopilot-dialog';

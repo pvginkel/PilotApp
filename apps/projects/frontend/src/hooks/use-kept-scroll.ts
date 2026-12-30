@@ -20,9 +20,9 @@
  */
 
 import { useCallback, useRef, useState, type RefCallback } from 'react';
+import { cssPx } from 'pilot-ui';
 import { keepScroll, scrollOf, type ScrollBox } from '@/hooks/use-view-tabs';
 import { UNSCROLLED, type Spot } from '@/lib/browser-state';
-import { cssPx } from '@/lib/zoom';
 
 const TOP: Spot = UNSCROLLED.table;
 

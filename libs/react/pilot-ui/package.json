@@ -25,8 +25,11 @@
     "test:unit": "vitest run"
   },
   "dependencies": {
+    "@radix-ui/react-dialog": "^1.1.15",
+    "@radix-ui/react-toast": "^1.2.15",
     "clsx": "^2.0.0",
-    "lucide-react": "^0.468.0"
+    "lucide-react": "^0.468.0",
+    "tailwind-merge": "^3.3.1"
   },
   "peerDependencies": {
     "@sinonjs/fake-timers": "^15.5.0",

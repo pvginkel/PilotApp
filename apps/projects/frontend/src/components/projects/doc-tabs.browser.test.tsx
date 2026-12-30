@@ -36,7 +36,6 @@ import { ADA, AT_PROJECT, InProject, PROJECT_ID } from '@/testing/on-timeline';
 import { own } from '@/testing/own';
 import { projectHead } from '@/testing/project';
 import { documentOf } from '@/testing/sheet';
-import { ShellKeys } from '@/testing/shell-keys';
 import { done, prose, timeline } from '@/testing/timeline';
 import { writes } from '@/testing/writes';
 
@@ -117,7 +116,6 @@ function ProjectPage({ id, documents, draft = false, onSend }: PageProps) {
 async function drawn(given: PageProps) {
   const screen = await mount(
     <InProject>
-      <ShellKeys />
       <ShownProjectContext value={{ id: given.id, address: 'camping', archived: false, autopilotOff: false }}>
         <TabMovesContext value>
           <div className="flex h-window flex-col">

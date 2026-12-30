@@ -2,7 +2,7 @@
  * The signed-in person in the top bar (F111), right of the logo and the name, and the profile menu
  * their avatar opens (F126), which ends in the commit the page is built from; at the handle step
  * (F137) the token's name, with no palette colour, and no Profile in the menu, in the top bar and in
- * a phone's head alike. What closes the menu is src/components/shared/menu.browser.test.tsx's; the
+ * a phone's head alike. What closes the menu is pilot-ui's menu.browser.test.tsx's; the
  * person as the API gives them, and Sign out's request, are tests/infrastructure/auth/auth.spec.ts's,
  * tests/people/handle-step.spec.ts's and profile.spec.ts's; that the commit is the one the tree
  * stands on, build-commit.test.ts's.

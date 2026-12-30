@@ -1,4 +1,4 @@
-import { cssPx } from '@/lib/zoom';
+import { cssPx } from 'pilot-ui';
 
 /**
  * Scrolls the body so that an element drawn in it stands at its top, its scroll margin above it;

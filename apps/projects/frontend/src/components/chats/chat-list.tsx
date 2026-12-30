@@ -36,12 +36,11 @@
 import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { useRouterState } from '@tanstack/react-router';
 import { ChevronDown, MessageSquarePlus } from 'lucide-react';
-import { Avatar } from 'pilot-ui';
+import { Avatar, cssPx, ScrollBar } from 'pilot-ui';
 import { ChatMark } from '@/components/chats/chat-mark';
 import { ChatWhere } from '@/components/chats/chat-where';
 import { KubeCoderIcon } from '@/components/environments/env-icons';
 import { FindField } from '@/components/shared/find-field';
-import { ScrollBar } from '@/components/shared/scroll-bar';
 import { Time } from '@/components/shared/time';
 import { useChatRowDot } from '@/hooks/use-chat-acts';
 import { useChatList, type ChatList as Chats, type ListedChat } from '@/hooks/use-chat-list';
@@ -52,7 +51,6 @@ import { escapeClears } from '@/lib/keys';
 import { chatHref } from '@/lib/screens';
 import { cn } from '@/lib/utils';
 import { rowFormat } from '@/lib/utils/time-format';
-import { cssPx } from '@/lib/zoom';
 
 interface ChatListProps {
   /** On a phone, a page of the home. */

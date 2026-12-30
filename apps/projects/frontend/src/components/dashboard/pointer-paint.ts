@@ -4,9 +4,9 @@
  * and brighter over its own, and the brush of a drag that zooms.
  */
 
+import { cssPx } from 'pilot-ui';
 import { tipSpot, type CrossLine, type Spot, type TipLine } from '@/lib/dashboard/pointer';
 import { cn } from '@/lib/utils';
-import { cssPx } from '@/lib/zoom';
 import { line, node } from './svg-node';
 
 /** An HTML element of the class, with what it holds. */

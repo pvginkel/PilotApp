@@ -6,6 +6,7 @@
 /// <reference types="vite/client" />
 import { failOnFaults } from '../src/testing/faults';
 import { startAfresh } from '../src/testing/page';
+import { zoomPage } from '../src/zoom';
 import './page.css';
 
 const dark = matchMedia('(prefers-color-scheme: dark)');
@@ -16,4 +17,4 @@ const followTheSystem = () => {
 followTheSystem();
 dark.addEventListener('change', followTheSystem);
 failOnFaults();
-startAfresh();
+startAfresh(() => zoomPage(1));

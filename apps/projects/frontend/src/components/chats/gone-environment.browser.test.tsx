@@ -23,7 +23,6 @@ import { chatOf, OpenedChat, WholeChatList } from '@/testing/chats';
 import { pickerIn } from '@/testing/env-picker';
 import { environment } from '@/testing/fleet';
 import { mount } from '@/testing/mount';
-import { ShellKeys } from '@/testing/shell-keys';
 
 const REPO = 'example/Camp';
 /** The environment the chat ran in, no longer the fleet's. */
@@ -39,46 +38,43 @@ function Screen({ environments, onPick }: { environments: FleetEnvironment[]; on
   const button = useRef<HTMLButtonElement>(null);
   const picker = { form: 'modal', fleet: { read: true, environments }, readFolders: noRead } as const;
   return (
-    <>
-      <ShellKeys />
-      <WholeChatList
-        chats={[CHAT]}
+    <WholeChatList
+      chats={[CHAT]}
+      fleet={picker.fleet}
+      open={phone ? null : CHAT.id}
+      over={phone}
+      onNewChat={pickers.openPicker}
+      picker={
+        pickers.modal ? (
+          <EnvPickerSheet {...picker} pilot folders onPick={() => undefined} onClose={pickers.close} opener={(target) => target.closest('[data-testid="chats.list.new"]') !== null} testId="new" />
+        ) : null
+      }
+    >
+      <OpenedChat
+        chat={CHAT}
         fleet={picker.fleet}
-        open={phone ? null : CHAT.id}
-        over={phone}
-        onNewChat={pickers.openPicker}
-        picker={
-          pickers.modal ? (
-            <EnvPickerSheet {...picker} pilot folders onPick={() => undefined} onClose={pickers.close} opener={(target) => target.closest('[data-testid="chats.list.new"]') !== null} testId="new" />
-          ) : null
+        composer={
+          <Box home="feed" party={CLAUDE} off={NOWHERE}>
+            <GoneBar environment={GONE} picking={pickers.goneShown} onPick={() => pickers.gonePicking(true)} button={button} />
+          </Box>
         }
-      >
-        <OpenedChat
-          chat={CHAT}
-          fleet={picker.fleet}
-          composer={
-            <Box home="feed" party={CLAUDE} off={NOWHERE}>
-              <GoneBar environment={GONE} picking={pickers.goneShown} onPick={() => pickers.gonePicking(true)} button={button} />
-            </Box>
-          }
+      />
+      {pickers.goneShown && (
+        <EnvPickerSheet
+          {...picker}
+          pilot={false}
+          folders={false}
+          repo={REPO}
+          onPick={(pick) => {
+            pickers.gonePicking(false);
+            onPick(pick);
+          }}
+          onClose={() => pickers.gonePicking(false)}
+          opener={(target) => button.current!.contains(target)}
+          testId="gone"
         />
-        {pickers.goneShown && (
-          <EnvPickerSheet
-            {...picker}
-            pilot={false}
-            folders={false}
-            repo={REPO}
-            onPick={(pick) => {
-              pickers.gonePicking(false);
-              onPick(pick);
-            }}
-            onClose={() => pickers.gonePicking(false)}
-            opener={(target) => button.current!.contains(target)}
-            testId="gone"
-          />
-        )}
-      </WholeChatList>
-    </>
+      )}
+    </WholeChatList>
   );
 }
 

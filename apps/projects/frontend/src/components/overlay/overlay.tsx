@@ -37,16 +37,13 @@
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { ArrowLeft } from 'lucide-react';
+import { focusLost, LAYERS, PopSheet, ScrollBar, smoothly, useEscape } from 'pilot-ui';
 import { scrollToIn } from '@/components/overlay/scroll-to';
-import { focusLost, PopSheet } from '@/components/shared/pop-sheet';
-import { ScrollBar } from '@/components/shared/scroll-bar';
 import { blockKey, FlashContext, GoToContext, useFlashes } from '@/components/timeline/flash';
 import { landingOf, SectionsContext, useSections } from '@/components/timeline/sections';
 import { DocTabContext } from '@/hooks/use-doc-tabs';
 import { PhoneViewContext, type PhoneView } from '@/hooks/use-phone-tab';
 import { useReached } from '@/hooks/use-reached';
-import { useEscape } from '@/lib/keys';
-import { smoothly } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 
 interface OverlayProps {
@@ -249,7 +246,7 @@ function Sheet({ view, showing, back, titles, doc, lines, acts, alert, onClose, 
     },
     [opener, view],
   );
-  useEscape('overlay', view, onClose);
+  useEscape(LAYERS.sheet, view, onClose);
 
   return (
     <section

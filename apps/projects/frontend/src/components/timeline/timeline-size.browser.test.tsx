@@ -2,7 +2,7 @@
  * The timeline under the UI's size, at 110 % off a phone and at 107 % on one: a jump puts an item's top
  * where it puts it at 100 %, and at 110 % the drawn bar's thumb moves the timeline as far as the pointer
  * moves it, the wheel over the bar scrolling it as over the timeline. The bar at 100 % is
- * src/components/shared/scroll-bar.browser.test.tsx's, a jump there timeline-landing.browser.test.tsx's.
+ * pilot-ui's scroll-bar.browser.test.tsx's, a jump there timeline-landing.browser.test.tsx's.
  */
 
 import { expect, test } from 'vitest';

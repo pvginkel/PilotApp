@@ -4,7 +4,7 @@
  * to 299): a line saying it is part of Pilot's work on that document, linking it, over a button
  * naming what it takes back. The Cancel closes every open document of the run at once, by the
  * person, and the blocks the run held are theirs again; it has no Undo, so the button asks first, in
- * the app's one question under it, as a work item's Stop does (F67.1, D211; ask.tsx): its act *End
+ * the app's one question under it, as a work item's Stop does (F67.1, D211; pilot-ui's ask.tsx): its act *End
  * that work*, in the danger's colour, whose words, its tooltip, name the documents the Cancel closes
  * and the blocks it gives back. The act is a press that writes, its icon the spinner once it has
  * waited (F148), the question standing until the document reads back as done, which takes the
@@ -13,8 +13,7 @@
 
 import { Link } from '@tanstack/react-router';
 import { X } from 'lucide-react';
-import { AskPop } from '@/components/shared/ask';
-import { useAsk } from '@/hooks/use-ask';
+import { AskPop, useAsk } from 'pilot-ui';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import type { ItemDocument } from '@/hooks/use-document';
 import { useMarkPress } from '@/hooks/use-marks';

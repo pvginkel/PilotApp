@@ -15,11 +15,10 @@
  */
 
 import { useLayoutEffect, useState, type PointerEvent as ReactPointerEvent, type SyntheticEvent } from 'react';
-import { useScreenInView } from '@/hooks/use-screens';
+import { cssPx, useInView } from 'pilot-ui';
 import type { Spot, TipLine } from '@/lib/dashboard/pointer';
 import { onLine, panned, sameZoom, scaled, wheelScale, type Span, type WindowLine, type Zoom } from '@/lib/dashboard/window';
 import { swallow } from '@/lib/swallow';
-import { cssPx } from '@/lib/zoom';
 
 /** The pointer's travel that makes a press a drag, in the page's pixels. */
 const DRAG = 5;
@@ -362,7 +361,7 @@ export class ChartWindow {
 /** The window of the view's chart, `place` the one it lies in, which a gesture ends with. */
 export function useChartWindow(view: WindowedView, place: string): ChartWindow {
   const [chartWindow] = useState(() => new ChartWindow());
-  const inView = useScreenInView();
+  const inView = useInView();
   useLayoutEffect(() => chartWindow.viewed(view));
   useLayoutEffect(() => chartWindow.drop, [chartWindow, place, inView]);
   return chartWindow;

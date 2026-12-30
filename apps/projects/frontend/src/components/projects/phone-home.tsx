@@ -13,13 +13,12 @@
 import { useRef, type ReactNode } from 'react';
 import { useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
+import { LAYERS, ScrollBar, useEscape } from 'pilot-ui';
 import { ProjectList, ViewProjects } from '@/components/projects/project-column';
-import { ScrollBar } from '@/components/shared/scroll-bar';
 import { HomeHead } from '@/components/shell/home-head';
 import { HomeTabs } from '@/components/shell/home-tabs';
 import { LIST_VIEWS, type ListView } from '@/hooks/use-projects';
 import { usePerson } from '@/hooks/use-self';
-import { useEscape } from '@/lib/keys';
 
 export function PhoneHome() {
   const person = usePerson();
@@ -62,7 +61,7 @@ export function HomeFrame({ head, tabs, children }: HomeFrameProps) {
 export function HomeView({ view, children }: { view: ListView; children: ReactNode }) {
   const router = useRouter();
   const back = () => router.history.back();
-  useEscape('overlay', true, back);
+  useEscape(LAYERS.sheet, true, back);
   const name = LIST_VIEWS[view];
   return (
     <div className="home" data-testid={`projects.${view}`}>

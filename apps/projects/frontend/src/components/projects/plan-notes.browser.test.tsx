@@ -13,14 +13,12 @@ import type { ProjectHead } from '@/hooks/use-projects';
 import { textsOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { planNote } from '@/testing/plan';
-import { ShellKeys } from '@/testing/shell-keys';
 
 const PROJECT_ID = '00000000-0000-4000-8000-0000000000a2';
 
 const mounted = async (notes: ProjectHead['notes'], discuss = vi.fn()) => {
   const screen = await mount(
     <DiscussContext value={discuss}>
-      <ShellKeys />
       <header className="feed-head">
         <h1>Camping</h1>
         <div className="grow" />

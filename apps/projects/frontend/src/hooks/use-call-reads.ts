@@ -8,9 +8,9 @@
 
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useInView } from 'pilot-ui';
 import type { SelectedFrom } from '@/hooks/use-call-selection';
 import { useFailureShown } from '@/hooks/use-dashboard-view';
-import { useScreenInView } from '@/hooks/use-screens';
 import { itemsOf } from '@/lib/dashboard/items';
 import { itemsQuery } from '@/lib/dashboard/queries';
 import { readingFrom } from '@/lib/dashboard/reader';
@@ -28,7 +28,7 @@ const BY_CALL = readState('t=all&by=call&m=cost.sum&col=none&ig=call');
 
 /** The Calls of the view at `state`, moved in place by `place`, which takes that the call a move selects was pressed in the chart. */
 export function useCallReads(state: ViewState | null, place: (next: ViewState, from: SelectedFrom) => void): CallReads {
-  const inView = useScreenInView();
+  const inView = useInView();
   const at = state === null ? null : writeState(state);
   // The opening pressed last, from the state it was pressed at.
   const [asked, setAsked] = useState<{ selected: string; call: number; from: string | null } | null>(null);

@@ -11,6 +11,7 @@
  */
 
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { cssPx } from 'pilot-ui';
 import { DrawerToggle, type Drawer } from '@/components/shell/drawer';
 import { GoldBadges } from '@/components/shell/gold-bar';
 import { ProfileMenu } from '@/components/shell/profile-menu';
@@ -20,7 +21,6 @@ import type { Condition } from '@/hooks/use-conditions';
 import { useOverrule, type MakeOverrule } from '@/hooks/use-overrule';
 import type { Screens } from '@/hooks/use-screens';
 import { isPerson, type Self } from '@/hooks/use-self';
-import { cssPx } from '@/lib/zoom';
 
 interface TopBarProps {
   self: Self | undefined;

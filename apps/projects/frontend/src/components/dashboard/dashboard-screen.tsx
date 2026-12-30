@@ -2,7 +2,7 @@
  * The dashboard's screen (F160), a module of its own, which the shell loads at the dashboard's
  * first opening (F160.2): a page that never opens it never loads it. Out of sight it lies under
  * the Projects screen, in its box, out of the flow, its visibility off and inert, and what lies
- * under it is out of view (`ScreenInView`); it keeps its scroll and its answers, and reads again
+ * under it is out of view (`InView`); it keeps its scroll and its answers, and reads again
  * on the walk's event whichever screen shows (`use-walk-reads.ts`).
  *
  * Top to bottom (the mockup's `frame.js`): the line of view tabs, while more than one is open
@@ -43,6 +43,7 @@
 
 import { useState, useSyncExternalStore } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { InView } from 'pilot-ui';
 import { useSseContext } from '@/contexts/sse-context';
 import { ByCounts, useByCountTasks, useCountFollowed } from '@/hooks/use-by-counts';
 import { useCallReads } from '@/hooks/use-call-reads';
@@ -54,7 +55,6 @@ import { useFocus } from '@/hooks/use-focus';
 import { useKeptScroll } from '@/hooks/use-kept-scroll';
 import { useMeasureHeads } from '@/hooks/use-measure-heads';
 import { useHeldTexts } from '@/hooks/use-reader-texts';
-import { ScreenInView } from '@/hooks/use-screens';
 import { useSeriesEvents } from '@/hooks/use-series-events';
 import { useViewTabMoves, useViewTabs, useViewTabsAt, type ViewTab } from '@/hooks/use-view-tabs';
 import { useValueLabels } from '@/hooks/use-value-labels';
@@ -104,7 +104,7 @@ export function DashboardScreen({ shown }: { shown: boolean }) {
   // The reads of the tab at hand apart from its answer that stand failed.
   const { reads, stand } = useReadFailures();
   return (
-    <ScreenInView value={shown}>
+    <InView value={shown}>
       <section className={shown ? 'dash' : 'dash away'} inert={!shown} aria-label="Dashboard" data-testid="dashboard">
         {/* eslint-disable-next-line no-restricted-properties -- a real timestamp: when the write failed, set against a read's errorUpdatedAt */}
         <WriteFailures.Provider value={(error) => setFailed({ error, at: Date.now() })}>
@@ -140,7 +140,7 @@ export function DashboardScreen({ shown }: { shown: boolean }) {
           </ReadFailures.Provider>
         </WriteFailures.Provider>
       </section>
-    </ScreenInView>
+    </InView>
   );
 }
 

@@ -414,7 +414,7 @@
     white-space: nowrap;
     cursor: pointer;
   }
-  /* A button that asks keeps its hover's look while its question stands (ask.tsx). */
+  /* A button that asks keeps its hover's look while its question stands (pilot-ui's ask.tsx). */
   .gold-btn:is(:hover, .asking):not(:disabled) { background: hsl(0 0% 100% / 0.6); }
   .gold-btn:disabled { opacity: 0.45; cursor: default; }
   :root[data-theme="dark"] .gold-btn { background: hsl(0 0% 100% / 0.06); }

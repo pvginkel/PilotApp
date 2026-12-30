@@ -9,8 +9,8 @@
  */
 
 import { useLayoutEffect, useState } from 'react';
+import { cssPx } from 'pilot-ui';
 import { useDragLine } from '@/hooks/use-drag-line';
-import { cssPx } from '@/lib/zoom';
 
 interface SideWidthUse {
   /** The box that holds the pane and what stands left of it, once drawn. */
