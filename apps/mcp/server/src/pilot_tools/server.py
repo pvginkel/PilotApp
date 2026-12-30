@@ -15,7 +15,10 @@ from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from pilot_tools.calls import Apps
+from pilot_tools.tools.files import register_files
+from pilot_tools.tools.items import register_items
 from pilot_tools.tools.projects import register_projects
+from pilot_tools.tools.work import register_work
 
 NAME = "pilot-projects"
 
@@ -99,7 +102,13 @@ def build_app(token: str, apps: Apps) -> Starlette:
             enable_dns_rebinding_protection=False
         ),
     )
-    register_projects(server, apps)
+    for register in (
+        register_projects,
+        register_items,
+        register_work,
+        register_files,
+    ):
+        register(server, apps)
     for path in HEALTH_PATHS:
         server.custom_route(path, methods=["GET"])(_is_well)
     app = server.streamable_http_app()

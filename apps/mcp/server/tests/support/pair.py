@@ -21,6 +21,9 @@ SERVICE = "the-fleets-tools"
 SECRET = "the-secret-of-every-service"
 """What each service signs in with."""
 
+CONTROLLER_TOKEN = "the-suites-controller"
+"""What the KubeCoder that Projects serves itself is called with."""
+
 PEOPLE = ("ada", "ben")
 """The people by their handles, who are those of the invented fleet."""
 
@@ -167,7 +170,7 @@ def _a_projects(database: str, core: RunningCore) -> Iterator[RunningProjects]:
             CORE_CLIENT_SECRET=SECRET,
             # Invented: Projects and the fakes that it serves both take them from here.
             CONTROLLER_URL=f"{fakes}/controller",
-            CONTROLLER_TOKEN="the-suites-controller",
+            CONTROLLER_TOKEN=CONTROLLER_TOKEN,
             COLLECTOR_URL=f"{fakes}/collector",
             COLLECTOR_TOKEN="the-suites-collector",
             # The tests share it and leave work running, each in projects of its own.

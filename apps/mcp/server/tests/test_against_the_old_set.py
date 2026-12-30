@@ -3,20 +3,25 @@ serves: the same question to both, as one service and from one environment. It g
 that set. So whatever it holds is held by a test of this app's own too, and nothing else
 uses it."""
 
+import json
 import re
 from collections.abc import Iterator
 from dataclasses import replace
+from datetime import timedelta
 from typing import Any
 
 import httpx
 import pytest
-from mcp.types import CallToolResult
+from mcp.types import CallToolResult, Tool
 
 from tests.support import processes
 from tests.support.agent import Agent
-from tests.support.fleet import Fleet
+from tests.support.fleet import HARBOUR, Fleet, MadeProject
+from tests.support.moments import a_moment_ago
 from tests.support.pair import SECRET, SERVICE, Pair
 from tests.support.processes import PROJECTS, Server
+
+ONLY_IN_THE_NEW = {"get_work_item"}
 
 
 @pytest.fixture(scope="module")
@@ -67,11 +72,37 @@ def test_the_set_opens_in_the_same_way(agent: Agent, old: Agent) -> None:
     assert agent.opening() == old.opening()
 
 
+def _without_stopped_work(tool: Tool) -> dict[str, Any]:
+    """The words of `get_project`, but for what they say of work that was stopped."""
+    said = tool.model_dump()
+    answer = said["outputSchema"]
+    for only_there in ("StoppedWork", "Why"):
+        del answer["$defs"][only_there]
+    del answer["properties"]["stopped_work"]
+    answer["required"].remove("stopped_work")
+    before, more, behind = _on_one_line(said["description"]).partition(
+        " its work items that were stopped or failed, each with its number, title and"
+        " environment, since when and why,"
+    )
+    assert more
+    return said | {"description": before + behind}
+
+
+def _on_one_line(text: str) -> str:
+    return " ".join(text.split())
+
+
 def test_the_words_of_a_tool_are_the_same(agent: Agent, old: Agent) -> None:
     olds = {tool.name: tool for tool in old.tools()}
+    news = {tool.name: tool for tool in agent.tools()}
 
-    for tool in agent.tools():
-        assert tool == olds[tool.name]
+    assert news.keys() - olds.keys() == ONLY_IN_THE_NEW
+    head, old_head = news.pop("get_project"), olds["get_project"].model_dump()
+    assert _without_stopped_work(head) == old_head | {
+        "description": _on_one_line(old_head["description"])
+    }
+    for name in news.keys() - ONLY_IN_THE_NEW:
+        assert news[name] == olds[name]
 
 
 @pytest.mark.parametrize(
@@ -85,6 +116,169 @@ def test_the_projects_are_listed_the_same(
     fleet.project(name="The old boat shed", archived=True)
 
     new_one, old_one = [each.call("list_projects", **asked) for each in (agent, old)]
+
+    assert _said(new_one) == _said(old_one)
+
+
+@pytest.fixture(scope="module")
+def pier(fleet: Fleet) -> MadeProject:
+    """A project with all that there is to say of one: a plan, items of several kinds, one
+    of them done, and work in every state that one of today's lists has it in."""
+    pier = fleet.project(
+        name="Mend the pier",
+        members=["ben", "ada"],
+        unattended=True,
+        open_items=2,
+        environment_id=HARBOUR,
+        tasks=[
+            {"id": "wood", "title": "Choose the wood", "status": "done"},
+            {"id": "piles", "title": "Drive the piles", "status": "in_progress"},
+        ],
+    )
+    fleet.make(
+        f"projects/{pier.id}/items",
+        kind="action",
+        title="The keys",
+        text="---\ntitle: The keys\nfor: ben\nurgent: true\n---\n\n"
+        "```action id=A1\n```\n",
+    )
+    fleet.read(fleet.timeline(pier)[1]["id"])
+
+    lamps = fleet.work(pier, "Hang the lamps").begun()
+    reset = (a_moment_ago() + timedelta(hours=2)).isoformat()
+    lamps.ends(f"halted: P3 — the account's usage limit, resets {reset}: It is hit")
+    lamps.cut_off()
+    fleet.stop(fleet.work(pier, "Paint the rail").begun())
+
+    planks = fleet.work(pier, "Saw the planks").begun()
+    five = [
+        {"code": f"S{number}", "label": f"Plank {number}", "kind": "beam"}
+        for number in range(5)
+    ]
+    planks.takes(*five)
+    planks.takes(*[step | {"state": "done", "duration": 6000} for step in five])
+    after = [
+        {"code": f"T{number}", "label": f"Beam {number}", "kind": "beam"}
+        for number in range(2)
+    ]
+    planks.takes(*after)
+    planks.takes(after[0] | {"state": "active", "marked": True}, after[1])
+    # Three of a project's run at once, so the last one waits for its turn.
+    for title in ("Drive the piles", "Oil the winch", "Sweep the deck"):
+        fleet.work(pier, title)
+    return pier
+
+
+@pytest.mark.parametrize(
+    "named", ["{id}", "{folder}", "{link}", "{link}/plan/wood", "the-lighthouse", ""]
+)
+def test_the_head_of_a_project_is_the_same_but_for_its_stopped_work(
+    agent: Agent, old: Agent, pier: MadeProject, named: str
+) -> None:
+    link = f"https://pilot.example.com/projects/{pier.folder}"
+    project = named.format(**pier._asdict(), link=link)
+
+    new_one, old_one = [
+        _said(each.call("get_project", project=project)) for each in (agent, old)
+    ]
+
+    if not new_one["isError"]:
+        [text] = new_one["content"]
+        head = new_one["structuredContent"]
+        assert json.loads(text["text"]) == head
+        assert [each["title"] for each in head.pop("stopped_work")] == [
+            "Paint the rail"
+        ]
+        assert [each["title"] for each in head["running_work"]] == [
+            "Saw the planks",
+            "Drive the piles",
+            "Oil the winch",
+            "Sweep the deck",
+        ]
+        text["text"] = json.dumps(head, indent=2, ensure_ascii=False)
+    assert new_one == old_one
+
+
+@pytest.mark.parametrize(
+    "asked",
+    [
+        {},
+        {"open": False},
+        {"open": False, "kind": "work"},
+        {"kind": "memo"},
+        {"offset": 1, "limit": 2},
+        {"limit": 5000},
+        {"limit": 0},
+        {"project": "the-lighthouse"},
+    ],
+)
+def test_the_items_of_a_project_are_listed_the_same(
+    agent: Agent, old: Agent, pier: MadeProject, asked: dict[str, Any]
+) -> None:
+    new_one, old_one = [
+        each.call("list_items", **{"project": pier.id} | asked) for each in (agent, old)
+    ]
+
+    assert _said(new_one) == _said(old_one)
+
+
+@pytest.fixture(scope="module")
+def folder(fleet: Fleet) -> str:
+    """A folder of files: a long one, one of a single line, an empty one and a picture."""
+    many = "".join(f"line {number}\n" for number in range(1, 2502))
+    return fleet.folder_of(
+        {
+            "log.txt": many.encode(),
+            "one-line.txt": b"a" * 140_000,
+            "nothing.txt": b"",
+            "badge.png": b"\x89PNG\r\n\x1a\n",
+        }
+    )
+
+
+@pytest.mark.parametrize(
+    ("tool", "asked"),
+    [
+        ("list_files", {"path": "{folder}"}),
+        ("list_files", {"path": "{folder}/", "offset": 1, "limit": 2}),
+        ("list_files", {"limit": 5000}),
+        ("list_files", {"path": "{folder}/log.txt"}),
+        ("list_files", {"path": "the-lighthouse"}),
+        ("list_files", {"path": "/work"}),
+        ("list_files", {"offset": -1}),
+        ("find_files", {"path_pattern": "{folder}/*.txt"}),
+        ("find_files", {"path_pattern": "**/timeline.json"}),
+        ("find_files", {"path_pattern": "{folder}/*", "offset": 1, "limit": 2}),
+        ("find_files", {"path_pattern": "**/[ab].md"}),
+        ("find_files", {"path_pattern": "/work/**"}),
+        ("find_files", {"path_pattern": ""}),
+        ("read_file", {"path": "{folder}/log.txt"}),
+        ("read_file", {"path": "{folder}/log.txt", "start_line": 7, "end_line": 9}),
+        ("read_file", {"path": "{folder}/log.txt", "start_line": 7}),
+        ("read_file", {"path": "{folder}/log.txt", "start_line": 9999}),
+        ("read_file", {"path": "{folder}/log.txt", "tail_lines": 3}),
+        ("read_file", {"path": "{folder}/log.txt", "tail_lines": 2400}),
+        ("read_file", {"path": "{folder}/log.txt", "end_line": 9, "tail_lines": 3}),
+        ("read_file", {"path": "{folder}/one-line.txt"}),
+        ("read_file", {"path": "{folder}/one-line.txt", "end_line": 1}),
+        ("read_file", {"path": "{folder}/one-line.txt", "tail_lines": 1}),
+        ("read_file", {"path": "{folder}/nothing.txt"}),
+        ("read_file", {"path": "{folder}/badge.png"}),
+        ("read_file", {"path": "{folder}"}),
+        ("read_file", {"path": "reference.json"}),
+        ("read_file", {"path": "reference.json", "start_line": 0}),
+        ("read_file", {"path": "https://pilot.example.com/projects/a/project"}),
+    ],
+)
+def test_the_files_are_listed_found_and_read_the_same(
+    agent: Agent, old: Agent, folder: str, tool: str, asked: dict[str, Any]
+) -> None:
+    said = {
+        name: value.replace("{folder}", folder) if isinstance(value, str) else value
+        for name, value in asked.items()
+    }
+
+    new_one, old_one = [each.call(tool, **said) for each in (agent, old)]
 
     assert _said(new_one) == _said(old_one)
 
