@@ -13,7 +13,8 @@
  * and a press outside it close it, and so does a click on a link to its own address, its opener's. It takes the focus as it opens, and
  * gives it back as it closes to what had it before where the focus is lost then.
  * Its body keeps its scroll while what it shows is read again, and starts at its top for each thing
- * it shows afresh. A segment in it goes to
+ * it shows afresh; in a page that is hidden its scroll is neither set back nor kept until the page is
+ * shown. A segment in it goes to
  * its block in its body, which flashes (F33), and opened at a block it goes there once its body
  * draws it, and again at each press on the block's link; either opens the block's collapsed
  * section (F31.5), and lands on the section's heading where the block has a section of its own,
@@ -37,7 +38,7 @@
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { ArrowLeft } from 'lucide-react';
-import { focusLost, LAYERS, PopSheet, ScrollBar, smoothly, useEscape } from 'pilot-ui';
+import { focusLost, LAYERS, onceSized, PopSheet, ScrollBar, SizeObserver, smoothly, useEscape } from 'pilot-ui';
 import { scrollToIn } from '@/components/overlay/scroll-to';
 import { blockKey, FlashContext, GoToContext, useFlashes } from '@/components/timeline/flash';
 import { landingOf, SectionsContext, useSections } from '@/components/timeline/sections';
@@ -122,7 +123,7 @@ export function Overlay({
       return true;
     };
     if (setBack()) return;
-    const observer = new ResizeObserver(() => {
+    const observer = new SizeObserver(() => {
       if (setBack()) stop();
     });
     const stop = () => {
@@ -177,7 +178,7 @@ export function Overlay({
         <div
           ref={body}
           className="sheet-body scroll-view"
-          onScroll={kept === null ? undefined : (event) => kept.keep(event.currentTarget.scrollTop)}
+          onScroll={kept === null ? undefined : ({ currentTarget: element }) => void onceSized(element, () => kept.keep(element.scrollTop))}
           data-testid="overlay.body"
         >
           <div ref={columnRef} className="column">
@@ -290,7 +291,7 @@ function ownLink(target: Element): boolean {
   return link instanceof HTMLAnchorElement && link.origin === window.location.origin && link.pathname === window.location.pathname;
 }
 
-/** The column holds something drawn: its height is more than its padding's. */
+/** The column holds something drawn: its height is more than its padding's, and it has none without a size. */
 function draws(column: Element): boolean {
   const style = getComputedStyle(column);
   return column.clientHeight > parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);

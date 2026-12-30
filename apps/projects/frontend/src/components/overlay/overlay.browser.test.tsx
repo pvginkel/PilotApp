@@ -3,7 +3,8 @@
  * (use-doc-tabs.ts) stands where it was read while another shows, one closed and opened again at its
  * top, and one read to its end shows its end where its body reaches less far by then, and stays there
  * as its text grows; on a phone a view stands so once the view over it is taken off, also where that
- * came before the browser told of the last scroll or before the view's read was drawn. The timeline
+ * came before the browser told of the last scroll or before the view's read was drawn; and both also in a
+ * page that is hidden and shown again. The timeline
  * under the tabs, and a tab whose read is gone from the page meanwhile, are tests/projects/doc-tabs.spec.ts's.
  */
 
@@ -17,6 +18,7 @@ import { PhoneViewContext } from '@/hooks/use-phone-tab';
 import { ShownProjectContext } from '@/hooks/use-project-address';
 import type { DocTab } from '@/lib/browser-state';
 import { scrolled } from 'pilot-ui/testing/boxes';
+import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { mount } from '@/testing/mount';
 import { AT_PROJECT } from '@/testing/on-timeline';
 import { own } from '@/testing/own';
@@ -146,6 +148,24 @@ describe('A document’s tab', () => {
     expect(end()).toBeGreaterThan(shown);
     expect(top()).toBe(shown);
   });
+
+  test('keeps a scroll that the page was hidden right after: there as the page is shown, and as its tab is again', async () => {
+    await page.viewport(1280, 520);
+    const { screen, top, press, titled, read } = await drawn(project('00000000-0000-4000-8000-0000000000d3'));
+    await press('Show the-long-trip');
+    await titled('the-long-trip');
+    await read(300);
+    screen.getByTestId('overlay.body').element().scrollTop = 420;
+    await hidePage();
+    await showPage();
+    stands(top(), 420);
+
+    await press('Show the-other-trip');
+    await titled('the-other-trip');
+    await press('Show the-long-trip');
+    await titled('the-long-trip');
+    stands(top(), 420);
+  });
 });
 
 describe('A phone’s view', () => {
@@ -237,5 +257,28 @@ describe('A phone’s view', () => {
     await press('Back');
     await titled('How we travel');
     stands(top(), 500);
+  });
+
+  test('that comes, or whose read does, while the page is hidden stands where it was read as that is shown', async () => {
+    await page.viewport(390, 844);
+    const scrolls = new Map([['How we travel', 500]]);
+    await hidePage();
+    const whole = await drawn(<Views count={60} scrolls={scrolls} />);
+    await showPage();
+    stands(whole.top(), 500);
+    await whole.screen.unmount();
+
+    const { screen, top } = await drawn(<Views count={0} scrolls={scrolls} />);
+    await hidePage();
+    await screen.rerender(<Views count={60} scrolls={scrolls} />);
+    stands(scrolls.get('How we travel')!, 500);
+    await showPage();
+    stands(top(), 500);
+    // Set back once: it scrolls on from there.
+    screen.getByTestId('overlay.body').element().scrollTop = 200;
+    await hidePage();
+    await showPage();
+    stands(top(), 200);
+    stands(scrolls.get('How we travel')!, 200);
   });
 });

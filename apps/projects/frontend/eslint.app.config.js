@@ -4,6 +4,7 @@
 // copier writes it once and never updates it.
 
 import { join } from 'node:path'
+import { noOwnObservers } from 'pilot-ui/lint'
 import { noStandIns } from 'pilot-ui/testing/lint'
 import { crossings, crossingsList } from './eslint.app.crossings.js'
 import * as list from './eslint.app.crossings-list.js'
@@ -32,6 +33,13 @@ export default [
     files: ['src/**/*.{ts,tsx}'],
     plugins: { app },
     rules: { 'app/crossings': 'error' },
+  },
+  {
+    // What measures a box does so by pilot-ui's piece. The template's segmented-tabs, which nothing draws,
+    // has an observer of its own.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/components/primitives/segmented-tabs.tsx'],
+    rules: { 'no-restricted-globals': ['error', noOwnObservers] },
   },
   {
     files: ['eslint.app.crossings-list.js'],

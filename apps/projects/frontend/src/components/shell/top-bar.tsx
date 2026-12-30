@@ -11,7 +11,7 @@
  */
 
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
-import { cssPx } from 'pilot-ui';
+import { cssPx, hasSize, SizeObserver } from 'pilot-ui';
 import { DrawerToggle, type Drawer } from '@/components/shell/drawer';
 import { GoldBadges } from '@/components/shell/gold-bar';
 import { ProfileMenu } from '@/components/shell/profile-menu';
@@ -81,7 +81,8 @@ export function TopBarFrame({ toggle, tabs, conditions, onOverrule, ring, menu }
 
 /**
  * Stands the badges as their icons alone while the bar's last part, with their words, runs past
- * its end: measured with the words whenever the bar's width or its parts change.
+ * its end: measured with the words whenever the bar's width or its parts change, and where the bar has
+ * no size, in a page that is hidden, as that is shown.
  */
 function useBadgesFirst(bar: RefObject<HTMLElement | null>): void {
   useLayoutEffect(() => {
@@ -89,12 +90,14 @@ function useBadgesFirst(bar: RefObject<HTMLElement | null>): void {
     const badges = element.querySelector('.gold-badges')!;
     // React writes `className` only when it changes, so the class set here stays.
     const fit = () => {
+      if (!hasSize(element)) return;
       badges.classList.remove('icons');
       const end = cssPx(element.getBoundingClientRect().right) - parseFloat(getComputedStyle(element).paddingRight);
       badges.classList.toggle('icons', cssPx(element.lastElementChild!.getBoundingClientRect().right) > end + 0.5);
     };
-    // Its height stays as the badges change form, so an observer of the bar hears only its width.
-    const resized = new ResizeObserver(fit);
+    // Its height stays as the badges change form, so an observer of the bar hears only its width, and
+    // that it is shown.
+    const resized = new SizeObserver(fit);
     resized.observe(element);
     const changed = new MutationObserver(fit);
     changed.observe(element, { childList: true, subtree: true, characterData: true });

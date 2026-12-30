@@ -4,7 +4,7 @@
  * count, a draft's Draft in Chat's place (F46.3), with no button in its head to close it; its head
  * as tall as the project's and level with it, at the wide width and the narrow one alike, where it
  * lies beside the page too, nothing over it and nothing past the window, Esc leaving it (F98.1,
- * F98.2). Discuss on a draft's ask leaves it on its tab. That a project's panel is there on the real
+ * F98.2), and in a page that is hidden and shown again. Discuss on a draft's ask leaves it on its tab. That a project's panel is there on the real
  * page, each on the tab it was left on after a reload, is tests/projects/panel.spec.ts's; its widths
  * are panel-divider.browser.test.tsx's and panel-divider-share.browser.test.tsx's.
  */
@@ -19,6 +19,7 @@ import { ProjectFrame } from '@/components/projects/project-frame';
 import { ProjectHeadFrame } from '@/components/projects/project-head';
 import { documentsIn, usePanel } from '@/hooks/use-panel';
 import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
+import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { Box } from '@/testing/chat';
 import { CAMP, DocumentsOn } from '@/testing/documents-tab';
 import { draftOf, draftWrites, SLEEP_LINK } from '@/testing/draft';
@@ -77,6 +78,7 @@ async function paged(given: PageProps = {}) {
   const screen = await mount(<Page {...given} />);
   const part = (name: string) => screen.getByTestId(name);
   return {
+    screen,
     root: part('panel'),
     head: part('panel.head'),
     tabs: part('panel.head').getByRole('tab'),
@@ -140,6 +142,31 @@ test.each([
 
   await userEvent.keyboard('{Escape}');
   await expect.element(at.root).toBeVisible();
+});
+
+test('its head is as tall as the project’s and level with it in a page hidden and shown again, also where the project’s took another height meanwhile or the two came then', async () => {
+  const at = await paged({ list: LIST });
+  await expectBeside(at, 420);
+  const own = at.head.element() as HTMLElement;
+  /** How far the tab's words stand under the project's name's, by their boxes' feet. */
+  const offName = () => boxOf(at.tab('chat')).bottom - boxOf(at.projectHead.getByRole('heading')).bottom;
+  const [height, off] = [own.style.height, offName()];
+  await hidePage();
+  expect(own.style.height).toBe(height);
+  const taller = at.projectHead.element() as HTMLElement;
+  taller.style.minHeight = '140px';
+  await showPage();
+  await expectBeside(at, 420);
+  expect(boxOf(at.head).height).toBeGreaterThan(130);
+  taller.style.minHeight = '';
+  await expect.poll(() => own.style.height).toBe(height);
+  await at.screen.unmount();
+
+  await hidePage();
+  const later = await paged({ list: LIST });
+  await showPage();
+  await expectBeside(later, 420);
+  expect(boxOf(later.tab('chat')).bottom - boxOf(later.projectHead.getByRole('heading')).bottom).toBeCloseTo(off, 1);
 });
 
 test('a draft’s opens on its Draft tab, Documents its second, with no count while nothing is attached; Documents opens on its find field, the Attachments heading under it', async () => {

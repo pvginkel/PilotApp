@@ -42,7 +42,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { CircleAlert, Play, RotateCw, ScrollText, Square, X } from 'lucide-react';
-import { type Ask, AskPop, BusyIcon, useAsk } from 'pilot-ui';
+import { type Ask, AskPop, BusyIcon, hasSize, SizeObserver, useAsk } from 'pilot-ui';
 import { WorkingCue } from '@/components/chat/working-cue';
 import { EnvironmentChip } from '@/components/shared/environment-chip';
 import { EtaBadge } from '@/components/shared/eta-badge';
@@ -423,15 +423,20 @@ function Running({ since, testId }: { since: string; testId: string }) {
  * it (`eta-below`, timeline.css), the row as it was. On a phone the kind's word gives way first
  * (`kind-tight`), where that alone keeps the badge in the row, and stays where it does not, unless
  * the row's buttons wrap even with the badge under it. The row is measured with the link icon and
- * Discuss shown (`eta-fit`), so that the mouse showing them moves nothing.
+ * Discuss shown (`eta-fit`), so that the mouse showing them moves nothing. In a page that is hidden it
+ * stands as it was, and what changed meanwhile is measured as the page is shown.
  */
 function Eta({ estimate }: { estimate: NonNullable<Work['estimate']> }) {
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     if (box === null) return undefined;
     const head = box.closest<HTMLElement>('.item-head')!;
+    // The width the row was measured at last, 0 while what changed has not been measured.
+    let width = 0;
     // React writes `className` only when it changes, so the classes set here stay.
     const fit = () => {
+      width = head.clientWidth;
+      if (!hasSize(head)) return;
       head.classList.remove('eta-below', 'kind-tight');
       head.classList.add('eta-fit');
       settle(head, box, isPhone());
@@ -439,11 +444,8 @@ function Eta({ estimate }: { estimate: NonNullable<Work['estimate']> }) {
     };
     fit();
     // The line it takes changes the head's height, never its width.
-    let width = head.clientWidth;
-    const resized = new ResizeObserver(() => {
-      if (head.clientWidth === width) return;
-      width = head.clientWidth;
-      fit();
+    const resized = new SizeObserver(() => {
+      if (head.clientWidth !== width) fit();
     });
     resized.observe(head);
     const changed = new MutationObserver(fit);

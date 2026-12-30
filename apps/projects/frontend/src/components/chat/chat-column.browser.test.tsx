@@ -2,7 +2,8 @@
  * The chat's column (chat-column.tsx): a transcript shorter than it stands at its top, and the
  * composer lies over its foot with no divider, under frosted glass, across it, the transcript padded
  * by its height and kept clear of it at its end as the field grows (mockup M3); in the timeline's
- * place, over the whole width, the column and its glass are the timeline's width alone.
+ * place, over the whole width, the column and its glass are the timeline's width alone. In a page that is
+ * hidden the padding stays, and is there as the page is shown.
  */
 
 import { describe, expect, test } from 'vitest';
@@ -11,6 +12,7 @@ import { PersonMessage } from '@/components/chat/person-message';
 import { chatPeople } from '@/components/chat/people';
 import { ReplyBody } from '@/components/chat/reply';
 import { boxOf } from 'pilot-ui/testing/boxes';
+import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { said, STARTED, Transcript, turnOf } from '@/testing/chat';
 import { mount } from '@/testing/mount';
 
@@ -90,5 +92,41 @@ describe('A chat’s column', () => {
     // It starts over the box, by as far as the line scrolling down blurs.
     expect(box.top - glass.top).toBeCloseTo(20, 0);
     expect(box.left).toBeCloseTo(column.left + 24, 0);
+  });
+
+  test('is padded by the composer’s height in a page hidden and shown again, one that came meanwhile too', async () => {
+    const drawn = () =>
+      mount(
+        <Transcript>
+          <ReplyBody turn={turnOf([said(ROUTE)])} phantom={null} liveFrom={null} />
+        </Transcript>,
+      );
+    const partsOf = (screen: Awaited<ReturnType<typeof drawn>>) => ({
+      padding: () => (screen.getByTestId('panel.chat').element() as HTMLElement).style.getPropertyValue('--composer-h'),
+      height: () => `${(screen.getByTestId('chat.composer').element() as HTMLElement).offsetHeight}px`,
+      toEnd: () => {
+        const { scrollHeight, scrollTop, clientHeight } = screen.getByTestId('chat.body').element();
+        return scrollHeight - scrollTop - clientHeight;
+      },
+    });
+    const first = await drawn();
+    const { padding, height, toEnd } = partsOf(first);
+    const was = height();
+    expect(parseFloat(was)).toBeGreaterThan(50);
+    expect(padding()).toBe(was);
+    await expect.poll(toEnd).toBeLessThan(2);
+    await hidePage();
+    expect(padding()).toBe(was);
+    await showPage();
+    expect([padding(), height()]).toEqual([was, was]);
+    expect(toEnd()).toBeLessThan(2);
+    await first.unmount();
+
+    await hidePage();
+    const later = partsOf(await drawn());
+    expect(later.padding()).toBe('');
+    await showPage();
+    expect([later.padding(), later.height()]).toEqual([was, was]);
+    expect(later.toEnd()).toBeLessThan(2);
   });
 });

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
-import { ScrollBar } from 'pilot-ui';
+import { hasSize, ScrollBar, SizeObserver } from 'pilot-ui';
 import { cn } from '@/lib/utils';
 import type { ChatHome } from './chat-empty-state';
 
@@ -22,7 +22,8 @@ interface ChatColumnProps {
  * M3): the project's chat (`project-chat.tsx`), a new project's (`new-project.tsx`) and a chat of
  * Chat's (`chat-conversation.tsx`). The transcript is padded by the composer's height,
  * `--composer-h`, which grows as the composer is typed in, and so is what a scroll into view keeps
- * clear of; its drawn bar runs down to the composer.
+ * clear of; its drawn bar runs down to the composer. In a page that is hidden the composer has no
+ * height, and the padding stays as it was.
  */
 export function ChatColumn({ home, covered, container, wrapper, composer, children, testId }: ChatColumnProps) {
   const column = useRef<HTMLDivElement>(null);
@@ -33,8 +34,8 @@ export function ChatColumn({ home, covered, container, wrapper, composer, childr
   useLayoutEffect(() => {
     const composed = foot.current!;
     const fit = () => column.current!.style.setProperty('--composer-h', `${composed.offsetHeight}px`);
-    fit();
-    const observer = new ResizeObserver(fit);
+    if (hasSize(composed)) fit();
+    const observer = new SizeObserver(fit);
     observer.observe(composed);
     return () => observer.disconnect();
   }, []);

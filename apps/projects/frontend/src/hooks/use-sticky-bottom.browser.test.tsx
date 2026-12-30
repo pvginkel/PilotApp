@@ -5,7 +5,8 @@
  * over the bar, and again once they scroll back down; a key moving up lets go of it too, while its
  * screen is in view alone (F160.5); a list of steps opened at its end grows
  * downward, the view standing where it stood and the end let go, and closed again it gives the end
- * back; a view that gets shorter stays at its end, and one scrolled away keeps its place.
+ * back; a view that gets shorter stays at its end, and one scrolled away keeps its place; and so do the
+ * two in a page that is hidden and shown again.
  */
 
 import { describe, expect, test } from 'vitest';
@@ -16,6 +17,7 @@ import { chatPeople } from '@/components/chat/people';
 import { ReplyBody } from '@/components/chat/reply';
 import type { ClaudeLine } from '@/lib/chat/claude-lines';
 import { boxOf } from 'pilot-ui/testing/boxes';
+import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { answered, called, said, STARTED, Transcript, turnOf } from '@/testing/chat';
 import { mount } from '@/testing/mount';
 
@@ -206,4 +208,79 @@ describe('A transcript', () => {
       expect(Math.abs(after.fromBottom - (before.fromBottom + less))).toBeLessThanOrEqual(1);
     });
   }
+
+  describe('in a page hidden and shown again', () => {
+    const body = (screen: Screen) => screen.getByTestId('chat.body').element();
+
+    test('is at its end as the page is shown, on what came meanwhile, and follows on', async () => {
+      const screen = await mount(reply([long('Tent')]));
+      await atEnd(screen);
+      await hidePage();
+      await stuck(screen, true);
+      await screen.rerender(reply([long('Tent'), long('Stove')]));
+      await showPage();
+      expect(fromBottom(screen)()).toBeLessThanOrEqual(1);
+      await expect.element(screen.getByText('Stove 60.')).toBeInViewport();
+
+      await screen.rerender(reply([long('Tent'), long('Stove'), long('Boat')]));
+      await expect.element(screen.getByText('Boat 60.')).toBeVisible();
+      await atEnd(screen);
+    });
+
+    test('one that came meanwhile opens at its end', async () => {
+      await hidePage();
+      const screen = await mount(reply([long('Tent')]));
+      await showPage();
+      expect(viewOf(screen).top).toBeGreaterThan(100);
+      expect(fromBottom(screen)()).toBeLessThanOrEqual(1);
+    });
+
+    test('stands where the reader dragged it to right before, its end let go', async () => {
+      const screen = await mount(reply([long('Tent')]));
+      await atEnd(screen);
+      const { top } = viewOf(screen);
+      const { left, top: from } = boxOf(screen.getByTestId('chat.body'));
+      // A selection dragged up scrolls the view with the mouse down, which is up again before the page is shown.
+      await userEvent.pointer({ coords: { x: left + 4, y: from + 40 }, keys: '[MouseLeft>]' });
+      body(screen).scrollTop = top - 400;
+      await hidePage();
+      await userEvent.pointer('[/MouseLeft]');
+      await showPage();
+      await stuck(screen, false);
+      expect(viewOf(screen).top).toBe(top - 400);
+
+      await hidePage();
+      await screen.rerender(reply([long('Tent'), long('Stove')]));
+      await showPage();
+      expect(viewOf(screen).top).toBe(top - 400);
+      expect(fromBottom(screen)()).toBeGreaterThan(1_000);
+    });
+
+    test('follows its end again that the reader scrolled back down to right before', async () => {
+      const screen = await mount(reply([long('Tent')]));
+      await atEnd(screen);
+      await wheel(screen, -600);
+      await stuck(screen, false);
+      await expect.poll(fromBottom(screen)).toBeGreaterThan(300);
+      await new Promise((told) => requestAnimationFrame(told));
+
+      body(screen).scrollTop = body(screen).scrollHeight;
+      await hidePage();
+      await showPage();
+      await stuck(screen, true);
+      await screen.rerender(reply([long('Tent'), long('Stove')]));
+      await expect.element(screen.getByText('Stove 60.')).toBeVisible();
+      await atEnd(screen);
+    });
+
+    test('is at its end in a window made shorter meanwhile', async () => {
+      const screen = await mount(reply([long('Tent')], '100%'));
+      await atEnd(screen);
+      await hidePage();
+      await page.viewport(1280, 500);
+      await showPage();
+      await atEnd(screen);
+      await stuck(screen, true);
+    });
+  });
 });

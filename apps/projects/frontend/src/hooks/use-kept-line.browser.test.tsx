@@ -1,13 +1,14 @@
-/** The line "Load previous" keeps where it stands (use-kept-line.ts), over a transcript wired as a project's chat is (project-chat.tsx), until the reader's own input lets go of it. */
+/** The line "Load previous" keeps where it stands (use-kept-line.ts), over a transcript wired as a project's chat is (project-chat.tsx), until the reader's own input lets go of it, also in a page that is hidden and shown again. */
 
-import { useRef, useState } from 'react';
-import { expect, test } from 'vitest';
+import { useEffect, useRef, useState } from 'react';
+import { describe, expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { ChatColumn } from '@/components/chat/chat-column';
 import { ReplyBody } from '@/components/chat/reply';
 import { useKeptLine } from '@/hooks/use-kept-line';
 import { useStickyBottom } from '@/hooks/use-sticky-bottom';
 import { boxOf } from 'pilot-ui/testing/boxes';
+import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { Box, said, turnOf } from '@/testing/chat';
 import { mount } from '@/testing/mount';
 
@@ -17,12 +18,13 @@ function Chat({ name }: { name: string }) {
   return <ReplyBody turn={turnOf([said(words)])} phantom={null} liveFrom={null} />;
 }
 
-/** The latest chat, the one before it above once "Load previous" asked for it and it is `read`, and what arrived after. */
-function Chats({ read = false, arrived = false }: { read?: boolean; arrived?: boolean }) {
+/** The latest chat, the one before it above once "Load previous" asked for it and it is `read`, and what arrived after; `keeping` is given what keeps a line. */
+function Chats({ read = false, arrived = false, keeping }: { read?: boolean; arrived?: boolean; keeping?: (keep: (element: Element | null) => void) => void }) {
   const container = useRef<HTMLDivElement>(null);
   const wrapper = useRef<HTMLDivElement>(null);
   const { unstick, stuck } = useStickyBottom(container, wrapper, 'chat');
-  const { keepTop } = useKeptLine(container, wrapper, stuck);
+  const { keep, keepTop } = useKeptLine(container, wrapper, stuck);
+  useEffect(() => keeping?.(keep), [keeping, keep]);
   const [asked, setAsked] = useState(false);
   const loadMore = () => {
     keepTop();
@@ -76,4 +78,60 @@ test('lets go of the place “Load previous” keeps on a drag of its drawn bar:
   await expect.element(screen.getByText('Boat 30.')).toBeInTheDocument();
   await frames();
   expect(scrollTop()).toBe(dragged);
+});
+
+describe('In a page hidden and shown again', () => {
+  /** The chats scrolled to their top, "Load previous" pressed there: the first line of the latest, and how far under the window's top it stood. */
+  async function pressed(keeping?: Parameters<typeof Chats>[0]['keeping']) {
+    const screen = await mount(<Chats keeping={keeping} />);
+    const body = screen.getByTestId('chat.body');
+    await expect.poll(() => body.element().scrollTop).toBeGreaterThan(100);
+    await userEvent.wheel(body, { delta: { y: -100_000 } });
+    await expect.poll(() => body.element().scrollTop).toBe(0);
+    const latest = screen.getByText('Pitch 1.');
+    const at = boxOf(latest).top;
+    await screen.getByRole('button', { name: 'Load previous' }).click();
+    return { screen, body, latest, at };
+  }
+
+  test('the line stands where it stood, the chat before landed above it meanwhile', async () => {
+    const { screen, body, latest, at } = await pressed();
+    await hidePage();
+    await screen.rerender(<Chats read />);
+    await showPage();
+    expect(body.element().scrollTop).toBeGreaterThan(100);
+    expect(Math.abs(boxOf(latest).top - at)).toBeLessThanOrEqual(1);
+  });
+
+  test('a line to keep from then on is taken where it stands as the page is shown, unless it is let go of again', async () => {
+    let keep: (element: Element | null) => void = () => {};
+    const keeping = (own: typeof keep) => {
+      keep = own;
+    };
+    const { screen, body, latest } = await pressed(keeping);
+    keep(null);
+    await frames();
+    const tenth = screen.getByText('Pitch 10.');
+    const [first, stood] = [boxOf(latest).top, boxOf(tenth).top];
+
+    await hidePage();
+    keep(tenth.element());
+    await showPage();
+    expect(body.element().scrollTop).toBe(0);
+    await screen.rerender(<Chats read keeping={keeping} />);
+    await expect.poll(() => body.element().scrollTop).toBeGreaterThan(100);
+    expect(Math.abs(boxOf(tenth).top - stood)).toBeLessThanOrEqual(1);
+
+    keep(null);
+    body.element().scrollTop = 0;
+    await frames();
+    await hidePage();
+    keep(latest.element());
+    keep(null);
+    await showPage();
+    await screen.rerender(<Chats read arrived keeping={keeping} />);
+    await frames();
+    expect(body.element().scrollTop).toBe(0);
+    expect(boxOf(latest).top).toBeGreaterThan(first);
+  });
 });

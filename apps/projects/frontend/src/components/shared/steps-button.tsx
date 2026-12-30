@@ -15,7 +15,7 @@
 
 import { useLayoutEffect, useRef, type AnimationEvent, type MouseEvent } from 'react';
 import { Check, StickyNote } from 'lucide-react';
-import { cssPx, Popover } from 'pilot-ui';
+import { cssPx, onceSized, Popover } from 'pilot-ui';
 import { toMiddle } from '@/components/overlay/scroll-to';
 import { DiscussPair } from '@/components/chat/discuss-button';
 import { NoteList } from '@/components/projects/plan-notes';
@@ -74,13 +74,16 @@ export function StepsButton({ steps, name, anchorClassName, testId, popoverTestI
   const button = useRef<HTMLButtonElement>(null);
   // No CSS width is the lesser of a length and the content's, so the anchor's least width is set
   // here, from the button and its name measured whole: the button with its name at the floor, or
-  // whole where the name is shorter.
+  // whole where the name is shorter. A name that comes in a page that is hidden is measured as the
+  // page is shown.
   useLayoutEffect(() => {
     const own = button.current!;
-    const anchor = own.parentElement!;
-    anchor.style.minWidth = '';
-    const width = cssPx(own.querySelector('.step-name')!.getBoundingClientRect().width);
-    anchor.style.minWidth = `${cssPx(own.getBoundingClientRect().width) - width + Math.min(NAME_FLOOR, width)}px`;
+    return onceSized(own, () => {
+      const anchor = own.parentElement!;
+      anchor.style.minWidth = '';
+      const width = cssPx(own.querySelector('.step-name')!.getBoundingClientRect().width);
+      anchor.style.minWidth = `${cssPx(own.getBoundingClientRect().width) - width + Math.min(NAME_FLOOR, width)}px`;
+    });
   }, [reading.text, reading.more]);
   const tooltip = stepsTooltip(done, steps.length, going);
   return (

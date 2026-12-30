@@ -2,7 +2,7 @@
  * The text field every answer and message is typed into (F115): one line at rest, growing with what
  * is typed to eight, then scrolling, its window whole lines, none cut at its top; sized again as its
  * width changes, with the column beside it or the window, its wrapped lines never cut off and none
- * left empty under them; and the row it stands in kept in view while it has the focus.
+ * left empty under them, nor in a page that was hidden and is shown again; and the row it stands in kept in view while it has the focus.
  */
 
 import { useState } from 'react';
@@ -10,10 +10,11 @@ import { describe, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { TextField } from '@/components/shared/text-field';
 import { boxOf } from 'pilot-ui/testing/boxes';
+import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { mount } from '@/testing/mount';
 
-/** A field and its Send in an item at the foot of a timeline that scrolls, `width` wide, `above` high over it. */
-function Answer({ width = '100%', above = 0 }: { width?: number | string; above?: number }) {
+/** A field and its Send in an item at the foot of a timeline that scrolls, `width` wide, `above` high over it; on the text `given`, or what is typed. */
+function Answer({ width = '100%', above = 0, given }: { width?: number | string; above?: number; given?: string }) {
   const [text, setText] = useState('');
   return (
     <div className="feed" style={{ width, height: '100vh' }} data-testid="feed">
@@ -22,7 +23,7 @@ function Answer({ width = '100%', above = 0 }: { width?: number | string; above?
         <article className="item open">
           <div className="item-body">
             <div className="field-row">
-              <TextField value={text} onChange={setText} label="Your answer" placeholder="Your answer" testId="field" />
+              <TextField value={given ?? text} onChange={setText} label="Your answer" placeholder="Your answer" testId="field" />
               <button type="button" className="btn" data-testid="send">
                 Send
               </button>
@@ -142,5 +143,54 @@ describe('A text field', () => {
     expect(upright.shown).toBeGreaterThan(lying.shown);
     await page.viewport(844, 390);
     expect(await sized(false, upright)).toEqual(lying);
+  });
+
+  describe('in a page hidden and shown again', () => {
+    const LINES = 'One\nTwo\nThree\nFour';
+    const WRAPPED = 'The lake with the shortest drive of the three, a shop at the gate, room for the van and a pier. '.repeat(3).trim();
+
+    test('has the height of a text that changed meanwhile, at the width it had', async () => {
+      const { screen, look } = await drawn(<Answer given="One" />);
+      const rest = look();
+      expect(rest).toMatchObject({ shown: 1, cut: 0 });
+
+      await hidePage();
+      await screen.rerender(<Answer given={LINES} />);
+      await showPage();
+      await expect.poll(() => look().shown).toBe(4);
+      expect(look()).toMatchObject({ width: rest.width, cut: 0, empty: 0, overflow: 'hidden' });
+
+      await hidePage();
+      await screen.rerender(<Answer given="One" />);
+      await showPage();
+      await expect.poll(look).toEqual(rest);
+    });
+
+    test('keeps the height of a text that did not', async () => {
+      const { own, look } = await drawn(<Answer given={LINES} />);
+      const stood = look();
+      const { height } = own().style;
+      await hidePage();
+      expect(own().style.height).toBe(height);
+      await showPage();
+      expect(look()).toEqual(stood);
+    });
+
+    test('is sized by the width another window gives it, and one that came meanwhile by its text', async () => {
+      const { screen, look } = await drawn(<Answer given={WRAPPED} />);
+      const wide = look();
+      await hidePage();
+      await page.viewport(500, 720);
+      await showPage();
+      await expect.poll(look).toMatchObject({ cut: 0, empty: 0 });
+      expect(look().shown).toBeGreaterThan(wide.shown);
+      const narrow = look();
+      await screen.unmount();
+
+      await hidePage();
+      const later = await drawn(<Answer given={WRAPPED} />);
+      await showPage();
+      await expect.poll(later.look).toEqual(narrow);
+    });
   });
 });

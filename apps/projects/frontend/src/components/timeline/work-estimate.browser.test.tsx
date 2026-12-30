@@ -2,7 +2,8 @@
  * The badge of the time a running work item still takes, in the item's head (F156.8): in its row after
  * the running time, 4 px past the head's gap, before Session log, alone; on a line of its own under the
  * row where the row would cut it, the row as it was. On a phone "Work" gives way first, its icon and its
- * name to a screen reader staying, where that alone keeps the badge in the row. That it follows the
+ * name to a screen reader staying, where that alone keeps the badge in the row. Where it stands goes by
+ * the running time too, also by the minutes that a page was hidden for. That it follows the
  * window's width, and that the run's steps move it, is tests/work/estimate.spec.ts's, and the badge
  * itself src/components/shared/eta-badge.browser.test.tsx's.
  */
@@ -12,11 +13,13 @@ import { expect, test } from 'vitest';
 import { page, type Locator } from 'vitest/browser';
 import type { TimelineItem } from '@/hooks/use-timeline';
 import { boxOf } from 'pilot-ui/testing/boxes';
-import { stopClock } from 'pilot-ui/testing/clock';
+import { advance, setDate, stopClock } from 'pilot-ui/testing/clock';
+import { hidePage, showPage } from 'pilot-ui/testing/hiding';
+import { feedOf } from '@/testing/feed';
 import { drawn } from '@/testing/item-line';
 import { mount } from '@/testing/mount';
 import { OnTimeline } from '@/testing/on-timeline';
-import { estimate, item, work } from '@/testing/timeline';
+import { estimate, item, timeline, work } from '@/testing/timeline';
 
 type Work = NonNullable<TimelineItem['work']>;
 
@@ -110,5 +113,56 @@ for (const [width, what, expected] of [
       expect(boxOf(eta).top).toBeGreaterThanOrEqual(boxOf(kind).bottom - 1);
       expect(Math.abs(boxOf(eta).left - boxOf(head).left)).toBeLessThanOrEqual(0.5);
     }
+  });
+}
+
+for (const { where, window, wide, tight } of [
+  { where: 'off a phone', window: 1280, wide: 760, tight: { row: false, work: true } },
+  { where: 'on a phone', window: 599, wide: 599, tight: { row: true, work: false } },
+]) {
+  test(`${where}, in a page hidden and shown again, it stands as the time that ran meanwhile leaves it room, at the width the head had`, async () => {
+    await page.viewport(window, 844);
+    stopClock(Date.parse(STARTED));
+    const running = (minutes: number) => timeline([item({ kind: 'work', form: 'work', title: 'Running slice 049', work: work({ estimate: estimate({ minutes }) }) })]);
+    const { screen, redraw } = await feedOf({ data: running(10) });
+    const [head, kind, time, eta] = ['item.head', 'item.kind', 'work.running', 'work.eta'].map((part) => screen.getByTestId(`timeline.${part}`));
+    const look = () => ({ row: boxOf(eta).top < boxOf(kind).bottom, work: boxOf(kind.css('.kind-label')).width > PHONE_ZOOM });
+    const roomy = { row: true, work: true };
+    await expect.element(time).toHaveTextContent('0m');
+    /** The timeline `width` pixels wide, its head measured in that. */
+    const stage = screen.css('.stage').element() as HTMLElement;
+    const inWidth = async (width: number) => {
+      stage.style.width = `${width}px`;
+      await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+    };
+    // The least width, to 10 px, that has the badge in the row beside the kind's word.
+    let width = wide;
+    await inWidth(width);
+    while (look().row && look().work) await inWidth((width -= 10));
+    await inWidth(width + 10);
+    expect(look()).toEqual(roomy);
+    const was = boxOf(head).width;
+
+    await hidePage();
+    await advance(65 * 60_000);
+    await showPage();
+    await expect.element(time).toHaveTextContent('1h 5m');
+    expect(look()).toEqual(tight);
+    expect(boxOf(head).width).toBe(was);
+
+    await hidePage();
+    setDate(Date.parse(STARTED));
+    await advance(15_000);
+    await showPage();
+    await expect.element(time).toHaveTextContent('0m');
+    expect(look()).toEqual(roomy);
+
+    // Nothing of it is touched while the page is hidden.
+    const { className } = head.element();
+    await hidePage();
+    await redraw({ data: running(11) });
+    expect(head.element().className).toBe(className);
+    await showPage();
+    expect(look()).toEqual(roomy);
   });
 }

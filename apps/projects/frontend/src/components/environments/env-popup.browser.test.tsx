@@ -1,14 +1,17 @@
 /**
  * A row of the Environments popup (F177.4): one line, its state's icon in the state's colour, its
- * name, or its id in mono where it has none, and a managed one's "M" at its end. Which rows its two
+ * name, or its id in mono where it has none, and a managed one's "M" at its end; and the question under a
+ * row's button, which goes with the list as Create's view takes its place. Which rows its two
  * lists hold is env-list.test.ts's, a row's tooltip env-row.test.ts's, its buttons
  * env-buttons.browser.test.tsx's and its menu env-menu.browser.test.tsx's; that the rows are the
  * fleet's and follow it live is tests/chats/popup.spec.ts's.
  */
 
 import { expect, test } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import type { FleetEnvironment } from '@/lib/fleet';
 import { boxOf } from 'pilot-ui/testing/boxes';
+import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { envPopup } from '@/testing/env-popup';
 import { environment } from '@/testing/fleet';
 
@@ -58,4 +61,27 @@ test('a row: one line, the state’s icon, the name or the id in mono, a managed
   expect(document.activeElement).not.toBe(row.element());
   expect(menu.query()).toBeNull();
   await expect.element(root).toBeVisible();
+});
+
+test('the question under a row’s button goes as Create’s view takes the list’s place, and not as the page is hidden', async () => {
+  const { env, question, part } = await envPopup({
+    environments: [environment('lab-1', { status: 'starting' })],
+    acts: { warnings: () => Promise.resolve([]) },
+    create: () => <p>A new environment</p>,
+  });
+  const { row, button } = env('lab-1');
+  const ask = question('env.kill');
+  await row.hover();
+  await button('kill').click();
+  await expect.element(ask.root).toBeVisible();
+
+  await hidePage();
+  await showPage();
+  await expect.element(ask.root).toBeVisible();
+
+  // By the keyboard, since the question's layer takes a press.
+  (part('plus').element() as HTMLElement).focus();
+  await userEvent.keyboard('{Enter}');
+  await expect.element(part('body')).not.toBeVisible();
+  await expect.element(ask.root).not.toBeInTheDocument();
 });

@@ -1,12 +1,14 @@
 /**
  * The text field every answer and message is typed into (F115): one line at rest, growing with
  * what is typed to eight lines, or the chat's five, then scrolling, its window whole lines; sized
- * again when its width changes, as when the window turns or the panel opens beside it. Enter
+ * again when its width changes, as when the window turns or the panel opens beside it. In a page that
+ * is hidden it keeps its height, and a text that came meanwhile has its own once the page is shown. Enter
  * breaks the line and Ctrl+Enter (Cmd+Enter on a Mac) sends, where the field has one Send (F110).
  * While it has the focus, its parent, the row that holds what sends it, is kept in view.
  */
 
 import { useCallback, useImperativeHandle, useLayoutEffect, useRef, type KeyboardEvent, type Ref } from 'react';
+import { hasSize, SizeObserver } from 'pilot-ui';
 import { cn } from '@/lib/utils';
 
 const LINES = 8;
@@ -52,9 +54,13 @@ export function TextField({
   const field = useRef<HTMLTextAreaElement>(null);
   useImperativeHandle(ref, () => field.current!, []);
 
+  // The width its height was read at last, 0 while a text has none yet, having come where nothing has a size.
+  const width = useRef(0);
   // Its height is its text's, up to its lines; read again as its text changes and as its width does.
   const size = useCallback(() => {
     const element = field.current!;
+    width.current = element.offsetWidth;
+    if (!hasSize(element)) return;
     const style = getComputedStyle(element);
     const frame = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
     const most = lines * parseFloat(style.lineHeight) + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + frame;
@@ -72,13 +78,11 @@ export function TextField({
 
   useLayoutEffect(() => {
     const element = field.current!;
-    let width = element.offsetWidth;
     let frame = 0;
     // Sized in the next frame: a height set inside the observer's callback is a resize it would
     // have to report in the same frame, which the browser reports as an error instead.
-    const observer = new ResizeObserver(() => {
-      if (element.offsetWidth === width) return;
-      width = element.offsetWidth;
+    const observer = new SizeObserver(() => {
+      if (element.offsetWidth === width.current) return;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(size);
     });

@@ -4,7 +4,7 @@
  * pinning as an arrival grows the inner wrapper — a reply streaming in token by token, a tool's
  * result, a fold settling. The reader scrolling up stops the pinning until they scroll back down.
  *
- * A `ResizeObserver` on the wrapper's border box covers first paint and every later change, its
+ * An observer of the wrapper's border box covers first paint and every later change, its
  * padding's too: the chat's is the height of the composer over its foot (project-chat.tsx), so
  * that a composer growing as it is typed in keeps a pinned view at its end. The reader's own
  * open or close of something in it (use-own-growth.ts) is not pinned: the view stays where it
@@ -24,13 +24,16 @@
  * looks just like a scroll up. DesignAssistant's hook let go there. A scroll down into the bottom
  * picks the pinning up again.
  *
+ * In a page that is hidden nothing has a size, and the view goes to its end as the page is shown. A
+ * scroll whose event comes only after the hiding is read then too, ahead of that.
+ *
  * It answers whether it pins now, `stuck`. In test mode each pin is the `ui_state`
  * `<scope>.scroll`, `{scrollTop, reason}`, the first `initial` and a shorter view's `shrink`, and
  * each change of pinning `<scope>.sticky`, `{stuck}`.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BAR_PRESS, useInView } from 'pilot-ui';
+import { BAR_PRESS, hasSize, SizeObserver, useInView } from 'pilot-ui';
 import { useOwnGrowth } from '@/hooks/use-own-growth';
 import { isTestMode } from '@/lib/config/test-mode';
 import { endUiState } from '@/lib/test/ui-state';
@@ -49,9 +52,10 @@ const distance = (container: HTMLElement) => container.scrollHeight - container.
 
 /**
  * Follows the reader's own input on `container`, which lets go of the bottom, or picks it up again
- * by a scroll down into it; answers what takes its listeners off.
+ * by a scroll down into it; answers what takes its listeners off, and what reads a scroll that came
+ * where the container had no size, once it has one.
  */
-function followInput(container: HTMLElement, inViewRef: React.RefObject<boolean>, setStuck: (stuck: boolean) => void): () => void {
+function followInput(container: HTMLElement, inViewRef: React.RefObject<boolean>, setStuck: (stuck: boolean) => void): { off: () => void; readScroll: () => void } {
   let held = 0;
   let lastTop = container.scrollTop;
   // The reader asks to go up, and the chat scrolls at all. (The wheel's scroll can come before
@@ -62,12 +66,22 @@ function followInput(container: HTMLElement, inViewRef: React.RefObject<boolean>
 
   // A drag decides by where it is; otherwise only a scroll down into the bottom picks the pinning
   // up again, for a smooth scroll up starts out near the bottom too.
-  const onScroll = () => {
+  const follow = (dragged: boolean) => {
     const top = container.scrollTop;
     const near = distance(container) <= STICKY_THRESHOLD_PX;
-    if (held > 0) setStuck(near);
+    if (dragged) setStuck(near);
     else if (near && top > lastTop) setStuck(true);
     lastTop = top;
+  };
+  // The scroll that is still to be read, none while there is none.
+  let unread: { dragged: boolean } | null = null;
+  const onScroll = () => {
+    if (hasSize(container)) follow(held > 0);
+    else unread = { dragged: held > 0 };
+  };
+  const readScroll = () => {
+    if (unread !== null) follow(unread.dragged);
+    unread = null;
   };
   const onWheel = (e: WheelEvent) => {
     if (e.deltaY < 0) up();
@@ -92,7 +106,7 @@ function followInput(container: HTMLElement, inViewRef: React.RefObject<boolean>
   window.addEventListener('touchend', release);
   window.addEventListener('touchcancel', release);
   window.addEventListener('keydown', onKey);
-  return () => {
+  const off = () => {
     container.removeEventListener('scroll', onScroll);
     container.removeEventListener('wheel', onWheel);
     container.removeEventListener('pointerdown', press);
@@ -104,6 +118,7 @@ function followInput(container: HTMLElement, inViewRef: React.RefObject<boolean>
     window.removeEventListener('touchcancel', release);
     window.removeEventListener('keydown', onKey);
   };
+  return { off, readScroll };
 }
 
 export function useStickyBottom(
@@ -137,14 +152,14 @@ export function useStickyBottom(
   const pinToBottom = useCallback(
     (reason: 'initial' | 'resize' | 'shrink' | 'stick') => {
       const container = containerRef.current;
-      if (!container) return;
+      if (!container || !hasSize(container)) return;
       container.scrollTop = container.scrollHeight;
       if (isTestMode()) endUiState(`${scope}.scroll`, { scrollTop: container.scrollTop, reason });
     },
     [containerRef, scope],
   );
 
-  /** Pins to the bottom now and resumes pinning: the reader sent a message. */
+  /** Pins to the bottom, now or as the page is shown, and resumes pinning: the reader sent a message. */
   const stick = useCallback(() => {
     setStuck(true);
     pinToBottom('stick');
@@ -158,9 +173,10 @@ export function useStickyBottom(
     const wrapper = wrapperRef.current;
     if (!container || !wrapper) return;
 
-    const offInput = followInput(container, inViewRef, setStuck);
+    const { off, readScroll } = followInput(container, inViewRef, setStuck);
     let width = wrapper.offsetWidth;
-    const observer = new ResizeObserver(() => {
+    const observer = new SizeObserver(() => {
+      readScroll();
       const reflowed = wrapper.offsetWidth !== width;
       width = wrapper.offsetWidth;
       if (own() && !reflowed) {
@@ -177,7 +193,7 @@ export function useStickyBottom(
     });
     observer.observe(wrapper, { box: 'border-box' });
     let height = container.clientHeight;
-    const view = new ResizeObserver(() => {
+    const view = new SizeObserver(() => {
       const shorter = container.clientHeight < height;
       height = container.clientHeight;
       if (shorter && stickToBottomRef.current) pinToBottom('shrink');
@@ -185,7 +201,7 @@ export function useStickyBottom(
     view.observe(container);
 
     return () => {
-      offInput();
+      off();
       observer.disconnect();
       view.disconnect();
     };

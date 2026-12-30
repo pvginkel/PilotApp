@@ -21,6 +21,7 @@ import { linker } from '@/lib/links';
 import type { StepMark } from '@/lib/utils/status-labels';
 import { boxOf, scrolled, textsOf, underMiddle } from 'pilot-ui/testing/boxes';
 import { cssColour } from 'pilot-ui/testing/colours';
+import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { mount } from '@/testing/mount';
 import { inProgressLook, stepLook } from '@/testing/plan';
 
@@ -117,6 +118,24 @@ function whyLook(row: Locator) {
 }
 
 describe('A button of steps', () => {
+  test('gives way to its step’s name’s first letters, a step that came while the page was hidden to its own, not to nothing', async () => {
+    const least = (screen: Screen) => (screen.css('.steps-anchor').element() as HTMLElement).style.minWidth;
+    const steps = (title: string) => <Plan steps={[step('a', 'now', { title })]} />;
+    const screen = await mount(steps('Go'));
+    const short = least(screen);
+    await screen.rerender(steps('Import the recipes of the last three years'));
+    const long = least(screen);
+    expect(parseFloat(long)).toBeGreaterThan(parseFloat(short));
+
+    await screen.rerender(steps('Go'));
+    expect(least(screen)).toBe(short);
+    await hidePage();
+    await screen.rerender(steps('Import the recipes of the last three years'));
+    expect(least(screen)).toBe(short);
+    await showPage();
+    expect(least(screen)).toBe(long);
+  });
+
   for (const [steps, parts, title] of [
     [
       [step('a', 'done'), step('b', 'now'), step('c'), step('d', 'now')],

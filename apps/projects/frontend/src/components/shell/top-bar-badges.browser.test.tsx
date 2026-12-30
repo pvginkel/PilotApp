@@ -2,7 +2,7 @@
  * The gold bar's badges in the top bar (F125, F111): after the screens' tabs, on the bar's middle,
  * the project list and the centre right under the bar as without them; and where the bar is too
  * short for the tabs and every badge, the badges give way first ("Badges first", F175.1), each its
- * icon alone. What a badge says is gold-bar-look.browser.test.tsx's and gold-bar.browser.test.tsx's,
+ * icon alone, as before in a page that is hidden and shown again. What a badge says is gold-bar-look.browser.test.tsx's and gold-bar.browser.test.tsx's,
  * and that the bar has them as the conditions turn, tests/shell/gold-bar.spec.ts's.
  */
 
@@ -19,6 +19,7 @@ import type { Condition } from '@/hooks/use-conditions';
 import type { Screens } from '@/hooks/use-screens';
 import { boxOf } from 'pilot-ui/testing/boxes';
 import { stopClock } from 'pilot-ui/testing/clock';
+import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { FIVE_HOUR_HALT, OUTAGE, THAT_AFTERNOON, weekHalt } from '@/testing/conditions';
 import { mount } from '@/testing/mount';
 import { person } from '@/testing/people';
@@ -31,9 +32,9 @@ const SCREENS: Screens = {
 const nothing = () => undefined;
 
 /** The frame off a phone under these conditions, every part of the top bar in it, the drawer's toggle where asked for. */
-async function frame(conditions: Condition[], { toggle = false } = {}) {
+async function frame(first: Condition[], { toggle = false } = {}) {
   stopClock(THAT_AFTERNOON);
-  const screen = await mount(
+  const under = (conditions: Condition[]) => (
     <WindowFrame>
       <div className="screen-stack">
         <TopBarFrame
@@ -48,10 +49,13 @@ async function frame(conditions: Condition[], { toggle = false } = {}) {
           {null}
         </DeskBody>
       </div>
-    </WindowFrame>,
+    </WindowFrame>
   );
+  const screen = await mount(under(first));
   const badges = screen.getByTestId('shell.gold-badges');
   return {
+    /** Draws it anew under other conditions. */
+    redraw: (conditions: Condition[]) => screen.rerender(under(conditions)),
     bar: screen.getByTestId('app-shell.topbar'),
     tabs: screen.getByTestId('shell.screens'),
     side: screen.getByTestId('shell.side'),
@@ -100,5 +104,31 @@ describe('The gold bar’s badges', () => {
     // Room again: the words.
     await page.viewport(Math.ceil(need) + 10, 800);
     await expect.poll(() => words().every((width) => width > 100)).toBe(true);
+  });
+
+  test('stand with their words or as their icons alone, as the bar has the room, in a page hidden and shown again under other conditions', async () => {
+    await page.viewport(1199, 800);
+    const { bar, words, redraw } = await frame([weekHalt()], { toggle: true });
+    const whole = () => words().every((width) => width > 100);
+    const { className } = bar.css('.gold-badges').element();
+    expect(whole()).toBe(true);
+    await hidePage();
+    expect(bar.css('.gold-badges').element().className).toBe(className);
+    await showPage();
+    expect(whole()).toBe(true);
+
+    // Room for the one badge's words, and not for two.
+    await page.viewport(Math.ceil(1199 - boxOf(bar.css('.spacer')).width) + 20, 800);
+    await expect.poll(whole).toBe(true);
+    await hidePage();
+    await redraw([weekHalt(), FIVE_HOUR_HALT]);
+    await showPage();
+    expect(words()).toEqual([1, 1]);
+
+    await hidePage();
+    await redraw([weekHalt()]);
+    await showPage();
+    expect(words()).toHaveLength(1);
+    expect(whole()).toBe(true);
   });
 });

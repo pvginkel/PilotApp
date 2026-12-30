@@ -3,12 +3,15 @@
  * turn's reply, Pilot and its time under it: a long brief is cut after its first eight lines, Show more
  * over the end of the last; opened whole where it stood, Show less after its last word cuts it again,
  * each taking the focus from the other; a short message, a Resume's, stands whole before the turn it
- * starts, the turn before it closing on its time. That the turns are read as they come is
+ * starts, the turn before it closing on its time; and a page that is hidden and shown again leaves the
+ * cut as it was. That the turns are read as they come is
  * tests/work/session-log/turns.spec.ts's.
  */
 
 import { expect, test } from 'vitest';
+import { page } from 'vitest/browser';
 import { boxOf, scrolled, textsOf } from 'pilot-ui/testing/boxes';
+import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { ended, recordsOf, said } from '@/testing/chat-lines';
 import { logOf, sentTurns } from '@/testing/session-log';
 import { work } from '@/testing/timeline';
@@ -78,4 +81,32 @@ test('stands before its turn’s reply, before it has one too, and a Resume’s,
   expect(second.getByTestId('session-log.sent.text.more').query()).toBeNull();
   await expect.element(second.getByTestId('chat.text')).toHaveTextContent('There are two stylesheets.');
   await expect.element(turns.first().getByTestId('session-log.turn-end')).toMatchTextContent(/^11:00 · Stopped$/);
+});
+
+test('in a page hidden and shown again a brief is cut as it was, one that came meanwhile too, and stands whole where another window has the room', async () => {
+  const { redraw, sentTexts, more } = await logOf({ work: work(), sent: sentTurns(BRIEF) });
+  await expect.element(more).toBeVisible();
+  const [button, was] = [more.element(), boxOf(sentTexts)];
+
+  await hidePage();
+  expect(more.query()).toBe(button);
+  await showPage();
+  expect(more.query()).toBe(button);
+  expect(boxOf(sentTexts)).toEqual(was);
+
+  await redraw({ work: work(), sent: sentTurns('continue') });
+  await expect.element(more).not.toBeInTheDocument();
+  await hidePage();
+  await redraw({ work: work(), sent: sentTurns(BRIEF) });
+  await showPage();
+  await expect.element(more).toBeVisible();
+
+  // More than eight lines on a phone, and fewer in a wide window.
+  await page.viewport(390, 844);
+  await redraw({ work: work(), sent: sentTurns('Read the next stylesheet and name the rules that nothing of the page draws by any more. '.repeat(6)) });
+  await expect.element(more).toBeVisible();
+  await hidePage();
+  await page.viewport(1280, 720);
+  await showPage();
+  await expect.element(more).not.toBeInTheDocument();
 });

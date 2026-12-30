@@ -34,6 +34,10 @@
  * whatever its height; a block's own section's heading where it has one, else the block's top; the
  * flash on the block or the item, a jump's, which an arrival's is not (F185.7).
  *
+ * In a page that is hidden it has no size: it stands as it was, and as the page is shown it goes to its
+ * end where it follows that, and counts what is open above it. A scroll whose event comes only after the
+ * hiding is read then.
+ *
  * The timeline reads and writes, and its feed draws what was read and takes the writes as its own
  * calls.
  */
@@ -41,7 +45,7 @@
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { ArrowDown, ArrowUp, Flag, TriangleAlert } from 'lucide-react';
-import { cssPx, pageZoom, ScrollBar, smoothly } from 'pilot-ui';
+import { cssPx, hasSize, pageZoom, ScrollBar, SizeObserver, smoothly } from 'pilot-ui';
 import { LinkedText } from '@/components/shared/linked-text';
 import { Time } from '@/components/shared/time';
 import { ConversationItem } from '@/components/timeline/conversation';
@@ -132,13 +136,18 @@ export const Feed = memo(function Feed({ data, reading, readAgain, muted, writes
   const released = useRef(false);
   // Where the timeline last put itself, at its end.
   const pinned = useRef<number | null>(null);
+  // It was scrolled, and had no size as the event came.
+  const unread = useRef(false);
+  // Each of these measures nothing without a size: the observer below hears that there is one again.
   const toEnd = () => {
     const element = feed.current!;
+    if (!hasSize(element)) return;
     element.scrollTop = element.scrollHeight;
     pinned.current = element.scrollTop;
   };
   const countAbove = () => {
     const element = feed.current!;
+    if (!hasSize(element)) return;
     // In the window's pixels, the page's lengths zoomed to them.
     const zoom = pageZoom();
     const top = element.getBoundingClientRect().top + pins.current!.offsetHeight * zoom;
@@ -147,13 +156,18 @@ export const Feed = memo(function Feed({ data, reading, readAgain, muted, writes
       .map((article) => article.dataset.itemId!);
     setAbove((current) => (same(current, ids) ? current : ids));
   };
-  const onScroll = () => {
+  const readScroll = () => {
     const element = feed.current!;
+    unread.current = !hasSize(element);
+    if (unread.current) return;
     released.current = false;
     // A scroll event reports where the timeline stands once the frame is laid out, after the head
     // above it may have been drawn: one where the timeline put itself is its own, not the reader's.
     atEnd.current =
       element.scrollTop === pinned.current || element.scrollHeight - element.scrollTop - element.clientHeight < END_SLACK;
+  };
+  const onScroll = () => {
+    readScroll();
     countAbove();
   };
   const articleOf = (id: string) =>
@@ -217,7 +231,8 @@ export const Feed = memo(function Feed({ data, reading, readAgain, muted, writes
     const element = feed.current!;
     const column = inner.current!;
     let width = column.offsetWidth;
-    const observer = new ResizeObserver(() => {
+    const observer = new SizeObserver(() => {
+      if (unread.current) readScroll();
       const reflowed = column.offsetWidth !== width;
       width = column.offsetWidth;
       if (own() && !reflowed) {

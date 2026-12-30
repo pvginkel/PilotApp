@@ -23,7 +23,7 @@
 
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Archive, Bot, Flag } from 'lucide-react';
-import { Avatar, cssPx } from 'pilot-ui';
+import { Avatar, cssPx, onceSized, SizeObserver } from 'pilot-ui';
 import { Autopilot } from '@/components/projects/autopilot';
 import { NotesButton } from '@/components/projects/plan-notes';
 import { StepButton } from '@/components/projects/plan-popover';
@@ -190,27 +190,31 @@ const NAME_FLOOR = 250;
 /**
  * Sets the name's floor, `--name-floor` (project-head.css), from the name measured whole: no CSS
  * width is the lesser of a length and the content's. Its width keeps its fraction, which
- * `scrollWidth` rounds away, and is rounded up, so that a name held at its own width is never cut.
+ * `scrollWidth` rounds away, and is rounded up, so that a name held at its own width is never cut. A name
+ * that comes in a page that is hidden is measured as the page is shown.
  */
 function useNameFloor(name: string) {
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     const element = heading.current!;
-    element.style.removeProperty('--name-floor');
-    // Its content's width, unpressed, read before the browser paints it so.
-    element.style.flex = 'none';
-    element.style.width = 'max-content';
-    const whole = Math.ceil(cssPx(element.getBoundingClientRect().width));
-    element.style.removeProperty('flex');
-    element.style.removeProperty('width');
-    element.style.setProperty('--name-floor', `${Math.min(NAME_FLOOR, whole)}px`);
+    return onceSized(element, () => {
+      element.style.removeProperty('--name-floor');
+      // Its content's width, unpressed, read before the browser paints it so.
+      element.style.flex = 'none';
+      element.style.width = 'max-content';
+      const whole = Math.ceil(cssPx(element.getBoundingClientRect().width));
+      element.style.removeProperty('flex');
+      element.style.removeProperty('width');
+      element.style.setProperty('--name-floor', `${Math.min(NAME_FLOOR, whole)}px`);
+    });
   }, [name]);
   return heading;
 }
 
 /**
  * Stands the head in its two rows while its last part, the menu, runs past it in one: measured in one
- * row whenever the head's width or its parts change.
+ * row whenever the head's width or its parts change, and where the head has no size, in a page that is
+ * hidden, as that is shown.
  */
 function useRows(head: HTMLElement | null): void {
   useLayoutEffect(() => {
@@ -223,24 +227,31 @@ function useRows(head: HTMLElement | null): void {
     };
     // The parent's width is the head's, and its height stays as the head stacks: an observer of the
     // head would be told, within the frame, of the height it just changed.
-    const resized = new ResizeObserver(fit);
+    const resized = new SizeObserver(fit);
     resized.observe(head.parentElement!);
-    const changed = new MutationObserver(fit);
+    // As the page is shown, it is measured after the name's and the step's least widths, which wait for
+    // that too.
+    let letGo = () => {};
+    const changed = new MutationObserver(() => {
+      letGo();
+      letGo = onceSized(head, fit);
+    });
     changed.observe(head, { childList: true, subtree: true, characterData: true });
     return () => {
+      letGo();
       resized.disconnect();
       changed.disconnect();
     };
   }, [head]);
 }
 
-/** The element's width, as the window and its neighbours change it; null until it is first measured. */
+/** The element's width, as the window and its neighbours change it, and the last it had in a page that is hidden; null until it is first measured. */
 function useWidth(element: HTMLElement | null): number | null {
   const [width, setWidth] = useState<number | null>(null);
   useLayoutEffect(() => {
     if (element === null) return;
     // The observer reports the width when it starts, and again on every change.
-    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    const observer = new SizeObserver(([entry]) => setWidth(entry.contentRect.width));
     observer.observe(element);
     return () => observer.disconnect();
   }, [element]);

@@ -3,7 +3,8 @@
  * to its floor, 250 px or its own width where that is less, the step's name down to its own, then the
  * members, folding to the first avatars and a count; then standing in its two rows, a tab open under
  * it or not, and in one again as its parts let it. The rest keeps its size, the step button no wider
- * than 350 px, each part clear of the next and the menu inside the head. Each head is as wide as the
+ * than 350 px, each part clear of the next and the menu inside the head; and so in a page that is hidden
+ * and shown again. Each head is as wide as the
  * app's is beside the project list and the side panel, in a window of the size told; that the page
  * leaves it what they do not take is src/components/panel/panel-divider-share.browser.test.tsx's, a
  * phone's head tight-phone-head.browser.test.tsx's.
@@ -18,6 +19,7 @@ import type { TabLine } from '@/hooks/use-doc-tabs';
 import type { ProjectHead } from '@/hooks/use-projects';
 import { linker } from '@/lib/links';
 import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
+import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { mount } from '@/testing/mount';
 import { newTabs } from '@/testing/new-tabs';
 import { planNote, planTask } from '@/testing/plan';
@@ -402,5 +404,51 @@ describe('A tight head in its two rows', () => {
     clear(head);
     expect(twoRows(head)).toBe(true);
     expect(boxOf(tabs).top).toBeCloseTo(boxOf(head.root).bottom, 0);
+  });
+});
+
+describe('A tight head in a page hidden and shown again', () => {
+  /** What gives way in it: its rows, its names' widths and how many of its members show. */
+  const look = (head: Head) => ({
+    rows: twoRows(head) ? 2 : 1,
+    name: Math.round(width(head.name)),
+    step: Math.round(width(head.stepName)),
+    members: head.avatars.elements().length,
+  });
+  const LONG = { name: 'Camping in the hills has a long name that runs on', ticket: 'RB-1207', members: SIX, tasks: [LONG_STEP] };
+  const SHORT = { ...LONG, name: 'Hut', tasks: [planTask('a', 'in_progress', { title: 'Go' })] };
+
+  // In the first the names' floors decide the rows: with the least widths of the short ones, one row would do.
+  test.each([500, 620, 720, 760])('stands as it did, and at %i px as on a page in sight where its names came meanwhile', async (wide) => {
+    const inSight = [];
+    for (const over of [LONG, SHORT]) {
+      const head = await headOf(over, wide);
+      const stood = look(head);
+      const { className } = head.root.element();
+      await hidePage();
+      expect(head.root.element().className).toBe(className);
+      expect(head.avatars.elements()).toHaveLength(stood.members);
+      await showPage();
+      expect(look(head)).toEqual(stood);
+      inSight.push(stood);
+      await head.screen.unmount();
+    }
+
+    const head = await headOf(SHORT, wide);
+    for (const [index, now] of [LONG, SHORT].entries()) {
+      await hidePage();
+      await head.redraw({ now });
+      await showPage();
+      await settled();
+      expect(look(head)).toEqual(inSight[index]);
+      clear(head);
+    }
+    await head.screen.unmount();
+
+    await hidePage();
+    const later = await headOf(LONG, wide);
+    await showPage();
+    await settled();
+    expect(look(later)).toEqual(inSight[0]);
   });
 });

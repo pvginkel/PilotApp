@@ -9,7 +9,7 @@
  */
 
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
-import { cssPx, ScrollBar } from 'pilot-ui';
+import { cssPx, hasSize, ScrollBar, SizeObserver } from 'pilot-ui';
 import { ProjectChat } from '@/components/chat/project-chat';
 import { DocumentsTab, NewDocumentsTab } from '@/components/panel/documents-tab';
 import { DraftEmpty, DraftTab } from '@/components/panel/draft-tab';
@@ -209,7 +209,7 @@ function ChatDot({ projectId }: { projectId: string }) {
   return unread && <span className="unread" role="img" aria-label="Unread reply" data-testid="panel.tab.chat.unread" />;
 }
 
-/** The panel's head, lined up with the project's: its height, and its tab's baseline on the name's. */
+/** The panel's head, lined up with the project's: its height, and its tab's baseline on the name's; as it was in a page that is hidden, where the project's has no size. */
 export function useAlignedHead(head: HTMLElement | null): RefObject<HTMLDivElement | null> {
   const panelHead = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -234,8 +234,8 @@ export function useAlignedHead(head: HTMLElement | null): RefObject<HTMLDivEleme
       const pad = parseFloat(getComputedStyle(tab).paddingTop);
       own.style.setProperty('--tab-top', `${Math.max(0, pad + cssPx(want - now))}px`);
     };
-    align();
-    const observer = new ResizeObserver(align);
+    if (hasSize(head)) align();
+    const observer = new SizeObserver(align);
     observer.observe(head);
     return () => {
       observer.disconnect();

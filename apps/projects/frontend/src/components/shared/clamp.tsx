@@ -1,11 +1,13 @@
 /**
  * A long text clamped: cut after its first `lines` lines, Show more over the end of the last
  * one, and once opened whole, Show less after its last word, which cuts it again. A text that fits
- * shows whole, with neither. Both are buttons, so that a scrolling view takes what they open or
- * close for the reader's own (use-own-growth.ts); the one pressed hands the focus to the other.
+ * shows whole, with neither. In a page that is hidden it stays as it was. Both are buttons, so that a
+ * scrolling view takes what they open or close for the reader's own (use-own-growth.ts); the one
+ * pressed hands the focus to the other.
  */
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { SizeObserver } from 'pilot-ui';
 import { cn } from '@/lib/utils';
 
 export function Clamp({ lines, children, testId }: { lines: number; children: ReactNode; testId: string }) {
@@ -20,7 +22,7 @@ export function Clamp({ lines, children, testId }: { lines: number; children: Re
     const element = box.current!;
     // The observer reports the box's size when it starts, and again on every change, a narrower
     // window's included; what it cuts is what its box does not show.
-    const observer = new ResizeObserver(() => setLong(element.scrollHeight > element.clientHeight));
+    const observer = new SizeObserver(() => setLong(element.scrollHeight > element.clientHeight));
     observer.observe(element);
     return () => observer.disconnect();
   }, [open]);
