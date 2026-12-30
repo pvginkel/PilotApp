@@ -2,8 +2,8 @@
  * The box of Pilot's questions to a document's writer and the reply, in the document opened (F52.2):
  * its head's stamps, each question after its block's id, the reply per question where it kept the
  * headings asked for and whole where it did not, and each question awaiting it until then. The
- * document opened at the box's address goes to it, flashed, as an asked block's mark in the document
- * does, at once under reduced motion. The address itself, and the reply joining the open page, are
+ * document opened at the box's address goes to it, flashed, in a page that is hidden as that is shown, as
+ * an asked block's mark in the document does, at once under reduced motion. The address itself, and the reply joining the open page, are
  * tests/work/clarification.spec.ts's; a heading in the reply is clarification.browser.test.tsx's.
  */
 
@@ -13,6 +13,7 @@ import type { ItemDocument } from '@/hooks/use-document';
 import type { TimelineItem } from '@/hooks/use-timeline';
 import { formatTime } from '@/lib/utils/time-format';
 import { scrolled, textsOf } from 'pilot-ui/testing/boxes';
+import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { documentOf, sheetOf } from '@/testing/sheet';
 import { block, option, prose } from '@/testing/timeline';
 
@@ -46,7 +47,7 @@ const kit = (over: Partial<TimelineItem>) =>
 async function opened(given: Parameters<typeof sheetOf>[0]) {
   await page.viewport(1280, 480);
   await commands.desktopScreen();
-  const { screen, block: at } = await sheetOf(given);
+  const { screen, block: at, redraw } = await sheetOf(given);
   const part = (name: string) => screen.getByTestId(`overlay.clarification${name}`);
   return {
     body: screen.getByTestId('overlay.body'),
@@ -65,6 +66,8 @@ async function opened(given: Parameters<typeof sheetOf>[0]) {
     },
     markOf: (id: string) => at(id).root.getByTestId('timeline.block.writer-asked'),
     address: screen.getByTestId('address'),
+    screen,
+    redraw,
   };
 }
 
@@ -135,6 +138,33 @@ describe('The document goes to the box and flashes it', () => {
     await expect.element(box).toHaveClass('flash');
     await expect.element(box).toBeInViewport();
     expect(scrolled(body).top).toBeGreaterThan(0);
+  });
+
+  test('as a page that was hidden is shown, where it opened there meanwhile, once', async () => {
+    const inSight = await opened({ data: kit(asked), box: true });
+    const { top } = scrolled(inSight.body);
+    await inSight.screen.unmount();
+
+    const { body, box, redraw } = await opened({ data: kit(asked) });
+    await hidePage();
+    await redraw({ box: true });
+    await showPage();
+    expect(scrolled(body).top).toBe(top);
+    await expect.element(box).toHaveClass('flash');
+
+    body.element().scrollTo({ top: 0 });
+    await hidePage();
+    await redraw({ box: true });
+    await showPage();
+    expect(scrolled(body).top).toBe(0);
+
+    // Gone to anew, and left again before the page is shown.
+    await redraw({ box: false });
+    await hidePage();
+    await redraw({ box: true });
+    await redraw({ box: false });
+    await showPage();
+    expect(scrolled(body).top).toBe(0);
   });
 
   test('from an asked block’s mark, a button there that leads nowhere, at once under reduced motion', async () => {

@@ -3,11 +3,11 @@
  * plan's own behind a button in the head's icon group while it has any (F2.7), a step's under it
  * in the plan popover once the step is pressed (F3.6), each with the link icon and Discuss at the
  * end of its summary's first line, which put the note into the chat (F187.1, F187.2). A plan
- * note's link lands on it (F185.6): the plan's own opens the head's notes at it, flashed (F185.7);
- * a step's is the plan's (`plan-popover.tsx`).
+ * note's link lands on it (F185.6): the plan's own opens the head's notes at it, flashed (F185.7), in
+ * a page that is hidden as that is shown; a step's is the plan's (`plan-popover.tsx`).
  */
 
-import { useLayoutEffect, useRef, useState, type AnimationEvent } from 'react';
+import { useLayoutEffect, useState, type AnimationEvent } from 'react';
 import { StickyNote } from 'lucide-react';
 import { Popover } from 'pilot-ui';
 import { DiscussPair } from '@/components/chat/discuss-button';
@@ -15,6 +15,7 @@ import { toMiddle } from '@/components/overlay/scroll-to';
 import { LinkedText } from '@/components/shared/linked-text';
 import { useFlashes, type Flashing } from '@/components/timeline/flash';
 import { isOwnNote, noteKey, usePlanPlace, type PlanPlace } from '@/hooks/use-plan-place';
+import { usePopoverBody } from '@/hooks/use-popover-body';
 import type { ProjectHead } from '@/hooks/use-projects';
 import { cn } from '@/lib/utils';
 
@@ -63,7 +64,7 @@ export function NotesButton({ projectId, notes }: { projectId: string; notes: No
   const { place, reached } = usePlanPlace(projectId);
   const [open, setOpen] = useState(false);
   const flashes = useFlashes();
-  const body = useRef<HTMLElement | null>(null);
+  const { onOpened, onceOpened } = usePopoverBody(open);
   const goal = place !== null && isOwnNote(place) ? place : null;
   // The plan's own note a link lands on: the notes open, the note at their middle, flashed.
   const [seen, setSeen] = useState<PlanPlace | null>(null);
@@ -72,13 +73,15 @@ export function NotesButton({ projectId, notes }: { projectId: string; notes: No
     if (goal !== null) setOpen(true);
   }
   useLayoutEffect(() => {
-    if (goal === null || !open || body.current === null) return;
-    const note = body.current.querySelector(`[data-note-id="${CSS.escape(goal.note!)}"]`);
-    if (note !== null) {
-      toMiddle(body.current, note);
-      flashes.flash(noteKey(goal.note!));
-    }
-    reached(goal);
+    if (goal === null || !open) return undefined;
+    return onceOpened((list) => {
+      const note = list.querySelector(`[data-note-id="${CSS.escape(goal.note!)}"]`);
+      if (note !== null) {
+        toMiddle(list, note);
+        flashes.flash(noteKey(goal.note!));
+      }
+      reached(goal);
+    });
   });
   if (notes.length === 0) return null;
   return (
@@ -89,9 +92,7 @@ export function NotesButton({ projectId, notes }: { projectId: string; notes: No
       testId="project.notes"
       open={open}
       onOpenChange={setOpen}
-      onOpened={(popover) => {
-        body.current = popover;
-      }}
+      onOpened={onOpened}
       trigger={({ open: shown, toggle }) => (
         <button
           type="button"

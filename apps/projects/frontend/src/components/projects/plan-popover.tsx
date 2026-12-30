@@ -6,16 +6,18 @@
  * (F3.7), opened as the popover is, at its step in progress. A plan task's link lands on it
  * (F185.6): the plan opens, the popover off a phone and the Plan tab on one, its step's row at its
  * middle, flashed (F185.7); a plan note's on a step, its step opened among those open, the note at the middle,
- * flashed; and a link to what is gone from the plan opens the plan alone.
+ * flashed; and a link to what is gone from the plan opens the plan alone. In a page that is hidden the plan
+ * goes to its step in progress, and then to where a link lands, as the page is shown.
  */
 
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { ScrollBar } from 'pilot-ui';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { onceSized, ScrollBar } from 'pilot-ui';
 import { toMiddle } from '@/components/overlay/scroll-to';
 import { showCurrentStep, StepRing, StepRow, StepsButton, stepsTooltip, type Step } from '@/components/shared/steps-button';
 import { useFlashes } from '@/components/timeline/flash';
 import { useOpenSteps, type OpenSteps } from '@/hooks/use-open-steps';
 import { isOwnNote, noteKey, usePlanPlace, type PlanPlace } from '@/hooks/use-plan-place';
+import { usePopoverBody, type OnceMeasured } from '@/hooks/use-popover-body';
 import type { ProjectHead } from '@/hooks/use-projects';
 import { planStepMark, type StepMark } from '@/lib/utils/status-labels';
 
@@ -33,9 +35,9 @@ const stepsOf = (tasks: Task[], opened: OpenSteps): Step[] =>
 /**
  * The plan's steps going to the place a landing put in the project's plan, its own note the head's
  * notes': the plan opened by `onOpen` and, a note under a step gone to, its step among the `opened`;
- * once `open`, the row or the note at the middle of `list`, flashed.
+ * once `open`, and its list can be measured, `onceMeasured`, the row or the note at the list's middle, flashed.
  */
-function usePlanGoTo(projectId: string, opened: OpenSteps, open: boolean, onOpen: () => void, list: RefObject<HTMLElement | null>) {
+function usePlanGoTo(projectId: string, opened: OpenSteps, open: boolean, onOpen: () => void, onceMeasured: OnceMeasured) {
   const { place, reached } = usePlanPlace(projectId);
   const flashes = useFlashes();
   const goal = place !== null && !isOwnNote(place) ? place : null;
@@ -45,11 +47,11 @@ function usePlanGoTo(projectId: string, opened: OpenSteps, open: boolean, onOpen
     if (goal !== null) onOpen();
   }
   useLayoutEffect(() => {
-    if (goal === null || !open) return;
+    if (goal === null || !open) return undefined;
     if (goal.note !== null && !opened.steps.has(goal.step!)) {
       // The note is drawn, and gone to, once its step is open.
       opened.show(goal.step!);
-      return;
+      return undefined;
     }
     const at =
       goal.note !== null
@@ -57,21 +59,23 @@ function usePlanGoTo(projectId: string, opened: OpenSteps, open: boolean, onOpen
         : goal.step !== null
           ? { key: goal.step, selector: `[data-step-id="${CSS.escape(goal.step)}"]` }
           : null;
-    const target = at === null ? null : list.current!.querySelector(at.selector);
-    if (target !== null) {
-      toMiddle(list.current!, target);
-      flashes.flash(at!.key);
-    }
-    reached(goal);
+    return onceMeasured((list) => {
+      const target = at === null ? null : list.querySelector(at.selector);
+      if (target !== null) {
+        toMiddle(list, target);
+        flashes.flash(at!.key);
+      }
+      reached(goal);
+    });
   });
   return flashes;
 }
 
 export function StepButton({ projectId, tasks }: { projectId: string; tasks: Task[] }) {
   const [open, setOpen] = useState(false);
-  const body = useRef<HTMLElement | null>(null);
+  const { onOpened, onceOpened } = usePopoverBody(open);
   const opened = useOpenSteps(projectId);
-  const flashes = usePlanGoTo(projectId, opened, open, () => setOpen(true), body);
+  const flashes = usePlanGoTo(projectId, opened, open, () => setOpen(true), onceOpened);
   return (
     <StepsButton
       steps={stepsOf(tasks, opened)}
@@ -81,9 +85,7 @@ export function StepButton({ projectId, tasks }: { projectId: string; tasks: Tas
       popoverTestId="project.plan"
       open={open}
       onOpenChange={setOpen}
-      onOpened={(popover) => {
-        body.current = popover;
-      }}
+      onOpened={onOpened}
       flashes={flashes}
     />
   );
@@ -108,8 +110,9 @@ export function PlanPage({ projectId, tasks }: { projectId: string; tasks: Task[
   const steps = stepsOf(tasks, opened);
   const done = steps.filter((step) => step.mark === 'done').length;
   const page = useRef<HTMLElement>(null);
-  useLayoutEffect(() => showCurrentStep(page.current!), []);
-  const flashes = usePlanGoTo(projectId, opened, true, () => undefined, page);
+  useLayoutEffect(() => onceSized(page.current!, () => showCurrentStep(page.current!)), []);
+  const onceMeasured: OnceMeasured = useCallback((then) => onceSized(page.current!, () => then(page.current!)), []);
+  const flashes = usePlanGoTo(projectId, opened, true, () => undefined, onceMeasured);
   return (
     <div className="plan-frame">
       <section ref={page} className="plan-page scroll-view" aria-label="The plan" data-testid="project.plan-page">

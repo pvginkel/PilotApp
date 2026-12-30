@@ -21,14 +21,14 @@
  * end, and not lying under a tab or the overlay, the chat is seen (F43). *In the chat* takes it to the
  * message that gave an answer (F42.3): the chats before loaded until the one holding it, the
  * pinning let go, the message scrolled into the middle of the view and flashed, and kept in its
- * place, as *load more* keeps the line in view, until the reader scrolls. On a phone it is the same
- * column (decision 12). `ProjectChat` reads and writes; what stands, and where the view goes, is
- * `ProjectChatView`'s.
+ * place, as *load more* keeps the line in view, until the reader scrolls; in a page that is hidden
+ * all of it as the page is shown. On a phone it is the same column (decision 12). `ProjectChat` reads
+ * and writes; what stands, and where the view goes, is `ProjectChatView`'s.
  */
 
 import { useCallback, useEffect, useMemo, useRef, type ComponentType, type ReactNode } from 'react';
 import { ChevronUp } from 'lucide-react';
-import { cssPx } from 'pilot-ui';
+import { cssPx, onceSized } from 'pilot-ui';
 import { useFlashes } from '@/components/timeline/flash';
 import { useChatReach } from '@/hooks/use-chat-reach';
 import { chatsChangedUnshown, useProjectChats, useSeenMark, type ChatRead, type SeenMark } from '@/hooks/use-chats';
@@ -133,15 +133,17 @@ export function ProjectChatView({
   const gone = useRef<ChatPlace | null>(null);
   const found = useCallback(
     (message: HTMLElement, seq: number) => {
-      if (place === null || gone.current === place) return;
-      gone.current = place;
       const box = container.current!;
-      const offset = () => cssPx(message.getBoundingClientRect().top - box.getBoundingClientRect().top);
-      unstick();
-      box.scrollTop += offset() - Math.max(0, (box.clientHeight - message.offsetHeight) / 2);
-      keep(message);
-      flash(messageKey(place.chat, seq));
-      reached(place);
+      return onceSized(box, () => {
+        if (place === null || gone.current === place) return;
+        gone.current = place;
+        const offset = () => cssPx(message.getBoundingClientRect().top - box.getBoundingClientRect().top);
+        unstick();
+        box.scrollTop += offset() - Math.max(0, (box.clientHeight - message.offsetHeight) / 2);
+        keep(message);
+        flash(messageKey(place.chat, seq));
+        reached(place);
+      });
     },
     [place, unstick, keep, flash, reached],
   );

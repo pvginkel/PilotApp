@@ -47,9 +47,9 @@ export interface ChatSectionProps {
   /** The line it draws where it closed. */
   closed: ClosedLine;
   people: ChatPeople;
-  /** The number of a record of the chat to go to: `onFound` is given the message of its turn, and that message's number. */
+  /** The number of a record of the chat to go to: `onFound` is given the message of its turn, and that message's number, and answers what calls its going there off. */
   goTo?: number;
-  onFound?: (message: HTMLElement, seq: number) => void;
+  onFound?: (message: HTMLElement, seq: number) => () => void;
   /** The messages flashing, by `messageKey`, and the end of one's flash. */
   flashing?: ReadonlySet<string>;
   onFlashed?: (key: string) => void;
@@ -119,9 +119,7 @@ export function ChatRecords({
     }
   }
   const targetMessage = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    if (target !== null) onFound?.(targetMessage.current!, target);
-  }, [target, onFound]);
+  useLayoutEffect(() => (target === null ? undefined : onFound?.(targetMessage.current!, target)), [target, onFound]);
 
   // A turn's day, by its message's time where it has one: the turns a divider stands over.
   const dividers = new Set<string>();

@@ -16,9 +16,9 @@
  * it shows afresh; in a page that is hidden its scroll is neither set back nor kept until the page is
  * shown. A segment in it goes to
  * its block in its body, which flashes (F33), and opened at a block it goes there once its body
- * draws it, and again at each press on the block's link; either opens the block's collapsed
- * section (F31.5), and lands on the section's heading where the block has a section of its own,
- * else on the block's top. Its head carries the link
+ * draws it, in a page that is hidden as that is shown, and again at each press on the block's link;
+ * either opens the block's collapsed section (F31.5), and lands on the section's heading where the
+ * block has a section of its own, else on the block's top. Its head carries the link
  * icon and Discuss, quoting what it shows (F187.1, F39.1), after Pilot's job on it and its Undo
  * where it has them (F28.10), its
  * buttons level with its title's first line, and its last line, where what it shows has one, an
@@ -39,7 +39,7 @@ import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, use
 import { flushSync } from 'react-dom';
 import { ArrowLeft } from 'lucide-react';
 import { focusLost, LAYERS, onceSized, PopSheet, ScrollBar, SizeObserver, smoothly, useEscape } from 'pilot-ui';
-import { scrollToIn } from '@/components/overlay/scroll-to';
+import { goOnceSized, scrollToIn } from '@/components/overlay/scroll-to';
 import { blockKey, FlashContext, GoToContext, useFlashes } from '@/components/timeline/flash';
 import { landingOf, SectionsContext, useSections } from '@/components/timeline/sections';
 import { DocTabContext } from '@/hooks/use-doc-tabs';
@@ -150,11 +150,13 @@ export function Overlay({
     [],
   );
   const blockIn = (blockId: string) => body.current!.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(blockId)}"]`);
-  // The block is drawn in the body.
+  // The block is drawn in the body. It answers the scroll made.
   const goTo = (itemId: string, blockId: string, behavior: ScrollBehavior = smoothly()) => {
-    const block = blockIn(blockId)!;
-    scrollToIn(body.current!, block, behavior, landingOf(body.current!, block));
+    const [scroller, block] = [body.current!, blockIn(blockId)!];
+    const scroll = () => scrollToIn(scroller, block, behavior, landingOf(scroller, block));
+    scroll();
     flash(blockKey(itemId, blockId));
+    return scroll;
   };
   const goToSegment = (itemId: string, blockId: string) => {
     // Its collapsed section opens first, so that the block is drawn to go to.
@@ -164,11 +166,13 @@ export function Overlay({
   // The block it was opened at, once gone to.
   const reached = useReached();
   useLayoutEffect(() => {
-    if (at === null) return;
+    if (at === null) return undefined;
     const key = blockKey(at.item, at.block);
-    if (reached.has(key, at.press) || blockIn(at.block) === null) return;
-    reached.set(key, at.press);
-    goTo(at.item, at.block, 'instant');
+    if (reached.has(key, at.press) || blockIn(at.block) === null) return undefined;
+    return goOnceSized(body.current!, () => {
+      reached.set(key, at.press);
+      return goTo(at.item, at.block, 'instant');
+    });
   });
 
   const held = (

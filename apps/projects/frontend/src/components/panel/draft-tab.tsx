@@ -5,13 +5,13 @@
  * Create project does with it. Before its first save it reads "Empty" and what it is for (the
  * mockup's `renderDraft`). A link in it to a document Pilot attached opens that at its address;
  * nothing else in it links (F47.3). An ask an effect line or a quote goes to is scrolled to, its
- * section's heading at the top where it has a section of its own, else its top, and flashed
- * (use-draft-place.ts). A read that fails says so (F113).
+ * section's heading at the top where it has a section of its own, else its top, and flashed, in a
+ * page that is hidden as that is shown (use-draft-place.ts). A read that fails says so (F113).
  */
 
 import { useEffect, useRef, type AnimationEvent } from 'react';
 import { Link } from '@tanstack/react-router';
-import { scrollToIn } from '@/components/overlay/scroll-to';
+import { goOnceSized, scrollToIn } from '@/components/overlay/scroll-to';
 import { Markdown, type DocumentLinkProps } from '@/components/shared/markdown';
 import { ProseOfContext } from '@/components/shared/prose-of';
 import { DraftBlock } from '@/components/timeline/block';
@@ -48,15 +48,24 @@ export function DraftSheet({ projectId, data, error, writes }: DraftSheetProps) 
   const sheet = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (place === null || data === undefined) return;
-    // An ask the draft no longer holds is gone to nowhere.
-    const block = sheet.current?.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(place.block)}"]`);
-    if (block) {
-      // The panel's body scrolls the tab (panel.tsx).
-      scrollToIn(block.closest<HTMLElement>('.scroll-view')!, block, 'instant', landingOf(sheet.current!, block));
-      flash(place.block);
+    if (place === null || data === undefined) return undefined;
+    // The panel's body scrolls the tab (panel.tsx).
+    const scroller = sheet.current?.closest<HTMLElement>('.scroll-view');
+    if (!scroller) {
+      reached(place);
+      return undefined;
     }
-    reached(place);
+    return goOnceSized(scroller, () => {
+      reached(place);
+      const drawn = sheet.current;
+      const block = drawn?.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(place.block)}"]`);
+      // An ask the draft no longer holds is gone to nowhere.
+      if (!drawn || !block) return undefined;
+      const scroll = () => scrollToIn(scroller, block, 'instant', landingOf(drawn, block));
+      scroll();
+      flash(place.block);
+      return scroll;
+    });
   }, [place, data, flash, reached]);
 
   if (error !== null) {

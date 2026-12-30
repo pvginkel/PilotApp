@@ -36,16 +36,17 @@
  *
  * In a page that is hidden it has no size: it stands as it was, and as the page is shown it goes to its
  * end where it follows that, and counts what is open above it. A scroll whose event comes only after the
- * hiding is read then.
+ * hiding is read then, and after both it goes to the address it was opened at meanwhile.
  *
  * The timeline reads and writes, and its feed draws what was read and takes the writes as its own
  * calls.
  */
 
-import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { ArrowDown, ArrowUp, Flag, TriangleAlert } from 'lucide-react';
 import { cssPx, hasSize, pageZoom, ScrollBar, SizeObserver, smoothly } from 'pilot-ui';
+import { goOnceSized } from '@/components/overlay/scroll-to';
 import { LinkedText } from '@/components/shared/linked-text';
 import { Time } from '@/components/shared/time';
 import { ConversationItem } from '@/components/timeline/conversation';
@@ -194,19 +195,21 @@ export const Feed = memo(function Feed({ data, reading, readAgain, muted, writes
   // An address jumps: a smooth scroll's first frames, still near the end, read as following it,
   // and the head drawn above the timeline in them would pin it back there. A segment glides.
   // A block of a folded item is laid out under the fold's cut, out of sight: its box is gone to.
+  // It answers the scroll made, none where the timeline draws no such item.
   const goTo = ({ item, block }: Omit<Address, 'press'>, behavior: ScrollBehavior = 'instant') => {
     const article = articleOf(item);
     if (article === null) {
       sayGone(GONE.item);
-      return;
+      return undefined;
     }
     const found =
       block === null || article.dataset.folded === 'true'
         ? null
         : article.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(block)}"]`);
-    if (found === null) scrollTo(article, behavior);
-    else scrollTo(found, behavior, landingOf(article, found));
+    const scroll = () => (found === null ? scrollTo(article, behavior) : scrollTo(found, behavior, landingOf(article, found)));
+    scroll();
     flash(found === null ? item : blockKey(item, block!));
+    return scroll;
   };
   const goToBlock = (item: string, block: string) => {
     // Its collapsed section opens first, so that the block is drawn to go to.
@@ -218,9 +221,6 @@ export const Feed = memo(function Feed({ data, reading, readAgain, muted, writes
     if (atEnd.current) toEnd();
     countAbove();
   }, [data]);
-
-  // After the pin to the end above, on every render.
-  useGoToAddress(address, data, readAgain, reading, goTo);
 
   // The timeline's own height changes, as when the head above it is drawn or the window is
   // resized, and nothing scrolls it: at its end, it stays there. Its content grows or shrinks: an
@@ -251,6 +251,10 @@ export const Feed = memo(function Feed({ data, reading, readAgain, muted, writes
     observer.observe(column);
     return () => observer.disconnect();
   }, [own]);
+
+  // On every render, after the pin to the end and after the observer: as a page that was hidden is
+  // shown, the observer made first is told first, and pins to the end ahead of what goes to an address.
+  useGoToAddress(feed, address, data, readAgain, reading, goTo);
 
   return (
     <div className="scroll-frame feed-frame">
@@ -321,13 +325,14 @@ export const Feed = memo(function Feed({ data, reading, readAgain, muted, writes
   );
 });
 
-/** Goes to the address the timeline is opened at, with `goTo`, on every render, once the timeline as read draws its item. */
+/** Goes to the address the timeline is opened at, with `goTo`, on every render, once the timeline as read draws its item and `feed`, which scrolls to it, has a size. */
 function useGoToAddress(
+  feed: RefObject<HTMLElement | null>,
   address: Address | null,
   data: TimelineData | undefined,
   readAgain: FeedProps['readAgain'],
   reading: boolean,
-  goTo: (address: Address) => void,
+  goTo: (address: Address) => (() => void) | undefined,
 ) {
   // The address last gone to: each is gone to once, when the timeline is read, or when it is opened
   // with the timeline on screen, and again at a later press (`use-reached.ts`).
@@ -340,20 +345,22 @@ function useGoToAddress(
     if (address === null) {
       reached.set(null, undefined);
       asked.current = null;
-      return;
+      return undefined;
     }
     const key = address.block === null ? address.item : blockKey(address.item, address.block);
-    if (data === undefined || reached.has(key, address.press)) return;
+    if (data === undefined || reached.has(key, address.press)) return undefined;
     if (!data.items.some((item) => item.id === address.item)) {
       if (asked.current?.key !== key) {
         const ask = { key };
         asked.current = ask;
         void readAgain().then(() => setLanded(ask));
       }
-      if (landed !== asked.current || reading) return;
+      if (landed !== asked.current || reading) return undefined;
     }
-    reached.set(key, address.press);
-    goTo(address);
+    return goOnceSized(feed.current!, () => {
+      reached.set(key, address.press);
+      return goTo(address);
+    });
   });
 }
 

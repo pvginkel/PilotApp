@@ -28,15 +28,15 @@
  * beyond, the full stamp its tooltip. The unread dot stands while the server says the chat holds a
  * reply the person has not seen and this page does not show it at its end (F178.5;
  * use-chat-acts.ts). Where a move of the rows moves the open chat's row, a message to it or to
- * another chat, the list scrolls as little as keeps it in view; a change of the find text is no
- * move. `ChatListFrame` is the list around its rows, `ChatRows` what stands in them and `ChatRow` a
- * row, each handed what the list has read.
+ * another chat, the list scrolls as little as keeps it in view, in a page that is hidden as that is
+ * shown; a change of the find text is no move. `ChatListFrame` is the list around its rows, `ChatRows`
+ * what stands in them and `ChatRow` a row, each handed what the list has read.
  */
 
 import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { useRouterState } from '@tanstack/react-router';
 import { ChevronDown, MessageSquarePlus } from 'lucide-react';
-import { Avatar, cssPx, ScrollBar } from 'pilot-ui';
+import { Avatar, cssPx, onceSized, ScrollBar } from 'pilot-ui';
 import { ChatMark } from '@/components/chats/chat-mark';
 import { ChatWhere } from '@/components/chats/chat-where';
 import { KubeCoderIcon } from '@/components/environments/env-icons';
@@ -231,12 +231,16 @@ function useOpenRowInView(list: Chats, open: string | null, pane: RefObject<HTML
   useLayoutEffect(() => {
     const before = was.current;
     was.current = { open, found: list.found, at };
-    if (at < 0 || before.at === at || before.open !== open || before.found !== list.found) return;
+    if (at < 0 || before.at === at || before.open !== open || before.found !== list.found) return undefined;
     const view = pane.current!;
-    const row = view.querySelector(`[data-chat-id="${open}"]`)!.getBoundingClientRect();
-    const frame = view.getBoundingClientRect();
-    if (row.top < frame.top) view.scrollBy({ top: cssPx(row.top - frame.top) });
-    else if (row.bottom > frame.bottom) view.scrollBy({ top: cssPx(row.bottom - frame.bottom) });
+    return onceSized(view, () => {
+      const row = view.querySelector(`[data-chat-id="${open}"]`)?.getBoundingClientRect();
+      // A read that failed while the page was hidden took the rows away.
+      if (row === undefined) return;
+      const frame = view.getBoundingClientRect();
+      if (row.top < frame.top) view.scrollBy({ top: cssPx(row.top - frame.top) });
+      else if (row.bottom > frame.bottom) view.scrollBy({ top: cssPx(row.bottom - frame.bottom) });
+    });
   }, [open, list.found, at, pane]);
 }
 

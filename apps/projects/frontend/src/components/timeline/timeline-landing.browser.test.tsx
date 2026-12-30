@@ -2,13 +2,15 @@
  * Where an address of the timeline lands (F97, F185.7): where reading starts, an item's top at the
  * top of the view, whatever its height, and a block's own section's heading where it has one, else
  * the block's top; the flash on the item or the block, never both. An address the timeline draws
- * nothing for leaves it at its end.
+ * nothing for leaves it at its end. In a page that is hidden it lands as the page is shown.
  */
 
 import { describe, expect, test } from 'vitest';
 import { commands, page } from 'vitest/browser';
 import type { BodyPart, TimelineItem } from '@/hooks/use-timeline';
+import { putUnsentText } from '@/hooks/use-unsent-text';
 import { boxOf } from 'pilot-ui/testing/boxes';
+import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { BLOCK_MARGIN, endFlash, feedOf, ITEM_MARGIN } from '@/testing/feed';
 import { newToasts } from '@/testing/mount';
 import { ADA } from '@/testing/on-timeline';
@@ -129,5 +131,117 @@ describe('A block’s address', () => {
     await expect.element(at.root).toBeInViewport();
     await expect.poll(() => at.topOf(at.root)).toBe(ITEM_MARGIN);
     await expect.element(at.block).not.toHaveClass('flash');
+  });
+});
+
+describe('In a page hidden and shown again', () => {
+  const headed = item({ id: 'trip', kind: 'document', title: 'The trip', body: HEADED, word_count: 20 });
+  const data = timeline([opening, headed, decision, ...notices]);
+  const at = (which: string, blockId: string | null = null, press?: number) => ({ item: which, block: blockId, press });
+  /** What flashes, each by its item's id or its block's. */
+  const flashing = (screen: Awaited<ReturnType<typeof feedOf>>['screen']) => screen.css('.flash').elements().map((each) => each.getAttribute('data-block-id') ?? each.getAttribute('data-item-id'));
+  const frames = () => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+
+  test('it lands as the page is shown where it does on a page in sight, at the last of two addresses alone, and once', async () => {
+    const { screen, item: box, root, topOf, fromEnd, scrollTop, redraw } = await feedOf({ data });
+    const heading = box('trip').getByRole('heading', { name: 'Which tent?' });
+    await expect.poll(fromEnd).toBeLessThan(2);
+    // In sight, in the draw that brings the address.
+    await redraw({ address: at('tent') });
+    expect(topOf(box('tent'))).toBe(ITEM_MARGIN);
+    await redraw({ address: at('trip', 'D1') });
+    expect(topOf(heading)).toBe(BLOCK_MARGIN);
+
+    await hidePage();
+    await redraw({ address: at('opening') });
+    await redraw({ address: at('tent') });
+    await showPage();
+    expect(topOf(box('tent'))).toBe(ITEM_MARGIN);
+    await expect.poll(() => flashing(screen)).toEqual(['tent']);
+
+    // The same thing at a later press; what came meanwhile stands over it.
+    await hidePage();
+    const more = timeline([opening, item({ id: 'n0', kind: 'notice', title: 'Notice 0', body: [prose('It rains.')] }), headed, decision, ...notices]);
+    await redraw({ address: at('trip', 'D1', 1) });
+    await redraw({ address: at('trip', 'D1', 2), data: more });
+    await showPage();
+    expect(topOf(heading)).toBe(BLOCK_MARGIN);
+    await expect.poll(() => flashing(screen)).toEqual(['D1']);
+
+    root.element().scrollTop = 40;
+    await hidePage();
+    await redraw({ address: at('trip', 'D1', 2), data: timeline([...more.items, item({ id: 'last', kind: 'notice', title: 'The last' })]) });
+    await showPage();
+    await frames();
+    expect(scrollTop()).toBe(40);
+  });
+
+  test.each([
+    { on: 'a desktop', window: [1280, 720], stood: 5 },
+    { on: 'a phone, whose timeline is at its very top then', window: [390, 844], stood: 0 },
+  ] as const)('one that comes with its address lands there and not at its end, on $on', async ({ window: [width, height], stood }) => {
+    await page.viewport(width, height);
+    const inSight = await feedOf({ data, address: at('opening') });
+    expect(inSight.scrollTop()).toBe(stood);
+    const top = inSight.topOf(inSight.item('opening'));
+    await inSight.screen.unmount();
+
+    // Its items there as it comes, and read later.
+    for (const first of [data, undefined]) {
+      await hidePage();
+      const { screen, item: box, topOf, scrollTop, redraw } = await feedOf({ data: first, address: at('opening') });
+      await redraw({ data });
+      await showPage();
+      await frames();
+      expect(topOf(box('opening'))).toBe(top);
+      expect(scrollTop()).toBe(stood);
+      await expect.poll(() => flashing(screen)).toEqual(['opening']);
+      // Nor does what comes take it to its end.
+      await redraw({ data: timeline([...data.items, item({ id: 'last', kind: 'notice', title: 'The last' })]) });
+      await frames();
+      expect(scrollTop()).toBe(stood);
+      await screen.unmount();
+    }
+  });
+
+  test('one that comes meanwhile stands at its item as on a page in sight, a text kept in the field over that too', async () => {
+    putUnsentText('lake/Q1/answer', 'The north shore,\nunder the trees,\nnot too far from the water,\nand near the shop.');
+    const lake = item({ id: 'lake', kind: 'question', title: 'Which lake?', body: [{ type: 'block', block: block({ id: 'Q1', kind: 'question' }) }] });
+    const asked = timeline([opening, lake, decision, ...notices]);
+    const inSight = await feedOf({ data: asked, address: at('tent') });
+    const [stood, height] = [inSight.scrollTop(), boxOf(inSight.item('lake')).height];
+    await inSight.screen.unmount();
+
+    await hidePage();
+    const { item: box, topOf, scrollTop } = await feedOf({ data: asked, address: at('tent') });
+    await showPage();
+    // The field has its text's height a frame later, and moves the item under it.
+    await expect.poll(() => boxOf(box('lake')).height).toBe(height);
+    expect(scrollTop()).toBe(stood);
+    expect(topOf(box('tent'))).toBe(ITEM_MARGIN);
+  });
+
+  test('an address left again before the page is shown is not gone to', async () => {
+    const { screen, fromEnd, redraw } = await feedOf({ data });
+    await expect.poll(fromEnd).toBeLessThan(2);
+    await hidePage();
+    await redraw({ address: at('tent') });
+    await redraw({ address: null });
+    await showPage();
+    await frames();
+    expect(fromEnd()).toBeLessThan(2);
+    expect(flashing(screen)).toEqual([]);
+  });
+
+  test('an address that the timeline draws nothing for leaves it at its end, which the toast says as the page is shown', async () => {
+    const toasts = newToasts();
+    const { screen, fromEnd, redraw } = await feedOf({ data }, { toasts });
+    await hidePage();
+    await redraw({ address: at('nowhere') });
+    await frames();
+    await showPage();
+    await expect.poll(() => toasts.showError.mock.calls.length).toBe(1);
+    expect(fromEnd()).toBeLessThan(2);
+    expect(flashing(screen)).toEqual([]);
   });
 });

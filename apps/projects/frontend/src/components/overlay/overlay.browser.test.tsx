@@ -17,7 +17,7 @@ import { DocTabContext, useDocTabs } from '@/hooks/use-doc-tabs';
 import { PhoneViewContext } from '@/hooks/use-phone-tab';
 import { ShownProjectContext } from '@/hooks/use-project-address';
 import type { DocTab } from '@/lib/browser-state';
-import { scrolled } from 'pilot-ui/testing/boxes';
+import { boxOf, scrolled } from 'pilot-ui/testing/boxes';
 import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { mount } from '@/testing/mount';
 import { AT_PROJECT } from '@/testing/on-timeline';
@@ -147,6 +147,27 @@ describe('A document’s tab', () => {
     await expect.element(screen.getByText('Paragraph 60 of the-long-trip.')).toBeInTheDocument();
     expect(end()).toBeGreaterThan(shown);
     expect(top()).toBe(shown);
+  });
+
+  test('opened again at a block in a page that is hidden goes there as that is shown, and not to where it was read', async () => {
+    await hidePage();
+    const screen = await mount(
+      <div className="flex h-window flex-col">
+        <div className="stage">
+          <DocTabContext value={{ close: () => undefined, scroll: 900, keep: () => undefined }}>
+            <Overlay showing="trip" at={{ item: 'trip', block: 'D1', press: 1 }} titles={<h2>The trip</h2>} foot={null} onClose={() => undefined}>
+              {paragraphs(20, 'the trip')}
+              <div data-block-id="D1">Which tent?</div>
+              {paragraphs(40, 'the way back')}
+            </Overlay>
+          </DocTabContext>
+        </div>
+      </div>,
+    );
+    await showPage();
+    const body = screen.getByTestId('overlay.body');
+    expect(boxOf(screen.css('[data-block-id="D1"]')).top).toBeCloseTo(boxOf(body).top, 0);
+    expect(scrolled(body).top).toBeGreaterThan(200);
   });
 
   test('keeps a scroll that the page was hidden right after: there as the page is shown, and as its tab is again', async () => {

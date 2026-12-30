@@ -1,27 +1,33 @@
 /**
  * A draft's Draft tab (F46.3) as its `project.md` is read: "Empty" before its first save, then its
  * title, its prose and its asks, Pilot's dots while his turn writes it and what Create project does
- * once none does; a read that fails says so in its place, and a later read draws the draft (F113).
+ * once none does; a read that fails says so in its place, and a later read draws the draft (F113). An ask
+ * gone to (F41) is at the tab's top, flashed, in a page that is hidden as that is shown.
  * That a save shows live and an ask is answered into `project.md` is tests/projects/draft-panel.spec.ts's.
  */
 
 import type { ComponentProps } from 'react';
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { DraftSheet } from '@/components/panel/draft-tab';
 import { ScrollingBody } from '@/components/panel/panel';
-import { textsOf } from 'pilot-ui/testing/boxes';
+import { goToDraftBlock } from '@/hooks/use-draft-place';
+import { putUnsentText } from '@/hooks/use-unsent-text';
+import { boxOf, scrolled, textsOf } from 'pilot-ui/testing/boxes';
+import { hidePage, showPage } from 'pilot-ui/testing/hiding';
+import { section } from '@/testing/document';
 import { draftOf, draftWrites } from '@/testing/draft';
 import { mount } from '@/testing/mount';
 import { InProject, PROJECT_ID } from '@/testing/on-timeline';
+import { block, prose } from '@/testing/timeline';
 
 type Read = Pick<ComponentProps<typeof DraftSheet>, 'data' | 'error'>;
 
 const EMPTY = 'Empty. Pilot writes the project here as you talk, and nothing is set up until you press Create project.';
 const FOOT = 'Change anything in the chat. Create project hands it to Pilot, which sets it up and starts the plan.';
 
-const tab = ({ data, error }: Read) => (
+const tab = ({ data, error }: Read, height?: number) => (
   <InProject>
-    <aside className="panel" style={{ width: 640 }}>
+    <aside className="panel" style={{ width: 640, height }}>
       <ScrollingBody>
         <DraftSheet projectId={PROJECT_ID} data={data} error={error} writes={draftWrites()} />
       </ScrollingBody>
@@ -29,12 +35,14 @@ const tab = ({ data, error }: Read) => (
   </InProject>
 );
 
-/** The tab by its parts, drawn again on the draft's next read. */
-async function draftTab(read: Read) {
-  const screen = await mount(tab(read));
+/** The tab by its parts, drawn again on the draft's next read; `height`, the panel's. */
+async function draftTab(read: Read, height?: number) {
+  const screen = await mount(tab(read, height));
   const part = (name: string) => screen.getByTestId(`panel.draft.${name}`);
   return {
-    redraw: (next: Read) => screen.rerender(tab(next)),
+    screen,
+    redraw: (next: Read) => screen.rerender(tab(next, height)),
+    body: screen.getByTestId('panel.body'),
     root: screen.getByTestId('panel.draft'),
     title: part('title'),
     /** Its prose, part by part, but for its title. */
@@ -80,4 +88,85 @@ test('says “The draft did not load” in the draft’s place while its latest 
   await at.redraw(read);
   await expect.element(at.title).toHaveTextContent('Summer trip');
   expect(at.failed.query()).toBeNull();
+});
+
+describe('An ask gone to', () => {
+  /** The draft, longer than the panel under its last ask too. */
+  const read = (over: Parameters<typeof draftOf>[0] = {}): Read => ({ data: draftOf({ body: [...draftOf().body, prose('We take the slow road. '.repeat(120))], ...over }), error: null });
+  /** The draft in a low panel, how far it is scrolled, and what flashes there. */
+  async function drafted(first: Read = read()) {
+    const at = await draftTab(first, 260);
+    return {
+      ...at,
+      top: () => scrolled(at.body).top,
+      /** How far the heading of an ask's section stands under the tab's top. */
+      under: (heading: string) => Math.round(boxOf(at.root.getByRole('heading', { name: heading })).top - boxOf(at.body).top),
+      flashing: () => at.root.css('.flash').elements().map((each) => each.getAttribute('data-block-id')),
+    };
+  }
+
+  test('stands at the tab’s top by its section’s heading, and as a page that was hidden is shown at the same place, the last of two alone and once', async () => {
+    const inSight = await drafted();
+    goToDraftBlock(PROJECT_ID, 'Q1');
+    await expect.poll(inSight.flashing).toEqual(['Q1']);
+    const [stood, under] = [inSight.top(), inSight.under('How many go?')];
+    expect(stood).toBeGreaterThan(100);
+    expect(under).toBeLessThan(100);
+    await inSight.screen.unmount();
+
+    const { redraw, top, flashing, body } = await drafted();
+    await hidePage();
+    goToDraftBlock(PROJECT_ID, 'D1');
+    goToDraftBlock(PROJECT_ID, 'Q1');
+    await redraw(read());
+    await showPage();
+    expect(top()).toBe(stood);
+    await expect.poll(flashing).toEqual(['Q1']);
+
+    body.element().scrollTo({ top: 0 });
+    await hidePage();
+    await redraw(read());
+    await showPage();
+    expect(top()).toBe(0);
+  });
+
+  test('of a draft that comes meanwhile stands there as on a page in sight, a text kept in the field over it too', async () => {
+    putUnsentText(`${PROJECT_ID}/project.md/Q1/answer`, 'Two of us,\nthe dog,\nand perhaps Ben,\nwho says on Friday.');
+    const asked = read({ body: [...draftOf().body, ...section('Who cooks?', block({ id: 'Q2', kind: 'question' })), prose('We take the slow road. '.repeat(120))] });
+    const inSight = await drafted(asked);
+    goToDraftBlock(PROJECT_ID, 'Q2');
+    await expect.poll(inSight.flashing).toEqual(['Q2']);
+    const [stood, under] = [inSight.top(), inSight.under('Who cooks?')];
+    await inSight.screen.unmount();
+
+    await hidePage();
+    goToDraftBlock(PROJECT_ID, 'Q2');
+    const later = await drafted({ data: undefined, error: null });
+    await later.redraw(asked);
+    await showPage();
+    // The field has its text's height a frame later, and moves the ask under it.
+    await expect.poll(later.top).toBe(stood);
+    expect(later.under('Who cooks?')).toBe(under);
+  });
+
+  test('that the draft lost before the page is shown, or whose draft did not load, is gone to nowhere', async () => {
+    const { redraw, top, failed, flashing } = await drafted();
+    await hidePage();
+    goToDraftBlock(PROJECT_ID, 'Q1');
+    await redraw(read());
+    await redraw(read({ body: draftOf().body.slice(0, 3) }));
+    await showPage();
+    expect(top()).toBe(0);
+
+    await hidePage();
+    goToDraftBlock(PROJECT_ID, 'Q1');
+    const last = read();
+    await redraw(last);
+    await redraw({ ...last, error: new Error('Refused') });
+    await showPage();
+    await expect.element(failed).toBeVisible();
+    await redraw(last);
+    expect(top()).toBe(0);
+    expect(flashing()).toEqual([]);
+  });
 });

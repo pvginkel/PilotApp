@@ -4,15 +4,16 @@
  * definition chat in its place, never closed; then a tab per document in the order they opened,
  * each with its icon, its title cut short to the tab's widths and whole in its tooltip, and its
  * cross, the middle button closing it too; *Close all* at the line's far right. Where the tabs do
- * not fit, the line scrolls, the tab showing scrolled into it. The line's model is
- * `use-doc-tabs.ts`. `DocTabLine` is the line itself and `TabFace` a document's tab in it, whose
- * title and icon come from what the tab reads.
+ * not fit, the line scrolls, the tab showing scrolled into it, in a page that is hidden as that is
+ * shown. The line's model is `use-doc-tabs.ts`. `DocTabLine` is the line itself and `TabFace` a
+ * document's tab in it, whose title and icon come from what the tab reads.
  */
 
 import { useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { flushSync } from 'react-dom';
 import { BookOpen, BookText, CopyX, FileText, List, MessageSquare, NotebookText, Paperclip, X, type LucideIcon } from 'lucide-react';
+import { onceSized } from 'pilot-ui';
 import { attachmentTextQuery } from '@/hooks/use-attachment';
 import { TIMELINE, type TabLine } from '@/hooks/use-doc-tabs';
 import { hungById, titleOf } from '@/hooks/use-timeline';
@@ -57,10 +58,12 @@ export function DocTabLine({ draft, line, tab: drawTab }: DocTabLineProps) {
   useLayoutEffect(() => {
     const element = row.current;
     const shown = element?.querySelector<HTMLElement>('.dtab.on');
-    if (!element || !shown) return;
-    if (shown.offsetLeft < element.scrollLeft || shown.offsetLeft + shown.offsetWidth > element.scrollLeft + element.clientWidth) {
-      element.scrollLeft = shown.offsetLeft - (element.clientWidth - shown.offsetWidth) / 2;
-    }
+    if (!element || !shown) return undefined;
+    return onceSized(element, () => {
+      if (shown.offsetLeft < element.scrollLeft || shown.offsetLeft + shown.offsetWidth > element.scrollLeft + element.clientWidth) {
+        element.scrollLeft = shown.offsetLeft - (element.clientWidth - shown.offsetWidth) / 2;
+      }
+    });
   }, [on, tabs.length]);
   // A cross takes its tab away under the focus: the tab showing then has it.
   const close = (key: string) => {

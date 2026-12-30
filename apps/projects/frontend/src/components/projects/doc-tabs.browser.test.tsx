@@ -3,7 +3,7 @@
  * documents open in their order, the timeline before them, one already open its one tab; what
  * closing a tab shows, by its cross, the middle button and *Close all*; the line under the head on
  * its tint, what the tab showing shows in the timeline's place, and the line scrolling where its tabs
- * do not fit; a draft's first tab its Chat; a line the browser kept by its tabs' addresses (P-261);
+ * do not fit, in a page that is hidden as that is shown; a draft's first tab its Chat; a line the browser kept by its tabs' addresses (P-261);
  * and where the focus goes as a tab opens, shows and closes. That each kind of tab has its title as
  * the app reads it, that the bar holds an item's link while its document's tab shows, and what a
  * reload and a project's row bring back are tests/projects/doc-tabs.spec.ts's.
@@ -22,7 +22,7 @@ import { DocTabLine, TabFace } from '@/components/projects/doc-tabs';
 import { ProjectFrame } from '@/components/projects/project-frame';
 import { ProjectHeadFrame } from '@/components/projects/project-head';
 import { Feed } from '@/components/timeline/timeline';
-import { DocTabContext, TabMovesContext, useDocTabs } from '@/hooks/use-doc-tabs';
+import { DocTabContext, TabMovesContext, TIMELINE, useDocTabs, type TabLine } from '@/hooks/use-doc-tabs';
 import type { ItemDocument } from '@/hooks/use-document';
 import { ShownProjectContext } from '@/hooks/use-project-address';
 import { titleOf } from '@/hooks/use-timeline';
@@ -31,6 +31,7 @@ import { boxOf } from 'pilot-ui/testing/boxes';
 import { cssColour } from 'pilot-ui/testing/colours';
 import { PITCH, TENT, trip, VAN } from '@/testing/document';
 import { held } from 'pilot-ui/testing/held';
+import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { mount } from '@/testing/mount';
 import { ADA, AT_PROJECT, InProject, PROJECT_ID } from '@/testing/on-timeline';
 import { own } from '@/testing/own';
@@ -259,6 +260,35 @@ describe('The line', () => {
 
     expect(boxOf(closeAll).right).toBeLessThanOrEqual(boxOf(line).right);
     expect(boxOf(closeAll).left).toBeGreaterThanOrEqual(boxOf(row).right);
+  });
+
+  test('in a page that is hidden it has the tab showing in its middle as the page is shown, the last of two alone, and once', async () => {
+    const tabs = Array.from({ length: 30 }, (_, index) => tabOf(`d${index}`));
+    const moves: Omit<TabLine, 'tabs' | 'on'> = { show: () => undefined, close: () => undefined, closeAll: () => undefined, shown: () => ({ close: () => undefined, scroll: 0, keep: () => undefined }) };
+    const line = (on: string) => <DocTabLine draft={false} line={{ ...moves, tabs, on }} tab={(each) => <TabFace {...each} title={each.tab.id!} icon={FileText} />} />;
+    const screen = await mount(line(TIMELINE));
+    const row = screen.css('.doc-tabs-row');
+    /** How far the middle of the tab showing stands from the line's. */
+    const offMiddle = () => {
+      const [on, box] = [boxOf(screen.css('.dtab.on')), boxOf(row)];
+      return on.left + on.width / 2 - (box.left + box.width / 2);
+    };
+    expect(row.element().scrollLeft).toBe(0);
+    // In sight, in the draw that shows it.
+    await screen.rerender(line(tabs[12].key));
+    expect(offMiddle()).toBeCloseTo(0, 0);
+
+    await hidePage();
+    await screen.rerender(line(tabs[2].key));
+    await screen.rerender(line(tabs[20].key));
+    await showPage();
+    expect(offMiddle()).toBeCloseTo(0, 0);
+
+    row.element().scrollLeft = 0;
+    await hidePage();
+    await screen.rerender(line(tabs[20].key));
+    await showPage();
+    expect(row.element().scrollLeft).toBe(0);
   });
 
   test('kept by its tabs’ addresses still opens: each tab shows at the project’s own address, and the line is kept by its tabs’ paths from then', async () => {

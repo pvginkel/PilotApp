@@ -4,7 +4,8 @@
  * under reduced motion, and an answered block fills its own, the document *Unsent*; *Send answers*
  * asks over the tab and closes it once sent (F28.4), where a review's Reviewed leaves it open; and one
  * done reads *Done* in its head and its foot, its text as Done fixed it with neither Pilot's dots nor
- * *Edited* (F13.3), its answers closed (F31.2). Its head's three lines are document-head.browser.test.tsx's,
+ * *Edited* (F13.3), its answers closed (F31.2). Opened at a block in a page that is hidden, it goes there
+ * as the page is shown. Its head's three lines are document-head.browser.test.tsx's,
  * its tab in a project's line tests/projects/doc-tabs.spec.ts's and its view phone-views.spec.ts's there.
  */
 
@@ -12,8 +13,10 @@ import { describe, expect, test, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import { DEFERRED, type TimelineItem } from '@/hooks/use-timeline';
 import type { TimelineWrites } from '@/hooks/use-timeline-writes';
+import { putUnsentText } from '@/hooks/use-unsent-text';
 import { formatTime } from '@/lib/utils/time-format';
 import { boxOf, scrolled, textsOf } from 'pilot-ui/testing/boxes';
+import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { documentIn, PITCH, TENT, trip, VAN } from '@/testing/document';
 import { feedOf } from '@/testing/feed';
 import { ADA } from '@/testing/on-timeline';
@@ -46,6 +49,76 @@ test('a segment goes to its block in the tab, at once under reduced motion, and 
   expect(boxOf(van).top).toBeGreaterThanOrEqual(boxOf(body).top);
   expect(boxOf(van).top).toBeLessThan(boxOf(body).bottom);
   await expect.element(under.blockAt('A1').root).not.toHaveClass('flash');
+});
+
+describe('Opened at a block in a page that is hidden and shown again', () => {
+  // Long enough under its last block for that to stand at the top of the view too.
+  const data = documentOf({ id: 'trip', body: trip({ end: 'We pack on Thursday. '.repeat(120) }) });
+  /** The document in a low window, by its body and how far it is scrolled. */
+  async function opened(given: Partial<Parameters<typeof sheetOf>[0]> = {}) {
+    await page.viewport(1280, 420);
+    await commands.desktopScreen();
+    const { screen, block: at, redraw } = await sheetOf({ data, ...given });
+    const body = screen.getByTestId('overlay.body');
+    return { screen, redraw, body, at: (id: string) => at(id).root, top: () => scrolled(body).top, flashing: () => screen.css('.flash').elements().map((each) => each.getAttribute('data-block-id')) };
+  }
+
+  test('it goes there as the page is shown, where a page in sight does, at the last of two blocks alone and once', async () => {
+    const inSight = await opened();
+    // In the draw that brings the address.
+    await inSight.redraw({ block: 'A1' });
+    const van = inSight.top();
+    await inSight.redraw({ block: 'Q1' });
+    const pitch = inSight.top();
+    expect(pitch).toBeGreaterThan(0);
+    expect(van).toBeGreaterThan(pitch + 100);
+    await inSight.screen.unmount();
+
+    const { redraw, body, top, flashing } = await opened();
+    await hidePage();
+    await redraw({ block: 'Q1' });
+    await redraw({ block: 'A1' });
+    await showPage();
+    expect(top()).toBe(van);
+    await expect.poll(flashing).toEqual(['A1']);
+
+    // Read elsewhere, and drawn again, it goes nowhere until the next press.
+    body.element().scrollTo({ top: 0 });
+    await hidePage();
+    await redraw({ block: 'A1' });
+    await showPage();
+    expect(top()).toBe(0);
+    await hidePage();
+    await redraw({ block: 'A1', press: 1 });
+    await showPage();
+    expect(top()).toBe(van);
+  });
+
+  test('one that opens meanwhile, its read after it, stands there as on a page in sight, a text kept in a field over the block too', async () => {
+    putUnsentText('trip/Q1/answer', 'By the lake,\nunder the trees,\nnot too far from the water,\nand near the shop.');
+    const inSight = await opened({ block: 'A1' });
+    const [van, at] = [inSight.top(), boxOf(inSight.at('A1')).top];
+    await inSight.screen.unmount();
+
+    await hidePage();
+    const { redraw, top, at: blockAt, flashing } = await opened({ data: documentOf({ id: 'trip', body: null, file_name: 'trip.md', awaiting_read: true }), block: 'A1' });
+    await redraw({ data, block: 'A1' });
+    await showPage();
+    // The field has its text's height a frame later, and moves the block.
+    await expect.poll(top).toBe(van);
+    expect(boxOf(blockAt('A1')).top).toBe(at);
+    await expect.poll(flashing).toEqual(['A1']);
+  });
+
+  test('one left again before the page is shown is not gone to', async () => {
+    const { redraw, top, flashing } = await opened();
+    await hidePage();
+    await redraw({ block: 'A1' });
+    await redraw({ block: null });
+    await showPage();
+    expect(top()).toBe(0);
+    expect(flashing()).toEqual([]);
+  });
 });
 
 test('an answered block fills its segment in the head and has the document read Unsent', async () => {
