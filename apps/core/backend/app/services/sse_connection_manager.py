@@ -9,9 +9,11 @@ every connection its ``Target`` names. There is no implicit broadcast.
 Key responsibilities:
 - The registry: one connection per request_id, a new one replacing the old
 - Identity: the subject a connection is bound to, and the local admin
-- Subscriptions: the channels a connection takes events from
+- Subscriptions: the channels a connection takes events from, those that its
+  stream asked for from its registration on
 - Delivery: a bounded queue per connection; a full one (a browser that has
   stalled) closes that connection, and the browser reconnects
+- ``close_all``, after which every browser opens its stream again
 - Observers notified on connect and disconnect
 - On ``PREPARE_SHUTDOWN``, every connection closed, so every stream ends
 
@@ -22,7 +24,7 @@ lock; observers are called and frames queued outside it.
 import json
 import logging
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from queue import Full, Queue
 from typing import Any, Literal
@@ -118,16 +120,21 @@ class ConnectionInfo:
     local_admin: bool = False
 
 
-def format_event_frame(event_name: str, event_data: dict[str, Any]) -> str:
+def format_event_frame(
+    event_name: str, event_data: Any, channel: str | None = None
+) -> str:
     """Format a domain event as the browser receives it.
 
     An unnamed message whose data is the envelope
     ``{"type": <event name>, "payload": <data>}``, so the frontend's single
-    ``onmessage`` handler receives every event. No ``id:``, no ``retry:``.
+    ``onmessage`` handler receives every event. One that came by a channel has
+    ``"channel": <its name>`` too, by which the browser knows who in the page
+    asked for it. No ``id:``, no ``retry:``.
     """
+    by = "" if channel is None else f',"channel":{json.dumps(channel)}'
     return (
         f'data: {{"type":{json.dumps(event_name)},'
-        f'"payload":{json.dumps(event_data)}}}\n\n'
+        f'"payload":{json.dumps(event_data)}{by}}}\n\n'
     )
 
 
@@ -145,12 +152,13 @@ class SSEConnection:
         subject: str | None,
         *,
         local_admin: bool,
+        channels: Iterable[str],
         max_frames: int,
     ) -> None:
         self.request_id = request_id
         self.subject = subject
         self.local_admin = local_admin
-        self.channels: set[str] = set()
+        self.channels = set(channels)
         # Formatted frames; None wakes a reader blocked on an empty queue
         # when the connection closes
         self._frames: Queue[str | None] = Queue(maxsize=max_frames)
@@ -266,13 +274,18 @@ class SSEConnectionManager:
             self._on_disconnect_callbacks.append(callback)
 
     def on_connect(
-        self, request_id: str, subject: str | None, *, local_admin: bool = False
+        self,
+        request_id: str,
+        subject: str | None,
+        *,
+        local_admin: bool = False,
+        channels: Iterable[str] = (),
     ) -> SSEConnection:
         """Register a new connection, bound to its identity, and notify observers.
 
         A connection already registered under the request_id is replaced and
         closed, so its stream ends; the new one starts with this identity and
-        no subscriptions. Registration and binding happen under one lock,
+        these channels alone. Registration and binding happen under one lock,
         before the observers fire, so an observer already reaches the new
         connection through ``Target.subject``.
 
@@ -288,6 +301,8 @@ class SSEConnectionManager:
                 the stream route decides this; a subject string alone,
                 ``local-user`` included, never makes a connection the local
                 admin's.
+            channels: The channels it is subscribed to from the start, so that
+                it misses no event of theirs from its first frame on
 
         Returns:
             The connection, for the stream to read and to pass to
@@ -297,6 +312,7 @@ class SSEConnectionManager:
             request_id,
             subject,
             local_admin=local_admin,
+            channels=channels,
             max_frames=self.queue_max_frames,
         )
 
@@ -366,6 +382,19 @@ class SSEConnectionManager:
             connection: The connection ``on_connect`` returned
         """
         self._remove(connection)
+
+    def close_all(self) -> int:
+        """Close and remove every connection, so that each browser opens its
+        stream again and reads its data anew. What is still queued goes with it.
+
+        Returns:
+            How many there were
+        """
+        with self._lock:
+            connections = list(self._connections.values())
+        for connection in connections:
+            self._remove(connection)
+        return len(connections)
 
     def _remove(self, connection: SSEConnection, reason: str | None = None) -> bool:
         """Close a connection, unregister it if current, and notify observers.
@@ -515,7 +544,7 @@ class SSEConnectionManager:
         """Subscribe a connection to a channel, for ``Target.channel``.
 
         The subscription goes with the connection; a connection that
-        replaces it under the same request_id starts with none. Channel
+        replaces it under the same request_id starts with its own. Channel
         names are the app's: the manager interprets none.
 
         Args:
@@ -553,7 +582,7 @@ class SSEConnectionManager:
     def send_event(
         self,
         target: Target,
-        event_data: dict[str, Any],
+        event_data: Any,
         event_name: str,
         service_type: str,
     ) -> bool:
@@ -567,7 +596,8 @@ class SSEConnectionManager:
                 default and no implicit broadcast.
             event_data: Event payload (will be JSON-serialized)
             event_name: SSE event name
-            service_type: Service type for metrics ("task" or "version")
+            service_type: Service type for metrics ("task", "version" or
+                "channel")
 
         Returns:
             True if at least one connection took the event, False otherwise
@@ -599,7 +629,11 @@ class SSEConnectionManager:
                 )
             return False
 
-        frame = format_event_frame(event_name, event_data)
+        frame = format_event_frame(
+            event_name,
+            event_data,
+            channel=target.value if target.kind == "channel" else None,
+        )
 
         success_count = 0
         stalled: list[SSEConnection] = []
