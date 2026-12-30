@@ -1,0 +1,58 @@
+"""Each of the two servers that Core runs on, on a port of its own: a stage's, by what
+`run.py` makes it with, and Flask's own, which the dev stack and the suites run."""
+
+import threading
+import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from typing import Any
+
+from waitress.wasyncore import dispatcher
+from werkzeug.serving import make_server
+
+from app.utils.production_server import make_production_server
+
+THREADS = 4
+"""How many the stage's server has here. Flask's own makes one for each connection."""
+
+
+def until(there: Callable[[], bool], what: str = "it") -> None:
+    deadline = time.monotonic() + 15
+    while not there():
+        assert time.monotonic() < deadline, f"{what} did not come in time"
+        time.sleep(0.005)
+
+
+@contextmanager
+def on_the_stages_server(app: Any) -> Iterator[str]:
+    """Gives the address."""
+    server: Any = make_production_server(app, host="127.0.0.1", port=0, threads=THREADS)
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.effective_port}"
+    finally:
+        # Its own thread closes it, behind the answers that are on their way: another one
+        # would take the sockets away from under it.
+        server.trigger.pull_trigger(lambda: dispatcher.close(server))
+        until(lambda: not server.active_channels, "the end of the connections")
+        server.trigger.pull_trigger(server.trigger.close)
+        thread.join()
+        server.task_dispatcher.shutdown()
+
+
+@contextmanager
+def on_flasks_own_server(app: Any) -> Iterator[str]:
+    """Gives the address."""
+    server = make_server("127.0.0.1", 0, app, threaded=True)
+    thread = threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.port}"
+    finally:
+        server.shutdown()
+        thread.join()
+        server.server_close()
+
+
+SERVERS = {"stage": on_the_stages_server, "flask": on_flasks_own_server}
