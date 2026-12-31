@@ -5,6 +5,8 @@
  * This file is never overwritten by template updates.
  */
 
+import { HARBOUR_CLIENT_ID, TINY_LIST } from './tiny-app';
+
 /**
  * The settings of the backend serving at `backendUrl` the frontend at `frontendUrl`: a Core with its sign-in on,
  * which signs people in by the Keycloak that it serves itself (apps/core/backend/app/services/fake_keycloak.py).
@@ -20,5 +22,8 @@ export function loadAppBackendEnv(backendUrl: string, frontendUrl: string): Node
     OIDC_CLIENT_SECRET: 'playwright-core-secret',
     // The suite's pages are served over plain HTTP.
     OIDC_COOKIE_SECURE: 'false',
+    // Its script's: the apps that it knows, which the shell has too.
+    TESTING_APPS_LIST: TINY_LIST,
+    HARBOUR_CLIENT_ID,
   };
 }

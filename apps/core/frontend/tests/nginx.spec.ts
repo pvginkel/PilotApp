@@ -10,6 +10,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
+import type { ListedApp } from '@/lib/apps';
 import { DEFAULT_BACKEND_PORT, DEFAULT_FRONTEND_PORT } from '@/lib/consts';
 
 interface Location {
@@ -24,6 +25,7 @@ const REPOSITORY = resolve(FRONTEND, '../../..');
 
 const SETTINGS = '/etc/nginx/nginx.conf';
 const ROUTES = '/etc/nginx/other-apps/routes.conf';
+const LIST = '/etc/nginx/other-apps/apps.json';
 const PASS_ON = '/etc/nginx/snippets/pass-on.conf';
 const NO_ADDRESS = '/etc/nginx/snippets/no-address.conf';
 const PROXY = '/etc/nginx/snippets/proxy.conf';
@@ -79,6 +81,9 @@ function served(path: string): string[] {
   );
   return (regex ?? longest).directives;
 }
+
+/** The other apps as the page server's folder of them has them, for the page and for Core's backend. */
+const listed = JSON.parse(file(LIST)) as (ListedApp & { client_setting?: string })[];
 
 /** The path itself, and with each extension that a page server takes for a file of its own page. */
 function withExtensions(path: string): string[] {
@@ -192,6 +197,30 @@ test.describe('The page server', () => {
     const own = locations.filter(each => !passesOn(each));
     expect(own.map(({ path }) => path).sort()).toEqual(['/api/', '/api/core', '/api/projects', '/health']);
     expect(served('/health')).toContain(String.raw`return 200 "healthy\n"`);
+  });
+
+  test('knows the apps of the list and no other: the API and the page of each is passed on to the one server', { tag: '@platform' }, () => {
+    const withAnApi = locations.flatMap(({ path }) => /^\/api\/([^/]+)\/$/.exec(path)?.[1] ?? []).filter(name => name !== 'core');
+    expect(withAnApi).toEqual(listed.filter(app => app.client_setting !== undefined).map(app => app.name));
+
+    for (const { name, address, page, entries } of listed) {
+      const [server] = served(`/api/${name}/ui/sample`);
+      expect(server, name).toMatch(/^proxy_pass /);
+      for (const path of [`${page}/`, `${page}/assets/sample.js`, `${page}${entries[0].address.slice(address.length)}/1`]) {
+        expect(served(path), path).toEqual([server, `include ${PASS_ON}`]);
+      }
+    }
+  });
+
+  test('and no address of the page’s own, or of another app’s, is one of an app’s', { tag: '@platform' }, () => {
+    const taken = ['/api', '/ui', '/health', '/profile'];
+    for (const { address, page, entries } of listed) {
+      expect(address).toMatch(/^\/[a-z-]+$/);
+      expect(taken).not.toContain(address);
+      expect(page).toMatch(/^\/ui\/[a-z-]+$/);
+      for (const entry of entries) expect(`${entry.address}/`.startsWith(`${address}/`), entry.address).toBe(true);
+    }
+    for (const part of ['name', 'address', 'page'] as const) expect(new Set(listed.map(app => app[part])).size, part).toBe(listed.length);
   });
 
   test('passes on in one way: the answer as it came, and a WebSocket that is quiet for an hour', { tag: '@platform' }, () => {

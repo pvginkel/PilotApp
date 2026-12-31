@@ -25,6 +25,8 @@
     "verify:build": "node scripts/verify-production-build.cjs",
     "preplaywright": "node libraries.ts",
     "playwright": "playwright",
+    "preby-hand": "node libraries.ts",
+    "by-hand": "node scripts/by-hand.js",
     "pretest:unit": "node libraries.ts",
     "test:unit": "vitest run"
   },
@@ -40,6 +42,8 @@
     "clsx": "^2.0.0",
     "lucide-react": "^0.468.0",
     "openapi-fetch": "^0.12.0",
+    "penpal": "^8.0.1",
+    "pilot-core-frame": "file:../libs/frame",
     "pilot-ui": "file:../../../libs/react/pilot-ui",
     "postcss": "^8.4.0",
     "react": "^19.1.1",

@@ -111,7 +111,7 @@ test('A copy that has it brings in what changed since', (context) => {
 });
 
 test('Each script of this frontend’s that reads a library brings it in first', () => {
-  expect(librariesOf(FRONTEND).map(({ name }) => name)).toEqual(['pilot-ui']);
+  expect(librariesOf(FRONTEND).map(({ name }) => name)).toEqual(['pilot-core-frame', 'pilot-ui']);
   // A preview reads none, and the router's tool and the API's client are the app's alone.
   const reads = Object.keys(scripts).filter((name) => name !== 'preview' && /(?:^|&& )(?:vite|vitest|playwright|eslint|tsc|knip)\b/.test(scripts[name]));
   expect(reads).toEqual(['dev', 'build-fast', 'check:lint', 'check:type-check', 'check:knip', 'playwright', 'test:unit']);

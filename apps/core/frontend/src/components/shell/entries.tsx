@@ -1,0 +1,66 @@
+/**
+ * The navigation, by the entries of the apps in their list (apps.ts), in its two forms: icons in the top bar, white,
+ * each one's name its tooltip and what a screen reader says, with a line under the one that the page is in and a
+ * faint one under a hovered one (F160.1); and on a phone the tab line at the foot, with the entries that are for one
+ * (F175.5). A press on another entry adds one to the browser's history. A press with a key held or the middle button
+ * is the browser's own, which opens the entry's address where it opens a link.
+ */
+
+import { useMemo, type MouseEvent, type SVGAttributes } from 'react';
+import { TabLine } from 'pilot-ui';
+import type { Entry } from '@/lib/apps';
+
+/** An entry's icon, which its list has as a whole SVG: that one fills the SVG around it, which has the size. */
+function EntryIcon({ icon, ...props }: SVGAttributes<SVGSVGElement> & { icon: string }) {
+  return <svg {...props} dangerouslySetInnerHTML={{ __html: icon }} />;
+}
+
+interface EntriesProps {
+  entries: Entry[];
+  /** The entry that the page is in; none where it is in none. */
+  current: Entry | undefined;
+  onGo: (entry: Entry) => void;
+}
+
+export function BarEntries({ entries, current, onGo }: EntriesProps) {
+  const press = (event: MouseEvent, entry: Entry) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (entry !== current) onGo(entry);
+  };
+  return (
+    <nav className="screens" aria-label="Screens" data-testid="shell.entries">
+      {entries.map((entry) => (
+        <a
+          key={entry.address}
+          href={entry.address}
+          className={entry === current ? 'active' : undefined}
+          aria-current={entry === current ? 'page' : undefined}
+          title={entry.title}
+          aria-label={entry.title}
+          onClick={(event) => press(event, entry)}
+        >
+          <span className="screen-ico">
+            <EntryIcon icon={entry.icon} className="icon" aria-hidden="true" />
+          </span>
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+export function PhoneEntries({ entries, current, onGo }: EntriesProps) {
+  const tabs = useMemo(
+    () =>
+      entries.map(({ address, title, icon }) => ({
+        key: address,
+        name: title,
+        icon: (props: SVGAttributes<SVGSVGElement>) => <EntryIcon icon={icon} {...props} />,
+      })),
+    [entries],
+  );
+  const go = (address: string) => {
+    if (address !== current?.address) onGo(entries.find((entry) => entry.address === address)!);
+  };
+  return <TabLine label="Pilot's screens" tabs={tabs} shown={current?.address ?? ''} onTab={go} keyboardUp={false} testId="shell.tabs" />;
+}

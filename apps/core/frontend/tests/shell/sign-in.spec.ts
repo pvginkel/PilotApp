@@ -102,14 +102,14 @@ test.describe('While Keycloak doesn’t answer', () => {
     await auth.keycloakAway();
     await expectConsoleError(page, /503/);
     const seen = watched(page);
-    await page.goto('/?at=camp#tent-2');
+    await page.goto('/harbour?at=camp#tent-2');
     await expect.poll(() => seen.to(RENEWAL).length).toBeGreaterThan(1);
     await expect(shell.blank).toBeAttached();
     expect(new Set(seen.to(RENEWAL))).toEqual(new Set([503]));
 
     await auth.keycloakBack();
     await expect(shell.topBar).toBeVisible();
-    await expect(page).toHaveURL('/?at=camp#tent-2');
+    await expect(page).toHaveURL('/harbour?at=camp#tent-2');
     expect(seen.loads()).toBe(1);
   });
 
@@ -165,7 +165,7 @@ test.describe('A sign-in that Keycloak refuses to renew', () => {
     const subject = randomUUID();
     await page.clock.install();
     await people.signIn({ subject });
-    await shell.open('/?at=camp#tent-2');
+    await shell.open('/harbour?at=camp#tent-2');
     await sleep(page, 24 * 60 * MINUTE);
     await people.signInRanOut({ subject });
     await auth.endSignIns();
@@ -177,7 +177,7 @@ test.describe('A sign-in that Keycloak refuses to renew', () => {
     await page.clock.resume();
     await fillIn(page, { subject });
     await expect(shell.topBar).toBeVisible();
-    expect(page.url()).toBe(`${frontendUrl}/?at=camp#tent-2`);
+    expect(page.url()).toBe(`${frontendUrl}/harbour?at=camp#tent-2`);
   });
 });
 

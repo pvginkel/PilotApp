@@ -11,15 +11,16 @@ import { page, userEvent, type Locator } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { AvatarMenu } from '@/components/shell/avatar-menu';
 import { TopBar } from '@/components/shell/bars';
+import { WindowFrame } from '@/components/shell/window-frame';
 import { person } from '@/testing/people';
 
 const STEPS = [29 / 30, 1, 31 / 30, 32 / 30, 33 / 30];
 
-/** The page's zoom, which the browser keeps to six digits and `--zoom` whole. */
+/** The zoom of the page's parts, which the browser keeps to six digits and `--zoom` whole. */
 function zoom(): number {
-  const { style } = document.documentElement;
-  const property = Number(style.getPropertyValue('--zoom'));
-  expect(Number(style.zoom)).toBeCloseTo(property, 5);
+  const bar = getComputedStyle(document.querySelector('.topbar')!);
+  const property = Number(bar.getPropertyValue('--zoom'));
+  expect(Number(bar.zoom)).toBeCloseTo(property, 5);
   return property;
 }
 
@@ -33,7 +34,11 @@ function stepPoint(slider: Locator, step: number) {
 
 /** The avatar's menu open in the top bar. */
 async function opened() {
-  const screen = await render(<TopBar menu={<AvatarMenu self={person()} onSignOut={() => undefined} />} />);
+  const screen = await render(
+    <WindowFrame>
+      <TopBar menu={<AvatarMenu self={person()} onSignOut={() => undefined} />} />
+    </WindowFrame>,
+  );
   await screen.getByTestId('app-shell.topbar.user').click();
   const size = screen.getByRole('slider', { name: 'Size' });
   return {

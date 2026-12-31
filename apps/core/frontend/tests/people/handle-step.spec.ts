@@ -12,12 +12,14 @@ import { makeUnique, waitTestEvent } from '../support/helpers';
 const PHONE = { width: 390, height: 800 };
 
 test.describe('The handle step', () => {
-  test('Enter chooses the handle, by which the page opens at the address asked for', { tag: ['@core', '@wire'] }, async ({ page, people, shell, handleStep }) => {
+  test('Enter chooses the handle, by which the page opens at the address asked for, the app’s frame not made before', { tag: ['@core', '@wire'] }, async ({ page, people, shell, handleStep, apps }) => {
     await people.firstSignIn({ name: 'Ada Lovelace' });
-    await shell.open('/?at=camp#tent-2');
+    await shell.open('/harbour?at=camp#tent-2');
     await expect(handleStep.field).toHaveValue('ada');
     await expect(shell.avatar).toHaveText('AL');
     await expect(shell.avatar).not.toHaveAttribute('data-colour');
+    await expect(page.locator('iframe')).toHaveCount(0);
+    await expect(apps.entries).toHaveCount(0);
 
     const handle = makeUnique('ada', 8);
     await handleStep.field.fill(handle);
@@ -26,7 +28,9 @@ test.describe('The handle step', () => {
 
     await expect(handleStep.root).toHaveCount(0);
     await expect(shell.avatar).toHaveAttribute('data-colour', /^[1-6]$/);
-    await expect(page).toHaveURL('/?at=camp#tent-2');
+    await expect(page).toHaveURL('/harbour?at=camp#tent-2');
+    await expect(apps.harbour.address).toHaveText('/harbour?at=camp#tent-2');
+    await expect(apps.entry('Harbour')).toBeVisible();
 
     // Fixed once chosen: the next sign-in opens the page.
     await shell.open();
@@ -57,7 +61,7 @@ test.describe('The handle step', () => {
     expect((await people.self()).handle).toBeNull();
   });
 
-  test('stands on a phone under the head of its home, which goes with it', { tag: '@flow' }, async ({ page, people, shell, handleStep }) => {
+  test('stands on a phone under the head of its home, which goes with it', { tag: '@flow' }, async ({ page, people, shell, handleStep, apps }) => {
     await page.setViewportSize(PHONE);
     await people.firstSignIn();
     await shell.open();
@@ -77,5 +81,7 @@ test.describe('The handle step', () => {
     await handleStep.choose.click();
     await expect(handleStep.root).toHaveCount(0);
     await expect(shell.homeHead).toHaveCount(0);
+    await expect(apps.harbour.name).toBeVisible();
+    await expect(apps.tabs).toBeVisible();
   });
 });

@@ -21,12 +21,12 @@ export const Route = createRootRoute({
 
 function RootLayout() {
   return (
-    <Providers>
-      <WindowFrame>
+    <WindowFrame>
+      <Providers>
         <Shell>
           <Outlet />
         </Shell>
-      </WindowFrame>
-    </Providers>
+      </Providers>
+    </WindowFrame>
   );
 }

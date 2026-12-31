@@ -15,10 +15,13 @@ const config: KnipConfig = {
     'src/routes/**/*.tsx',
     'tests/**/*.spec.ts',
     'tests/support/fixtures.ts',
+    'tests/support/by-hand.ts',
+    'tests/tiny-app/main.tsx',
+    'tests/tiny-app/vite.config.ts',
   ],
   project: [
     'src/**/*.{ts,tsx}',
-    'tests/**/*.ts',
+    'tests/**/*.{ts,tsx}',
     'scripts/**/*.{js,cjs,ts}',
   ],
   ignore: [

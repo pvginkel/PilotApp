@@ -17,8 +17,8 @@
   --head: 52px;
 }
 
-/* The window's height under the page's zoom: a viewport unit is zoomed as any length is, so the page's
-   frame divides it by the zoom to fill the window. */
+/* The window's height in a part that has the page's zoom: a viewport unit is zoomed as any length is, so a
+   screen that stands in the page's place divides it by the zoom to fill the window. */
 @utility h-window {
   height: calc(100dvh / var(--zoom));
 }

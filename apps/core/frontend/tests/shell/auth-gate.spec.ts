@@ -14,7 +14,7 @@ test.describe('The page', () => {
     handleStep,
     frontendUrl,
   }) => {
-    const address = `${frontendUrl}/?filter=active&sort=name#L10%20-%2012`;
+    const address = `${frontendUrl}/harbour/ships?filter=active&sort=name#L10%20-%2012`;
     await page.goto(address);
     await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
     expect(new URL(page.url()).origin).not.toBe(frontendUrl);
@@ -48,7 +48,7 @@ test.describe('The page', () => {
 
   test('Sign out in the avatar’s menu ends the sign-in, at Keycloak too', { tag: '@auth' }, async ({ page, people, shell, frontendUrl }) => {
     await people.signIn();
-    await shell.open('/?at=camp');
+    await shell.open('/harbour?at=camp');
     await shell.user.click();
     const left = page.waitForRequest((request) => new URL(request.url()).pathname === '/api/core/testing/keycloak/protocol/openid-connect/logout');
     await shell.signOut.click();

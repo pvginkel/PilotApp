@@ -38,6 +38,7 @@
     "src/types/**/*.d.ts"
   ],
   "exclude": [
+    "tests/tiny-app",
     "node_modules",
     "dist",
     "test-results",

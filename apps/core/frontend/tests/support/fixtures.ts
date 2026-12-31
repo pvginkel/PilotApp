@@ -3,12 +3,14 @@
  * App-owned — extends infrastructure fixtures with domain page objects.
  *
  * `people` signs the spec in as a fresh person, `shell` is what the page has around every screen, and
- * `handleStep` the step at a first sign-in. `signInOpen`, the worker's, waits until its Core can sign somebody in.
+ * `handleStep` the step at a first sign-in. `apps` is the frames of the tests' apps, each of which answers well again
+ * after the spec. `signInOpen`, the worker's, waits until its Core can sign somebody in.
  */
 
 /* eslint-disable react-hooks/rules-of-hooks */
 import { expect } from '@playwright/test';
 import { infrastructureFixtures } from './fixtures-infrastructure';
+import { FramesPage } from './page-objects/frames-page';
 import { HandleStepPage } from './page-objects/handle-step-page';
 import { ShellPage } from './page-objects/shell-page';
 import { People } from './people';
@@ -17,6 +19,7 @@ interface DomainFixtures {
   people: People;
   shell: ShellPage;
   handleStep: HandleStepPage;
+  apps: FramesPage;
 }
 
 interface DomainWorkerFixtures {
@@ -42,6 +45,11 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
   },
   handleStep: async ({ page }, use) => {
     await use(new HandleStepPage(page));
+  },
+  apps: async ({ page, _serviceManager }, use) => {
+    const apps = new FramesPage(page, _serviceManager.app.tinySiteUrl);
+    await use(apps);
+    await apps.answerWell();
   },
 });
 

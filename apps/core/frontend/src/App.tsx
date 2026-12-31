@@ -2,12 +2,13 @@ import { createRouter, RouterProvider } from '@tanstack/react-router'
 
 // Import the generated route tree
 import { routeTree } from './routeTree.gen'
+import { browserHistory } from '@/lib/address'
 import { isTestMode } from '@/lib/config/test-mode'
 import { setupRouterInstrumentation } from '@/lib/test/router-instrumentation'
 import { CorrelationProvider } from '@/contexts/correlation-context'
 
 // Create a new router instance
-const router = createRouter({ routeTree })
+const router = createRouter({ routeTree, history: browserHistory })
 
 // Setup router instrumentation in test mode
 if (isTestMode()) {

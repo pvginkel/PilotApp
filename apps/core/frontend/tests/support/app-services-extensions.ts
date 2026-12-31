@@ -6,11 +6,14 @@
  */
 
 import type { ServiceLogCollector } from './process/backend-logs';
+import { startTinySite } from './tiny-app';
 
 /** A worker's own services, as the fixtures reach them (`_serviceManager.app`). */
 export interface AppServices {
   /** Settings of the worker's frontend server. */
   readonly frontendEnv: NodeJS.ProcessEnv;
+  /** Where the tiny app's page server is told how each app answers. */
+  readonly tinySiteUrl: string;
   dispose(): Promise<void>;
 }
 
@@ -21,4 +24,7 @@ type StartAppServices = (options: {
 }) => Promise<AppServices>;
 
 /** The app's services of a worker whose backend is to serve at `backendUrl`: it does not yet. */
-export const startAppServices: StartAppServices = async () => ({ frontendEnv: {}, dispose: async () => {} });
+export const startAppServices: StartAppServices = async ({ workerIndex, logs }) => {
+  const site = await startTinySite({ workerIndex, logs });
+  return { frontendEnv: { APPS_URL: site.url }, tinySiteUrl: site.url, dispose: site.dispose };
+};

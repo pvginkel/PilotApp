@@ -6,8 +6,9 @@
  */
 
 import type { FullConfig } from '@playwright/test';
+import { buildTinyPage } from './tiny-app';
 
 type LoadAppGlobalSetup = (config: FullConfig) => Promise<void>;
 
 /** The app's setup of a Playwright run, given the run's resolved config. */
-export const loadAppGlobalSetup: LoadAppGlobalSetup = async () => {};
+export const loadAppGlobalSetup: LoadAppGlobalSetup = async () => buildTinyPage();

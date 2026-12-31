@@ -1,7 +1,29 @@
-/* The page's bar in its two forms and the avatar's menu (PilotAppSpecs design/mockup/style.css, "Header" and
-   "The phone"). */
+/* The page's frame, its bar in its two forms with the navigation, the apps' frames and the avatar's menu
+   (PilotAppSpecs design/mockup/style.css, "Header" and "The phone"). */
+
+/* The UI's size, which is on the page's own parts and not on its root: an app's frame would be zoomed with
+   the root, and has the size on its own page already. What stands in the body beside the window is over it, as
+   a dialog. */
+:root { zoom: 1; }
+:is(body > :not(:has(> .window)), .window > :not(.screen), .screen > :not(iframe)) { zoom: var(--zoom); }
 
 @layer components {
+  /* ---- The window: the bar, the screen under it, and a phone's tab line at the foot ----------------------- */
+
+  .window { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+  .screen { position: relative; flex: 1; min-height: 0; }
+  .own-screen { height: 100%; }
+  /* An app's frame fills the screen, whatever else stands there. One whose app hasn't connected is out of
+     sight at its full size, since a page that opens in a frame with none takes the window for a phone's.
+     Once it has, it is taken off the page while another one shows, so that no field in it keeps the focus. */
+  .app-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .app-frame.opening { visibility: hidden; }
+  .app-frame.away { display: none; }
+  .no-answer { max-width: 440px; margin: 48px auto; text-align: center; color: hsl(var(--muted-foreground)); }
+  .no-answer > .icon { width: 56px; height: 56px; stroke-width: 1.5; color: hsl(var(--primary)); }
+  .no-answer h2 { margin: 12px 0 6px; font-size: var(--text-lg); color: hsl(var(--foreground)); }
+  .no-answer p { margin: 0; font-size: var(--text-base); }
+
   /* ---- The bar, the one block of colour: off a phone the top bar, on one the home's head, a project head's
      height ------------------------------------------------------------------------------------------------ */
 
@@ -17,6 +39,17 @@
   .home-head { gap: 10px; height: var(--head); padding: 0 12px 0 16px; }
   /* Large text (bold, over 18.66px), for which the bar's 3.4:1 passes. */
   .brand { flex: none; display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: var(--text-2xl); }
+  /* The navigation after the name: an icon each, white, 22 px, in a tab 40 px wide that fills the bar's
+     height; under the one that shows a white marker, centred under the icon and 10 px off the bar's bottom,
+     and under a hovered one a faint one. */
+  .screens { display: flex; align-self: stretch; margin-left: -4px; }
+  .screens a { position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 40px; color: #fff; }
+  .screens a::after { content: ''; position: absolute; left: 50%; bottom: 10px; width: 28px; height: 3px; transform: translateX(-50%); }
+  .screens a:hover { text-decoration: none; }
+  .screens a:hover::after { background: rgb(255 255 255 / 0.4); }
+  .screens a.active::after { background: #fff; }
+  .screen-ico { position: relative; display: grid; place-items: center; }
+  .screen-ico > .icon { width: 22px; height: 22px; }
   .topbar .logo { width: 32px; height: 32px; }
   .home-head .logo { width: 28px; height: 28px; }
   :is(.topbar, .home-head) .spacer { flex: 1; }
