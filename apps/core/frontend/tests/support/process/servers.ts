@@ -28,6 +28,8 @@ type ServicesOptions = {
   streamFrontendLogs: boolean;
   /** The backend's first port; a fresh pick when not given. */
   backendPort?: number;
+  /** Settings of the backend's, over the app's own. */
+  backendEnv?: NodeJS.ProcessEnv;
 };
 
 /**
@@ -76,6 +78,7 @@ export async function startServices(
         port,
         frontendUrl: frontend.url,
         frontendVersionUrl: `${frontend.url}/version.json`,
+        env: options.backendEnv,
       });
       options.backendLogs.log(`Backend listening on ${backend.url}`);
       return { backend, frontend, app };
@@ -106,6 +109,8 @@ export async function startBackend(
     /** The origin of the frontend it serves, the stage's address its links are on. */
     frontendUrl: string;
     frontendVersionUrl?: string;
+    /** Settings over the app's own (backend-env-extensions.ts). */
+    env?: NodeJS.ProcessEnv;
   }
 ): Promise<BackendServerHandle> {
   const port =
@@ -144,6 +149,7 @@ export async function startBackend(
         ? { FRONTEND_VERSION_URL: options.frontendVersionUrl }
         : {}),
       ...loadAppBackendEnv(`http://${HOSTNAME}:${port}`, options.frontendUrl),
+      ...options.env,
     },
   });
 }

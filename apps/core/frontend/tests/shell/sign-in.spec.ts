@@ -10,7 +10,9 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../support/fixtures';
 import { expectConsoleError, makeUnique } from '../support/helpers';
 import { fillIn } from '../support/keycloak-form';
+import { startSecondCore } from '../support/second-core';
 
+const SELF = '/api/core/ui/auth/self';
 const RENEWAL = '/api/core/ui/auth/renew';
 const HANDLE = '/api/core/ui/people/self/handle';
 const MINUTE = 60_000;
@@ -30,11 +32,16 @@ function watched(page: Page) {
   };
 }
 
+/** Stops the page's installed clock, which from there on goes as the test says; the date at which it stands. */
+async function stopTheClock(page: Page): Promise<number> {
+  const date = (await page.evaluate(() => new Date().getTime())) + 1000;
+  await page.clock.pauseAt(date);
+  return date;
+}
+
 /** The page's device sleeps for so many milliseconds: no timer of the page's runs, and the date goes on. */
 async function sleep(page: Page, milliseconds: number): Promise<void> {
-  const asleep = (await page.evaluate(() => new Date().getTime())) + 1000;
-  await page.clock.pauseAt(asleep);
-  await page.clock.setSystemTime(asleep + milliseconds);
+  await page.clock.setSystemTime((await stopTheClock(page)) + milliseconds);
 }
 
 /** It wakes, by the browser's word that the page is in sight, which a headless one never gives by itself. Its timers stand still yet. */
@@ -45,6 +52,7 @@ test.describe('The page renews its sign-in', () => {
     await page.clock.install();
     await people.signIn();
     await shell.open();
+    await stopTheClock(page);
     const seen = watched(page);
 
     // Five minutes is how long it lasts, and one of them is left as the page asks.
@@ -105,6 +113,28 @@ test.describe('While Keycloak doesn’t answer', () => {
     expect(seen.loads()).toBe(1);
   });
 
+  test('a page waits too for a Core that started meanwhile and can check no sign-in yet', { tag: '@auth' }, async ({ page, people, auth, shell, handleStep, backendUrl }) => {
+    await people.firstSignIn({ name: 'Ada Lovelace' });
+    await auth.keycloakAway();
+    const second = await startSecondCore(backendUrl);
+    try {
+      await expectConsoleError(page, /503/);
+      const seen = watched(page);
+      await page.goto(second.frontendUrl);
+      await expect.poll(() => seen.to(SELF).length).toBeGreaterThan(1);
+      await expect(shell.blank).toBeAttached();
+      expect(new Set(seen.to(SELF))).toEqual(new Set([503]));
+
+      await auth.keycloakBack();
+      await expect(handleStep.field).toHaveValue('ada');
+      // Of a sign-in that nobody could check nothing was wrong.
+      expect(seen.to(RENEWAL)).toEqual([]);
+      expect(seen.loads()).toBe(1);
+    } finally {
+      await second.dispose();
+    }
+  });
+
   test('what was pressed on an open page waits, and is done once by itself', { tag: '@auth' }, async ({ page, people, auth, shell, handleStep, toastHelper }) => {
     const subject = randomUUID();
     await people.firstSignIn({ subject });
@@ -158,7 +188,7 @@ test('A page stays open where the read of who is signed in alone fails', { tag: 
   await auth.forceError(503);
 
   // A write has every query read again, that one among them.
-  const self = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/core/ui/auth/self');
+  const self = page.waitForResponse((response) => new URL(response.url()).pathname === SELF);
   await handleStep.field.fill(makeUnique('p', 8));
   await handleStep.choose.click();
   expect((await self).status()).toBe(503);
