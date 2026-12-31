@@ -3,7 +3,7 @@
  * of the other, and what goes along with them. They stand here alone, and the shell takes them from here.
  *
  * The shell owns the address bar and the browser's history. A frame says where somebody moved in it, and hears
- * where it is to be.
+ * where it is to be. It hears too whether it is shown: a hidden one has no size, and nobody sees what is new in it.
  */
 
 /**
@@ -23,12 +23,19 @@ export type ShellWords = {
   move: (move: Move) => void;
   /** Goes back or forward in the browser's history. The frame stays where it is until it hears its new place. */
   go: (step: Step) => void;
+  /**
+   * The shell's own page says that it stands in an app's frame, at this address, as after a link that no router
+   * took. The shell around it goes to that address, and puts the app's page back in the frame.
+   */
+  strayed: (href: string) => void;
 };
 
 /** What a frame takes from the shell. */
 export type FrameWords = {
   /** Where the frame is to be from now on, after each move that isn't its own, a step back that it asked for among them. */
   goTo: (place: Place) => void;
+  /** Whether the frame is shown from now on, or hidden. */
+  show: (shown: boolean) => void;
 };
 
 /** The answer to a frame that connects. */
@@ -37,6 +44,8 @@ export type Welcome = {
   place: Place;
   /** The index of the entry at which the shell's page was loaded. An entry under it is an earlier page's. */
   loadedAt: number;
+  /** Whether it is shown. The person may have gone to another app as it loaded. */
+  shown: boolean;
 };
 
 /**

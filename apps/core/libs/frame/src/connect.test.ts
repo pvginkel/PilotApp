@@ -18,14 +18,15 @@ function connected({ onTestFinished }: TestContext, answers: Partial<ShellWords>
 }
 
 test('A frame says its version as it connects, and begins at the place of the answer', async (context) => {
-  const answer = vi.fn(() => ({ place: place({ arrival: 'reloaded' }), loadedAt: 7 }));
+  const answer = vi.fn(() => ({ place: place({ arrival: 'reloaded' }), loadedAt: 7, shown: true }));
 
-  const { history, arrival, loadedAt } = await connected(context, { connect: answer }).frame;
+  const { history, arrival, loadedAt, shown } = await connected(context, { connect: answer }).frame;
 
   expect(answer.mock.calls).toEqual([[VERSION]]);
   expect(history.location.href).toBe('/harbour/ships');
   expect(arrival()).toBe('reloaded');
   expect(loadedAt).toBe(7);
+  expect(shown.read()).toBe(true);
 });
 
 test('A frame begins at the newest place, where the shell moved on while it answered', async (context) => {
@@ -33,7 +34,7 @@ test('A frame begins at the newest place, where the shell moved on while it answ
     // The answer is made first and comes last.
     connect: async () => {
       await (await other).goTo(place({ move: 5, href: '/harbour/ships/9', key: 'nine', index: 8, arrival: 'moved' }));
-      return { place: place(), loadedAt: 7 };
+      return { place: place(), loadedAt: 7, shown: true };
     },
   });
 
@@ -43,11 +44,28 @@ test('A frame begins at the newest place, where the shell moved on while it answ
   expect(arrival()).toBe('moved');
 });
 
+test('A frame hears that it is hidden and shown, and that it was hidden while the shell answered', async (context) => {
+  const { frame, other } = connected(context, {
+    connect: async () => {
+      await (await other).show(false);
+      return { place: place(), loadedAt: 7, shown: true };
+    },
+  });
+  const { shown } = await frame;
+  expect(shown.read()).toBe(false);
+
+  const heard: boolean[] = [];
+  shown.onChange(() => heard.push(shown.read()));
+  await (await other).show(true);
+  await (await other).show(false);
+  expect(heard).toEqual([true, false]);
+});
+
 test('Moves arrive in the order they were made, and a note of 200 kB goes over whole and comes back whole', async (context) => {
   const log = Array.from({ length: 5_000 }, (_, line) => `Line ${line} of the log, invented — ünïcode too`);
   const moves: Move[] = [];
   const { frame, other } = connected(context, {
-    connect: () => ({ place: place(), loadedAt: 7 }),
+    connect: () => ({ place: place(), loadedAt: 7, shown: true }),
     move: (move) => void moves.push(move),
   });
   const { history } = await frame;
