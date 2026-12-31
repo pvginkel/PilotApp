@@ -10,17 +10,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.agents.calls import GONE, LeaseStrength
-from app.agents.models import Lease
+from app.agents.models import Lease, LeaseHolder
 from app.models import Document, Environment, Item, LeaseRegistration, Project
 from app.models import Session as AgentSession
 from app.models.reference import HoldKind, SessionState, WorkTrigger
 from app.services.container import ServiceContainer
-from app.services.environment_store import EnvironmentStore
-from app.services.lease_registrations import (
-    UNTITLEDS_REASON,
-    LeaseRegistrations,
-    Need,
-)
+from app.services.lease_registrations import UNTITLEDS_REASON, Need
+from app.services.lease_sender import HOLDER
 from app.services.standalone_chat_use import run_chat
 from tests.support.environments import (
     LETS_GO,
@@ -336,13 +332,6 @@ def add_the_stores(record: Record) -> str:
     return store
 
 
-def registrations(container: ServiceContainer) -> LeaseRegistrations:
-    """The registrations by the store of the container as it is now, which a test may have
-    named (`names_the_store`)."""
-    store: EnvironmentStore = container.environment_store()
-    return LeaseRegistrations(container, store, container.environment_copies())
-
-
 def by_reason(needs: Iterable[Need | Lease | LeaseRegistration]) -> dict[str, On]:
     """What each is on, and its strength; no two have one reason."""
     listed = [(need.reason, (need.environment_id, need.strength)) for need in needs]
@@ -370,6 +359,24 @@ def registered(db: Session) -> list[LeaseRegistration]:
             .execution_options(populate_existing=True)
         )
     )
+
+
+def held_at_agents(container: ServiceContainer) -> dict[str, On]:
+    """What Agents has now, by the reasons, for a test on real commits."""
+    with container.session_maker()() as db:
+        return by_reason(leases(db))
+
+
+def held_here(container: ServiceContainer) -> dict[str, On]:
+    """What this app has now, by the reasons, for a test on real commits."""
+    with container.session_maker()() as db:
+        return by_reason(registered(db))
+
+
+def last_list(container: ServiceContainer) -> int:
+    """The number of the last list that Agents took of this app's."""
+    with container.session_maker()() as db:
+        return db.get_one(LeaseHolder, HOLDER).last_list
 
 
 def _is_gone(record: Record, env_id: str) -> None:

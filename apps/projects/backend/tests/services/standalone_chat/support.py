@@ -94,8 +94,9 @@ REFUSED = "unknown model"
 class _Chats(ServedFakeController):
     """The fake, keeping each headless create's body and each send's
     message; running `during_settle` once, as a bring-up's wait is answered,
-    and `during_create` once, as a headless create is; and refusing each
-    create with `refusal` while it is set."""
+    `during_create` once, as a headless create is, and `during_send` as each
+    message comes in; and refusing each create with `refusal` while it is
+    set."""
 
     def __init__(self, keepalive_seconds: float) -> None:
         super().__init__(keepalive_seconds)
@@ -103,6 +104,7 @@ class _Chats(ServedFakeController):
         self.sent: list[str] = []
         self.during_settle: Any = None
         self.during_create: Any = None
+        self.during_send: Any = None
         self.refusal: FakeControllerProblem | None = None
 
     def _create_session(self, request: Request, env_id: str) -> Response:
@@ -116,6 +118,8 @@ class _Chats(ServedFakeController):
 
     def _send(self, request: Request, env_id: str, name: str) -> Response:
         self.sent.append((request.get_json(silent=True) or {}).get("message"))
+        if self.during_send is not None:
+            self.during_send()
         return super()._send(request, env_id, name)
 
     def _get_environment(self, request: Request, env_id: str) -> Response:

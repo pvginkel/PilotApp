@@ -553,7 +553,6 @@ class ProcessLayer(containers.DeclarativeContainer):
     lease_registrations = providers.Singleton(
         LeaseRegistrations,
         container=__self__,
-        environment_store=environment_store,
         environment_copies=environment_copies,
     )
     lease_sender = providers.Singleton(

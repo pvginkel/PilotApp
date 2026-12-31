@@ -9,27 +9,28 @@ from typing import Any, Literal
 
 import pytest
 from flask import Flask
-from sqlalchemy import create_engine, text
-from sqlalchemy.orm import Session
+from sqlalchemy import text
 
 from app.agents.calls import LeasesAnswer
-from app.agents.models import LeaseHolder
 from app.database import scoped_session
 from app.models import Item, LeaseRegistration, Project
 from app.models import Session as AgentSession
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
 from app.services.controller_problems import ControllerUnreachable
-from app.services.lease_sender import EVERY_SECONDS, HOLDER, LEASES, LeaseSender
+from app.services.lease_sender import EVERY_SECONDS, LEASES, LeaseSender
+from app.services.standalone_chat_use import run_chat
 from tests.support.agents import no_answer, unanswered
-from tests.support.app_runs import AppRun, AppRuns
+from tests.support.app_runs import AppRuns
 from tests.support.environments import invented_project
 from tests.support.leases import (
     KEPT_RUNNING,
     RESERVED,
-    On,
     Record,
     by_reason,
+    held_at_agents,
+    held_here,
+    last_list,
     leases,
     registered,
 )
@@ -73,24 +74,19 @@ def _done(container: ServiceContainer, title: str) -> None:
         db.get_one(AgentSession, item.id).state_code = SessionState.IDLE
 
 
-def _held(container: ServiceContainer) -> dict[str, On]:
-    """What Agents has."""
-    with scoped_session(container) as db:
-        return by_reason(leases(db))
-
-
-def _registered(container: ServiceContainer) -> dict[str, On]:
-    with scoped_session(container) as db:
-        return by_reason(registered(db))
-
-
-def _last_list(container: ServiceContainer) -> int:
-    with scoped_session(container) as db:
-        return db.get_one(LeaseHolder, HOLDER).last_list
-
-
 def _wait_for(container: ServiceContainer, *titles: str) -> None:
-    wait_until(lambda: _held(container).keys() == set(titles), f"Agents has {titles}")
+    wait_until(
+        lambda: held_at_agents(container).keys() == set(titles), f"Agents has {titles}"
+    )
+
+
+def _leave_a_mark(container: ServiceContainer, title: str) -> None:
+    """A chat at rest whose registration stands ahead of a message that never comes."""
+    with _record(container) as record:
+        run = record.chat(title, SessionState.IDLE, None)
+        chat_id = run_chat(record.db, run.id).id
+    with scoped_session(container) as db:
+        container.lease_registrations().step(db, ahead_for=chat_id)
 
 
 @contextmanager
@@ -111,16 +107,17 @@ class TestWhenAListGoesOut:
         container = run.container
         _place(container, "badge")
         _wait_for(container, "badge")
-        assert _held(container) == _registered(container)
+        assert held_at_agents(container) == held_here(container)
 
         _stop(container)
 
         wait_until(
-            lambda: _held(container) == {"badge": ("badge", RESERVED)}, "the stop there"
+            lambda: held_at_agents(container) == {"badge": ("badge", RESERVED)},
+            "the stop there",
         )
         _done(container, "badge")
         _wait_for(container)
-        assert _registered(container) == {}
+        assert held_here(container) == {}
 
     def test_what_changed_while_no_app_ran_is_there_at_the_next_start(
         self, app_runs: AppRuns
@@ -129,13 +126,14 @@ class TestWhenAListGoesOut:
         _place(run.container, "badge")
         _wait_for(run.container, "badge")
         run.stop()
-        with _on_its_own(run) as db:
+        with run.on_its_own() as db:
             db.query(AgentSession).one().state_code = SessionState.STOPPED
 
         container = app_runs.start(scheduler_tick_seconds=3600).container
 
         wait_until(
-            lambda: _held(container) == {"badge": ("badge", RESERVED)}, "the stop there"
+            lambda: held_at_agents(container) == {"badge": ("badge", RESERVED)},
+            "the stop there",
         )
 
     def test_every_few_minutes(
@@ -150,28 +148,66 @@ class TestWhenAListGoesOut:
             container.agents(),
             clock=lambda: seconds[0],
         )
-        before = _last_list(container)
+        before = last_list(container)
         lifecycle.fire_startup()
         reconciled(supervisor)
-        wait_until(lambda: _last_list(container) > before, "the start's list")
+        wait_until(lambda: last_list(container) > before, "the start's list")
         # Nothing asks for this one: the sender follows no session here.
         _place(container, "badge")
-        first = _last_list(container)
+        first = last_list(container)
 
         seconds[0] += EVERY_SECONDS - 1
-        assert _settled(lambda: _last_list(container)) == first
+        assert _settled(lambda: last_list(container)) == first
         seconds[0] += 1
 
         _wait_for(container, "badge")
 
+    def test_a_mark_that_is_left_over_goes_at_the_start_and_every_few_minutes(
+        self, committed_app: Flask, supervise: Supervise
+    ) -> None:
+        container = committed_app.container
+        supervisor, lifecycle = supervise(container, tick=0.01)
+        seconds = [1000.0]
+        sender = LeaseSender(
+            supervisor,
+            container.lease_registrations(),
+            container.agents(),
+            clock=lambda: seconds[0],
+        )
+        _leave_a_mark(container, "before the start")
+        lifecycle.fire_startup()
+        wait_until(lambda: held_here(container) == {}, "the start's look")
+
+        _leave_a_mark(container, "since")
+        before = last_list(container)
+        sender.ask()
+        wait_until(lambda: last_list(container) > before, "a list that was asked for")
+        assert held_here(container).keys() == {"since"}
+        seconds[0] += EVERY_SECONDS
+
+        wait_until(lambda: held_here(container) == {}, "the timer's look")
+
+    def test_a_look_that_could_not_read_the_record_is_made_again(
+        self, committed_app: Flask, supervise: Supervise
+    ) -> None:
+        container = committed_app.container
+        supervisor, lifecycle = supervise(container)
+        LeaseSender(supervisor, container.lease_registrations(), container.agents())
+        _leave_a_mark(container, "badge")
+        with listening(SENDER) as log, _unreadable(container):
+            lifecycle.fire_startup()
+            log.wait_for(rf"Loop {LEASES} raised; restarting in .*")
+
+        wait_until(lambda: held_here(container) == {}, "the look")
+
     def test_an_app_that_never_started_sends_none(self, committed_app: Flask) -> None:
         container = committed_app.container
-        before = _last_list(container)
+        before = last_list(container)
         container.lease_sender().follow(container.session_maker())
 
         _place(container, "badge")
 
-        assert (_held(container), _last_list(container)) == ({}, before)
+        assert (held_at_agents(container), last_list(container)) == ({}, before)
 
 
 class TestSend:
@@ -197,7 +233,7 @@ class TestSend:
 
         assert container.lease_sender().send().leases == {}
 
-        assert _held(container) == {}
+        assert held_at_agents(container) == {}
 
     def test_one_lease_takes_the_place_of_another_in_one_list(
         self, container: ServiceContainer
@@ -214,22 +250,22 @@ class TestSend:
             )
 
         # Up to the list the old one stands, and behind it the new one does.
-        assert _held(container) == {"badge": ("badge", KEPT_RUNNING)}
+        assert held_at_agents(container) == {"badge": ("badge", KEPT_RUNNING)}
         container.lease_sender().send()
-        assert _held(container) == {"continued": ("badge", KEPT_RUNNING)}
+        assert held_at_agents(container) == {"continued": ("badge", KEPT_RUNNING)}
 
     def test_what_cannot_be_read_is_not_sent_and_nothing_is_freed(
         self, container: ServiceContainer
     ) -> None:
         _place(container, "badge")
         container.lease_sender().send()
-        before = _last_list(container)
+        before = last_list(container)
 
         with _unreadable(container), pytest.raises(Exception, match="holds"):
             container.lease_sender().send()
 
-        assert _held(container).keys() == {"badge"}
-        assert _last_list(container) == before
+        assert held_at_agents(container).keys() == {"badge"}
+        assert last_list(container) == before
 
     @no_answer
     def test_with_no_answer_the_next_list_makes_it_good(
@@ -243,10 +279,10 @@ class TestSend:
         ):
             container.lease_sender().send()
 
-        assert _registered(container).keys() == {"badge"}
-        assert _held(container).keys() == ({"badge"} if arrived else set())
+        assert held_here(container).keys() == {"badge"}
+        assert held_at_agents(container).keys() == ({"badge"} if arrived else set())
         assert container.lease_sender().send().taken
-        assert _held(container).keys() == {"badge"}
+        assert held_at_agents(container).keys() == {"badge"}
 
     def test_one_long_ago_stays_from_list_to_list(
         self, container: ServiceContainer
@@ -274,7 +310,7 @@ class TestWhatIsMadeGood:
             with _unreadable(container):
                 container.lease_sender().ask()
                 log.wait_for(rf"Loop {LEASES} raised; restarting in .*")
-                assert _held(container).keys() == {"badge"}
+                assert held_at_agents(container).keys() == {"badge"}
 
             _place(container, "garden")
             _wait_for(container, "badge", "garden")
@@ -316,7 +352,7 @@ class TestTwoProcesses:
 
         assert late.answer is not None
         assert not late.answer.taken
-        assert _held(new.container).keys() == {"garden"}
+        assert held_at_agents(new.container).keys() == {"garden"}
 
 
 class TestAnAppThatEnds:
@@ -331,7 +367,7 @@ class TestAnAppThatEnds:
             _place(run.container, "garden")
 
         # Agents goes by the last list that it has, until the next app's first.
-        with _on_its_own(run) as db:
+        with run.on_its_own() as db:
             assert by_reason(leases(db)).keys() == {"badge"}
             assert by_reason(registered(db)).keys() == {"badge", "garden"}
             ids = {row.reason: row.id for row in registered(db)}
@@ -346,7 +382,7 @@ class TestAnAppThatEnds:
         with run.ended(before="lease_registrations"):
             _place(run.container, "badge")
 
-        with _on_its_own(run) as db:
+        with run.on_its_own() as db:
             assert db.query(LeaseRegistration).all() == []
 
         _wait_for(app_runs.start().container, "badge")
@@ -382,18 +418,6 @@ def _held_up(container: ServiceContainer) -> Iterator[_Late]:
     finally:
         late.goes_on.set()
         delattr(agents, "take_leases")
-
-
-@contextmanager
-def _on_its_own(run: AppRun) -> Iterator[Session]:
-    """A session on the database of an app that is over."""
-    engine = create_engine(run._url)
-    try:
-        with Session(engine) as db:
-            yield db
-            db.commit()
-    finally:
-        engine.dispose()
 
 
 def _settled(read: Callable[[], int]) -> int:

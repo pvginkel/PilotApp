@@ -9,7 +9,8 @@ them:
   halt holds before it has an environment, since either can last for days;
 - one that may still go on there: its Session `stopped`, `failed` or owed a nudge while
   its Item isn't done, or a document open that it registered there;
-- a chat's run in an environment that isn't the store, while Claude is answering;
+- a chat's run in an environment that isn't the store, while Claude is answering, and
+  before that while a message to it is on its way (`leases_ahead`);
 - the store, and the environment that the deployment names as the store even once
   another one is, always.
 
@@ -18,10 +19,11 @@ Whatever else runs in the store is kept by the store's own.
 **Everything is read in one statement** (`NEEDS`), so in one snapshot. Whatever swaps one
 need for another in the record does it in one transaction, as the close of a run's last
 document and its continuation's placing are, and so no read ever finds a gap between the
-two. No place that changes the record writes a registration.
+two. No place that changes the record writes a registration, but for the mark of one that
+is ahead of its message.
 
-**One step at a time** brings the table in line, across processes too (`bring_in_line`),
-and gives the list of what is there its number, above every earlier one's.
+**One step at a time** brings the table in line, across processes too (`step`), and gives
+the list of what is there its number, above every earlier one's.
 """
 
 import uuid
@@ -69,6 +71,7 @@ from app.models import Session as AgentSession
 from app.models.reference import LEASE_STRENGTH, SessionState
 from app.services.environment_store import EnvironmentStore, the_recorded_store
 from app.services.holds import KEEPS_NOTHING_UP
+from app.services.leases_ahead import mark, take_left_off
 
 if TYPE_CHECKING:
     from app.services.container import ServiceContainer
@@ -182,21 +185,17 @@ def _open_documents() -> Select[uuid.UUID | None, str | None]:
     )
 
 
-def _of_the_chats(store: CTE) -> Select[*tuple[Any, ...]]:
-    """The needs of the chats in which Claude is answering, but for those in the store."""
+def _chats_answering(store: CTE) -> Select[*tuple[Any, ...]]:
+    """The chats in which Claude is answering, but for those in the store."""
     in_the_store = AgentSession.environment_id == func.coalesce(
         select(store.c.id).scalar_subquery(), bindparam(_NAMED, type_=Text)
     )
     return (
         select(
-            null(),
             StandaloneChat.id,
             AgentSession.environment_id,
             StandaloneChat.title,
-            _strength(LeaseStrength.KEPT_RUNNING),
             StandaloneChat.last_message_at,
-            null(),
-            null(),
         )
         .join(
             StandaloneChatRun, StandaloneChatRun.standalone_chat_id == StandaloneChat.id
@@ -209,6 +208,39 @@ def _of_the_chats(store: CTE) -> Select[*tuple[Any, ...]]:
         )
         .ext(distinct_on(StandaloneChat.id))
         .order_by(StandaloneChat.id, AgentSession.created_at.desc())
+    )
+
+
+def _of_the_chats(chats: CTE) -> Select[*tuple[Any, ...]]:
+    """The needs of the chats in which Claude is answering."""
+    return select(
+        null(),
+        chats.c.id,
+        chats.c.environment_id,
+        chats.c.title,
+        _strength(LeaseStrength.KEPT_RUNNING),
+        chats.c.last_message_at,
+        null(),
+        null(),
+    )
+
+
+def _of_the_messages(chats: CTE) -> Select[*tuple[Any, ...]]:
+    """The needs of the messages that are on their way to a chat at rest: each has the
+    registration that was made for it, as it is. One of `chats` needs its own, which a
+    second message to it may stand ahead at too."""
+    return select(
+        null(),
+        LeaseRegistration.standalone_chat_id,
+        LeaseRegistration.environment_id,
+        LeaseRegistration.reason,
+        _strength(LeaseStrength.KEPT_RUNNING),
+        LeaseRegistration.since,
+        null(),
+        null(),
+    ).where(
+        LeaseRegistration.ahead_since.is_not(None),
+        ~exists().where(chats.c.id == LeaseRegistration.standalone_chat_id),
     )
 
 
@@ -228,7 +260,13 @@ def _of_the_store(store: CTE) -> Select[*tuple[Any, ...]]:
 
 def _all_of_them() -> CompoundSelect[*tuple[Any, ...]]:
     store = the_recorded_store().cte("store")
-    return union_all(_of_the_runs(), _of_the_chats(store), _of_the_store(store))
+    chats = _chats_answering(store).cte("chats")
+    return union_all(
+        _of_the_runs(),
+        _of_the_chats(chats),
+        _of_the_messages(chats),
+        _of_the_store(store),
+    )
 
 
 def _strength(strength: LeaseStrength) -> ColumnElement[LeaseStrength]:
@@ -238,7 +276,7 @@ def _strength(strength: LeaseStrength) -> ColumnElement[LeaseStrength]:
 _NAMED = "store_by_the_setting"
 """The parameter of `NEEDS` with the store that the deployment names."""
 
-NEEDS = _all_of_them().execution_options(max_statement_length=3_500)
+NEEDS = _all_of_them().execution_options(max_statement_length=4_000)
 """What needs a lease: the columns are `Need`'s. It is one statement, and so a long one,
 since two would read the record at two moments."""
 
@@ -274,23 +312,22 @@ class LeaseRegistrations:
     def __init__(
         self,
         container: "ServiceContainer",
-        environment_store: EnvironmentStore,
         environment_copies: "EnvironmentCopies",
     ) -> None:
         """
         Args:
-            container: Gives each step a database session
-            environment_store: Names the store that the deployment does
+            container: Gives each step a database session, and the store that the
+                deployment names
             environment_copies: Has a copy of that one, which nothing else may have
                 touched yet
         """
         self._container = container
-        self._store = environment_store
         self._copies = environment_copies
 
     def needs(self, db: Session) -> list[Need]:
         """What needs a lease, as the record has it in one snapshot."""
-        named = self._store.named_by_the_setting
+        store: EnvironmentStore = self._container.environment_store()
+        named = store.named_by_the_setting
         needs = [
             Need(**row._mapping) for row in db.execute(NEEDS, {_NAMED: named}).all()
         ]
@@ -310,28 +347,51 @@ class LeaseRegistrations:
             )
         return needs
 
-    def bring_in_line(self) -> LeaseList:
-        """Have a registration for each need and no other, and give the whole list, with
-        its number. It is a transaction of its own, which waits until no other step is
-        under way, in this process or another, and then reads the record. Whoever calls it
-        has none open."""
+    def bring_in_line(self, *, looks_for_left_marks: bool = False) -> LeaseList:
+        """A `step` in a transaction of its own. Whoever calls it has none open."""
         with scoped_session(self._container) as db:
-            _wait_for_the_turn(db)
-            needs = self.needs(db)
-            rows = {
-                _held_for(row): row
-                for row in db.scalars(
-                    select(LeaseRegistration).order_by(LeaseRegistration.id)
-                )
-            }
-            now = datetime.now(UTC)
-            kept = [self._registered(db, rows, need, now) for need in needs]
-            for row in rows.values():
-                db.delete(row)
-            db.flush()
-            number = db.scalar(select(LEASE_LIST_NUMBERS.next_value()))
-            assert number is not None
-            return LeaseList(number, tuple(_as_listed(row) for row in kept))
+            return self.step(db, looks_for_left_marks=looks_for_left_marks)
+
+    def step(
+        self,
+        db: Session,
+        *,
+        ahead_for: uuid.UUID | None = None,
+        looks_for_left_marks: bool = False,
+    ) -> LeaseList:
+        """Have a registration for each need and no other, and give the whole list, with
+        its number, in `db`'s transaction, which begins with this and is committed right
+        behind it. It waits until no other step is under way, in this process or another,
+        and then reads the record.
+
+        Args:
+            ahead_for: A chat that a message is on its way to, whose registration is to
+                stand ahead of that (`leases_ahead`)
+            looks_for_left_marks: Whether a registration that no message is on its way
+                for any more has its mark taken off first
+        """
+        _wait_for_the_turn(db)
+        now = datetime.now(UTC)
+        if looks_for_left_marks:
+            take_left_off(db)
+        if ahead_for is not None:
+            mark(db, ahead_for, now)
+        needs = self.needs(db)
+        rows = {
+            _held_for(row): row
+            for row in db.scalars(
+                select(LeaseRegistration)
+                .order_by(LeaseRegistration.id)
+                .execution_options(populate_existing=True)
+            )
+        }
+        kept = [self._registered(db, rows, need, now) for need in needs]
+        for row in rows.values():
+            db.delete(row)
+        db.flush()
+        number = db.scalar(select(LEASE_LIST_NUMBERS.next_value()))
+        assert number is not None
+        return LeaseList(number, tuple(_as_listed(row) for row in kept))
 
     def _registered(
         self,
@@ -363,6 +423,11 @@ class LeaseRegistrations:
         return row
 
 
+def for_a_chat(chat_id: uuid.UUID) -> str:
+    """What the lease of a chat is held for."""
+    return f"chat/{chat_id}"
+
+
 def _held_for(of: Need | LeaseRegistration) -> uuid.UUID | str | None:
     """What tells a registration from every other: its Work, its chat, or for the store its
     environment."""
@@ -377,7 +442,7 @@ def _as_listed(row: LeaseRegistration) -> ListedLease:
     if row.work_id is not None:
         held_for = f"work/{row.work_id}"
     elif row.standalone_chat_id is not None:
-        held_for = f"chat/{row.standalone_chat_id}"
+        held_for = for_a_chat(row.standalone_chat_id)
     else:
         held_for = STORE
     return ListedLease(

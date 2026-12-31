@@ -198,11 +198,31 @@ class SendLayer:
         try:
             self._deliver_resuming(db, session, message)
         except ExternalServiceException as error:
-            turn = self._new_turn(db, session_id, message, cause, words)
-            self._failed(db, turn, error)
-            return turn
+            return self.unsent(db, session_id, message, cause, error, words=words)
         turn = self._new_turn(db, session_id, message, cause, words)
         self._accepted(db, turn)
+        return turn
+
+    def unsent(
+        self,
+        db: Session,
+        session_id: uuid.UUID,
+        message: str,
+        cause: TurnCause,
+        error: ExternalServiceException,
+        *,
+        words: Words | None = None,
+    ) -> Turn:
+        """The Turn of a message that `error` kept from the controller, as `send`
+        writes one that fails before its `202`: ended with it, a `server` record
+        saying so (F125). The caller holds the rows the Session's use takes before
+        its Session's.
+
+        Returns:
+            The Turn, with its `error`
+        """
+        turn = self._new_turn(db, session_id, message, cause, words)
+        self._failed(db, turn, error)
         return turn
 
     def send_turn(self, db: Session, turn_id: int) -> Turn:

@@ -19,7 +19,6 @@ from tests.support.leases import (
     leases,
     record_of_every_kind,
     registered,
-    registrations,
 )
 from tests.support.revisions import run_revision
 from tests.support.schema import schema_differences
@@ -61,7 +60,7 @@ class TestRevision0083:
     ) -> None:
         record = record_of_every_kind(session, container, project)
         store = add_the_stores(record)
-        needs = registrations(container).needs(session)
+        needs = container.lease_registrations().needs(session)
 
         _made_anew(session)
 
@@ -71,7 +70,7 @@ class TestRevision0083:
         assert (store, KEPT_RUNNING) in by_reason(rows).values()
         # The app's first list finds them as they are.
         ids = {row.id for row in rows}
-        listed = registrations(container).bring_in_line()
+        listed = container.lease_registrations().bring_in_line()
         assert {lease.id for lease in listed.leases} == ids
 
     def test_agents_has_each_as_the_list_would_have_it(
@@ -106,7 +105,7 @@ class TestRevision0083:
 
         assert session.query(Lease).all() == []
         last = session.get_one(LeaseHolder, HOLDER).last_list
-        assert registrations(container).bring_in_line().number > last
+        assert container.lease_registrations().bring_in_line().number > last
 
 
 def _named_like_it(session: DbSession) -> list[Any]:

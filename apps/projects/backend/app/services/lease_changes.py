@@ -3,7 +3,9 @@ it is made, so that no place that changes the record has code for the leases.
 
 What counts is a change of a column that `lease_registrations.NEEDS` reads, or a new row or
 one less of a table that it does. It is seen as the ORM writes it, which is how the app
-writes those tables."""
+writes those tables. The registrations are left out, though that reads the marks of those
+that are ahead of a message: a step writes them and sends them itself, and whoever takes a
+mark off asks."""
 
 from collections.abc import Callable, Mapping
 from typing import Any
@@ -12,6 +14,7 @@ from sqlalchemy import Column, Table, event, inspect
 from sqlalchemy.orm import ORMExecuteState, Session, SessionTransaction, sessionmaker
 from sqlalchemy.sql import visitors
 
+from app.models import LeaseRegistration
 from app.services.lease_registrations import NEEDS
 
 _CHANGED = "what_needs_a_lease_changed"
@@ -21,7 +24,11 @@ _CHANGED = "what_needs_a_lease_changed"
 def _columns_read() -> Mapping[Table, frozenset[str]]:
     read: dict[Table, set[str]] = {}
     for element in visitors.iterate(NEEDS):
-        if isinstance(element, Column) and isinstance(element.table, Table):
+        if (
+            isinstance(element, Column)
+            and isinstance(element.table, Table)
+            and element.table is not LeaseRegistration.__table__
+        ):
             read.setdefault(element.table, set()).add(element.name)
     return {table: frozenset(columns) for table, columns in read.items()}
 

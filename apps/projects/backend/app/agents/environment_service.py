@@ -385,9 +385,10 @@ class EnvironmentService:
     def arm_unarmed(self, db: Session, env_id: str) -> None:
         """Arm the environment as `arm_shutdown_timer` does where it has no
         deadline. One it has stands: a start that waited there moved none, so
-        that one passed meanwhile is due once nothing waits there."""
-        row = lock_environment(db, env_id)
-        if row.stop_due_at is None:
+        that one passed meanwhile is due once nothing waits there. A start that
+        failed since the controller has no such environment arms none."""
+        row = db.scalars(_locking(env_id)).one_or_none()
+        if row is not None and row.stop_due_at is None:
             self.arm_locked(db, row)
 
     def clear_shutdown_timer(self, db: Session, env_id: str) -> None:

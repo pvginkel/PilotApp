@@ -15,6 +15,7 @@ from app.models import Session as AgentSession
 from app.models.reference import HoldKind, ProjectState, SessionState, StoreUpdateAct
 from app.services.container import ServiceContainer
 from app.services.lease_changes import READ, notice_changes
+from app.services.leases_ahead import take_off
 from tests.support.environments import (
     environment_copy,
     held_for,
@@ -164,6 +165,20 @@ class TestNoticeChanges:
     ) -> None:
         with scoped_session(container) as db:
             change(db)
+
+        assert noticed == []
+
+    def test_no_step_and_no_mark(
+        self, container: ServiceContainer, noticed: list[bool]
+    ) -> None:
+        """A step sends its own list, and whoever takes a mark off asks for one."""
+        lines = container.lease_registrations()
+        assert len(lines.bring_in_line().leases) == 2
+        with scoped_session(container) as db:
+            chat_id = db.query(StandaloneChat).one().id
+            lines.step(db, ahead_for=chat_id)
+        with scoped_session(container) as db:
+            assert take_off(db, chat_id)
 
         assert noticed == []
 

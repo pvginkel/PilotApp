@@ -24,7 +24,8 @@ from typing import Any, Literal, NoReturn
 
 import psycopg
 from flask import Flask
-from sqlalchemy import Engine, event, make_url
+from sqlalchemy import Engine, create_engine, event, make_url
+from sqlalchemy.orm import Session
 
 from app.app_config import AppSettings
 from app.config import Settings
@@ -92,6 +93,17 @@ class AppRun:
     def stop(self) -> None:
         """Stop the app as a deploy does."""
         self._wind_up()
+
+    @contextmanager
+    def on_its_own(self) -> Iterator[Session]:
+        """A session on the database of the app, once that is over."""
+        engine = create_engine(self._url)
+        try:
+            with Session(engine) as db:
+                yield db
+                db.commit()
+        finally:
+            engine.dispose()
 
     def _wind_up(self) -> None:
         self.is_running = False

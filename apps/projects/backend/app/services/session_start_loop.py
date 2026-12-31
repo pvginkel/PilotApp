@@ -104,20 +104,21 @@ class StartLoopLayer(HeldLayer):
     """Runs the start loop of each `starting` Session."""
 
     def run(self, session_id: uuid.UUID, handle: LoopHandle) -> None:
-        """The start loop's run, from where the Session's rows left its start:
-        the environment brought up and the headless session created while the
-        Session has no controller session, then its Turn sent, the brief or a
-        Resume's, unless the controller has it already. The create hands the
-        session Pilot's MCP server with a token minted for it, whose hash the
-        Session takes as it takes the controller session, in the commit before
-        the Turn is sent; a Turn to a controller session that stands keeps the
-        token its create carried. A controller session its rows name already, a
-        Resume's or one it created before it was held at its first send, that
-        is gone, or whose environment is not running, is given up first, a
-        `server` record saying so, and the start goes on from the environment.
-        Returns at once for a Session no longer `starting`, and between the
-        phases when the loop is told to stop. A continuation's
-        start writes back what the documents it carries owe before it brings
+        """The start loop's run, from where the Session's rows left its start,
+        once Agents has its lease (`_leased`): the environment brought up and
+        the headless session created while the Session has no controller
+        session, then its Turn sent, the brief or a Resume's, unless the
+        controller has it already. The create hands the session Pilot's MCP
+        server with a token minted for it, whose hash the Session takes as it
+        takes the controller session, in the commit before the Turn is sent; a
+        Turn to a controller session that stands keeps the token its create
+        carried. A controller session its rows name already, a Resume's or one
+        it created before it was held at its first send, that is gone, or whose
+        environment is not running, is given up first, a `server` record saying
+        so, and the start goes on from the environment. Returns at once for a
+        Session no longer `starting`, and between the phases when the loop is
+        told to stop. A continuation's start writes back what the documents it
+        carries owe before it brings
         its environment up (`_written_back`). A run a Stop and then
         a Resume overtook, its Session `starting` the Resume's Turn, goes no
         further than its bring-up: it creates and records no controller
@@ -144,8 +145,7 @@ class StartLoopLayer(HeldLayer):
         may have started for a person (`SessionUse.for_person`) rather than
         under Pilot's claim.
         """
-        with scoped_session(self._container) as db:
-            pending = _pending(db, self._uses(), session_id)
+        pending = self._leased(session_id)
         if pending is None:
             return
         turn_id = pending.turn_id
@@ -166,6 +166,49 @@ class StartLoopLayer(HeldLayer):
             elif pending.resuming:
                 self._resumed(db, session_id, turn)
 
+    def _leased(self, session_id: uuid.UUID) -> _Pending | None:
+        """The start as its rows have it once Agents has answered a list with its
+        lease, before which nothing of it is done at the controller. One in the
+        store needs none, since the store's own lease stands. None where the run
+        goes no further: the Session held, since Agents did not answer, failed, or
+        no longer `starting`."""
+        with scoped_session(self._container) as db:
+            session = db.get_one(AgentSession, session_id)
+            if session.state_code != SessionState.STARTING:
+                return None
+            turn_id = _latest_turn(db, session_id).id
+            env_id = session.environment_id
+            in_a_store = self._uses().of(session).in_store(db, session) or (
+                env_id is not None and self._stores.is_a_store(db, env_id)
+            )
+        if not in_a_store:
+            try:
+                self._container.lease_sender().have_lease_on(env_id)
+            except ExternalServiceException as error:
+                self._end_on(session_id, turn_id, error)
+                return None
+        with scoped_session(self._container) as db:
+            return _pending(db, self._uses(), session_id)
+
+    def _end_on(
+        self, session_id: uuid.UUID, turn_id: int, error: ExternalServiceException
+    ) -> None:
+        """What a call that raised `error` makes of the start: `held` where it had no
+        answer, and else failed."""
+        with scoped_session(self._container) as db:
+            if isinstance(error, ControllerUnreachable):
+                self._hold(db, session_id, error)
+                return
+            self._fail(
+                db,
+                session_id,
+                turn_id,
+                str(error),
+                recorded=False,
+                refusal=_refusal(error),
+                words=_words(error),
+            )
+
     def _given_up_if_lost(
         self, session_id: uuid.UUID, turn_id: int, pending: _Pending
     ) -> _Pending | None:
@@ -177,21 +220,8 @@ class StartLoopLayer(HeldLayer):
             return pending
         try:
             lost = self._lost_reason(pending, pending.controller_session)
-        except ControllerUnreachable as error:
-            with scoped_session(self._container) as db:
-                self._hold(db, session_id, error)
-            return None
         except ExternalServiceException as error:
-            with scoped_session(self._container) as db:
-                self._fail(
-                    db,
-                    session_id,
-                    turn_id,
-                    str(error),
-                    recorded=False,
-                    refusal=_refusal(error),
-                    words=_words(error),
-                )
+            self._end_on(session_id, turn_id, error)
             return None
         if lost is None:
             return pending
@@ -237,21 +267,8 @@ class StartLoopLayer(HeldLayer):
                 )
                 if created is None:
                     return None
-        except ControllerUnreachable as error:
-            with scoped_session(self._container) as db:
-                self._hold(db, session_id, error)
-            return None
         except ExternalServiceException as error:
-            with scoped_session(self._container) as db:
-                self._fail(
-                    db,
-                    session_id,
-                    turn_id,
-                    str(error),
-                    recorded=False,
-                    refusal=_refusal(error),
-                    words=_words(error),
-                )
+            self._end_on(session_id, turn_id, error)
             return None
         if created is not None:
             with scoped_session(self._container) as db:

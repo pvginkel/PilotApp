@@ -32,6 +32,14 @@ starting afresh where it has none. A message while a turn of the chat is in
 flight, its start held or under way among them, is refused, "a turn is in
 flight", with nothing written or held.
 
+A message to the open run goes to KubeCoder before a row says that Claude is
+answering, so the chat's lease on its environment comes first (`leases_ahead`):
+its registration is saved ahead of the message and Agents has answered it before
+the send begins, with the chat's row let go meanwhile and all of it checked again
+under it. In the store, whose own lease stands, it needs none. With no answer the
+message fails as with a silent controller, and one that is refused leaves no lease.
+A next run's first message has its lease from its start (`SessionStartService.run`).
+
 A Turn's message is the person's words, after the line `The message, from
 <handle>:` where the chat has no conversation to resume, so that a session
 that starts afresh names its sender whoever sent the message before (D333),
@@ -86,6 +94,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.agents.calls import GONE, LEAVING, EnvironmentAnswer
+from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
 from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import Environment, StandaloneChat, StandaloneChatRun, Turn, User
@@ -101,6 +110,7 @@ from app.models.reference import (
 from app.services.controller_problems import ControllerProblem, ControllerProblemType
 from app.services.environment_copies import EnvironmentCopies
 from app.services.environment_store import NO_STORE
+from app.services.leases_ahead import stands_ahead, take_off
 from app.services.pilot_server import unheld_token_hash
 from app.services.relay_send import Words
 from app.services.relay_service import RelayService
@@ -118,6 +128,8 @@ from app.utils.after_commit import after_commit
 
 if TYPE_CHECKING:
     from app.services.container import ServiceContainer
+    from app.services.environment_store import EnvironmentStore
+    from app.services.lease_sender import LeaseSender
 
 SEND = "send a message"
 """The operation a refused message names in a chat in an environment."""
@@ -309,8 +321,11 @@ class StandaloneChatService:
     def send(self, chat_id: uuid.UUID, person: User, words: str) -> Turn:
         """`person`'s message to the chat, `words` verbatim, in the caller's
         transaction, under the chat's row's lock: a Turn of its open run, its
-        send made now as `RelayService.send` makes it; or, with none open, the
-        first Turn of its next run, which starts once this commits.
+        send made now as `RelayService.send` makes it, once Agents has the
+        lease for it; or, with none open, the first Turn of its next run, which
+        starts once this commits. The caller has written nothing yet: its
+        transaction ends before the lease is asked for, and the message is in the
+        next.
 
         Returns:
             The Turn; one whose send failed has its `error`
@@ -322,22 +337,19 @@ class StandaloneChatService:
                 held or under way among them; no controller is configured, or
                 no store for a Pilot chat
         """
-        chat = self._lock(chat_id)
-        self._refuse_updating(chat)
-        session = self._open_run(chat)
-        now = datetime.now(UTC)
-        if session is None:
-            turn = self._run(chat, person, words, now)
+        chat, session = self._taking(chat_id)
+        if session is None or self._in_the_store(session):
+            turn = self._sent(chat, session, person, words)
         else:
-            if in_flight(session):
-                raise InvalidOperationException(_operation(chat), IN_FLIGHT)
-            turn = self.relay_service.send(
-                self.db,
-                session.id,
-                self._message(chat, person, words),
-                TurnCause.PERSON,
-                words=Words(person.id, words),
-            )
+            self.db.commit()
+            try:
+                chat, session, failure = self._leased(chat_id)
+                turn = self._sent(chat, session, person, words, failure)
+            except Exception:
+                self._let_go(chat_id)
+                raise
+            if take_off(self.db, chat_id):
+                after_commit(self._leases().ask)
         chat.last_message_at = turn.started_at
         self.db.flush()
         chat_changed(self.container, chat.id, "turn_began")
@@ -524,6 +536,92 @@ class StandaloneChatService:
         turn = self._run(chat, person, words, now)
         chat_changed(self.container, chat.id, "made")
         return turn
+
+    def _taking(self, chat_id: uuid.UUID) -> tuple[StandaloneChat, AgentSession | None]:
+        """The chat, its row locked, and the Session of its open run, at rest, for a
+        message that is to go to it.
+
+        Raises:
+            RecordNotFoundException: No chat has the id
+            InvalidOperationException: The chat takes no message now
+        """
+        chat = self._lock(chat_id)
+        self._refuse_updating(chat)
+        session = self._open_run(chat)
+        if session is not None and in_flight(session):
+            raise InvalidOperationException(_operation(chat), IN_FLIGHT)
+        return chat, session
+
+    def _leased(
+        self, chat_id: uuid.UUID
+    ) -> tuple[StandaloneChat, AgentSession | None, ExternalServiceException | None]:
+        """What `_taking` gives once Agents has the lease for the message, which stands
+        ahead of it from here to the commit; or, with the failure, once Agents gave no
+        answer. A lease that was let go before the chat's row was locked is asked for
+        again. The caller has no transaction open.
+
+        Raises:
+            RecordNotFoundException: No chat has the id
+            InvalidOperationException: The chat takes no message now
+        """
+        while True:
+            lease, failure = None, None
+            try:
+                lease = self._leases().have_lease_ahead(self.db, chat_id)
+            except ExternalServiceException as error:
+                failure = error
+            chat, session = self._taking(chat_id)
+            if (
+                session is None
+                or failure is not None
+                or (lease is not None and stands_ahead(self.db, lease))
+            ):
+                return chat, session, failure
+            self.db.commit()
+
+    def _in_the_store(self, session: AgentSession) -> bool:
+        """Whether a run that came up is in an environment that has the store's lease,
+        which is never released."""
+        assert session.environment_id is not None
+        store: EnvironmentStore = self.container.environment_store()
+        return store.is_a_store(self.db, session.environment_id)
+
+    def _sent(
+        self,
+        chat: StandaloneChat,
+        session: AgentSession | None,
+        person: User,
+        words: str,
+        failure: ExternalServiceException | None = None,
+    ) -> Turn:
+        """`person`'s message taken, under the chat's row's lock: to the chat's open
+        run `session`, or as the first Turn of its next run. One that Agents gave no
+        lease for, which `failure` says, does not go out."""
+        if session is None:
+            return self._run(chat, person, words, datetime.now(UTC))
+        message = self._message(chat, person, words)
+        by = Words(person.id, words)
+        if failure is not None:
+            return self.relay_service.unsent(
+                self.db, session.id, message, TurnCause.PERSON, failure, words=by
+            )
+        return self.relay_service.send(
+            self.db, session.id, message, TurnCause.PERSON, words=by
+        )
+
+    def _let_go(self, chat_id: uuid.UUID) -> None:
+        """The lease for a message that was refused let go, in a transaction of its
+        own, since what the refused one wrote is rolled back."""
+        self.db.rollback()
+        lock_chat(self.db, chat_id)
+        taken = take_off(self.db, chat_id)
+        self.db.commit()
+        if taken:
+            self._leases().ask()
+
+    def _leases(self) -> "LeaseSender":
+        leases: LeaseSender = self.container.lease_sender()
+        return leases
 
     def _refuse_updating(self, chat: StandaloneChat) -> None:
         """Under a Store Update unlifted, refuse a message to a chat in the

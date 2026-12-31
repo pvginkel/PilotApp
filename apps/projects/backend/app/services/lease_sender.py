@@ -7,19 +7,32 @@ last list that it took: an empty one would release every lease. That, and an Age
 doesn't answer, is made good by the next try, which the supervisor makes a little later each
 time.
 
-A change only asks for a list, and never waits for it. What needs its lease before it goes
-on sends the list by itself (`send`) and has the answer. Two lists can then be on their way
+A change only asks for a list, and never waits for it. **What needs its lease before it goes
+on sends the list by itself** and has the answer: the start of a Session (`have_lease_on`),
+and a message to a chat's open run (`have_lease_ahead`). Two lists can then be on their way
 at once, and Agents takes no older one behind a newer.
+
+**A lease that Agents left out**, since it has none of the environment, ends the wait too.
+The environment is then asked for, and where KubeCoder has it, it is Agents' from there on
+and the list goes out once more. Where KubeCoder has none, what needed the lease goes on and
+meets that itself.
 """
 
+import threading
 import time
+import uuid
 from collections.abc import Callable
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.agents.calls import Agents, LeasesAnswer
+from app.agents.calls import Agents, LeasesAnswer, ListedLease
+from app.services.controller_problems import ControllerProblem, ControllerProblemType
 from app.services.lease_changes import notice_changes
-from app.services.lease_registrations import LeaseRegistrations
+from app.services.lease_registrations import (
+    LeaseList,
+    LeaseRegistrations,
+    for_a_chat,
+)
 from app.services.supervisor import LoopHandle, Supervisor
 
 LEASES = "leases"
@@ -58,10 +71,12 @@ class LeaseSender:
         self._agents = agents
         self._every = every
         self._clock = clock
+        # Set while the loop's next list is to look for what an app that ended left.
+        self._looks_for_left_marks = threading.Event()
         # The start has a list of its own, the reconcile's.
         self._due_at = clock() + every
         supervisor.register_job(
-            LEASES, needs_controller=False, reconcile=lambda db: self.ask()
+            LEASES, needs_controller=False, reconcile=lambda db: self._ask_and_look()
         )
         supervisor.register_timer(LEASES, self._on_the_tick, needs_controller=False)
 
@@ -82,14 +97,77 @@ class LeaseSender:
         Raises:
             ControllerUnreachable: Agents did not answer
         """
-        listed = self._registrations.bring_in_line()
+        return self._sent(self._registrations.bring_in_line())
+
+    def have_lease_on(self, env_id: str | None) -> None:
+        """Return once Agents has answered a list with what the record has now, for the
+        start of a Session in the environment `env_id`, or in none yet. Whoever calls it has
+        committed what needs the lease, and has no transaction open.
+
+        Raises:
+            ControllerUnreachable: Agents did not answer
+            ExternalServiceException: Agents left the lease out, and the controller failed
+                as it was asked for the environment
+        """
+        if self._is_there_now(self.send(), env_id):
+            self.send()
+
+    def have_lease_ahead(self, db: Session, chat_id: uuid.UUID) -> uuid.UUID | None:
+        """Return once Agents has answered a list with a lease for a message to the chat,
+        which stands ahead of it (`leases_ahead`): its id, or None where the chat has no
+        open run. The registration is saved in a transaction of `db`'s, which has none open.
+
+        Raises:
+            ControllerUnreachable: Agents did not answer
+            ExternalServiceException: As `have_lease_on`
+        """
+        lease, answer = self._sent_ahead(db, chat_id)
+        if lease is not None and self._is_there_now(answer, lease.environment_id):
+            lease, _ = self._sent_ahead(db, chat_id)
+        return None if lease is None else lease.id
+
+    def _sent_ahead(
+        self, db: Session, chat_id: uuid.UUID
+    ) -> tuple[ListedLease | None, LeasesAnswer]:
+        listed = self._registrations.step(db, ahead_for=chat_id)
+        db.commit()
+        leases = {lease.held_for: lease for lease in listed.leases}
+        return leases.get(for_a_chat(chat_id)), self._sent(listed)
+
+    def _is_there_now(self, answer: LeasesAnswer, env_id: str | None) -> bool:
+        """Whether Agents had none of the environment, so that a lease on it isn't among
+        the answer's, and has it now."""
+        if env_id is None or env_id in answer.leases.values():
+            return False
+        try:
+            self._agents.environment(env_id)
+        except ControllerProblem as problem:
+            if problem.problem_type is not ControllerProblemType.NOT_FOUND:
+                raise
+            return False
+        return True
+
+    def _sent(self, listed: LeaseList) -> LeasesAnswer:
         return self._agents.take_leases(HOLDER, listed.number, listed.leases)
 
     def _send(self, handle: LoopHandle) -> None:
-        self.send()
+        looks = self._looks_for_left_marks.is_set()
+        if looks:
+            self._looks_for_left_marks.clear()
+        try:
+            listed = self._registrations.bring_in_line(looks_for_left_marks=looks)
+        except Exception:
+            if looks:
+                self._looks_for_left_marks.set()
+            raise
+        self._sent(listed)
+
+    def _ask_and_look(self) -> None:
+        self._looks_for_left_marks.set()
+        self.ask()
 
     def _on_the_tick(self, db: Session) -> None:
         now = self._clock()
         if now >= self._due_at:
             self._due_at = now + self._every
-            self.ask()
+            self._ask_and_look()
