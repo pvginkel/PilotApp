@@ -1,16 +1,17 @@
-"""The check on the imports between the dashboard and the main app
+"""The check on the imports across the two lines through the app
 (`tools/crossings.py`), on an invented app: a harbour whose gauges are the
-dashboard's and whose berths are the main app's, with the ropes both use and the
-quay that puts the two together. A crossing is refused in each direction however
-it is written, and let be where it is listed; an exception the code does not need
-and a list that does not fit the modules are refused; and the repo's own code
-passes with its own lists."""
+dashboard's, whose tugs are Agents' and whose berths are neither's, with the ropes
+that all use and the quay that puts them together. A crossing is refused in each
+direction however it is written, and let be where it is listed; an exception the
+code does not need and a list that does not fit the modules are refused; the horn
+is all of the tugs' that the rest may import; and the repo's own code passes with
+its own lists."""
 
 from pathlib import Path
 
 import pytest
 
-from tools.crossings import main
+from tools.crossings import AGENTS, DASHBOARD, Line, main
 
 HARBOUR = {
     "__init__": "",
@@ -20,13 +21,22 @@ HARBOUR = {
     "berths/__init__": "",
     "berths/ship": "class Ship: ...",
     "berths/crew": "class Crew: ...",
+    "tugs/__init__": "",
+    "tugs/engine": "from app.ropes import Rope\nclass Engine: ...",
+    # Agents' calls may import the rest of its side.
+    "tugs/horn": "from app.tugs.engine import Engine\nclass Horn: ...",
     # Shared code may import the main app's.
-    "ropes": "from app.berths.ship import Ship",
+    "ropes": "from app.berths.ship import Ship\nclass Rope: ...",
     # Wiring may import both: a package that hands on each side's names, and a module.
     "quay/__init__": "from app.gauges.tide import Tide\nfrom app.berths.ship import Ship",
-    "pier": "from app.gauges.wind import Wind\nfrom app.berths.crew import Crew",
+    "pier": (
+        "from app.gauges.wind import Wind\nfrom app.berths.crew import Crew\n"
+        "from app.tugs.engine import Engine"
+    ),
 }
-DASHBOARD = ["app.gauges", "app.gauges.*"]
+GAUGES = ["app.gauges", "app.gauges.*"]
+TUGS = ["app.tugs", "app.tugs.*"]
+HORN = ["app.tugs.horn"]
 SHARED = ["app.ropes"]
 WIRING = ["app", "app.quay", "app.pier"]
 
@@ -39,11 +49,12 @@ def _harbour(
     root: Path,
     code: dict[str, str] | None = None,
     *,
-    dashboard: list[str] = DASHBOARD,
+    dashboard: list[str] = GAUGES,
     shared: list[str] = SHARED,
     main_imports: list[str] | None = None,
     dashboard_imports: list[str] | None = None,
     shared_imports: list[str] | None = None,
+    outside_imports: list[str] | None = None,
 ) -> Path:
     for name, source in {**HARBOUR, **(code or {})}.items():
         path = root / "app" / f"{name}.py"
@@ -62,11 +73,21 @@ def _harbour(
         f"dashboard_imports_main = [{entries(dashboard_imports)}]\n"
         f"shared_imports_dashboard = [{entries(shared_imports)}]\n"
     )
+    (root / "crossings-agents.toml").write_text(
+        f"agents = [{entries(TUGS)}]\n"
+        f"calls = [{entries(HORN)}]\n"
+        f"shared = [{entries(SHARED)}]\n"
+        f"wiring = [{entries(WIRING)}]\n"
+        "[exceptions]\n"
+        f"outside_imports_agents = [{entries(outside_imports)}]\n"
+    )
     return root
 
 
-def _refused(root: Path, capsys: pytest.CaptureFixture[str]) -> list[str]:
-    assert main(root) == 1
+def _refused(
+    root: Path, capsys: pytest.CaptureFixture[str], line: Line = DASHBOARD
+) -> list[str]:
+    assert main(root, [line]) == 1
     return capsys.readouterr().out.splitlines()
 
 
@@ -79,9 +100,29 @@ def test_wiring_and_shared_code_import_the_main_app_freely(
 ) -> None:
     assert main(_harbour(tmp_path)) == 0
     assert capsys.readouterr().out == (
-        "No crossing but the 0 exceptions, among 3 modules of the main app's, "
-        "3 of the dashboard's, 1 shared and 3 of wiring.\n"
+        "crossings.toml: no crossing but the 0 exceptions. Modules: 6 the main app's, "
+        "3 the dashboard's, 1 shared by the two, 3 wiring.\n"
+        "crossings-agents.toml: no crossing but the 0 exceptions. Modules: 6 outside "
+        "Agents' side, 2 Agents', 1 Agents' calls, 1 shared by the two, 3 wiring.\n"
     )
+
+
+def test_a_crossing_of_either_line_is_refused_beside_the_others(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code = {
+        "berths/crew": "from app.gauges.tide import Tide",
+        "berths/ship": "from app.tugs.engine import Engine",
+    }
+    assert main(_harbour(tmp_path, code)) == 1
+    of_the_gauges, of_the_tugs = capsys.readouterr().out.splitlines()
+    assert of_the_gauges.startswith("app/berths/crew.py:1: ")
+    assert of_the_tugs.startswith("app/berths/ship.py:1: ")
+
+    assert main(_harbour(tmp_path, {**code, "berths/ship": ""})) == 1
+    assert capsys.readouterr().out.splitlines()[0] == of_the_gauges
+    assert main(_harbour(tmp_path, {**code, "berths/crew": ""})) == 1
+    assert capsys.readouterr().out.splitlines()[1] == of_the_tugs
 
 
 @pytest.mark.parametrize(
@@ -242,7 +283,7 @@ def test_a_listed_crossing_is_let_be(tmp_path: Path) -> None:
             id="an exception listed twice",
         ),
         pytest.param(
-            {"dashboard": [*DASHBOARD, "app.buoy*"]},
+            {"dashboard": [*GAUGES, "app.buoy*"]},
             'crossings.toml:4: "app.buoy*" under `dashboard` matches no module of app/. '
             "Correct it or take it out.",
             id="a name that matches no module",
@@ -265,3 +306,95 @@ def test_a_list_that_does_not_fit_the_code_is_refused(
         "berths/crew": "from app.berths.ship import Ship\nfrom app.gauges.tide import Tide"
     }
     assert _refused(_harbour(tmp_path, code, **lists), capsys) == [fault]
+
+
+@pytest.mark.parametrize(
+    ("importer", "source", "crossing"),
+    [
+        pytest.param(
+            "berths/crew",
+            "from app.tugs.engine import Engine",
+            "app.berths.crew (outside Agents' side) imports app.tugs.engine (Agents')",
+            id="the main app's to Agents'",
+        ),
+        pytest.param(
+            "gauges/wind",
+            "from app.tugs.engine import Engine",
+            "app.gauges.wind (outside Agents' side) imports app.tugs.engine (Agents')",
+            id="the dashboard's to Agents'",
+        ),
+        pytest.param(
+            "tugs/engine",
+            "from app.berths.ship import Ship",
+            "app.tugs.engine (Agents') imports app.berths.ship (outside Agents' side)",
+            id="Agents' to the main app's",
+        ),
+        pytest.param(
+            "tugs/engine",
+            "from app.gauges.tide import Tide",
+            "app.tugs.engine (Agents') imports app.gauges.tide (outside Agents' side)",
+            id="Agents' to the dashboard's",
+        ),
+        pytest.param(
+            "tugs/engine",
+            "from app.quay import Ship",
+            "app.tugs.engine (Agents') imports app.berths.ship (outside Agents' side)",
+            id="Agents' to a name that wiring hands on",
+        ),
+        pytest.param(
+            "tugs/horn",
+            "from app.berths.ship import Ship",
+            "app.tugs.horn (Agents' calls) imports app.berths.ship (outside Agents' "
+            "side)",
+            id="Agents' calls to the main app's",
+        ),
+        pytest.param(
+            "ropes",
+            "from app.tugs.engine import Engine\nclass Rope: ...",
+            "app.ropes (shared by the two) imports app.tugs.engine (Agents')",
+            id="shared to Agents'",
+        ),
+        pytest.param(
+            "ropes",
+            "from app.tugs.horn import Horn\nclass Rope: ...",
+            "app.ropes (shared by the two) imports app.tugs.horn (Agents' calls)",
+            id="shared to Agents' calls",
+        ),
+    ],
+)
+def test_a_crossing_of_agents_line_is_refused(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    importer: str,
+    source: str,
+    crossing: str,
+) -> None:
+    root = _harbour(tmp_path, {importer: source})
+    [fault] = _refused(root, capsys, AGENTS)
+    assert fault.startswith(f"app/{importer}.py:1: {crossing}. ")
+    assert "imports nothing of it but its calls" in fault
+    assert "say whose it is in crossings-agents.toml" in fault
+    assert "a new crossing is not added" in fault
+
+
+def test_the_rest_imports_agents_calls_freely(tmp_path: Path) -> None:
+    code = {
+        "berths/crew": "from app.tugs.horn import Horn",
+        "gauges/wind": "from app.tugs import horn\nhorn.Horn",
+    }
+    assert main(_harbour(tmp_path, code), [AGENTS]) == 0
+
+
+def test_a_listed_crossing_of_agents_line_is_let_be_and_goes_with_its_import(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    listed = ["app.berths.crew -> app.tugs.engine"]
+    code = {"berths/crew": "from app.tugs.engine import Engine"}
+    assert main(_harbour(tmp_path, code, outside_imports=listed), [AGENTS]) == 0
+
+    root = _harbour(tmp_path, {"berths/crew": ""}, outside_imports=listed)
+    capsys.readouterr()
+    assert _refused(root, capsys, AGENTS) == [
+        f'crossings-agents.toml:18: "{listed[0]}" is no crossing of the code under '
+        "`outside_imports_agents`. Take the exception out."
+    ]

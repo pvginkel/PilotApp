@@ -1,0 +1,158 @@
+# Whose each module of app/ is, and the imports between Agents' side and the rest
+# that there still are. `uv run python -m tools.crossings` holds the code to it.
+#
+# Agents' side is to become an app of its own. A module outside it, the dashboard's
+# too, imports nothing of it but its calls, and it imports nothing that is outside
+# it. Code that both use imports nothing of it.
+#
+# A module that no list names is outside. A new module that both use is named here
+# in the change that adds it. In a name, `*` stands for any characters, dots too,
+# and a module is in one list only, but that Agents' calls are Agents' too.
+#
+# The exceptions only get fewer: a line goes when its import does, and none is
+# added.
+
+agents = [
+    "app.agents",
+    "app.agents.*",
+
+    # KubeCoder's client. It is one class for both sides still, and its half on
+    # sessions is today's app's until Agents has them.
+    "app.services.controller_client",
+    "app.services.controller_shapes",
+    "app.services.controller_stream",
+]
+
+# All of Agents' side that a module outside it may import.
+calls = [
+    "app.agents.calls",
+]
+
+# Used by both, and neither's own.
+shared = [
+    "app.app_config",
+    "app.config",
+    "app.consts",
+    "app.core_exceptions",
+    "app.database",
+    "app.exceptions",
+    "app.extensions",
+    "app.services.advisory_turn",
+    "app.services.controller_outage", # that KubeCoder doesn't answer, met by a call of either's
+    "app.services.health_service",
+    "app.services.supervisor",
+    "app.utils",
+    "app.utils.*",
+]
+
+# Puts the two together, so it may import both, and both may import it.
+wiring = [
+    "app",
+    "app.api", # the package alone, which registers blueprints
+    "app.app",
+    "app.models", # the package alone, which has every table's class
+    "app.services.container",
+    "app.services.container_process",
+    "app.startup",
+]
+
+# Each line is an importer and the module it imports, sorted.
+[exceptions]
+outside_imports_agents = [
+    "app.api.environments -> app.agents.environment_acts",
+    "app.api.environments -> app.agents.environment_folders",
+    "app.api.environments -> app.agents.environment_person_start",
+    "app.api.environments -> app.agents.fleet_view",
+    "app.api.repositories -> app.agents.repository_index_service",
+    "app.schemas.environments -> app.services.controller_shapes",
+    "app.services.caller_environment_service -> app.agents.environment_service",
+    "app.services.caller_environment_service -> app.services.controller_client",
+    "app.services.caller_environment_service -> app.services.controller_shapes",
+    "app.services.chat_close_service -> app.services.controller_client",
+    "app.services.chat_close_service -> app.services.controller_shapes",
+    "app.services.environment_stops -> app.agents.environment_service",
+    "app.services.environment_stops -> app.agents.fleet_consumer",
+    "app.services.environment_stops -> app.services.controller_shapes",
+    "app.services.environment_store -> app.agents.environment_service",
+    "app.services.environment_store_refresh -> app.agents.environment_upkeep",
+    "app.services.environment_store_refresh -> app.services.controller_client",
+    "app.services.environment_warnings -> app.agents.environment_free",
+    "app.services.fake_controller -> app.services.controller_shapes",
+    "app.services.fake_controller_environment_routes -> app.services.controller_client",
+    "app.services.fake_controller_environment_routes -> app.services.controller_shapes",
+    "app.services.fake_controller_records -> app.services.controller_shapes",
+    "app.services.fake_controller_state -> app.services.controller_shapes",
+    "app.services.fake_controller_verbs -> app.services.controller_shapes",
+    "app.services.halt_file_service -> app.services.controller_client",
+    "app.services.job_use -> app.services.controller_shapes",
+    "app.services.pilot_server -> app.services.controller_shapes",
+    "app.services.pilot_store_brain -> app.agents.environment_service",
+    "app.services.pilot_store_brain -> app.services.controller_client",
+    "app.services.pilot_store_service -> app.services.controller_shapes",
+    "app.services.pilot_work_service -> app.services.controller_client",
+    "app.services.pilot_work_service -> app.services.controller_shapes",
+    "app.services.publication_rows -> app.agents.fleet_consumer",
+    "app.services.publication_transcript -> app.agents.environment_service",
+    "app.services.relay_send -> app.agents.environment_service",
+    "app.services.relay_send -> app.services.controller_client",
+    "app.services.relay_send -> app.services.controller_shapes",
+    "app.services.relay_service -> app.services.controller_shapes",
+    "app.services.relay_service -> app.services.controller_stream",
+    "app.services.relay_watchdog -> app.agents.fleet_consumer",
+    "app.services.session_scope -> app.services.controller_shapes",
+    "app.services.session_start_held -> app.agents.environment_pool",
+    "app.services.session_start_held -> app.agents.environment_service",
+    "app.services.session_start_held -> app.services.controller_client",
+    "app.services.session_start_held -> app.services.controller_shapes",
+    "app.services.session_start_loop -> app.agents.environment_person_start",
+    "app.services.session_start_loop -> app.agents.environment_service",
+    "app.services.session_start_loop -> app.services.controller_shapes",
+    "app.services.session_start_service -> app.services.controller_shapes",
+    "app.services.session_use -> app.services.controller_shapes",
+    "app.services.standalone_chat_service -> app.agents.environment_service",
+    "app.services.standalone_chat_service -> app.services.controller_shapes",
+    "app.services.standalone_chat_title -> app.services.controller_client",
+    "app.services.standalone_chat_use -> app.agents.environment_person_start",
+    "app.services.standalone_chat_use -> app.services.controller_shapes",
+    "app.services.store_updater -> app.agents.environment_service",
+    "app.services.store_updater -> app.services.controller_client",
+    "app.services.store_updater -> app.services.controller_shapes",
+    "app.services.sync_service -> app.agents.environment_service",
+    "app.services.turn_end_read_service -> app.services.controller_client",
+    "app.services.turn_end_read_service -> app.services.controller_shapes",
+    "app.services.usage_service -> app.services.controller_shapes",
+    "app.services.write_back_service -> app.services.controller_client",
+    "app.services.write_back_service -> app.services.controller_shapes",
+]
+
+agents_imports_outside = [
+    "app.agents.environment_acts -> app.schemas.environments",
+    "app.agents.environment_claim_stop -> app.models.environment",
+    "app.agents.environment_folders -> app.schemas.environments",
+    "app.agents.environment_free -> app.models.document",
+    "app.agents.environment_free -> app.models.environment",
+    "app.agents.environment_free -> app.models.item",
+    "app.agents.environment_free -> app.models.reference",
+    "app.agents.environment_free -> app.models.session",
+    "app.agents.environment_free -> app.models.work",
+    "app.agents.environment_free -> app.services.holds",
+    "app.agents.environment_idle_stop -> app.models.environment",
+    "app.agents.environment_idle_stop -> app.services.environment_store",
+    "app.agents.environment_person_start -> app.models.environment",
+    "app.agents.environment_person_start -> app.schemas.environments",
+    "app.agents.environment_person_start -> app.services.every_person",
+    "app.agents.environment_pool -> app.models.environment",
+    "app.agents.environment_pool -> app.models.reference",
+    "app.agents.environment_room -> app.models.environment",
+    "app.agents.environment_room -> app.models.reference",
+    "app.agents.environment_room -> app.services.environment_store",
+    "app.agents.environment_service -> app.models.environment",
+    "app.agents.environment_service -> app.models.reference",
+    "app.agents.environment_service -> app.models.session",
+    "app.agents.environment_service -> app.services.environment_store",
+    "app.agents.fleet_consumer -> app.models.environment",
+    "app.agents.fleet_view -> app.schemas.environments",
+    "app.agents.fleet_view -> app.services.every_person",
+]
+
+shared_imports_agents = []

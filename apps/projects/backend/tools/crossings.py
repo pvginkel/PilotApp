@@ -1,12 +1,13 @@
-"""The check that the dashboard's code and the main app's do not import each
-other, run from `backend/`:
+"""The check that no import crosses one of the two lines through `app/`, run from
+`backend/`: the one between the dashboard's code and the main app's, and the one
+between Agents' side and everything else, the dashboard's too:
 
     uv run python -m tools.crossings
 
-`crossings.toml` says whose each module of `app/` is and lists the crossings
-there are. The check refuses a crossing that is not listed, a listed one the
-code does not have, a name there that matches no module, and a module that two
-of its lists claim.
+Each line has a list of its own, `crossings.toml` and `crossings-agents.toml`,
+which says whose each module of `app/` is and names the crossings there are. The
+check refuses a crossing that is not listed, a listed one the code does not have, a
+name there that matches no module, and a module that two of its lists claim.
 
 Every import counts, wherever in its file it stands. A name a package has from
 another module is judged by that module, whether it is imported from the package
@@ -19,7 +20,7 @@ import ast
 import sys
 import tomllib
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from fnmatch import fnmatchcase
 from importlib.util import resolve_name
 from pathlib import Path
@@ -27,28 +28,63 @@ from typing import Any, NamedTuple
 
 BACKEND = Path(__file__).resolve().parents[1]
 
-SIDES = {
-    "main": "the main app's",
-    "dashboard": "the dashboard's",
-    "shared": "shared by the two",
-}
-"""Whose a module of a refused crossing is, as its message says it. The main app's
-modules are the ones no list names."""
 
-REFUSED = {
-    ("main", "dashboard"): "main_imports_dashboard",
-    ("dashboard", "main"): "dashboard_imports_main",
-    ("shared", "dashboard"): "shared_imports_dashboard",
-}
-"""The crossings, by the side that imports and the side imported, each with the
-name of its list of exceptions."""
+class Line(NamedTuple):
+    """A line through `app/` that no import crosses."""
 
-RULE = (
-    "The dashboard and the main app do not import each other, and shared code does "
-    "not import the dashboard's. Where a module's side is wrong or new, say whose it "
-    "is in crossings.toml. The list of exceptions there only gets shorter: a new "
-    "crossing is not added to it."
+    file: str
+    """Its list, beside `app/`."""
+    sides: Mapping[str, str]
+    """Its sides, and whose a module of each is, as the check's words have it. The
+    first has the modules no list names, and each other one is a list."""
+    refused: Mapping[tuple[str, str], str]
+    """The crossings, by the side that imports and the side imported, each with
+    the name of its list of exceptions."""
+    rule: str
+    door: tuple[str, str] | None = None
+    """The side whose modules are another side's too, by that one's list, and that
+    side: what it lets in."""
+
+
+DASHBOARD = Line(
+    file="crossings.toml",
+    sides={
+        "main": "the main app's",
+        "dashboard": "the dashboard's",
+        "shared": "shared by the two",
+        "wiring": "wiring",
+    },
+    refused={
+        ("main", "dashboard"): "main_imports_dashboard",
+        ("dashboard", "main"): "dashboard_imports_main",
+        ("shared", "dashboard"): "shared_imports_dashboard",
+    },
+    rule="The dashboard and the main app do not import each other, and shared code "
+    "does not import the dashboard's.",
 )
+
+AGENTS = Line(
+    file="crossings-agents.toml",
+    sides={
+        "outside": "outside Agents' side",
+        "agents": "Agents'",
+        "calls": "Agents' calls",
+        "shared": "shared by the two",
+        "wiring": "wiring",
+    },
+    refused={
+        ("outside", "agents"): "outside_imports_agents",
+        ("agents", "outside"): "agents_imports_outside",
+        ("calls", "outside"): "agents_imports_outside",
+        ("shared", "agents"): "shared_imports_agents",
+        ("shared", "calls"): "shared_imports_agents",
+    },
+    rule="A module outside Agents' side imports nothing of it but its calls, Agents' "
+    "side imports nothing that is outside it, and shared code imports nothing of it.",
+    door=("calls", "agents"),
+)
+
+LINES = (DASHBOARD, AGENTS)
 
 
 class Import(NamedTuple):
@@ -142,42 +178,47 @@ def find_pairs(modules: Mapping[str, Path]) -> dict[tuple[str, str], int]:
     return pairs
 
 
-def place(text: str, entry: str) -> str:
-    """Where `crossings.toml` has an entry, the last of its lines if several."""
+def place(line: Line, text: str, entry: str) -> str:
+    """Where a line's list has an entry, the last of its lines if several."""
     lines = enumerate(text.splitlines(), 1)
-    line = max((at for at, line in lines if f'"{entry}"' in line), default=1)
-    return f"crossings.toml:{line}"
+    at = max((at for at, each in lines if f'"{entry}"' in each), default=1)
+    return f"{line.file}:{at}"
 
 
 def divide(
-    modules: Mapping[str, Path], lists: Mapping[str, Any], text: str
+    line: Line, modules: Mapping[str, Path], lists: Mapping[str, Any], text: str
 ) -> tuple[dict[str, str], list[str]]:
     """Each module's side, and the faults of the lists that say it."""
     claims: dict[str, dict[str, str]] = {module: {} for module in modules}
     faults = []
-    for side in ("dashboard", "shared", "wiring"):
+    unnamed, *named = line.sides
+    for side in named:
         for name in lists[side]:
             matched = [module for module in modules if fnmatchcase(module, name)]
             for module in matched:
                 claims[module][side] = name
             if not matched:
                 faults.append(
-                    f'{place(text, name)}: "{name}" under `{side}` matches no module of '
+                    f'{place(line, text, name)}: "{name}" under `{side}` matches no module of '
                     "app/. Correct it or take it out."
                 )
     for module, claimed in claims.items():
+        if line.door and line.door[0] in claimed:
+            claimed.pop(line.door[1], None)
         if len(claimed) > 1:
             faults.append(
-                f"{place(text, list(claimed.values())[-1])}: {module} is claimed by "
+                f"{place(line, text, list(claimed.values())[-1])}: {module} is claimed by "
                 f"more than one list, {' and '.join(f'`{side}`' for side in claimed)}. "
                 "A module is in one list."
             )
-    return {module: next(iter(claims[module]), "main") for module in modules}, faults
+    return {module: next(iter(claims[module]), unnamed) for module in modules}, faults
 
 
 def judge(
+    line: Line,
     root: Path,
     modules: Mapping[str, Path],
+    pairs: Mapping[tuple[str, str], int],
     sides: Mapping[str, str],
     listed: Counter[tuple[str, str]],
     text: str,
@@ -185,54 +226,67 @@ def judge(
     """The crossings no exception lists, and the exceptions that list none."""
     faults = []
     crossings = set()
-    for (importer, imported), line in sorted(find_pairs(modules).items()):
-        direction = REFUSED.get((sides[importer], sides[imported]))
+    for (importer, imported), at in sorted(pairs.items()):
+        direction = line.refused.get((sides[importer], sides[imported]))
         if direction is None:
             continue
         crossing = (direction, f"{importer} -> {imported}")
         crossings.add(crossing)
         if crossing not in listed:
             faults.append(
-                f"{modules[importer].relative_to(root)}:{line}: {importer} "
-                f"({SIDES[sides[importer]]}) imports {imported} "
-                f"({SIDES[sides[imported]]}). {RULE}"
+                f"{modules[importer].relative_to(root)}:{at}: {importer} "
+                f"({line.sides[sides[importer]]}) imports {imported} "
+                f"({line.sides[sides[imported]]}). {line.rule} Where a module's side "
+                f"is wrong or new, say whose it is in {line.file}. The list of "
+                "exceptions there only gets shorter: a new crossing is not added to it."
             )
     for (direction, entry), times in listed.items():
         if (direction, entry) not in crossings:
             faults.append(
-                f'{place(text, entry)}: "{entry}" is no crossing of the code under '
+                f'{place(line, text, entry)}: "{entry}" is no crossing of the code under '
                 f"`{direction}`. Take the exception out."
             )
         elif times > 1:
             faults.append(
-                f'{place(text, entry)}: "{entry}" is listed {times} times under '
+                f'{place(line, text, entry)}: "{entry}" is listed {times} times under '
                 f"`{direction}`. Leave it there once."
             )
     return faults
 
 
-def main(root: Path = BACKEND) -> int:
-    text = (root / "crossings.toml").read_text()
+def hold(
+    line: Line,
+    root: Path,
+    modules: Mapping[str, Path],
+    pairs: Mapping[tuple[str, str], int],
+) -> tuple[bool, str]:
+    """Whether the code keeps to a line, and what the check says of it."""
+    text = (root / line.file).read_text()
     lists = tomllib.loads(text)
     listed = Counter(
         (direction, entry)
         for direction, entries in lists["exceptions"].items()
         for entry in entries
     )
-    modules = find_modules(root)
-    sides, faults = divide(modules, lists, text)
+    sides, faults = divide(line, modules, lists, text)
     # A wrong division makes crossings of its own, so it is put right first.
-    faults = faults or judge(root, modules, sides, listed, text)
+    faults = faults or judge(line, root, modules, pairs, sides, listed, text)
     if faults:
-        print("\n".join(faults))
-        return 1
+        return False, "\n".join(faults)
     count = Counter(sides.values())
-    print(
-        f"No crossing but the {listed.total()} exceptions, among {count['main']} modules "
-        f"of the main app's, {count['dashboard']} of the dashboard's, "
-        f"{count['shared']} shared and {count['wiring']} of wiring."
+    return True, (
+        f"{line.file}: no crossing but the {listed.total()} exceptions. Modules: "
+        + ", ".join(f"{count[side]} {whose}" for side, whose in line.sides.items())
+        + "."
     )
-    return 0
+
+
+def main(root: Path = BACKEND, lines: Sequence[Line] = LINES) -> int:
+    modules = find_modules(root)
+    pairs = find_pairs(modules)
+    held = [hold(line, root, modules, pairs) for line in lines]
+    print("\n".join(words for _, words in held))
+    return 0 if all(kept for kept, _ in held) else 1
 
 
 if __name__ == "__main__":

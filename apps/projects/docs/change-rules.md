@@ -104,6 +104,63 @@ says whose each module is and names the crossings there are:
 The tests in `apps/projects/backend/tests/` and `apps/projects/frontend/tests/` are not judged, and neither are the backend's
 tools.
 
+## Agents' side and the rest import nothing of each other
+
+Agents, the app that is to do environments, sessions and chats for the whole of Pilot, is built inside
+this app first, behind a line as strict as one between two apps. Its side is a package of its own,
+`apps/projects/backend/app/agents/`. The rest of `apps/projects/backend/app/`, the dashboard too, gets
+what it needs of that side by a call, as it would of another app.
+
+**Whose each part is:**
+
+| Agents' side | The rest |
+|---|---|
+| An environment's start, reset and stop, the pool, the claim's stop, the room made at the node's cap, the idle stop and their sweep | The store: which environment it is, its update, its refresh by its images |
+| A start for a person, the acts of the Environments popup, the folders, the fleet as a page shows it, where a repository sits | The routes of all of these, at their addresses, which call Agents as any caller does |
+| KubeCoder's stream of the fleet | The sets of sessions and the usage that it carries, which are handed on |
+| The files in an environment | Which file, when, and what is done about it, the mark of the halt file too |
+| Which environment is free, and what may be stopped | What an environment is needed for: a Session, a work item, a document, a chat. And what one that stopped does to its Session |
+| KubeCoder's client, its half on environments and files, with the reads of sessions that a stop needs | Its half on sessions, until Agents has them |
+
+Both use the transport of KubeCoder's client with its problems and its outage, the supervisor, the
+health service, the settings and what the app reaches its database by. The two container modules and
+`startup.py` put the two together.
+
+- **The rest imports one module of Agents' side, `apps/projects/backend/app/agents/calls.py`**: the
+  calls and their shapes, which is what Agents' client package holds later. That side imports nothing
+  of the rest. What it needs of it, such as telling the pages, is handed to it as a function where the
+  two are put together, and it names neither the store nor a work item (D427).
+- **A call to Agents comes before the caller's transaction or behind its commit, never within it.** It
+  has a transaction of its own. Within the caller's it would not see what the caller has not
+  committed, could wait for ever on a row that the caller has locked, and would take a second
+  connection while the caller holds one. A handler that has to ask in the middle asks first, and
+  checks again under its lock what the lock is to keep true. A call that touches no table, on a file
+  or a read of KubeCoder alone, may stand in a transaction.
+- **One transaction stays open around calls, the turn of the store's act** (`StoreUpdater._act`), by
+  which two processes never act on the store at once. It holds its one advisory lock and touches no
+  table, and Agents never takes that lock.
+- **No foreign key leads from a table of one side to one of the other, and no query goes across**:
+  none reads tables of both, and neither side reads or writes the other's.
+
+What holds each of these:
+
+| The rule | What holds it |
+|---|---|
+| The imports | `kc project lint`, by the check that holds the dashboard's line, `apps/projects/backend/tools/crossings.py`, with a list of its own, `apps/projects/backend/crossings-agents.toml` |
+| A call and the caller's transaction | The pool guard (`apps/projects/backend/app/utils/pool_guard.py`): a test goes red where a thread takes a second connection while it holds one. Its exceptions, `EXEMPT`, have the turn of the store's act alone, and none is added for a call to Agents |
+| The keys and the queries | The review |
+
+- **The list says whose each module is, as the dashboard's does**: Agents', shared by both, wiring, or
+  outside, which it is where the list names it nowhere. A new module that both use is named there in
+  the same change. Shared code imports nothing of Agents' side.
+- **Its list of exceptions only gets shorter.** It names the imports across the line that there still
+  are, one by one, and the change that settles one takes its line out.
+- **What a module takes off the container is no import, so the check does not see it.** The rule is the
+  same for it: outside, `container.controller_client()` is a crossing as much as the import of its
+  class.
+- **A test of what calls Agents is on `committed_app`**, whose sessions are real. On `session` they are
+  all one, so a call within the caller's transaction passes there, and the pool guard sees nothing.
+
 ## The usage skill and the view's tutorial
 
 One surface in another repo the doc phase checks whatever the slice's phases touched: the skill

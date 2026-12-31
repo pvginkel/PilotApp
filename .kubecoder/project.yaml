@@ -277,8 +277,10 @@ projects:
     # set, each of the three lists its reds there (tests/support/failed_tests.py).
     test: TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'if [ -n "$DEV_RERUN_TESTS" ]; then uv run python -m tests.support.rerun_tests; elif [ -n "$DEV_CHANGED_FILES" ]; then uv run python -m tests.support.select_tests 8; else uv run pytest -n 8; fi'
     # The same three checks scripts/check.py runs, the formatter's check, the
-    # app's own that the dashboard's code and the main app's do not import each
-    # other (crossings.toml), and the one on what an app takes from outside.
+    # app's own on the two lines through it, that the dashboard's code and the main
+    # app's do not import each other (crossings.toml) and that Agents' side and the
+    # rest do not (crossings-agents.toml), and the one on what an app takes from
+    # outside.
     lint:
       - cexec modern-app uv run ruff check .
       - cexec modern-app uv run ruff format --check .
