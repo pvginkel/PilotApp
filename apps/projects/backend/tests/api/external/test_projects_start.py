@@ -225,6 +225,20 @@ class TestStartProject:
                 "draft",
             )
 
+    def test_the_drafts_own_file_is_there_to_read_in_its_folder(
+        self, start: Start, oidc_client: FlaskClient, core: RunningCore
+    ) -> None:
+        folder = start({"brief": BRIEF, "title": "Sort the inbox"}).get_json()["folder"]
+
+        file = oidc_client.get(
+            "/api/projects/files/text",
+            query_string={"path": f"{folder}/project.md"},
+            headers={"Authorization": f"Bearer {core.service_token('subject-fleet')}"},
+        )
+
+        assert file.status_code == 200, file.get_json()
+        assert file.get_json()["lines"] == ["---", "title: Sort the inbox", "---"]
+
 
 class TestWhatStartsNothing:
     @staticmethod

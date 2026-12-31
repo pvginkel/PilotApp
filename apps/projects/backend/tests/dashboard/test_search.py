@@ -16,6 +16,7 @@ import pytest
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.config import Settings
 from app.dashboard.search import Found, FoundThing, SearchService, capped
 from app.dashboard.words_state import Named
 from app.exceptions import RecordNotFoundException, ValidationException
@@ -71,6 +72,23 @@ def _work_item(session: DbSession, worked: Record, seq: int = 12) -> None:
         )
     )
     session.flush()
+
+
+def _spice_racks_chat(session: DbSession, person: User) -> models.Session:
+    """The chat of a second project, the Spice rack."""
+    other = Project(created_by_user_id=person.id, name="Spice rack")
+    session.add(other)
+    session.flush()
+    chat = models.Session(
+        project_id=other.id,
+        kind_code="chat",
+        cwd="/work/Store",
+        token_hash="4" * 64,
+        state_code=SessionState.IDLE,
+    )
+    session.add(chat)
+    session.flush()
+    return chat
 
 
 class TestAUnit:
@@ -252,18 +270,7 @@ class TestNarrowed:
         supper = work_unit(
             session, "kitchen|Supper", MENU, started_at=STARTED + timedelta(hours=1)
         )
-        other = Project(created_by_user_id=person.id, name="Spice rack")
-        session.add(other)
-        session.flush()
-        elsewhere = models.Session(
-            project_id=other.id,
-            kind_code="chat",
-            cwd="/work/Store",
-            token_hash="4" * 64,
-            state_code=SessionState.IDLE,
-        )
-        session.add(elsewhere)
-        session.flush()
+        elsewhere = _spice_racks_chat(session, person)
         kitchen_tokens = [f"menu:{kitchen.menu.id}", f"course:{kitchen.course.id}"]
 
         assert _tokens(service.find("kitchen")) == [
@@ -277,9 +284,31 @@ class TestNarrowed:
         ):
             found = service.find("kitchen", project=named)
             assert (_tokens(found), found.total) == (kitchen_tokens, 2)
-        assert _tokens(service.find("chat", project=str(other.id))) == [
+        assert _tokens(service.find("chat", project=str(elsewhere.project_id))) == [
             f"psession:{elsewhere.id}"
         ]
+
+    def test_by_a_link_whose_folder_names_the_project(
+        self,
+        session: DbSession,
+        service: SearchService,
+        person: User,
+        worked: Record,
+        test_settings: Settings,
+    ) -> None:
+        """What the link leads to there is read for nothing, and the folder that the
+        project had as a draft names it once it is open too."""
+        _spice_racks_chat(session, person)
+        worked.project.state_code = ProjectState.OPEN
+        worked.project.slug = "recipe-box"
+        session.flush()
+
+        assert service.find("chat").total == 2
+        for folder in ("recipe-box", f"draft-{worked.project.number}"):
+            link = f"{test_settings.baseurl}/projects/{folder}/items/1"
+            assert _tokens(service.find("chat", project=link)) == [
+                f"psession:{worked.chat.id}"
+            ]
 
     def test_a_project_none_is_at_is_not_found(
         self, service: SearchService, worked: Record

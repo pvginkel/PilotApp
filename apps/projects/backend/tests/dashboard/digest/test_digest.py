@@ -20,10 +20,17 @@ from app.dashboard.digest_figures import Against, FigureWords
 from app.dashboard.digest_now import Asked, Eta, RunNow, Steps
 from app.dashboard.things import Baseline
 from app.exceptions import StateRefusedException
-from app.models import Block, Document, Hold, Project
+from app.models import Block, Document, Hold, Project, User
 from app.models.reference import HoldKind, ProgressState, ProjectState, SessionState
 from app.services.container import ServiceContainer
-from tests.dashboard.digest.support import QUESTION, ZONE, _at, _in_zone
+from tests.dashboard.digest.support import (
+    QUESTION,
+    ZONE,
+    _at,
+    _course,
+    _elsewhere,
+    _in_zone,
+)
 from tests.support.dashboard import Labelled, Record
 from tests.support.estimates import listed, timed
 from tests.support.labels import COURSE, work_unit
@@ -538,6 +545,112 @@ class TestFigures:
             one.key
             for one in course.figures.figures  # type: ignore[union-attr]
         ]
+
+
+class TestAPilotSession:
+    """The digest of a run of Pilot's own that has ended, against two others that
+    have: Stew's on its project, and Bread's on another."""
+
+    @pytest.fixture
+    def digest(
+        self,
+        session: DbSession,
+        person: User,
+        environment: models.Environment,
+        service: DigestService,
+        worked: Record,
+        kitchen: Labelled,
+    ) -> Digest:
+        again = models.Session(
+            project_id=worked.project.id,
+            environment_id=environment.id,
+            kind_code="work",
+            cwd="/work/Example",
+            token_hash="5" * 64,
+            state_code=SessionState.ENDED,
+        )
+        session.add(again)
+        session.flush()
+        baking = _elsewhere(session, person, environment)
+        _course(
+            session, worked, kitchen, "Stew", ("1.00", "2.00"), (60, 70), ran_in=again
+        )
+        _course(
+            session, worked, kitchen, "Bread", ("2.50", "2.50"), (90, 91), ran_in=baking
+        )
+        worked.work.state_code = SessionState.ENDED
+        worked.work.ended_at, again.ended_at, baking.ended_at = _at(9), _at(71), _at(92)
+        session.flush()
+        return service.read(f"psession:{worked.work.id}")
+
+    def test_it_says_whose_it_is_when_it_ended_and_how(
+        self, digest: Digest, worked: Record
+    ) -> None:
+        assert (digest.kind, digest.kind_name, digest.name) == (
+            "psession",
+            "Pilot session",
+            "Work",
+        )
+        assert digest.project is not None
+        assert digest.project.token == f"project:{worked.project.id}"
+        now = digest.now
+        assert now is not None
+        assert (now.state, now.since, now.ended_at, now.outcome, now.last_call) == (
+            "ended",
+            _in_zone(9),
+            _in_zone(9),
+            "ended",
+            _in_zone(3),
+        )
+        assert (now.held, now.asks, now.runs) == (None, (), ())
+
+    def test_its_figures_are_a_whole_runs_and_count_by_its_turns(
+        self, digest: Digest
+    ) -> None:
+        assert digest.figures is not None
+        assert digest.figures.partial is False
+        assert [one.key for one in digest.figures.figures] == [
+            "cost.sum",
+            "calls.count",
+            "elapsed",
+            "held",
+            "waited_on_person",
+            "active",
+            "miss_cost.sum",
+            "r:rework_share",
+            "ctx.max",
+            "calls.count.pturn",
+            "cost.mean.pturn",
+        ]
+        assert _figure(digest, "cost.mean.pturn").value == 1.85
+        cost = _figure(digest, "cost.sum")
+        assert (cost.value, cost.project, cost.every) == (
+            1.85,
+            Against(
+                Baseline(3, 3, 3, 1, "1 ended Pilot session"), times=0.62, rank=2, of=2
+            ),
+            Against(
+                Baseline(4, 3.5, 4.5, 2, "2 ended Pilot sessions"),
+                times=0.46,
+                rank=3,
+                of=3,
+            ),
+        )
+
+    def test_its_timeline_is_its_turns_and_its_problems_are_against_other_runs(
+        self, digest: Digest, worked: Record
+    ) -> None:
+        assert digest.timeline is not None
+        [turn] = digest.timeline.parts
+        assert (turn.token, turn.name, turn.start, turn.end, turn.cost) == (
+            f"pturn:{worked.work_turn.id}",
+            "Turn 1 · brief",
+            _in_zone(1),
+            _in_zone(3),
+            1.85,
+        )
+        assert digest.problems is not None
+        assert digest.problems.over == "2 ended Pilot sessions"
 
 
 class TestCapped:

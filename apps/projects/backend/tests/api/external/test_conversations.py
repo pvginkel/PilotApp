@@ -217,6 +217,17 @@ class TestStartConversation:
             ferry.id,
         }
 
+    def test_a_link_to_a_thing_of_the_project_names_it(
+        self, ask: Ask, session: Session, soup: Project
+    ) -> None:
+        link = f"{BASE_URL}/projects/soup-club/items/1"
+
+        answer = ask("POST", body={"project": link, "message": STOCK})
+
+        assert answer.status_code == 201, answer.get_json()
+        assert answer.get_json()["project_id"] == str(soup.id)
+        assert session.scalars(select(Conversation.project_id)).all() == [soup.id]
+
     def test_a_call_that_names_no_session_starts_one_with_none(
         self, ask: Ask, soup: Project
     ) -> None:
