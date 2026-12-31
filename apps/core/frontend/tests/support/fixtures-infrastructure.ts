@@ -263,6 +263,7 @@ export const infrastructureFixtures = base.extend<InfrastructureFixtures, Intern
       // Uses page.request to share cookies with the browser context.
       const factory = new AuthFactory(_serviceManager.frontendUrl, page);
       await use(factory);
+      await factory.restore();
     },
 
     _serviceManager: [

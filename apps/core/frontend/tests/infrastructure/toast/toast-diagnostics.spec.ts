@@ -10,7 +10,8 @@
 import { test, expect } from '../../support/fixtures'
 
 test.describe('Toast diagnostics', () => {
-  test('an exception toast has its copy button where the backend exposes internals', { tag: '@wire' }, async ({ page, backendUrl, testEvents }) => {
+  test('an exception toast has its copy button where the backend exposes internals', { tag: '@wire' }, async ({ page, auth, backendUrl, testEvents }) => {
+    await auth.createSession({ roles: ['editor'] })
     const response = await page.request.get(`${backendUrl}/api/core/ui/ui-setup`)
     expect(response.ok()).toBe(true)
     const { expose_internals: exposeInternals } = (await response.json()) as { expose_internals: boolean }

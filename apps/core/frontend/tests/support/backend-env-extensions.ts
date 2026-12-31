@@ -5,7 +5,20 @@
  * This file is never overwritten by template updates.
  */
 
-type LoadAppBackendEnv = (backendUrl: string, frontendUrl: string) => NodeJS.ProcessEnv;
-
-/** The settings of the backend serving at `backendUrl` the frontend at `frontendUrl`. */
-export const loadAppBackendEnv: LoadAppBackendEnv = () => ({});
+/**
+ * The settings of the backend serving at `backendUrl` the frontend at `frontendUrl`: a Core with its sign-in on,
+ * which signs people in by the Keycloak that it serves itself (apps/core/backend/app/services/fake_keycloak.py).
+ * The browser goes to that one's form at Core's own port.
+ */
+export function loadAppBackendEnv(backendUrl: string, frontendUrl: string): NodeJS.ProcessEnv {
+  return {
+    BASEURL: frontendUrl,
+    OIDC_ENABLED: 'true',
+    OIDC_ISSUER_URL: `${backendUrl}/api/core/testing/keycloak`,
+    // Invented: Core and the Keycloak it serves both take them from here.
+    OIDC_CLIENT_ID: 'pilot-app',
+    OIDC_CLIENT_SECRET: 'playwright-core-secret',
+    // The suite's pages are served over plain HTTP.
+    OIDC_COOKIE_SECURE: 'false',
+  };
+}
