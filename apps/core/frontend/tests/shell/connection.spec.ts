@@ -167,22 +167,32 @@ test('one of the app’s that shows does so too, for as long as it shows and its
   await people.signIn();
   await shell.open('/harbour');
   await expect(apps.harbour.stream).toHaveText(STANDS);
+  await apps.entry('Lighthouse').click();
+  await expect(apps.lighthouse.stream).toHaveText(STANDS);
+  // The lighthouse waits for an answer of the harbour's, which its own page needs none of.
   await apps.answers('harbour', 'late');
   const read = page.waitForRequest((request) => request.url().endsWith(quay));
-  await apps.harbour.follow(quay);
+  await apps.lighthouse.follow(quay);
   await read;
   await page.clock.runFor(8500);
   await expect(shell.connectionBadge).toHaveText('Connecting…');
 
   // The tint takes a person's own press.
-  await page.evaluate(() => document.querySelector<HTMLElement>('[data-testid="shell.entries"] a[title="Lighthouse"]')!.click());
-  await expect(apps.lighthouse.name).toBeVisible();
+  await page.evaluate(() => document.querySelector<HTMLElement>('[data-testid="shell.entries"] a[title="Harbour"]')!.click());
+  await expect(apps.harbour.name).toBeVisible();
   await expect(shell.connection).toHaveCount(0);
   await page.goBack();
   await expect(shell.connectionBadge).toHaveText('Connecting…');
 
-  await apps.harbour.inside.locator(':root').evaluate(() => location.reload());
   await apps.answers('harbour', 'well');
-  await expect(apps.harbour.stream).toHaveText(STANDS);
   await expect(shell.connection).toHaveCount(0);
+  await expect(apps.lighthouse.log(quay)).toHaveText(/^0 lines, 0 heard/);
+
+  await apps.lighthouse.button('Ask what nobody answers').click();
+  await page.clock.runFor(8500);
+  await expect(shell.connectionBadge).toHaveText('Connecting…');
+  await apps.lighthouse.inside.locator(':root').evaluate(() => location.reload());
+  await expect(shell.connection).toHaveCount(0);
+  await expect(apps.lighthouse.stream).toHaveText(STANDS);
+  await expect(apps.lighthouse.log(quay)).toHaveCount(0);
 });

@@ -69,7 +69,7 @@ function ManyLogs({ name, frame: { listen } }: { name: string; frame: Listens })
 }
 
 export function Logs({ frame }: { frame: Listens }) {
-  const { stream } = frame;
+  const { stream, timed } = frame;
   const stands = useSyncExternalStore(stream.onChange, stream.read);
   const [name, setName] = useState('');
   const [parts, setParts] = useState<{ part: number; name: string; many: boolean }[]>([]);
@@ -86,6 +86,9 @@ export function Logs({ frame }: { frame: Listens }) {
       </button>
       <button type="button" onClick={() => follow(true)}>
         Follow {MANY}
+      </button>
+      <button type="button" onClick={() => void timed(new Promise(() => {}))}>
+        Ask what nobody answers
       </button>
       <ul>
         {parts.map(({ part, name, many }) =>
