@@ -151,6 +151,7 @@ SUITES = {
     "Test core": "pilot-core-validation",
     "Test pilot-platform": "pilot-platform-validation",
     "Test pilot-ui": "pilot-ui-validation",
+    "Test pilot-agents-ui": "pilot-agents-ui-validation",
     "Test moves": "pilot-moves-validation",
 }
 """The stages of the Jenkinsfile whose suites report to Jenkins, each with the

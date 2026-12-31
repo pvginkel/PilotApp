@@ -1,0 +1,6 @@
+/* The bar of a page (bar.tsx), as an app has one: a block of the primary, positioned, with one outline of the focus
+   for whatever is in it. */
+@layer components {
+  .bar { position: relative; display: flex; align-items: center; justify-content: flex-end; height: 56px; padding: 0 20px; background: hsl(var(--primary)); }
+  .bar :focus-visible { outline-color: #fff; }
+}

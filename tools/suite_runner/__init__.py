@@ -27,10 +27,10 @@ APPS = [
 ]
 
 
-class OfNoApp(NamedTuple):
-    """A project of the root's that has a suite here, as a library of the top-level
-    libs/, and the name of that suite: a Python one whose suite needs a service, or a
-    React one, whose suite needs a browser."""
+class Other(NamedTuple):
+    """A project that is no app's backend and no app's frontend and has a suite here, as a
+    library of the top-level libs/ or of an app's, and the name of that suite: a Python
+    one whose suite needs a service, or a React one, whose suite needs a browser."""
 
     folder: Path
     suite: str
@@ -42,14 +42,15 @@ class OfNoApp(NamedTuple):
         return (self.folder / "package.json").is_file()
 
 
-OF_NO_APP = [
-    OfNoApp(REPO_ROOT / "libs" / "python" / "pilot-platform", "pilot-platform"),
-    OfNoApp(REPO_ROOT / "libs" / "react" / "pilot-ui", "pilot-ui"),
-    OfNoApp(REPO_ROOT / "moves", "moves", beside=tuple(APPS)),
+OTHERS = [
+    Other(REPO_ROOT / "libs" / "python" / "pilot-platform", "pilot-platform"),
+    Other(REPO_ROOT / "libs" / "react" / "pilot-ui", "pilot-ui"),
+    Other(REPO_ROOT / "apps" / "agents" / "libs" / "ui", "pilot-agents-ui"),
+    Other(REPO_ROOT / "moves", "moves", beside=tuple(APPS)),
 ]
 ALL_SUITES = [
     suite
     for app in APPS
     for suite in (app.backend, app.frontend_unit, app.frontend)
     if suite
-] + [project.suite for project in OF_NO_APP]
+] + [project.suite for project in OTHERS]

@@ -1,0 +1,5 @@
+/* page.css with the library's stylesheet read before the others, for the test that its parts look the same so. */
+@import "tailwindcss" source(none);
+@import "../src/styles.css";
+@import "pilot-ui/styles.css";
+@import "./bar.css";

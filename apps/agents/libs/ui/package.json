@@ -1,0 +1,63 @@
+{
+  "name": "pilot-agents-ui",
+  "private": true,
+  "version": "0.0.0",
+  "description": "What a page of any app shows of Agents: the usage ring. It calls Agents by the client that the page hands it.",
+  "type": "module",
+  "packageManager": "pnpm@9.0.0",
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles.css": "./src/styles.css",
+    "./testing/*": "./src/testing/*.ts"
+  },
+  "files": [
+    "src",
+    "!src/**/*.test.ts",
+    "!src/**/*.test.tsx"
+  ],
+  "scripts": {
+    "check": "pnpm check:lint && pnpm check:type-check && pnpm check:knip",
+    "precheck:lint": "node libraries.ts",
+    "check:lint": "eslint .",
+    "precheck:type-check": "node libraries.ts",
+    "check:type-check": "tsc -b --noEmit",
+    "precheck:knip": "node libraries.ts",
+    "check:knip": "knip --no-config-hints",
+    "pretest:unit": "node libraries.ts",
+    "test:unit": "vitest run"
+  },
+  "dependencies": {
+    "clsx": "^2.0.0",
+    "lucide-react": "^0.468.0"
+  },
+  "peerDependencies": {
+    "@tanstack/react-query": "^5.0.0",
+    "pilot-ui": "*",
+    "react": "^19.1.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.33.0",
+    "@sinonjs/fake-timers": "^15.5.0",
+    "@tailwindcss/vite": "^4.1.16",
+    "@tanstack/react-query": "^5.0.0",
+    "@types/node": "^24.10.0",
+    "@types/react": "^19.1.10",
+    "@types/react-dom": "^19.1.7",
+    "@vitejs/plugin-react": "^5.0.0",
+    "@vitest/browser-playwright": "5.1.2",
+    "eslint": "^9.33.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^16.3.0",
+    "knip": "^5.85.0",
+    "pilot-ui": "file:../../../../libs/react/pilot-ui",
+    "playwright": "1.60.0",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "tailwindcss": "^4.1.16",
+    "typescript": "~5.9.0",
+    "typescript-eslint": "^8.39.1",
+    "vite": "^7.1.2",
+    "vitest": "5.1.2",
+    "vitest-browser-react": "2.3.0"
+  }
+}

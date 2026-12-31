@@ -8,6 +8,7 @@
 //   - Core's: its two suites in one Job, and the pilot-core and pilot-core-ui images.
 //   - Core's libraries' and Projects': in the pod, the tests of the client package of each, and no
 //     image.
+//   - Agents' libraries': the tests of pilot-agents-ui in a Job, and no image.
 //   - The root's: in the pod, the tests of the repository's own scripts, and in a Job each those of
 //     pilot-platform and pilot-ui, the libraries in libs/, and those of the moves of data in moves/.
 //
@@ -117,6 +118,7 @@ Map<String, List<String>> parts = [
     core: ['pilot-core', 'pilot-core-ui'],
     'core-libs': [],
     'projects-libs': [],
+    'agents-libs': [],
 ]
 String images = parts.values().sum().join(' ')
 
@@ -532,6 +534,30 @@ pipeline {
                                 install: 'uv sync --locked --no-dev',
                                 run: 'uv run --no-sync',
                                 suites: ['pilot-ui'],
+                                services: [],
+                                env: [
+                                    BUILD_CACHE: 'true',
+                                ],
+                                secrets: [],
+                            )
+                        }
+                    }
+                }
+
+                // The tests of Agents' React library need a browser too, so they have a Job as pilot-ui's.
+                stage('Test pilot-agents-ui') {
+                    when {
+                        expression { plan.parts.contains('agents-libs') }
+                    }
+                    steps {
+                        script {
+                            modernApp.testSuites(
+                                job: 'pilot-agents-ui-validation',
+                                nodes: 'other',
+                                cpu: [request: '100m', limit: '1'],
+                                install: 'uv sync --locked --no-dev',
+                                run: 'uv run --no-sync',
+                                suites: ['pilot-agents-ui'],
                                 services: [],
                                 env: [
                                     BUILD_CACHE: 'true',

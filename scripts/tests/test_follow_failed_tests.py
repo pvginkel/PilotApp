@@ -312,5 +312,6 @@ def test_every_suite_of_the_build_is_one_it_keeps_the_output_of(
         "Test core",
         "Test pilot-platform",
         "Test pilot-ui",
+        "Test pilot-agents-ui",
         "Test moves",
     }

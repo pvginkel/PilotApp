@@ -1,0 +1,11 @@
+/**
+ * The library's stylesheet, which a page takes once, beside pilot-ui's, whose colours and type it draws in:
+ *
+ *   @import "tailwindcss";
+ *   @import "pilot-ui/styles.css";
+ *   @import "pilot-agents-ui/styles.css";
+ *
+ * The parts' rules are in Tailwind's `components` layer. One that is to win over a rule of pilot-ui's, or over
+ * one that a page has for all of its bar, does so by its weight, so that none hangs on which sheet is read first.
+ */
+@import "./usage-ring.css";

@@ -1,0 +1,65 @@
+/* The usage ring and its popover (usage-ring.tsx; the mockup's .usage), white on the blue of the page's bar, the
+   same in both themes. How far it stands from what is beside it in the bar is the page's to say. */
+
+@layer components {
+  /* It never shrinks: what else is in the bar gives way first. */
+  .usage-wrap { flex: none; display: flex; }
+  .usage-btn { display: grid; padding: 0; border: 0; border-radius: 999px; background: none; cursor: pointer; }
+  .usage { --shade: #fff; width: 30.7px; height: 30.7px; overflow: visible; }
+  /* From 75% a soft amber, from 90% a soft red. */
+  .usage.warn { --shade: hsl(36 95% 66%); }
+  .usage.over { --shade: hsl(359 92% 67%); }
+  .usage circle { fill: none; stroke-width: 5.55; }
+  .usage .track { stroke: rgb(255 255 255 / 0.28); }
+  .usage .arc { stroke: var(--shade); }
+  /* The filled part's outline, its edges and its ends: a pixel of its colour, darker, in the
+     drawing's own units at the ring's size. */
+  .usage .edge { fill: none; stroke: color-mix(in srgb, var(--shade), #000 25%); stroke-width: 1.172; }
+  /* Where the work next stops, cut out of the ring in the bar's blue. */
+  .usage .notch { stroke: hsl(var(--primary)); stroke-width: 1.75; }
+
+  /* Its popover: the plan's limits, each its line over its bar, then the week by product. A name too
+     long for its line wraps, its reset and its share kept whole. */
+  .popover.usage-pop { top: calc(100% + 10px); z-index: 30; width: 360px; font-size: var(--text-sm); }
+  /* The popover's own outline of the focus, whatever the bar around it has. */
+  .popover.usage-pop :focus-visible { outline-color: hsl(var(--ring)); }
+  .usage-pop > .popover-body { padding: 0; }
+  .usage-pop section { display: flex; flex-direction: column; gap: 12px; padding: 12px 14px 14px; }
+  .usage-pop section + section { border-top: 1px solid hsl(var(--border)); }
+  .popover.usage-pop h3 { margin: 0; padding: 0; }
+  .usage-pop .none { margin: 0; color: hsl(var(--muted-foreground)); }
+  .usage-pop .name { min-width: 0; overflow-wrap: anywhere; }
+  .usage-pop .pct { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+  .usage-limit { display: flex; flex-direction: column; gap: 6px; }
+  .usage-line { display: flex; align-items: baseline; gap: 10px; }
+  .usage-line .name { flex: 1; }
+  .usage-line .resets { white-space: nowrap; }
+  .usage-line .resets, .usage-product .pct { color: hsl(var(--muted-foreground)); }
+  /* One grid for the products, so that their bars start together after the longest name. */
+  .usage-products { display: grid; grid-template-columns: fit-content(60%) 1fr auto; align-items: center; gap: 12px 14px; }
+  .usage-product { display: contents; }
+  /* A limit's bar takes the ring's amber and red, deeper on the page's colour; a product's stays
+     the primary. */
+  .usage-bar { --bar: hsl(var(--primary)); display: block; height: 6px; border-radius: 999px; background: hsl(var(--muted)); overflow: hidden; }
+  .usage-bar.warn { --bar: hsl(32 90% 52%); }
+  .usage-bar.over { --bar: hsl(4 72% 58%); }
+  .usage-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--bar); }
+  .usage-product .usage-bar { height: 4px; }
+
+  /* What may be pre-approved for the week's next halt (usage-ahead.tsx): two buttons of one width,
+     under each other where the check would not fit beside them. Running the quota out alone keeps
+     its place, the other's left empty. The check hangs off the label's start, so that a press moves
+     nothing. */
+  .usage-ahead { display: flex; flex-wrap: wrap; gap: 8px; }
+  .usage-ahead .btn, .usage-ahead:has(> .btn:only-child)::before { flex: 1 1 140px; }
+  .usage-ahead:has(> .btn:only-child)::before { content: ''; height: 28px; }
+  .usage-ahead-label { position: relative; }
+  .usage-ahead .usage-ahead-label .icon { position: absolute; top: calc(50% - 0.5em); right: calc(100% + 5px); }
+
+  /* On a phone the popover spans the bar that the ring stands in, 8px in from each side and right under
+     it: the bar is the nearest box around the ring that the page has positioned. */
+  @media (max-width: 743px), (max-device-width: 599px), (max-device-height: 599px) {
+    .popover-anchor.usage-wrap { position: static; }
+    .popover.usage-pop { top: calc(100% + 6px); right: 8px; left: 8px; width: auto; max-width: 420px; margin-left: auto; }
+  }
+}

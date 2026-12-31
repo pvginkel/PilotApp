@@ -127,6 +127,8 @@ def test_the_roots_own_suites_are_one_command_each_whatever_the_driver_says_and_
         ("core:frontend", "pnpm playwright test"),
         ("core-libs:client", "uv run pytest"),
         ("projects-libs:client", "uv run pytest"),
+        # On one worker by its config.
+        ("agents-libs:ui", "pnpm test:unit"),
     ],
 )
 @pytest.mark.parametrize(

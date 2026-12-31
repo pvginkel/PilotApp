@@ -1,5 +1,5 @@
 """What `run-suite` runs (`tools/suite_runner/`), the command of the build's Jobs: the
-suites of each app, in the app's own folders, and those of the root's own projects that
+suites of each app, in the app's own folders, and those of the libraries and the moves that
 need a service or a browser. `uv` and `pnpm` stand in for the suites here, and leave a report as the
 suites do."""
 
@@ -15,6 +15,7 @@ from tools.suite_runner import ALL_SUITES, local
 CORE = "core-backend,core-frontend"
 PLATFORM = "libs/python/pilot-platform"
 UI = "libs/react/pilot-ui"
+AGENTS_UI = "apps/agents/libs/ui"
 
 _STAND_IN = """\
 #!/bin/sh
@@ -97,6 +98,7 @@ def test_by_default_it_runs_every_suite_each_in_its_own_folder(
         "apps/core/frontend: pnpm playwright test",
         f"{PLATFORM}: uv run pytest",
         f"{UI}: pnpm test:unit --reporter=default",
+        f"{AGENTS_UI}: pnpm test:unit --reporter=default",
         "moves: uv run pytest",
     ]
     # What the pipeline library counts them by.
@@ -113,6 +115,7 @@ def test_a_suite_has_a_name_of_the_pipelines_and_not_its_components() -> None:
         "core-frontend",
         "pilot-platform",
         "pilot-ui",
+        "pilot-agents-ui",
         "moves",
     ]
 
@@ -129,16 +132,19 @@ def test_a_librarys_is_run_with_its_own_environment_and_nothing_of_an_app(
     ]
 
 
+@pytest.mark.parametrize(
+    ("suite", "folder"), [("pilot-ui", UI), ("pilot-agents-ui", AGENTS_UI)]
+)
 def test_a_react_librarys_is_run_with_its_own_packages_and_a_browser(
-    runner: Runner,
+    runner: Runner, suite: str, folder: str
 ) -> None:
-    asked = ["--suite", "pilot-ui", "--retries", "2", "--max-failures", "10"]
+    asked = ["--suite", suite, "--retries", "2", "--max-failures", "10"]
     assert runner.ends(*asked) == 0
 
     assert runner.calls() == [
-        f"{UI}: pnpm install --frozen-lockfile --config.confirmModulesPurge=false",
-        f"{UI}: pnpm playwright install chromium",
-        f"{UI}: pnpm test:unit --reporter=default --reporter=junit --bail=10",
+        f"{folder}: pnpm install --frozen-lockfile --config.confirmModulesPurge=false",
+        f"{folder}: pnpm playwright install chromium",
+        f"{folder}: pnpm test:unit --reporter=default --reporter=junit --bail=10",
     ]
 
 

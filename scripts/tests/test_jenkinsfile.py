@@ -14,7 +14,7 @@ import yaml
 
 from scripts.tests.pipeline import PARTS, PIPELINE, STAGES
 from scripts.tests.support import ROOT, load
-from tools.suite_runner import ALL_SUITES, OF_NO_APP
+from tools.suite_runner import ALL_SUITES, OTHERS
 from tools.suite_runner import APPS as APPS_OF_SUITES
 
 IMAGES = {
@@ -69,10 +69,14 @@ def test_every_group_of_components_but_the_docs_is_a_part(
 def test_every_app_has_a_part_and_every_library_a_component(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    repository = load("app_libraries", monkeypatch).Repository(ROOT)
+    read = load("app_libraries", monkeypatch)
+    repository = read.Repository(ROOT)
     folders = {made.get("cwd") for made in _components().values()}
+    # An app that is its libs/ alone has nothing that a part of its own would run.
+    beside_libs = [file for file in repository.files if not read.LIBS.match(file)]
 
-    assert [app for app in repository.apps if app not in PARTS] == []
+    apps = {repository.app_of(file) for file in beside_libs} - {None}
+    assert [app for app in apps if app not in PARTS] == []
     # The tests of one with none would run in no build.
     assert [each for each in repository.libraries if each not in folders] == []
 
@@ -153,7 +157,7 @@ def _tested(stage: str) -> set[str]:
         if suite in suites
     } | {
         project.folder.relative_to(ROOT).as_posix()
-        for project in OF_NO_APP
+        for project in OTHERS
         if project.suite in suites
     }
     return of_suites or {*re.findall(r"^ +cd (\S+)$", text, re.MULTILINE)} or {"."}
@@ -252,6 +256,7 @@ def test_only_the_frontends_two_jobs_of_todays_app_are_on_jenkins_nodes() -> Non
         "pilot-core-validation": "other",
         "pilot-platform-validation": "other",
         "pilot-ui-validation": "other",
+        "pilot-agents-ui-validation": "other",
         "pilot-moves-validation": "other",
     }
     [halves] = re.findall(r"job: job,\n +nodes: '(.+)',", PIPELINE)

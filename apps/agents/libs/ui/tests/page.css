@@ -1,0 +1,6 @@
+/* The page of the library's own suite. Tailwind looks for classes nowhere but where pilot-ui's stylesheet says, so
+   that a part of the library's that had some of its own would be drawn without them here too. */
+@import "tailwindcss" source(none);
+@import "pilot-ui/styles.css";
+@import "./bar.css";
+@import "../src/styles.css";

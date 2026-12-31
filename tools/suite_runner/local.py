@@ -1,13 +1,14 @@
 """Local suite runner — runs the test suites of the apps' backends and frontends, and
-of the root's own projects that need a service or a browser for theirs.
+of the libraries and the moves of data that need a service or a browser for theirs.
 
 The same command runs locally and in CI (the Jenkinsfile's validation Jobs,
 each with its --suite).
 
 The suites are today's app's, backend, frontend-unit and frontend, Core's,
-core-backend and core-frontend, since its frontend has no unit suite, and three of
-no app: those of the libraries in libs/, pilot-platform and pilot-ui, and that of the
-moves of data from one app to another, moves.
+core-backend and core-frontend, since its frontend has no unit suite, and four others:
+those of the libraries, pilot-platform and pilot-ui of the top-level libs/ and
+pilot-agents-ui of Agents', and that of the moves of data from one app to another,
+moves.
 
 Flow, one app after the other, each step for the suites that need it. A suite
 of today's app's stands here for Core's of the same kind too:
@@ -42,14 +43,14 @@ dist/ a test-mode build; its Dockerfile.dockerignore keeps dist/ out of the imag
 build stays plain. A direct `pnpm playwright test` stays on the Vite dev
 server.
 
-The suites of no app come after the apps'. A Python project is installed (uv), and for
+The others come after the apps'. A Python project is installed (uv), and for
 the moves both apps' backends too, whose migrations it runs. Then comes its pytest,
-which waits for its service by itself. Of a React one, pilot-ui, the npm deps and the
+which waits for its service by itself. Of a React library the npm deps and the
 browser are installed, as a frontend's are, and then come its unit tests (Vitest).
 
 --backend-args, --frontend-args and --workers are for the suites backend and
 frontend alone. Core's two run whole, its Playwright on the config's one
-worker, and so do those of no app: they are over in seconds.
+worker, and so do the others: they are over in seconds.
 
 The build cache (--build-cache, or BUILD_CACHE=true, which CI sets) restores
 the pnpm store of a frontend or of a React library before the install and uploads it
@@ -82,7 +83,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
-from . import ALL_SUITES, APPS, OF_NO_APP, RESULTS_FILE, SCRIPTS_DIR
+from . import ALL_SUITES, APPS, OTHERS, RESULTS_FILE, SCRIPTS_DIR
 from .display import (
     is_full_mode,
     progress_end,
@@ -126,7 +127,7 @@ def parse_args(argv=None):
     parser = argparse.ArgumentParser(
         description=f"Run the {APP_NAME} test suites: each app's backend's, its frontend's unit "
                     "tests, and its Playwright tests, once on a test-mode build under "
-                    "`vite preview`, and those of no app.",
+                    "`vite preview`, and those of the libraries and the moves.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""\
 examples:
@@ -245,7 +246,7 @@ def _build_cache(action, folder, store_path):
 
 
 # ---------------------------------------------------------------------------
-# Python: a backend, or a project of no app
+# Python: a backend, a library or the moves
 # ---------------------------------------------------------------------------
 
 def _install_python(suite, folder, results):
@@ -288,7 +289,7 @@ def _run_pytest(args, report_dir, suite, folder, extra, results):
 
 
 # ---------------------------------------------------------------------------
-# TypeScript: a frontend, or a React library of no app
+# TypeScript: a frontend, or a React library
 # ---------------------------------------------------------------------------
 
 def _skip(steps, why, results):
@@ -524,8 +525,8 @@ def _test_app(args, report_dir, app, extra_args, results):
     return all_ok
 
 
-def _test_of_no_app(args, report_dir, project, results):
-    """Run the suite of a project of no app where it is selected, recording each step.
+def _test_other(args, report_dir, project, results):
+    """Run the suite of a library or of the moves where it is selected, recording each step.
 
     Returns success.
     """
@@ -565,7 +566,7 @@ def run_tests(args, report_dir):
         "frontend": workers + shlex.split(args.frontend_args),
     }
     passed = [_test_app(args, report_dir, app, extra_args, results) for app in APPS]
-    passed += [_test_of_no_app(args, report_dir, project, results) for project in OF_NO_APP]
+    passed += [_test_other(args, report_dir, project, results) for project in OTHERS]
     return 0 if all(passed) else 1, results
 
 
