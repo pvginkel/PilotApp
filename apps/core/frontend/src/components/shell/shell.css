@@ -46,7 +46,8 @@
   }
   .topbar { z-index: 26; gap: 16px; height: var(--topbar); padding: 0 20px; }
   .home-head { gap: 10px; height: var(--head); padding: 0 12px 0 16px; }
-  /* Large text (bold, over 18.66px), for which the bar's 3.4:1 passes. */
+  /* Large text (bold, over 18.66px), for which the bar's 3.4:1 passes. It never shrinks, nor does the
+     navigation: the gold bar's badges give way first (gold-bar.tsx). */
   .brand { flex: none; display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: var(--text-2xl); }
   /* The navigation after the name: an icon each, white, 22 px, in a tab 40 px wide that fills the bar's
      height; under the one that shows a white marker, centred under the icon and 10 px off the bar's bottom,
@@ -59,6 +60,8 @@
   .screens a.active::after { background: #fff; }
   .screen-ico { position: relative; display: grid; place-items: center; }
   .screen-ico > .icon { width: 22px; height: 22px; }
+  /* The dot on an entry's icon's corner: white, ringed in the bar's blue. */
+  .screens .unread { position: absolute; top: -1px; right: -3px; background: #fff; box-shadow: 0 0 0 2px hsl(var(--primary)); }
   .topbar .logo { width: 32px; height: 32px; }
   .home-head .logo { width: 28px; height: 28px; }
   :is(.topbar, .home-head) .spacer { flex: 1; }

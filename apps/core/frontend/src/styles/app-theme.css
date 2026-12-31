@@ -9,6 +9,7 @@
  */
 @import "pilot-ui/styles.css";
 @import "../components/shell/shell.css";
+@import "../components/shell/gold-bar.css";
 @import "../components/people/people.css";
 
 :root {

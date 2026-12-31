@@ -1,7 +1,7 @@
 /**
  * The page's bar in its two forms, each the one block of colour, white on the primary, with Pilot's mark and name
- * and at its right the avatar (F111): the top bar off a phone, the navigation after the name, and the head of a
- * phone's home (F98.6).
+ * and at its right the avatar (F111): the top bar off a phone, the navigation and the gold bar's badges after the
+ * name, and the head of a phone's home (F98.6).
  */
 
 import type { ReactNode } from 'react';
@@ -21,13 +21,16 @@ const Brand = () => (
 interface TopBarProps extends BarProps {
   /** The navigation, for a person with a handle. */
   entries?: ReactNode;
+  /** The gold bar's badges. */
+  badges?: ReactNode;
 }
 
-export function TopBar({ entries, menu }: TopBarProps) {
+export function TopBar({ entries, badges, menu }: TopBarProps) {
   return (
     <header className="topbar" data-testid="app-shell.topbar">
       <Brand />
       {entries}
+      {badges}
       <div className="spacer" />
       {menu}
     </header>

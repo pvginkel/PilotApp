@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import type { UiStateTestEvent } from '@/lib/test/test-events';
 import { waitTestEvent } from '../helpers';
 
-/** What the page has around every screen: the bar in its two forms, with the avatar and its menu, and the sign-in's screens. */
+/** What the page has around every screen: the bar in its two forms, with the avatar and its menu, the gold bar, and the sign-in's screens. */
 export class ShellPage {
   readonly topBar: Locator;
   /** On a phone, the head of its home. */
@@ -14,6 +14,14 @@ export class ShellPage {
   /** The menu's slider of the UI's size, its value the step from 0. */
   readonly size: Locator;
   readonly signOut: Locator;
+  /** The gold bar: off a phone its badges in the top bar, and the popover that one with a button opens; on one its lines, and a line's flyout. */
+  readonly goldBadges: Locator;
+  readonly goldPopover: Locator;
+  readonly goldLines: Locator;
+  readonly goldFlyout: Locator;
+  /** The whole line of a condition, and its button, in the popover or the flyout that is open. */
+  readonly goldText: Locator;
+  readonly goldButton: Locator;
   /** The list of keys. */
   readonly keys: Locator;
   /** What lies over the page's own parts while a modal dialog of an app's is open. */
@@ -35,6 +43,12 @@ export class ShellPage {
     this.theme = page.getByTestId('shell.profile.theme');
     this.size = page.getByTestId('shell.profile.size');
     this.signOut = page.getByTestId('app-shell.topbar.user.logout');
+    this.goldBadges = page.getByTestId('shell.gold-badges.badge');
+    this.goldPopover = page.getByTestId('shell.gold-badges.popover');
+    this.goldLines = page.getByTestId('shell.gold-bar.line');
+    this.goldFlyout = page.getByTestId('shell.gold-bar.popover');
+    this.goldText = page.getByTestId('shell.gold-line.text');
+    this.goldButton = page.getByTestId('shell.gold-line.button');
     this.keys = page.getByTestId('shell.keys');
     this.dimmed = page.getByTestId('shell.dimmed');
     this.connection = page.getByTestId('shell.connection');

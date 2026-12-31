@@ -4,7 +4,7 @@
  *
  * `people` signs the spec in as a fresh person, `shell` is what the page has around every screen, and
  * `handleStep` the step at a first sign-in. `apps` is the frames of the tests' apps, each of which answers well again
- * after the spec. `outage` takes the pages' streams away, until the spec's end at the latest. `coreOpen`, the worker's,
+ * after the spec, and the harbour's weather is over by then. `outage` takes the pages' streams away, until the spec's end at the latest. `coreOpen`, the worker's,
  * waits until its Core can sign somebody in, and has the harbour's web socket: as that opens every page's stream ends.
  */
 
@@ -52,7 +52,7 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
   apps: async ({ page, _serviceManager }, use) => {
     const apps = new FramesPage(page, _serviceManager.app.tinySiteUrl);
     await use(apps);
-    await apps.answerWell();
+    await apps.clearUp();
   },
   outage: async ({ page, backendUrl }, use) => {
     const outage = new Outage(page, backendUrl);

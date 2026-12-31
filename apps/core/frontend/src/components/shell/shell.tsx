@@ -1,8 +1,9 @@
 /**
- * What every address has around its screen: the bar over it, off a phone the top bar with the navigation, on one the
- * head of the home, where the app asks for it; and on a phone the navigation's tab line at the foot, unless the app has
- * none there. The screen is an app's, in a frame of its own, or one of the page's. At a first sign-in the handle step
- * stands in the screen's place (F137), on a phone under the home's head: no app's frame is made before it.
+ * What every address has around its screen: the bar over it, off a phone the top bar with the navigation and the gold
+ * bar's badges, on one the gold bar's lines and the head of the home, where the app asks for that; and on a phone the
+ * navigation's tab line at the foot, unless the app has none there. The screen is an app's, in a frame of its own, or one
+ * of the page's. At a first sign-in the handle step stands in the screen's place (F137), on a phone under the home's
+ * head: no app's frame is made before it, and nothing that Core has of the apps shows.
  *
  * What an app asks of the page holds while its frame shows, and for no other screen: its title too, and that the page's
  * own parts are as dark as the app's page under a modal dialog. On a phone neither the head nor the navigation is there
@@ -11,6 +12,8 @@
  * While nothing of the page's own is open the focus is in the app's frame that shows (use-focus-place.ts), and a press
  * there reaches nothing while something is (clear-layer.tsx). `?` opens the list of keys over the frame and all, from the
  * frame too (keys.ts).
+ *
+ * The dots of the navigation and the gold bar are what Core has of every app, on every screen (use-standing.ts).
  *
  * The page's stream of events is open for as long as somebody is signed in, and over all of the page lies the tint of a
  * connection that is down or slow.
@@ -26,14 +29,17 @@ import { ClearLayer } from '@/components/shell/clear-layer';
 import { ConnectionTint } from '@/components/shell/connection-tint';
 import { Dimmed } from '@/components/shell/dimmed';
 import { BarEntries, PhoneEntries } from '@/components/shell/entries';
+import { GoldBadges, GoldBar } from '@/components/shell/gold-bar';
 import { KeysList } from '@/components/shell/keys-list';
 import { NoAnswer } from '@/components/shell/no-answer';
 import { useAppToasts } from '@/hooks/use-app-toasts';
+import { useConditionPress } from '@/hooks/use-condition-press';
 import { useEntryPress } from '@/hooks/use-entry-press';
 import { useFocusPlace } from '@/hooks/use-focus-place';
 import { useFrames, type Frames } from '@/hooks/use-frames';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { isPerson, useSelf, type Self } from '@/hooks/use-self';
+import { useStanding } from '@/hooks/use-standing';
 import { usePlace } from '@/lib/address';
 import { ownCallSlow } from '@/lib/api/fetch-extensions';
 import { ENTRIES, entryAt, type Entry } from '@/lib/apps';
@@ -54,6 +60,8 @@ export function Shell({ children }: { children: ReactNode }) {
   useEffect(() => pageStream.open(), []);
   const stream = useSyncExternalStore(pageStream.state.onChange, pageStream.state.read);
   const slow = useSyncExternalStore(ownCallSlow.onChange, ownCallSlow.read);
+  const { dots, conditions } = useStanding(self?.handle ?? null);
+  const gold = { conditions, onPress: useConditionPress() };
   const menu = self && <AvatarMenu self={self} onSignOut={signOut} />;
   const newcomer = self !== undefined && !isPerson(self);
   const person = self !== undefined && !newcomer;
@@ -66,7 +74,14 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <>
       <OwnPart under={dialog}>
-        {!phone && <TopBar entries={person && <BarEntries entries={ENTRIES} current={current} onGo={go} addressOf={lastPlaceIn} />} menu={menu} />}
+        {!phone && (
+          <TopBar
+            entries={person && <BarEntries entries={ENTRIES} current={current} dots={dots} onGo={go} addressOf={lastPlaceIn} />}
+            badges={<GoldBadges {...gold} />}
+            menu={menu}
+          />
+        )}
+        {phone && person && <GoldBar {...gold} />}
         {phone && (newcomer || homeBar) && <HomeHead menu={menu} />}
       </OwnPart>
       {newcomer && <HandleStep self={self} />}
@@ -75,7 +90,7 @@ export function Shell({ children }: { children: ReactNode }) {
           {children}
         </Screen>
       )}
-      <OwnPart under={dialog}>{person && phone && tabs && <PhoneEntries entries={PHONE_ENTRIES} current={current} onGo={go} />}</OwnPart>
+      <OwnPart under={dialog}>{person && phone && tabs && <PhoneEntries entries={PHONE_ENTRIES} current={current} dots={dots} onGo={go} />}</OwnPart>
       {dialog && <Dimmed onPress={shown!.page!.pressBeside} />}
       {keysList && <KeysList onClose={() => setKeysList(false)} />}
       <ConnectionTint stream={stream} slow={slow || shown?.slow === true} />

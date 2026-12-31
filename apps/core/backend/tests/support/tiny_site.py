@@ -4,8 +4,13 @@ beside each Core and its shell.
 One page serves for every app of the suite's list, at `/ui/<app>/`, so that there is more than
 one, and each can go wrong by itself. The harbour alone has a backend (`tiny_app.py`), which
 keeps logs, each with a channel of its own, `harbour/<name>/log`. Its page reads them at
-`/api/harbour/ui/logs/<name>`. And it has a book that only somebody who is signed in can
-sign, at `/api/harbour/ui/book`, by the check that every app makes of a sign-in.
+`/api/harbour/ui/logs/<name>`. To somebody who is signed in, by the check that every app makes
+of that, it answers three calls more:
+
+- `POST /api/harbour/ui/book` signs its book.
+- `POST /api/harbour/ui/messages/read` takes away the dot of whoever has a message there.
+- `POST /api/harbour/ui/pilots/<ships>` is what the button of a condition can call, and is
+  refused where there is no ship.
 
 `PUT /testing/<app>` says how an app answers from there on:
 
@@ -16,26 +21,33 @@ sign, at `/api/harbour/ui/book`, by the check that every app makes of a sign-in.
 - `refusing`: its backend takes nobody's sign-in, however new it is.
 
 What a test has the harbour's backend do is under `/testing/harbour/`: a line written in a log,
-and its end and a new start, as in a roll."""
+a message left for somebody by their handle or taken back, the weather, which is a list of
+conditions, and its end and a new start, as in a roll, by which it has no message and no weather
+any more."""
 
 import argparse
 import threading
 import time
 from collections import Counter, defaultdict
+from collections.abc import Callable
 from pathlib import Path
 from typing import Literal, get_args
+from uuid import UUID
 
 import httpx
 from flask import Flask, Response, request, send_from_directory
 from pilot_core_client.core import Core
-from pilot_core_client.kept import KeptCheck
+from pilot_core_client.kept import KeptCheck, KeptToken
+from pilot_core_client.people import UserSchema
 from pilot_core_client.tokens import (
+    Caller,
     CannotCheckYetError,
     TokenExpiredError,
     TokenInvalidError,
 )
 from werkzeug.serving import run_simple
 
+from tests.support.channels import Json
 from tests.support.tiny_app import CLIENT, HARBOUR, TinyApp
 
 type Answers = Literal["well", "not", "late", "unchecked", "refusing"]
@@ -89,7 +101,9 @@ class Harbour:
     def __init__(self, core: str) -> None:
         self._core = core
         self._app: TinyApp | None = None
-        self._sign_ins = KeptCheck(Core(core).sign_in_check, retry=0.2)
+        self._calls = Core(core)
+        self._token = KeptToken(lambda: self._calls.app_token(*CLIENT)).token
+        self._sign_ins = KeptCheck(self._calls.sign_in_check, retry=0.2)
         self._lines: Counter[str] = Counter()
         # Of the two above, and so that the pages hear of the lines in their order.
         self._one_at_a_time = threading.Lock()
@@ -133,20 +147,46 @@ class Harbour:
     def lines(self, name: str) -> int:
         return self._lines[name]
 
-    def signs_in(self, manner: Answers) -> tuple[dict[str, str], int] | None:
-        """What it refuses the request that it is answering with, and none for one of
-        somebody who is signed in."""
-        try:
-            if manner == "unchecked":
-                raise CannotCheckYetError
-            if manner == "refusing":
-                raise TokenInvalidError
-            self._sign_ins.check(request.cookies.get("access_token", ""))
-        except CannotCheckYetError:
-            return {"error": "Cannot check yet", "code": "SIGN_IN_UNAVAILABLE"}, 503
-        except (TokenExpiredError, TokenInvalidError):
-            return {"error": "Nobody is signed in"}, 401
-        return None
+    def leave_a_message(self, handle: str) -> None:
+        user_id = self._user(lambda user: user.handle == handle)
+        with self._one_at_a_time:
+            assert self._app is not None
+            self._app.leave_a_message(user_id)
+
+    def take_a_message(self, handle: str) -> None:
+        self._take_a_message_of(self._user(lambda user: user.handle == handle))
+
+    def read_messages(self, caller: Caller) -> None:
+        self._take_a_message_of(self._user(lambda user: user.subject == caller.subject))
+
+    def have_weather(self, weather: list[Json]) -> None:
+        with self._one_at_a_time:
+            assert self._app is not None
+            self._app.have_weather(*weather)
+
+    def caller(self, manner: Answers) -> Caller:
+        """Whoever sends the request that it is answering, by the check of their sign-in.
+
+        Raises:
+            CannotCheckYetError, TokenExpiredError, TokenInvalidError: as the check does, or
+                as a test says.
+        """
+        if manner == "unchecked":
+            raise CannotCheckYetError
+        if manner == "refusing":
+            raise TokenInvalidError
+        return self._sign_ins.check(request.cookies.get("access_token", ""))
+
+    def _user(self, is_them: Callable[[UserSchema], bool]) -> UUID:
+        return next(
+            user.id for user in self._calls.users(self._token()).users if is_them(user)
+        )
+
+    def _take_a_message_of(self, user_id: UUID) -> None:
+        with self._one_at_a_time:
+            assert self._app is not None
+            if user_id in self._app.messages:
+                self._app.take_a_message(user_id)
 
 
 def tiny_site(page: Path, harbour: Harbour) -> Flask:
@@ -169,14 +209,53 @@ def tiny_site(page: Path, harbour: Harbour) -> Flask:
             return {}, 502
         return {"lines": harbour.lines(name)}, 200
 
+    @site.errorhandler(CannotCheckYetError)
+    def cannot_check_yet(_: CannotCheckYetError) -> tuple[dict[str, str], int]:
+        return {"error": "Cannot check yet", "code": "SIGN_IN_UNAVAILABLE"}, 503
+
+    @site.errorhandler(TokenExpiredError)
+    @site.errorhandler(TokenInvalidError)
+    def nobody_is_signed_in(_: Exception) -> tuple[dict[str, str], int]:
+        return {"error": "Nobody is signed in"}, 401
+
     @site.post("/api/harbour/ui/book")
-    def its_book() -> tuple[dict[str, str], int]:
-        refusal = harbour.signs_in(manners.of(HARBOUR))
-        return refusal or ({"signed": request.get_json()["words"]}, 200)
+    def its_book() -> dict[str, str]:
+        harbour.caller(manners.of(HARBOUR))
+        return {"signed": request.get_json()["words"]}
+
+    @site.post("/api/harbour/ui/messages/read")
+    def its_messages() -> tuple[str, int]:
+        harbour.read_messages(harbour.caller(manners.of(HARBOUR)))
+        return "", 204
+
+    @site.post("/api/harbour/ui/pilots/<int:ships>")
+    def its_pilots(ships: int) -> Response | tuple[dict[str, str], int]:
+        manner = manners.of(HARBOUR)
+        if manner == "not":
+            return Response(_AWAY, status=502)
+        caller = harbour.caller(manner)
+        if ships == 0:
+            return {"error": "Cannot send the pilots out because no ship waits"}, 409
+        return {"done": f"{caller.name} sent the pilots out to {ships} ships."}, 201
 
     @site.post("/testing/harbour/logs/<name>")
     def its_new_line(name: str) -> dict[str, int]:
         return {"lines": harbour.write(name)}
+
+    @site.put("/testing/harbour/messages/<handle>")
+    def its_new_message(handle: str) -> tuple[str, int]:
+        harbour.leave_a_message(handle)
+        return "", 204
+
+    @site.delete("/testing/harbour/messages/<handle>")
+    def its_message_taken_back(handle: str) -> tuple[str, int]:
+        harbour.take_a_message(handle)
+        return "", 204
+
+    @site.put("/testing/harbour/weather")
+    def its_weather() -> tuple[str, int]:
+        harbour.have_weather(request.get_json())
+        return "", 204
 
     @site.post("/testing/harbour/roll")
     def its_roll() -> tuple[str, int]:

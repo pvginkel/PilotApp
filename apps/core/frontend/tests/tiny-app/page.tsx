@@ -3,7 +3,8 @@
  * with which note, whether it is shown, whether it is on a phone and by which width, a field whose words are there for
  * as long as the page is, which has the focus from the start at an address to write at, and a popover that Esc closes.
  * Its links and its buttons move in the browser's history as an app does (history.ts), it follows the harbour's logs
- * (logs.tsx), and it asks things of the shell's page (asks.tsx).
+ * (logs.tsx), and it asks things of the shell's page (asks.tsx). At an address of their own it has the person's messages
+ * (messages.tsx).
  */
 
 import { useState, useSyncExternalStore, type MouseEvent } from 'react';
@@ -13,6 +14,7 @@ import { Popover, usePhone } from 'pilot-ui';
 import { Asks } from './asks';
 import { LOG, useShipsHistory } from './history';
 import { Logs } from './logs';
+import { Messages } from './messages';
 
 /** What the app keeps at an entry, in its own order, without what the router does; a long log by whether it is whole. */
 function noteIn({ overHome, overList, over, picker, tab, log }: HistoryState): string {
@@ -66,6 +68,7 @@ export function Page({ name, frame }: { name: string; frame: Frame }) {
       <Link to={`/${name}/ships/8`} state={next(phone && state.overHome === true ? { overList: true } : {})}>
         Ship 8
       </Link>
+      <Link to={`/${name}/messages`}>Messages</Link>
       <a href={elsewhere} onClick={goElsewhere}>
         Elsewhere
       </a>
@@ -86,6 +89,7 @@ export function Page({ name, frame }: { name: string; frame: Frame }) {
           Ship 6 instead
         </button>
       )}
+      {pathname.endsWith('/messages') && <Messages frame={frame} />}
       <Logs frame={frame} />
       <Asks name={name} pathname={pathname} frame={frame} />
     </div>

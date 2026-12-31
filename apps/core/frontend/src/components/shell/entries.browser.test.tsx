@@ -1,6 +1,7 @@
 /**
  * The navigation (entries.tsx) in its two forms, drawn from entries of the test's own: icons in the top bar and the
- * tab line at a phone's foot, the one that the page is in marked, and what a press on one does. What any tab line does
+ * tab line at a phone's foot, the one that the page is in marked, a dot where one has its badge, and what a press on one
+ * does. What any tab line does
  * is pilot-ui's tab-line.browser.test.tsx's.
  */
 
@@ -23,10 +24,12 @@ const entry = (title: string, address: string, d: string): Entry => ({
 const HARBOUR = entry('Harbour', '/harbour', 'M0 0h24v24h-24z');
 const SHIPS = entry('Ships', '/harbour/ships', 'M12 0v24');
 const ENTRIES = [HARBOUR, SHIPS];
+/** With a badge of its own in the list of the apps. */
+const LIGHTHOUSE: Entry = { ...entry('Lighthouse', '/lighthouse', 'M0 12h24'), badge: { entry: 'lamp', says: 'a lamp out' } };
 const addressOf = ({ address }: Entry) => `${address}/7`;
 
 test('in the top bar each is its icon alone, white, by its name to a screen reader and in its tooltip, a white line under the one that shows', async () => {
-  const screen = await render(<TopBar entries={<BarEntries entries={ENTRIES} current={SHIPS} onGo={() => undefined} addressOf={addressOf} />} menu={null} />);
+  const screen = await render(<TopBar entries={<BarEntries entries={ENTRIES} current={SHIPS} dots={[]} onGo={() => undefined} addressOf={addressOf} />} menu={null} />);
   const bar = screen.getByTestId('app-shell.topbar');
   const [harbour, ships] = ['Harbour', 'Ships'].map((name) => screen.getByRole('link', { name }));
   await expect.element(harbour).toHaveTextContent('');
@@ -59,7 +62,7 @@ test('in the top bar each is its icon alone, white, by its name to a screen read
 
 test('a press in the top bar goes to another entry, does nothing on the one that shows, and with a key held is the browser’s', async () => {
   const onGo = vi.fn();
-  const screen = await render(<BarEntries entries={ENTRIES} current={SHIPS} onGo={onGo} addressOf={addressOf} />);
+  const screen = await render(<BarEntries entries={ENTRIES} current={SHIPS} dots={[]} onGo={onGo} addressOf={addressOf} />);
   await screen.getByRole('link', { name: 'Ships' }).click();
   expect(onGo).not.toHaveBeenCalled();
   await screen.getByRole('link', { name: 'Harbour' }).click();
@@ -87,7 +90,7 @@ test('on a phone each is its icon over its name in the tab line, the one that sh
   // 100 %, whichever step a window starts at.
   SIZE.keep(1);
   const onGo = vi.fn();
-  const screen = await render(<PhoneEntries entries={ENTRIES} current={SHIPS} onGo={onGo} />);
+  const screen = await render(<PhoneEntries entries={ENTRIES} current={SHIPS} dots={[]} onGo={onGo} />);
   const [harbour, ships] = ['Harbour', 'Ships'].map((name) => screen.getByRole('tab', { name }));
   await expect.element(ships).toHaveAttribute('aria-selected', 'true');
   await expect.element(harbour).toHaveAttribute('aria-selected', 'false');
@@ -99,6 +102,40 @@ test('on a phone each is its icon over its name in the tab line, the one that sh
   await harbour.click();
   expect(onGo.mock.calls).toEqual([[HARBOUR]]);
 
-  await screen.rerender(<PhoneEntries entries={ENTRIES} current={undefined} onGo={onGo} />);
+  await screen.rerender(<PhoneEntries entries={ENTRIES} current={undefined} dots={[]} onGo={onGo} />);
   for (const tab of [harbour, ships]) await expect.element(tab).toHaveAttribute('aria-selected', 'false');
+});
+
+test('a dot stands on the corner of an entry’s icon while its badge is among those that the person has, white in the top bar, ringed in the bar’s blue', async () => {
+  const under = (...dots: string[]) => <TopBar entries={<BarEntries entries={[SHIPS, LIGHTHOUSE]} current={SHIPS} dots={dots} onGo={() => undefined} addressOf={addressOf} />} menu={null} />;
+  const screen = await render(under('ships', 'lamp'));
+  const dot = screen.getByRole('img');
+  // One, since the list has no badge for the ships.
+  await expect.element(dot).toHaveAccessibleName('a lamp out');
+  const link = screen.getByRole('link', { name: 'Lighthouse', exact: true });
+  expect(link.element().contains(dot.element())).toBe(true);
+  const [icon, own] = [boxOf(link.css('.icon')), boxOf(dot)];
+  expect(own).toMatchObject({ width: 8, height: 8, x: icon.right + 3 - 8, y: icon.y - 1 });
+  await expect.element(dot).toHaveStyle({ backgroundColor: 'rgb(255, 255, 255)', boxShadow: `${cssColour('hsl(var(--primary))')} 0px 0px 0px 2px` });
+
+  await screen.rerender(under('ships'));
+  await expect.element(dot).not.toBeInTheDocument();
+});
+
+test('on a phone a tab has the dot by the same badge, and says it after its name', async () => {
+  await page.viewport(390, 844);
+  const entries = [SHIPS, LIGHTHOUSE];
+  const under = (...dots: string[]) => <PhoneEntries entries={entries} current={SHIPS} dots={dots} onGo={() => undefined} />;
+  const screen = await render(under('ships', 'lamp'));
+  const tab = screen.getByRole('tab', { name: 'Lighthouse, a lamp out', exact: true });
+  const icon = tab.css('.icon').element();
+  await expect.element(tab.css('.unread')).toBeVisible();
+  expect(screen.getByTestId('shell.tabs').css('.unread').elements()).toHaveLength(1);
+
+  await screen.rerender(under());
+  const bare = screen.getByRole('tab', { name: 'Lighthouse', exact: true });
+  await expect.element(bare).toBeVisible();
+  expect(bare.css('.unread').query()).toBeNull();
+  // The icon is drawn anew by nothing that a dot does.
+  expect(bare.css('.icon').element()).toBe(icon);
 });

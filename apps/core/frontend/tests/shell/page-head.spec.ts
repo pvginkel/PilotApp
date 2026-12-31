@@ -8,6 +8,7 @@ import type { APIRequestContext } from '@playwright/test';
 import { expect, test } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import { withoutSharedWorker } from '../support/shared-worker';
+import { fog, pilotsFor } from '../support/weather';
 
 /** The value of an attribute of the page's first tag that has `beginning`, as the server sends it. */
 async function named(request: APIRequestContext, beginning: string, attribute: string): Promise<string> {
@@ -51,7 +52,7 @@ test('the favicon is Pilot’s mark', { tag: '@platform' }, async ({ request }) 
   expect(pngSize(await image.body())).toBe('384x384');
 });
 
-test('the page asks Core’s screen’s API and no other, also for an app’s channels, and registers no service worker', { tag: '@platform' }, async ({ page, context, people, shell, apps }) => {
+test('the page asks Core’s screen’s API and no other, also for an app’s channels, but for the address of a condition’s button, and registers no service worker', { tag: '@platform' }, async ({ page, context, people, shell, apps, toastHelper }) => {
   // Its stream is its own then, and no worker's, whose requests nobody sees here.
   await withoutSharedWorker(context);
   const asked = new Set<string>();
@@ -65,6 +66,14 @@ test('the page asks Core’s screen’s API and no other, also for an app’s ch
   await shell.open();
   await apps.harbour.follow(quay);
   await expect(apps.harbour.log(quay)).toHaveText(/^0 lines, 0 heard/);
-  expect([...asked].sort()).toEqual(['/api/core/ui/auth/self', '/api/core/ui/people/self', '/api/core/ui/sse/channels', '/api/core/ui/sse/stream']);
+  const ofCore = ['auth/self', 'badges', 'conditions', 'people/self', 'sse/channels', 'sse/stream'].map((path) => `/api/core/ui/${path}`);
+  expect([...asked].sort()).toEqual(ofCore);
+
+  await apps.haveWeather(fog({ button: pilotsFor(3) }));
+  await shell.goldBadges.click();
+  await shell.goldButton.click();
+  await toastHelper.waitForToast();
+  // The toast asks whether it may show an error's detail.
+  expect([...asked].sort()).toEqual([...ofCore, '/api/core/ui/ui-setup', '/api/harbour/ui/pilots/3']);
   expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
 });

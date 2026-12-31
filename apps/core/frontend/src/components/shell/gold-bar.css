@@ -1,0 +1,126 @@
+/* The gold bar (gold-bar.tsx; PilotAppSpecs design/mockup/style.css, "The gold bar"): off a phone the badges in
+   the top bar, on one the lines across the page's top. Its three colours are the theme's (pilot-ui's palette.css). */
+
+@layer components {
+  /* ---- Off a phone: a badge per condition after the navigation, in the light theme's gold in both themes,
+     the top bar being the same blue in both ---------------------------------------------------------------- */
+
+  .gold-badges { display: flex; gap: 8px; }
+  .gold-badge {
+    --gold: 45 93% 62%;
+    --gold-foreground: 36 85% 15%;
+    --gold-edge: 42 85% 46%;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 11px 0 9px;
+    border: 1px solid hsl(var(--gold-edge));
+    border-radius: var(--radius);
+    background: hsl(var(--gold));
+    color: hsl(var(--gold-foreground));
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .gold-badge .icon { width: 14px; height: 14px; }
+  /* That of a condition with a button: a button itself, a chevron at its end. */
+  button.gold-badge { padding-right: 7px; cursor: pointer; }
+  button.gold-badge:hover, button.gold-badge[aria-expanded="true"] { background: hsl(45 93% 56%); }
+  .gold-badge .chev { margin-left: -2px; }
+  .gold-badge-wrap { display: flex; }
+  /* Where the bar is too short for the navigation and every badge, each its icon alone, its words out of sight
+     but for a screen reader. */
+  .gold-badges.icons .gold-badge { padding: 0 6px; }
+  .gold-badges.icons .words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* Its popover, in the theme's gold: its rule parts it from the page under it, which the dark theme's gold is
+     close to. */
+  .popover.gold-pop {
+    top: calc(100% + 8px);
+    right: auto;
+    left: 0;
+    z-index: 30;
+    width: 380px;
+    border-color: hsl(var(--gold-edge));
+  }
+  .gold-pop > .popover-body { padding: 0; }
+  .gold-pop :focus-visible { outline-color: hsl(var(--gold-foreground)); }
+
+  /* ---- On a phone: a line per condition ------------------------------------------------------------------ */
+
+  /* As high in the page as the top bar is, so that its flyout too lies under the dimming of an app's dialog. */
+  .gold-bar { position: relative; z-index: 26; flex: none; min-width: 0; }
+  .gold-strip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 14px 8px 18px;
+    border: 0;
+    border-bottom: 1px solid hsl(var(--gold-edge));
+    background: hsl(var(--gold));
+    color: hsl(var(--gold-foreground));
+    font: inherit;
+    font-size: var(--text-base);
+    font-weight: 600;
+    line-height: 1.45;
+    text-align: left;
+    cursor: pointer;
+  }
+  .gold-strip .words { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* The ring inside the line, which runs to the page's edges. */
+  .gold-strip:focus-visible { outline-color: hsl(var(--gold-foreground)); outline-offset: -2px; }
+  /* Its flyout: placed in the bar and so under its last line, every line in sight beside it, within the page's
+     width. */
+  .gold-bar .popover-anchor { position: static; }
+  .gold-bar .popover.gold-pop { top: calc(100% + 6px); left: 8px; width: min(380px, calc(100% - 16px)); }
+
+  /* ---- A condition's whole line, in the popover and the flyout ------------------------------------------- */
+
+  .gold-line {
+    display: flex;
+    gap: 8px;
+    padding: 10px 14px;
+    background: hsl(var(--gold));
+    color: hsl(var(--gold-foreground));
+    font-size: var(--text-base);
+    line-height: 1.45;
+  }
+  /* Centred on the first line. */
+  .gold-line .icon { margin-top: 0.225em; }
+  .gold-line p { margin: 0; }
+  .gold-line strong { font-weight: 600; }
+  .gold-body { min-width: 0; }
+  /* Its button: a button's shape, ruled in the line's text colour, on a lighter gold. */
+  .gold-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+  .gold-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    padding: 0 10px;
+    border: 1px solid hsl(var(--gold-foreground));
+    border-right-width: 2px;
+    border-bottom-width: 2px;
+    border-radius: var(--radius);
+    background: hsl(0 0% 100% / 0.35);
+    color: hsl(var(--gold-foreground));
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .gold-btn:hover:not(:disabled) { background: hsl(0 0% 100% / 0.6); }
+  .gold-btn:disabled { opacity: 0.45; cursor: default; }
+  :root[data-theme="dark"] .gold-btn { background: hsl(0 0% 100% / 0.06); }
+  :root[data-theme="dark"] .gold-btn:hover:not(:disabled) { background: hsl(0 0% 100% / 0.14); }
+}

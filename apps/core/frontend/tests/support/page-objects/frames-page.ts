@@ -1,4 +1,5 @@
 import { expect, type FrameLocator, type Locator, type Page } from '@playwright/test';
+import type { Weather } from '../weather';
 
 /** What an app of the tests' says in its frame. */
 class TinyPage {
@@ -93,6 +94,7 @@ export class FramesPage {
   readonly noAnswer: Locator;
   /** What lies over the frames while a menu or a dialog of the page's own is open. */
   readonly clearLayer: Locator;
+  private hasWeather = false;
 
   constructor(
     private readonly page: Page,
@@ -113,6 +115,11 @@ export class FramesPage {
 
   tab(name: string): Locator {
     return this.tabs.getByRole('tab', { name, exact: true });
+  }
+
+  /** The dot at an entry of the top bar. */
+  dot(name: string): Locator {
+    return this.entry(name).getByRole('img');
   }
 
   /** The address bar, the frame that shows and what the app in it says of where it is all have `href`. */
@@ -166,8 +173,26 @@ export class FramesPage {
     await expect.poll(async () => (await this.page.request.get(`${this.siteUrl}/testing/harbour/connected`)).status()).toBe(204);
   }
 
-  async answerWell(): Promise<void> {
+  /** The harbour has a message for the person with this handle, for which it asks Core for a dot. */
+  async leaveAMessage(handle: string): Promise<void> {
+    expect((await this.page.request.put(`${this.siteUrl}/testing/harbour/messages/${handle}`)).status()).toBe(204);
+  }
+
+  /** It has none for them any more. */
+  async takeTheMessage(handle: string): Promise<void> {
+    expect((await this.page.request.delete(`${this.siteUrl}/testing/harbour/messages/${handle}`)).status()).toBe(204);
+  }
+
+  /** The harbour has these conditions and no other, which it sends to Core for everybody. */
+  async haveWeather(...weather: Weather[]): Promise<void> {
+    expect((await this.page.request.put(`${this.siteUrl}/testing/harbour/weather`, { data: weather })).status()).toBe(204);
+    this.hasWeather = weather.length > 0;
+  }
+
+  /** The apps as each spec finds them. */
+  async clearUp(): Promise<void> {
     await this.answers('harbour', 'well');
     await this.answers('lighthouse', 'well');
+    if (this.hasWeather) await this.haveWeather();
   }
 }
