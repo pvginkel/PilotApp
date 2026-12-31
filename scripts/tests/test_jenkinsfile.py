@@ -38,6 +38,7 @@ PINS = {
     "pilot-codeproxy": "codeproxy",
     "pilot-core": "core",
     "pilot-core-ui": "coreUI",
+    "pilot-tools": "tools",
 }
 """The key under `images` that pins each in PilotDeploy's values. `pilot-sync` has
 none: a store runs it by its tag."""

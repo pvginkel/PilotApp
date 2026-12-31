@@ -1,0 +1,12 @@
+# What the image of the MCP server takes of its build context, the repository's root:
+# everything is left out but what the Dockerfile beside this file copies. The builder
+# goes by this file, by its name.
+*
+!apps/mcp/server/pyproject.toml
+!apps/mcp/server/uv.lock
+!apps/mcp/server/src
+!apps/core/libs/client/pyproject.toml
+!apps/core/libs/client/src
+!apps/projects/libs/client/pyproject.toml
+!apps/projects/libs/client/src
+**/__pycache__

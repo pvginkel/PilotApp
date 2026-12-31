@@ -69,6 +69,18 @@ applicationComponents:
       image: registry:5000/pilot-core
       uiImage: registry:5000/pilot-core-ui
 
+  # The MCP server, an app of its own. The host it answers at is a machine endpoint, no web UI.
+  - id: app:pilot-tools,40f313c5-6fb7-4df6-966c-302d7e13da56
+    label: Pilot Tools
+    summary: Pilot's MCP server — a small Python process, with no database and no page, that gives the Claude sessions of the KubeCoder fleet the tools to read Pilot's projects, their work and what it cost, to start a project and to talk with Pilot, each a call to one of Pilot's apps.
+    introduced: 2026-12-30
+    lifecycle: active
+    stereotype: SoftwareProduct
+    sourceRepository: git:pvginkel/PilotApp
+    logo: pilot
+    stats:
+      image: registry:5000/pilot-tools
+
 applicationServices:
   - id: svc:pilot-api,1a12e768-b197-4e77-a095-f981982bbb8c
     label: Pilot API
@@ -88,6 +100,12 @@ applicationServices:
     introduced: 2026-12-29
     lifecycle: active
 
+  - id: svc:pilot-tools-mcp,1c205032-718a-4b3c-973c-97e9af834c94
+    label: Pilot Tools MCP
+    summary: MCP tool surface over HTTP — Pilot's projects, their items, files and work, the conversations with Pilot, what the work cost and where the fleet's repositories sit.
+    introduced: 2026-12-30
+    lifecycle: active
+
 applicationInterfaces:
   - id: if:pilot-api-spa,172747fa-7c45-4482-a45c-471bb2ecbf44
     label: Pilot API (SPA)
@@ -105,6 +123,12 @@ applicationInterfaces:
     label: Pilot Core Web (browser)
     summary: HTTP surface of Core's page server, the door to Pilot.
     introduced: 2026-12-29
+    lifecycle: active
+
+  - id: if:pilot-tools-agent,f1581402-2aa8-407b-9e34-63f2dd355148
+    label: Pilot Tools MCP (agents)
+    summary: Stateless Streamable HTTP endpoint (/mcp) behind one bearer token, consumed by the Claude sessions of the KubeCoder fleet.
+    introduced: 2026-12-30
     lifecycle: active
 
 relations:
@@ -137,6 +161,16 @@ relations:
   - id: rel:pilot-core-browser-interface
     source: if:pilot-core-browser,1fc14a72-0b40-485c-adef-2828286b04bc
     target: svc:pilot-core-web,a6ac10d8-7d1d-4122-ba82-1d425213ee80
+    type: Assignment
+
+  - id: rel:pilot-tools-realizes-mcp
+    source: app:pilot-tools,40f313c5-6fb7-4df6-966c-302d7e13da56
+    target: svc:pilot-tools-mcp,1c205032-718a-4b3c-973c-97e9af834c94
+    type: Realization
+
+  - id: rel:pilot-tools-agent-interface
+    source: if:pilot-tools-agent,f1581402-2aa8-407b-9e34-63f2dd355148
+    target: svc:pilot-tools-mcp,1c205032-718a-4b3c-973c-97e9af834c94
     type: Assignment
 
   # --- What the frontend consumes ---
@@ -207,3 +241,17 @@ relations:
     target: cap:iam
     type: Association
     boundBy: "env:OIDC_ISSUER_URL"
+
+  # --- What the MCP server consumes ---
+  # Pilot's API, which its tools call, and Core's, which gives it the token for those calls and which
+  # Core's page server passes on. No recipe on either address: the backend's image and Core's each run
+  # more containers than the one that answers there, and a recipe would have them all serve it.
+  - id: rel:pilot-tools-consumes-api
+    source: app:pilot-tools,40f313c5-6fb7-4df6-966c-302d7e13da56
+    target: svc:pilot-api,1a12e768-b197-4e77-a095-f981982bbb8c
+    type: Association
+
+  - id: rel:pilot-tools-consumes-core-web
+    source: app:pilot-tools,40f313c5-6fb7-4df6-966c-302d7e13da56
+    target: svc:pilot-core-web,a6ac10d8-7d1d-4122-ba82-1d425213ee80
+    type: Association

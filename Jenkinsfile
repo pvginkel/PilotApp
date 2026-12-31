@@ -6,7 +6,8 @@
 //     sidecar, the editors' proxy and the collector; and the pilot, pilot-ui, pilot-sync,
 //     pilot-collector and pilot-codeproxy images.
 //   - Core's: its two suites in one Job, and the pilot-core and pilot-core-ui images.
-//   - The MCP server's: its suite, which runs the backends of both apps, in a Job, and no image.
+//   - The MCP server's: its suite, which runs the backends of both apps, in a Job, and the pilot-tools
+//     image.
 //   - Core's libraries' and Projects': in the pod, the tests of the client package of each, and no
 //     image.
 //   - Agents' libraries': the tests of pilot-agents-ui in a Job, and no image.
@@ -28,7 +29,7 @@
 //
 // Unless every test and every image is green, no image is tagged again, no dev-latest moves and no pin
 // is written, so nothing of the build reaches a stage. One that fails later, as it writes its pins, has
-// moved dev-latest. The prd pins take effect when PilotApp/Promote-PRD retags the seven images prd-<n>
+// moved dev-latest. The prd pins take effect when PilotApp/Promote-PRD retags the eight images prd-<n>
 // and advances prd. pilot-sync, the store environment's sync sidecar, runs in no pod of PilotDeploy's:
 // the dev store runs registry:5000/pilot-sync:dev-latest.
 //
@@ -118,7 +119,7 @@ void buildImage(Map args) {
 Map<String, List<String>> parts = [
     projects: ['pilot', 'pilot-ui', 'pilot-sync', 'pilot-collector', 'pilot-codeproxy'],
     core: ['pilot-core', 'pilot-core-ui'],
-    mcp: [],
+    mcp: ['pilot-tools'],
     'core-libs': [],
     'projects-libs': [],
     'agents-libs': [],
@@ -823,6 +824,26 @@ pipeline {
                                 }
                             }
                         }
+
+                        // The root once more: the MCP server takes the client packages of Core and of
+                        // Projects by path from apps/core/libs and apps/projects/libs.
+                        stage('Build pilot-tools image') {
+                            when {
+                                expression { plan.parts.contains('mcp') }
+                            }
+                            steps {
+                                container('kaniko') {
+                                    script {
+                                        buildImage(
+                                            dockerfile: 'apps/mcp/server/Dockerfile',
+                                            context: '.',
+                                            destinations: ["registry:5000/pilot-tools:dev-${currentBuild.number}"],
+                                            trackingTag: 'dev-latest',
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -885,6 +906,7 @@ pipeline {
                                 'images.codeproxy': ":dev-${n}",
                                 'images.core': ":dev-${n}",
                                 'images.coreUI': ":dev-${n}",
+                                'images.tools': ":dev-${n}",
                             ],
                             'config/prd/values.yaml': [
                                 'images.pilot': ":prd-${n}",
@@ -893,6 +915,7 @@ pipeline {
                                 'images.codeproxy': ":prd-${n}",
                                 'images.core': ":prd-${n}",
                                 'images.coreUI': ":prd-${n}",
+                                'images.tools': ":prd-${n}",
                             ],
                         ])
                     }
