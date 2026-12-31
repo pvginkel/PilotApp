@@ -27,6 +27,7 @@ test('is sent once more with its body once the shell has renewed the sign-in, an
   const subject = randomUUID();
   await people.signIn({ subject });
   await shell.open('/harbour');
+  await shell.hasReadWhatStands();
   await apps.harbour.button('Sign the book').click();
   await expect(apps.harbour.book).toHaveText('200 Ada');
 
@@ -75,6 +76,7 @@ test('leads to the form where the sign-in is over, and from there back to the ad
   const subject = randomUUID();
   await people.signIn({ subject });
   await shell.open('/harbour/ships/7?wind=W#log');
+  await shell.hasReadWhatStands();
   await expectConsoleError(page, /401/);
   await people.signInRanOut({ subject });
   await auth.endSignIns();

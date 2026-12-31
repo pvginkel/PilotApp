@@ -86,6 +86,7 @@ test.describe('The page renews its sign-in', () => {
     await page.clock.install();
     await people.signIn({ subject });
     await shell.open();
+    await shell.hasReadWhatStands();
 
     await sleep(page, 8 * 60 * MINUTE);
     await people.signInRanOut({ subject });
@@ -170,6 +171,7 @@ test.describe('A sign-in that Keycloak refuses to renew', () => {
     await page.clock.install();
     await people.signIn({ subject });
     await shell.open('/harbour?at=camp#tent-2');
+    await shell.hasReadWhatStands();
     await sleep(page, 24 * 60 * MINUTE);
     await people.signInRanOut({ subject });
     await auth.endSignIns();

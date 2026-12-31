@@ -74,6 +74,7 @@ test('a press that comes too late for the sign-in is made once that is renewed',
   await people.signIn({ subject, name: 'Ada Example' });
   await apps.haveWeather(fog({ button: pilotsFor(3) }));
   await shell.open('/lighthouse');
+  await shell.hasReadWhatStands();
   await expectConsoleError(page, /401/);
   await people.signInRanOut({ subject, name: 'Ada Example' });
   await shell.goldBadges.click();

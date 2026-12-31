@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import type { UiStateTestEvent } from '@/lib/test/test-events';
-import { waitTestEvent } from '../helpers';
+import { waitForUiState, waitTestEvent } from '../helpers';
 
 /** What the page has around every screen: the bar in its two forms, with the avatar and its menu, the gold bar, and the sign-in's screens. */
 export class ShellPage {
@@ -69,5 +69,14 @@ export class ShellPage {
       'ui_state',
       (event) => event.scope === 'people.self' && event.phase === 'ready' && event.metadata?.status !== 'aborted',
     );
+  }
+
+  /**
+   * Waits until the page that a person with a handle has open has read what Core has of the apps with its channels there.
+   * From then on it calls Core by itself for a change alone, and to renew the sign-in. A spec waits for it that counts
+   * the page's calls, or has the sign-in run out under it.
+   */
+  async hasReadWhatStands(): Promise<void> {
+    for (const scope of ['shell.badges', 'shell.conditions']) await waitForUiState(this.page, scope, 'ready');
   }
 }

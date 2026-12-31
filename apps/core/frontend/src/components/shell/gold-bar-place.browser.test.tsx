@@ -93,7 +93,7 @@ test('they go by the room as conditions come and go, also in a page that is hidd
   // One size, since the window gets as narrow as a phone's.
   SIZE.keep(1);
   await page.viewport(1199, 800);
-  const { words, whole, need, redraw } = await bar([WEEK_HALT]);
+  const { badges, words, whole, need, redraw } = await bar([WEEK_HALT]);
   // Room for the one badge's words, and not for two.
   await page.viewport(Math.ceil(need()) + 20, 800);
   await expect.poll(whole).toBe(true);
@@ -104,6 +104,8 @@ test('they go by the room as conditions come and go, also in a page that is hidd
 
   await hidePage();
   await redraw([WEEK_HALT, FIVE_HOUR_HALT]);
+  // Nothing is measured on a page without a size.
+  await expect.element(badges).not.toHaveClass('icons');
   await showPage();
   await expect.poll(words).toEqual([1, 1]);
   await hidePage();
