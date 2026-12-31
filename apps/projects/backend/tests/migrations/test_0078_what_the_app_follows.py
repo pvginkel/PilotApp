@@ -1,17 +1,15 @@
 """Revision 0078: what the app follows, over a database as revision 0077 leaves it; and
 whom the revisions, all of them, make."""
 
-from alembic.autogenerate import compare_metadata
-from alembic.migration import MigrationContext
 from sqlalchemy import func, inspect, select
 from sqlalchemy.orm import Session as DbSession
 
-from app.extensions import db as app_db
 from app.models import FOLLOWED_APPS, User
 from app.services.test_data_service import PILOT
 from tests.conftest_infrastructure import RunDatabases
 from tests.support.people import in_the_copy
 from tests.support.revisions import run_revision
+from tests.support.schema import schema_differences
 
 
 class TestRevision0078:
@@ -25,8 +23,7 @@ class TestRevision0078:
 
         run_revision(session, "0078", "upgrade")
 
-        context = MigrationContext.configure(session.connection())
-        assert compare_metadata(context, app_db.metadata) == []
+        assert schema_differences(session) == []
         assert (
             session.scalar(select(func.count()).select_from(FOLLOWED_APPS.table)) == 0
         )

@@ -4,15 +4,13 @@ downgrade builds 0075's schema in the test's transaction."""
 
 from datetime import UTC, datetime
 
-from alembic.autogenerate import compare_metadata
-from alembic.migration import MigrationContext
 from sqlalchemy import inspect, select
 from sqlalchemy.orm import Session as DbSession
 
-from app.extensions import db as app_db
 from app.models import UsageReading, WindowShare
 from app.models.reference import UsageWindow
 from tests.support.revisions import run_revision
+from tests.support.schema import schema_differences
 
 TAKEN_AT = datetime(2026, 11, 12, 10, 42, tzinfo=UTC)
 
@@ -61,8 +59,7 @@ class TestRevision0076:
 
         run_revision(session, "0076", "upgrade")
 
-        context = MigrationContext.configure(session.connection())
-        assert compare_metadata(context, app_db.metadata) == []
+        assert schema_differences(session) == []
 
     def test_the_readings_there_have_no_answer_and_the_downgrade_drops_those_without_figures(
         self, session: DbSession

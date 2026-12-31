@@ -1,13 +1,11 @@
 """Revision 0049: the indexes the estimate reads a kind's last Step Timings
 through, in place of revision 0048's one."""
 
-from alembic.autogenerate import compare_metadata
-from alembic.migration import MigrationContext
 from sqlalchemy import inspect
 from sqlalchemy.orm import Session as DbSession
 
-from app.extensions import db as app_db
 from tests.support.revisions import run_revision
+from tests.support.schema import schema_differences
 
 BY_END = {"ix_step_timings_kind_code_ended_at": ["kind_code", "ended_at"]}
 BY_LISTING = {
@@ -50,5 +48,4 @@ class TestRevision0049:
         run_revision(session, "0049", "upgrade")
 
         assert _indexes(session) == BY_LISTING
-        context = MigrationContext.configure(session.connection())
-        assert compare_metadata(context, app_db.metadata) == []
+        assert schema_differences(session) == []

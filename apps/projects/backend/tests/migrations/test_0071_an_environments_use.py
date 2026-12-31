@@ -6,16 +6,14 @@ other none, the hand-made store's included."""
 
 from datetime import UTC, datetime
 
-from alembic.autogenerate import compare_metadata
-from alembic.migration import MigrationContext
 from sqlalchemy import inspect, select, text
 from sqlalchemy.orm import Session as DbSession
 
-from app.extensions import db as app_db
 from app.models import Environment
 from app.models.reference import EnvironmentUse
 from tests.support.environments import reported_environment
 from tests.support.revisions import run_revision
+from tests.support.schema import schema_differences
 
 CREATED_AT = datetime(2026, 11, 2, 8, 15, tzinfo=UTC)
 
@@ -35,8 +33,7 @@ class TestRevision0071:
         run_revision(session, "0071", "upgrade")
         run_revision(session, "0080", "upgrade")
 
-        context = MigrationContext.configure(session.connection())
-        assert compare_metadata(context, app_db.metadata) == []
+        assert schema_differences(session) == []
 
     def test_the_servers_creates_are_the_pools_and_any_other_has_none(
         self, session: DbSession

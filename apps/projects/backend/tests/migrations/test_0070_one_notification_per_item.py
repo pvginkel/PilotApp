@@ -5,15 +5,13 @@ added or dropped."""
 
 from datetime import UTC, datetime
 
-from alembic.autogenerate import compare_metadata
-from alembic.migration import MigrationContext
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
-from app.extensions import db as app_db
 from app.models import Item, ItemSighting, Project, ProjectMember, User
 from app.models.reference import UserKind
 from tests.support.revisions import run_revision
+from tests.support.schema import schema_differences
 
 SEEN = datetime(2026, 12, 1, 9, 30, tzinfo=UTC)
 
@@ -67,7 +65,6 @@ class TestRevision0070:
 
         run_revision(session, "0070", "downgrade")
 
-        context = MigrationContext.configure(session.connection())
-        assert compare_metadata(context, app_db.metadata) == []
+        assert schema_differences(session) == []
         assert session.scalars(select(ItemSighting)).all() == []
         assert session.get_one(User, person.id).alarm_seen_at is None

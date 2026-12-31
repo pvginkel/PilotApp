@@ -4,16 +4,14 @@ its downgrade builds 0073's schema in the test's transaction, once revision
 0080's has built the check on the use it drops, and its upgrade backfills
 nothing."""
 
-from alembic.autogenerate import compare_metadata
-from alembic.migration import MigrationContext
 from sqlalchemy import inspect, select, text
 from sqlalchemy.orm import Session as DbSession
 
-from app.extensions import db as app_db
 from app.models import Environment, Project
 from app.models import Session as AgentSession
 from tests.support.environments import reported_environment
 from tests.support.revisions import run_revision
+from tests.support.schema import schema_differences
 
 
 class TestRevision0074:
@@ -39,8 +37,7 @@ class TestRevision0074:
         run_revision(session, "0074", "upgrade")
         run_revision(session, "0080", "upgrade")
 
-        context = MigrationContext.configure(session.connection())
-        assert compare_metadata(context, app_db.metadata) == []
+        assert schema_differences(session) == []
 
     def test_every_session_keeps_its_project(
         self, session: DbSession, project_session: AgentSession, project: Project

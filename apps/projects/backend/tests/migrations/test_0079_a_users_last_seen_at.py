@@ -4,13 +4,11 @@ database that production has, which is revision 0077's. The table's checks are
 
 from typing import Any
 
-from alembic.autogenerate import compare_metadata
-from alembic.migration import MigrationContext
 from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session as DbSession
 
-from app.extensions import db as app_db
 from tests.support.revisions import run_revision
+from tests.support.schema import schema_differences
 
 
 def _users(session: DbSession) -> dict[str, dict[str, Any]]:
@@ -48,8 +46,7 @@ class TestRevision0079:
 
         run_revision(session, "0079", "upgrade")
 
-        context = MigrationContext.configure(session.connection())
-        assert compare_metadata(context, app_db.metadata) == []
+        assert schema_differences(session) == []
 
     def test_all_else_of_each_user_stays_as_it_was_in_production(
         self, session: DbSession

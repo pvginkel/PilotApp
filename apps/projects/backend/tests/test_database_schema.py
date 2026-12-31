@@ -7,13 +7,13 @@ setup. These tests check what the revisions built.
 
 from pathlib import Path
 
-from alembic.autogenerate import compare_metadata
+import pytest
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from sqlalchemy.orm import Session
 
-from app.extensions import db
+from tests.support.schema import schema_differences
 
 _BACKEND_DIR = Path(__file__).resolve().parent.parent
 
@@ -37,6 +37,28 @@ def test_models_match_revisions(session: Session) -> None:
     A model change without its revision fails here, and so does a revision
     that builds something the models don't describe.
     """
-    context = MigrationContext.configure(session.connection())
+    assert schema_differences(session) == []
 
-    assert compare_metadata(context, db.metadata) == []
+
+@pytest.mark.parametrize(
+    ("built", "found"),
+    [
+        pytest.param(
+            "ALTER TABLE followed_apps DROP COLUMN last_event",
+            {"add_column"},
+            id="a column that is missing",
+        ),
+        pytest.param(
+            "CREATE TABLE strays (id bigint PRIMARY KEY)",
+            {"remove_table"},
+            id="a stray table",
+        ),
+    ],
+)
+def test_what_a_revision_builds_otherwise_is_seen(
+    session: Session, built: str, found: set[str]
+) -> None:
+    """In each schema, which autogenerate doesn't look at unless it is told to."""
+    session.connection().exec_driver_sql(built)
+
+    assert {difference[0] for difference in schema_differences(session)} == found

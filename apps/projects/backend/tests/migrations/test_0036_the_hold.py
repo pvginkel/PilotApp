@@ -4,16 +4,14 @@ transaction."""
 
 from datetime import UTC, datetime
 
-from alembic.autogenerate import compare_metadata
-from alembic.migration import MigrationContext
 from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.extensions import db as app_db
 from app.models import Hold
 from app.models.reference import HoldKind, SessionState
 from tests.support.revisions import run_revision
+from tests.support.schema import schema_differences
 
 AT = datetime(2026, 11, 15, 16, 25, tzinfo=UTC)
 
@@ -56,8 +54,7 @@ class TestRevision0036:
 
         assert _hold_kinds(session) == [kind.value for kind in HoldKind]
         assert session.scalars(text("SELECT count(*) FROM holds")).one() == 0
-        context = MigrationContext.configure(session.connection())
-        assert compare_metadata(context, app_db.metadata) == []
+        assert schema_differences(session) == []
 
     def test_no_hold_is_back_filled_for_a_session_held_as_it_runs(
         self, session: DbSession, project_session: models.Session

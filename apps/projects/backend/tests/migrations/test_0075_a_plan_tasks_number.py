@@ -5,15 +5,13 @@ test's transaction, and its upgrade fills each row's number from its
 
 from datetime import UTC, datetime
 
-from alembic.autogenerate import compare_metadata
-from alembic.migration import MigrationContext
 from sqlalchemy import inspect, select
 from sqlalchemy.orm import Session as DbSession
 
-from app.extensions import db as app_db
 from app.models import PlanTask, Project
 from app.models.reference import TaskStatus
 from tests.support.revisions import run_revision
+from tests.support.schema import schema_differences
 
 REMOVED = datetime(2026, 11, 12, 10, 42, tzinfo=UTC)
 
@@ -31,8 +29,7 @@ class TestRevision0075:
 
         run_revision(session, "0075", "upgrade")
 
-        context = MigrationContext.configure(session.connection())
-        assert compare_metadata(context, app_db.metadata) == []
+        assert schema_differences(session) == []
 
     def test_each_task_takes_its_t_k_ids_number_removed_ones_too(
         self, session: DbSession, project: Project

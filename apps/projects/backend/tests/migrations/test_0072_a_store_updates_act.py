@@ -5,15 +5,13 @@ transaction, and its upgrade gives every update made until then the act
 
 from datetime import UTC, datetime, timedelta
 
-from alembic.autogenerate import compare_metadata
-from alembic.migration import MigrationContext
 from sqlalchemy import inspect, select, text
 from sqlalchemy.orm import Session as DbSession
 
-from app.extensions import db as app_db
 from app.models import StoreUpdate
 from app.models.reference import StoreUpdateAct
 from tests.support.revisions import run_revision
+from tests.support.schema import schema_differences
 
 MADE_AT = datetime(2026, 10, 13, 6, 2, 11, tzinfo=UTC)
 
@@ -33,8 +31,7 @@ class TestRevision0072:
 
         run_revision(session, "0072", "upgrade")
 
-        context = MigrationContext.configure(session.connection())
-        assert compare_metadata(context, app_db.metadata) == []
+        assert schema_differences(session) == []
 
     def test_every_past_update_is_a_reset_its_return_kept(
         self, session: DbSession

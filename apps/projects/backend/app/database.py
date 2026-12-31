@@ -12,6 +12,7 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import MetaData, text
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.orm import Session
+from sqlalchemy.schema import DropSchema
 
 from alembic import command
 from app.config import Settings
@@ -200,7 +201,15 @@ def check_readiness() -> CheckResult:
 
 
 def drop_all_tables() -> None:
-    """Drop all tables including Alembic version table."""
+    """Drop all tables including Alembic version table, and the schemas that the
+    models' tables have beside PostgreSQL's own."""
+    # Whole, since a schema that is left standing fails the revision that makes it,
+    # and the reflection below sees the default schema alone.
+    schemas = {table.schema for table in db.metadata.tables.values() if table.schema}
+    with db.engine.begin() as connection:
+        for schema in sorted(schemas):
+            connection.execute(DropSchema(schema, cascade=True, if_exists=True))
+
     # Use reflection to get all table names
     metadata = MetaData()
     metadata.reflect(bind=db.engine)

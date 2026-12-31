@@ -5,18 +5,16 @@ transaction, and its upgrade fills each brief from its run's first Turn."""
 import uuid
 from datetime import UTC, datetime
 
-from alembic.autogenerate import compare_metadata
-from alembic.migration import MigrationContext
 from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.extensions import db as app_db
 from app.models import Environment, Project, Turn
 from app.models.reference import SessionState, TurnCause, WorkTrigger
 from app.services.brief_service import TRAILER_HEADING
 from app.services.container import ServiceContainer
 from tests.support.revisions import run_revision
+from tests.support.schema import schema_differences
 
 TRAILER = (
     f"{TRAILER_HEADING}\n"
@@ -90,8 +88,7 @@ class TestRevision0063:
 
         run_revision(session, "0066", "upgrade")
 
-        context = MigrationContext.configure(session.connection())
-        assert compare_metadata(context, app_db.metadata) == []
+        assert schema_differences(session) == []
 
     def test_a_work_items_brief_is_its_first_turn_before_the_trailer(
         self,

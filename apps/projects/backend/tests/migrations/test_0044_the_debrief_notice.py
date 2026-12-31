@@ -4,18 +4,16 @@ revision 0043 leaves it: the revision's downgrade builds 0043's schema in the
 test's transaction."""
 
 import pytest
-from alembic.autogenerate import compare_metadata
-from alembic.migration import MigrationContext
 from sqlalchemy import inspect, select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.extensions import db as app_db
 from app.models import Environment, Item, Project, User, Work
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
 from tests.support.revisions import run_revision
+from tests.support.schema import schema_differences
 
 _SUBJECT = "Slice 058 · The search page"
 
@@ -70,8 +68,7 @@ class TestRevision0044:
         run_revision(session, "0044", "upgrade")
 
         assert "debrief_notice" in _kinds(session)
-        context = MigrationContext.configure(session.connection())
-        assert compare_metadata(context, app_db.metadata) == []
+        assert schema_differences(session) == []
 
     def test_the_downgrade_leaves_three_forms(self, session: DbSession) -> None:
         run_revision(session, "0044", "downgrade")

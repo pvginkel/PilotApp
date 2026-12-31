@@ -6,18 +6,16 @@ Item's `created_at`."""
 import uuid
 from datetime import UTC, datetime
 
-from alembic.autogenerate import compare_metadata
-from alembic.migration import MigrationContext
 from sqlalchemy import inspect, select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
 from app.engine.researches import standing
-from app.extensions import db as app_db
 from app.models import Block, Document, Item, Project, ResearchAssignment
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
 from tests.support.revisions import run_revision
+from tests.support.schema import schema_differences
 
 ADDED = datetime(2026, 11, 2, 8, 15, tzinfo=UTC)
 ADDED_AGAIN = datetime(2026, 11, 3, 14, 40, tzinfo=UTC)
@@ -75,8 +73,7 @@ class TestRevision0066:
 
         run_revision(session, "0069", "upgrade")
 
-        context = MigrationContext.configure(session.connection())
-        assert compare_metadata(context, app_db.metadata) == []
+        assert schema_differences(session) == []
 
     def test_each_naming_takes_its_work_items_created_at_and_still_stands(
         self,

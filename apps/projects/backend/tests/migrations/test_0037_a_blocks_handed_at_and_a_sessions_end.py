@@ -5,16 +5,14 @@ downgrade builds 0036's schema in the test's transaction."""
 import uuid
 from datetime import UTC, datetime
 
-from alembic.autogenerate import compare_metadata
-from alembic.migration import MigrationContext
 from sqlalchemy import inspect, select, text
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.extensions import db as app_db
 from app.models import Chat, Project
 from app.models.reference import ChatKind, CloseCause, SessionState
 from tests.support.revisions import run_revision
+from tests.support.schema import schema_differences
 
 CLOSED = datetime(2026, 11, 14, 8, 30, tzinfo=UTC)
 
@@ -78,8 +76,7 @@ class TestRevision0037:
             ).one()
             == 0
         )
-        context = MigrationContext.configure(session.connection())
-        assert compare_metadata(context, app_db.metadata) == []
+        assert schema_differences(session) == []
 
     def test_a_session_that_ended_carries_its_chats_close(
         self, session: DbSession, project: Project

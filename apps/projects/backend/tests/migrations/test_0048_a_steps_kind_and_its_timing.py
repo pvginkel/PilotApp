@@ -4,19 +4,17 @@ revision 0049 and of this one build 0047's schema in the test's transaction."""
 
 import uuid
 
-from alembic.autogenerate import compare_metadata
-from alembic.migration import MigrationContext
 from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.extensions import db as app_db
 from app.models import Item, ProgressStep, Project, Work
 from app.models.reference import ProgressState
 from tests.support.revisions import (
     restore_later_index_on_step_transcripts,
     run_revision,
 )
+from tests.support.schema import schema_differences
 
 TABLES = ("step_kinds", "step_transcripts", "step_timings")
 COLUMNS = {"kind_code", "listed_ahead", "marked"}
@@ -100,5 +98,4 @@ class TestRevision0048:
         assert _tables(session) == list(TABLES)
         step = session.get_one(ProgressStep, (work_id, "P1.code"))
         assert (step.kind_code, step.listed_ahead, step.marked) == (None, None, None)
-        context = MigrationContext.configure(session.connection())
-        assert compare_metadata(context, app_db.metadata) == []
+        assert schema_differences(session) == []

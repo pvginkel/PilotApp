@@ -23,7 +23,8 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # add your model's MetaData object here
-# for 'autogenerate' support
+# for 'autogenerate' support, which each configure() below has look at every
+# schema: the models have tables in more than one
 import app.models  # noqa: F401
 from app.extensions import db
 
@@ -57,6 +58,7 @@ def run_migrations_offline() -> None:
     context.configure(
         url=url,
         target_metadata=target_metadata,
+        include_schemas=True,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
     )
@@ -81,7 +83,9 @@ def run_migrations_online() -> None:
     existing_connection = config.attributes.get("connection")
     if existing_connection is not None:
         context.configure(
-            connection=existing_connection, target_metadata=target_metadata
+            connection=existing_connection,
+            target_metadata=target_metadata,
+            include_schemas=True,
         )
         with context.begin_transaction():
             context.run_migrations()
@@ -94,7 +98,11 @@ def run_migrations_online() -> None:
     )
 
     with connectable.connect() as connection:
-        context.configure(connection=connection, target_metadata=target_metadata)
+        context.configure(
+            connection=connection,
+            target_metadata=target_metadata,
+            include_schemas=True,
+        )
 
         with context.begin_transaction():
             context.run_migrations()

@@ -5,14 +5,12 @@ schema in the test's transaction, once revision 0046's, whose Work keys into
 
 from typing import Any
 
-from alembic.autogenerate import compare_metadata
-from alembic.migration import MigrationContext
 from sqlalchemy import text
 from sqlalchemy.orm import Session as DbSession
 
-from app.extensions import db as app_db
 from app.models import Item
 from tests.support.revisions import run_revision
+from tests.support.schema import schema_differences
 
 
 def _table(db: DbSession, name: str) -> object:
@@ -49,10 +47,9 @@ class TestRevision0045:
 
         run_revision(session, "0045", "upgrade")
 
-        context = MigrationContext.configure(session.connection())
         assert [
             difference
-            for difference in compare_metadata(context, app_db.metadata)
+            for difference in schema_differences(session)
             if not _of_0046(difference)
         ] == []
 

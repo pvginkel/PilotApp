@@ -6,14 +6,12 @@ from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from alembic.autogenerate import compare_metadata
-from alembic.migration import MigrationContext
 from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session as DbSession
 
-from app.extensions import db as app_db
 from app.services.environment_store import recorded_store
 from tests.support.revisions import run_revision
+from tests.support.schema import schema_differences
 
 MADE_AT = datetime(2026, 12, 9, 10, 0, tzinfo=UTC)
 """Where the record's first Store Update was made."""
@@ -128,8 +126,7 @@ class TestRevision0080:
         run_revision(session, "0080", "upgrade")
 
         assert _values_of_the_use(session) == ["pool"]
-        context = MigrationContext.configure(session.connection())
-        assert compare_metadata(context, app_db.metadata) == []
+        assert schema_differences(session) == []
 
     def test_each_store_is_tied_to_the_latest_create_made_before_it_was(
         self, session: DbSession
