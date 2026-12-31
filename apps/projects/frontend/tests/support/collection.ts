@@ -25,6 +25,7 @@
 
 import { expect, type Page } from '@playwright/test';
 import type { components } from '@/lib/api/generated/types';
+import { queryDatabase } from './helpers/pg-admin';
 
 type ScenarioLoad = components['schemas']['InventedScenarioCreateSchema.6d6b324'];
 type Scenario = components['schemas']['InventedScenarioSchema.6d6b324'];
@@ -41,12 +42,21 @@ export const TALLY = {
   turns: 5,
 } as const;
 
+/** A quota week's row whose start a load of the tally moved back. */
+interface MovedWeek {
+  readonly id: string;
+  readonly starts_at: Date;
+}
+
 export class Collection {
   private refusing = false;
+  private moved: MovedWeek | undefined;
 
   constructor(
     private readonly page: Page,
     private readonly backendUrl: string,
+    /** The worker backend's database. */
+    private readonly database: string,
   ) {}
 
   /**
@@ -57,6 +67,7 @@ export class Collection {
    * made by the stage's service user, which the record has to hold.
    */
   async loadScenario(scenario: ScenarioLoad['scenario'], projects: ScenarioLoad['projects']): Promise<Scenario['transcripts']> {
+    if (scenario === 'tally') await this.holdTallyInOneWeek();
     const response = await this.page.request.post(`${this.backendUrl}/api/projects/testing/scenarios`, { data: { scenario, projects } });
     expect(response.status(), await response.text()).toBe(201);
     return ((await response.json()) as Scenario).transcripts;
@@ -80,8 +91,34 @@ export class Collection {
     this.refusing = refuses;
   }
 
-  /** The collector answers again after a spec that had it refuse. */
+  /**
+   * The tally spans the 4,040 s before its load, and its specs read it as one quota week's. A load soon
+   * after the week's reset would be cut by it, so the running week's start, and with it the end of the
+   * week before, moves back to two hours ago until the spec is over.
+   */
+  private async holdTallyInOneWeek(): Promise<void> {
+    const [week] = await queryDatabase<MovedWeek & { back: Date }>(
+      this.database,
+      "SELECT id, starts_at, now() - interval '2 hours' AS back FROM quota_weeks WHERE starts_at <= now() AND ends_at > now() AND starts_at > now() - interval '2 hours'",
+    );
+    if (week === undefined) return;
+    this.moved ??= week;
+    await this.startWeek(week.id, week.back);
+  }
+
+  /** The week starts at `at`, and the one that ended where it started ends there. */
+  private async startWeek(id: string, at: Date): Promise<void> {
+    // One statement a time, in the order that never has the two overlap.
+    const [week] = await queryDatabase<MovedWeek>(this.database, 'SELECT id, starts_at FROM quota_weeks WHERE id = $1', [id]);
+    const [before] = await queryDatabase<{ id: string }>(this.database, 'SELECT id FROM quota_weeks WHERE ends_at = $1', [week.starts_at]);
+    const moveStart = () => queryDatabase(this.database, 'UPDATE quota_weeks SET starts_at = $2 WHERE id = $1', [id, at]);
+    const moveEnd = () => queryDatabase(this.database, 'UPDATE quota_weeks SET ends_at = $2 WHERE id = $1', [before.id, at]);
+    for (const move of at < week.starts_at ? [moveEnd, moveStart] : [moveStart, moveEnd]) await move();
+  }
+
+  /** The quota week back where it was, and the collector answering again after a spec that had it refuse. */
   async restore(): Promise<void> {
+    if (this.moved !== undefined) await this.startWeek(this.moved.id, this.moved.starts_at);
     if (this.refusing) await this.refuse(false);
   }
 

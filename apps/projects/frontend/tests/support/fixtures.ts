@@ -38,6 +38,7 @@ import { expect } from '@playwright/test';
 import { BrowserPush } from './browser-push';
 import { Chats, recordStore } from './chats';
 import { Collection } from './collection';
+import { RUN_PREFIX_VARIABLE } from './helpers/pg-admin';
 import { Conversations } from './conversations';
 import { CustomRatios } from './custom-ratios';
 import { Outage } from './connection';
@@ -133,8 +134,9 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
     await use(projects);
     await projects.settle();
   },
-  collection: async ({ page, backendUrl }, use) => {
-    const collection = new Collection(page, backendUrl);
+  collection: async ({ page, backendUrl }, use, testInfo) => {
+    const database = `${process.env[RUN_PREFIX_VARIABLE]}_w${testInfo.parallelIndex}`;
+    const collection = new Collection(page, backendUrl, database);
     await use(collection);
     await collection.restore();
   },
