@@ -25,7 +25,7 @@ const HARBOUR = entry('Harbour', '/harbour', 'M0 0h24v24h-24z');
 const SHIPS = entry('Ships', '/harbour/ships', 'M12 0v24');
 const ENTRIES = [HARBOUR, SHIPS];
 /** With a badge of its own in the list of the apps. */
-const LIGHTHOUSE: Entry = { ...entry('Lighthouse', '/lighthouse', 'M0 12h24'), badge: { entry: 'lamp', says: 'a lamp out' } };
+const LIGHTHOUSE: Entry = { ...entry('Lighthouse', '/lighthouse', 'M0 12h24'), badge: { entry: 'lamp', dot: 'Lamp out', says: 'a lamp out' } };
 const addressOf = ({ address }: Entry) => `${address}/7`;
 
 test('in the top bar each is its icon alone, white, by its name to a screen reader and in its tooltip, a white line under the one that shows', async () => {
@@ -111,7 +111,7 @@ test('a dot stands on the corner of an entry’s icon while its badge is among t
   const screen = await render(under('ships', 'lamp'));
   const dot = screen.getByRole('img');
   // One, since the list has no badge for the ships.
-  await expect.element(dot).toHaveAccessibleName('a lamp out');
+  await expect.element(dot).toHaveAccessibleName('Lamp out');
   const link = screen.getByRole('link', { name: 'Lighthouse', exact: true });
   expect(link.element().contains(dot.element())).toBe(true);
   const [icon, own] = [boxOf(link.css('.icon')), boxOf(dot)];

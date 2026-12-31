@@ -36,9 +36,9 @@ test('the page is built with Projects and its three entries, the dashboard not f
   expect(APPS.map(({ name, title, address, page }) => ({ name, title, address, page }))).toEqual([
     { name: 'projects', title: 'Projects', address: '/projects', page: '/ui/projects' },
   ]);
-  expect(ENTRIES.map(({ title, address, phone, badge }) => [title, address, phone, badge?.entry])).toEqual([
+  expect(ENTRIES.map(({ title, address, phone, badge }) => [title, address, phone, badge])).toEqual([
     ['Projects', '/projects', true, undefined],
-    ['Chat', '/projects/chat', true, 'chat'],
+    ['Chat', '/projects/chat', true, { entry: 'chat', dot: 'Unread reply', says: 'a reply unread' }],
     ['Dashboard', '/projects/dashboard', false, undefined],
   ]);
 });

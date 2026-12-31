@@ -25,8 +25,8 @@ interface EntriesProps {
   onGo: (entry: Entry) => void;
 }
 
-/** What a screen reader says of the dot at an entry, where it has one now. */
-const dotAt = ({ badge }: Entry, dots: readonly string[]): string | undefined => (badge && dots.includes(badge.entry) ? badge.says : undefined);
+/** The badge at an entry, where the person has it now. */
+const badgeAt = ({ badge }: Entry, dots: readonly string[]) => (badge && dots.includes(badge.entry) ? badge : undefined);
 
 interface BarEntriesProps extends EntriesProps {
   /** The address of an entry's link. */
@@ -53,7 +53,7 @@ export function BarEntries({ entries, current, dots, onGo, addressOf }: BarEntri
         >
           <span className="screen-ico">
             <EntryIcon icon={entry.icon} className="icon" aria-hidden="true" />
-            <Dot says={dotAt(entry, dots)} />
+            <Dot badge={badgeAt(entry, dots)} />
           </span>
         </a>
       ))}
@@ -61,8 +61,8 @@ export function BarEntries({ entries, current, dots, onGo, addressOf }: BarEntri
   );
 }
 
-function Dot({ says }: { says: string | undefined }) {
-  return says && <span className="unread" role="img" aria-label={says} data-testid="shell.entries.unread" />;
+function Dot({ badge }: Pick<Entry, 'badge'>) {
+  return badge && <span className="unread" role="img" aria-label={badge.dot} data-testid="shell.entries.unread" />;
 }
 
 export function PhoneEntries({ entries, current, dots, onGo }: EntriesProps) {
@@ -82,7 +82,7 @@ export function PhoneEntries({ entries, current, dots, onGo }: EntriesProps) {
   return (
     <TabLine
       label="Pilot's screens"
-      tabs={tabs.map((tab, index) => ({ ...tab, dot: dotAt(entries[index], dots) }))}
+      tabs={tabs.map((tab, index) => ({ ...tab, dot: badgeAt(entries[index], dots)?.says }))}
       shown={current?.address ?? ''}
       onTab={go}
       keyboardUp={false}

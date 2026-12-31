@@ -31,7 +31,7 @@ test('a dot stands at the entry of an app that has a badge for the person, from 
   await expect.poll(() => atCore(page)).toEqual(['harbour']);
   await shell.open('/lighthouse');
   await expect(apps.lighthouse.stream).toHaveText(STANDS);
-  await expect(apps.dot('Harbour')).toHaveAccessibleName('a message unread');
+  await expect(apps.dot('Harbour')).toHaveAccessibleName('Unread message');
   await expect(apps.entries.getByRole('img')).toHaveCount(1);
   await expect(apps.harbour.element).toHaveCount(0);
 

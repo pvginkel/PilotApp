@@ -13,8 +13,11 @@ export interface Entry {
   address: string;
   /** Whether a phone's navigation has it. */
   phone: boolean;
-  /** The badge that stands at it as a dot: by which entry Core has it, and what a screen reader says of the dot. */
-  badge?: { entry: string; says: string };
+  /**
+   * The badge that stands at it as a dot: by which entry Core has it, what a screen reader calls the dot in the top bar,
+   * and what it says of it after the entry's name on a phone.
+   */
+  badge?: { entry: string; dot: string; says: string };
   /** An SVG, whole, in the colour of the text around it. */
   icon: string;
 }
