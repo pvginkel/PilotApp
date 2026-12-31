@@ -114,7 +114,8 @@ A tool asks Projects through `Apps.answer` (`src/pilot_tools/calls.py`):
 
 **How long an answer may take** is 300 seconds on this side, but Projects is called through the nginx of its
 page, which waits as long only for [the calls on conversations](../../projects/docs/external-api.md#the-conversations)
-and 60 seconds for every other.
+and for [the two that can take longer](../../projects/docs/dashboard.md#the-bounds) of those on the dashboard's
+data, `analyze_work`'s and `query_analytics`'s, and 60 seconds for every other.
 
 ### The six calls that no package has
 

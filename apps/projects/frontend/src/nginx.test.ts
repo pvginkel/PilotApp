@@ -131,13 +131,17 @@ describe('The production nginx', () => {
     }
   });
 
-  test('gives the external API’s calls on conversations 300 seconds, and leaves every other address of the backend nginx’s own 60', () => {
+  test('gives the external API’s calls on conversations and the dashboard’s digest and words 300 seconds, and leaves every other address of the backend nginx’s own 60', () => {
     const conversations = '/api/projects/pilot-conversations';
     const conversation = `${conversations}/7d0f5a8e-3c1b-4f62-9a47-0b1c2d3e4f50`;
+    const digest = '/api/projects/dashboard/digest';
+    const words = '/api/projects/dashboard/words';
     const paths = [
       conversations,
       conversation,
       ...['messages', 'response', 'interrupt', 'end'].map(call => `${conversation}/${call}`),
+      digest,
+      words,
     ];
 
     for (const path of paths) {
@@ -147,10 +151,13 @@ describe('The production nginx', () => {
       expect(values(calls, 'proxy_read_timeout'), path).toEqual([['300s']]);
     }
 
-    // The two that set it, the editors' beside it, and nothing that a location takes it from.
+    // Those that set it, the editors' among them, and nothing that a location takes it from. The
+    // dashboard's are each one address: the others under /dashboard/ keep the 60.
     const setting = locations.filter(l => values(l, 'proxy_read_timeout').length > 0);
     expect(setting.map(l => l.args)).toEqual([
       ['^~', conversations],
+      ['=', digest],
+      ['=', words],
       ['^~', '/code/'],
     ]);
     for (const outer of [http.block, server.block, snippet]) {

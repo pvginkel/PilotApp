@@ -418,11 +418,17 @@ Every read of the engine runs inside `Bounds.read` (`bounds.py`, the container's
   transaction first, so a caller with writes makes them after, then waits for a slot holding no
   connection, opens a read-only transaction and rolls it back at its end. The deadline is
   `DASHBOARD_STATEMENT_TIMEOUT_SECONDS` from the moment the state's check begins, and every read of
-  one answer shares it, an entry's read and the answer's own: before each statement is sent its
-  `statement_timeout` is set, `SET LOCAL`, to what is left. So the wait for a slot and the
-  statements together end within the timeout, by default below the 60 s that the UI's nginx waits for
-  an answer under `/api/`. Both are per transaction, as the pooler in transaction mode requires
+  one answer shares it, an entry's read and the answer's own, but for the digest's: before each
+  statement is sent its `statement_timeout` is set, `SET LOCAL`, to what is left. So the wait for a
+  slot and the statements together end within the timeout, by default below the 60 s that the UI's
+  nginx waits for an answer under `/api/`. Both are per transaction, as the pooler in transaction mode requires
   ([`deployment.md`](../../../docs/deployment.md#the-databases)).
+- **Two answers can take longer than that minute**, and the UI's nginx gives their addresses 300 s
+  (`frontend/nginx.conf`, pinned by `frontend/src/nginx.test.ts`). Only [the data tools](data-tools.md)
+  call them, never a page. `GET /api/projects/dashboard/digest` makes many reads one after the other,
+  each under a deadline of its own. `GET /api/projects/dashboard/words` shapes every row of its view,
+  and the process's own work after a statement is bounded by nothing: by Call over all time that is
+  most of its time.
 - **`work_mem` is never raised**: every statement runs at the cluster's own.
 - **A view's reads parallel, a count's serial**: a view's read, the one a person waits on, runs at
   the cluster's own parallel workers; a count task's read at none, `max_parallel_workers_per_gather`

@@ -8,7 +8,9 @@
   is set, as it is sent, to what is left of it. The reads of one answer
   share one deadline, an entry's and the answer's own, so that an answer
   behind the proxies in front of `/api/` is given or refused before they
-  stop waiting (nginx's `proxy_read_timeout`, 60 s). Every setting of a
+  stop waiting (nginx's `proxy_read_timeout`, 60 s). The digest's reads
+  each have a deadline of their own, and nginx gives it 300 s, as it does
+  a view in words. Every setting of a
   read is made per transaction, `SET LOCAL` as `configure_engine()` sets
   JIT off (app/startup.py): the stages reach PostgreSQL through a pooler in
   transaction mode. In the suite the transaction is a savepoint of the

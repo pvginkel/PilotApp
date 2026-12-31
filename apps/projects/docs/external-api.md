@@ -179,10 +179,10 @@ the service and the environment that opened it, and to anybody else it is a `404
   `running`, with the text so far.
 - **A message whose send failed** is in the conversation all the same, so it is a `201` too, with the `error`
   in it.
-- **The UI's nginx gives these calls 300 seconds**, where every other under `/api/` has the 60 that
-  nginx has by itself (`frontend/nginx.conf`, pinned by `frontend/src/nginx.test.ts`). A message is
-  answered once KubeCoder has taken it, and an interrupt or an end waits for one that is on its way in
-  the same conversation.
+- **The UI's nginx gives these calls 300 seconds**, where a call under `/api/` has the 60 that nginx has
+  by itself, but for [two of the dashboard's](dashboard.md#the-bounds) (`frontend/nginx.conf`, pinned by
+  `frontend/src/nginx.test.ts`). A message is answered once KubeCoder has taken it, and an interrupt or an
+  end waits for one that is on its way in the same conversation.
 
 ## The description
 
