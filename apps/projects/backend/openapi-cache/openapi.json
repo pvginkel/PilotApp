@@ -41162,6 +41162,38 @@
         "x-required-role": "editor"
       }
     },
+    "/api/projects/testing/line-guard/cross": {
+      "post": {
+        "description": "Returns:     204: Crossed",
+        "operationId": "post__api_projects_testing_line-guard_cross",
+        "parameters": [],
+        "responses": {},
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Read a table of each side in the request's transaction, for a spec of the guard: no route of the app's does.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
+    "/api/projects/testing/line-guard/take": {
+      "post": {
+        "description": "Refused where the guard is not installed, so that a backend without LINE_GUARD fails the spec rather than passing it unwatched.",
+        "operationId": "post__api_projects_testing_line-guard_take",
+        "parameters": [],
+        "responses": {},
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "What crossed the line since the last take, each told with its statements, their tables and where they were sent, the guard keeping none.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
     "/api/projects/testing/links": {
       "put": {
         "description": "Returns:     200: The link settings as the app now holds them     400: A template without `{id}`, or a base that is not an http(s)         address",

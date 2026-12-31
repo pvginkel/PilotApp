@@ -34,7 +34,7 @@ from typing import Any
 from sqlalchemy import event
 from sqlalchemy.pool import Pool, QueuePool
 
-from app.utils.stacks import APP, Frame, backend_stack, format_stack
+from app.utils.stacks import APP, Frame, backend_stack, format_stack, shared_stack
 
 # A function, as `<path from backend/>:<qualname>`, that may hold one
 # connection while it takes another, and why that cannot fill the pool.
@@ -46,19 +46,6 @@ EXEMPT: dict[str, str] = {
         "whatever connection another thread gives back."
     ),
 }
-
-
-def _parting(held: tuple[Frame, ...], taken: tuple[Frame, ...]) -> Frame | None:
-    """The frame the two stacks part in: the last function they share, at
-    whichever line; None when they share none."""
-    parting = None
-    for one, other in zip(held, taken, strict=False):
-        if (one[0], one[2]) != (other[0], other[2]):
-            break
-        parting = other
-        if one[1] != other[1]:
-            break
-    return parting
 
 
 @dataclass(frozen=True)
@@ -150,9 +137,10 @@ class PoolGuard:
             self._holds.pop(record, None)
 
     def _faults(self, held: tuple[Frame, ...], taken: tuple[Frame, ...]) -> bool:
-        parting = _parting(held, taken)
-        if parting is None:
+        shared = shared_stack(held, taken)
+        if not shared:
             return self._watched is None
+        path, _, name = shared[-1]
         return (
-            self._watched is None or parting[0].startswith(self._watched)
-        ) and f"{parting[0]}:{parting[2]}" not in self._exempt
+            self._watched is None or path.startswith(self._watched)
+        ) and f"{path}:{name}" not in self._exempt

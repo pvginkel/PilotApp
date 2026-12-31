@@ -75,6 +75,7 @@ from app.services.usage_service import UsageService
 from app.services.web_push import WebPushService
 from app.services.work_item_use import WorkItemUse
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
+from app.utils.line_guard import LineGuard
 from app.utils.pool_guard import PoolGuard
 from app.utils.statement_cap import StatementCap
 from app.utils.temp_file_manager import TempFileManager
@@ -121,6 +122,20 @@ def install_statement_cap(container: "ServiceContainer") -> None:
             "STATEMENT_CAP requires FLASK_ENV=testing and a STAGE other than prd"
         )
     container.statement_cap().install()
+
+
+def install_line_guard(container: "ServiceContainer") -> None:
+    """Install the line guard under LINE_GUARD, which testing mode alone takes,
+    on a stage other than prd, as STATEMENT_CAP does. Its starter is the third,
+    so that the guard, too, sees every statement of the services' threads."""
+    if not container.app_config().line_guard:
+        return
+    config = container.config()
+    if not config.is_testing or config.stage == "prd":
+        raise ConfigurationError(
+            "LINE_GUARD requires FLASK_ENV=testing and a STAGE other than prd"
+        )
+    container.line_guard().install()
 
 
 def start_controller_transport(container: "ServiceContainer") -> None:
@@ -210,6 +225,12 @@ class ProcessLayer(containers.DeclarativeContainer):
     # /api/projects/testing/statement-cap in testing mode
     statement_cap = providers.Singleton(StatementCap, watched=None)
     register_for_background_startup(lambda c: install_statement_cap(c))
+
+    # The line guard on every statement of the process
+    # (app/utils/line_guard.py), what crosses the line between Agents' side and the
+    # rest taken under /api/projects/testing/line-guard in testing mode
+    line_guard = providers.Singleton(LineGuard, watched=None)
+    register_for_background_startup(lambda c: install_line_guard(c))
 
     # Testing service - what a test has the SSE stream do
     testing_service = providers.Factory(TestingService)

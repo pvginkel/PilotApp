@@ -65,5 +65,9 @@ export function loadAppBackendEnv(backendUrl: string, frontendUrl: string): Node
     // takes the statements over it after each test, under /api/projects/testing/statement-cap, and
     // fails the test on any.
     STATEMENT_CAP: 'true',
+    // The line guard on the backend's engine (backend/app/utils/line_guard.py): fixtures.ts takes what
+    // crosses the line between Agents' side and the rest after each test, under
+    // /api/projects/testing/line-guard, and fails the test on any.
+    LINE_GUARD: 'true',
   };
 }

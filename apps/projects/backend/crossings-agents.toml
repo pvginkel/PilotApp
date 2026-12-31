@@ -126,3 +126,16 @@ agents_imports_outside = [
 ]
 
 shared_imports_agents = []
+
+# The queries across the line that there still are, sorted: a statement with tables
+# of both sides, or a transaction that has touched both. They get fewer as the
+# imports do.
+[queries]
+
+# A module and the table that its SQL, or a key given as text, names. The check of
+# them is `uv run python -m tools.crossing_queries`.
+in_the_code = []
+
+# A function, `<path>:<its qualified name>`, that sends such a statement or holds
+# such a transaction, as the line guard names it (app/utils/line_guard.py).
+as_sent = []

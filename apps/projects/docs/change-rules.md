@@ -140,7 +140,9 @@ health service, the settings and what the app reaches its database by. The two c
   which two processes never act on the store at once. It holds its one advisory lock and touches no
   table, and Agents never takes that lock.
 - **No foreign key leads from a table of one side to one of the other, and no query goes across**:
-  none reads tables of both, and neither side reads or writes the other's.
+  none reads tables of both, no transaction touches both, and neither side reads or writes the
+  other's. Agents' tables are those in the schema `agents`, whose classes are in
+  `apps/projects/backend/app/agents/models/`, and all of `public` is the rest's.
 
 What holds each of these:
 
@@ -148,18 +150,23 @@ What holds each of these:
 |---|---|
 | The imports | `kc project lint`, by the check that holds the dashboard's line, `apps/projects/backend/tools/crossings.py`, with a list of its own, `apps/projects/backend/crossings-agents.toml` |
 | A call and the caller's transaction | The pool guard (`apps/projects/backend/app/utils/pool_guard.py`): a test goes red where a thread takes a second connection while it holds one. Its exceptions, `EXEMPT`, have the turn of the store's act alone, and none is added for a call to Agents |
-| The keys and the queries | The review |
+| The queries and the keys, as the code has them | `kc project lint`, by `apps/projects/backend/tools/crossing_queries.py`: it refuses raw SQL and a key given as text that name a table of the other side. A table's class is an import, and the first row's |
+| The queries, as they are sent | The line guard (`apps/projects/backend/app/utils/line_guard.py`), in the backend's suite and in the browser's: a test goes red where the app sends a statement with tables of both sides, or has touched both in one transaction |
 
 - **The list says whose each module is, as the dashboard's does**: Agents', shared by both, wiring, or
   outside, which it is where the list names it nowhere. A new module that both use is named there in
   the same change. Shared code imports nothing of Agents' side.
 - **Its list of exceptions only gets shorter.** It names the imports across the line that there still
-  are, one by one, and the change that settles one takes its line out.
+  are, one by one, and the change that settles one takes its line out. The queries that there still are
+  stand there by the same rule, under `[queries]`: a module with the table that a text of it names, and
+  the function that sends a statement across, or the last one that has a hand in both statements of a
+  transaction.
 - **What a module takes off the container is no import, so the check does not see it.** The rule is the
   same for it: outside, `container.controller_environments()` is a crossing as much as the import of
   its class.
 - **A test of what calls Agents is on `committed_app`**, whose sessions are real. On `session` they are
-  all one, so a call within the caller's transaction passes there, and the pool guard sees nothing.
+  all one, so a call within the caller's transaction passes there, the pool guard sees nothing, and the
+  line guard looks at each statement alone.
 
 ## The usage skill and the view's tutorial
 

@@ -1,13 +1,14 @@
 """The suite's own fixtures in tests/conftest.py: `pool_guard` fails a test
 that leaves a nesting of the app's to it, `statement_cap` one that leaves a
-statement of the app's over its bound, and `unrouted_requests` one that leaves
-a request no route took; the detect-flakes mode it registers in
+statement of the app's over its bound, `line_guard` one that leaves a statement with
+tables of both sides of the line between Agents' side and the rest, and
+`unrouted_requests` one that leaves a request no route took; the detect-flakes mode it registers in
 a session's run (tests/support/detect_flakes.py); its hook's check that
 PostgreSQL answers; and the filter of pyproject.toml that turns SQLAlchemy's
 warning of a cartesian product into a failure.
 
-Each test of the three fixtures runs one of its own on a pytester run inside this
-one, which takes them as they are, on the guard, the cap and the notes this run's
+Each test of the four fixtures runs one of its own on a pytester run inside this
+one, which takes them as they are, on the guards, the cap and the notes this run's
 session fixtures installed. The app's code that nests or sends is a module compiled
 as one of app/, none on disk, so that `backend_stack()` reads its frames as
 the app's, on an engine of the inner run's own: that run has no app."""
@@ -34,6 +35,7 @@ import pytest
 from sqlalchemy import Engine, create_engine
 
 from tests.conftest import (  # noqa: F401
+    line_guard,
     pool_guard,
     statement_cap,
     unrouted_requests,
@@ -48,6 +50,12 @@ def pool_guard_installed() -> Generator[None]:
 
 @pytest.fixture(scope="session")
 def statement_cap_installed() -> Generator[None]:
+    """The run's around this one."""
+    yield
+
+
+@pytest.fixture(scope="session")
+def line_guard_installed() -> Generator[None]:
     """The run's around this one."""
     yield
 
@@ -97,6 +105,10 @@ def test_it_leaves_a_nesting(engine: Engine) -> None:
 
 def test_it_leaves_a_long_statement(engine: Engine) -> None:
     the_apps["send"](engine, "SELECT 1 -- " + "-" * CAP)
+
+
+def test_it_leaves_a_statement_across_the_line(engine: Engine) -> None:
+    the_apps["send"](engine, "SELECT 1 FROM users, agents.app_events")
 
 
 def orchard() -> App:
@@ -276,6 +288,15 @@ class TestSuiteFixtures:
             "A statement of 2,012 characters, over its bound of 2,000, sent at:"
             in teardown.longreprtext
         )
+        assert "app/faults.py:9 in send" in teardown.longreprtext
+
+    def test_the_line_guard_fails_a_test_that_leaves_a_statement_across_the_line(
+        self, run_one: Callable[[str], pytest.TestReport]
+    ) -> None:
+        teardown = run_one("test_it_leaves_a_statement_across_the_line")
+
+        assert teardown.failed
+        assert "A statement names tables of both sides of the" in teardown.longreprtext
         assert "app/faults.py:9 in send" in teardown.longreprtext
 
     def test_a_request_that_no_route_took_fails_the_test_that_leaves_it(

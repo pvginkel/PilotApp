@@ -26,10 +26,11 @@
  * `conditions`, the worker's, reads what the gold bar reads, `coresPeople` has the worker's backend take
  * the people of its Core before its first test, `store` puts the store on that backend, and `warmFrontend` has the worker's dev server serve the app once
  * before the worker's first test. `poolGuard` fails a test where a thread of
- * the worker's backend checked out a second connection of its pool while it held one, and
- * `statementCap` one where the worker's backend sent a statement over its bound. `routeGuard` fails
- * one whose page asked the API for a path that no route has, or that is not the screen's, or asked Core
- * for more than the sign-in and the person.
+ * the worker's backend checked out a second connection of its pool while it held one,
+ * `statementCap` one where the worker's backend sent a statement over its bound, and `lineGuard` one
+ * where a statement or a transaction of it has tables of both sides of the line between Agents' side
+ * and the rest. `routeGuard` fails one whose page asked the API for a path that no route has, or that
+ * is not the screen's, or asked Core for more than the sign-in and the person.
  */
 
 /* eslint-disable react-hooks/rules-of-hooks */
@@ -115,6 +116,7 @@ interface DomainFixtures {
   customRatios: CustomRatios;
   poolGuard: void;
   statementCap: void;
+  lineGuard: void;
   routeGuard: RouteGuard;
 }
 
@@ -328,6 +330,24 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
         expect(response.ok(), await response.text()).toBe(true);
         const { statements } = (await response.json()) as { statements: string[] };
         expect(statements, statements.join('\n\n')).toEqual([]);
+      } finally {
+        await request.dispose();
+      }
+    },
+    { auto: true },
+  ],
+  // What the backend's line guard found (backend/app/utils/line_guard.py), taken once the test and the
+  // fixtures it used are done: the test's, its fixtures', or that of a thread a test before it left
+  // running, whose stacks say so.
+  lineGuard: [
+    async ({ playwright, backendUrl }, use) => {
+      await use();
+      const request = await playwright.request.newContext({ baseURL: backendUrl });
+      try {
+        const response = await request.post('/api/projects/testing/line-guard/take');
+        expect(response.ok(), await response.text()).toBe(true);
+        const { crossings } = (await response.json()) as { crossings: string[] };
+        expect(crossings, crossings.join('\n\n')).toEqual([]);
       } finally {
         await request.dispose();
       }

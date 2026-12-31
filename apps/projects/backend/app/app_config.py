@@ -422,6 +422,14 @@ class AppEnvironment(BaseSettings):
             "(Playwright's backends)"
         ),
     )
+    LINE_GUARD: bool = Field(
+        default=False,
+        description=(
+            "Testing mode alone: the line guard on the app's engines, what "
+            "crosses the line between Agents' side and the rest taken at "
+            "/api/projects/testing/line-guard (Playwright's backends)"
+        ),
+    )
 
 
 class AppSettings(BaseModel):
@@ -696,6 +704,11 @@ class AppSettings(BaseModel):
     the statements over it taken at /api/projects/testing/statement-cap: Playwright's
     backends, in testing mode alone."""
 
+    line_guard: bool = False
+    """The line guard on the app's engines (app/utils/line_guard.py), what it
+    finds taken at /api/projects/testing/line-guard: Playwright's backends, in
+    testing mode alone."""
+
     def dump_for_logging(self) -> dict[str, str]:
         """Every setting, for the boot log, with the Sensitive ones as ``***``."""
         return dump_config_for_logging(self)
@@ -771,4 +784,5 @@ class AppSettings(BaseModel):
             dashboard_readings_max_bytes=env.DASHBOARD_READINGS_MAX_BYTES,
             pool_guard=env.POOL_GUARD,
             statement_cap=env.STATEMENT_CAP,
+            line_guard=env.LINE_GUARD,
         )

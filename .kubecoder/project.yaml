@@ -279,14 +279,15 @@ projects:
     # The same three checks scripts/check.py runs, the formatter's check, the
     # app's own on the two lines through it, that the dashboard's code and the main
     # app's do not import each other (crossings.toml) and that Agents' side and the
-    # rest do not (crossings-agents.toml), and the one on what an app takes from
-    # outside.
+    # rest do not (crossings-agents.toml), nor name a table of each other's in a text,
+    # and the one on what an app takes from outside.
     lint:
       - cexec modern-app uv run ruff check .
       - cexec modern-app uv run ruff format --check .
       - cexec modern-app uv run mypy .
       - cexec modern-app uv run vulture app/ vulture_whitelist.py --min-confidence 80
       - cexec modern-app uv run python -m tools.crossings
+      - cexec modern-app uv run python -m tools.crossing_queries
       - cexec modern-app uv run --project ../../.. python ../../../scripts/check-app-imports.py .
 
   projects:collector:

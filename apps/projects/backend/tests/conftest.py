@@ -42,6 +42,7 @@ from app.services.supervisor import Supervisor
 from app.services.web_push import WebPushService
 from app.utils.after_commit import clear_after_commit_callbacks
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
+from app.utils.line_guard import LineGuard
 from app.utils.pool_guard import PoolGuard
 from app.utils.statement_cap import StatementCap
 
@@ -83,6 +84,8 @@ _SUITE_LOCK = pytest.StashKey[HeldLock | None]()
 _POOL_GUARD = PoolGuard()
 
 _STATEMENT_CAP = StatementCap()
+
+_LINE_GUARD = LineGuard()
 
 _UNROUTED_REQUESTS = UnroutedRequests()
 
@@ -179,6 +182,29 @@ def statement_cap(statement_cap_installed: None) -> Generator[StatementCap]:
     statements = _STATEMENT_CAP.drain()
     if statements:
         pytest.fail("\n\n".join(s.describe() for s in statements), pytrace=False)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def line_guard_installed() -> Generator[None]:
+    """The line guard (app/utils/line_guard.py) on every engine, for the run."""
+    _LINE_GUARD.install()
+    try:
+        yield
+    finally:
+        _LINE_GUARD.uninstall()
+
+
+@pytest.fixture(autouse=True)
+def line_guard(line_guard_installed: None) -> Generator[LineGuard]:
+    """Fails the test where the app read or wrote tables of both sides of the line
+    between Agents' side and the rest, in one statement or, where its sessions are
+    real, in one transaction: in the test, its fixtures, or a thread a test before it
+    left running, whose stacks say so. A test that has the app cross drains it from
+    the guard this hands it."""
+    yield _LINE_GUARD
+    crossings = _LINE_GUARD.drain()
+    if crossings:
+        pytest.fail("\n\n".join(c.describe() for c in crossings), pytrace=False)
 
 
 @pytest.fixture(scope="session", autouse=True)

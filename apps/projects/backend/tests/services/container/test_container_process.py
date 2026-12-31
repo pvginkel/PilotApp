@@ -28,6 +28,7 @@ from app.models import FOLLOWED_APPS, Environment, StoreUpdate
 from app.models.reference import EnvironmentUse, StoreUpdateAct
 from app.services.container import ServiceContainer
 from app.services.container_process import (
+    install_line_guard,
     install_pool_guard,
     install_statement_cap,
     require_core,
@@ -277,6 +278,42 @@ class TestInstallStatementCap:
         with pytest.raises(ConfigurationError, match="STATEMENT_CAP requires"):
             install_statement_cap(container)
         assert not container.statement_cap().installed
+
+
+class TestInstallLineGuard:
+    def test_under_line_guard_it_installs_the_guard(
+        self, test_settings: Settings
+    ) -> None:
+        container = _container(test_settings, AppSettings(line_guard=True))
+
+        install_line_guard(container)
+        try:
+            assert container.line_guard().installed
+        finally:
+            container.line_guard().uninstall()
+
+    def test_unset_it_installs_none(self, test_settings: Settings) -> None:
+        container = _container(test_settings, AppSettings())
+
+        install_line_guard(container)
+
+        assert not container.line_guard().installed
+
+    @pytest.mark.parametrize(
+        "update",
+        [{"flask_env": "development"}, {"stage": Stage("prd")}],
+        ids=["outside-testing-mode", "testing-on-prd"],
+    )
+    def test_outside_testing_mode_the_server_does_not_start(
+        self, test_settings: Settings, update: dict[str, object]
+    ) -> None:
+        container = _container(
+            test_settings.model_copy(update=update), AppSettings(line_guard=True)
+        )
+
+        with pytest.raises(ConfigurationError, match="LINE_GUARD requires"):
+            install_line_guard(container)
+        assert not container.line_guard().installed
 
 
 class TestRequireVapidKey:

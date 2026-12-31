@@ -1,6 +1,7 @@
 """The calling thread's frames in the backend's own code, as the pool guard
-(app/utils/pool_guard.py) and the statement cap (app/utils/statement_cap.py)
-tell where a test's checkout or statement came from."""
+(app/utils/pool_guard.py), the statement cap (app/utils/statement_cap.py) and the
+line guard (app/utils/line_guard.py) tell where a test's checkout or statement came
+from."""
 
 import sys
 from pathlib import Path
@@ -29,6 +30,20 @@ def backend_stack() -> tuple[Frame, ...]:
         frame = frame.f_back
     frames.reverse()
     return tuple(frames)
+
+
+def shared_stack(one: tuple[Frame, ...], other: tuple[Frame, ...]) -> tuple[Frame, ...]:
+    """The frames of `other` that `one` has too, from the outermost on: the last is
+    the function that the two part in, at whichever line. None when they share
+    none."""
+    shared = 0
+    for of_one, of_other in zip(one, other, strict=False):
+        if (of_one[0], of_one[2]) != (of_other[0], of_other[2]):
+            break
+        shared += 1
+        if of_one[1] != of_other[1]:
+            break
+    return other[:shared]
 
 
 def format_stack(stack: tuple[Frame, ...]) -> str:

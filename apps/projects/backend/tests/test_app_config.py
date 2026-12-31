@@ -635,6 +635,16 @@ class TestAppSettings:
 
         assert settings.statement_cap is True
 
+    def test_the_line_guard_is_off_by_default(self) -> None:
+        settings = AppSettings.load(AppEnvironment(_env_file=None))
+
+        assert settings.line_guard is False
+
+    def test_load_reads_the_line_guard_from_the_environment(self) -> None:
+        settings = AppSettings.load(AppEnvironment(_env_file=None, LINE_GUARD=True))
+
+        assert settings.line_guard is True
+
     @pytest.mark.parametrize(
         "name",
         [
@@ -736,6 +746,7 @@ class TestAppSettings:
             "dashboard_readings_max_bytes": "268435456",
             "pool_guard": "False",
             "statement_cap": "False",
+            "line_guard": "False",
         }
 
     def test_the_link_settings_are_unset_by_default(self) -> None:
@@ -860,4 +871,5 @@ class TestAppSettings:
             "dashboard_readings_max_bytes": "268435456",
             "pool_guard": "False",
             "statement_cap": "False",
+            "line_guard": "False",
         }

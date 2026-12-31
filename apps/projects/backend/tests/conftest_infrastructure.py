@@ -59,6 +59,7 @@ from app.services.container import ServiceContainer
 from app.services.health_service import HealthService
 from app.startup import create_container, post_migration_hook
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
+from app.utils.line_guard import ONE_FOR_ALL
 from tests.support.core import (
     RunningCore,
     a_port_where_nobody_answers,
@@ -609,7 +610,7 @@ def session(app: Flask) -> Generator[Session]:
     with app.app_context():
         engine = db.engine
 
-    connection = engine.connect()
+    connection = engine.connect().execution_options(**{ONE_FOR_ALL: True})
     transaction = connection.begin()
     test_session = _KeptOpenSession(
         bind=connection,

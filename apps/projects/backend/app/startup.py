@@ -151,7 +151,8 @@ def register_root_blueprints(app: Flask) -> None:
     endpoint, under the tracker's token; the tool routes of the
     worker's and the brain's sessions, under each session's bearer, outside
     `/api/`; and the testing endpoints refused outside testing mode, the pool
-    guard's nestings and the statement cap's statements among them."""
+    guard's nestings, the statement cap's statements and what the line guard
+    finds among them."""
     from app.api.collector import collector_bp
     from app.api.external import external_bp
     from app.api.pilot_store import pilot_store_bp
@@ -161,6 +162,7 @@ def register_root_blueprints(app: Flask) -> None:
     from app.api.testing_controller import testing_controller_bp
     from app.api.testing_dashboard_bounds import testing_dashboard_bounds_bp
     from app.api.testing_halt_settings import testing_halt_settings_bp
+    from app.api.testing_line_guard import testing_line_guard_bp
     from app.api.testing_links import testing_links_bp
     from app.api.testing_permalink_reads import testing_permalink_reads_bp
     from app.api.testing_pool_guard import testing_pool_guard_bp
@@ -184,6 +186,7 @@ def register_root_blueprints(app: Flask) -> None:
     app.register_blueprint(testing_push_service_bp)
     app.register_blueprint(testing_pool_guard_bp)
     app.register_blueprint(testing_statement_cap_bp)
+    app.register_blueprint(testing_line_guard_bp)
     app.register_blueprint(testing_permalink_reads_bp)
 
 
