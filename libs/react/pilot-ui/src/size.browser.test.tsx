@@ -21,9 +21,9 @@ const scale = () => ['xs', 'sm', 'base', 'lg', 'xl', '2xl'].map((step) => getCom
 
 /** The page's zoom, which the browser keeps to six digits and `--zoom` whole. */
 function zoom(): number {
-  const { style } = document.documentElement;
-  const whole = Number(style.getPropertyValue('--zoom'));
-  expect(Number(style.zoom)).toBeCloseTo(whole, 5);
+  const root = getComputedStyle(document.documentElement);
+  const whole = Number(root.getPropertyValue('--zoom'));
+  expect(Number(root.zoom)).toBeCloseTo(whole, 5);
   return whole;
 }
 

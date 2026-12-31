@@ -1,6 +1,8 @@
 /**
- * The page's zoom, the size that a person has it at: CSS `zoom` on its root and `--zoom` beside it, so that
- * every length follows it, text, icons, borders and heights alike. Which zoom that is, is the page's to say.
+ * The page's zoom, the size that a person has it at: `--zoom` on its root, by which zoom.css zooms the page, so
+ * that every length follows it, text, icons, borders and heights alike. Which zoom that is, is the page's to say,
+ * and so is what of the page has it: one with another page in it, which has a size of its own, takes it off the
+ * root in its stylesheet and puts it on its own parts. A part without it is measured in the window's pixels.
  *
  * Under it the page measures in two units. `getBoundingClientRect`, a pointer's `clientX` and `clientY`,
  * `innerWidth` and `innerHeight`, and the root's `clientWidth` and `clientHeight`, the window's own, are the
@@ -15,9 +17,7 @@ let zoom = 1;
 /** Zooms the page, at once. */
 export function zoomPage(to: number): void {
   zoom = to;
-  const root = document.documentElement;
-  root.style.zoom = String(to);
-  root.style.setProperty('--zoom', String(to));
+  document.documentElement.style.setProperty('--zoom', String(to));
 }
 
 /** The page's zoom. */

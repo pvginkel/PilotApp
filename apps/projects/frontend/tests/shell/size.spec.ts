@@ -14,10 +14,10 @@ import { test, expect } from '../support/fixtures';
 const PHONE = { width: 390, height: 844 };
 
 const zoomOf = async (page: Page) => {
-  const [zoom, property] = await page.evaluate(() => [
-    document.documentElement.style.zoom,
-    document.documentElement.style.getPropertyValue('--zoom'),
-  ]);
+  const [zoom, property] = await page.evaluate(() => {
+    const root = getComputedStyle(document.documentElement);
+    return [root.zoom, root.getPropertyValue('--zoom')];
+  });
   // The page's zoom, as the browser keeps it, to six digits; `--zoom` holds the step's whole.
   expect(Number(zoom)).toBeCloseTo(Number(property), 5);
   return Number(property);

@@ -17,7 +17,7 @@ const STEPS = [29 / 30, 1, 31 / 30, 32 / 30, 33 / 30];
 
 /** The page's zoom, which the browser keeps to six digits and `--zoom` whole. */
 function zoom(): number {
-  const { style } = document.documentElement;
+  const style = getComputedStyle(document.documentElement);
   const property = Number(style.getPropertyValue('--zoom'));
   expect(Number(style.zoom)).toBeCloseTo(property, 5);
   return property;

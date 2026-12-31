@@ -74,7 +74,7 @@ for (const { where, width, height, Screens, foot } of [
     );
     for (const [step, zoom] of [29 / 30, 1, 31 / 30, 32 / 30, 33 / 30].entries()) {
       pickSize(step);
-      expect(Number(document.documentElement.style.zoom)).toBeCloseTo(zoom, 5);
+      expect(Number(getComputedStyle(document.documentElement).zoom)).toBeCloseTo(zoom, 5);
       expect(fromTheWindow(screen.getByTestId('app-shell.root'))).toEqual(FILLED);
       expect(boxOf(screen.getByTestId(foot)).bottom).toBeCloseTo(height, 0);
     }

@@ -1,4 +1,5 @@
 :root {
-  /* The page's zoom, which zoom.ts sets on the root with the zoom itself. */
+  /* The page's zoom, which zoom.ts sets on the root. */
   --zoom: 1;
+  zoom: var(--zoom);
 }
