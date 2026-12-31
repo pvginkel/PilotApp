@@ -7,7 +7,7 @@ export { AskPop } from './ask';
 export { Avatar } from './avatar';
 export { BusyIcon } from './busy-icon';
 export { ConfirmDialog, Dialog } from './dialog';
-export { InView, isPageKey, LAYERS, useEscape, useInView } from './escape';
+export { InView, isPageKey, LAYERS, useAnythingOpen, useEscape, useInView } from './escape';
 export { CutGlyph, PLAY, StartsWork } from './job-glyph';
 export { hasSize, onceSized, SizeObserver } from './measure';
 export { Menu, MenuItem, MenuPop, MenuSwitch } from './menu';
@@ -26,6 +26,6 @@ export { ToastComponent, ToastStack, type Toast, type ToastOptions, type ToastTy
 export { useAsk, type Ask } from './use-ask';
 export { useDismiss } from './use-dismiss';
 export { isPhone, usePhone } from './use-phone';
-export { usePress } from './use-press';
+export { sharePresses, usePress } from './use-press';
 export { useToday } from './use-today';
 export { cssPx, pageZoom, zoomPage } from './zoom';

@@ -4,11 +4,11 @@
  * nor with a modifier held, and passes over what is out of view (F160.5), but for what stands over the page.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { InView, isPageKey, LAYERS, useEscape } from './escape';
+import { InView, isPageKey, LAYERS, useAnythingOpen, useEscape } from './escape';
 
 /** The things of a page: the library's four, a lantern between two of them, and a bell over them all. */
 const THINGS = { ...LAYERS, lantern: LAYERS.popover + 1, bell: LAYERS.dialog + 1 };
@@ -125,16 +125,51 @@ describe('Esc', () => {
   });
 });
 
+test('a page hears whether anything of its own is open, from the first thing opened to the last closed', async () => {
+  const heard: boolean[] = [];
+  function Watch() {
+    const open = useAnythingOpen();
+    useEffect(() => void heard.push(open), [open]);
+    return null;
+  }
+  const screen = await render(
+    <>
+      <Watch />
+      {things('menu', 'dialog')}
+    </>,
+  );
+  // Strict mode runs an effect twice as it begins.
+  heard.length = 0;
+  for (const name of ['menu', 'dialog']) await screen.getByRole('button', { name }).click();
+  await userEvent.keyboard('{Escape}');
+  expect(heard).toEqual([true]);
+  await userEvent.keyboard('{Escape}');
+  expect(heard).toEqual([true, false]);
+});
+
+/** Whether a key pressed on an element, which `into` takes, is its page's. */
+function pressed(on: HTMLElement, init: KeyboardEventInit = {}, into = document.body): boolean | null {
+  into.append(on);
+  let said = null;
+  on.addEventListener('keydown', (event) => (said = isPageKey(event)));
+  on.dispatchEvent(new KeyboardEvent('keydown', { key: '?', ...init }));
+  return said;
+}
+
 test('a key is the page’s outside a text field and with no modifier held', () => {
-  const pressed = (on: HTMLElement, init: KeyboardEventInit = {}) => {
-    document.body.append(on);
-    let said = null;
-    on.addEventListener('keydown', (event) => (said = isPageKey(event)));
-    on.dispatchEvent(new KeyboardEvent('keydown', { key: '?', ...init }));
-    return said;
-  };
   const checkbox = Object.assign(document.createElement('input'), { type: 'checkbox' });
   expect([pressed(document.createElement('p')), pressed(checkbox)]).toEqual([true, true]);
   expect([pressed(document.createElement('input')), pressed(document.createElement('textarea'))]).toEqual([false, false]);
   expect([{ ctrlKey: true }, { metaKey: true }, { altKey: true }, { shiftKey: true }].map((held) => pressed(document.createElement('p'), held))).toEqual([false, false, false, true]);
+});
+
+test('a text field in a frame is one too, whose elements are of its own page’s types', () => {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  const inside = frame.contentDocument!;
+  const input = (type: string) => Object.assign(inside.createElement('input'), { type });
+  const notes = Object.assign(inside.createElement('p'), { contentEditable: 'true' });
+  expect(input('text')).not.toBeInstanceOf(HTMLElement);
+  expect([input('text'), inside.createElement('textarea'), notes].map((field) => pressed(field, {}, inside.body))).toEqual([false, false, false]);
+  expect([inside.createElement('p'), input('checkbox')].map((other) => pressed(other, {}, inside.body))).toEqual([true, true]);
 });

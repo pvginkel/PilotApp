@@ -6,7 +6,7 @@
  * (F160.5), but a dialog, which stands over the page whatever of it shows.
  */
 
-import { createContext, useContext, useEffect, useRef } from 'react';
+import { createContext, useContext, useEffect, useRef, useSyncExternalStore } from 'react';
 
 /**
  * Where the library's own pieces stand in Esc's order, bottom to top: Esc closes the open thing that stands
@@ -33,6 +33,15 @@ interface OpenThing {
 const openThings = new Set<OpenThing>();
 let openings = 0;
 
+const listeners = new Set<() => void>();
+const onOpenThings = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+
+/** Whether anything of the page's that Esc closes is open, in view or not. */
+export const useAnythingOpen = (): boolean => useSyncExternalStore(onOpenThings, () => openThings.size > 0);
+
 /** While `isOpen`, the thing is Esc's to close when it is the top-most of what is in view. */
 export function useEscape(layer: number, isOpen: boolean, close: () => void): void {
   // A dialog is drawn in the page's body, outside what it was opened in, so it stays in sight while that is
@@ -49,9 +58,11 @@ export function useEscape(layer: number, isOpen: boolean, close: () => void): vo
     const thing = { layer, opened: ++openings, close: () => closeRef.current(), inView: () => inViewRef.current };
     if (openThings.size === 0) document.addEventListener('keydown', onKeyDown);
     openThings.add(thing);
+    listeners.forEach((listener) => listener());
     return () => {
       openThings.delete(thing);
       if (openThings.size === 0) document.removeEventListener('keydown', onKeyDown);
+      listeners.forEach((listener) => listener());
     };
   }, [layer, isOpen]);
 }
@@ -76,12 +87,14 @@ function topMost(): OpenThing | undefined {
 // The inputs that take no text: the keys on one are the page's, as on a button.
 const TAKES_NO_TEXT: ReadonlySet<string> = new Set(['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'color', 'file', 'image', 'hidden']);
 
+// By the types of the element's own page: each page has its own, and one in a frame is none of this page's.
 function inTextField(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
+  const types = (target as Partial<Node> | null)?.ownerDocument?.defaultView;
+  if (!types || !(target instanceof types.HTMLElement)) return false;
   if (target.isContentEditable) return true;
   const field = target.closest('input, textarea');
-  return field instanceof HTMLTextAreaElement || (field instanceof HTMLInputElement && !TAKES_NO_TEXT.has(field.type));
+  return field instanceof types.HTMLTextAreaElement || (field instanceof types.HTMLInputElement && !TAKES_NO_TEXT.has(field.type));
 }
 
-/** Whether a key pressed is the page's: outside a text field, and with no modifier held. */
+/** Whether a key pressed is its page's, this one or one in a frame: outside a text field, and with no modifier held. */
 export const isPageKey = (event: KeyboardEvent): boolean => !(event.ctrlKey || event.metaKey || event.altKey || inTextField(event.target));
