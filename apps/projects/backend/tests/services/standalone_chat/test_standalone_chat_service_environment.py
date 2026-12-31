@@ -9,6 +9,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.environment_person_start import DELETED
+from app.agents.environment_service import GONE
 from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import Environment, StandaloneChat, Turn, User
 from app.models.reference import (
@@ -21,8 +23,6 @@ from app.models.reference import (
 from app.schemas.timeline_work import StopCause
 from app.services.chat_close_service import CLOSED
 from app.services.container import ServiceContainer
-from app.services.environment_person_start import DELETED
-from app.services.environment_service import GONE
 from app.services.fake_controller_records import FakeControllerProblem, Issue
 from app.services.relay_service import RESTARTING, RelayService
 from app.services.session_record_service import read_records

@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session
 
+from app.agents.environment_service import EnvironmentService
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
 from app.exceptions import InvalidOperationException, RecordNotFoundException
@@ -28,7 +29,6 @@ from app.services.controller_shapes import (
     SessionSnapshot,
 )
 from app.services.current_line import at_send
-from app.services.environment_service import EnvironmentService
 from app.services.pilot_server import PilotServer, hold_send
 from app.services.session_record_service import SessionRecordService, read_records
 from app.services.session_scope import scoped_create

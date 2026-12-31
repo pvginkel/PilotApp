@@ -12,6 +12,7 @@ import pytest
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.environment_service import GONE
 from app.engine.bus import EngineEvent, ProjectChanged, TreeHashMoved, WorkMoved
 from app.exceptions import InvalidOperationException
 from app.models import Environment, Project, Turn
@@ -19,7 +20,6 @@ from app.models.reference import SessionState, TurnCause
 from app.services import session_start_loop
 from app.services.container import ServiceContainer
 from app.services.controller_outage import ControllerOutage
-from app.services.environment_service import GONE
 from app.services.environment_store import NO_STORE
 from app.services.pilot_server import token_hash
 from app.services.relay_send import STARTING

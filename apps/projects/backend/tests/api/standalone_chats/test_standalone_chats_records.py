@@ -16,11 +16,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.environment_service import GONE
 from app.database import scoped_session
 from app.models import StandaloneChat, StandaloneChatRead, StandaloneChatRun, User
 from app.models.reference import RecordKind, SessionState
 from app.services.container import ServiceContainer
-from app.services.environment_service import GONE
 from app.services.sse_connection_manager import SSEConnection, SSEConnectionManager
 from app.services.standalone_chat_service import StandaloneChatService
 from tests.api.standalone_chats.support import (

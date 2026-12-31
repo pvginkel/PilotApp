@@ -8,12 +8,12 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.environment_service import GONE
 from app.database import scoped_session
 from app.engine.bus import EngineEvent, ProjectChanged, TreeHashMoved
 from app.models import Environment, Item, Project, StoreUpdate, User, Work
 from app.models.reference import SessionState, StoreUpdateAct
 from app.services.container import ServiceContainer
-from app.services.environment_service import GONE
 from app.services.environment_store import NO_STORE
 from app.services.handing import sides
 from app.services.job_service import retry_refusal

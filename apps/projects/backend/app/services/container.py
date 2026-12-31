@@ -4,6 +4,7 @@ from typing import Any
 
 from dependency_injector import providers
 
+from app.agents.repository_index_service import RepositoryIndexService
 from app.dashboard.address import AddressService
 from app.dashboard.assembly import CatalogueService
 from app.dashboard.bounds import Bounds
@@ -75,7 +76,6 @@ from app.services.project_service import ProjectService
 from app.services.publication_service import PublicationService
 from app.services.push_subscription_service import PushSubscriptionService
 from app.services.quota_overrule_service import QuotaOverruleService
-from app.services.repository_index_service import RepositoryIndexService
 from app.services.repository_service import RepositoryService
 from app.services.scenario_service import ScenarioService
 from app.services.session_record_service import SessionRecordService

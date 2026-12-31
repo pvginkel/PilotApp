@@ -14,12 +14,12 @@ from sqlalchemy import ColumnElement, func, select, text
 from sqlalchemy.orm import Session
 
 from app import models
+from app.agents.environment_service import GONE
 from app.database import scoped_session
 from app.exceptions import InvalidOperationException
 from app.models import Item, Project, StoreUpdate, User
 from app.models.reference import ProjectState, SessionState, StoreUpdateAct, UserKind
 from app.services.container import ServiceContainer
-from app.services.environment_service import GONE
 from app.services.store_update_service import (
     stopped_by,
     stopped_for_update,

@@ -16,14 +16,14 @@ from collections.abc import Sequence
 from sqlalchemy import select, union
 from sqlalchemy.orm import Session, aliased
 
-from app.models import Item
-from app.models import Session as AgentSession
-from app.schemas.environments import EnvironmentWarningsSchema
-from app.services.environment_free import (
+from app.agents.environment_free import (
     open_document_there,
     resumable_there,
     under_way_there,
 )
+from app.models import Item
+from app.models import Session as AgentSession
+from app.schemas.environments import EnvironmentWarningsSchema
 from app.services.environment_store import EnvironmentStore
 
 

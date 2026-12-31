@@ -14,12 +14,12 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import cli, models
+from app.agents.environment_service import GONE
 from app.app import App
 from app.models import Item, Project, StoreUpdate, User, Work
 from app.models.reference import ProjectState, StoreUpdateAct, UserKind
 from app.services.container import ServiceContainer
 from app.services.controller_client import ControllerClient
-from app.services.environment_service import GONE
 from app.services.health_service import HealthService
 from app.services.store_update_service import unlifted, utc_time
 from app.store_update_cli import POLL_SECONDS, handle_update_store, update_store

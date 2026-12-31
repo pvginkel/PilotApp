@@ -6,10 +6,10 @@ import pytest
 from dependency_injector import providers
 from sqlalchemy.orm import Session as DbSession
 
+from app.agents.environment_service import EnvironmentService
 from app.models import User
 from app.models.reference import UserKind
 from app.services.container import ServiceContainer
-from app.services.environment_service import EnvironmentService
 from app.services.standalone_chat_service import StandaloneChatService
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.api.standalone_chats.support import BEA, ENV, ENV_NAME, REPO

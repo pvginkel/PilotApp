@@ -100,6 +100,11 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Session
 
+from app.agents.environment_service import (
+    ClaimedStart,
+    EnvironmentService,
+    end_claim,
+)
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
 from app.engine.bus import ManifestChanged, ProjectChanged
@@ -119,11 +124,6 @@ from app.services.controller_shapes import (
     ControllerProblem,
     ControllerProblemType,
     ControllerUnreachable,
-)
-from app.services.environment_service import (
-    ClaimedStart,
-    EnvironmentService,
-    end_claim,
 )
 from app.services.environment_store import (
     NO_STORE,

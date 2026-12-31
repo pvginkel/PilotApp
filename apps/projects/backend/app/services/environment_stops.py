@@ -26,13 +26,13 @@ from typing import TYPE_CHECKING
 from sqlalchemy import ColumnElement, and_, exists, false, or_, select
 from sqlalchemy.orm import Session
 
+from app.agents.environment_service import GONE
+from app.agents.fleet_consumer import FleetConsumer
 from app.database import scoped_session
 from app.models import Environment, Turn
 from app.models import Session as AgentSession
 from app.schemas.timeline_work import StopCause
 from app.services.controller_shapes import ControllerEnvironment
-from app.services.environment_service import GONE
-from app.services.fleet_consumer import FleetConsumer
 from app.services.session_record_service import SessionRecordService
 from app.services.session_use import SessionUses
 from app.services.supervisor import LoopHandle, Supervisor

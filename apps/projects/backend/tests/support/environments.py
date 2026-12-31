@@ -10,6 +10,9 @@ from dependency_injector import providers
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.agents.environment_claim_stop import ClaimStop
+from app.agents.environment_service import GONE, EnvironmentService, StartUse
+from app.agents.environment_upkeep import EnvironmentUpkeep
 from app.database import scoped_session
 from app.models import (
     Document,
@@ -37,10 +40,7 @@ from app.services.controller_shapes import (
     ControllerProblem,
     ReportedEnvironment,
 )
-from app.services.environment_claim_stop import ClaimStop
-from app.services.environment_service import GONE, EnvironmentService, StartUse
 from app.services.environment_store import STORE_REPOSITORY, EnvironmentStore
-from app.services.environment_upkeep import EnvironmentUpkeep
 from app.services.fake_controller import FakeController
 from app.services.fake_controller_records import CLIENT_NAME
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID

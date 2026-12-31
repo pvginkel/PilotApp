@@ -12,6 +12,8 @@ from functools import partial
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.agents.environment_person_start import FAILED, PersonStartFailed
+from app.agents.environment_service import EnvironmentStartFailed
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
 from app.models import Document, Environment, Item, Turn
@@ -25,8 +27,6 @@ from app.services.controller_shapes import (
     HeadlessCreateRequest,
     SessionSnapshot,
 )
-from app.services.environment_person_start import FAILED, PersonStartFailed
-from app.services.environment_service import EnvironmentStartFailed
 from app.services.environment_store import NO_STORE
 from app.services.relay_send import SESSION_GONE
 from app.services.session_record_service import read_records

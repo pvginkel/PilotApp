@@ -76,6 +76,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import ColumnElement, exists, select, update
 from sqlalchemy.orm import Session
 
+from app.agents.environment_person_start import DELETED, FAILED
 from app.models import Session as AgentSession
 from app.models import StandaloneChat, StandaloneChatRun, StoreUpdate, Turn
 from app.models.reference import CloseCause, SessionState, StandaloneChatKind
@@ -86,7 +87,6 @@ from app.schemas.standalone_chats import (
 from app.schemas.timeline_work import HeldReason, StopCause
 from app.services.chat_close_service import recorded_close
 from app.services.controller_shapes import ControllerProblem
-from app.services.environment_person_start import DELETED, FAILED
 from app.services.every_person import tell_every_person
 from app.services.session_scope import reading_scope
 from app.services.session_use import (

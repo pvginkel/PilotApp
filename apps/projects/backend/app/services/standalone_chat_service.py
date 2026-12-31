@@ -85,6 +85,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.agents.environment_service import GONE, LEAVING, EnvironmentService
 from app.database import scoped_session
 from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import Environment, StandaloneChat, StandaloneChatRun, Turn, User
@@ -98,7 +99,6 @@ from app.models.reference import (
     TurnCause,
 )
 from app.services.controller_shapes import ControllerProblem, ControllerProblemType
-from app.services.environment_service import GONE, LEAVING, EnvironmentService
 from app.services.environment_store import NO_STORE
 from app.services.pilot_server import unheld_token_hash
 from app.services.relay_send import Words

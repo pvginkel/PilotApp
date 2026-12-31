@@ -11,12 +11,12 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import models
+from app.agents.environment_pool import EnvironmentPool
+from app.agents.environment_service import EnvironmentService
 from app.models import Turn
 from app.models.reference import TurnCause
 from app.services.chat_close_service import ChatCloseService
 from app.services.container import ServiceContainer
-from app.services.environment_pool import EnvironmentPool
-from app.services.environment_service import EnvironmentService
 from app.services.relay_service import RelayService
 from app.services.session_start_service import SessionStartService
 from app.services.start_gate import WorkSlots

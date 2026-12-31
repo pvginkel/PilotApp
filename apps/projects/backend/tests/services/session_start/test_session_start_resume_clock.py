@@ -13,11 +13,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.environment_free import freedom
 from app.models import Environment, Hold, Project, User
 from app.models.reference import SessionState, TransitionKind, TurnCause
 from app.services import nudge_clock
 from app.services.container import ServiceContainer
-from app.services.environment_free import freedom
 from app.services.relay_service import CONTINUE
 from app.services.session_start_held import START_JOB
 from app.services.session_start_resume import NUDGE, NUDGE_KEY

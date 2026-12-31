@@ -10,6 +10,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.environment_pool import EnvironmentPool
+from app.agents.environment_service import EnvironmentService
 from app.database import scoped_session
 from app.models import (
     Chat,
@@ -32,8 +34,6 @@ from app.models.reference import (
 )
 from app.services.chat_close_service import ChatCloseService
 from app.services.container import ServiceContainer
-from app.services.environment_pool import EnvironmentPool
-from app.services.environment_service import EnvironmentService
 from app.services.environment_store import recorded_store
 from app.services.pilot_server import PilotServer
 from app.services.relay_service import RelayService

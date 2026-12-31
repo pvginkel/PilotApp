@@ -12,13 +12,13 @@ from sqlalchemy import BigInteger, Select, any_, delete, literal
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Session
 
+from app.agents.fleet_consumer import FleetConsumer
 from app.app_config import AppSettings
 from app.dashboard.assembly import CatalogueService
 from app.models import Call, ToolCall
 from app.services import bulk_write
 from app.services.adoption_service import AdoptionService
 from app.services.commit_write import CommitWrite
-from app.services.fleet_consumer import FleetConsumer
 from app.services.label_write import LabelWrite
 
 type _Surplus = dict[type[Any], list[int]]

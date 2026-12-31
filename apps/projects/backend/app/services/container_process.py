@@ -9,6 +9,17 @@ from typing import TYPE_CHECKING, Any
 from dependency_injector import containers, providers
 from sqlalchemy.orm import sessionmaker
 
+from app.agents.environment_acts import EnvironmentActs
+from app.agents.environment_claim_stop import ClaimStop
+from app.agents.environment_folders import EnvironmentFolders
+from app.agents.environment_idle_stop import IdleStop
+from app.agents.environment_person_start import PersonStart
+from app.agents.environment_pool import EnvironmentPool
+from app.agents.environment_room import EnvironmentRoom
+from app.agents.environment_service import EnvironmentService
+from app.agents.environment_upkeep import EnvironmentUpkeep
+from app.agents.fleet_consumer import FleetConsumer
+from app.agents.fleet_view import FleetView
 from app.app_config import AppSettings
 from app.config import Settings
 from app.engine.closed_chats import ClosedChats
@@ -23,24 +34,13 @@ from app.services.core_channels import CoreChannels
 from app.services.core_following import CoreFollowing
 from app.services.core_service import CoreService
 from app.services.core_telling import CoreTelling
-from app.services.environment_acts import EnvironmentActs
-from app.services.environment_claim_stop import ClaimStop
-from app.services.environment_folders import EnvironmentFolders
-from app.services.environment_idle_stop import IdleStop
-from app.services.environment_person_start import PersonStart
-from app.services.environment_pool import EnvironmentPool
-from app.services.environment_room import EnvironmentRoom
-from app.services.environment_service import EnvironmentService
 from app.services.environment_stops import EnvironmentStops
 from app.services.environment_store import EnvironmentStore
 from app.services.environment_store_refresh import StoreRefresh
-from app.services.environment_upkeep import EnvironmentUpkeep
 from app.services.environment_warnings import EnvironmentWarnings
 from app.services.fake_collector import FakeCollector
 from app.services.fake_controller import FakeController
 from app.services.fake_push_service import FakePushService
-from app.services.fleet_consumer import FleetConsumer
-from app.services.fleet_view import FleetView
 from app.services.frontend_version_service import FrontendVersionService
 from app.services.halt_file_service import HaltFileService
 from app.services.health_service import HealthService

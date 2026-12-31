@@ -36,10 +36,10 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Session
 
+from app.agents.environment_service import GONE
 from app.models import Environment
 from app.models import Session as AgentSession
 from app.models.reference import EnvironmentUse
-from app.services.environment_service import GONE
 
 if TYPE_CHECKING:
     from app.services.session_use import SessionUse

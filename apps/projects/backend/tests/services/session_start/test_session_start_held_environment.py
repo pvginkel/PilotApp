@@ -12,12 +12,12 @@ import pytest
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.environment_claim_stop import ClaimStop
+from app.agents.environment_service import GONE
 from app.models import Project, User
 from app.models.reference import HoldKind, SessionState
 from app.services.container import ServiceContainer
 from app.services.controller_outage import ControllerOutage
-from app.services.environment_claim_stop import ClaimStop
-from app.services.environment_service import GONE
 from app.services.fake_controller_state import FinishOutcome
 from app.services.relay_send import SESSION_GONE
 from app.services.session_start_service import SessionStartService

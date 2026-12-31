@@ -18,6 +18,8 @@ from flask import Flask
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.environment_service import EnvironmentService
+from app.agents.fleet_consumer import FLEET_STREAM_CONNECTED, FleetConsumer
 from app.database import scoped_session
 from app.models import Environment, Project, Turn, User
 from app.models.reference import RecordKind, SessionState, TurnCause, UserKind
@@ -29,9 +31,7 @@ from app.services.controller_shapes import (
     HeadlessCreateRequest,
     SessionView,
 )
-from app.services.environment_service import EnvironmentService
 from app.services.fake_controller_records import FakeSession
-from app.services.fleet_consumer import FLEET_STREAM_CONNECTED, FleetConsumer
 from app.services.relay_send import RELAY_JOB
 from app.services.relay_service import RELAYS_RUNNING, RelayService
 from app.services.relay_watchdog import WATCHDOG_TIMER, RelayWatchdog

@@ -18,9 +18,9 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy.orm import Session
 
+from app.agents.environment_upkeep import EnvironmentUpkeep
 from app.services.controller_client import ControllerClient
 from app.services.environment_store import EnvironmentStore
-from app.services.environment_upkeep import EnvironmentUpkeep
 from app.services.store_update_service import StoreUpdateService
 from app.services.store_updater import StoreUpdater
 

@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session as DbSession
 from werkzeug.test import TestResponse
 
 from app import models
+from app.agents.environment_service import GONE
 from app.engine.paths import sha256_hex
 from app.models import (
     Document,
@@ -25,7 +26,6 @@ from app.models import (
 from app.models.reference import ErrorKind, VersionCause
 from app.services.container import ServiceContainer
 from app.services.controller_client import ControllerClient
-from app.services.environment_service import GONE
 from app.services.start_gate import CHAT_KIND, JOB_KIND, WORK_KIND
 from app.services.sync_service import SYNC_PROTOCOL_MAX, SYNC_PROTOCOL_MIN
 from tests.api.sync.support import (

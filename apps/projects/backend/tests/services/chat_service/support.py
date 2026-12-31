@@ -12,14 +12,14 @@ from sqlalchemy.orm import Session as DbSession
 from werkzeug.wrappers import Request, Response
 
 from app import models
+from app.agents.environment_pool import EnvironmentPool
+from app.agents.environment_service import EnvironmentService
 from app.models import Chat, Item, Project, Turn, User
 from app.models.reference import CloseCause, RecordKind, SessionState
 from app.services.brief_service import QUOTED_HEADING
 from app.services.chat_close_service import ChatCloseService
 from app.services.chat_service import ChatService
 from app.services.container import ServiceContainer
-from app.services.environment_pool import EnvironmentPool
-from app.services.environment_service import EnvironmentService
 from app.services.pilot_server import PilotServer
 from app.services.relay_service import RelayService
 from app.services.session_record_service import StoredRecord, read_records

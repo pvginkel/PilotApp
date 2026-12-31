@@ -14,6 +14,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.environment_pool import EnvironmentPool
+from app.agents.environment_service import EnvironmentService
 from app.models import Chat, ChatRead, Environment, Project, Turn, User
 from app.models.reference import (
     ChatKind,
@@ -26,8 +28,6 @@ from app.models.reference import (
 from app.services.chat_close_service import ChatCloseService
 from app.services.chat_read_service import ChatReadService
 from app.services.container import ServiceContainer
-from app.services.environment_pool import EnvironmentPool
-from app.services.environment_service import EnvironmentService
 from app.services.relay_service import RelayService
 from app.services.session_start_service import SessionStartService
 from app.services.start_gate import WorkSlots

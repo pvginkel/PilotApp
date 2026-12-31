@@ -9,13 +9,13 @@ from dependency_injector.wiring import Provide, inject
 from flask import Blueprint, request
 from spectree import Response as SpectreeResponse
 
+from app.agents.repository_index_service import RepositoryIndexService
 from app.schemas.common import ApiErrorResponseSchema
 from app.schemas.repository_index import (
     RepositoryIndexQuerySchema,
     RepositoryIndexSchema,
 )
 from app.services.container import ServiceContainer
-from app.services.repository_index_service import RepositoryIndexService
 from app.utils.spectree_config import api
 
 repositories_bp = Blueprint("repositories", __name__, url_prefix="/repositories")

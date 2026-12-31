@@ -8,6 +8,7 @@ from flask import Flask
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
+from app.agents.environment_service import GONE, EnvironmentStartFailed
 from app.database import scoped_session
 from app.models import Chat, Environment, Project, SaveError, User
 from app.models.reference import (
@@ -19,7 +20,6 @@ from app.models.reference import (
 )
 from app.services.container import ServiceContainer
 from app.services.controller_shapes import ControllerProblem, ControllerProblemType
-from app.services.environment_service import GONE, EnvironmentStartFailed
 from app.services.environment_store import STORE_NAME, STORE_REPOSITORY, recorded_store
 from app.services.fake_controller_records import CLIENT_NAME
 from app.services.store_updater import STORE_UPDATE_JOB, StoreUpdater

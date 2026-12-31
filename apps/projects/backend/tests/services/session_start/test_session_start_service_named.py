@@ -11,13 +11,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.environment_service import GONE
 from app.core_exceptions import ExternalServiceException
 from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import Environment, Item, Project
 from app.models.reference import ProjectState, SessionState
 from app.services.container import ServiceContainer
 from app.services.controller_shapes import ControllerProblem, ControllerProblemType
-from app.services.environment_service import GONE
 from app.services.environment_store import NO_STORE
 from app.services.session_scope import GRANTS_FILE
 from app.services.session_start_service import THE_STORE, SessionStartService

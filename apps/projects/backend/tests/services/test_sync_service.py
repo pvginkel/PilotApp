@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.environment_service import GONE, ClaimedStart
 from app.database import scoped_session
 from app.engine.bus import EngineEvent, ErrorsResolved
 from app.engine.ingest import PathKind
@@ -30,7 +31,6 @@ from app.models.reference import ErrorKind, ProjectState, StoreUpdateAct
 from app.services.container import ServiceContainer
 from app.services.controller_client import ControllerClient
 from app.services.controller_shapes import ControllerProblem, ControllerProblemType
-from app.services.environment_service import GONE, ClaimedStart
 from app.services.environment_store import store_turn
 from app.services.sync_service import (
     FAULTS_TOTAL,

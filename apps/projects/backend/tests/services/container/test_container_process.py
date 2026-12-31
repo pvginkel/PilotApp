@@ -14,6 +14,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import create_app
+from app.agents.environment_claim_stop import ClaimStop
+from app.agents.environment_idle_stop import IdleStop
+from app.agents.environment_pool import EnvironmentPool
+from app.agents.environment_service import GONE, EnvironmentService
+from app.agents.environment_upkeep import UPKEEP_TIMER
+from app.agents.fleet_consumer import FleetConsumer
 from app.app_config import AppSettings
 from app.config import Settings, Stage
 from app.database import scoped_session
@@ -29,13 +35,7 @@ from app.services.container_process import (
     require_vapid_key,
     start_controller_client,
 )
-from app.services.environment_claim_stop import ClaimStop
-from app.services.environment_idle_stop import IdleStop
-from app.services.environment_pool import EnvironmentPool
-from app.services.environment_service import GONE, EnvironmentService
 from app.services.environment_store_refresh import StoreRefresh
-from app.services.environment_upkeep import UPKEEP_TIMER
-from app.services.fleet_consumer import FleetConsumer
 from app.services.supervisor import JOB_UP, TIMER_RUNS_TOTAL, Supervisor
 from app.services.web_push import VapidKey
 from tests.conftest_infrastructure import (

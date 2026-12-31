@@ -14,6 +14,8 @@ from typing import TYPE_CHECKING
 from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session
 
+from app.agents.environment_pool import EnvironmentPool
+from app.agents.environment_service import ClaimedStart, EnvironmentService
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
 from app.models import Environment, Hold, Turn
@@ -24,8 +26,6 @@ from app.services.controller_client import ControllerClient
 from app.services.controller_outage import ControllerOutage
 from app.services.controller_shapes import ControllerProblem, ControllerUnreachable
 from app.services.current_line import while_starting
-from app.services.environment_pool import EnvironmentPool
-from app.services.environment_service import ClaimedStart, EnvironmentService
 from app.services.environment_store import EnvironmentStore
 from app.services.handing import hand_over
 from app.services.holds import KEEPS_NOTHING_UP, KINDS, turn_hold, turn_rest

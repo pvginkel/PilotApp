@@ -14,7 +14,7 @@
  * chat that exists does; a start that fails ends the turn with its reason, the chat staying, stopped.
  * The environment's start, which a folder's pick asks as it lands, goes on in the background: one
  * that failed shows nothing before the Send, which starts the environment again, and one still under
- * way the Send joins, on the server (backend/tests/services/environment_person_start/). A pick the page
+ * way the Send joins, on the server (backend/tests/agents/environment_person_start/). A pick the page
  * form completes while the modal stands waits, asking no start, and lands as the modal closes; what
  * else becomes of it is src/hooks/use-new-chat.browser.test.tsx's.
  *

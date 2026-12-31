@@ -14,11 +14,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 from starlette.applications import Starlette
 
+from app.agents.repository_index_service import RepositoryIndexService
 from app.config import Settings
 from app.models import Chat, Project, ProjectMember, ProjectTransition, Turn, User
 from app.models.reference import ChatKind, ProjectState, TransitionKind
 from app.services.container import ServiceContainer
-from app.services.repository_index_service import RepositoryIndexService
 from pilot_mcp.api import ENVIRONMENT_HEADER, SESSION_HEADER
 from pilot_mcp.server import PROJECTS_PATH
 from tests.pilot_mcp.tools.support import _ask, _numbered, _refusal

@@ -10,6 +10,7 @@ from pathlib import PurePosixPath
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.agents.environment_service import EnvironmentService
 from app.engine.attachments import AttachService
 from app.engine.documents import DocumentService
 from app.engine.ingest import IngestService
@@ -22,7 +23,6 @@ from app.models.reference import ChatKind, ProjectState, Surface, UserKind
 from app.services.brief_service import BriefService
 from app.services.controller_client import ControllerClient
 from app.services.effect_service import EffectService
-from app.services.environment_service import EnvironmentService
 from app.services.pilot_server import bearer_session, no_turn, turn_running
 from app.services.project_service import ProjectService
 from app.services.project_uses import project_id_of

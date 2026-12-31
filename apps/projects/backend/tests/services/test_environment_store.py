@@ -7,12 +7,12 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
+from app.agents.environment_service import GONE
 from app.app_config import AppSettings
 from app.models import Environment, Project
 from app.models import Session as AgentSession
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
-from app.services.environment_service import GONE
 from app.services.environment_store import EnvironmentStore, recorded_store
 from tests.support.environments import pool_environment, store_environment
 

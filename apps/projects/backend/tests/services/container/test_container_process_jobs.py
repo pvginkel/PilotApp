@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from flask import Flask
 from sqlalchemy import func, select
 
+from app.agents.fleet_consumer import FleetConsumer
 from app.app_config import AppSettings, HaltSetting
 from app.database import scoped_session
 from app.models import (
@@ -33,7 +34,6 @@ from app.models.reference import (
 from app.services.chat_close_service import ChatCloseService
 from app.services.container import ServiceContainer
 from app.services.controller_shapes import HeadlessCreateRequest
-from app.services.fleet_consumer import FleetConsumer
 from app.services.halt_file_service import HALT_FILE, HaltFileService
 from app.services.quota_week_service import QuotaWeekService
 from app.services.relay_service import RelayService

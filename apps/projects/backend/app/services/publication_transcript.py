@@ -21,6 +21,7 @@ from sqlalchemy import exists, func, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import aliased
 
+from app.agents.environment_service import reported_columns
 from app.exceptions import (
     PublicationNotAppendableException,
     TranscriptNotAdoptableException,
@@ -47,7 +48,6 @@ from app.models import (
     Transcript,
 )
 from app.models import Session as AgentSession
-from app.services.environment_service import reported_columns
 from app.services.label_write import LABELLER
 from app.services.price_service import price_as_family
 from app.services.publication_facts import (

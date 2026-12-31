@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.environment_person_start import FAILED
 from app.database import scoped_session
 from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import Hold, StandaloneChat, StandaloneChatRun, Turn, User
@@ -23,7 +24,6 @@ from app.models.reference import (
 from app.services.chat_close_service import CLOSED, ChatCloseService
 from app.services.container import ServiceContainer
 from app.services.controller_shapes import ControllerUnreachable
-from app.services.environment_person_start import FAILED
 from app.services.fake_controller_records import FakeControllerProblem, Issue
 from app.services.relay_service import STOPPED_UNSENT, RelayService
 from app.services.session_start_held import START_FAILED

@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.agents.environment_upkeep import EnvironmentUpkeep
 from app.models import Project, StoreUpdate, User
 from app.models import Session as AgentSession
 from app.models.reference import ProjectState, SessionState, StoreUpdateAct, UserKind
@@ -19,7 +20,6 @@ from app.services.environment_store_refresh import (
     REFRESH_EVERY,
     StoreRefresh,
 )
-from app.services.environment_upkeep import EnvironmentUpkeep
 from app.services.fake_controller_records import ComposedImage
 from app.services.store_update_service import unlifted
 from tests.support.environments import names_the_store

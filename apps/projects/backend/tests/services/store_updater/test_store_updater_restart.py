@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.environment_service import GONE, EnvironmentService
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
 from app.engine.bus import EngineEvent, ManifestChanged, ProjectChanged, TreeHashMoved
@@ -35,7 +36,6 @@ from app.models.reference import (
 from app.services.chat_close_service import CLOSED
 from app.services.container import ServiceContainer
 from app.services.controller_shapes import ControllerProblem, ControllerProblemType
-from app.services.environment_service import GONE, EnvironmentService
 from app.services.session_record_service import read_records
 from app.services.session_start_held import RELEASE_KEY, START_JOB
 from app.services.sse_connection_manager import SSEConnection

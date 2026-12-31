@@ -13,6 +13,10 @@ from dependency_injector.wiring import Provide, inject
 from flask import Blueprint, request
 from spectree import Response as SpectreeResponse
 
+from app.agents.environment_acts import EnvironmentActs
+from app.agents.environment_folders import EnvironmentFolders
+from app.agents.environment_person_start import PersonStart
+from app.agents.fleet_view import FleetView
 from app.schemas.common import ApiErrorResponseSchema
 from app.schemas.environments import (
     EnvironmentActSchema,
@@ -27,11 +31,7 @@ from app.schemas.environments import (
     RepositoryQuerySchema,
 )
 from app.services.container import ServiceContainer
-from app.services.environment_acts import EnvironmentActs
-from app.services.environment_folders import EnvironmentFolders
-from app.services.environment_person_start import PersonStart
 from app.services.environment_warnings import EnvironmentWarnings
-from app.services.fleet_view import FleetView
 from app.utils.spectree_config import api
 
 environments_bp = Blueprint("environments", __name__, url_prefix="/environments")

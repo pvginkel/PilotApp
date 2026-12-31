@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session as DbSession
 from werkzeug.wrappers import Request, Response
 
 from app import models
+from app.agents.environment_service import EnvironmentService
 from app.database import scoped_session
 from app.engine.bus import EngineEvent, ProjectChanged, WorkMoved
 from app.models import (
@@ -37,7 +38,6 @@ from app.services.chat_close_service import ChatCloseService
 from app.services.container import ServiceContainer
 from app.services.controller_client import ControllerClient
 from app.services.controller_shapes import EnvironmentStatus, HeadlessCreateRequest
-from app.services.environment_service import EnvironmentService
 from app.services.fake_controller_state import FinishOutcome
 from app.services.pilot_server import PilotServer
 from app.services.project_chat_use import ProjectChatUse

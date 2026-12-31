@@ -16,6 +16,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app.agents.environment_service import EnvironmentService
 from app.app_config import AppSettings
 from app.engine.ingest import Ingested, IngestService, PathKind
 from app.engine.plan import HomelessDeferral, PlanService
@@ -28,7 +29,6 @@ from app.exceptions import (
 from app.models import Environment, SaveError, SessionKind
 from app.models import Session as AgentSession
 from app.models.reference import ErrorKind, Surface
-from app.services.environment_service import EnvironmentService
 from app.services.environment_store import EnvironmentStore, store_turn
 from app.services.store_updater import StoreUpdater
 

@@ -7,11 +7,11 @@ import pytest
 from dependency_injector import providers
 from flask.testing import FlaskClient
 
+from app.agents.repository_index_service import RepositoryIndexService
 from app.models import User
 from app.services.container import ServiceContainer
 from app.services.controller_client import ControllerClient
 from app.services.controller_outage import ControllerOutage
-from app.services.repository_index_service import RepositoryIndexService
 from tests.support.fake_controller import ServedFakeController
 from tests.support.sign_in import sign_in
 

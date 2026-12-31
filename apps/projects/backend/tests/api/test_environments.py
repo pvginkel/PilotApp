@@ -13,13 +13,13 @@ from flask import Flask
 from flask.testing import FlaskClient
 from sqlalchemy.orm import Session
 
+from app.agents.environment_person_start import UNANSWERED
+from app.agents.fleet_view import FleetView
 from app.models import Project
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
 from app.services.controller_client import ControllerClient
 from app.services.controller_shapes import ControllerEnvironment, EnvironmentStatus
-from app.services.environment_person_start import UNANSWERED
-from app.services.fleet_view import FleetView
 from tests.support.environments import (
     ENV,
     agent_session,

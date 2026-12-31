@@ -12,15 +12,15 @@ import pytest
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.environment_service import GONE
+from app.agents.fleet_consumer import FleetConsumer
 from app.models import Environment, StandaloneChat, StandaloneChatRun
 from app.models.reference import RecordKind, SessionState
 from app.services.chat_close_service import CLOSED
 from app.services.container import ServiceContainer
 from app.services.controller_client import ControllerClient
 from app.services.controller_shapes import EnvironmentStatus
-from app.services.environment_service import GONE
 from app.services.environment_stops import STOPS_JOB, EnvironmentStops
-from app.services.fleet_consumer import FleetConsumer
 from app.services.session_record_service import read_records
 from app.services.session_use import SessionUse
 from app.services.supervisor import LoopHandle

@@ -12,12 +12,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.environment_pool import EnvironmentPool
+from app.agents.environment_service import EnvironmentService
 from app.models import Item, ProgressStep, Project, Turn, User, Work
 from app.models.reference import ProgressState, RecordKind, SessionState, WorkTrigger
 from app.services.chat_close_service import ChatCloseService
 from app.services.container import ServiceContainer
-from app.services.environment_pool import EnvironmentPool
-from app.services.environment_service import EnvironmentService
 from app.services.relay_service import CONTINUE, RelayService
 from app.services.session_record_service import SessionRecordService
 from app.services.session_start_service import SessionStartService

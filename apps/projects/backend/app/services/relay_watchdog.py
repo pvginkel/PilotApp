@@ -19,10 +19,10 @@ import uuid
 from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.orm import Session
 
+from app.agents.fleet_consumer import FleetConsumer
 from app.models import Environment, Turn
 from app.models import Session as AgentSession
 from app.models.reference import SessionState
-from app.services.fleet_consumer import FleetConsumer
 from app.services.relay_send import RELAY_JOB
 from app.services.supervisor import Supervisor
 

@@ -18,12 +18,12 @@ import pytest
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.environment_service import GONE, EnvironmentStartFailed
 from app.core_exceptions import ExternalServiceException
 from app.models import Chat, Conversation, Environment, Project, User
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
 from app.services.controller_shapes import ControllerUnreachable
-from app.services.environment_service import GONE, EnvironmentStartFailed
 from app.services.environment_store import NO_STORE
 from app.services.session_start_held import RELEASE_KEY, START_JOB
 from app.services.session_start_resume import NUDGE_KEY

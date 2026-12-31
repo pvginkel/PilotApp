@@ -13,12 +13,12 @@ from flask import Flask
 from sqlalchemy import select
 
 from app import models
+from app.agents.environment_pool import EnvironmentPool
 from app.database import scoped_session
 from app.models import Environment, Item, User
 from app.models.reference import RecordKind, SessionState
 from app.services.container import ServiceContainer
 from app.services.controller_shapes import HeadlessCreateRequest
-from app.services.environment_pool import EnvironmentPool
 from app.services.pilot_server import token_hash
 from app.services.session_start_held import START_FAILED
 from app.services.session_start_service import SessionStartService
