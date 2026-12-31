@@ -8,8 +8,8 @@
 //   - Core's: its three suites in one Job, and the pilot-core and pilot-core-ui images.
 //   - The MCP server's: its suite, which runs the backends of both apps, in a Job, and the pilot-tools
 //     image.
-//   - Core's libraries' and Projects': in the pod, the tests of the client package of each, and no
-//     image.
+//   - Core's libraries' and Projects': in the pod, the tests of the client package of each, those of
+//     pilot-core-frame, Core's too, in a Job, and no image.
 //   - Agents' libraries': the tests of pilot-agents-ui in a Job, and no image.
 //   - The root's: in the pod, the tests of the repository's own scripts and those of pilot-dsl and
 //     pilot-scenario, and in a Job each those of pilot-platform and pilot-ui, the other libraries in
@@ -615,7 +615,31 @@ pipeline {
                     }
                 }
 
-                // The tests of Agents' React library need a browser too, so they have a Job as pilot-ui's.
+                // The tests of Core's React library and of Agents' need a browser too, so each has a Job as
+                // pilot-ui's.
+                stage('Test pilot-core-frame') {
+                    when {
+                        expression { plan.parts.contains('core-libs') }
+                    }
+                    steps {
+                        script {
+                            modernApp.testSuites(
+                                job: 'pilot-core-frame-validation',
+                                nodes: 'other',
+                                cpu: [request: '100m', limit: '1'],
+                                install: 'uv sync --locked --no-dev',
+                                run: 'uv run --no-sync',
+                                suites: ['pilot-core-frame'],
+                                services: [],
+                                env: [
+                                    BUILD_CACHE: 'true',
+                                ],
+                                secrets: [],
+                            )
+                        }
+                    }
+                }
+
                 stage('Test pilot-agents-ui') {
                     when {
                         expression { plan.parts.contains('agents-libs') }

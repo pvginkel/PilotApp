@@ -6,10 +6,10 @@ The same command runs locally and in CI (the Jenkinsfile's validation Jobs,
 each with its --suite).
 
 The suites are today's app's, backend, frontend-unit and frontend, Core's,
-core-backend, core-frontend-unit and core-frontend, and five others:
+core-backend, core-frontend-unit and core-frontend, and six others:
 that of the MCP server, mcp-server, those of the libraries, pilot-platform and pilot-ui of the
-top-level libs/ and pilot-agents-ui of Agents', and that of the moves of data from one app to
-another, moves.
+top-level libs/, pilot-core-frame of Core's and pilot-agents-ui of Agents', and that of the
+moves of data from one app to another, moves.
 
 Flow, one app after the other, each step for the suites that need it. A suite
 of today's app's stands here for Core's of the same kind too:

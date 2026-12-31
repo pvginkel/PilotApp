@@ -152,6 +152,7 @@ SUITES = {
     "Test mcp": "pilot-mcp-validation",
     "Test pilot-platform": "pilot-platform-validation",
     "Test pilot-ui": "pilot-ui-validation",
+    "Test pilot-core-frame": "pilot-core-frame-validation",
     "Test pilot-agents-ui": "pilot-agents-ui-validation",
     "Test moves": "pilot-moves-validation",
 }

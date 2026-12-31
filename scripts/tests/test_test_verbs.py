@@ -130,6 +130,7 @@ def test_the_roots_own_suites_are_one_command_each_whatever_the_driver_says_and_
         ("core-libs:client", "uv run pytest"),
         ("mcp:server", "uv run pytest"),
         ("projects-libs:client", "uv run pytest"),
+        ("core-libs:frame", "pnpm test:unit"),
         ("agents-libs:ui", "pnpm test:unit"),
     ],
 )

@@ -198,6 +198,23 @@ projects:
       - cexec modern-app uv run vulture src/ --min-confidence 80
       - cexec modern-app uv run --project ../../../.. python ../../../../scripts/check-app-imports.py .
 
+  core-libs:frame:
+    description: >-
+      pilot-core-frame, the frame's side of the bridge to the shell, which is Core's page:
+      what the two say to each other, and the history of an app's router in a frame — a
+      TypeScript package, a pnpm project of its own. Who takes it builds it in from its
+      source, so it has no build of its own.
+    cwd: apps/core/libs/frame
+    setup:
+      - cexec modern-app pnpm install --frozen-lockfile --config.confirmModulesPurge=false
+      - cexec modern-app pnpm playwright install chromium
+    # Whole, on one worker and with no lock, as pilot-ui's. The build runs it as the
+    # suite `pilot-core-frame` of `run-suite`.
+    test: cexec modern-app pnpm test:unit
+    lint:
+      - cexec modern-app pnpm check
+      - cexec modern-app uv run --project ../../../.. python ../../../../scripts/check-app-imports.py .
+
   agents-libs:ui:
     description: >-
       pilot-agents-ui, what a page of any app shows of Agents, the usage ring — a

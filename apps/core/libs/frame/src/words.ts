@@ -1,0 +1,103 @@
+/**
+ * What the shell and a frame say to each other, over Penpal and over nothing else: the calls that each side takes
+ * of the other, and what goes along with them. They stand here alone, and the shell takes them from here.
+ *
+ * The shell owns the address bar and the browser's history. A frame says where somebody moved in it, and hears
+ * where it is to be.
+ */
+
+/**
+ * The version of all that is said here. A change that an older side would take wrongly has the next one, by which
+ * the shell tells a frame that doesn't fit it.
+ */
+export const VERSION = 1;
+
+/** What the shell takes from a frame. */
+export type ShellWords = {
+  /**
+   * The first word of a frame, as its page starts: the version of what it says. The answer has all that it needs to
+   * draw. This word stays as it is in every version, since an old side has to be able to say it to a new one.
+   */
+  connect: (version: number) => Welcome | Promise<Welcome>;
+  /** Somebody moved in the frame, which is there already: the address bar and the browser's history follow. */
+  move: (move: Move) => void;
+  /** Goes back or forward in the browser's history. The frame stays where it is until it hears its new place. */
+  go: (step: Step) => void;
+};
+
+/** What a frame takes from the shell. */
+export type FrameWords = {
+  /** Where the frame is to be from now on, after each move that isn't its own, a step back that it asked for among them. */
+  goTo: (place: Place) => void;
+};
+
+/** The answer to a frame that connects. */
+export type Welcome = {
+  /** Where it is to be, which can be another place than its first address: the person may have gone on as it loaded. */
+  place: Place;
+  /** The index of the entry at which the shell's page was loaded. An entry under it is an earlier page's. */
+  loadedAt: number;
+};
+
+/**
+ * What an app keeps at an entry of the browser's history, which is the state that its router gives the entry. The
+ * shell never reads it, and adds nothing to it. An entry that no app has written to has an empty one.
+ */
+export type Note = Readonly<Record<string, unknown>>;
+
+/** An entry of the browser's history. */
+type Entry = {
+  /** The path with its query and what is behind the `#`, each as it was written. */
+  href: string;
+  note: Note;
+  /**
+   * The entry's own name, by which it is known when somebody returns to it, after a reload too. Whoever writes an
+   * entry names it, a frame or the shell, and one that is written anew has another.
+   */
+  key: string;
+};
+
+/** Where a frame is to be. */
+export type Place = Entry & {
+  /**
+   * The number of the shell's move that led here, one more at each. A frame takes a place only where it has heard of
+   * none as new, so one that has to be taken after all, as where the shell dropped a move of the frame's, has a new
+   * number.
+   */
+  move: number;
+  /** Which entry of the browser's history it is. */
+  index: number;
+  arrival: Arrival;
+};
+
+/**
+ * How the person came to an entry, which a frame can't tell by its own page:
+ *
+ * - `opened`: the page was loaded at it, from a link elsewhere or an address typed into another page.
+ * - `typed`: its address was typed into the page while that was open. It stays so each time the person returns to it,
+ *   until something is written there or the page is loaded again.
+ * - `moved`: by a move in Pilot.
+ * - `returned`: by Back or forward.
+ * - `reloaded`: the page was loaded again at it, as by F5.
+ */
+export type Arrival = 'opened' | 'typed' | 'moved' | 'returned' | 'reloaded';
+
+/**
+ * The newest move of the shell's that the frame had heard of as somebody moved in it. The shell drops what comes from
+ * a frame that knew an older one than its last, since the person has gone on since.
+ */
+type Known = {
+  known: number;
+};
+
+/** A move in a frame, to an address that can be the one that it has already. */
+export type Move = Known &
+  Entry & {
+    /** Whether it adds an entry to the browser's history, or takes the place of the one that is there. */
+    adds: boolean;
+  };
+
+/** So many entries forward, or back where it is less than none. */
+export type Step = Known & {
+  entries: number;
+};

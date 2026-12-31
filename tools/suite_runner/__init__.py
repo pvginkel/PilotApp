@@ -47,6 +47,7 @@ OTHERS = [
     Other(REPO_ROOT / "apps" / "mcp" / "server", "mcp-server", beside=tuple(APPS)),
     Other(REPO_ROOT / "libs" / "python" / "pilot-platform", "pilot-platform"),
     Other(REPO_ROOT / "libs" / "react" / "pilot-ui", "pilot-ui"),
+    Other(REPO_ROOT / "apps" / "core" / "libs" / "frame", "pilot-core-frame"),
     Other(REPO_ROOT / "apps" / "agents" / "libs" / "ui", "pilot-agents-ui"),
     Other(REPO_ROOT / "moves", "moves", beside=tuple(APPS)),
 ]

@@ -16,6 +16,7 @@ CORE = "core-backend,core-frontend-unit,core-frontend"
 MCP = "apps/mcp/server"
 PLATFORM = "libs/python/pilot-platform"
 UI = "libs/react/pilot-ui"
+CORE_FRAME = "apps/core/libs/frame"
 AGENTS_UI = "apps/agents/libs/ui"
 
 _STAND_IN = """\
@@ -101,6 +102,7 @@ def test_by_default_it_runs_every_suite_each_in_its_own_folder(
         f"{MCP}: uv run pytest",
         f"{PLATFORM}: uv run pytest",
         f"{UI}: pnpm test:unit --reporter=default",
+        f"{CORE_FRAME}: pnpm test:unit --reporter=default",
         f"{AGENTS_UI}: pnpm test:unit --reporter=default",
         "moves: uv run pytest",
     ]
@@ -120,6 +122,7 @@ def test_a_suite_has_a_name_of_the_pipelines_and_not_its_components() -> None:
         "mcp-server",
         "pilot-platform",
         "pilot-ui",
+        "pilot-core-frame",
         "pilot-agents-ui",
         "moves",
     ]
@@ -138,7 +141,8 @@ def test_a_librarys_is_run_with_its_own_environment_and_nothing_of_an_app(
 
 
 @pytest.mark.parametrize(
-    ("suite", "folder"), [("pilot-ui", UI), ("pilot-agents-ui", AGENTS_UI)]
+    ("suite", "folder"),
+    [("pilot-ui", UI), ("pilot-core-frame", CORE_FRAME), ("pilot-agents-ui", AGENTS_UI)],
 )
 def test_a_react_librarys_is_run_with_its_own_packages_and_a_browser(
     runner: Runner, suite: str, folder: str

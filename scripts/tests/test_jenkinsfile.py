@@ -262,6 +262,7 @@ def test_only_the_frontends_two_jobs_of_todays_app_are_on_jenkins_nodes() -> Non
         "pilot-mcp-validation": "other",
         "pilot-platform-validation": "other",
         "pilot-ui-validation": "other",
+        "pilot-core-frame-validation": "other",
         "pilot-agents-ui-validation": "other",
         "pilot-moves-validation": "other",
     }

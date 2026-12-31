@@ -1,0 +1,5 @@
+node_modules
+*.tsbuildinfo
+
+# What a run of the suite leaves of its reds
+/test-results/
