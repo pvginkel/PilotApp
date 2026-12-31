@@ -263,6 +263,25 @@ class TestATransaction:
             ".test_in_a_function_exempt_is_none_but_one_elsewhere_in_it_is"
         )
 
+    def test_is_found_out_behind_one_that_is_let_be(self, engine: Engine) -> None:
+        def another(session: Session) -> None:
+            _reads_a_user(session)
+            _saves_an_event(session)
+
+        def exempt(session: Session) -> None:
+            _touches_both(session)
+            another(session)
+
+        let_be = {f"{_HERE}:{exempt.__qualname__}", f"{_HERE}:_touches_both"}
+        with (
+            _guarding(LineGuard((_HERE,), let_be)) as guard,
+            Session(engine) as session,
+        ):
+            exempt(session)
+
+        [crossing] = guard.drain()
+        assert crossing.by == f"{_HERE}:{another.__qualname__}"
+
     def test_that_a_test_puts_together_is_none_to_the_suites_guard(
         self,
         committed_app: Flask,

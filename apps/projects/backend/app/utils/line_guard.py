@@ -87,9 +87,9 @@ class _Sent:
 
 @dataclass
 class _Touched:
-    """What one transaction has sent to each side, Agents' by True: the first of it."""
+    """What one transaction has sent to each side, Agents' by True: the latest of it."""
 
-    first: dict[bool, _Sent] = field(default_factory=dict)
+    latest: dict[bool, _Sent] = field(default_factory=dict)
     told: set[str] = field(default_factory=set)
     """The functions that it was found out at."""
 
@@ -179,19 +179,18 @@ class LineGuard:
         self, connection: Connection, text: str, tables: frozenset[str], agents: bool
     ) -> None:
         """Note a statement of one side, and find the transaction out that has sent
-        one to the other."""
+        one to the other. It is held against the latest of those, so that a function
+        with a hand in both is found out behind one that is let be."""
         transaction = connection.get_transaction()
         if transaction is None or connection.get_execution_options().get(ONE_FOR_ALL):
             return
         with self._lock:
             touched = self._transactions.setdefault(transaction, _Touched())
-        other = touched.first.get(not agents)
-        if other is None and agents in touched.first:
-            return
         sent = _Sent(text, tables, _whose())
         if not self._is_the_apps(sent.stack):
             return
-        touched.first.setdefault(agents, sent)
+        touched.latest[agents] = sent
+        other = touched.latest.get(not agents)
         if other is None:
             return
         shared = shared_stack(other.stack, sent.stack)
