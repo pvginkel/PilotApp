@@ -10,9 +10,11 @@ import { WindowFrame } from '@/components/shell/window-frame';
 import { signIn } from '@/lib/api/fetch-extensions';
 import { whileOpen } from '@/lib/awake';
 import { startLook } from '@/lib/look';
+import { startPresses } from '@/lib/presses';
 import { Providers } from '@/providers';
 
 startLook();
+startPresses();
 whileOpen((date) => signIn.renewDueBy(date));
 
 export const Route = createRootRoute({
