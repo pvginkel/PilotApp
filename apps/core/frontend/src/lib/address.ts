@@ -1,8 +1,8 @@
 /**
  * The address bar and the browser's history, which are the page's alone: no app's frame has a part in either. An
  * address in it is an app's or one of the page's own, and is kept as it was written, since what is in an app's
- * means something to that app alone. So does the note that an app keeps at an entry: it goes along with the entry,
- * and nothing here looks into it.
+ * means something to that app alone. The note that an app keeps at an entry is as much its own: it goes along with
+ * the entry, and nothing here looks into it.
  *
  * The page moves by itself, as at a press on an entry of the navigation, and so does the person, by Back. Each such
  * move has a number, and the frame that shows is told. A move in a frame comes with the number that the frame knew
