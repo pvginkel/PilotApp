@@ -139,7 +139,7 @@ class IdleStop:
         if environment.managed_by is None:
             return True
         row = db.get(Environment, env_id)
-        return row is not None and row.use_code is not None
+        return row is not None and row.server_created_at is not None
 
     def _stop_if_unworked(self, env_id: str, used: datetime) -> None:
         client = self._client()

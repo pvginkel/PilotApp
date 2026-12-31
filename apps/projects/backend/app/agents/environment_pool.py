@@ -113,7 +113,9 @@ class EnvironmentPool:
         """The row of the environment the pool's create made from `repo`, in
         the caller's transaction, of use `pool`
         (`EnvironmentService.record_created`)."""
-        return self._environments.record_created(db, created, repo, EnvironmentUse.POOL)
+        row = self._environments.record_created(db, created, repo, EnvironmentUse.POOL)
+        logger.info("Created environment %s from %s, pool", created.env_id, repo)
+        return row
 
     def take(self, db: Session, repo: str) -> Environment | None:
         """A free environment of the pool created from `repo`, taken in the

@@ -183,13 +183,12 @@ class ProgressState(StrEnum):
 
 class EnvironmentUse(StrEnum):
     """A kind of use the server creates an Environment of its own for (DB
-    decision 89): set at the create, never changed. Not the Session Kinds of
-    the Environment, which say what runs there."""
+    decision 89): set at the create, never changed. The store has none: its
+    Store Update names it. Not the Session Kinds of the Environment, which say
+    what runs there."""
 
     POOL = "pool"
     """A work environment of the pool, created from a Work's repository."""
-    STORE = "store"
-    """The store, where Pilot's brain runs."""
 
 
 class StoreUpdateAct(StrEnum):

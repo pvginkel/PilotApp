@@ -28,6 +28,18 @@ def lift(db: Session, update: StoreUpdate) -> None:
     db.flush()
 
 
+def updates(db: Session) -> list[StoreUpdate]:
+    """The record's Store Updates in the order they were made, but the lifted
+    one with which `store_environment` makes a store."""
+    return list(
+        db.scalars(
+            select(StoreUpdate)
+            .where(StoreUpdate.lifted_at.is_distinct_from(StoreUpdate.made_at))
+            .order_by(StoreUpdate.id)
+        )
+    )
+
+
 def pilot(db: Session) -> User:
     """Pilot, the record's agent, who the store's update stops by."""
     return db.scalars(select(User).where(User.kind_code == UserKind.AGENT)).one()

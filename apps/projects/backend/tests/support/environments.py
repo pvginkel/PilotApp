@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from dependency_injector import providers
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.agents.controller_shapes import ControllerEnvironment, ReportedEnvironment
@@ -23,6 +23,7 @@ from app.models import (
     Project,
     StandaloneChat,
     StandaloneChatRun,
+    StoreUpdate,
     User,
 )
 from app.models import Session as AgentSession
@@ -33,6 +34,7 @@ from app.models.reference import (
     ReasoningEffort,
     SessionState,
     StandaloneChatKind,
+    StoreUpdateAct,
     UserKind,
 )
 from app.services.container import ServiceContainer
@@ -310,25 +312,48 @@ def store_environment(
     exempt: bool = True,
     state: str | None = "running",
     seen: bool = True,
+    ago: timedelta = timedelta(days=1),
+    by: StoreUpdate | None = None,
 ) -> Environment:
-    """The row of the store the record names: Pilot's own of use `store`,
-    created from the store's repository as the store's update records the one
-    it creates, as the fleet reports it `state`; not `seen`, no report has
-    reached it."""
+    """The row of the store the record names: Pilot's own, created from the
+    store's repository `ago`, as the fleet reports it `state`; not `seen`, no
+    report has reached it. The Store Update that made it is `by`, or one of its
+    own, lifted at the instant it was made, so that it holds nothing up and
+    stopped nothing. Of two stores the record names the one made last."""
     now = datetime.now(UTC)
+    made_at = now - ago
     row = Environment(
         id=env_id,
         name=name,
         exempt=exempt,
         last_state=state,
         last_seen_at=now if seen else None,
-        use_code=EnvironmentUse.STORE,
-        server_created_at=now - timedelta(days=1),
+        server_created_at=made_at,
         repo=STORE_REPOSITORY,
     )
     db.add(row)
     db.flush()
+    if by is None:
+        by = StoreUpdate(
+            act_code=StoreUpdateAct.CREATE,
+            made_at=made_at,
+            stopped_at=made_at,
+            acted_at=made_at,
+            reconciled_at=made_at,
+            lifted_at=made_at,
+        )
+        db.add(by)
+    by.environment_id = env_id
+    db.flush()
     return row
+
+
+def not_pilots_own(db: Session, store: Environment) -> None:
+    """The row `store_environment` made is a hand-made store's: Pilot created
+    it at no Store Update."""
+    db.execute(delete(StoreUpdate).where(StoreUpdate.environment_id == store.id))
+    store.server_created_at = store.repo = None
+    db.flush()
 
 
 HAND_MADE_STORE = "example-hand-made-store"
@@ -344,11 +369,11 @@ ELSEWHERE = ("hand-made", "lost")
 def store_elsewhere(container: ServiceContainer, db: Session, where: str) -> str:
     """A store that holds a store's Sessions outside the one the record names
     (DB decision 96), its id: `hand-made`, the hand-made store before the
-    first switch, the one `STORE_ENVIRONMENT_ID` names, its row of no use
-    (F170.2), for every service the test builds after this; or `lost`, a
-    store the record named and lost, gone, whose Sessions the `create` that
-    recorded another left in it (P-558). The record's own store is the
-    test's to make."""
+    first switch, the one `STORE_ENVIRONMENT_ID` names, which no Store
+    Update made (F170.2), for every service the test builds after this; or
+    `lost`, a store the record named and lost, gone, whose Sessions the
+    `create` that recorded another left in it (P-558). The record's own store
+    is the test's to make."""
     if where == "hand-made":
         db.add(
             Environment(
@@ -362,7 +387,13 @@ def store_elsewhere(container: ServiceContainer, db: Session, where: str) -> str
         db.flush()
         names_the_store(container, HAND_MADE_STORE)
         return HAND_MADE_STORE
-    store_environment(db, LOST_STORE, name="pilot-store-lost", state=GONE)
+    store_environment(
+        db,
+        LOST_STORE,
+        name="pilot-store-lost",
+        state=GONE,
+        ago=timedelta(days=2),
+    )
     return LOST_STORE
 
 

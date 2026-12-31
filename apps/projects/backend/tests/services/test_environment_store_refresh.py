@@ -6,7 +6,6 @@ The sequence the update then runs is `store_updater/`'s."""
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.agents.environment_upkeep import EnvironmentUpkeep
@@ -24,7 +23,7 @@ from app.services.store_update_service import unlifted
 from tests.support.environments import names_the_store
 from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
-from tests.support.store_updates import hold
+from tests.support.store_updates import hold, updates
 from tests.support.supervisor import Supervise, listening
 
 HOME_LOCAL: ComposedImage = {
@@ -134,10 +133,6 @@ def _under_way(db: Session, kind: str, state: SessionState) -> None:
     db.flush()
 
 
-def _updates(db: Session) -> int:
-    return db.scalar(select(func.count()).select_from(StoreUpdate)) or 0
-
-
 class TestStoreRefresh:
     @pytest.mark.usefixtures("store")
     def test_a_stale_image_at_rest_makes_a_restart_and_hands_it_to_the_update(
@@ -182,7 +177,7 @@ class TestStoreRefresh:
 
         refresh.run(session)
 
-        assert (_updates(session), made) == (0, [])
+        assert (updates(session), made) == ([], [])
 
     @pytest.mark.usefixtures("store")
     @pytest.mark.parametrize("kind", ["job", "chat", "conversation"])
@@ -203,7 +198,7 @@ class TestStoreRefresh:
         with listening(REFRESH_LOGGER) as log:
             refresh.run(session)
 
-        assert (_updates(session), made) == (0, [])
+        assert (updates(session), made) == ([], [])
         assert log.matching(r"The store .*") == [
             f"The store {STORE_ENVIRONMENT_ID}'s images drifted (home-local): its "
             "restart waits for it at rest"
@@ -221,11 +216,11 @@ class TestStoreRefresh:
     ) -> None:
         _store(fake_controller)
         fake_controller.image_drift(STORE_ENVIRONMENT_ID, stale=[HOME_LOCAL])
-        hold(session, act)
+        standing = hold(session, act)
 
         refresh.run(session)
 
-        assert (_updates(session), made) == (1, [])
+        assert (updates(session), made) == ([standing], [])
 
     def test_while_the_record_names_none_it_reads_the_settings_store(
         self,
@@ -260,7 +255,7 @@ class TestStoreRefresh:
 
         rule.run(session)
 
-        assert (fake_controller.calls, _updates(session), made) == ([], 0, [])
+        assert (fake_controller.calls, updates(session), made) == ([], [], [])
 
     @pytest.mark.usefixtures("store")
     def test_a_refresh_owed_for_more_than_a_day_is_logged_at_each_read(

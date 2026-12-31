@@ -1,7 +1,8 @@
 """Revision 0074: Chat's chats on no project, and every Environment's
 repository (DB decisions 93 to 95), over a record as revision 0073 leaves it:
-its downgrade builds 0073's schema in the test's transaction, and its upgrade
-backfills nothing."""
+its downgrade builds 0073's schema in the test's transaction, once revision
+0080's has built the check on the use it drops, and its upgrade backfills
+nothing."""
 
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
@@ -19,6 +20,7 @@ class TestRevision0074:
     def test_its_downgrade_takes_chats_tables_and_its_upgrade_adds_them(
         self, session: DbSession
     ) -> None:
+        run_revision(session, "0080", "downgrade")
         run_revision(session, "0074", "downgrade")
 
         tables = set(inspect(session.connection()).get_table_names())
@@ -35,6 +37,7 @@ class TestRevision0074:
         )
 
         run_revision(session, "0074", "upgrade")
+        run_revision(session, "0080", "upgrade")
 
         context = MigrationContext.configure(session.connection())
         assert compare_metadata(context, app_db.metadata) == []
@@ -42,6 +45,7 @@ class TestRevision0074:
     def test_every_session_keeps_its_project(
         self, session: DbSession, project_session: AgentSession, project: Project
     ) -> None:
+        run_revision(session, "0080", "downgrade")
         run_revision(session, "0074", "downgrade")
 
         run_revision(session, "0074", "upgrade")
@@ -56,6 +60,7 @@ class TestRevision0074:
         """No row of an environment Pilot did not create has one before the
         upgrade; the fleet consumer's next report fills it."""
         environment = reported_environment(session)
+        run_revision(session, "0080", "downgrade")
         run_revision(session, "0074", "downgrade")
 
         run_revision(session, "0074", "upgrade")
@@ -73,6 +78,7 @@ class TestRevision0074:
         environment.repo = "example/Downloads"
         session.flush()
 
+        run_revision(session, "0080", "downgrade")
         run_revision(session, "0074", "downgrade")
 
         assert (

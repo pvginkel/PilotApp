@@ -77,7 +77,10 @@ class TestCreateEnvironment:
             "store": False,
         }
         environment = session.get_one(Environment, "example-env-2")
-        assert (environment.name, environment.use_code) == ("Example-2", None)
+        assert (environment.name, environment.server_created_at) == (
+            "Example-2",
+            None,
+        )
 
     def test_the_store_the_record_names(
         self, client: FlaskClient, session: Session

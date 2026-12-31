@@ -21,27 +21,28 @@ is asked (`lift_requested_at`):
    act its row's:
    - `reset`: the store stopped, reset and started by
      `EnvironmentService.reset`, the store as it stands then
-     (`EnvironmentStore`), its Environment row made first when it has none.
+     (`EnvironmentStore`), its Environment row made first when it has none
+     and named on the update (`environment_id`).
    - `create`: the store it replaces, the one the setting names, stopped,
      and the turns its stop ends waited for; then `pilot-store` created from
-     the store's repository, and recorded as the store in the transaction
-     that takes the create's `202`, which moves every Session of the store it
-     replaces to it, clearing the `controller_session` of each not `ended`,
-     binds what of each use's own named that store to the new one, Chat's
-     chats, and deletes the Save Errors that store holds (`_switch`); then
-     the new
-     store's bring-up awaited. The store it replaced is never started, reset
-     or stopped again. A `create` resumed after its `202` waits on the store
-     it recorded and creates nothing more. With no store to replace, it
-     replaces none.
+     the store's repository, and recorded as the store, by its name on the
+     update, in the transaction that takes the create's `202`, which moves
+     every Session of the store it replaces to it, clearing the
+     `controller_session` of each not `ended`, binds what of each use's own
+     named that store to the new one, Chat's chats, and deletes the Save
+     Errors that store holds (`_switch`); then the new store's bring-up
+     awaited. The store it replaced is never started, reset or stopped again.
+     A `create` resumed after its `202` waits on the store it recorded and
+     creates nothing more. With no store to replace, it replaces none.
    - `restart`, which the server makes when the store's images drift
      (`StoreRefresh`) and which stops nothing: first, under the row's lock,
      the store's work read again (`under_way`), a Session in the store
-     `running` or `starting` lifting the update there
-     with no act, since a start begun just before the update is `starting`,
-     not `held`; else the store restarted onto a new pod with `wait=settled`
-     (`EnvironmentService.restart`), then `acted_at`, and a `manifest` event
-     at its commit asking the store's sidecar for a reconcile.
+     `running` or `starting` lifting the update there with no act, since a
+     start begun just before the update is `starting`, not `held`; else the
+     store named on the update and restarted onto a new pod with
+     `wait=settled` (`EnvironmentService.restart`), then `acted_at`, and a
+     `manifest` event at its commit asking the store's sidecar for a
+     reconcile.
    The step takes a turn across processes (`advisory_turn`): a second
    process's waits for the first's and then finds `acted_at` written, rather
    than stopping the store the first is bringing up or creating a second. A
@@ -113,12 +114,7 @@ from app.engine.bus import ManifestChanged, ProjectChanged
 from app.exceptions import InvalidOperationException
 from app.models import Environment, Item, Project, SaveError, StoreUpdate, User, Work
 from app.models import Session as AgentSession
-from app.models.reference import (
-    EnvironmentUse,
-    SessionState,
-    StoreUpdateAct,
-    UserKind,
-)
+from app.models.reference import SessionState, StoreUpdateAct, UserKind
 from app.services.advisory_turn import advisory_turn
 from app.services.controller_problems import (
     ControllerProblem,
@@ -379,29 +375,34 @@ class StoreUpdater:
                         self._container.engine_bus().emit(ManifestChanged())
 
     def _reset(self, update_id: int) -> None:
-        """The act `reset`: the store as it stands now reset, its row made
-        first when it has none."""
-        with scoped_session(self._container) as db:
-            store = self._stores.store_id(db)
-            if store is None:
-                raise ExternalServiceException("reset the store", NO_STORE)
-            self._environments.ensure_environment(db, store)
+        """The act `reset`: the store as it stands now reset."""
+        store = self._acting_on(update_id, "reset the store")
         self._environments.reset(store, self._claimed)
         logger.info("The store's update %s: reset the store %s", update_id, store)
 
     def _restart(self, update_id: int) -> None:
         """The act `restart` (F172.2): the store as it stands now restarted
-        onto a new pod, its row made first when it has none. It stops no
-        Session: the restart ends the store's controller sessions, and an
-        open chat's or conversation's next message re-creates its own
-        (`RelayService.send`)."""
+        onto a new pod. It stops no Session: the restart ends the store's
+        controller sessions, and an open chat's or conversation's next message
+        re-creates its own (`RelayService.send`)."""
+        store = self._acting_on(update_id, "restart the store")
+        self._environments.restart(store)
+        logger.info("The store's update %s: restarted the store %s", update_id, store)
+
+    def _acting_on(self, update_id: int, operation: str) -> str:
+        """The store as it stands now, its row made first when it has none,
+        and named on the update that is about to act on it.
+
+        Raises:
+            ExternalServiceException: `operation` has no store to act on
+        """
         with scoped_session(self._container) as db:
             store = self._stores.store_id(db)
             if store is None:
-                raise ExternalServiceException("restart the store", NO_STORE)
+                raise ExternalServiceException(operation, NO_STORE)
             self._environments.ensure_environment(db, store)
-        self._environments.restart(store)
-        logger.info("The store's update %s: restarted the store %s", update_id, store)
+            _locked(db, update_id).environment_id = store
+        return store
 
     def _create(self, handle: LoopHandle, update_id: int) -> bool:
         """The act `create` (F170.3; DB 647): the store it replaces stopped
@@ -423,7 +424,7 @@ class StoreUpdater:
                 STORE_REPOSITORY, STORE_NAME, self._claimed
             )
             with scoped_session(self._container) as db:
-                self._switch(db, created)
+                self._switch(db, update_id, created)
             store = created.env_id
         self._environments.settle(store, self._claimed)
         logger.info(
@@ -450,10 +451,13 @@ class StoreUpdater:
             if handle.wait(self._turn_poll):
                 return False
 
-    def _switch(self, db: Session, created: ControllerEnvironment) -> None:
+    def _switch(
+        self, db: Session, update_id: int, created: ControllerEnvironment
+    ) -> None:
         """The transaction that takes the create's `202`, holding the store's
         turn alone, so that no sync call of the store it replaces is under
-        way (`store_turn`): the new store recorded; what of each use's own
+        way (`store_turn`): the new store recorded, its row made and named on
+        the update, by which it is the store; what of each use's own
         names the store it replaces bound to the new one, before the Sessions
         move, Chat's chats (`SessionUse.follow_store`); every Session of the
         store it replaces moved to it, the `controller_session` of each not
@@ -462,8 +466,10 @@ class StoreUpdater:
         (DB 647; decision 89, point 8). A moved chat's or conversation's next
         message resumes its conversation in the new store."""
         store_turn(db, switch=True)
-        self._environments.record_created(
-            db, created, STORE_REPOSITORY, EnvironmentUse.STORE
+        self._environments.record_created(db, created, STORE_REPOSITORY, None)
+        _locked(db, update_id).environment_id = created.env_id
+        logger.info(
+            "Created environment %s from %s, store", created.env_id, STORE_REPOSITORY
         )
         replaced = self._stores.replaced(created.env_id)
         if replaced is None:

@@ -116,7 +116,7 @@ class ClaimStop:
         ):
             return
         due = row.stop_due_at
-        if row.use_code is None and row.started_pod_at is None:
+        if row.server_created_at is None and row.started_pod_at is None:
             if db.scalar(select(starting_there(env_id))):
                 return
             logger.info(
@@ -135,7 +135,10 @@ class ClaimStop:
                 env_id,
                 due.isoformat(),
             )
-        elif row.use_code is None and pod_started_at(environment) != row.started_pod_at:
+        elif (
+            row.server_created_at is None
+            and pod_started_at(environment) != row.started_pod_at
+        ):
             logger.info(
                 "Environment %s no longer runs the pod Pilot's start brought up: "
                 "its claim, due %s, ends with no stop",

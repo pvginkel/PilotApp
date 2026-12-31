@@ -38,15 +38,16 @@ from app.models import (
     Project,
     ProjectMember,
     ProjectTransition,
+    StoreUpdate,
     Turn,
     User,
 )
 from app.models import Session as AgentSession
 from app.models.reference import (
     DocumentRole,
-    EnvironmentUse,
     ProjectState,
     SessionState,
+    StoreUpdateAct,
     TransitionKind,
     TurnCause,
     UserKind,
@@ -132,8 +133,9 @@ class RecordLayer:
     ) -> Environment:
         """An environment Pilot has touched, its row as a report of the
         controller's left it; with `store`, the store the record names, of
-        Pilot's own created from the store's repository, as the store's
-        update records the one it creates, exempt as the store is (F170.1).
+        Pilot's own created from the store's repository, exempt as the store
+        is (F170.1), and the store's update that made it, of act `create` and
+        lifted.
 
         Raises:
             ResourceConflictException: an environment has the id.
@@ -153,11 +155,23 @@ class RecordLayer:
                     f"record {environment_id} as the store",
                     f"the record names the store {recorded} already",
                 )
-            environment.use_code = EnvironmentUse.STORE
             environment.server_created_at = now
             environment.repo = STORE_REPOSITORY
         self.db.add(environment)
         self.db.flush()
+        if store:
+            self.db.add(
+                StoreUpdate(
+                    act_code=StoreUpdateAct.CREATE,
+                    environment_id=environment_id,
+                    made_at=now,
+                    stopped_at=now,
+                    acted_at=now,
+                    reconciled_at=now,
+                    lifted_at=now,
+                )
+            )
+            self.db.flush()
         return environment
 
     def project(self, spec: InventedProjectCreateSchema) -> Project:

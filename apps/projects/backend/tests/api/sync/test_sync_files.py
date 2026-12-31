@@ -302,7 +302,7 @@ class TestSyncGateBySetting:
             assert response.status_code == 200
 
         store = session.get_one(Environment, SETTING_STORE)
-        assert (store.name, store.exempt, store.use_code) == (
+        assert (store.name, store.exempt, store.server_created_at) == (
             SETTING_STORE,
             False,
             None,

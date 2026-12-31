@@ -34,7 +34,7 @@ from tests.services.store_updater.support import (
     _update,
 )
 from tests.support.debriefs import give_debrief
-from tests.support.store_updates import hold, lift, stopped_job
+from tests.support.store_updates import hold, lift, stopped_job, updates
 from tests.support.supervisor import LogWaiter
 from tests.support.working_on import Camp
 
@@ -500,12 +500,9 @@ class TestReconciled:
         updater.reconciled(session, fresh=True)
         clear_after_commit_callbacks()
 
-        assert (
-            session.scalar(
-                select(StoreUpdate.id).where(StoreUpdate.reconciled_at.is_not(None))
-            )
-            is None
-        )
+        assert [
+            made for made in updates(session) if made.reconciled_at is not None
+        ] == []
 
     def test_a_manifest_that_kept_its_shadow_is_no_resets(
         self, updater: StoreUpdater, session: DbSession

@@ -31,26 +31,18 @@ class Environment(db.Model):  # type: ignore[name-defined]
             "repo",
             postgresql_where=text("use_code = 'pool'"),
         ),
-        # At most one store is not gone (DB 645).
-        Index(
-            "ix_environments_store",
-            "use_code",
-            unique=True,
-            postgresql_where=text(
-                "use_code = 'store' AND last_state IS DISTINCT FROM 'gone'"
-            ),
-        ),
         Index(
             "ix_environments_halt_requested_at",
             "halt_requested_at",
             postgresql_where=text("halt_requested_at IS NOT NULL"),
         ),
-        # Pilot's own, and only they, have a use and the server's create, and
-        # each has the repository it was created from; any other has the one
-        # the controller last reported, none until a report (DB 644).
+        # Each of Pilot's own, which alone have the server's create, has the
+        # repository it was created from, and only one of them has a use; any
+        # other has the repository the controller last reported, none until a
+        # report (DB 644).
         CheckConstraint(
-            "(use_code IS NULL) = (server_created_at IS NULL)"
-            " AND (use_code IS NULL OR repo IS NOT NULL)",
+            "(server_created_at IS NULL OR repo IS NOT NULL)"
+            " AND (use_code IS NULL OR server_created_at IS NOT NULL)",
             name="ck_environments_repo",
         ),
         # Only the pool's is ever deleted (DB 242).

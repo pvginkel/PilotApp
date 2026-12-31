@@ -6,6 +6,7 @@ The rules that protect the most: an environment not the pool's is never taken,
 renamed or deleted, nor one a Session holds, a stopped or failed work item's
 among them (`TestTake`, `TestDeleteTimer`)."""
 
+import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -155,12 +156,17 @@ class TestRecordCreated:
         pool: EnvironmentPool,
         fake_controller: ServedFakeController,
         session: Session,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         created = pool.create(REPO, "camp", uuid.uuid4())
         before = datetime.now(UTC)
 
-        pool.record_created(session, created, REPO)
+        with caplog.at_level(logging.INFO, logger="app.agents.environment_pool"):
+            pool.record_created(session, created, REPO)
 
+        assert (
+            f"Created environment {created.env_id} from {REPO}, pool" in caplog.messages
+        )
         row = environment_row(session, created.env_id)
         assert row is not None
         assert (row.use_code, row.name, row.repo, row.exempt, row.last_state) == (

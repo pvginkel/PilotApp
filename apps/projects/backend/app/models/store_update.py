@@ -4,7 +4,7 @@ while unlifted."""
 
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, Identity, Index, Text, text
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Identity, Index, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.extensions import db
@@ -29,6 +29,11 @@ class StoreUpdate(db.Model):  # type: ignore[name-defined]
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     act_code: Mapped[StoreUpdateAct] = mapped_column(STORE_UPDATE_ACT)
+    environment_id: Mapped[str | None] = mapped_column(ForeignKey("environments.id"))
+    """The store the update made, reset or restarted: a `create`'s from the
+    transaction that takes its `202`, any other act's from just before the
+    act. The latest `create`'s is the store the record names
+    (`recorded_store`). None for one that has not come to its act."""
     made_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     stopped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     """When the store's running and starting jobs and chats were stopped by

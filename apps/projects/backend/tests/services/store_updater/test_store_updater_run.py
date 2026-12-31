@@ -203,7 +203,8 @@ class TestRun:
 
         _run(updater)
 
-        assert _update(session, update.id).acted_at is not None
+        reset = _update(session, update.id)
+        assert (reset.acted_at is not None, reset.environment_id) == (True, store.id)
         session.refresh(store)
         assert (store.name, store.exempt) == ("PilotProjects", True)
         assert fake.environment(STORE_ENVIRONMENT_ID).resets == 1
@@ -226,9 +227,10 @@ class TestRun:
 
         _run(updater)
 
-        assert _update(session, update.id).acted_at is not None
+        reset = _update(session, update.id)
+        assert (reset.acted_at is not None, reset.environment_id) == (True, OTHER_ENV)
         row = session.get_one(Environment, OTHER_ENV)
-        assert (row.use_code, row.name) == (None, "Example-2")
+        assert (row.server_created_at, row.name) == (None, "Example-2")
         assert fake.environment(OTHER_ENV).resets == 1
         assert fake.environment(STORE_ENVIRONMENT_ID).resets == 0
 

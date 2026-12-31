@@ -1,7 +1,8 @@
 """Revision 0071: an Environment's use (DB decision 89; 643, 644), over a
 record as revision 0070 leaves it: its downgrade builds 0070's schema in the
-test's transaction, and its upgrade gives every Environment the server created
-the pool's use and any other none, the hand-made store's included."""
+test's transaction, once revision 0080's has given the store its use back, and
+its upgrade gives every Environment the server created the pool's use and any
+other none, the hand-made store's included."""
 
 from datetime import UTC, datetime
 
@@ -23,6 +24,7 @@ class TestRevision0071:
     def test_its_downgrade_takes_the_use_and_its_upgrade_adds_it(
         self, session: DbSession
     ) -> None:
+        run_revision(session, "0080", "downgrade")
         run_revision(session, "0071", "downgrade")
 
         assert "use_code" not in {
@@ -31,6 +33,7 @@ class TestRevision0071:
         }
 
         run_revision(session, "0071", "upgrade")
+        run_revision(session, "0080", "upgrade")
 
         context = MigrationContext.configure(session.connection())
         assert compare_metadata(context, app_db.metadata) == []
@@ -40,6 +43,7 @@ class TestRevision0071:
     ) -> None:
         """`environment` is a row of the controller's report, Pilot's own none."""
         environment = reported_environment(session)
+        run_revision(session, "0080", "downgrade")
         run_revision(session, "0071", "downgrade")
         session.execute(
             text(

@@ -405,13 +405,13 @@ class TestCreate:
 
 
 class TestRecordCreated:
-    @pytest.mark.parametrize("use", list(EnvironmentUse))
+    @pytest.mark.parametrize("use", [EnvironmentUse.POOL, None])
     def test_the_row_is_pilots_own_of_its_use_its_claim_the_creates(
         self,
         environments: EnvironmentService,
         fake_controller: ServedFakeController,
         session: Session,
-        use: EnvironmentUse,
+        use: EnvironmentUse | None,
     ) -> None:
         created = environments.create(REPO, "camp", ClaimedStart(environments))
         before = datetime.now(UTC)
@@ -443,7 +443,7 @@ class TestRecordCreated:
     ) -> None:
         created = environments.create(REPO, "camp", ClaimedStart(environments))
 
-        environments.record_created(session, created, REPO, EnvironmentUse.STORE)
+        environments.record_created(session, created, REPO, None)
         session.rollback()
 
         assert environment_row(session, created.env_id) is None
@@ -470,6 +470,7 @@ class TestSettle:
         (wait,) = fake_controller.calls[1:]
         assert wait.startswith(f"GET /environments/{created.env_id}?wait=settled")
 
+    @pytest.mark.parametrize("use", [EnvironmentUse.POOL, None])
     @pytest.mark.parametrize("elsewhere", ["stopped-and-started", "recreated"])
     def test_one_of_pilots_own_settled_on_another_pod_keeps_its_claim_on_it(
         self,
@@ -477,11 +478,12 @@ class TestSettle:
         fake_controller: ServedFakeController,
         session: Session,
         elsewhere: str,
+        use: EnvironmentUse | None,
     ) -> None:
         # Close-out B1: every pod of Pilot's own is Pilot's (§13.5), one
         # KubeCoder replaced among them.
         created = environments.create(REPO, "camp", ClaimedStart(environments))
-        environments.record_created(session, created, REPO, EnvironmentUse.POOL)
+        environments.record_created(session, created, REPO, use)
         environments.settle(created.env_id, ClaimedStart(environments))
         started, old, _ = claim_of(environment_row(session, created.env_id))
         if elsewhere == "recreated":

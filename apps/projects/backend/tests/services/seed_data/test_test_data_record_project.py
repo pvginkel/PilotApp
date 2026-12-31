@@ -18,10 +18,11 @@ from app.exceptions import (
     ValidationException,
 )
 from app.models import Block, Document, Environment, Project, ProjectTransition, User
-from app.models.reference import DocumentRole, EnvironmentUse, TransitionKind
+from app.models.reference import DocumentRole, TransitionKind
 from app.schemas.testing_record import OPENING_WORDS
 from app.services.container import ServiceContainer
 from app.services.environment_store import STORE_REPOSITORY, recorded_store
+from app.services.store_update_service import unlifted
 from tests.services.seed_data.support import (
     DECISION_TEXT,
     _block,
@@ -48,18 +49,19 @@ class TestEnvironment:
     def test_the_store_is_pilots_own_from_the_stores_repository_and_exempt(
         self, container: ServiceContainer, session: DbSession
     ) -> None:
+        """Made by a store's update that is lifted, so that nothing is held."""
         container.test_data_service().environment(
             "example-store-1", "PilotProjects", store=True
         )
 
         environment = session.get_one(Environment, "example-store-1")
         assert (
-            environment.use_code,
             environment.repo,
             environment.exempt,
             environment.server_created_at is not None,
-        ) == (EnvironmentUse.STORE, STORE_REPOSITORY, True, True)
+        ) == (STORE_REPOSITORY, True, True)
         assert recorded_store(session) == "example-store-1"
+        assert unlifted(session) is None
 
     def test_a_second_store_is_refused(
         self, container: ServiceContainer, store: Environment

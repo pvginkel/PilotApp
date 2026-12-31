@@ -44,7 +44,11 @@ from app.services.supervisor import LoopHandle
 from app.services.turn_end_read_service import TurnEndReadService
 from app.utils.after_commit import clear_after_commit_callbacks
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
-from tests.support.environments import names_the_store, store_environment
+from tests.support.environments import (
+    names_the_store,
+    not_pilots_own,
+    store_environment,
+)
 from tests.support.fake_controller import ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.supervisor import Supervise
@@ -163,10 +167,9 @@ def _store_row(db: DbSession) -> Environment:
 
 def _hand_made(container: ServiceContainer, db: DbSession, store: Environment) -> None:
     """The record names no store: the store's row is the hand-made store's,
-    no use of Pilot's, the one the setting names (F170.2), for every
+    which no update made, the one the setting names (F170.2), for every
     service the test builds after this."""
-    store.use_code = store.server_created_at = store.repo = None
-    db.flush()
+    not_pilots_own(db, store)
     names_the_store(container, STORE_ENVIRONMENT_ID)
 
 

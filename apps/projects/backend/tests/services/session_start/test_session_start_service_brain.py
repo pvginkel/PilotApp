@@ -254,7 +254,7 @@ class TestRunBrain:
             SessionState.RUNNING,
         )
         row = _row(session, OTHER_STORE)
-        assert (row.use_code, row.exempt) == (None, True)
+        assert (row.server_created_at, row.exempt) == (None, True)
 
     def test_a_start_that_finds_no_store_left_fails(
         self,

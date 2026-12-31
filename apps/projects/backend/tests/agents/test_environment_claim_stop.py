@@ -648,6 +648,28 @@ class TestClaimStop:
         assert fake_controller.environment(STORE_ENVIRONMENT_ID).status == "running"
         assert claim_of(environment_row(session, STORE_ENVIRONMENT_ID))[0] is not None
 
+    @pytest.mark.parametrize("pod", ["unknown", "another"])
+    def test_a_store_a_later_create_replaced_is_stopped_whatever_its_pod(
+        self,
+        claims: ClaimStop,
+        fake_controller: ServedFakeController,
+        session: Session,
+        pod: str,
+    ) -> None:
+        # Pilot's own still, whose every pod is Pilot's (§13.5).
+        fake_controller.add_environment(ENV, status="running")
+        row = store_environment(session, ENV, exempt=False, ago=timedelta(days=2))
+        store_environment(session)
+        row.server_started_at = datetime.now(UTC) - timedelta(hours=1)
+        row.started_pod_at = None if pod == "unknown" else row.server_started_at
+        row.stop_due_at = past_due()
+        session.flush()
+
+        claims.run(session)
+
+        assert _stops(fake_controller) == [f"POST /environments/{ENV}/stop"]
+        assert claim_of(environment_row(session)) == NO_CLAIM
+
     @pytest.mark.parametrize("recorded", [False, True])
     def test_the_settings_store_is_never_stopped(
         self,

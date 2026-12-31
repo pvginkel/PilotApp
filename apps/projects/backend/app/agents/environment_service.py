@@ -9,7 +9,7 @@ DB 649). A create, a start or a reset the node's cap refuses is made once more
 after that room is made (F171.5). The claim is `server_started_at`, set when
 Pilot's create, or a start or a reset for the claim's use, scheduled the
 bring-up, and `started_pod_at`, the `pod.startedAt` that bring-up settled on
-(D12; DB 233). An environment Pilot created is its own, its use,
+(D12; DB 233). An environment Pilot created is its own, its
 `server_created_at` and `repo` set (DB 239, 644); the pool's rules are the
 pool's module (`EnvironmentPool`), the store's the store's
 (`EnvironmentStore`). The shutdown timer's deadline, `stop_due_at`, is armed
@@ -254,11 +254,12 @@ class EnvironmentService:
         db: Session,
         created: ControllerEnvironment,
         repo: str,
-        use: EnvironmentUse,
+        use: EnvironmentUse | None,
     ) -> Environment:
         """The row of the environment Pilot's create made from `repo`, in the
-        caller's transaction: Pilot's own, of `use`, its claim taken from the
-        create's `202`, its pod unknown until its bring-up settles."""
+        caller's transaction: Pilot's own, of `use`, None for one that is not
+        the pool's, its claim taken from the create's `202`, its pod unknown
+        until its bring-up settles."""
         now = datetime.now(UTC)
         row = Environment(
             id=created.env_id,
@@ -272,7 +273,6 @@ class EnvironmentService:
         )
         db.add(row)
         db.flush()
-        logger.info("Created environment %s from %s, %s", created.env_id, repo, use)
         return row
 
     def start(self, env_id: str, use: StartUse) -> ControllerEnvironment:
@@ -588,7 +588,7 @@ def _settle_claim(row: Environment, settled: ControllerEnvironment) -> None:
     if row.server_started_at is None:
         return
     pod = pod_started_at(settled)
-    if row.started_pod_at is None or row.use_code is not None:
+    if row.started_pod_at is None or row.server_created_at is not None:
         if pod is None and settled.status in _AT_REST:
             logger.info(
                 "Environment %s settled %s with no pod of Pilot's start: its "

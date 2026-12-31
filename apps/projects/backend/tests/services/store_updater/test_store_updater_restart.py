@@ -141,7 +141,8 @@ class TestRestart:
         restarted = _update(session, update.id)
         assert (restarted.acted_at is not None, restarted.error) == (True, None)
         row = session.get_one(Environment, OTHER_ENV)
-        assert (row.use_code, row.name) == (None, "Example-2")
+        assert (row.server_created_at, row.name) == (None, "Example-2")
+        assert restarted.environment_id == OTHER_ENV
         assert [call for call in fake.calls if "/restart" in call] == [
             f"POST /environments/{OTHER_ENV}/restart?wait=settled&waitMs=3600000"
         ]

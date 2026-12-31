@@ -198,7 +198,7 @@ class TestSyncService:
         _sync(container).admit(BEARER, STORE_ENVIRONMENT_ID, "2")
 
         assert session.scalars(select(Environment)).all() == [store]
-        assert (store.name, store.use_code) == (STORE_ENVIRONMENT_ID, "store")
+        assert store.name == STORE_ENVIRONMENT_ID
 
     def test_admit_with_a_controller_leaves_an_environment_a_report_has_reached(
         self,
@@ -876,7 +876,7 @@ class TestSyncServiceBySetting:
         _sync(container).admit(BEARER, SETTING_STORE, "2")
 
         store = session.get_one(Environment, SETTING_STORE)
-        assert (store.name, store.exempt, store.use_code) == (
+        assert (store.name, store.exempt, store.server_created_at) == (
             SETTING_STORE,
             False,
             None,

@@ -1,6 +1,7 @@
 """The store's update's act `create`: the create of `pilot-store` where the record names no store, with the switch of the store's work to it (F170.3 to F170.5; DB 647)."""
 
 import json
+import logging
 from datetime import UTC, datetime
 
 import pytest
@@ -13,7 +14,6 @@ from app.database import scoped_session
 from app.models import Chat, Environment, Project, SaveError, User
 from app.models.reference import (
     CloseCause,
-    EnvironmentUse,
     ErrorKind,
     SessionState,
     StoreUpdateAct,
@@ -84,6 +84,7 @@ class TestCreate:
         session: DbSession,
         camp: Project,
         store: Environment,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         _hand_made(container, session, store)
         store.server_started_at = datetime.now(UTC)
@@ -128,15 +129,20 @@ class TestCreate:
         kept = _save_error(session, OTHER_ENV)
         update = hold(session, StoreUpdateAct.CREATE)
 
-        _run(updater)
+        with caplog.at_level(logging.INFO, logger="app.services.store_updater"):
+            _run(updater)
 
         created = _created(session)
         assert (created.use_code, created.repo, created.name) == (
-            EnvironmentUse.STORE,
+            None,
             STORE_REPOSITORY,
             STORE_NAME,
         )
         assert created.server_created_at is not None
+        assert (
+            f"Created environment {created.id} from {STORE_REPOSITORY}, store"
+            in caplog.messages
+        )
         made = fake.environment(created.id)
         assert (made.repo, made.name, made.managed_by, made.status) == (
             STORE_REPOSITORY,
@@ -163,8 +169,9 @@ class TestCreate:
         replaced = fake.environment(STORE_ENVIRONMENT_ID)
         assert (replaced.status, replaced.resets) == ("stopped", 0)
         session.refresh(store)
-        assert (store.use_code, store.server_started_at) == (None, None)
+        assert store.server_started_at is None
         update = _update(session, update.id)
+        assert update.environment_id == created.id
         assert update.stopped_at is not None and update.acted_at is not None
         assert update.stopped_at < update.acted_at
         assert (update.reconciled_at, update.error) == (None, None)
@@ -188,8 +195,11 @@ class TestCreate:
 
         _run(updater)
 
-        assert _update(session, update.id).acted_at is not None
-        assert _created(session).use_code == EnvironmentUse.STORE
+        made = _update(session, update.id)
+        assert (made.acted_at is not None, made.environment_id) == (
+            True,
+            _created(session).id,
+        )
         assert fake.environment(STORE_ENVIRONMENT_ID).status == "running"
         assert [call for call in fake.calls if call.endswith("/stop")] == []
 
@@ -252,15 +262,15 @@ class TestCreate:
             repo=STORE_REPOSITORY,
             status="running",
         )
+        update = hold(session, StoreUpdateAct.CREATE)
+        update.stopped_at = datetime.now(UTC)
         store_environment(
             session,
             "pvginkel-pilotprojects-7d40c1",
             name=STORE_NAME,
             state="provisioning",
+            by=update,
         )
-        update = hold(session, StoreUpdateAct.CREATE)
-        update.stopped_at = datetime.now(UTC)
-        session.flush()
 
         _run(updater)
 
@@ -366,6 +376,32 @@ class TestCreate:
         assert _created(session).id == created
         assert fake.calls.count("POST /environments") == 1
 
+    def test_a_create_whose_store_is_lost_before_it_came_up_makes_another_and_names_it(
+        self,
+        updater: StoreUpdater,
+        fake: ServedFakeController,
+        session: DbSession,
+        store: Environment,
+    ) -> None:
+        store.last_state = GONE
+        session.flush()
+        fake.settle_creates("error")
+        update = hold(session, StoreUpdateAct.CREATE)
+        with pytest.raises(EnvironmentStartFailed):
+            _run(updater)
+        lost = _created(session)
+        fake.remove_environment(lost.id)
+        lost.last_state = GONE
+        session.flush()
+        fake.settle_creates("running")
+
+        _run(updater)
+
+        created = _created(session)
+        assert created.id != lost.id
+        made = _update(session, update.id)
+        assert (made.acted_at is not None, made.environment_id) == (True, created.id)
+
     def test_a_later_reset_resets_the_new_store_never_the_one_it_replaced(
         self,
         container: ServiceContainer,
@@ -386,8 +422,9 @@ class TestCreate:
 
         _run(updater)
 
-        assert _update(session, reset.id).acted_at is not None
         new = _created(session).id
+        made = _update(session, reset.id)
+        assert (made.acted_at is not None, made.environment_id) == (True, new)
         assert fake.environment(new).resets == 1
         assert all(STORE_ENVIRONMENT_ID not in call for call in fake.calls[calls:])
 

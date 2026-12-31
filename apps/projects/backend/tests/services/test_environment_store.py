@@ -3,6 +3,7 @@ DB 645); and which Sessions are in it, to the store's acts (DB decision
 96)."""
 
 import uuid
+from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
@@ -11,10 +12,15 @@ from app.agents.environment_service import GONE
 from app.app_config import AppSettings
 from app.models import Environment, Project
 from app.models import Session as AgentSession
-from app.models.reference import SessionState
+from app.models.reference import SessionState, StoreUpdateAct
 from app.services.container import ServiceContainer
 from app.services.environment_store import EnvironmentStore, recorded_store
-from tests.support.environments import pool_environment, store_environment
+from tests.support.environments import (
+    pool_environment,
+    reported_environment,
+    store_environment,
+)
+from tests.support.store_updates import hold, lift
 
 RECORDED = "example-store-1"
 SETTING = "example-store-2"
@@ -22,8 +28,40 @@ LOST = "example-store-3"
 
 
 class TestRecordedStore:
-    def test_the_store_of_use_store_not_gone(self, session: DbSession) -> None:
+    def test_the_store_the_latest_create_made(self, session: DbSession) -> None:
+        """A store the record lost keeps its row and its update beside it."""
         store_environment(session, RECORDED)
+        store_environment(session, LOST, state=GONE, ago=timedelta(days=2))
+
+        assert recorded_store(session) == RECORDED
+
+    def test_the_latest_create_made_it_whatever_was_made_before(
+        self, session: DbSession
+    ) -> None:
+        store_environment(session, RECORDED)
+        store_environment(session, LOST, ago=timedelta(days=2))
+
+        assert recorded_store(session) == RECORDED
+
+    def test_none_once_the_latest_creates_is_gone(self, session: DbSession) -> None:
+        """No store made before it is the store again."""
+        store_environment(session, RECORDED, state=GONE)
+        store_environment(session, LOST, ago=timedelta(days=2))
+
+        assert recorded_store(session) is None
+
+    def test_an_update_of_another_act_names_no_store(self, session: DbSession) -> None:
+        """A `reset` names the store it reset, the setting's here, and makes it
+        none of the record's."""
+        _reset_once(session, SETTING)
+
+        assert recorded_store(session) is None
+
+    def test_a_create_that_has_made_none_leaves_the_store_as_it_is(
+        self, session: DbSession
+    ) -> None:
+        store_environment(session, RECORDED)
+        hold(session, StoreUpdateAct.CREATE)
 
         assert recorded_store(session) == RECORDED
 
@@ -41,6 +79,15 @@ class TestRecordedStore:
         store_environment(session, RECORDED, state=None, seen=False)
 
         assert recorded_store(session) == RECORDED
+
+
+def _reset_once(db: DbSession, env_id: str) -> None:
+    """The environment on the record, a hand-made store that a Store Update of
+    act `reset`, lifted since, reset."""
+    reported_environment(db, env_id)
+    update = hold(db)
+    update.environment_id = env_id
+    lift(db, update)
 
 
 class TestEnvironmentStore:
@@ -90,6 +137,21 @@ class TestEnvironmentStore:
         assert stores.is_a_store(session, SETTING)
         assert not stores.is_a_store(session, "example-env-3")
 
+    def test_what_a_create_made_was_a_store_gone_or_not_and_so_is_the_settings(
+        self, session: DbSession
+    ) -> None:
+        store_environment(session, RECORDED)
+        store_environment(session, LOST, state=GONE, ago=timedelta(days=2))
+        _reset_once(session, SETTING)
+        pool = pool_environment(session).id
+
+        for stores, was in (
+            (EnvironmentStore(SETTING), {RECORDED, LOST, SETTING}),
+            (EnvironmentStore(""), {RECORDED, LOST}),
+        ):
+            asked = (RECORDED, LOST, SETTING, pool)
+            assert {env for env in asked if stores.was_a_store(session, env)} == was
+
 
 class TestReplaced:
     """The store a create replaces: the setting's (DB 647)."""
@@ -138,12 +200,12 @@ class TestInStore:
     def test_it_runs_in_the_records_store_the_settings_or_one_the_record_lost(
         self, container: ServiceContainer, session: DbSession, project: Project
     ) -> None:
-        """The hand-made store's row has no use (F170.2); a store the record
+        """No update made the hand-made store (F170.2); a store the record
         named and lost keeps its Sessions when a create records another
         (P-558)."""
         store_environment(session, RECORDED)
         session.add(Environment(id=SETTING, name="Hand-made", exempt=True))
-        store_environment(session, LOST, name="pilot-store-lost", state=GONE)
+        store_environment(session, LOST, state=GONE, ago=timedelta(days=2))
         recorded = _session(session, project, "job", RECORDED)
         hand_made = _session(session, project, "chat", SETTING)
         lost = _session(session, project, "conversation", LOST)
@@ -155,11 +217,13 @@ class TestInStore:
             lost.id,
         }
 
-    def test_with_no_setting_an_environment_of_no_use_is_none_of_it(
+    def test_with_no_setting_an_environment_no_create_made_is_none_of_it(
         self, container: ServiceContainer, session: DbSession, project: Project
     ) -> None:
-        session.add(Environment(id=SETTING, name="Hand-made", exempt=True))
-        session.flush()
+        """One a `reset` acted on while the setting named it among them, and
+        beside a `create` that has made none yet."""
+        _reset_once(session, SETTING)
+        hold(session, StoreUpdateAct.CREATE)
         _session(session, project, "job", SETTING)
 
         assert _in_store(session, container, EnvironmentStore("")) == set()

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session as DbSession
 from app.models import StoreUpdate
 from app.models.reference import StoreUpdateAct
 from tests.support.database import violated_constraint
+from tests.support.environments import reported_environment
 
 MADE_AT = datetime(2026, 10, 13, 6, 2, 11, tzinfo=UTC)
 
@@ -35,6 +36,41 @@ class TestStoreUpdate:
         )
 
         session.flush()
+
+    def test_updates_name_the_store_they_acted_on(self, session: DbSession) -> None:
+        """One store of several, and none for one that hasn't come to its act."""
+        store = reported_environment(session)
+        for days, act in enumerate((StoreUpdateAct.CREATE, StoreUpdateAct.RESTART)):
+            made_at = MADE_AT + timedelta(days=days)
+            session.add(
+                StoreUpdate(
+                    act_code=act,
+                    environment_id=store.id,
+                    made_at=made_at,
+                    lifted_at=made_at + timedelta(minutes=2),
+                )
+            )
+        waiting = StoreUpdate(
+            act_code=StoreUpdateAct.RESET, made_at=MADE_AT + timedelta(days=2)
+        )
+        session.add(waiting)
+        session.flush()
+        session.expire(waiting)
+
+        assert waiting.environment_id is None
+
+    def test_an_update_names_an_environment_of_the_record(
+        self, session: DbSession
+    ) -> None:
+        session.add(
+            StoreUpdate(
+                act_code=StoreUpdateAct.CREATE,
+                environment_id="example-store-1",
+                made_at=MADE_AT,
+            )
+        )
+
+        assert violated_constraint(session) == "store_updates_environment_id_fkey"
 
     def test_an_update_has_its_act(self, session: DbSession) -> None:
         session.add(StoreUpdate(made_at=MADE_AT))

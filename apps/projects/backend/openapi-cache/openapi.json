@@ -7323,7 +7323,7 @@
           },
           "store": {
             "default": false,
-            "description": "Whether it is the store: Pilot's own of use `store`, as the store's update records the store it creates, exempt from the node's cap",
+            "description": "Whether it is the store: Pilot's own, made by a store's update that is lifted, exempt from the node's cap",
             "title": "Store",
             "type": "boolean"
           }

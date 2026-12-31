@@ -31,7 +31,7 @@ from tests.support.fake_controller import (
     give_client,
 )
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
-from tests.support.store_updates import stopped_job
+from tests.support.store_updates import stopped_job, updates
 
 URI = "postgresql+psycopg://pilot:s3cret-password@db.test/pilot?sslmode=prefer"
 
@@ -174,7 +174,7 @@ def _created(db: Session) -> Step:
     """The stand-in server's switch: the store its create made recorded."""
 
     def record(update: StoreUpdate) -> None:
-        store_environment(db, CREATED)
+        store_environment(db, CREATED, by=update)
 
     return record
 
@@ -243,7 +243,7 @@ class TestUpdateStore:
 
         handle_update_store(cli_app, lift=False, wait=False, sleep=_no_sleep)
 
-        update = session.scalars(select(StoreUpdate)).one()
+        [update] = updates(session)
         assert unlifted(session) is update
         assert capsys.readouterr().out == _made(update)
 
@@ -265,7 +265,7 @@ class TestUpdateStore:
 
         handle_update_store(cli_app, lift=False, wait=True, sleep=server.sleep)
 
-        update = session.scalars(select(StoreUpdate)).one()
+        [update] = updates(session)
         assert server.sleeps == [POLL_SECONDS] * 5
         assert capsys.readouterr().out == (
             _made(update)
@@ -299,7 +299,7 @@ class TestUpdateStore:
 
         handle_update_store(cli_app, lift=False, wait=True, sleep=server.sleep)
 
-        update = session.scalars(select(StoreUpdate)).one()
+        [update] = updates(session)
         assert update.act_code == StoreUpdateAct.CREATE
         assert capsys.readouterr().out == (
             f"Update made at {utc_time(update.made_at)}, the store's create, "
@@ -602,7 +602,7 @@ class TestUpdateStore:
 
         handle_update_store(cli_app, lift=False, wait=True, sleep=server.sleep)
 
-        update = session.scalars(select(StoreUpdate)).one()
+        [update] = updates(session)
         failed = "The update's last attempt failed, the server tries again: "
         assert capsys.readouterr().out == (
             _made(update)

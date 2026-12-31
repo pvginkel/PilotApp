@@ -271,6 +271,17 @@ class TestIdleStop:
 
         assert fake_controller.calls == [LISTED]
 
+    def test_a_store_a_later_create_replaced_is_stopped_as_pilots_own(
+        self, idle: IdleStop, fake_controller: ServedFakeController, session: Session
+    ) -> None:
+        _unused_for(fake_controller, managed_by=CLIENT_NAME)
+        store_environment(session, ENV, exempt=False, ago=timedelta(days=2))
+        store_environment(session)
+
+        idle.run(session)
+
+        assert _stops(fake_controller) == [f"POST /environments/{ENV}/stop"]
+
     @pytest.mark.parametrize("recorded", [False, True])
     def test_the_settings_store_is_never_stopped(
         self,

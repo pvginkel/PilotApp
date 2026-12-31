@@ -66,8 +66,8 @@ class InventedEnvironmentSchema(BaseModel):
     store: bool = Field(
         default=False,
         description=(
-            "Whether it is the store: Pilot's own of use `store`, as the store's"
-            " update records the store it creates, exempt from the node's cap"
+            "Whether it is the store: Pilot's own, made by a store's update that is"
+            " lifted, exempt from the node's cap"
         ),
     )
 

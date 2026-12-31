@@ -2,13 +2,14 @@
 conversation and job, and whose sidecar syncs the record's tree (design 6
 decision 2; F170.2; DB 645, 647).
 
-The record names it: the one Environment of use `store` not gone. While the
-record names none, the store is the environment `STORE_ENVIRONMENT_ID` names,
-the hand-made store until the switch; with neither, there is no store. Every
-reader asks for it at its use and keeps nothing: the record's store is
-recorded at run time, in whichever process makes the switch, the store's
-update of act `create` (`StoreUpdater`). The store a `create` replaces is the
-one the setting names, and the server never starts, resets or stops it again.
+The record names it: the Environment the latest Store Update of act `create`
+made, unless that is gone. While the record names none, the store is the
+environment `STORE_ENVIRONMENT_ID` names, the hand-made store until the switch;
+with neither, there is no store. Every reader asks for it at its use and keeps
+nothing: the record's store is recorded at run time, in whichever process makes
+the switch, the store's update of act `create` (`StoreUpdater`). The store a
+`create` replaces is the one the setting names, and the server never starts,
+resets or stops it again.
 
 The switch's transaction holds the store's turn alone, and every sync call
 holds it beside the others from before it reads the store to its commit
@@ -37,9 +38,9 @@ from sqlalchemy import (
 from sqlalchemy.orm import Session
 
 from app.agents.environment_service import GONE
-from app.models import Environment
+from app.models import Environment, StoreUpdate
 from app.models import Session as AgentSession
-from app.models.reference import EnvironmentUse
+from app.models.reference import StoreUpdateAct
 
 if TYPE_CHECKING:
     from app.services.session_use import SessionUse
@@ -58,14 +59,18 @@ STORE_LOCK = 645
 
 
 def recorded_store(db: Session) -> str | None:
-    """The id of the store the record names, the Environment of use `store`
-    not gone; None while it names none."""
-    return db.scalar(
-        select(Environment.id).where(
-            Environment.use_code == EnvironmentUse.STORE,
-            Environment.last_state.is_distinct_from(GONE),
-        )
-    )
+    """The id of the store the record names, the Environment the latest Store
+    Update of act `create` made, unless that is gone; None while it names
+    none. An update that has made none yet, or never did, names no store, and
+    leaves the one before it the store."""
+    made = db.execute(
+        select(Environment.id, Environment.last_state)
+        .join(StoreUpdate, StoreUpdate.environment_id == Environment.id)
+        .where(StoreUpdate.act_code == StoreUpdateAct.CREATE)
+        .order_by(StoreUpdate.made_at.desc(), StoreUpdate.id.desc())
+        .limit(1)
+    ).one_or_none()
+    return None if made is None or made.last_state == GONE else made.id
 
 
 def store_turn(db: Session, *, switch: bool = False) -> None:
@@ -112,8 +117,9 @@ class EnvironmentStore:
         decision 96): it runs in an Environment that is or was the store
         (`was_a_store`), or it holds none and its use's start takes the store
         (`SessionUse.takes_store`; design 7 decision 8)."""
-        stores = select(Environment.id).where(
-            Environment.use_code == EnvironmentUse.STORE
+        stores = select(StoreUpdate.environment_id).where(
+            StoreUpdate.act_code == StoreUpdateAct.CREATE,
+            StoreUpdate.environment_id.is_not(None),
         )
         runs: ColumnElement[bool] = AgentSession.environment_id.in_(stores)
         if self._setting:
@@ -129,16 +135,16 @@ class EnvironmentStore:
     def was_a_store(self, db: Session, env_id: str) -> bool:
         """Whether `env_id` is or was the store, as the store's acts read a
         Session's Environment (`in_store`): the one the setting names, the
-        hand-made store, whose row has no use, or one of use `store`, gone or
-        not. A store the record named and lost keeps its Sessions when a
-        `create` records another, which moves the setting's alone
-        (`replaced`)."""
+        hand-made store, which no update made, or one a Store Update of act
+        `create` made, gone or not. A store the record named and lost keeps
+        its Sessions when a `create` records another, which moves the
+        setting's alone (`replaced`)."""
         return env_id == self._setting or bool(
             db.scalar(
                 select(
                     exists().where(
-                        Environment.id == env_id,
-                        Environment.use_code == EnvironmentUse.STORE,
+                        StoreUpdate.environment_id == env_id,
+                        StoreUpdate.act_code == StoreUpdateAct.CREATE,
                     )
                 )
             )
