@@ -1,22 +1,32 @@
-"""The tiny app's page server, as `python -m tests.support.tiny_site`: the browser suite runs one
+"""The tiny app's servers, as `python -m tests.support.tiny_site`: the browser suite runs them
 beside each Core and its shell.
 
 One page serves for every app of the suite's list, at `/ui/<app>/`, so that there is more than
-one, and each can go wrong by itself. `PUT /testing/<app>` says how an app answers from there
-on:
+one, and each can go wrong by itself. The harbour alone has a backend (`tiny_app.py`), which
+keeps logs, each with a channel of its own, `harbour/<name>/log`. Its page reads them at
+`/api/harbour/ui/logs/<name>`.
+
+`PUT /testing/<app>` says how an app answers from there on:
 
 - `well`, as each does until a test says something else.
 - `not`: its page server has only an error to show, as nginx has while an app is away.
-- `late`: whoever asks waits until a test says something else, which is the answer then."""
+- `late`: whoever asks waits until a test says something else, which is the answer then.
+
+What a test has the harbour's backend do is under `/testing/harbour/`: a line written in a log,
+and its end and a new start, as in a roll."""
 
 import argparse
 import threading
-from collections import defaultdict
+import time
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Literal, get_args
 
+import httpx
 from flask import Flask, Response, request, send_from_directory
 from werkzeug.serving import run_simple
+
+from tests.support.tiny_app import CLIENT, HARBOUR, TinyApp
 
 type Answers = Literal["well", "not", "late"]
 
@@ -63,7 +73,56 @@ class Manners:
             return self._now[app] == "well"
 
 
-def tiny_site(page: Path) -> Flask:
+class Harbour:
+    """Its backend, for as long as the process is there."""
+
+    def __init__(self, core: str) -> None:
+        self._core = core
+        self._app: TinyApp | None = None
+        self._lines: Counter[str] = Counter()
+        # Of the two above, and so that the pages hear of the lines in their order.
+        self._one_at_a_time = threading.Lock()
+
+    def begin(self) -> None:
+        """Start it, once Core is there and its Keycloak knows it. The browser suite starts
+        its Core behind this."""
+        service = dict(zip(("client_id", "client_secret"), CLIENT, strict=True))
+        address = f"{self._core}/api/core/testing/keycloak/services"
+        while True:
+            try:
+                httpx.post(address, json={**service, "roles": ["editor"]})
+                break
+            except httpx.TransportError:
+                time.sleep(0.2)
+        self.roll()
+
+    def roll(self) -> None:
+        with self._one_at_a_time:
+            if self._app is not None:
+                self._app.stop()
+            self._app = TinyApp(self._core)
+            self._app.start()
+
+    def is_connected(self) -> bool:
+        """Whether its web socket to Core is open."""
+        return self._app is not None and self._app.channels.is_open
+
+    def write(self, name: str) -> int:
+        """Write a line in a log, and tell the pages. Gives how many it has now."""
+        with self._one_at_a_time:
+            self._lines[name] += 1
+            lines = self._lines[name]
+            assert self._app is not None
+            self._app.channels.send(
+                f"{HARBOUR}/{name}/log", "log_grew", {"up_to": lines}
+            )
+            return lines
+
+    def lines(self, name: str) -> int:
+        return self._lines[name]
+
+
+def tiny_site(page: Path, harbour: Harbour) -> Flask:
     """`page` is the folder with the page as it was built: `page.js` and `page.css`."""
     site = Flask(__name__)
     manners = Manners()
@@ -76,6 +135,25 @@ def tiny_site(page: Path) -> Flask:
         if path.startswith("assets/"):
             return send_from_directory(page.resolve(), path.removeprefix("assets/"))
         return Response(_PAGE.format(app=app))
+
+    @site.get("/api/harbour/ui/logs/<name>")
+    def its_log(name: str) -> tuple[dict[str, int], int]:
+        if not manners.answers(HARBOUR):
+            return {}, 502
+        return {"lines": harbour.lines(name)}, 200
+
+    @site.post("/testing/harbour/logs/<name>")
+    def its_new_line(name: str) -> dict[str, int]:
+        return {"lines": harbour.write(name)}
+
+    @site.post("/testing/harbour/roll")
+    def its_roll() -> tuple[str, int]:
+        harbour.roll()
+        return "", 204
+
+    @site.get("/testing/harbour/connected")
+    def its_web_socket() -> tuple[str, int]:
+        return "", 204 if harbour.is_connected() else 503
 
     @site.put("/testing/<app>")
     def its_manners(app: str) -> tuple[str, int]:
@@ -95,5 +173,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--page", type=Path, required=True)
+    parser.add_argument("--core", required=True, help="Where its Core is, or will be")
     args = parser.parse_args()
-    run_simple("127.0.0.1", args.port, tiny_site(args.page), threaded=True)
+    harbour = Harbour(args.core)
+    threading.Thread(target=harbour.begin, daemon=True).start()
+    run_simple("127.0.0.1", args.port, tiny_site(args.page, harbour), threaded=True)

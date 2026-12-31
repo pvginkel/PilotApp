@@ -12,7 +12,7 @@ import { startTinySite } from './tiny-app';
 export interface AppServices {
   /** Settings of the worker's frontend server. */
   readonly frontendEnv: NodeJS.ProcessEnv;
-  /** Where the tiny app's page server is told how each app answers. */
+  /** Where the tiny app is told how each app answers, and what the harbour's backend does. */
   readonly tinySiteUrl: string;
   dispose(): Promise<void>;
 }
@@ -24,7 +24,7 @@ type StartAppServices = (options: {
 }) => Promise<AppServices>;
 
 /** The app's services of a worker whose backend is to serve at `backendUrl`: it does not yet. */
-export const startAppServices: StartAppServices = async ({ workerIndex, logs }) => {
-  const site = await startTinySite({ workerIndex, logs });
+export const startAppServices: StartAppServices = async ({ workerIndex, backendUrl, logs }) => {
+  const site = await startTinySite({ workerIndex, coreUrl: backendUrl, logs });
   return { frontendEnv: { APPS_URL: site.url }, tinySiteUrl: site.url, dispose: site.dispose };
 };

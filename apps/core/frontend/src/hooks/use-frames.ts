@@ -23,6 +23,8 @@ export interface AppFrame {
   askWay?: AskWay;
   /** Which of its frames this is, from 1: another one takes its place where the page in it was not the app's. */
   attempt: number;
+  /** Whether its page has a call under way for so long that the connection counts as slow. */
+  slow: boolean;
 }
 
 export interface Frames {
@@ -33,6 +35,8 @@ export interface Frames {
   opened: (app: ListedApp, askWay: AskWay) => void;
   /** It is late with that. */
   late: (app: ListedApp) => void;
+  /** Its page says whether a call of its own is slow. */
+  slow: (app: ListedApp, slow: boolean) => void;
   /** Puts a new frame in the place of an app's, which stands as it did unless `standing` says how. */
   again: (app: ListedApp, standing?: Standing) => void;
 }
@@ -44,15 +48,18 @@ export function useFrames(): Frames {
   const app = appAt(place.href);
   const shown = all.find((frame) => frame.app === app);
   if (app !== undefined && shown?.place !== place) {
-    setAll(shown ? all.map((frame) => (frame === shown ? { ...frame, place } : frame)) : [...all, { app, place, standing: 'opening', attempt: 1 }]);
+    setAll(shown ? all.map((frame) => (frame === shown ? { ...frame, place } : frame)) : [...all, { app, place, standing: 'opening', attempt: 1, slow: false }]);
   }
   const change = (app: ListedApp, part: (frame: AppFrame) => Partial<AppFrame>) =>
     setAll((all) => all.map((frame) => (frame.app === app ? { ...frame, ...part(frame) } : frame)));
   return {
     all,
     shown,
-    opened: (app, askWay) => change(app, () => ({ standing: 'open', askWay })),
+    // What a page said before is that of another page, as one that was loaded again in the same frame.
+    opened: (app, askWay) => change(app, () => ({ standing: 'open', askWay, slow: false })),
     late: (app) => change(app, () => ({ standing: 'silent' })),
-    again: (app, standing) => change(app, (frame) => ({ attempt: frame.attempt + 1, standing: standing ?? frame.standing, askWay: undefined })),
+    slow: (app, slow) => change(app, () => ({ slow })),
+    again: (app, standing) =>
+      change(app, (frame) => ({ attempt: frame.attempt + 1, standing: standing ?? frame.standing, askWay: undefined, slow: false })),
   };
 }

@@ -15,6 +15,8 @@ class TinyPage {
   /** Whether it is on a phone, and how wide its window was as it drew first. */
   readonly screen: Locator;
   readonly words: Locator;
+  /** Whether the shell says that the page's stream stands. */
+  readonly stream: Locator;
   readonly inside: FrameLocator;
 
   constructor(page: Page, app: string) {
@@ -27,6 +29,23 @@ class TinyPage {
     this.shown = this.inside.getByTestId('tiny.shown');
     this.screen = this.inside.getByTestId('tiny.screen');
     this.words = this.inside.getByTestId('tiny.words');
+    this.stream = this.inside.getByTestId('tiny.stream');
+  }
+
+  /** What it says of the harbour's log of this name, in each part of it that follows the log. */
+  log(name: string): Locator {
+    return this.inside.getByTestId(`tiny.log.${name}`);
+  }
+
+  /** What it says of the many logs whose names begin so. */
+  many(name: string): Locator {
+    return this.inside.getByTestId(`tiny.many.${name}`);
+  }
+
+  /** Has another part of the page follow the log, or many whose names begin so. */
+  async follow(name: string, { many = false } = {}): Promise<void> {
+    await this.inside.getByTestId('tiny.log-name').fill(name);
+    await this.inside.getByRole('button', { name: many ? 'Follow 400' : 'Follow', exact: true }).click();
   }
 
   link(name: string): Locator {
@@ -113,6 +132,19 @@ export class FramesPage {
   async answers(app: App, answers: Answers): Promise<void> {
     const response = await this.page.request.put(`${this.siteUrl}/testing/${app}`, { data: { answers } });
     expect(response.status()).toBe(204);
+  }
+
+  /** The harbour writes a line in its log of this name, and tells the pages; how many it has now. */
+  async write(name: string): Promise<number> {
+    const response = await this.page.request.post(`${this.siteUrl}/testing/harbour/logs/${name}`);
+    expect(response.status()).toBe(200);
+    return ((await response.json()) as { lines: number }).lines;
+  }
+
+  /** The harbour's backend ends and starts anew, by which Core ends every page's stream. */
+  async roll(): Promise<void> {
+    expect((await this.page.request.post(`${this.siteUrl}/testing/harbour/roll`)).status()).toBe(204);
+    await expect.poll(async () => (await this.page.request.get(`${this.siteUrl}/testing/harbour/connected`)).status()).toBe(204);
   }
 
   async answerWell(): Promise<void> {

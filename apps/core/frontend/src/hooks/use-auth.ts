@@ -8,21 +8,27 @@ import { toApiError } from '@/lib/api/api-error';
 import { signIn } from '@/lib/api/fetch-extensions';
 import { api } from '@/lib/api/generated/client';
 import { authStateOf, type AuthState } from '@/lib/auth-state';
+import { queryClient } from '@/lib/query-client';
 import { useUiStateInstrumentation } from '@/lib/test/ui-state';
 
-async function readSignedIn() {
-  const { data, error, response } = await api.GET('/api/core/ui/auth/self');
-  if (data === undefined) throw toApiError(error, response.status);
-  signIn.dueIn(data.renew_in);
-  return data;
-}
+const SIGNED_IN = {
+  queryKey: ['getAuthSelf'],
+  queryFn: async () => {
+    const { data, error, response } = await api.GET('/api/core/ui/auth/self');
+    if (data === undefined) throw toApiError(error, response.status);
+    signIn.dueIn(data.renew_in);
+    return data;
+  },
+  // Whoever asks has a way of their own to ask again: the gate its Retry.
+  retry: false,
+};
+
+/** Reads it anew, outside a component. */
+export const readWhoIsSignedIn = () => queryClient.fetchQuery({ ...SIGNED_IN, staleTime: 0 });
 
 export function useAuth(): { state: AuthState; readAgain: () => void } {
   const { data, error, isLoading, refetch } = useQuery({
-    queryKey: ['getAuthSelf'],
-    queryFn: readSignedIn,
-    // The gate has a Retry of its own.
-    retry: false,
+    ...SIGNED_IN,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
   });

@@ -14,6 +14,9 @@ export class ShellPage {
   /** The menu's slider of the UI's size, its value the step from 0. */
   readonly size: Locator;
   readonly signOut: Locator;
+  /** The tint over the whole page while the connection is down or slow, and the words in its middle. */
+  readonly connection: Locator;
+  readonly connectionBadge: Locator;
   /** In the page's place: blank while nobody can say who is signed in, for an account without the role, and for an error. */
   readonly blank: Locator;
   readonly noAccess: Locator;
@@ -28,6 +31,8 @@ export class ShellPage {
     this.theme = page.getByTestId('shell.profile.theme');
     this.size = page.getByTestId('shell.profile.size');
     this.signOut = page.getByTestId('app-shell.topbar.user.logout');
+    this.connection = page.getByTestId('shell.connection');
+    this.connectionBadge = page.getByTestId('shell.connection.badge');
     this.blank = page.getByTestId('auth.gate.loading');
     this.noAccess = page.getByTestId('auth.gate.forbidden');
     this.error = page.getByTestId('auth.gate.error');

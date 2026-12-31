@@ -1,9 +1,10 @@
 /**
  * The fetch the generated API client (`scripts/generate-api.js`) sends every request through: the browser's,
- * kept signed in (`sign-in.ts`).
+ * kept signed in (`sign-in.ts`), each request timed on its way, the wait for a renewal with it.
  */
 
 import createClient from 'openapi-fetch';
+import { callTimes } from 'pilot-core-frame';
 import type { paths } from '@/lib/api/generated/types';
 import { buildLoginUrl } from '@/lib/auth-redirect';
 import { SignIn, type Renewal, type Verdict } from '@/lib/sign-in';
@@ -37,7 +38,14 @@ async function verdictOf(response: Response): Promise<Verdict> {
   return body?.code === 'SIGN_IN_UNAVAILABLE' ? 'not checked yet' : 'answered';
 }
 
-export async function appFetch(request: Request): Promise<Response> {
+const calls = callTimes();
+
+/** Whether a call of the page's own is under way for so long that the connection counts as slow. */
+export const ownCallSlow = calls.slow;
+
+export const appFetch = (request: Request): Promise<Response> => calls.timed(answered(request));
+
+async function answered(request: Request): Promise<Response> {
   // Read here, since a request gives its body once and may be sent again.
   const body = request.method === 'GET' ? undefined : await request.arrayBuffer();
   return signIn.call(() => fetch(new Request(request, { body })), verdictOf);

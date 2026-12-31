@@ -1,7 +1,8 @@
 /**
  * The tiny app's page, which says what an app in a frame knows and keeps: where it is, how the person came there and
  * with which note, whether it is shown, whether it is on a phone and by which width, and a field whose words are there
- * for as long as the page is. Its links and its buttons move in the browser's history as an app does (history.ts).
+ * for as long as the page is. Its links and its buttons move in the browser's history as an app does (history.ts), and it
+ * follows the harbour's logs (logs.tsx).
  */
 
 import { useState, useSyncExternalStore, type MouseEvent } from 'react';
@@ -9,6 +10,7 @@ import { Link, type HistoryState } from '@tanstack/react-router';
 import type { Frame } from 'pilot-core-frame';
 import { usePhone } from 'pilot-ui';
 import { LOG, useShipsHistory } from './history';
+import { Logs } from './logs';
 
 /** What the app keeps at an entry, in its own order, without what the router does; a long log by whether it is whole. */
 function noteIn({ overHome, overList, over, picker, tab, log }: HistoryState): string {
@@ -70,6 +72,7 @@ export function Page({ name, frame }: { name: string; frame: Frame }) {
           Ship 6 instead
         </button>
       )}
+      <Logs frame={frame} />
     </div>
   );
 }

@@ -6,6 +6,8 @@
 
 import type { APIRequestContext } from '@playwright/test';
 import { expect, test } from '../support/fixtures';
+import { makeUnique } from '../support/helpers';
+import { withoutSharedWorker } from '../support/shared-worker';
 
 /** The value of an attribute of the page's first tag that has `beginning`, as the server sends it. */
 async function named(request: APIRequestContext, beginning: string, attribute: string): Promise<string> {
@@ -49,12 +51,20 @@ test('the favicon is Pilot’s mark', { tag: '@platform' }, async ({ request }) 
   expect(pngSize(await image.body())).toBe('384x384');
 });
 
-test('the page asks Core’s screen’s API and no other, and registers no service worker', { tag: '@platform' }, async ({ page, people, shell }) => {
+test('the page asks Core’s screen’s API and no other, also for an app’s channels, and registers no service worker', { tag: '@platform' }, async ({ page, context, people, shell, apps }) => {
+  // Its stream is its own then, and no worker's, whose requests nobody sees here.
+  await withoutSharedWorker(context);
   const asked = new Set<string>();
-  page.on('request', (request) => asked.add(new URL(request.url()).pathname));
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    // The app's page has calls of its own.
+    if (request.frame() === page.mainFrame() && pathname.startsWith('/api/')) asked.add(pathname);
+  });
+  const quay = makeUnique('quay');
   await people.signIn();
   await shell.open();
-  await page.waitForLoadState('networkidle');
-  expect([...asked].filter((path) => path.startsWith('/api/')).sort()).toEqual(['/api/core/ui/auth/self', '/api/core/ui/people/self']);
+  await apps.harbour.follow(quay);
+  await expect(apps.harbour.log(quay)).toHaveText(/^0 lines, 0 heard/);
+  expect([...asked].sort()).toEqual(['/api/core/ui/auth/self', '/api/core/ui/people/self', '/api/core/ui/sse/channels', '/api/core/ui/sse/stream']);
   expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
 });

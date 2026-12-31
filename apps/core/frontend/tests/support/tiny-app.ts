@@ -1,7 +1,7 @@
 /**
  * The tests' tiny app, which stands for no app of Pilot's: a page that is each app of the list which the suite's Core
- * and its shell have in the place of their own (../tiny-app/apps.json), and the program that serves it
- * (apps/core/backend/tests/support/tiny_site.py), one a worker.
+ * and its shell have in the place of their own (../tiny-app/apps.json), and the program that serves it and has the
+ * harbour's backend (apps/core/backend/tests/support/tiny_site.py), one a worker.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -31,14 +31,15 @@ export function buildTinyPage(): void {
   });
 }
 
-export function startTinySite({ workerIndex, logs }: { workerIndex: number; logs: ServiceLogCollector }): Promise<ServerHandle> {
+/** Starts it for the Core that is to serve at `coreUrl`. */
+export function startTinySite({ workerIndex, coreUrl, logs }: { workerIndex: number; coreUrl: string; logs: ServiceLogCollector }): Promise<ServerHandle> {
   const start = (port: number) =>
     startService({
       workerIndex,
       port,
       serviceLabel: 'tiny app',
       scriptPath: 'uv',
-      args: ['run', '--directory', BACKEND, 'python', '-m', 'tests.support.tiny_site', '--port', String(port), '--page', PAGE],
+      args: ['run', '--directory', BACKEND, 'python', '-m', 'tests.support.tiny_site', '--port', String(port), '--page', PAGE, '--core', coreUrl],
       logs,
       readinessPath: '/ready',
       // Werkzeug's line once it has bound the port.

@@ -31,7 +31,7 @@ export default [
     files: ['src/**/*.{test,spec}.{ts,tsx}', 'src/testing/**/*.{ts,tsx}', 'tests/**/*.test.{ts,tsx}'],
     rules: {
       'react-refresh/only-export-components': 'off',
-      // The query client, the API's client and hooks and the providers that fetch. The API's types stay
+      // The query client, the API's client and hooks, the page's stream and the providers that fetch. The API's types stay
       // open: a test's data is typed by them.
       '@typescript-eslint/no-restricted-imports': [
         'error',
@@ -49,6 +49,9 @@ export default [
                 '**/components/auth/auth-gate',
                 '**/contexts/toast-context-provider',
                 '**/lib/query-client',
+                '**/lib/event-stream',
+                '**/lib/stream/core-stream',
+                '**/workers/**',
                 'msw/*',
               ],
               message: NO_BACKEND,
