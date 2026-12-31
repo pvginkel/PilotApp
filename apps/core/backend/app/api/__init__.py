@@ -27,11 +27,13 @@ api_bp.register_blueprint(public_bp)
 from app.api.testing_auth import testing_auth_bp  # noqa: E402
 from app.api.testing_guard import reject_if_not_testing  # noqa: E402
 from app.api.testing_keycloak import testing_keycloak_bp  # noqa: E402
+from app.api.testing_sse import testing_sse_bp  # noqa: E402
 
 testing_bp = Blueprint("testing", __name__, url_prefix="/testing")
 testing_bp.before_request(reject_if_not_testing)
 testing_bp.register_blueprint(testing_auth_bp)
 testing_bp.register_blueprint(testing_keycloak_bp)
+testing_bp.register_blueprint(testing_sse_bp)
 api_bp.register_blueprint(testing_bp)
 
 # Who may call a route

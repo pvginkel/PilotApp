@@ -13,17 +13,19 @@ worker of Pilot's page listens:
   the stream of a page that is gone ends as the write fails.
 - ``rejected``, a named event, ``{"status": <code>, "message": <its phrase>}``, and then the
   end, in a ``200``: a page can't read the status of a stream that is refused by one.
+
+The suites can take the streams away, or have them say nothing (`testing_sse.py`).
 """
 
 import json
 import logging
 import warnings
-from collections.abc import Generator, Iterable
+from collections.abc import Callable, Generator, Iterable
 from queue import Empty
 from typing import Any
 
 from dependency_injector.wiring import Provide, inject
-from flask import Blueprint, request
+from flask import Blueprint, abort, request
 from pydantic import ValidationError
 from spectree import Response as SpectreeResponse
 from werkzeug import Response
@@ -38,6 +40,7 @@ from app.services.auth_service import LOCAL_ADMIN, AuthService
 from app.services.channels_service import ChannelsService
 from app.services.container import ServiceContainer
 from app.services.sse_connection_manager import SSEConnection, SSEConnectionManager
+from app.services.testing_service import TestingService
 from app.utils.auth import authenticate_person, public
 from app.utils.spectree_config import api
 
@@ -76,6 +79,7 @@ def stream(
     auth_service: AuthService = Provide[ServiceContainer.auth_service],
     config: Settings = Provide[ServiceContainer.config],
     pages: SSEConnectionManager = Provide[ServiceContainer.sse_connection_manager],
+    testing_service: TestingService = Provide[ServiceContainer.testing_service],
 ) -> Any:
     """The page's stream, with the events of the channels that it asks for.
 
@@ -85,6 +89,9 @@ def stream(
     is back that was gone, whose events may have been lost: the page opens it again and
     reads its data again.
     """
+    if testing_service.streams_out():
+        abort(503)
+
     try:
         person = authenticate_person(auth_service, config)
         asked = StreamQuerySchema(
@@ -105,7 +112,12 @@ def stream(
         channels=asked.channel,
     )
     answer = _event_stream(
-        _frames(pages, connection, heartbeat_after=config.sse_heartbeat_interval)
+        _frames(
+            pages,
+            connection,
+            heartbeat_after=config.sse_heartbeat_interval,
+            wait_while_silent=testing_service.wait_while_silent,
+        )
     )
     # A body that never starts, as that of a HEAD, doesn't get to the end of its own.
     answer.call_on_close(lambda: pages.on_disconnect(connection))
@@ -113,7 +125,11 @@ def stream(
 
 
 def _frames(
-    pages: SSEConnectionManager, connection: SSEConnection, *, heartbeat_after: float
+    pages: SSEConnectionManager,
+    connection: SSEConnection,
+    *,
+    heartbeat_after: float,
+    wait_while_silent: Callable[[], None],
 ) -> Generator[str]:
     """What an accepted stream says. The request is over by the first of it, and has given
     its connection to the database back, so nothing here asks for either."""
@@ -126,6 +142,7 @@ def _frames(
                 frame = connection.next_frame(heartbeat_after)
             except Empty:
                 frame = _HEARTBEAT
+            wait_while_silent()
             if frame is None:
                 return
             yield frame

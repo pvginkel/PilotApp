@@ -52,3 +52,12 @@ class KeycloakServiceSchema(BaseModel):
     expires_in: int = Field(
         ACCESS_TOKEN_SECONDS, description="Seconds until its tokens run out"
     )
+
+
+class StreamsOutageSchema(BaseModel):
+    """How the pages' streams are out."""
+
+    silent: bool = Field(
+        False,
+        description="Whether the open ones stay and say nothing more. Else they end",
+    )
