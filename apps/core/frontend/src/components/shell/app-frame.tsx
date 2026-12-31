@@ -8,8 +8,10 @@
  *
  * In view or not, it hears who is signed in and how the page looks, raises toasts, has the sign-in renewed for a call
  * of its own that came too late, gets the events of the channels that it asked for, and hears how the page's stream
- * stands. What it wants of the page's own parts is kept with the frame (use-frames.ts). All that it asked for but its
- * toasts goes with its page.
+ * stands and whether a press that writes is under way elsewhere (presses.ts). What it wants of the page's own parts is
+ * kept with the frame (use-frames.ts). All that it asked for but its toasts goes with its page.
+ *
+ * This page looks into the app's in one thing: it listens to its keys, for those that the app has no use for (keys.ts).
  */
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -21,7 +23,9 @@ import type { AppFrame, Frames } from '@/hooks/use-frames';
 import { browserHistory, follow, go, loadedAt, move } from '@/lib/address';
 import { signIn } from '@/lib/api/fetch-extensions';
 import { pageStream } from '@/lib/event-stream';
+import { hearKeysOf } from '@/lib/keys';
 import { LOOK } from '@/lib/look';
+import { joinPresses } from '@/lib/presses';
 import { cn } from '@/lib/utils';
 
 /** How long an app's page has until it can be seen before the page says that the app doesn't answer, in milliseconds. */
@@ -80,16 +84,19 @@ function Attempt({ frame: { app, place, standing, attempt }, shown, person, fram
     };
     const unlistenAll = () => [...channels.keys()].forEach(unlisten);
     const streamStands = () => pageStream.state.read() === 'stands';
+    const presses = joinPresses();
     const methods: ShellWords = {
       connect: () => {
         const { place, shown, person, frames } = now.current;
         // Of a page that was here before, as one that was loaded again in the frame.
         unlistenAll();
+        presses.tell(false);
+        hearKeysOf(element.current!.contentWindow!);
         frames.connected(app, {
           askWay: (entry) => page.then(({ wayTo }) => wayTo(entry, new CallOptions({ timeout: ANSWER_MS }))).catch(ignoreSilence),
           pressBeside: () => tell(page, ({ pressedBeside }) => pressedBeside()),
         });
-        return { place, loadedAt, shown, person, look: LOOK.read(), stream: streamStands() };
+        return { place, loadedAt, shown, person, look: LOOK.read(), stream: streamStands(), press: presses.elsewhere.read() };
       },
       want: (wants) => now.current.frames.wants(app, wants),
       move,
@@ -105,6 +112,7 @@ function Attempt({ frame: { app, place, standing, attempt }, shown, person, fram
       toast: (toast) => now.current.toasts.show(app, toast),
       dropToast: (name) => now.current.toasts.drop(app, name),
       renew: signIn.calls.renew,
+      press: presses.tell,
       strayed: (href) => {
         const { shown, frames } = now.current;
         frames.again(app, 'opening');
@@ -117,10 +125,12 @@ function Attempt({ frame: { app, place, standing, attempt }, shown, person, fram
     const stopTelling = [
       pageStream.state.onChange(() => tell(page, ({ stream }) => stream(streamStands()))),
       LOOK.onChange(() => tell(page, ({ look }) => look(LOOK.read()))),
+      presses.elsewhere.onChange(() => tell(page, ({ press }) => press(presses.elsewhere.read()))),
     ];
     return () => {
       for (const stop of stopTelling) stop();
       unlistenAll();
+      presses.leave();
       destroy();
     };
   }, [app]);

@@ -22,6 +22,9 @@ class TinyPage {
   readonly look: Locator;
   /** The app's modal dialog. */
   readonly dialog: Locator;
+  /** The app's popover, and how many crates its crane has lifted. */
+  readonly manifest: Locator;
+  readonly crates: Locator;
   /** The answers of the harbour's book. */
   readonly book: Locator;
   readonly inside: FrameLocator;
@@ -40,6 +43,8 @@ class TinyPage {
     this.person = this.inside.getByTestId('tiny.person');
     this.look = this.inside.getByTestId('tiny.look');
     this.dialog = this.inside.getByTestId('tiny.dialog');
+    this.manifest = this.inside.getByTestId('tiny.manifest');
+    this.crates = this.inside.getByTestId('tiny.crates');
     this.book = this.inside.getByTestId('tiny.book');
   }
 
@@ -86,6 +91,8 @@ export class FramesPage {
   readonly tabs: Locator;
   readonly screen: Locator;
   readonly noAnswer: Locator;
+  /** What lies over the frames while a menu or a dialog of the page's own is open. */
+  readonly clearLayer: Locator;
 
   constructor(
     private readonly page: Page,
@@ -97,6 +104,7 @@ export class FramesPage {
     this.tabs = page.getByTestId('shell.tabs');
     this.screen = page.getByTestId('shell.screen');
     this.noAnswer = page.getByTestId('shell.no-answer');
+    this.clearLayer = page.getByTestId('shell.clear-layer');
   }
 
   entry(name: string): Locator {

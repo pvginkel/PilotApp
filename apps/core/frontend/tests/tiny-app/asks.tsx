@@ -1,12 +1,12 @@
 /**
  * What the tiny app has of the shell's page and what it puts there: who is signed in, the theme and the size, its title,
- * the navigation and the bar of a phone's home, a dialog under which the shell's page is dimmed, its toasts, and a call
- * that waits for the shell to renew the sign-in.
+ * the navigation and the bar of a phone's home, a dialog under which the shell's page is dimmed, its toasts, a call that
+ * waits for the shell to renew the sign-in, and presses that write, one at a time with those of all the other pages.
  */
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Frame } from 'pilot-core-frame';
-import { Dialog } from 'pilot-ui';
+import { Dialog, usePress } from 'pilot-ui';
 import { wantsAt } from './wants';
 
 /** How the page stands: its theme and its zoom. */
@@ -51,6 +51,31 @@ function Book({ frame: { send, timed } }: { frame: Pick<Frame, 'send' | 'timed'>
   );
 }
 
+/** Loads crates, each a write that is under way until the crane sets it down, and counts them. */
+function Crane() {
+  const press = usePress();
+  const [crates, setCrates] = useState(0);
+  const setDown = useRef(() => {});
+  const lift = () => {
+    setCrates((crates) => crates + 1);
+    return new Promise<void>((resolve) => (setDown.current = resolve));
+  };
+  return (
+    <>
+      <button type="button" onClick={() => press.run(lift)}>
+        Lift a crate
+      </button>
+      <button type="button" onClick={() => void lift()}>
+        Let the crane lift one
+      </button>
+      <button type="button" onClick={() => setDown.current()}>
+        Set it down
+      </button>
+      <p data-testid="tiny.crates">Crates: {crates}</p>
+    </>
+  );
+}
+
 export function Asks({ name, pathname, frame }: { name: string; pathname: string; frame: Frame }) {
   const { person, want, toast, dropToast } = frame;
   const self = useSyncExternalStore(person.onChange, person.read);
@@ -82,6 +107,7 @@ export function Asks({ name, pathname, frame }: { name: string; pathname: string
         Lift
       </button>
       <Book frame={frame} />
+      <Crane />
       {asking && <CastOff frame={frame} onClose={close} />}
     </section>
   );

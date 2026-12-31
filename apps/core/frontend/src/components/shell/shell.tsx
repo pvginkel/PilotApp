@@ -8,22 +8,29 @@
  * own parts are as dark as the app's page under a modal dialog. On a phone neither the head nor the navigation is there
  * before the app has said what it wants, but the navigation is where an app doesn't answer.
  *
+ * While nothing of the page's own is open the focus is in the app's frame that shows (use-focus-place.ts), and a press
+ * there reaches nothing while something is (clear-layer.tsx). `?` opens the list of keys over the frame and all, from the
+ * frame too (keys.ts).
+ *
  * The page's stream of events is open for as long as somebody is signed in, and over all of the page lies the tint of a
  * connection that is down or slow.
  */
 
-import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { usePhone } from 'pilot-ui';
 import { HandleStep } from '@/components/people/handle-step';
 import { AppFrameView } from '@/components/shell/app-frame';
 import { AvatarMenu } from '@/components/shell/avatar-menu';
 import { HomeHead, TopBar } from '@/components/shell/bars';
+import { ClearLayer } from '@/components/shell/clear-layer';
 import { ConnectionTint } from '@/components/shell/connection-tint';
 import { Dimmed } from '@/components/shell/dimmed';
 import { BarEntries, PhoneEntries } from '@/components/shell/entries';
+import { KeysList } from '@/components/shell/keys-list';
 import { NoAnswer } from '@/components/shell/no-answer';
 import { useAppToasts } from '@/hooks/use-app-toasts';
 import { useEntryPress } from '@/hooks/use-entry-press';
+import { useFocusPlace } from '@/hooks/use-focus-place';
 import { useFrames, type Frames } from '@/hooks/use-frames';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { isPerson, useSelf, type Self } from '@/hooks/use-self';
@@ -32,6 +39,7 @@ import { ownCallSlow } from '@/lib/api/fetch-extensions';
 import { ENTRIES, entryAt, type Entry } from '@/lib/apps';
 import { signOut } from '@/lib/auth-redirect';
 import { pageStream } from '@/lib/event-stream';
+import { useKeysListKey } from '@/lib/keys';
 import { lastPlaceIn } from '@/lib/last-places';
 
 const PHONE_ENTRIES = ENTRIES.filter(({ phone }) => phone);
@@ -52,6 +60,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const { shown } = frames;
   const { title, navigation = true, homeBar = false, dialog = false } = shown?.wants ?? {};
   usePageTitle(title);
+  const [keysList, setKeysList] = useState(false);
+  useKeysListKey(() => setKeysList(!keysList));
   const tabs = shown === undefined || shown.standing === 'silent' || (shown.standing === 'open' && navigation);
   return (
     <>
@@ -67,6 +77,7 @@ export function Shell({ children }: { children: ReactNode }) {
       )}
       <OwnPart under={dialog}>{person && phone && tabs && <PhoneEntries entries={PHONE_ENTRIES} current={current} onGo={go} />}</OwnPart>
       {dialog && <Dimmed onPress={shown!.page!.pressBeside} />}
+      {keysList && <KeysList onClose={() => setKeysList(false)} />}
       <ConnectionTint stream={stream} slow={slow || shown?.slow === true} />
     </>
   );
@@ -91,8 +102,11 @@ interface ScreenProps {
 function Screen({ frames, self, children }: ScreenProps) {
   const { all, shown } = frames;
   const toasts = useAppToasts();
+  const screen = useRef<HTMLElement>(null);
+  const seen = shown?.standing === 'open';
+  useFocusPlace(screen, seen ? `${shown.app.name}, ${shown.attempt}` : 'the page’s own');
   return (
-    <main className="screen" data-testid="shell.screen">
+    <main ref={screen} className="screen" tabIndex={-1} data-testid="shell.screen">
       {all.map((frame) => (
         <AppFrameView key={frame.app.name} frame={frame} shown={frame === shown} person={self} frames={frames} toasts={toasts} />
       ))}
@@ -102,6 +116,7 @@ function Screen({ frames, self, children }: ScreenProps) {
           <NoAnswer title={shown.app.title} />
         </div>
       )}
+      {seen && <ClearLayer />}
     </main>
   );
 }

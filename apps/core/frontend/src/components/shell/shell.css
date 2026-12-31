@@ -12,6 +12,8 @@
 
   .window { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
   .screen { position: relative; flex: 1; min-height: 0; }
+  /* It has the focus itself only where nothing in it takes it (use-focus-place.ts). */
+  .screen:focus-visible { outline: none; }
   .own-screen { height: 100%; }
   /* An app's frame fills the screen, whatever else stands there. One whose app hasn't connected is out of
      sight at its full size, since a page that opens in a frame with none takes the window for a phone's.
@@ -19,6 +21,8 @@
   .app-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
   .app-frame.opening { visibility: hidden; }
   .app-frame.away { display: none; }
+  /* Over the frames, and under a menu of the bar's (clear-layer.tsx). */
+  .clear-layer { position: absolute; inset: 0; }
   /* Under a modal dialog of the app's the page's own parts are as dark as the app's page, by the layer that a
      dialog of the page's own would have (pilot-ui's dialog.css), here under the app's frame. */
   .own-part { display: contents; }
@@ -123,6 +127,11 @@
   .size-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px hsl(var(--ring) / 0.45); }
   .size-range:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px hsl(var(--ring) / 0.45); }
   .menu-pop .menu-rule { margin: 2px -6px 6px; border: 0; border-top: 1px solid hsl(var(--border)); }
+
+  /* ---- The list of keys --------------------------------------------------------------------------------- */
+
+  dl.keys { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: var(--text-base); }
+  dl.keys dd { margin: 0; color: hsl(var(--muted-foreground)); }
 
   /* ---- A dropped connection (connection-tint.tsx; the mockup's .link-down and .link-badge): the
      whole page under the drawer's scrim, fading in as its darkening does, over a dialog and under
