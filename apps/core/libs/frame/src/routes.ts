@@ -10,6 +10,9 @@ export interface AppRoutes {
   page: string;
 }
 
+/** Whether an address, whatever stands behind its path, is `route` or under it. */
+export const isUnder = (route: string, href: string): boolean => href.startsWith(route) && /^(?:$|[/?#])/.test(href.slice(route.length));
+
 /** The same place under another route. A route alone is itself, and the page's has a slash behind it. */
 function under(from: string, to: string, href: string): string {
   const rest = href.slice(from.length);

@@ -4,6 +4,7 @@
  *
  * The shell owns the address bar and the browser's history. A frame says where somebody moved in it, and hears
  * where it is to be. It hears too whether it is shown: a hidden one has no size, and nobody sees what is new in it.
+ * The navigation is the shell's as well, and a frame can say where a press on an entry of its app's leads.
  */
 
 /**
@@ -24,6 +25,11 @@ export type ShellWords = {
   /** Goes back or forward in the browser's history. The frame stays where it is until it hears its new place. */
   go: (step: Step) => void;
   /**
+   * Somebody took a link in the frame to an address that isn't its app's: the shell goes there, to another app's
+   * frame or to a page of its own. The frame stays where it is.
+   */
+  follow: (link: Link) => void;
+  /**
    * The shell's own page says that it stands in an app's frame, at this address, as after a link that no router
    * took. The shell around it goes to that address, and puts the app's page back in the frame.
    */
@@ -36,6 +42,11 @@ export type FrameWords = {
   goTo: (place: Place) => void;
   /** Whether the frame is shown from now on, or hidden. */
   show: (shown: boolean) => void;
+  /**
+   * Somebody in another entry pressed the one of this address, which the app has in the list of the apps. The answer
+   * says where that leads. Without one the shell leads to where the person was in the entry.
+   */
+  wayTo: (entry: string) => Way | undefined;
 };
 
 /** The answer to a frame that connects. */
@@ -84,7 +95,7 @@ export type Place = Entry & {
  *
  * - `opened`: the page was loaded at it, from a link elsewhere or an address typed into another page.
  * - `typed`: its address was typed into the page while that was open. It stays so each time the person returns to it,
- *   until something is written there or the page is loaded again.
+ *   until something is written there or the page is loaded at it.
  * - `moved`: by a move in Pilot.
  * - `returned`: by Back or forward.
  * - `reloaded`: the page was loaded again at it, as by F5.
@@ -110,3 +121,17 @@ export type Move = Known &
 export type Step = Known & {
   entries: number;
 };
+
+/** A link out of a frame, to an address of another app's or of the shell's. */
+export type Link = Known & {
+  href: string;
+  /** Whether it adds an entry to the browser's history, or takes the place of the one that is there. */
+  adds: boolean;
+};
+
+/**
+ * Where a press on an entry leads by its app's word: to an address with a note, which adds an entry to the browser's
+ * history or takes the place of the one that is there, or back. Where another app is shown the entry that is there is
+ * that one's: an address adds one then, and back is no way.
+ */
+export type Way = { href: string; note: Note; adds: boolean } | 'back';

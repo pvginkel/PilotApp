@@ -7,13 +7,16 @@
  * the shell drops is undone by the place that the frame hears. A step back or forward is the shell's to make, and
  * leaves the router where it is until its place comes.
  *
- * An address is the shell's, so that a link opens the shell in a new tab. The state of an entry is its note, beside
- * what the router keeps there of its own: the entry's key, which goes along with the note, and its index. It has no
- * blockers, by which a router holds a move back.
+ * An address is the shell's, so that a link opens the shell in a new tab. The shell alone goes to one that isn't the
+ * app's, and leaves the router where it is. The state of an entry is its note, beside what the router keeps there of
+ * its own: the entry's key, which goes along with the note, and its index. It has no blockers, by which a router
+ * holds a move back.
  */
 
 import { createHistory, createMemoryHistory, type RouterHistory } from '@tanstack/react-router';
 import type { RemoteProxy } from 'penpal';
+import { keptAsWritten } from './as-written';
+import { isUnder } from './routes';
 import type { Arrival, Move, Note, Place, ShellWords } from './words';
 
 type Location = RouterHistory['location'];
@@ -42,14 +45,22 @@ const noteIn = (state: Location['state']): Note => Object.fromEntries(Object.ent
 
 const placed = ({ href, note, key, index }: Place): Location => locationOf(href, { ...note, key, __TSR_key: key, __TSR_index: index });
 
-/** The history that begins at `first`, the place where the shell welcomes the frame, and tells `shell` of each move. */
-export function frameHistory(shell: Pick<RemoteProxy<ShellWords>, 'move' | 'go'>, first: Place): FrameHistory {
+/**
+ * The history of the app at `address`, which begins at `first`, the place where the shell welcomes the frame, and
+ * tells `shell` of each move.
+ */
+export function frameHistory(shell: Pick<RemoteProxy<ShellWords>, 'move' | 'go' | 'follow'>, address: string, first: Place): FrameHistory {
   let known = first.move;
   let arrival = first.arrival;
   let location = placed(first);
 
   const moves = (adds: boolean) => (href: string, state: Location['state']) => {
-    location = locationOf(href, state);
+    const to = locationOf(href, state);
+    if (!isUnder(address, to.href)) {
+      void shell.follow({ known, adds, href: to.href });
+      return;
+    }
+    location = to;
     arrival = 'moved';
     // The router has named the entry already.
     const move: Move = { known, adds, href: location.href, note: noteIn(state), key: state.__TSR_key! };
@@ -81,5 +92,5 @@ export function frameHistory(shell: Pick<RemoteProxy<ShellWords>, 'move' | 'go'>
     history.notify(told.arrival === 'returned' ? { type: 'GO', index: told.index - index } : { type: 'PUSH' });
   };
 
-  return { history, arrival: () => arrival, take };
+  return { history: keptAsWritten(history), arrival: () => arrival, take };
 }

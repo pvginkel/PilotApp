@@ -7,16 +7,16 @@ import { expect, test } from 'vitest';
 import type { RouterHistory } from '@tanstack/react-router';
 import { place } from '../tests/place';
 import { frameHistory } from './history';
-import type { Move, Place, Step } from './words';
+import type { Link, Move, Place, Step } from './words';
 
 /** A history that begins at a place, with what the shell is told and what the router hears. */
 function started(over: Partial<Place> = {}) {
-  const told: (Move | Step)[] = [];
-  const tell = (said: Move | Step) => {
+  const told: (Move | Step | Link)[] = [];
+  const tell = (said: Move | Step | Link) => {
     told.push(said);
     return new Promise<never>(() => {});
   };
-  const { history, arrival, take } = frameHistory({ move: tell, go: tell }, place(over));
+  const { history, arrival, take } = frameHistory({ move: tell, go: tell, follow: tell }, '/harbour', place(over));
   const heard: Parameters<RouterHistory['notify']>[0][] = [];
   history.subscribe(({ action }) => heard.push(action));
   return { history, arrival, take, told, heard };
@@ -244,4 +244,23 @@ test('A frame that moved while it was hidden goes back to its place as it is sho
   expect(history.location.href).toBe('/harbour/ships');
   expect(noteAt(history)).toEqual({});
   expect(heard.at(-1)).toEqual({ type: 'GO', index: -1 });
+});
+
+test('A link out of the app leads the shell there, as an addition or in place, and the app stays where it is', () => {
+  const { history, arrival, take, told } = started();
+  const { location } = history;
+
+  history.push('/lighthouse/lamp?by=night#log/{"line": 3}', { deck: 2 });
+  history.replace('/harbours', {});
+
+  expect(told).toEqual([
+    { known: 4, adds: true, href: '/lighthouse/lamp?by=night#log/{"line": 3}' },
+    { known: 4, adds: false, href: '/harbours' },
+  ]);
+  expect(history.location).toEqual(location);
+  expect(arrival()).toBe('opened');
+
+  // Back from there finds the app where it was.
+  take(place({ move: 6, arrival: 'returned' }));
+  expect(history.location).toEqual(location);
 });

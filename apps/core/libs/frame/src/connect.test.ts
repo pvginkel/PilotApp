@@ -14,7 +14,7 @@ function connected({ onTestFinished }: TestContext, answers: Partial<ShellWords>
   const { port1, port2 } = new MessageChannel();
   const other = connect<FrameWords>({ messenger: new PortMessenger({ port: port1 }), methods: answers });
   onTestFinished(() => other.destroy());
-  return { frame: connectOver(new PortMessenger({ port: port2 })), other: other.promise };
+  return { frame: connectOver(new PortMessenger({ port: port2 }), '/harbour'), other: other.promise };
 }
 
 test('A frame says its version as it connects, and begins at the place of the answer', async (context) => {
@@ -82,4 +82,18 @@ test('Moves arrive in the order they were made, and a note of 200 kB goes over w
   await (await other).goTo({ move: 5, href, note, key, index: 8, arrival: 'returned' });
 
   expect(history.location.state).toEqual({ log, key, __TSR_key: key, __TSR_index: 8 });
+});
+
+test('The app says where a press on an entry of its own leads, for as long as it wants to, and before that nothing', async (context) => {
+  const { frame, other } = connected(context, { connect: () => ({ place: place(), loadedAt: 7, shown: true }) });
+  const { onEntry } = await frame;
+  const { wayTo } = await other;
+  expect(await wayTo('/harbour/ships')).toBeUndefined();
+
+  const list = { href: '/harbour/ships', note: { overHome: true }, adds: true };
+  const stop = onEntry((entry) => (entry === '/harbour' ? 'back' : list));
+  expect([await wayTo('/harbour/ships'), await wayTo('/harbour')]).toEqual([list, 'back']);
+
+  stop();
+  expect(await wayTo('/harbour')).toBeUndefined();
 });

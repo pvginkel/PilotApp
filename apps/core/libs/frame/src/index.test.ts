@@ -4,5 +4,5 @@ import { expect, test } from 'vitest';
 
 test('the library loads with no window', async () => {
   expect(typeof window).toBe('undefined');
-  expect(Object.keys(await import('./index')).sort()).toEqual(['VERSION', 'connectToShell', 'pageAt']);
+  expect(Object.keys(await import('./index')).sort()).toEqual(['VERSION', 'connectToShell', 'isUnder', 'keptAsWritten', 'pageAt']);
 });
