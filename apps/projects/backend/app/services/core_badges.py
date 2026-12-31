@@ -99,14 +99,14 @@ class CoreBadges:
         begins = {person: ended + TIME_TO_READ for person, ended in unread.items()}
         later = [at for at in begins.values() if at > now]
         if later:
-            self._send_anew(min(later), now)
+            self._send_anew(min(later))
         return [
             BadgeSchema(user_id=person, entry=ENTRY)
             for person, at in begins.items()
             if at <= now
         ]
 
-    def _send_anew(self, at: datetime, now: datetime) -> None:
+    def _send_anew(self, at: datetime) -> None:
         """Have everybody's list sent at that time. The first of several such times is
         enough, since the list that is read then finds the next."""
         with self._lock:
@@ -115,7 +115,10 @@ class CoreBadges:
                 if sooner <= at:
                     return
                 timer.cancel()
-            timer = self._start_timer((at - now).total_seconds(), self._is_old_enough)
+            # From now on, and not from before the read, which took a while: the timer would
+            # come late by that much, and with it each reply that waits for the same one.
+            wait = at - self._clock()
+            timer = self._start_timer(wait.total_seconds(), self._is_old_enough)
             self._anew = (at, timer)
 
     def _is_old_enough(self) -> None:
