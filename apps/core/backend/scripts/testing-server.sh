@@ -4,6 +4,9 @@ set -euo pipefail
 
 # Run the testing server directly (no daemonization)
 # Playwright starts one per worker; it can also be run directly.
+#
+# TESTING_APPS_LIST names a file with other apps than Pilot's own, for a Core beside the tests'
+# tiny app. It is this script's alone: Core itself has no setting for it.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKEND_DIR="$(dirname "$SCRIPT_DIR")"
@@ -105,4 +108,8 @@ echo "Server will run on http://$HOST:$PORT"
 echo "Press Ctrl+C to stop"
 echo
 
+if [[ -n "${TESTING_APPS_LIST:-}" ]]; then
+    echo "The other apps are those of $TESTING_APPS_LIST"
+    exec env HOST="$HOST" PORT="$PORT" uv run python -m tests.support.listed_core "$TESTING_APPS_LIST"
+fi
 exec env HOST="$HOST" PORT="$PORT" uv run dev

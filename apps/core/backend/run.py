@@ -6,6 +6,7 @@ import threading
 
 from app import create_app
 from app.app import App
+from app.app_config import AppSettings
 from app.config import Settings
 from app.consts import DEFAULT_BACKEND_PORT
 from app.utils.lifecycle_coordinator import LifecycleEvent
@@ -27,7 +28,8 @@ def _log_app_config(app: App) -> None:
             logger.info("app_config  %-40s = %s", key, value)
 
 
-def main() -> None:
+def main(app_settings: AppSettings | None = None) -> None:
+    """Serve with these settings of the app's own, by default those of the environment."""
     settings = Settings.load()
 
     handler = logging.StreamHandler()
@@ -45,7 +47,7 @@ def main() -> None:
     # Enable debug mode for development and testing environments
     debug_mode = settings.flask_env in ("development", "testing")
 
-    app = create_app(settings)
+    app = create_app(settings, app_settings)
     _log_app_config(app)
 
     host = os.getenv("HOST", "0.0.0.0")
