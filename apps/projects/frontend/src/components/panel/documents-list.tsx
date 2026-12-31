@@ -23,8 +23,8 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { BookOpen, BookText, FileText, Folder, NotebookText, Paperclip, type LucideIcon } from 'lucide-react';
+import { Time } from 'pilot-ui';
 import { FindField } from '@/components/shared/find-field';
-import { Time } from '@/components/shared/time';
 import { isUnsent } from '@/components/timeline/document-state';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import type { Batch, PanelLists, PanelRead } from '@/hooks/use-panel';

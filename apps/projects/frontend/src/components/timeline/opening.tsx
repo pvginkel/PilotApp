@@ -6,8 +6,8 @@
  */
 
 import type { AnimationEvent } from 'react';
+import { Time } from 'pilot-ui';
 import { LinkedText } from '@/components/shared/linked-text';
-import { Time } from '@/components/shared/time';
 import { Attachments } from '@/components/timeline/attachments';
 import { UserAvatar } from '@/components/timeline/user-avatar';
 import type { TimelineItem } from '@/hooks/use-timeline';

@@ -13,10 +13,10 @@
  */
 
 import { describe, expect, test, vi } from 'vitest';
+import { formatTime } from 'pilot-ui';
 import type { TimelineItem } from '@/hooks/use-timeline';
 import type { TimelineWrites } from '@/hooks/use-timeline-writes';
 import { linker } from '@/lib/links';
-import { formatTime } from '@/lib/utils/time-format';
 import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { stopClock } from 'pilot-ui/testing/clock';
 import { boxOfItem } from '@/testing/item-box';

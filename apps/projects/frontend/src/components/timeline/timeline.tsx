@@ -45,10 +45,9 @@
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { ArrowDown, ArrowUp, Flag, TriangleAlert } from 'lucide-react';
-import { cssPx, hasSize, pageZoom, ScrollBar, SizeObserver, smoothly } from 'pilot-ui';
+import { cssPx, hasSize, pageZoom, ScrollBar, SizeObserver, smoothly, Time } from 'pilot-ui';
 import { goOnceSized } from '@/components/overlay/scroll-to';
 import { LinkedText } from '@/components/shared/linked-text';
-import { Time } from '@/components/shared/time';
 import { ConversationItem } from '@/components/timeline/conversation';
 import { blockKey, FlashContext, GoToContext } from '@/components/timeline/flash';
 import { FoldsContext, useTimelineFolds } from '@/components/timeline/fold';

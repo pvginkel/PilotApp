@@ -9,16 +9,13 @@
  * week's next halt (usage-ahead.tsx). An open one follows the usage as it moves.
  */
 
-import { Popover } from 'pilot-ui';
-import { Time } from '@/components/shared/time';
+import { Popover, resetFormat, Time, useToday } from 'pilot-ui';
 import { UsageAhead } from '@/components/shell/usage-ahead';
-import { useToday } from '@/hooks/use-today';
 import { useUsage, type Usage } from '@/hooks/use-usage';
 import { useUsageAhead, type AheadPress } from '@/hooks/use-usage-ahead';
 import { APP_LAYERS } from '@/lib/keys';
 import { cn } from '@/lib/utils';
 import { asOf, sharePercent, usageLimitName, usageRingLabel } from '@/lib/utils/status-labels';
-import { resetFormat } from '@/lib/utils/time-format';
 
 /** The colour from 75%, `warn`, and from 90%, `over`, the ring's and a limit's bar's alike; none under them. */
 function levelOf(share: number): 'warn' | 'over' | undefined {

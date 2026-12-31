@@ -13,15 +13,12 @@
  */
 
 import { ChevronDown, Play } from 'lucide-react';
-import { Popover, StartsWork } from 'pilot-ui';
-import { Time } from '@/components/shared/time';
+import { clockFormat, formatTime, Popover, StartsWork, Time, useToday } from 'pilot-ui';
 import type { Condition } from '@/hooks/use-conditions';
 import type { MakeOverrule, OverruleKind } from '@/hooks/use-overrule';
 import { usePress } from '@/hooks/use-press';
 import { useToast } from '@/hooks/use-toast';
-import { useToday } from '@/hooks/use-today';
 import { conditionLine, overruleWords } from '@/lib/utils/status-labels';
-import { clockFormat, formatTime } from '@/lib/utils/time-format';
 
 interface GoldProps {
   conditions: Condition[];

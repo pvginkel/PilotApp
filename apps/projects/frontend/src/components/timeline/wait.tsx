@@ -13,18 +13,16 @@
  */
 
 import { Fragment, useState } from 'react';
-import { BusyIcon } from 'pilot-ui';
+import { BusyIcon, clockFormat, formatTime, Time, useToday } from 'pilot-ui';
 import { LinkedText } from '@/components/shared/linked-text';
-import { Time } from '@/components/shared/time';
 import { HourglassSkip } from '@/components/timeline/hourglass-skip';
 import { ItemHead } from '@/components/timeline/item-head';
 import type { ItemWrites } from '@/hooks/use-item-writes';
 import { useNow } from '@/hooks/use-now';
 import { usePress } from '@/hooks/use-press';
-import { useToday } from '@/hooks/use-today';
 import { titleOf, type TimelineItem } from '@/hooks/use-timeline';
 import type { components } from '@/lib/api/generated/types';
-import { clockFormat, dueWords, formatTime } from '@/lib/utils/time-format';
+import { dueWords } from '@/lib/utils/time-format';
 
 type Wait = components['schemas']['TimelineSchema.1fdd8ae.WaitSchema'];
 type Firing = Wait['firings'][number];

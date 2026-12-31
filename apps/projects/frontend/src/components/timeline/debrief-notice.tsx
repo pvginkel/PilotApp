@@ -13,16 +13,15 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { ChevronDown, ChevronUp, NotebookPen, ScrollText } from 'lucide-react';
+import { clockFormat, Time, useToday } from 'pilot-ui';
 import { LinkedText } from '@/components/shared/linked-text';
 import { Markdown } from '@/components/shared/markdown';
-import { Time } from '@/components/shared/time';
 import { ItemHead } from '@/components/timeline/item-head';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import type { ItemWrites } from '@/hooks/use-item-writes';
 import { useShownProject } from '@/hooks/use-project-address';
-import { useToday } from '@/hooks/use-today';
 import { titleOf, type TimelineItem } from '@/hooks/use-timeline';
-import { clockFormat, took } from '@/lib/utils/time-format';
+import { took } from '@/lib/utils/time-format';
 
 type Carried = NonNullable<TimelineItem['debriefs']>[number];
 

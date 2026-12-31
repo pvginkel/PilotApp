@@ -5,6 +5,9 @@ import { defineConfig } from 'vitest/config';
 import type { BrowserInstanceOption } from 'vitest/node';
 import { commands, noTimersModule } from './src/testing/settings.js';
 
+// The zone the tests read their clocks in, Node's and the browser's.
+const ZONE = 'Europe/Amsterdam';
+
 // What a red test leaves, which git ignores.
 const RESULTS = 'test-results';
 
@@ -19,7 +22,7 @@ const chromium = (name: 'browser' | 'touch', screen: { hasTouch?: boolean } = {}
   browser: 'chromium',
   name,
   include: [`src/**/*.${name}.test.{ts,tsx}`],
-  provider: playwright({ actionTimeout: LOOK, contextOptions: screen }),
+  provider: playwright({ actionTimeout: LOOK, contextOptions: { timezoneId: ZONE, ...screen } }),
 });
 
 /**
@@ -40,6 +43,7 @@ export default defineConfig({
         test: {
           name: 'unit',
           environment: 'node',
+          env: { TZ: ZONE },
           include: ['src/**/*.test.{ts,tsx}'],
           exclude: ['src/**/*.{browser,touch}.test.{ts,tsx}'],
           testTimeout: TEST,

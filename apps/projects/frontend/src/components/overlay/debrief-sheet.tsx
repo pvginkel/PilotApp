@@ -16,12 +16,11 @@
 import { useRef } from 'react';
 import { Link } from '@tanstack/react-router';
 import { ArrowLeft, ChevronRight, NotebookPen } from 'lucide-react';
-import { smoothly } from 'pilot-ui';
+import { smoothly, Time } from 'pilot-ui';
 import { DidNotLoad, Overlay } from '@/components/overlay/overlay';
 import { scrollToIn } from '@/components/overlay/scroll-to';
 import { LinkedText } from '@/components/shared/linked-text';
 import { Markdown } from '@/components/shared/markdown';
-import { Time } from '@/components/shared/time';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import { useOverlayClose } from '@/hooks/use-overlay-close';
 import { usePhone } from '@/hooks/use-phone';

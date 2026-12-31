@@ -16,11 +16,10 @@
 import type { AnimationEvent, MouseEvent, ReactNode } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ScrollText, Square } from 'lucide-react';
-import { BusyIcon } from 'pilot-ui';
+import { BusyIcon, Time } from 'pilot-ui';
 import { PILOT } from '@/components/chat/party';
 import { EnvironmentChip } from '@/components/shared/environment-chip';
 import { LinkedText } from '@/components/shared/linked-text';
-import { Time } from '@/components/shared/time';
 import { Dotted } from '@/components/timeline/item-head';
 import { CONVERSATION } from '@/components/timeline/kinds';
 import { onControl } from '@/components/timeline/line-tap';

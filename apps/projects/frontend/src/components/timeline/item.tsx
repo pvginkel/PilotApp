@@ -37,14 +37,13 @@
 import { useCallback, useLayoutEffect, useRef, useState, type AnimationEvent, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Check, CircleDashed, FileText, MessagesSquare, ScrollText, StickyNote, TriangleAlert, Undo2, X } from 'lucide-react';
-import { BusyIcon, LAYERS, useDismiss } from 'pilot-ui';
+import { BusyIcon, LAYERS, Time, useDismiss } from 'pilot-ui';
 import { DiscussPair } from '@/components/chat/discuss-button';
 import { InChatButton } from '@/components/chat/in-chat-button';
 import { LinkButton } from '@/components/shared/link-button';
 import { LinkedText } from '@/components/shared/linked-text';
 import { Markdown } from '@/components/shared/markdown';
 import { ProseOfContext } from '@/components/shared/prose-of';
-import { Time } from '@/components/shared/time';
 import { ArchiveQuestion } from '@/components/timeline/archive-question';
 import { Attachments, LineAttachments } from '@/components/timeline/attachments';
 import { Block } from '@/components/timeline/block';

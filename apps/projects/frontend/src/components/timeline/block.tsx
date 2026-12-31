@@ -46,10 +46,9 @@
 
 import { useContext, useState, type ReactNode } from 'react';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
-import { Avatar } from 'pilot-ui';
+import { Avatar, Time } from 'pilot-ui';
 import { DiscussPair } from '@/components/chat/discuss-button';
 import { InChatButton } from '@/components/chat/in-chat-button';
-import { Time } from '@/components/shared/time';
 import { ActionAnswer } from '@/components/timeline/action';
 import { AutopilotMark } from '@/components/timeline/autopilot-mark';
 import { ConfirmAnswer } from '@/components/timeline/confirm-answer';

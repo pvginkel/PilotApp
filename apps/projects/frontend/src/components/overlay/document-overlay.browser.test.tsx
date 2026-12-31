@@ -11,10 +11,10 @@
 
 import { describe, expect, test, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
+import { formatTime } from 'pilot-ui';
 import { DEFERRED, type TimelineItem } from '@/hooks/use-timeline';
 import type { TimelineWrites } from '@/hooks/use-timeline-writes';
 import { putUnsentText } from '@/hooks/use-unsent-text';
-import { formatTime } from '@/lib/utils/time-format';
 import { boxOf, scrolled, textsOf } from 'pilot-ui/testing/boxes';
 import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { documentIn, PITCH, TENT, trip, VAN } from '@/testing/document';

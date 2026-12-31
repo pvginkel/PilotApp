@@ -9,9 +9,9 @@
 
 import { describe, expect, test } from 'vitest';
 import { commands, page } from 'vitest/browser';
+import { formatTime } from 'pilot-ui';
 import type { ItemDocument } from '@/hooks/use-document';
 import type { TimelineItem } from '@/hooks/use-timeline';
-import { formatTime } from '@/lib/utils/time-format';
 import { scrolled, textsOf } from 'pilot-ui/testing/boxes';
 import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { documentOf, sheetOf } from '@/testing/sheet';

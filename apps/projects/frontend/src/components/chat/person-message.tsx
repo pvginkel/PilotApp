@@ -12,9 +12,8 @@
  */
 
 import { Fragment, type AnimationEvent, type Ref } from 'react';
-import { Avatar } from 'pilot-ui';
+import { Avatar, Time } from 'pilot-ui';
 import { Markdown } from '@/components/shared/markdown';
-import { Time } from '@/components/shared/time';
 import type { StandIn } from '@/hooks/use-stand-ins';
 import { day, dayKey } from '@/lib/chat/format';
 import { leadQuotes } from '@/lib/chat/quotes';

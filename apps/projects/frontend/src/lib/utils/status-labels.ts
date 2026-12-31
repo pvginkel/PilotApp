@@ -13,10 +13,10 @@
  */
 
 import { Circle, CircleCheck, CircleDashed, Hourglass, OctagonPause, Pause, RefreshCw, ServerOff, Square, UserRound, type LucideIcon } from 'lucide-react';
+import { clockFormat, formatTime } from 'pilot-ui';
 import type { components } from '@/lib/api/generated/types';
 import { phaseOf, waitingOn, type Activity } from '@/lib/chat/activity';
 import { summarizeTool, type Words } from '@/lib/chat/tools';
-import { clockFormat, formatTime } from '@/lib/utils/time-format';
 
 type ProjectTab = components['schemas']['ProjectListResponseSchema.e86ccd6.ProjectTabSchema'];
 type PlanProgress = components['schemas']['ProjectListResponseSchema.e86ccd6.PlanProgressSchema'];

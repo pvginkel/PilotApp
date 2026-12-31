@@ -10,12 +10,10 @@
 
 import { useEffect, useRef } from 'react';
 import { Bot, Brain, Hourglass, PenLine, Power, Wrench } from 'lucide-react';
-import { Time } from '@/components/shared/time';
-import { useToday } from '@/hooks/use-today';
+import { clockFormat, Time, useToday } from 'pilot-ui';
 import type { Activity, ActivityKind } from '@/lib/chat/activity';
 import { wordsText, type Words } from '@/lib/chat/tools';
 import { cn } from '@/lib/utils';
-import { clockFormat } from '@/lib/utils/time-format';
 import { StepWords } from './step-words';
 
 const ICON: Record<ActivityKind, typeof Brain> = {

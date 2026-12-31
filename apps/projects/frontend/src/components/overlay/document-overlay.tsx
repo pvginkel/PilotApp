@@ -31,7 +31,7 @@
 
 import type { ReactNode } from 'react';
 import { Check } from 'lucide-react';
-import { BusyIcon } from 'pilot-ui';
+import { BusyIcon, Time } from 'pilot-ui';
 import { DiscussPair } from '@/components/chat/discuss-button';
 import { AttachmentBody, AttachmentTitles } from '@/components/overlay/attachment-overlay';
 import { Clarifications } from '@/components/overlay/clarification';
@@ -42,7 +42,6 @@ import { CopyButton } from '@/components/shared/copy-button';
 import { RunCancel } from '@/components/overlay/run-cancel';
 import { LinkedText } from '@/components/shared/linked-text';
 import { ProseOfContext } from '@/components/shared/prose-of';
-import { Time } from '@/components/shared/time';
 import { ArchiveAnswers } from '@/components/timeline/archive-question';
 import { Attachments } from '@/components/timeline/attachments';
 import { DocumentParts, SegmentBar, SendAnswers, UnsentChip } from '@/components/timeline/document';

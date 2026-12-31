@@ -3,7 +3,7 @@
  * tooltip.
  */
 
-import { formatTime, type TimeFormat } from '@/lib/utils/time-format';
+import { formatTime, type TimeFormat } from './time-format';
 
 interface TimeProps {
   at: string;

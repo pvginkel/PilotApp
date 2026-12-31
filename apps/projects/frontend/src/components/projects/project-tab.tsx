@@ -17,10 +17,10 @@
 
 import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
+import { Time } from 'pilot-ui';
 import { StatusIcon } from '@/components/projects/status-icon';
 import { LinkedText } from '@/components/shared/linked-text';
 import { StepRing } from '@/components/shared/steps-button';
-import { Time } from '@/components/shared/time';
 import { usePhone } from '@/hooks/use-phone';
 import { OVER_HOME } from '@/hooks/use-phone-home';
 import { useProjectOnScreen } from '@/hooks/use-project-address';

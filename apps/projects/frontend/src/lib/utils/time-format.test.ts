@@ -1,7 +1,8 @@
-/** A time's words (F114): which of its forms a chat's row (F178.2) and a dated clock take, how long something took (F26.17), and how long until a due time (F27.2). */
+/** What the app alone says of a time: which form a chat's row takes (F178.2), how long something took (F26.17), and how long until a due time (F27.2). */
 
 import { describe, expect, test } from 'vitest';
-import { clockFormat, dueWords, formatTime, rowFormat, took } from '@/lib/utils/time-format';
+import { formatTime } from 'pilot-ui';
+import { dueWords, rowFormat, took } from '@/lib/utils/time-format';
 
 /** Tuesday 20 October 2026 at 11:00 in Amsterdam, the zone the suite reads its clocks in. */
 const AT = '2026-10-20T09:00:00Z';
@@ -21,11 +22,6 @@ describe('A time on a later day', () => {
   test('is a week on the day and the month too where the clocks went forward in it, an hour short of seven days', () => {
     const march = '2026-03-24T10:00:00Z';
     expect(formatTime(march, rowFormat(march, new Date(2026, 2, 31, 12).toDateString()))).toBe('24 Mar');
-  });
-
-  test('is the clock alone today, and has its date with it once that is an earlier day', () => {
-    expect(formatTime(AT, clockFormat(AT, later(0)))).toBe('11:00');
-    expect(formatTime(AT, clockFormat(AT, later(1)))).toBe('20 Oct, 11:00');
   });
 });
 

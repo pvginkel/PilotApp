@@ -7,8 +7,7 @@
  * weekday, day and month before it on an earlier day; and a day's first message, the day (F38.2).
  */
 
-import { Time } from '@/components/shared/time';
-import { useToday } from '@/hooks/use-today';
+import { Time, useToday } from 'pilot-ui';
 import type { CloseCause } from '@/lib/chat/records';
 import { dividerFormat } from '@/lib/utils/time-format';
 
