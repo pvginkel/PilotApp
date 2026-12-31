@@ -19,12 +19,12 @@ from app.agents.environment_idle_stop import IdleStop
 from app.agents.environment_person_start import PersonStart
 from app.agents.environment_pool import EnvironmentPool
 from app.agents.environment_room import EnvironmentRoom
-from app.agents.environment_rows import as_it_is
 from app.agents.environment_service import EnvironmentService
 from app.agents.environment_upkeep import EnvironmentUpkeep
 from app.agents.events import AgentsEventCleanUp, AgentsEventStream
 from app.agents.fleet_consumer import FleetConsumer
 from app.agents.fleet_view import FleetView
+from app.agents.repository_index_service import RepositoryIndexService
 from app.app_config import AppSettings
 from app.config import Settings
 from app.engine.closed_chats import ClosedChats
@@ -42,6 +42,8 @@ from app.services.core_following import CoreFollowing
 from app.services.core_service import CoreService
 from app.services.core_telling import CoreTelling
 from app.services.environment_copies import EnvironmentCopies
+from app.services.environment_pages import EnvironmentPages
+from app.services.environment_popup import EnvironmentPopup
 from app.services.environment_stops import EnvironmentStops
 from app.services.environment_store import EnvironmentStore
 from app.services.environment_store_refresh import StoreRefresh
@@ -322,12 +324,7 @@ class ProcessLayer(containers.DeclarativeContainer):
         engine=engine,
         lifecycle_coordinator=lifecycle_coordinator,
     )
-    agents = providers.Singleton(
-        Agents,
-        controller_environments=controller_environments.provider,
-        event_stream=agents_event_stream.provider,
-        session_maker=session_maker.provider,
-    )
+    agents = providers.Singleton(Agents, container=__self__)
 
     # Pilot's MCP server, handed to every headless session the start and the
     # relay create (TD §4.5); its check, too, starts no thread.
@@ -416,9 +413,9 @@ class ProcessLayer(containers.DeclarativeContainer):
         EnvironmentCopies,
         container=__self__,
         agents=agents,
-        ask_within=environment_service.provided.ensure_reported,
-        known_within=providers.Object(as_it_is),
     )
+    # What the open pages are told of the environments, by Agents and by the copies
+    environment_pages = providers.Singleton(EnvironmentPages, container=__self__)
 
     # What the app does about Agents' events, which it reads from Agents' own stream;
     # its job, too, registers when built.
@@ -589,30 +586,46 @@ class ProcessLayer(containers.DeclarativeContainer):
     )
 
     # Pilot's start of any environment for a person (F183.1), one under way
-    # per environment, which an ask meanwhile joins; each start's end told to
-    # every person's connections.
+    # per environment, which an ask meanwhile joins.
     environment_person_start = providers.Singleton(
         PersonStart,
         container=__self__,
         environment_service=environment_service,
         outage=controller_outage,
+        tell_ended=environment_pages.provided.start_ended,
     )
-    # The fleet as the browser reads it, live (F176.3, F177.12); built at
+    # The fleet as a page shows it, live (F176.3, F177.12); built at
     # startup so that it hears the fleet consumer's first list.
     fleet_view = providers.Singleton(
         FleetView,
-        container=__self__,
         fleet_consumer=fleet_consumer,
+        tell=environment_pages.provided.fleet_changed,
     )
     register_for_background_startup(lambda c: c.fleet_view())
     # An environment's folders, read for the picker's folder screen (F176.6)
     environment_folders = providers.Factory(
         EnvironmentFolders, controller_environments=controller_environments
     )
-    # The Environments popup's acts and Create's repositories (F177.6, F177.7,
-    # F177.10, F177.11), passed to the controller at a person's press
+    # A person's acts on an environment (F177.6, F177.7, F177.10, F177.11), passed to
+    # the controller
     environment_acts = providers.Factory(
         EnvironmentActs, controller_environments=controller_environments
+    )
+    # Where each repository of the fleet sits (F173), read from the controller at each
+    # call, for the projects surface
+    repository_index_service = providers.Factory(
+        RepositoryIndexService,
+        controller_environments=controller_environments.provider,
+        controller_configured=providers.Callable(
+            lambda url: url is not None, app_config.provided.controller_url
+        ),
+    )
+    # What the picker and the popup ask of an environment, passed to Agents
+    environment_popup = providers.Factory(
+        EnvironmentPopup,
+        db=db_session,
+        agents=agents,
+        environment_copies=environment_copies,
     )
     # The facts of Pilot's warnings on the popup's acts (F177.9, F177.13)
     environment_warnings = providers.Factory(
@@ -679,7 +692,7 @@ class ProcessLayer(containers.DeclarativeContainer):
     # The relays' watchdog, on the fleet stream (design 2 §9.3); its timer
     # registers on the supervisor when built, before STARTUP.
     relay_watchdog = providers.Singleton(
-        RelayWatchdog, supervisor=supervisor, fleet_consumer=fleet_consumer
+        RelayWatchdog, supervisor=supervisor, agents=agents
     )
     register_for_background_startup(lambda c: c.relay_watchdog())
     # An environment stopped or gone under a Session between its turns, as its

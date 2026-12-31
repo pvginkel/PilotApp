@@ -16,13 +16,17 @@ transcript or a conversation names. It goes by its id, until a list of the fleet
 environment or doesn't: it is `gone` then. Pilot's first touch asks KubeCoder for it as
 for one that there is no copy of.
 
+**Agents is asked between two transactions, never within one.** Whoever needs the answer
+for what it writes asks first (`first_told`, `asked`), and takes the answer (`take`) in the
+transaction that writes, so that a copy is there only where what named its environment is.
+Whoever only names one asks behind its commit (`mention`).
+
 Where a copy comes to say that its environment stopped or went, what that does to the
 Sessions there follows behind the commit (`EnvironmentStops`). And where it comes to say
-what a page shows otherwise, the pages read again (`FleetView.read_again`): Agents tells
-them of the fleet's change as KubeCoder reports it, which is before the copy has it.
+what a page shows otherwise, the pages read again (`EnvironmentPages.read_again`): they
+are told of the fleet's change as KubeCoder reports it, which is before the copy has it.
 """
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -64,34 +68,32 @@ class _ShownOtherwise:
     container: "ServiceContainer"
 
     def __call__(self) -> None:
-        self.container.fleet_view().read_again()
+        self.container.environment_pages().read_again()
+
+
+@dataclass(frozen=True)
+class _Mentioned:
+    # `after_commit()` runs a callback equal to one it holds once.
+    container: "ServiceContainer"
+    env_id: str
+
+    def __call__(self) -> None:
+        self.container.environment_copies().learn(self.env_id)
 
 
 class EnvironmentCopies:
     """Makes the copies and keeps them."""
 
-    def __init__(
-        self,
-        container: "ServiceContainer",
-        agents: Agents,
-        ask_within: Callable[[Session, str], EnvironmentAnswer],
-        known_within: Callable[[Session, str], EnvironmentAnswer | None],
-    ) -> None:
+    def __init__(self, container: "ServiceContainer", agents: Agents) -> None:
         """Keep Agents.
 
         Args:
             container: Gives a transaction of the service's own its session, and what
                 follows on a change
             agents: Answers for an environment
-            ask_within: Answers for one in the caller's transaction, KubeCoder asked
-                first, for the places that ask in the middle of theirs
-            known_within: The same, KubeCoder not asked, with None where Agents has
-                none of it
         """
         self._container = container
         self._agents = agents
-        self._ask_within = ask_within
-        self._known_within = known_within
 
     def touch(self, env_id: str) -> None:
         """Have a copy of the environment, Agents asked where Pilot touches it for the
@@ -109,21 +111,27 @@ class EnvironmentCopies:
         with scoped_session(self._container) as db:
             self.take(db, answer)
 
-    def touch_within(self, db: Session, env_id: str) -> None:
-        """`touch`, in the caller's transaction."""
-        if not _is_told(db, env_id):
-            self.ask_within(db, env_id)
+    def first_told(self, db: Session, env_id: str) -> EnvironmentAnswer | None:
+        """What Agents says of an environment that Pilot touches for the first time, for
+        the caller to `take`; None where there is a copy that Agents told of, and nothing
+        is asked. Where it asks, it asks as `asked` does."""
+        return None if _is_told(db, env_id) else self.asked(db, env_id)
 
-    def ask_within(self, db: Session, env_id: str) -> None:
-        """Have a copy of the environment, KubeCoder asked for it whether there is one
-        or not, in the caller's transaction.
+    def asked(self, db: Session, env_id: str) -> EnvironmentAnswer:
+        """What Agents says of an environment, KubeCoder asked for it whoever has it, for
+        the caller to `take`.
+
+        **It ends the transaction of `db` before it asks.** The caller has written nothing
+        in that one yet. A lock that it held there is gone, and what the lock kept true
+        is checked again in the next.
 
         Raises:
             ControllerProblem: `not-found` where KubeCoder has no such environment
             ControllerUnreachable: The controller did not answer
             ExternalServiceException: The controller failed otherwise
         """
-        self.take(db, self._ask_within(db, env_id))
+        db.commit()
+        return self._agents.environment(env_id, afresh=True)
 
     def follow(self, db: Session, env_id: str) -> None:
         """Bring the copy to how Agents has the environment now, and make it where
@@ -133,17 +141,26 @@ class EnvironmentCopies:
         if answer is not None:
             self.take(db, answer)
 
+    def heard(self, db: Session, answer: EnvironmentAnswer) -> None:
+        """Bring the copy up to date by an answer, where there is one."""
+        self._bring(db, answer.environment, answer.as_of)
+
     def mention(self, db: Session, env_id: str) -> None:
         """Have a copy of an environment that something names, in the caller's
-        transaction and with KubeCoder not asked: as Agents has it, and by its id where
-        the fleet has none. One that is there is left as it is."""
-        if db.scalar(select(Environment.id).where(Environment.id == env_id)):
-            return
-        answer = self._known_within(db, env_id)
+        transaction: by its id, and as Agents has it once that commits. One that is there
+        is left as it is."""
+        if self.name_by_its_id(db, env_id):
+            after_commit(_Mentioned(self._container, env_id))
+
+    def learn(self, env_id: str) -> None:
+        """Bring a copy that goes by its id to how Agents has the environment, KubeCoder
+        not asked; it stays as it is where the fleet has none. The caller has no
+        transaction open."""
+        answer = self._agents.known_environment(env_id)
         if answer is None or answer.environment.state == GONE:
-            self.name_by_its_id(db, env_id)
-        else:
-            self.take(db, answer)
+            return
+        with scoped_session(self._container) as db:
+            self.heard(db, answer)
 
     def take(self, db: Session, answer: EnvironmentAnswer) -> None:
         """Bring the copy up to date by an answer, and make it where there is none."""
@@ -157,14 +174,16 @@ class EnvironmentCopies:
         if made is None:
             self._bring(db, told, answer.as_of)
 
-    def name_by_its_id(self, db: Session, env_id: str) -> None:
-        """Have a copy of an environment that Agents has none of, by its id; one that is
-        there is left as it is."""
-        db.execute(
+    def name_by_its_id(self, db: Session, env_id: str) -> bool:
+        """Have a copy of an environment that Agents has not told of, by its id, and say
+        whether there was none; one that is there is left as it is."""
+        made = db.scalar(
             insert(Environment)
             .values(id=env_id, name=env_id)
             .on_conflict_do_nothing(index_elements=[Environment.id])
+            .returning(Environment.id)
         )
+        return made is not None
 
     def changed(self, db: Session, event: Event) -> None:
         """Bring the copy up to date by an event of Agents', or by how the environment

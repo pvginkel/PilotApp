@@ -199,7 +199,7 @@ class SessionUse(ABC):
 
     def for_person(self, db: Session, session: AgentSession) -> bool:
         """Whether the environment `session` was placed in by name is
-        brought up by Pilot's start for a person (`PersonStart`; F183.1,
+        brought up by Pilot's start for a person (`Agents.bring_up_for_person`; F183.1,
         DB 683), which takes no claim; else under Pilot's claim (D12). Never
         by default."""
         return False

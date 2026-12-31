@@ -214,8 +214,9 @@ class PilotLayer(RecordLayer):
         if project is None:
             raise RecordNotFoundException("Project", str(project_id))
         if environment is not None:
-            # Before any lock: it asks the controller.
-            self.session_start_service.named_environment(self.db, environment)
+            # Before any lock, and before anything is written.
+            answer = self.session_start_service.named_environment(self.db, environment)
+            self.environment_copies.take(self.db, answer)
         claimed = self.record_service.claimable(project, claims, "add a work item")
         researched = self.record_service.researchable(
             project, researches, "add a work item"

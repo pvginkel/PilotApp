@@ -4,11 +4,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.agents.environment_person_start import (
-    PersonStart,
-    PersonStartFailed,
-    StartUnderWay,
-)
+from app.agents.environment_answers import PersonStartFailed
+from app.agents.environment_person_start import PersonStart, StartUnderWay
 from app.services.container import ServiceContainer
 from app.services.fake_controller import FakeController
 from tests.support.environments import ENV
@@ -40,6 +37,7 @@ def _person_start(container: ServiceContainer) -> PersonStart:
         container=container,
         environment_service=container.environment_service(),
         outage=container.controller_outage(),
+        tell_ended=container.environment_pages().start_ended,
     )
 
 

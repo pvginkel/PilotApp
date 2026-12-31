@@ -60,25 +60,14 @@ wiring = [
 # Each line is an importer and the module it imports, sorted.
 [exceptions]
 outside_imports_agents = [
-    "app.api.environments -> app.agents.environment_acts",
-    "app.api.environments -> app.agents.environment_folders",
-    "app.api.environments -> app.agents.environment_person_start",
-    "app.api.environments -> app.agents.fleet_view",
-    "app.api.repositories -> app.agents.repository_index_service",
-    "app.services.caller_environment_service -> app.agents.controller_environments",
-    "app.services.caller_environment_service -> app.agents.controller_shapes",
     "app.services.environment_store_refresh -> app.agents.controller_environments",
     "app.services.environment_store_refresh -> app.agents.environment_upkeep",
     "app.services.environment_warnings -> app.agents.environment_free",
     "app.services.relay_send -> app.agents.environment_service",
-    "app.services.relay_service -> app.agents.controller_shapes",
-    "app.services.relay_watchdog -> app.agents.fleet_consumer",
     "app.services.session_start_held -> app.agents.environment_pool",
     "app.services.session_start_held -> app.agents.environment_service",
     "app.services.session_start_loop -> app.agents.controller_shapes",
-    "app.services.session_start_loop -> app.agents.environment_person_start",
     "app.services.session_start_loop -> app.agents.environment_service",
-    "app.services.standalone_chat_use -> app.agents.environment_person_start",
     "app.services.store_updater -> app.agents.controller_environments",
     "app.services.store_updater -> app.agents.controller_shapes",
     "app.services.store_updater -> app.agents.environment_service",
@@ -86,8 +75,6 @@ outside_imports_agents = [
 ]
 
 agents_imports_outside = [
-    "app.agents.environment_acts -> app.schemas.environments",
-    "app.agents.environment_folders -> app.schemas.environments",
     "app.agents.environment_free -> app.models.document",
     "app.agents.environment_free -> app.models.item",
     "app.agents.environment_free -> app.models.reference",
@@ -95,15 +82,11 @@ agents_imports_outside = [
     "app.agents.environment_free -> app.models.work",
     "app.agents.environment_free -> app.services.holds",
     "app.agents.environment_idle_stop -> app.services.environment_store",
-    "app.agents.environment_person_start -> app.schemas.environments",
-    "app.agents.environment_person_start -> app.services.every_person",
     "app.agents.environment_room -> app.services.environment_store",
     "app.agents.environment_service -> app.models.environment",
     "app.agents.environment_service -> app.models.reference",
     "app.agents.environment_service -> app.models.session",
     "app.agents.environment_service -> app.services.environment_store",
-    "app.agents.fleet_view -> app.schemas.environments",
-    "app.agents.fleet_view -> app.services.every_person",
 ]
 
 shared_imports_agents = []
@@ -149,9 +132,7 @@ as_sent = [
     "app/engine/views.py:ViewService.timeline",
     "app/services/chat_service.py:ChatService.stop",
     "app/services/conversation_service.py:ConversationService.end",
-    "app/services/environment_copies.py:EnvironmentCopies.ask_within",
     "app/services/environment_copies.py:EnvironmentCopies.mention",
-    "app/services/environment_copies.py:EnvironmentCopies.touch_within",
     "app/services/pilot_store_asks.py:AsksLayer.stop_work",
     "app/services/project_standing.py:StandingLayer._transition",
     "app/services/project_uses.py:timeline_row_moved",

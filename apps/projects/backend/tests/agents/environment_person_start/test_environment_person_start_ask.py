@@ -11,18 +11,19 @@ from flask import Flask
 from sqlalchemy.orm import Session
 from werkzeug.wrappers import Request, Response
 
-from app.agents.environment_person_start import (
+from app.agents.environment_answers import (
     DELETED,
-    EVENT_NAME,
     UNANSWERED,
-    ForPerson,
+    PersonStarted,
     PersonStartFailed,
-    StartUnderWay,
 )
+from app.agents.environment_person_start import ForPerson, StartUnderWay
 from app.agents.environment_service import EnvironmentService
 from app.database import scoped_session
 from app.models.reference import SessionState
+from app.schemas.environments import PersonStartSchema
 from app.services.container import ServiceContainer
+from app.services.environment_pages import START_ENDED
 from app.services.fake_controller_records import FakeControllerProblem
 from app.services.sse_connection_manager import SSEConnection
 from tests.agents.environment_person_start.support import (
@@ -199,6 +200,11 @@ def _start_ended() -> None:
     )
 
 
+def _as_read(start: PersonStarted) -> dict[str, Any]:
+    """The start as the page reads it."""
+    return PersonStartSchema.model_validate(start).model_dump(mode="json")
+
+
 def _answer(state: str, **failure: Any) -> dict[str, Any]:
     """The start as an answer or the event gives it, with what `failure`
     sets."""
@@ -228,7 +234,7 @@ class TestTheAsk:
 
         answer = _person_start(committed_app.container).ask(ENV)
 
-        assert answer.model_dump(mode="json") == _answer("running")
+        assert _as_read(answer) == _answer("running")
         assert _starts(fake_controller) == [START]
 
     def test_one_stopped_is_answered_once_kubecoder_accepted_it(
@@ -242,7 +248,7 @@ class TestTheAsk:
 
         answer = _person_start(committed_app.container).ask(ENV)
 
-        assert answer.model_dump(mode="json") == _answer("accepted")
+        assert _as_read(answer) == _answer("accepted")
         assert fake_controller.environment(ENV).status == "starting"
         fake_controller.set_status(ENV, "running")
         _start_ended()
@@ -300,7 +306,7 @@ class TestTheAsk:
         finally:
             refusing.close()
 
-        assert answer.model_dump(mode="json") == _answer(
+        assert _as_read(answer) == _answer(
             "failed", reason=CAP, title=CAP, detail="3 of 3 are taken"
         )
 
@@ -312,7 +318,7 @@ class TestTheAsk:
     ) -> None:
         answer = _person_start(committed_app.container).ask(ENV)
 
-        assert answer.model_dump(mode="json") == _answer(
+        assert _as_read(answer) == _answer(
             "failed", reason=DELETED, title=f"no environment {ENV}"
         )
 
@@ -328,7 +334,7 @@ class TestTheAsk:
 
         answer = _person_start(container).ask(ENV)
 
-        assert answer.model_dump(mode="json") == _answer("failed", reason=UNANSWERED)
+        assert _as_read(answer) == _answer("failed", reason=UNANSWERED)
         assert fake_controller.calls == []
 
     def test_a_failure_the_controller_gives_no_reason_for_has_none(
@@ -345,7 +351,7 @@ class TestTheAsk:
         finally:
             refusing.close()
 
-        assert answer.model_dump(mode="json") == _answer("failed")
+        assert _as_read(answer) == _answer("failed")
 
     def test_one_kubecoder_has_not_accepted_in_time_is_answered_waiting(
         self, committed_app: Flask
@@ -362,7 +368,7 @@ class TestTheAsk:
             held.release.set()
             _start_ended()
 
-            assert answer.model_dump(mode="json") == _answer("waiting")
+            assert _as_read(answer) == _answer("waiting")
             assert held.environment(ENV).status == "running"
             assert _starts(held) == [START]
         finally:
@@ -390,7 +396,7 @@ def _next(connection: SSEConnection) -> dict[str, Any]:
 
 
 def _ended(state: str, **failure: Any) -> dict[str, Any]:
-    return {"type": EVENT_NAME, "payload": _answer(state, **failure)}
+    return {"type": START_ENDED, "payload": _answer(state, **failure)}
 
 
 class TestTheEndIsTold:
@@ -412,10 +418,6 @@ class TestTheEndIsTold:
         yield opened
         for connection in opened:
             manager.on_disconnect(connection)
-
-    def test_the_event_is_named_environment_start_ended(self) -> None:
-        """What the picker and the popup listen for."""
-        assert EVENT_NAME == "environment_start_ended"
 
     def test_one_that_comes_up_is_told_running_to_every_person(
         self,

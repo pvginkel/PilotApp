@@ -15,8 +15,8 @@ Start (F177.6), or the start's end (`StartUnderWay.ended`), for a chat's turn,
 which joins the start a folder's pick began (F176.7). A request asks
 (`PersonStart.ask`) and is answered once KubeCoder has accepted the start, at
 once for one found running; the folder's pick waits on no answer. Every
-start's end is told to every person's connections, as
-`environment_start_ended`, since the popup's Start waits on it longer than a
+start's end is told to whom `PersonStart` was given for it, who tells every
+person's connections, since the popup's Start waits on it longer than a
 request is held (F183.1: "every screen showing the environment showing the
 same start at the same point").
 
@@ -47,6 +47,7 @@ The failure waits on nobody, and the environment's error stays KubeCoder's.
 
 import logging
 import threading
+from collections.abc import Callable
 from concurrent.futures import Future
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
@@ -55,10 +56,14 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.agents.controller_environments import ControllerEnvironments
-from app.agents.controller_shapes import (
-    ControllerEnvironment,
-    EnvironmentStatus,
-    ReportedEnvironment,
+from app.agents.controller_shapes import ControllerEnvironment, ReportedEnvironment
+from app.agents.environment_answers import (
+    DELETED,
+    FAILED,
+    UNANSWERED,
+    PersonStarted,
+    PersonStartFailed,
+    PersonStartState,
 )
 from app.agents.environment_service import (
     EnvironmentService,
@@ -67,30 +72,19 @@ from app.agents.environment_service import (
     in_use_now,
     newest_error,
 )
-from app.agents.fleet_view import CHANNEL
 from app.agents.models import Environment
 from app.core_exceptions import ExternalServiceException
-from app.schemas.environments import PersonStartSchema, PersonStartState
 from app.services.controller_outage import ControllerOutage
 from app.services.controller_problems import (
     ControllerProblem,
     ControllerProblemType,
     ControllerUnreachable,
 )
-from app.services.every_person import tell_every_person
 
 if TYPE_CHECKING:
     from app.services.container import ServiceContainer
 
 logger = logging.getLogger(__name__)
-
-UNANSWERED = "the controller does not answer"
-DELETED = "It was deleted"
-FAILED = "Failed"
-
-EVENT_NAME = "environment_start_ended"
-"""The SSE event a start's end travels as, `PersonStartSchema`'s shape,
-`running` or `failed`."""
 
 ACCEPTANCE_WAIT_SECONDS = 10.0
 """How long an ask waits for KubeCoder to accept the start, which waits out
@@ -101,41 +95,6 @@ _DELETED_PROBLEMS = (ControllerProblemType.NOT_FOUND, ControllerProblemType.CONF
 """The refusals of a start's calls for an environment deleted meanwhile:
 `404`, and the start's `409 conflict`, which KubeCoder answers for a
 `deleting` one alone."""
-
-
-class PersonStartFailed(ExternalServiceException):
-    """A start for a person failed, its reason the controller's (F183.4)."""
-
-    def __init__(
-        self,
-        env_id: str,
-        reason: str,
-        *,
-        status: EnvironmentStatus | None = None,
-        problem: ControllerProblem | None = None,
-    ) -> None:
-        """Keep what a screen says of the failure.
-
-        Args:
-            env_id: The environment
-            reason: The failure's words
-            status: The status the environment came to rest in, where it
-                did; `stopped` for one stopped meanwhile
-            problem: The controller's refusal, where one failed the start;
-                its title and detail are a toast's cause (F177.12)
-        """
-        self.env_id = env_id
-        self.reason = reason
-        self.status = status
-        self.problem = problem
-        super().__init__(f"start environment {env_id} for a person", reason)
-
-    @property
-    def unanswered(self) -> bool:
-        """Whether it failed because the controller did not answer, which a
-        start for a person fails on at once and a Session's start is held on
-        (F183.2)."""
-        return self.reason == UNANSWERED
 
 
 class StartUnderWay:
@@ -239,24 +198,28 @@ class PersonStart:
         container: "ServiceContainer",
         environment_service: EnvironmentService,
         outage: ControllerOutage,
+        tell_ended: Callable[[PersonStarted], None],
     ) -> None:
-        """Keep the core and the outage.
+        """Keep the core, the outage and whom each start's end is told.
 
         Args:
             container: Gives the stamp its session and the start the client
             environment_service: Brings the environment up
             outage: Fails a start at once while the controller does not
                 answer
+            tell_ended: Takes each start as it ended, `running` or `failed`,
+                before whoever joined it learns that
         """
         self._container = container
         self._environments = environment_service
         self._outage = outage
+        self._tell_ended = tell_ended
         self._lock = threading.Lock()
         self._under_way: dict[str, StartUnderWay] = {}
 
     def ask(
         self, env_id: str, timeout: float = ACCEPTANCE_WAIT_SECONDS
-    ) -> PersonStartSchema:
+    ) -> PersonStarted:
         """Start the environment for a person, or join its start under way,
         and answer once KubeCoder has accepted it, the start has failed, or
         `timeout` seconds ran out.
@@ -266,7 +229,7 @@ class PersonStart:
             environment running, at once for one found running; `failed`
             where it failed before KubeCoder accepted it; `accepted` once
             KubeCoder has; `waiting` where it has not yet. The end of one
-            `accepted` or `waiting` is told as `environment_start_ended`
+            `accepted` or `waiting` is told (`tell_ended`)
         """
         start = self.start(env_id)
         try:
@@ -348,20 +311,14 @@ class PersonStart:
             start.end(outcome)
 
     def _tell(self, env_id: str, outcome: ControllerEnvironment | Exception) -> None:
-        """The start's end, told to every person's connections."""
+        """The start's end, told."""
         if isinstance(outcome, ControllerEnvironment):
             told = _answer(env_id, "running")
         elif isinstance(outcome, PersonStartFailed):
             told = _answer(env_id, "failed", outcome)
         else:
             told = _answer(env_id, "failed", PersonStartFailed(env_id, FAILED))
-        tell_every_person(
-            self._container,
-            told.model_dump(mode="json"),
-            EVENT_NAME,
-            "environment",
-            channel=CHANNEL,
-        )
+        self._tell_ended(told)
 
     def _bring_up(self, start: StartUnderWay) -> ControllerEnvironment:
         env_id = start.env_id
@@ -404,11 +361,11 @@ def _worded(env_id: str, error: ExternalServiceException) -> PersonStartFailed:
 
 def _answer(
     env_id: str, state: PersonStartState, failure: PersonStartFailed | None = None
-) -> PersonStartSchema:
-    """The start as it stands, in the browser's shape: a failure the
-    controller gives no reason for has none."""
+) -> PersonStarted:
+    """The start as it stands: a failure the controller gives no reason for has
+    none."""
     problem = None if failure is None else failure.problem
-    return PersonStartSchema(
+    return PersonStarted(
         env_id=env_id,
         state=state,
         reason=None if failure is None or failure.reason == FAILED else failure.reason,

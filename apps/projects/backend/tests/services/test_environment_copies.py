@@ -6,7 +6,9 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
+from flask import Flask
 from pilot_platform.events.saved import Event
+from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app.agents.calls import (
@@ -16,6 +18,8 @@ from app.agents.calls import (
     FleetAnswer,
     ToldEnvironment,
 )
+from app.database import scoped_session
+from app.models import Environment
 from app.services.container import ServiceContainer
 from app.services.controller_problems import (
     ControllerProblem,
@@ -171,10 +175,11 @@ class TestOfWhichThereIsOne:
 
 
 class TestTheFirstTouch:
-    """Pilot's first touch of an environment, the controller asked for it: `within` the
-    caller's transaction or in ones of its own."""
+    """Pilot's first touch of an environment, the controller asked for it: by a caller
+    that has no more to do with it, or by one that writes what names it, `asking-first`
+    and taking the answer then."""
 
-    @pytest.fixture(params=["alone", "within"])
+    @pytest.fixture(params=["alone", "asking-first"])
     def touch(
         self,
         request: pytest.FixtureRequest,
@@ -183,7 +188,13 @@ class TestTheFirstTouch:
     ) -> Callable[[str], None]:
         if request.param == "alone":
             return copies.touch
-        return lambda env_id: copies.touch_within(session, env_id)
+
+        def ask_first(env_id: str) -> None:
+            answer = copies.first_told(session, env_id)
+            if answer is not None:
+                copies.take(session, answer)
+
+        return ask_first
 
     @pytest.mark.parametrize("named", [False, True])
     def test_it_asks_once_and_makes_a_row_on_each_side(
@@ -272,8 +283,97 @@ class TestTheFirstTouch:
         assert copy is not None and copy[0] == "Alpha"
         assert fake_controller.calls == [f"GET /environments/{ENV}"]
 
+    def test_the_answer_alone_makes_no_copy(
+        self,
+        session: DbSession,
+        copies: EnvironmentCopies,
+        controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+    ) -> None:
+        """What is refused behind the ask leaves the record without one."""
+        fake_controller.add_environment(ENV, name="Alpha")
+
+        assert copies.first_told(session, ENV) is not None
+
+        assert _copy(session) is None
+
+    @pytest.mark.parametrize("known", [False, True])
+    def test_kubecoder_is_asked_for_one_that_has_to_be_there_whoever_has_it(
+        self,
+        session: DbSession,
+        copies: EnvironmentCopies,
+        controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+        known: bool,
+    ) -> None:
+        """A work item is placed by name where it is to start (DB 344)."""
+        if known:
+            reported_environment(session)
+
+        with pytest.raises(ControllerProblem) as refused:
+            copies.asked(session, ENV)
+
+        assert refused.value.problem_type is ControllerProblemType.NOT_FOUND
+        assert fake_controller.calls == [f"GET /environments/{ENV}"]
+
+    def test_the_ask_ends_the_transaction_and_lets_its_locks_go(
+        self,
+        committed_app: Flask,
+        committed_controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Agents has a transaction of its own, on a connection that the caller has to
+        have given back, and may need what the caller had locked."""
+        container: ServiceContainer = committed_app.container
+        fake_controller.add_environment(ENV, name="Alpha")
+        with scoped_session(container) as db:
+            add_environment(db, OTHER, "Locked")
+        agents = container.agents()
+        ask = agents.environment
+        open_at_the_ask: list[bool] = []
+
+        def environment(env_id: str, *, afresh: bool = False) -> EnvironmentAnswer:
+            open_at_the_ask.append(db.in_transaction())
+            answer: EnvironmentAnswer = ask(env_id, afresh=afresh)
+            return answer
+
+        monkeypatch.setattr(agents, "environment", environment)
+        with scoped_session(container) as db:
+            db.scalars(select(Environment).with_for_update()).all()
+
+            answer = container.environment_copies().first_told(db, ENV)
+
+        assert answer is not None and answer.environment.name == "Alpha"
+        assert open_at_the_ask == [False]
+
+
+class TestAnAnswerToAnAct:
+    """Of what is no touch of Pilot's: a person's act on an environment, say."""
+
+    def test_it_brings_the_copy_up_to_date(
+        self, session: DbSession, copies: EnvironmentCopies
+    ) -> None:
+        add_environment(session, ENV, "Before", last_state="running")
+
+        copies.heard(session, EnvironmentAnswer(_told("After"), 8))
+
+        assert _copy(session) == ("After", "example/Example", "running", 8)
+
+    def test_it_makes_none(self, session: DbSession, copies: EnvironmentCopies) -> None:
+        copies.heard(session, EnvironmentAnswer(_told("Untouched"), 8))
+
+        assert _copy(session) is None
+
 
 class TestAMention:
+    """By its id in the transaction that names it, and as Agents has it behind the
+    commit of that."""
+
+    @pytest.fixture(autouse=True)
+    def nothing_to_follow(self) -> None:
+        clear_after_commit_callbacks()
+
     def test_it_is_as_agents_has_it_with_nobody_asked(
         self, session: DbSession, copies: EnvironmentCopies
     ) -> None:
@@ -283,9 +383,26 @@ class TestAMention:
 
         copies.mention(session, ENV)
 
+        assert _copy(session) == (ENV, None, None, None)
+        run_after_commit_callbacks()
         copy = _copy(session)
         assert copy is not None
         assert (copy[0], copy[2], copy[3] is not None) == ("Env-A", "running", True)
+
+    def test_it_is_so_behind_the_commit_that_named_it(
+        self, committed_app: Flask
+    ) -> None:
+        """Agents is asked once the caller has given its connection back."""
+        container: ServiceContainer = committed_app.container
+        container.agents().put_environment(ENV, "Alpha")
+
+        with scoped_session(container) as db:
+            container.environment_copies().mention(db, ENV)
+            assert _copy(db) == (ENV, None, None, None)
+
+        with scoped_session(container) as db:
+            copy = _copy(db)
+            assert copy is not None and copy[0] == "Alpha"
 
     @pytest.mark.parametrize("known", [False, True])
     def test_one_of_no_environment_of_the_fleet_goes_by_its_id(
@@ -297,8 +414,30 @@ class TestAMention:
             session.flush()
 
         copies.mention(session, ENV)
+        run_after_commit_callbacks()
 
         assert _copy(session) == (ENV, None, None, None)
+
+    @no_answer
+    def test_one_that_agents_doesnt_answer_for_stays_by_its_id_until_it_is_told_of(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        copies: EnvironmentCopies,
+        arrived: bool,
+    ) -> None:
+        """Its next event brings it in, or the next list of the fleet."""
+        reported_environment(session)
+        session.delete(environment_copy(session))
+        session.flush()
+
+        with unanswered(container, "known_environment", arrived=arrived):
+            copies.mention(session, ENV)
+            run_after_commit_callbacks()
+
+        assert _copy(session) == (ENV, None, None, None)
+        _by_an_event(copies, session, _told("Alpha"), 8)
+        assert _copy(session) == ("Alpha", "example/Example", "running", 8)
 
     def test_one_that_is_there_is_left(
         self, session: DbSession, copies: EnvironmentCopies
@@ -307,6 +446,7 @@ class TestAMention:
         session.flush()
 
         copies.mention(session, ENV)
+        run_after_commit_callbacks()
 
         copy = _copy(session)
         assert copy is not None and copy[0] == "Env-A"
@@ -357,7 +497,7 @@ class TestThePages:
         clear_after_commit_callbacks()
         told: list[str] = []
         monkeypatch.setattr(
-            container.fleet_view(), "read_again", lambda: told.append("again")
+            container.environment_pages(), "read_again", lambda: told.append("again")
         )
         return told
 

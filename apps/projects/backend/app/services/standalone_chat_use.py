@@ -6,7 +6,7 @@ One use serves both kinds of chat, reading its chat's kind where the two
 differ. A chat in an environment's run is placed in the Environment its chat
 is bound to, in the chat's folder, from its create on (DB 674), and its start
 brings that environment up by Pilot's start for a person, which takes no
-claim (`PersonStart`; DB 683). Its create has no box and no surface, so its
+claim (`Agents.bring_up_for_person`; DB 683). Its create has no box and no surface, so its
 token is minted for no one and its turns record no Effect and add no Item
 (F179.4; DB 679). A Pilot chat's run takes the store as the record names it at
 its start, the store started where it is stopped, as a project chat's does,
@@ -76,7 +76,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import ColumnElement, exists, select, update
 from sqlalchemy.orm import Session
 
-from app.agents.environment_person_start import DELETED, FAILED
+from app.agents.calls import DELETED, FAILED
 from app.models import Session as AgentSession
 from app.models import StandaloneChat, StandaloneChatRun, StoreUpdate, Turn
 from app.models.reference import CloseCause, SessionState, StandaloneChatKind

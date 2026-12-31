@@ -163,10 +163,8 @@ def _conversations(
         session_record_service=container.session_record_service(),
         caller_environment_service=CallerEnvironmentService(
             db=container.db_session(),
-            controller_environments=container.controller_environments,
             controller_configured=True,
             environment_copies=container.environment_copies(),
-            first_reported=container.environment_service().first_reported,
         ),
         chat_close_service=container.chat_close_service(),
         brain_model="opus",

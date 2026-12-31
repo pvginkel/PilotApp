@@ -131,9 +131,10 @@ class ConversationService:
         call named none, an empty name stored as none, in the caller's
         transaction. The Conversation is the Turn's Session.
 
-        The environment's row is written with it where Pilot has none, the
-        controller asked for its report before any lock is taken. The start
-        makes no other controller call: it is written under the project's
+        The environment's row is written with it where Pilot has none, Agents
+        asked of it before any lock is taken, between two transactions of the
+        caller's, which has written nothing yet. The start
+        makes no controller call: it is written under the project's
         row, locked as a change of its standing locks it, and runs once this
         commits.
 
@@ -153,10 +154,10 @@ class ConversationService:
         _refuse_opening(project, operation)
         if unlifted(self.db) is not None:
             raise InvalidOperationException(operation, _UPDATING)
-        report = self.caller_environments.reported(environment_id)
+        reported = self.caller_environments.reported(environment_id)
         project = lock_standing(self.db, project_id)
         _refuse_opening(project, operation)
-        environment = self.caller_environments.row(environment_id, report)
+        environment = self.caller_environments.row(environment_id, reported)
         session = AgentSession(
             project_id=project.id,
             kind_code=CONVERSATION_KIND,

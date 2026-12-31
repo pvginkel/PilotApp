@@ -172,28 +172,8 @@ class EnvironmentService:
                 environment
         """
         if db.get(Environment, env_id) is None:
-            self.ensure_reported(db, env_id)
-
-    def ensure_reported(self, db: Session, env_id: str) -> EnvironmentAnswer:
-        """The environment as its row has it, the controller asked for it first
-        whether there is a row or not. One that is there is left as it is; else
-        the report makes it, in the caller's transaction.
-
-        Raises:
-            ControllerProblem: `not-found` if the controller has no such
-                environment
-        """
-        return self.first_reported(db, self._client().get_environment(env_id))
-
-    def first_reported(
-        self, db: Session, environment: ReportedEnvironment
-    ) -> EnvironmentAnswer:
-        """The environment as its row has it, in the caller's transaction, made
-        from the controller's report where there is none."""
-        report_first(db, environment, datetime.now(UTC))
-        answer = as_it_is(db, environment.env_id)
-        assert answer is not None
-        return answer
+            report = self._client().get_environment(env_id)
+            report_first(db, report, datetime.now(UTC))
 
     def create(
         self, repo: str, name: str | None, use: StartUse

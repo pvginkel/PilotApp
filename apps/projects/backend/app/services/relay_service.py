@@ -78,7 +78,6 @@ from prometheus_client import Counter, Gauge
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.agents.controller_shapes import EnvironmentWait
 from app.database import scoped_session
 from app.models import Environment, Turn
 from app.models import Session as AgentSession
@@ -331,13 +330,10 @@ class RelayService(SendLayer):
         env_id = opening.env_id
         logger.info("Environment %s is not running: waiting for it to settle", env_id)
         # The first read answers at once, so the line says so from the start.
-        wait: EnvironmentWait | None = None
+        wait_ms = 0
         while not handle.stopping:
             try:
-                environments = self._container.controller_environments()
-                environment = environments.get_environment(
-                    env_id, wait=wait, wait_ms=SETTLE_WAIT_MS
-                )
+                answer = self._container.agents().settling_environment(env_id, wait_ms)
             except ControllerProblem as problem:
                 if problem.problem_type is not ControllerProblemType.NOT_FOUND:
                     raise
@@ -345,12 +341,14 @@ class RelayService(SendLayer):
                     opening, StopCause.ENVIRONMENT_GONE, str(problem)
                 )
                 return
-            wait = "settled"
-            match environment.status:
+            wait_ms = SETTLE_WAIT_MS
+            with scoped_session(self._container) as db:
+                self._container.environment_copies().heard(db, answer)
+            match answer.environment.state:
                 case "running":
                     return
-                case "stopped" | "deleting" | "error":
-                    cause, state = _STOPS[environment.status]
+                case "stopped" | "deleting" | "error" as status:
+                    cause, state = _STOPS[status]
                     self._stopped_elsewhere(
                         opening, cause, f"environment {env_id} {state}"
                     )

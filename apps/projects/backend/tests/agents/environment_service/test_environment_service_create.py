@@ -3,8 +3,6 @@
 from datetime import UTC, datetime
 
 import pytest
-from flask import Flask
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.agents.environment_rows import report
@@ -13,8 +11,6 @@ from app.agents.environment_service import (
     EnvironmentService,
     EnvironmentStartFailed,
 )
-from app.agents.models import Environment
-from app.database import scoped_session
 from app.services.controller_problems import ControllerProblem, ControllerProblemType
 from app.services.fake_controller import FakeController
 from app.services.fake_controller_records import CLIENT_NAME
@@ -22,7 +18,6 @@ from tests.agents.environment_service.support import (
     OTHER,
     _armed_around,
     _pod,
-    _service,
 )
 from tests.support.environments import (
     ENV,
@@ -32,7 +27,7 @@ from tests.support.environments import (
     idle_pool_environment,
     reported_environment,
 )
-from tests.support.fake_controller import ControllerClient, ServedFakeController
+from tests.support.fake_controller import ServedFakeController
 
 
 def _stops(fake: FakeController, env_id: str = ENV) -> list[str]:
@@ -109,87 +104,6 @@ class TestEnsureEnvironment:
 
         assert raised.value.problem_type is ControllerProblemType.NOT_FOUND
         assert environment_row(session) is None
-
-
-class TestEnsureReported:
-    """The row of an environment a work item is placed in by name: the
-    controller is asked whether there is a row or not (DB 344)."""
-
-    def test_the_first_touch_makes_the_row_from_the_controllers_report(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
-    ) -> None:
-        fake_controller.add_environment(
-            ENV, name="Alpha", repo="example/Downloads", status="running"
-        )
-
-        environments.ensure_reported(session, ENV)
-
-        row = environment_row(session)
-        assert row is not None
-        assert (row.name, row.last_state, row.exempt) == ("Alpha", "running", False)
-        assert (row.pooled, row.repo) == (False, "example/Downloads")
-        assert (row.server_created_at, row.server_started_at) == (None, None)
-
-    def test_a_row_a_report_has_reached_is_left_as_it_is_the_controller_asked(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
-    ) -> None:
-        reported_environment(session, started=False)
-        fake_controller.add_environment(ENV, name="Renamed", status="stopped")
-
-        environments.ensure_reported(session, ENV)
-
-        row = environment_row(session)
-        assert row is not None and (row.name, row.last_state) == ("Env-A", "running")
-        assert fake_controller.calls == [f"GET /environments/{ENV}"]
-
-    def test_a_row_a_report_has_reached_is_left_unlocked(
-        self,
-        committed_app: Flask,
-        committed_controller_client: ControllerClient,
-        fake_controller: ServedFakeController,
-    ) -> None:
-        # A placement by name asks before the Project's lock, and reads the
-        # controller after it: a lock held here would be held across both.
-        container = committed_app.container
-        service = _service(container)
-        with scoped_session(container) as db:
-            reported_environment(db, started=False)
-        fake_controller.add_environment(ENV, name="Renamed", status="stopped")
-        asking = container.session_maker()()
-        try:
-            service.ensure_reported(asking, ENV)
-
-            with scoped_session(container) as db:
-                locked = db.scalars(
-                    select(Environment)
-                    .where(Environment.id == ENV)
-                    .with_for_update(nowait=True)
-                ).one()
-                assert locked.name == "Env-A"
-        finally:
-            asking.close()
-
-    @pytest.mark.parametrize("known_to_pilot", [False, True])
-    def test_one_the_controller_does_not_have_is_its_not_found(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
-        known_to_pilot: bool,
-    ) -> None:
-        if known_to_pilot:
-            reported_environment(session, started=False)
-
-        with pytest.raises(ControllerProblem) as refused:
-            environments.ensure_reported(session, ENV)
-
-        assert refused.value.problem_type is ControllerProblemType.NOT_FOUND
 
 
 class TestCreate:

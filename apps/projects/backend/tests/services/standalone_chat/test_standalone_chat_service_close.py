@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.agents.environment_person_start import FAILED
+from app.agents.calls import FAILED
 from app.database import scoped_session
 from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import Hold, StandaloneChat, StandaloneChatRun, Turn, User

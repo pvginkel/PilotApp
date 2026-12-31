@@ -12,8 +12,8 @@ from functools import partial
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.agents.calls import FAILED, PersonStartFailed
 from app.agents.controller_shapes import ControllerEnvironment
-from app.agents.environment_person_start import FAILED, PersonStartFailed
 from app.agents.environment_service import EnvironmentStartFailed, coming_up
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
@@ -431,10 +431,9 @@ class StartLoopLayer(HeldLayer):
 
     def _start_for_person(self, env_id: str) -> None:
         """The environment brought up by Pilot's start for a person
-        (`PersonStart`), joining one under way, its use stamped, with no
-        claim (DB 683). A call the controller did not answer, before the
-        start was asked, during its bring-up or in a start it joined, is
-        the outage's here, which holds the Session, never a failure of the
+        (`Agents.bring_up_for_person`), joining one under way, its use stamped,
+        with no claim (DB 683). A call the controller did not answer is
+        the outage's, which holds the Session, never a failure of the
         start's own (F183.2).
 
         Raises:
@@ -442,14 +441,9 @@ class StartLoopLayer(HeldLayer):
             PersonStartFailed: The start failed otherwise, in the
                 controller's words (F183.4)
         """
-        try:
-            self._container.environment_person_start().start(env_id).ended()
-        except PersonStartFailed as failure:
-            if failure.unanswered:
-                raise ControllerUnreachable(
-                    f"start environment {env_id}", failure.reason
-                ) from failure
-            raise
+        answer = self._container.agents().bring_up_for_person(env_id)
+        with scoped_session(self._container) as db:
+            self._copies.heard(db, answer)
 
     def _in_store(self, session_id: uuid.UUID) -> bool:
         """The environment of a Session whose use's start takes the store

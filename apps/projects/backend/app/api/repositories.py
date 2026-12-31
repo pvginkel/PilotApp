@@ -9,7 +9,7 @@ from dependency_injector.wiring import Provide, inject
 from flask import Blueprint, request
 from spectree import Response as SpectreeResponse
 
-from app.agents.repository_index_service import RepositoryIndexService
+from app.agents.calls import Agents
 from app.schemas.common import ApiErrorResponseSchema
 from app.schemas.repository_index import (
     RepositoryIndexQuerySchema,
@@ -34,9 +34,7 @@ repositories_bp = Blueprint("repositories", __name__, url_prefix="/repositories"
 )
 @inject
 def get_repository_index(
-    repository_index_service: RepositoryIndexService = Provide[
-        ServiceContainer.repository_index_service
-    ],
+    agents: Agents = Provide[ServiceContainer.agents],
 ) -> Any:
     """Read the index of the fleet's repositories, or with `q` the
     repositories whose `owner/Name` holds it, case-blind, each with the
@@ -50,5 +48,5 @@ def get_repository_index(
         502: The controller did not answer, or failed
     """
     query = RepositoryIndexQuerySchema.model_validate(request.args.to_dict())
-    index = repository_index_service.index(query.q)
+    index = agents.repository_index(query.q)
     return RepositoryIndexSchema.model_validate(index).model_dump(mode="json")

@@ -26,6 +26,7 @@ from typing import Literal
 import pilot_dsl as dsl
 from sqlalchemy import select
 
+from app.agents.calls import EnvironmentAnswer
 from app.engine.attachments import MAX_CALL_FILES, MAX_CALL_SIZE, Copy
 from app.engine.documents import listed
 from app.exceptions import InvalidOperationException, RecordNotFoundException
@@ -122,6 +123,9 @@ class _Outside:
     environment_id: str
     path: str
     copies: list[Copy]
+    first_told: EnvironmentAnswer | None
+    """What Agents says of the environment where this touches it for the first time,
+    for its copy."""
 
 
 class PilotStoreService(NotesLayer):
@@ -204,13 +208,24 @@ class PilotStoreService(NotesLayer):
             # from the item replaced is checked as one given is.
             replaced = self._replaced(brain, item.replaces)
             item = self._inherited(item, replaced, operation)
+        # What Agents is asked, it is asked before anything is written and before the
+        # project's lock, each ask between two transactions. The copies are made by
+        # the answers in the one that writes.
+        told: list[EnvironmentAnswer] = []
         if item.environment is not None:
-            # Before the project's lock: it asks the controller.
-            self.session_start_service.named_environment(self.db, item.environment)
-        # Before the project's lock too: the store's grants are the controller's
-        # to read.
+            told.append(
+                self.session_start_service.named_environment(self.db, item.environment)
+            )
+        # The store's grants are the controller's to read.
         grants = self._grants(operation) if item.kind == WORK else None
         carried = self._carried(brain, item.attachments, operation)
+        told += [
+            carrying.first_told
+            for carrying in carried
+            if isinstance(carrying, _Outside) and carrying.first_told is not None
+        ]
+        for answer in told:
+            self.environment_copies.take(self.db, answer)
         project = self._project(brain)
         session = self.db.get_one(AgentSession, brain.session_id)
         path: str | None = None
@@ -312,6 +327,8 @@ class PilotStoreService(NotesLayer):
                 operation, "it names no item to hang on: give `to`"
             )
         outside = self._outside(source, operation)
+        if outside.first_told is not None:
+            self.environment_copies.take(self.db, outside.first_told)
         self._project(brain)
         attachments = self.attach_service.attach(
             item,
@@ -564,11 +581,13 @@ class PilotStoreService(NotesLayer):
         return attachment
 
     def _outside(self, source: str, operation: str) -> _Outside:
-        """The material at `source`, read through the controller from its
-        environment, whose row is made on Pilot's first touch of it."""
+        """The material at `source`, read through Agents from its environment. On
+        Pilot's first touch of that, Agents is asked of it first, for which the
+        transaction ends (`EnvironmentCopies.first_told`): the caller has written
+        nothing yet, and makes the copy by the answer."""
         environment_id, path = source_parts(source)
         try:
-            self.environment_copies.touch_within(self.db, environment_id)
+            first_told = self.environment_copies.first_told(self.db, environment_id)
         except ControllerProblem as problem:
             if problem.problem_type is not ControllerProblemType.NOT_FOUND:
                 raise
@@ -577,6 +596,7 @@ class PilotStoreService(NotesLayer):
             environment_id,
             path,
             material(self.agents, environment_id, path, operation),
+            first_told,
         )
 
 

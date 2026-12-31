@@ -543,10 +543,8 @@ class TestCreateProjectByCall:
             providers.Factory(
                 CallerEnvironmentService,
                 db=container.db_session,
-                controller_environments=container.controller_environments.provider,
                 controller_configured=True,
                 environment_copies=container.environment_copies,
-                first_reported=container.environment_service.provided.first_reported,
             )
         )
         try:

@@ -528,7 +528,7 @@ class TestClaimStop:
             stop_after_seconds=0,
         )
         fake_controller.add_environment(ENV, status="stopped")
-        container.environment_copies().touch_within(session, ENV)
+        container.environment_copies().touch(ENV)
         starting = agent_session(session, project, SessionState.STARTING)
         service.start(ENV, ClaimedStart(service))
         row = environment_row(session)

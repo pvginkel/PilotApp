@@ -11,6 +11,7 @@ from app.agents.repository_index_service import RepositoryIndexService
 from app.models import User
 from app.services.container import ServiceContainer
 from app.services.controller_outage import ControllerOutage
+from tests.support.agents import no_answer, unanswered
 from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.sign_in import sign_in
 
@@ -178,6 +179,20 @@ class TestGetRepositoryIndex:
             "service failed: the controller did not answer"
         )
         assert controller_outage.holds
+
+    @no_answer
+    def test_one_that_agents_does_not_answer_fails_it_too(
+        self,
+        client: FlaskClient,
+        container: ServiceContainer,
+        fleet: ServedFakeController,
+        arrived: bool,
+    ) -> None:
+        with unanswered(container, "repository_index", arrived=arrived):
+            response = client.get(REPOSITORIES)
+
+        assert response.status_code == 502
+        assert response.get_json()["code"] == "EXTERNAL_SERVICE_ERROR"
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
         sign_in(client, "someone", roles=[])

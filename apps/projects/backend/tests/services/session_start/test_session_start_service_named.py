@@ -31,6 +31,7 @@ from tests.services.session_start.support import (
     REPO,
     STARTING_NAMED,
     _free,
+    _named,
     _not_pilots,
     _place_in,
     _read,
@@ -63,7 +64,7 @@ class TestNamedEnvironment:
     ) -> None:
         _not_pilots(fake, "running")
 
-        starts.named_environment(session, NAMED)
+        _named(starts, session, NAMED)
 
         row = _row(session, NAMED)
         assert (row.name, row.last_state, row.exempt) == (NAMED_NAME, "running", False)
@@ -82,7 +83,7 @@ class TestNamedEnvironment:
         free = _free(session, fake, name="camp")
         fake.calls.clear()
 
-        starts.named_environment(session, FREE)
+        _named(starts, session, FREE)
 
         assert fake.calls == [f"GET /environments/{FREE}"]
         row = _row(session, FREE)
@@ -107,7 +108,7 @@ class TestNamedEnvironment:
             session.flush()
 
         with pytest.raises(RecordNotFoundException, match=NAMED):
-            starts.named_environment(session, NAMED)
+            _named(starts, session, NAMED)
 
     def test_no_controller_refuses_it(
         self,
@@ -122,7 +123,7 @@ class TestNamedEnvironment:
         with pytest.raises(
             InvalidOperationException, match="no controller is configured"
         ):
-            starts.named_environment(session, NAMED)
+            _named(starts, session, NAMED)
 
         assert fake.calls == []
 
@@ -135,7 +136,7 @@ class TestNamedEnvironment:
         fake.close()
 
         with pytest.raises(ExternalServiceException) as refused:
-            starts.named_environment(session, NAMED)
+            _named(starts, session, NAMED)
 
         assert not isinstance(refused.value, RecordNotFoundException)
         assert session.get(Environment, NAMED) is None
@@ -251,7 +252,7 @@ class TestStartWorkIn:
         project: Project,
     ) -> None:
         _not_pilots(fake)
-        starts.named_environment(session, NAMED)
+        _named(starts, session, NAMED)
         fake.calls.clear()
 
         work = starts.start_work_in(
@@ -309,7 +310,7 @@ class TestStartWorkIn:
         project: Project,
     ) -> None:
         _not_pilots(fake)
-        starts.named_environment(session, NAMED)
+        _named(starts, session, NAMED)
 
         with pytest.raises(RecordNotFoundException, match="Plan task"):
             starts.start_work_in(
@@ -387,7 +388,7 @@ class TestStartWorkIn:
         project: Project,
     ) -> None:
         fake.add_environment(STORE_ENVIRONMENT_ID, name="PilotProjects", exempt=True)
-        starts.named_environment(session, STORE_ENVIRONMENT_ID)
+        _named(starts, session, STORE_ENVIRONMENT_ID)
 
         with pytest.raises(InvalidOperationException) as refused:
             starts.start_work_in(
@@ -420,7 +421,7 @@ class TestStartWorkIn:
         names_the_store(container, OTHER_STORE)
         starts = _services(container, supervise)[0]
         fake.add_environment(OTHER_STORE, name="PilotProjects", exempt=True)
-        starts.named_environment(session, OTHER_STORE)
+        _named(starts, session, OTHER_STORE)
 
         with pytest.raises(InvalidOperationException) as refused:
             starts.start_work_in(
@@ -451,7 +452,7 @@ class TestStartWorkIn:
         names_the_store(container, OTHER_STORE)
         starts = _services(container, supervise)[0]
         fake.add_environment(OTHER_STORE, name="PilotProjects", exempt=True)
-        starts.named_environment(session, OTHER_STORE)
+        _named(starts, session, OTHER_STORE)
 
         with pytest.raises(InvalidOperationException) as refused:
             starts.start_work_in(
@@ -509,7 +510,7 @@ class TestStartWorkIn:
         refusal: str,
     ) -> None:
         _not_pilots(fake)
-        starts.named_environment(session, NAMED)
+        _named(starts, session, NAMED)
         for column, value in standing.items():
             setattr(project, column, value)
         session.flush()

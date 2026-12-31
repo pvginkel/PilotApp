@@ -19,7 +19,7 @@ import uuid
 from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.orm import Session
 
-from app.agents.fleet_consumer import FleetConsumer
+from app.agents.calls import Agents, StreamedEnvironment
 from app.models import Environment, Turn
 from app.models import Session as AgentSession
 from app.models.reference import SessionState
@@ -36,15 +36,15 @@ _STOPPED_ELSEWHERE = ("stopping", "stopped", "deleting")
 class RelayWatchdog:
     """Restarts the relays whose turn the fleet stream no longer shows running."""
 
-    def __init__(self, supervisor: Supervisor, fleet_consumer: FleetConsumer) -> None:
+    def __init__(self, supervisor: Supervisor, agents: Agents) -> None:
         """Register the watchdog as a timer.
 
         Args:
             supervisor: Runs the watchdog on its tick, and restarts the relays
-            fleet_consumer: The latest state and session set of each environment
+            agents: Says what the fleet stream last said of each environment
         """
         self._supervisor = supervisor
-        self._fleet = fleet_consumer
+        self._agents = agents
         # The Sessions the previous tick found amiss, and the restart count
         # of each environment a Session ran in then.
         self._suspect: set[uuid.UUID] = set()
@@ -75,19 +75,21 @@ class RelayWatchdog:
             )
             .order_by(AgentSession.id)
         ).all()
-        restarted = self._restarted({env_id for _, env_id, _ in sessions})
+        last_said = {
+            env_id: self._agents.last_said(env_id)
+            for env_id in {env_id for _, env_id, _ in sessions}
+        }
+        restarted = self._restarted(last_said)
         suspect: set[uuid.UUID] = set()
         for session_id, env_id, name in sessions:
             if env_id in restarted:
                 self._restart(session_id, f"environment {env_id} restarted")
                 continue
-            environment = self._fleet.environment(env_id)
-            if environment is not None and environment.status in _STOPPED_ELSEWHERE:
-                self._restart(
-                    session_id, f"environment {env_id} is {environment.status}"
-                )
+            said = last_said[env_id]
+            if said.status in _STOPPED_ELSEWHERE:
+                self._restart(session_id, f"environment {env_id} is {said.status}")
                 continue
-            cause = self._amiss(env_id, name)
+            cause = _amiss(env_id, said, name)
             if cause is None:
                 continue
             if session_id in self._suspect:
@@ -96,18 +98,17 @@ class RelayWatchdog:
                 suspect.add(session_id)
         self._suspect = suspect
 
-    def _restarted(self, env_ids: set[str]) -> set[str]:
+    def _restarted(self, last_said: dict[str, StreamedEnvironment]) -> set[str]:
         """The environments whose pod's restart count moved since the last
         tick."""
         counts: dict[str, int] = {}
         moved: set[str] = set()
-        for env_id in env_ids:
-            environment = self._fleet.environment(env_id)
-            if environment is None or environment.pod is None:
+        for env_id, said in last_said.items():
+            count = said.restart_count
+            if count is None:
                 if env_id in self._restart_counts:
                     counts[env_id] = self._restart_counts[env_id]
                 continue
-            count = environment.pod.restart_count
             previous = self._restart_counts.get(env_id)
             if previous is not None and count != previous:
                 moved.add(env_id)
@@ -115,22 +116,21 @@ class RelayWatchdog:
         self._restart_counts = counts
         return moved
 
-    def _amiss(self, env_id: str, name: str | None) -> str | None:
-        """What the latest `sessions` frame says is amiss with the Session's
-        controller session; None when nothing is, or the stream is down."""
-        views = self._fleet.sessions(env_id)
-        if views is None:
-            return None
-        view = next((view for view in views if view.name == name), None)
-        if view is None:
-            environment = self._fleet.environment(env_id)
-            if environment is None or environment.status != "running":
-                return None
-            return f"environment {env_id} has no session {name}"
-        if not view.working:
-            return f"its session {name} is not working"
-        return None
-
     def _restart(self, session_id: uuid.UUID, cause: str) -> None:
         if self._supervisor.interrupt_loop(RELAY_JOB, str(session_id)):
             logger.info("Restarted the relay of session %s: %s", session_id, cause)
+
+
+def _amiss(env_id: str, said: StreamedEnvironment, name: str | None) -> str | None:
+    """What the latest `sessions` frame says is amiss with the Session's
+    controller session; None when nothing is, or the stream is down."""
+    if said.sessions is None:
+        return None
+    session = next((each for each in said.sessions if each.name == name), None)
+    if session is None:
+        if said.status != "running":
+            return None
+        return f"environment {env_id} has no session {name}"
+    if not session.working:
+        return f"its session {name} is not working"
+    return None

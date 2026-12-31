@@ -26,6 +26,7 @@ from app.models import Project, Turn, User
 from app.models.reference import RecordKind, SessionState, TurnCause, UserKind
 from app.services.chat_close_service import ChatCloseService
 from app.services.container import ServiceContainer
+from app.services.controller_problems import ControllerUnreachable
 from app.services.controller_session_shapes import HeadlessCreateRequest
 from app.services.fake_controller_records import FakeSession
 from app.services.relay_send import RELAY_JOB
@@ -36,6 +37,7 @@ from app.services.start_gate import WorkSlots
 from app.services.supervisor import TIMER_RUNS_TOTAL, LoopHandle, Supervisor
 from app.services.turn_end_read_service import TurnEndReadService
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
+from tests.support.agents import no_answer, unanswered
 from tests.support.environments import environment_rows, fleet_consumer
 from tests.support.fake_controller import (
     ControllerClient,
@@ -105,6 +107,14 @@ def watch_log() -> Iterator[LogWaiter]:
         yield waiter
 
 
+def _watchdog(
+    container: ServiceContainer, supervisor: Supervisor, fleet: FleetConsumer
+) -> RelayWatchdog:
+    """The watchdog on `supervisor`, on what Agents has from `fleet`."""
+    container.fleet_consumer.override(providers.Object(fleet))
+    return RelayWatchdog(supervisor=supervisor, agents=container.agents())
+
+
 def _watch(
     container: ServiceContainer, supervise: Supervise
 ) -> tuple[RelayService, LifecycleCoordinator]:
@@ -138,7 +148,7 @@ def _watch(
             close_after_seconds=3300,
         ),
     )
-    RelayWatchdog(supervisor=supervisor, fleet_consumer=fleet)
+    _watchdog(container, supervisor, fleet)
     return relays, coordinator
 
 
@@ -266,7 +276,7 @@ class TestRelayWatchdog:
     ) -> None:
         supervisor, coordinator = supervise(app.container, controller_configured=False)
         fleet = fleet_consumer(app.container, supervisor)
-        RelayWatchdog(supervisor=supervisor, fleet_consumer=fleet)
+        _watchdog(app.container, supervisor, fleet)
 
         with listening("app.services.supervisor") as log:
             coordinator.fire_startup()
@@ -409,7 +419,7 @@ class TestRelayWatchdog:
         # Another process relays it: here, the watchdog and the fleet alone.
         supervisor, coordinator = supervise(container)
         fleet = fleet_consumer(container, supervisor)
-        RelayWatchdog(supervisor=supervisor, fleet_consumer=fleet)
+        _watchdog(container, supervisor, fleet)
         coordinator.fire_startup()
         # The ticks counted are those that have the sessions to go by.
         wait_until(lambda: fleet.sessions(ENV) is not None, "the sessions reported")
@@ -521,7 +531,7 @@ class TestRun:
         supervisor, coordinator = supervise(app.container, controller_configured=False)
         supervisor.register_job(RELAY_JOB, needs_controller=False)
         fleet = _Fleet(app.container, supervisor)
-        watchdog = RelayWatchdog(supervisor=supervisor, fleet_consumer=fleet)
+        watchdog = _watchdog(app.container, supervisor, fleet)
         coordinator.fire_startup()
         env_id = project_session.environment_id
         fleet.states[env_id] = _state(env_id)
@@ -674,6 +684,29 @@ class TestRun:
             watchdog.run(session)
 
         assert not relay.closed.is_set()
+
+    @no_answer
+    def test_a_tick_that_agents_does_not_answer_restarts_nothing_and_loses_nothing(
+        self,
+        app: Flask,
+        session: DbSession,
+        watched: tuple[RelayWatchdog, _Fleet, _Relay, str],
+        arrived: bool,
+    ) -> None:
+        """The timer's next tick goes on from the one before."""
+        watchdog, fleet, relay, env_id = watched
+        fleet.views[env_id] = (_view("claude-1", working=False),)
+        watchdog.run(session)
+
+        with (
+            unanswered(app.container, "last_said", arrived=arrived),
+            pytest.raises(ControllerUnreachable),
+        ):
+            watchdog.run(session)
+        assert not relay.closed.is_set()
+
+        watchdog.run(session)
+        assert relay.closed.is_set()
 
     def test_a_session_not_running_is_not_watched(
         self,

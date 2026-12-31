@@ -1,16 +1,18 @@
 """A chat's environment: stopped or deleted under it (F183.9; DB 675), the pick that binds the chat to another and the bind back (F180.5; DB 676), and the name the chat gives it (F182.7)."""
 
 import uuid
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Any
 
 import pytest
+from flask import Flask
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.agents.calls import GONE
-from app.agents.environment_person_start import DELETED
+from app.agents.calls import DELETED, GONE, EnvironmentAnswer
+from app.database import scoped_session
 from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import Environment, StandaloneChat, Turn, User
 from app.models.reference import (
@@ -24,6 +26,7 @@ from app.schemas.timeline_work import HeldReason, StopCause
 from app.services.chat_close_service import CLOSED
 from app.services.container import ServiceContainer
 from app.services.controller_outage import ControllerOutage
+from app.services.controller_problems import ControllerUnreachable
 from app.services.fake_controller_records import FakeControllerProblem, Issue
 from app.services.relay_service import RESTARTING, RelayService
 from app.services.session_record_service import read_records
@@ -55,18 +58,23 @@ from tests.services.standalone_chat.support import (
     _chat_id,
     _chat_of,
     _Chats,
+    _chats,
     _closed_at,
     _first,
     _idle,
     _last,
     _read,
     _running,
+    _services,
     _to_pilot,
     _up,
     _with_folder,
 )
 from tests.support.agents import no_answer, unanswered
 from tests.support.environments import environment_rows
+from tests.support.fake_controller import client_of
+from tests.support.people import put_person
+from tests.support.supervisor import Supervise
 
 ENV_2 = "example-camp-4d5e6f"
 
@@ -380,7 +388,7 @@ class TestThePick:
         person: User,
     ) -> None:
         chat_id = _gone(services, chats, session, container, fake, person)
-        chats.environment_copies.touch_within(session, ENV_2)
+        chats.environment_copies.touch(ENV_2)
         session.get_one(Environment, ENV_2).last_state = GONE
 
         with pytest.raises(InvalidOperationException) as refused:
@@ -423,6 +431,196 @@ class TestThePick:
             "environment"
         )
         assert chat_environment(session, _chat_of(session, turn.session_id)) is None
+
+
+class TestAgentsIsAskedFirst:
+    """Pilot's first touch of an environment is asked of Agents between two transactions,
+    on commits that are real: a call within the first Send's or the pick's would take a
+    second connection beside it, which fails a test here, and what a lock kept true
+    before the ask is checked again behind it."""
+
+    @pytest.fixture
+    def committed_fake(self, committed_app: Flask) -> Iterator[_Chats]:
+        served = _Chats(keepalive_seconds=0.2)
+        client_of(committed_app.container, served)
+        served.add_environment(ENV_2, name="Camp-2", repo=REPO, status="stopped")
+        try:
+            yield served
+        finally:
+            served.close()
+
+    @pytest.fixture
+    def on_commits(
+        self, committed_app: Flask, committed_fake: _Chats, supervise: Supervise
+    ) -> tuple[SessionStartService, RelayService]:
+        return _services(committed_app.container, supervise)
+
+    @pytest.fixture
+    def gone_chat(self, committed_app: Flask) -> uuid.UUID:
+        """A chat of no run whose environment is gone."""
+        with scoped_session(committed_app.container) as db:
+            db.add_all(environment_rows(ENV, ENV_NAME, repo=REPO, last_state=GONE))
+            db.flush()
+            chat = StandaloneChat(
+                kind_code=StandaloneChatKind.ENVIRONMENT,
+                environment_id=ENV,
+                cwd=CWD,
+                model_code=ModelFamily.OPUS,
+                reasoning_effort_code=ReasoningEffort.HIGH,
+                title=WORDS,
+                last_message_at=datetime.now(UTC),
+            )
+            db.add(chat)
+            db.flush()
+            return chat.id
+
+    def test_a_first_send_makes_the_copy_with_the_chat(
+        self,
+        committed_app: Flask,
+        committed_fake: _Chats,
+        on_commits: tuple[SessionStartService, RelayService],
+    ) -> None:
+        container = committed_app.container
+        with scoped_session(container):
+            ada = put_person(container, "ada", "Ada Example")
+        with scoped_session(container):
+            _chats(container, on_commits).first_send(ada, WORDS, ENV_2, CWD)
+            clear_after_commit_callbacks()
+
+        with scoped_session(container) as db:
+            chat = db.scalars(select(StandaloneChat)).one()
+            copy = db.get_one(Environment, ENV_2)
+            assert (chat.environment_id, copy.name) == (ENV_2, "Camp-2")
+
+    def test_a_pick_binds_the_chat_there(
+        self,
+        committed_app: Flask,
+        committed_fake: _Chats,
+        on_commits: tuple[SessionStartService, RelayService],
+        gone_chat: uuid.UUID,
+    ) -> None:
+        container = committed_app.container
+        with scoped_session(container):
+            _chats(container, on_commits).bind(gone_chat, ENV_2)
+
+        with scoped_session(container) as db:
+            assert db.get_one(StandaloneChat, gone_chat).environment_id == ENV_2
+
+    def test_a_pick_beside_another_that_was_there_first_is_refused(
+        self,
+        committed_app: Flask,
+        committed_fake: _Chats,
+        on_commits: tuple[SessionStartService, RelayService],
+        gone_chat: uuid.UUID,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The other one's commit finds the chat's row free while Agents is asked."""
+        container = committed_app.container
+        committed_fake.add_environment(ENV_3, name="Camp-3", repo=REPO)
+        agents = container.agents()
+        ask = agents.environment
+
+        def another_picks_first(env_id: str, *, afresh: bool) -> EnvironmentAnswer:
+            answer: EnvironmentAnswer = ask(env_id, afresh=afresh)
+            with container.session_maker()() as db:
+                db.add_all(environment_rows(ENV_3, "Camp-3", repo=REPO))
+                db.get_one(
+                    StandaloneChat, gone_chat, with_for_update={"nowait": True}
+                ).environment_id = ENV_3
+                db.commit()
+            return answer
+
+        monkeypatch.setattr(agents, "environment", another_picks_first)
+
+        with (
+            pytest.raises(InvalidOperationException, match="is not gone"),
+            scoped_session(container),
+        ):
+            _chats(container, on_commits).bind(gone_chat, ENV_2)
+
+        with scoped_session(container) as db:
+            assert db.get_one(StandaloneChat, gone_chat).environment_id == ENV_3
+            assert db.get(Environment, ENV_2) is None
+
+    @no_answer
+    @pytest.mark.parametrize("asking", ["first-send", "pick"])
+    def test_one_that_agents_does_not_answer_writes_nothing_and_can_be_made_again(
+        self,
+        committed_app: Flask,
+        committed_fake: _Chats,
+        on_commits: tuple[SessionStartService, RelayService],
+        gone_chat: uuid.UUID,
+        asking: str,
+        arrived: bool,
+    ) -> None:
+        container = committed_app.container
+        with scoped_session(container):
+            ada = put_person(container, "ada", "Ada Example")
+
+        def ask() -> None:
+            with scoped_session(container):
+                chats = _chats(container, on_commits)
+                if asking == "pick":
+                    chats.bind(gone_chat, ENV_2)
+                else:
+                    chats.first_send(ada, WORDS, ENV_2, CWD)
+                clear_after_commit_callbacks()
+
+        def bound_there() -> int:
+            with scoped_session(container) as db:
+                return len(
+                    db.scalars(
+                        select(StandaloneChat.id).where(
+                            StandaloneChat.environment_id == ENV_2
+                        )
+                    ).all()
+                )
+
+        with unanswered(container, "environment", arrived=arrived):
+            with pytest.raises(ControllerUnreachable):
+                ask()
+        with scoped_session(container) as db:
+            assert db.get(Environment, ENV_2) is None
+        assert bound_there() == 0
+
+        ask()
+
+        assert bound_there() == 1
+
+
+class TestTheStartForAPersonAsked:
+    @no_answer
+    def test_one_that_agents_does_not_answer_holds_the_runs_start_until_it_does(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+        arrived: bool,
+    ) -> None:
+        """Held as at KubeCoder's silence. Where Agents had started it, the start goes
+        on with the environment that runs."""
+        starts, _ = services
+        turn = _first(chats, person)
+        clear_after_commit_callbacks()
+
+        with unanswered(container, "bring_up_for_person", arrived=arrived) as asked:
+            run = _up(services, session, turn.session_id)
+
+        assert (run.state_code, asked) == (SessionState.HELD, [(ENV,)])
+        assert starts.held(session, run) == Held(HeldReason.CONTROLLER_UNREACHABLE)
+        assert fake.environment(ENV).status == ("running" if arrived else "stopped")
+
+        starts.run_probe(session)
+        starts.release(LoopHandle("start:held"))
+        clear_after_commit_callbacks()
+        run = _up(services, session, run.id)
+
+        assert (run.state_code, run.environment_id) == (SessionState.RUNNING, ENV)
+        assert fake.environment(ENV).status == "running"
+        assert len(fake.create_bodies) == 1
 
 
 class TestItsFolderAsked:

@@ -532,6 +532,12 @@ def _not_pilots(
     fake.add_environment(NAMED, name=NAMED_NAME, repo="example/Other", status=state)
 
 
+def _named(starts: SessionStartService, db: DbSession, env_id: str) -> None:
+    """The environment asked for by name, and the copy made by the answer, as
+    `add_item` makes it."""
+    starts._copies.take(db, starts.named_environment(db, env_id))
+
+
 def _place_in(
     starts: SessionStartService,
     db: DbSession,
@@ -540,7 +546,7 @@ def _place_in(
 ) -> models.Session:
     """A work item placed in the environment by name, as `add_item` places
     one: the environment's row made, then the placing."""
-    starts.named_environment(db, env_id)
+    _named(starts, db, env_id)
     work = starts.start_work_in(
         db,
         project.id,

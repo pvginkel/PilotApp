@@ -10,10 +10,12 @@ import uuid
 from datetime import UTC, datetime
 
 import pytest
+from flask import Flask
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.database import scoped_session
 from app.engine.bus import ProjectChanged, TreeHashMoved
 from app.engine.views import utc_time
 from app.exceptions import InvalidOperationException, RecordNotFoundException
@@ -35,6 +37,7 @@ from tests.services.conversation_service.support import (
     STORE_REPO,
     WORDS,
     _callbacks,
+    _committed_idle,
     _conversations,
     _emitted,
     _idle,
@@ -50,6 +53,7 @@ from tests.services.conversation_service.support import (
     _turns,
     _up,
 )
+from tests.support.agents import no_answer, unanswered
 from tests.support.chats import open_chat
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.supervisor import Supervise
@@ -392,6 +396,59 @@ class TestTheCallersEnvironment:
         (conversation,) = _rows(session, opened)
         assert conversation.id == turn.session_id
         assert _read(session, turn.session_id).state_code == SessionState.HELD
+
+    @no_answer
+    def test_one_that_agents_does_not_answer_for_is_named_by_its_id_too(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        conversations: ConversationService,
+        opened: Project,
+        service_user: User,
+        arrived: bool,
+    ) -> None:
+        with unanswered(container, "environment", arrived=arrived):
+            _open(conversations, opened, service_user)
+
+        assert session.get_one(Environment, CALLER).name == CALLER
+
+    def test_agents_is_asked_between_two_transactions(
+        self, committed_app: Flask, supervise: Supervise
+    ) -> None:
+        """On commits that are real: a call within the opening's own would take a second
+        connection beside it, which fails a test here."""
+        container = committed_app.container
+        fake = _Sent(keepalive_seconds=0.2)
+        try:
+            fake.add_environment(
+                STORE_ENVIRONMENT_ID, name="PilotProjects", status="running"
+            )
+            caller_id, _, _, project_id = _committed_idle(container, fake)
+            fake.add_environment("example-shed-4d5e6f", name="ShedMonitor-1")
+            services = _starts(container, supervise)
+
+            with scoped_session(container) as db:
+                _open(
+                    _conversations(container, *services),
+                    db.get_one(Project, project_id),
+                    db.get_one(User, caller_id),
+                    environment="example-shed-4d5e6f",
+                )
+                clear_after_commit_callbacks()
+
+            with scoped_session(container) as db:
+                copy = db.get_one(Environment, "example-shed-4d5e6f")
+                assert copy.name == "ShedMonitor-1"
+                assert (
+                    db.scalars(
+                        select(Turn.message).where(
+                            Turn.message.contains("a session in ShedMonitor-1")
+                        )
+                    ).one_or_none()
+                    is not None
+                )
+        finally:
+            fake.close()
 
     def test_a_later_conversation_from_it_finds_its_row_and_asks_nothing(
         self,

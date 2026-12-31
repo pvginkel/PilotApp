@@ -4,15 +4,17 @@ no call refused for it (V09, V20); and the row of one a Conversation is opened
 from, written at its first call (DB decision 77; 331)."""
 
 import pytest
+from flask import Flask
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
-from app.agents.controller_environments import ControllerEnvironments
+from app.database import scoped_session
 from app.models import Environment
 from app.services.caller_environment_service import CallerEnvironmentService
 from app.services.container import ServiceContainer
 from app.services.controller_outage import ControllerOutage
-from tests.support.environments import environment_row, environment_rows
+from tests.support.agents import no_answer, unanswered
+from tests.support.environments import environment_row, environment_rows, named_alone
 from tests.support.fake_controller import ControllerClient, ServedFakeController
 
 CALLER = "example-recipebox-1a2b3c"
@@ -29,10 +31,8 @@ def names(
     of the test's own."""
     return CallerEnvironmentService(
         db=session,
-        controller_environments=container.controller_environments,
         controller_configured=True,
         environment_copies=container.environment_copies(),
-        first_reported=container.environment_service().first_reported,
     )
 
 
@@ -85,18 +85,42 @@ class TestName:
 
         assert names.name(CALLER) == CALLER
 
+    @no_answer
+    def test_one_that_agents_does_not_answer_for_is_named_by_its_id(
+        self,
+        container: ServiceContainer,
+        names: CallerEnvironmentService,
+        fake_controller: ServedFakeController,
+        arrived: bool,
+    ) -> None:
+        fake_controller.add_environment(CALLER, name="RecipeBox-2")
+
+        with unanswered(container, "environment", arrived=arrived):
+            assert names.name(CALLER) == CALLER
+
+    def test_agents_is_asked_once_the_reads_before_it_are_over(
+        self,
+        committed_app: Flask,
+        committed_controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+    ) -> None:
+        """On commits that are real: within the caller's transaction it would take a
+        second connection, which fails a test here."""
+        container: ServiceContainer = committed_app.container
+        fake_controller.add_environment(CALLER, name="RecipeBox-2")
+
+        with scoped_session(container) as db:
+            names = CallerEnvironmentService(db, True, container.environment_copies())
+            assert names.name(CALLER) == "RecipeBox-2"
+            assert _rows(db) == []
+
     def test_with_no_controller_configured_none_is_asked(
         self, session: DbSession, container: ServiceContainer
     ) -> None:
-        def no_client() -> ControllerEnvironments:
-            raise AssertionError("no controller is configured")
-
         names = CallerEnvironmentService(
             db=session,
-            controller_environments=no_client,
             controller_configured=False,
             environment_copies=container.environment_copies(),
-            first_reported=container.environment_service().first_reported,
         )
 
         assert names.name(CALLER) == CALLER
@@ -184,15 +208,10 @@ class TestRow:
     def test_with_no_controller_configured_none_is_asked(
         self, session: DbSession, container: ServiceContainer
     ) -> None:
-        def no_client() -> ControllerEnvironments:
-            raise AssertionError("no controller is configured")
-
         names = CallerEnvironmentService(
             db=session,
-            controller_environments=no_client,
             controller_configured=False,
             environment_copies=container.environment_copies(),
-            first_reported=container.environment_service().first_reported,
         )
 
         assert names.row(CALLER, names.reported(CALLER)).name == CALLER
@@ -224,7 +243,7 @@ class TestRow:
         nothing of the first's row."""
         fake_controller.add_environment(CALLER, name="RecipeBox-2")
         report = names.reported(CALLER)
-        session.add_all(environment_rows(CALLER, "Written first"))
+        session.add(named_alone(CALLER, "Written first"))
         session.flush()
 
         assert names.row(CALLER, report).name == "Written first"

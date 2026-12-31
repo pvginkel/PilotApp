@@ -139,6 +139,7 @@ def _person_start(container: ServiceContainer) -> PersonStart:
         container=container,
         environment_service=container.environment_service(),
         outage=container.controller_outage(),
+        tell_ended=container.environment_pages().start_ended,
     )
     container.environment_person_start.override(providers.Object(start))
     return start

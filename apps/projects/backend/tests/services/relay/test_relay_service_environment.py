@@ -20,6 +20,7 @@ from app.models import (
     ClaimAssignment,
     Document,
     DocumentVersion,
+    Environment,
     Project,
     Turn,
     User,
@@ -27,6 +28,7 @@ from app.models import (
 from app.models.reference import RecordKind, SessionState, TurnCause, VersionCause
 from app.schemas.timeline_work import StopCause
 from app.services.container import ServiceContainer
+from app.services.controller_problems import ControllerUnreachable
 from app.services.pilot_server import token_hash
 from app.services.relay_send import SESSION_GONE
 from app.services.relay_service import (
@@ -70,6 +72,7 @@ from tests.services.relay.support import (
     _token,
     _turn_of,
 )
+from tests.support.agents import no_answer, unanswered
 from tests.support.environments import environment_rows
 from tests.support.fake_controller import (
     ControllerClient,
@@ -303,6 +306,53 @@ class TestEnvironmentUnderATurn:
         assert [(at, payload)] == _stopped_by_its_environment(
             work_item, turn, StopCause.ENVIRONMENT_GONE, reason
         )
+
+    @no_answer
+    def test_a_wait_that_agents_does_not_answer_is_made_again_by_the_relays_next_run(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        relays: RelayService,
+        fake_controller: _Settling,
+        work_item: models.Session,
+        turn: Turn,
+        arrived: bool,
+    ) -> None:
+        """The relay's loop is restarted, as at KubeCoder's silence, and nothing is said
+        of the turn meanwhile."""
+        fake_controller.set_status(ENV, "stopping")
+        fake_controller.script = ["stopping", "stopped"]
+
+        with (
+            unanswered(container, "settling_environment", arrived=arrived, after=1),
+            pytest.raises(ControllerUnreachable),
+        ):
+            _relay(relays, work_item)
+        assert (work_item.state_code, turn.ended_at) == (SessionState.RUNNING, None)
+        assert _servers(session, work_item) == []
+
+        _relay(relays, work_item)
+
+        assert work_item.state_code == SessionState.STOPPED
+
+    def test_what_kubecoder_says_of_it_is_in_pilots_copy_at_once(
+        self,
+        session: DbSession,
+        relays: RelayService,
+        fake_controller: _Settling,
+        work_item: models.Session,
+        turn: Turn,
+    ) -> None:
+        fake_controller.set_status(ENV, "stopping")
+        fake_controller.script = ["stopped"]
+        copy = session.get_one(Environment, ENV)
+        copy.as_of = -1
+        session.flush()
+
+        _relay(relays, work_item)
+
+        session.refresh(copy)
+        assert copy.last_state == "stopped"
 
     def test_a_restart_says_so_on_the_items_line_once(
         self,

@@ -13,13 +13,14 @@ from flask import Flask
 from flask.testing import FlaskClient
 from sqlalchemy.orm import Session
 
+from app.agents.calls import UNANSWERED
 from app.agents.controller_shapes import ControllerEnvironment, EnvironmentStatus
-from app.agents.environment_person_start import UNANSWERED
 from app.agents.fleet_view import FleetView
 from app.database import scoped_session
 from app.models import Project
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
+from tests.support.agents import no_answer, unanswered
 from tests.support.environments import (
     ENV,
     agent_session,
@@ -130,6 +131,17 @@ class TestGetEnvironments:
 
         assert response.status_code == 200
         assert response.get_json() == {"read": False, "environments": []}
+
+    @no_answer
+    def test_one_that_agents_does_not_answer_fails_as_a_call_without_an_answer(
+        self,
+        client: FlaskClient,
+        container: ServiceContainer,
+        fleet_view: FleetView,
+        arrived: bool,
+    ) -> None:
+        with unanswered(container, "fleet", arrived=arrived):
+            assert client.get(ENVIRONMENTS).status_code == 502
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
         _refused(client)
@@ -249,6 +261,29 @@ class TestStartEnvironment:
 
         assert response.status_code == 200
         assert response.get_json() == _answer("failed", reason=UNANSWERED)
+
+    @no_answer
+    def test_one_that_agents_does_not_answer_is_answered_failed_and_can_be_asked_again(
+        self,
+        committed_app: Flask,
+        committed_controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+        arrived: bool,
+    ) -> None:
+        fake_controller.add_environment(ENV, status="stopped")
+        client = committed_app.test_client()
+
+        with unanswered(committed_app.container, "start_for_person", arrived=arrived):
+            response = client.post(START)
+
+        assert response.get_json() == _answer("failed", reason=UNANSWERED)
+        _start_ended()
+        committed_app.container.controller_outage().probe_answered()
+        again = client.post(START)
+        _start_ended()
+
+        assert again.get_json()["state"] in ("accepted", "running")
+        assert fake_controller.environment(ENV).status == "running"
 
     def test_without_editor_it_is_refused(
         self, client: FlaskClient, fake_controller: ServedFakeController

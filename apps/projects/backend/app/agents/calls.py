@@ -2,35 +2,86 @@
 of it that a module outside may import, and what Agents' client package holds once
 Agents is an app of its own."""
 
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 from pilot_platform.events.stream import EventStream
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import Session
 
-from app.agents.controller_environments import ControllerEnvironments
-from app.agents.controller_shapes import EnvironmentStatus, FileContent
+from app.agents.controller_shapes import (
+    ControllerEnvironment,
+    EnvironmentStatus,
+    FileContent,
+)
 from app.agents.environment_answers import (
+    DELETED,
     ENVIRONMENT_CHANGED,
+    FAILED,
     GONE,
     LEAVING,
+    UNANSWERED,
     EnvironmentAnswer,
     FleetAnswer,
+    PersonStartAnswer,
+    PersonStarted,
+    PersonStartFailed,
+    PersonStartState,
+    StreamedEnvironment,
+    StreamedSession,
     ToldEnvironment,
 )
 from app.agents.environment_rows import as_it_is, put, report_first
-from app.agents.events import AgentsEventStream
+from app.agents.fleet_shapes import (
+    EditorState,
+    EnvironmentMode,
+    Fleet,
+    FleetEnvironment,
+    IssueSeverity,
+    SetupOverall,
+    SetupStepStatus,
+)
+from app.agents.models import EVENTS
+from app.agents.repository_index_service import RepositoryIndex, RepositoryIndexService
+from app.services.controller_problems import ControllerUnreachable
+
+if TYPE_CHECKING:
+    from app.agents.controller_environments import ControllerEnvironments
+    from app.agents.environment_acts import EnvironmentActs
+    from app.agents.environment_folders import EnvironmentFolders
+    from app.agents.environment_person_start import PersonStart
+    from app.agents.events import AgentsEventStream
+    from app.agents.fleet_consumer import FleetConsumer
+    from app.agents.fleet_view import FleetView
+    from app.services.container import ServiceContainer
 
 __all__ = [
+    "DELETED",
     "ENVIRONMENT_CHANGED",
+    "FAILED",
     "GONE",
     "LEAVING",
+    "UNANSWERED",
     "Agents",
+    "EditorState",
     "EnvironmentAnswer",
+    "EnvironmentMode",
     "EnvironmentStatus",
     "FileContent",
+    "Fleet",
     "FleetAnswer",
+    "FleetEnvironment",
+    "IssueSeverity",
+    "PersonStartAnswer",
+    "PersonStartFailed",
+    "PersonStartState",
+    "PersonStarted",
+    "RepositoryIndex",
+    "SetupOverall",
+    "SetupStepStatus",
+    "StreamedEnvironment",
+    "StreamedSession",
     "ToldEnvironment",
 ]
 
@@ -54,53 +105,176 @@ class Agents:
     too, and touches no table, so it may stand in the caller's transaction.
     """
 
-    def __init__(
-        self,
-        controller_environments: Callable[[], ControllerEnvironments],
-        event_stream: Callable[[], AgentsEventStream],
-        session_maker: Callable[[], sessionmaker[Session]],
-    ) -> None:
+    def __init__(self, container: "ServiceContainer") -> None:
         """
         Args:
-            controller_environments: Builds the client of KubeCoder's that is
-                Agents', at the call, so that Agents is built without a controller
-            event_stream: Gives the stream of its events
-            session_maker: Gives what makes the transactions of each call
+            container: Gives each call the service that answers it, at the call, so
+                that Agents is built without a controller, and its transactions
         """
-        self._controller_environments = controller_environments
-        self._event_stream = event_stream
-        self._session_maker = session_maker
+        self._container = container
 
     @property
     def event_stream(self) -> EventStream:
         """Agents' events, for whoever follows them: the stream itself, while Agents
         is a part of this app and has no address of its own."""
-        return self._event_stream().stream
+        stream: AgentsEventStream = self._container.agents_event_stream()
+        return stream.stream
 
-    def environment(self, env_id: str) -> EnvironmentAnswer:
-        """The environment as it is, asked of KubeCoder where Agents has none of it.
-        One that Agents has as gone is asked for too, and KubeCoder's refusal is the
-        answer.
+    def environment(self, env_id: str, *, afresh: bool = False) -> EnvironmentAnswer:
+        """The environment as it is, asked of KubeCoder where Agents has none of it, and
+        with `afresh` in any case. One that Agents has as gone is asked for too, and
+        KubeCoder's refusal is the answer.
 
         Raises:
             ControllerProblem: `not-found` where KubeCoder has none
         """
-        known = self.known_environment(env_id)
-        if known is not None and known.environment.state != GONE:
-            return known
-        report = self._controller_environments().get_environment(env_id)
-        with self._transaction() as db:
-            report_first(db, report, datetime.now(UTC))
-        # Behind the commit, so that the number has the event of a first row.
-        answer = self.known_environment(env_id)
-        assert answer is not None
-        return answer
+        if not afresh:
+            known = self.known_environment(env_id)
+            if known is not None and known.environment.state != GONE:
+                return known
+        return self._reported(self._client().get_environment(env_id))
 
     def known_environment(self, env_id: str) -> EnvironmentAnswer | None:
         """The environment as Agents has it, KubeCoder not asked; None where Agents
         has none of it."""
         with self._transaction() as db:
             return as_it_is(db, env_id)
+
+    def settling_environment(self, env_id: str, wait_ms: int) -> EnvironmentAnswer:
+        """The environment as KubeCoder has it once it has come to rest, or once
+        `wait_ms` ran out, whichever is first; with 0, as it has it now. Its state is
+        KubeCoder's, which the fleet's stream may not have told Agents of yet.
+
+        Raises:
+            ControllerProblem: `not-found` where KubeCoder has none
+        """
+        with self._transaction() as db:
+            # Read before the wait: KubeCoder's word at its end is newer than every
+            # event up to here, and one that comes during the wait is still to be taken.
+            as_of = EVENTS.up_to(db)
+        report = self._client().get_environment(
+            env_id, wait="settled" if wait_ms else None, wait_ms=wait_ms
+        )
+        return EnvironmentAnswer(
+            ToldEnvironment(
+                id=report.env_id,
+                name=report.name or report.env_id,
+                repo=report.repo,
+                state=report.status,
+            ),
+            as_of,
+        )
+
+    def last_said(self, env_id: str) -> StreamedEnvironment:
+        """What KubeCoder's stream of the fleet last said of the environment, from
+        memory: it touches no table, so it may stand in the caller's transaction."""
+        fleet: FleetConsumer = self._container.fleet_consumer()
+        environment = fleet.environment(env_id)
+        sessions = fleet.sessions(env_id)
+        pod = None if environment is None else environment.pod
+        return StreamedEnvironment(
+            status=None if environment is None else environment.status,
+            restart_count=None if pod is None else pod.restart_count,
+            sessions=None
+            if sessions is None
+            else tuple(StreamedSession(view.name, view.working) for view in sessions),
+        )
+
+    def fleet(self) -> Fleet:
+        """The fleet as a page shows it, from memory, as `last_said`."""
+        view: FleetView = self._container.fleet_view()
+        return view.fleet()
+
+    def folders(self, env_id: str) -> list[str]:
+        """The folders a session of the environment may launch in, whatever its
+        status, each an absolute path, the configured one first where KubeCoder leaves
+        it out. Read from KubeCoder now."""
+        folders: EnvironmentFolders = self._container.environment_folders()
+        return folders.read(env_id)
+
+    def repository_index(self, text: str | None = None) -> RepositoryIndex:
+        """Where each repository of the fleet sits, read from KubeCoder now; with
+        `text`, of the repositories whose name holds it, case-blind.
+
+        Raises:
+            InvalidOperationException: No controller is configured
+        """
+        index: RepositoryIndexService = self._container.repository_index_service()
+        return index.index(text)
+
+    def recent_repositories(self) -> list[str]:
+        """The last ten repositories that KubeCoder made an environment of,
+        `owner/Name`, the latest first."""
+        return self._client().recent_repositories()
+
+    def search_repositories(self, query: str) -> list[str]:
+        """The repositories that KubeCoder's fuzzy search finds for `query`,
+        `owner/Name`, the best first."""
+        return self._client().search_repositories(query)
+
+    def start_for_person(self, env_id: str) -> PersonStartAnswer:
+        """Start the environment for a person, or join its start under way, its use
+        stamped either way, and answer once KubeCoder has accepted it, it has failed, or
+        KubeCoder has taken too long to say. The start carries on behind the answer, and
+        its end is told to the pages. It takes no claim. One that failed is an answer,
+        KubeCoder's silence too."""
+        starts: PersonStart = self._container.environment_person_start()
+        start = starts.ask(env_id)
+        return PersonStartAnswer(start, self.known_environment(env_id))
+
+    def bring_up_for_person(self, env_id: str) -> EnvironmentAnswer:
+        """`start_for_person`, for a caller that waits until the start has ended, an hour
+        at the most. The environment as it is then, `running`.
+
+        Raises:
+            ControllerUnreachable: The controller did not answer, before the start was
+                asked, during its bring-up or in a start it joined
+            PersonStartFailed: The start failed otherwise, in the controller's words
+        """
+        starts: PersonStart = self._container.environment_person_start()
+        try:
+            return self._reported(starts.start(env_id).ended())
+        except PersonStartFailed as failure:
+            if failure.unanswered:
+                raise ControllerUnreachable(
+                    f"start environment {env_id}", failure.reason
+                ) from failure
+            raise
+
+    def stop_environment(self, env_id: str) -> EnvironmentAnswer:
+        """Stop the environment for a person, any environment of the fleet, whoever
+        needs it. This and each act below is answered once KubeCoder has taken it, and
+        waits for nothing that follows: what it does to the environment, the events
+        tell."""
+        return self._reported(self._acts().stop(env_id))
+
+    def kill_environment(self, env_id: str) -> EnvironmentAnswer:
+        """Stop the environment from any status, its pod removed at once."""
+        return self._reported(self._acts().kill(env_id))
+
+    def restart_environment(self, env_id: str) -> EnvironmentAnswer:
+        """Restart the running environment onto a new pod."""
+        return self._reported(self._acts().restart(env_id))
+
+    def reset_environment(self, env_id: str) -> EnvironmentAnswer:
+        """Wipe the stopped environment's storage and bring it up again."""
+        return self._reported(self._acts().reset(env_id))
+
+    def rename_environment(self, env_id: str, name: str) -> EnvironmentAnswer:
+        """Rename the environment to `name` as typed, under KubeCoder's rules; a blank
+        one clears its name, its id standing for it."""
+        return self._reported(self._acts().rename(env_id, name))
+
+    def delete_environment(self, env_id: str) -> EnvironmentAnswer | None:
+        """Delete the environment; one already gone is deleted. None where Agents has
+        none of it."""
+        self._acts().delete(env_id)
+        return self.known_environment(env_id)
+
+    def create_environment(self, repo: str) -> EnvironmentAnswer:
+        """Create an environment of `repo`, `owner/Name`, that no client manages, with no
+        name. A second call makes a second one."""
+        return self._reported(self._acts().create(repo))
 
     def put_environment(
         self, env_id: str, name: str, *, own_from: str | None = None
@@ -116,9 +290,28 @@ class Agents:
         assert answer is not None
         return answer
 
+    def _reported(self, report: ControllerEnvironment) -> EnvironmentAnswer:
+        """The environment as Agents has it, its row made from KubeCoder's report where
+        there is none. One that is there may have a newer report than this one, which
+        came beside the fleet's stream, and is left as it is."""
+        with self._transaction() as db:
+            report_first(db, report, datetime.now(UTC))
+        # Behind the commit, so that the number has the event of a first row.
+        answer = self.known_environment(report.env_id)
+        assert answer is not None
+        return answer
+
+    def _client(self) -> "ControllerEnvironments":
+        client: ControllerEnvironments = self._container.controller_environments()
+        return client
+
+    def _acts(self) -> "EnvironmentActs":
+        acts: EnvironmentActs = self._container.environment_acts()
+        return acts
+
     @contextmanager
     def _transaction(self) -> Iterator[Session]:
-        db = self._session_maker()()
+        db: Session = self._container.session_maker()()
         try:
             yield db
             db.commit()
@@ -127,24 +320,24 @@ class Agents:
 
     def read_file(self, env_id: str, path: str) -> FileContent:
         """The file at `path`, whole."""
-        return self._controller_environments().read_file(env_id, path)
+        return self._client().read_file(env_id, path)
 
     def write_file(self, env_id: str, path: str, data: bytes) -> str:
         """The file at `path` overwritten whole with `data`, or made, with the
         folders it needs. The SHA-256 of what was written."""
-        return self._controller_environments().write_file(env_id, path, data)
+        return self._client().write_file(env_id, path, data)
 
     def delete_file(self, env_id: str, path: str) -> None:
         """The file at `path` deleted; one that is not there, or whose
         environment is not, is deleted already."""
-        self._controller_environments().delete_file(env_id, path)
+        self._client().delete_file(env_id, path)
 
     def list_folder_files(self, env_id: str, path: str) -> list[str]:
         """The path of every file under the folder at `path`, its subfolders'
         too, in path order, each named through the folder."""
-        return self._controller_environments().list_folder_files(env_id, path)
+        return self._client().list_folder_files(env_id, path)
 
     def check_folder(self, env_id: str, path: str) -> None:
         """Returns where a folder is at `path`, and is refused where none is:
         `not-found`, or `not-a-directory` for a file."""
-        self._controller_environments().check_folder(env_id, path)
+        self._client().check_folder(env_id, path)

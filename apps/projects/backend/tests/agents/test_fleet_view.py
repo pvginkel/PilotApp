@@ -2,7 +2,8 @@
 once, then each change told to every person's connections as
 `fleet_changed`, and kept as Pilot last read it while the controller does not
 answer. Each test runs it on the fleet consumer as the supervisor does, on a
-database of its own, against the fake controller.
+database of its own, against the fake controller, and has it tell the pages as the
+app does (`EnvironmentPages`).
 
 The event's shape is a surface, the browser's (the root's `docs/change-discipline.md`):
 `test_the_first_list_tells_every_person_the_whole_fleet` pins it whole."""
@@ -17,9 +18,11 @@ import pytest
 from flask import Flask
 
 from app.agents.fleet_consumer import FLEET_STREAM_CONNECTED
-from app.agents.fleet_view import EVENT_NAME, FleetView
+from app.agents.fleet_view import FleetView
 from app.database import scoped_session
+from app.schemas.environments import FleetSchema
 from app.services.container import ServiceContainer
+from app.services.environment_pages import FLEET_CHANGED
 from app.services.sse_connection_manager import SSEConnection
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
 from tests.support.environments import fleet_consumer
@@ -61,6 +64,11 @@ def _next(connection: SSEConnection) -> dict[str, Any]:
     return parsed
 
 
+def _as_read(fleet_view: FleetView) -> dict[str, Any]:
+    """The fleet as a page reads it."""
+    return FleetSchema.model_validate(fleet_view.fleet()).model_dump(mode="json")
+
+
 def _environment(env_id: str, **fields: Any) -> dict[str, Any]:
     """An environment as the browser reads it, the fake's defaults for one
     stopped of `example/Example` with what `fields` changes."""
@@ -86,7 +94,7 @@ def _changed(
     environments: list[dict[str, Any]], left: list[str] | None = None
 ) -> dict[str, Any]:
     return {
-        "type": EVENT_NAME,
+        "type": FLEET_CHANGED,
         "payload": {"environments": environments, "left": left or []},
     }
 
@@ -103,8 +111,7 @@ def view(committed_app: Flask, supervise: Supervise) -> View:
         supervisor, coordinator = supervise(container, backoff=backoff)
         consumer = fleet_consumer(container, supervisor)
         fleet_view = FleetView(
-            container=container,
-            fleet_consumer=consumer,
+            fleet_consumer=consumer, tell=container.environment_pages().fleet_changed
         )
         coordinator.fire_startup()
         wait_until(lambda: metric_value(FLEET_STREAM_CONNECTED) == 1, "connected")
@@ -150,8 +157,7 @@ class TestFleetView:
         supervisor, _ = supervise(container)
         consumer = fleet_consumer(container, supervisor)
         fleet_view = FleetView(
-            container=container,
-            fleet_consumer=consumer,
+            fleet_consumer=consumer, tell=container.environment_pages().fleet_changed
         )
 
         fleet = fleet_view.fleet()
@@ -236,14 +242,10 @@ class TestFleetView:
         )
         assert _next(ada) == _changed([recipe_box, ledger])
         assert _frames(newcomer) == []
-        assert fleet_view.fleet().model_dump(mode="json") == {
+        assert _as_read(fleet_view) == {
             "read": True,
             "environments": [recipe_box, ledger],
         }
-
-    def test_the_event_is_named_fleet_changed(self) -> None:
-        """What the picker and the popup listen for."""
-        assert EVENT_NAME == "fleet_changed"
 
     def test_a_first_list_with_nothing_tells_that_the_fleet_was_read(
         self, view: View, ada: SSEConnection
@@ -253,28 +255,6 @@ class TestFleetView:
 
         assert _next(ada) == _changed([])
         assert fleet_view.fleet().read is True
-
-    def test_the_pages_read_again_at_a_change_of_nothing(
-        self, view: View, ada: SSEConnection
-    ) -> None:
-        fleet_view, _ = view()
-        assert _next(ada) == _changed([])
-
-        fleet_view.read_again()
-
-        assert _next(ada) == _changed([])
-
-    def test_none_is_told_so_before_the_first_read(
-        self, committed_app: Flask, supervise: Supervise, ada: SSEConnection
-    ) -> None:
-        """The popup takes such a change for Pilot's first read."""
-        container: ServiceContainer = committed_app.container
-        consumer = fleet_consumer(container, supervise(container)[0])
-        fleet_view = FleetView(container=container, fleet_consumer=consumer)
-
-        fleet_view.read_again()
-
-        assert _frames(ada) == []
 
     def test_a_frame_tells_the_environment_it_changed(
         self, fake_controller: ServedFakeController, view: View, ada: SSEConnection
@@ -349,7 +329,7 @@ class TestFleetView:
             }
         }
         assert _next(ada) == _changed([up])
-        assert fleet_view.fleet().model_dump(mode="json")["environments"] == [up]
+        assert _as_read(fleet_view)["environments"] == [up]
 
     def test_one_created_comes_and_one_deleted_leaves(
         self, fake_controller: ServedFakeController, view: View, ada: SSEConnection

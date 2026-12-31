@@ -54,6 +54,7 @@ from tests.services.session_start.support import (
     _free,
     _held,
     _moves,
+    _named,
     _read,
     _Recording,
     _release,
@@ -665,7 +666,7 @@ class TestLockOrder:
 
         def place() -> uuid.UUID:
             with scoped_session(container) as db:
-                starts.named_environment(db, FREE)
+                _named(starts, db, FREE)
                 work_id = starts.start_work_in(
                     db,
                     project_id,

@@ -18,7 +18,7 @@ headless session, Pilot's MCP server handed to it with a token minted for it
 there from its birth (DB 344): its loop starts that environment and goes on
 from the headless create. A Session of a use that brings the environment it
 was placed in up for a person (`SessionUse.for_person`), a chat's run, has it
-started by Pilot's start for a person (`PersonStart`), which takes no claim,
+started by Pilot's start for a person (`Agents.bring_up_for_person`), which takes no claim,
 rather than under the server's claim, the outage there holding it as any
 call the controller does not answer. The token's
 hash is the Session's from the commit that makes the create's controller
@@ -151,6 +151,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
 
+from app.agents.calls import EnvironmentAnswer
 from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import (
     ClarificationRun,
@@ -256,11 +257,12 @@ class SessionStartService(ResumeLayer):
             reasoning_effort=reasoning_effort,
         )
 
-    def named_environment(self, db: Session, environment_id: str) -> None:
+    def named_environment(self, db: Session, environment_id: str) -> EnvironmentAnswer:
         """The environment a work item is to be placed in by name
-        (`start_work_in`), asked of the controller before the placing takes a
-        lock: its copy is made on Pilot's first touch of it, in the caller's
-        transaction, and brought up to date otherwise (`EnvironmentCopies`). The
+        (`start_work_in`), asked of Agents before the placing writes and takes a
+        lock: the caller's transaction ends before that (`EnvironmentCopies.asked`),
+        and the answer is for its next one, which has a copy of the environment by
+        it. The
         controller is asked whether Pilot has a copy or not: a
         Conversation's caller has one the controller may not know
         (`CallerEnvironmentService.row`), and the work must start there.
@@ -276,7 +278,7 @@ class SessionStartService(ResumeLayer):
                 f"place a work item in {environment_id}", "no controller is configured"
             )
         try:
-            self._copies.ask_within(db, environment_id)
+            return self._copies.asked(db, environment_id)
         except ControllerProblem as problem:
             if problem.problem_type is not ControllerProblemType.NOT_FOUND:
                 raise
@@ -327,8 +329,8 @@ class SessionStartService(ResumeLayer):
         Resume on a new conversation included: it starts the one named when
         it is stopped, under the server's claim (F88.1), and runs there
         beside whatever else runs there. The environment's row is the
-        caller's to make first (`named_environment`). No controller call is
-        made.
+        caller's to make first, by the answer it asked for (`named_environment`).
+        No controller call is made.
 
         Returns:
             The Work

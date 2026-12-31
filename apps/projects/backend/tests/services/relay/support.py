@@ -135,7 +135,7 @@ def _relay_service(
 
 def _headless(fake: ServedFakeController, client: ControllerClient) -> str:
     """A running environment with one idle headless session; its name."""
-    fake.add_environment(ENV, status="running")
+    fake.add_environment(ENV, name="Env-A", status="running")
     return client.sessions.create_headless_session(ENV, HeadlessCreateRequest()).name
 
 

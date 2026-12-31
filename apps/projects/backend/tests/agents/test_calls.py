@@ -7,11 +7,25 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
+from flask import Flask
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.agents.calls import GONE, Agents, FileContent, ToldEnvironment
-from app.agents.models import EVENTS
+from app.agents.calls import (
+    DELETED,
+    GONE,
+    UNANSWERED,
+    Agents,
+    EnvironmentAnswer,
+    FileContent,
+    PersonStartFailed,
+    StreamedEnvironment,
+    StreamedSession,
+    ToldEnvironment,
+)
+from app.agents.controller_shapes import ReportedSession
+from app.agents.models import EVENTS, Environment
+from app.database import scoped_session
 from app.services.container import ServiceContainer
 from app.services.controller_outage import ControllerOutage
 from app.services.controller_problems import (
@@ -23,6 +37,8 @@ from app.services.controller_transport import FILE_SIZE_CAP
 from tests.support.controller_answers import ENV
 from tests.support.environments import environment_row, reported_environment
 from tests.support.fake_controller import ControllerClient, ServedFakeController
+from tests.support.locks import in_thread
+from tests.support.supervisor import wait_until
 
 FOLDER = "/work/Example/docs"
 
@@ -264,3 +280,255 @@ class TestAnEnvironment:
         assert (row.exempt, row.pooled) == (True, False)
         assert row.server_created_at is not None
         assert row.last_state == ("running" if reported else None)
+
+    def test_kubecoder_is_asked_afresh_for_one_that_agents_has(
+        self, agents: Agents, session: Session, fake_controller: ServedFakeController
+    ) -> None:
+        """What a report of it says may be older than what the stream told of since, so
+        the row is left as it is."""
+        reported_environment(session, ENV, started=False)
+        fake_controller.add_environment(ENV, name="Renamed", status="stopped")
+
+        answer = agents.environment(ENV, afresh=True)
+
+        assert (answer.environment.name, answer.environment.state) == (
+            ENV.title(),
+            "running",
+        )
+        assert fake_controller.calls == [f"GET /environments/{ENV}"]
+
+    def test_one_that_kubecoder_has_not_is_its_refusal_afresh_whoever_has_it(
+        self, agents: Agents, session: Session
+    ) -> None:
+        reported_environment(session, ENV)
+
+        with pytest.raises(ControllerProblem) as refused:
+            agents.environment(ENV, afresh=True)
+
+        assert refused.value.problem_type is ControllerProblemType.NOT_FOUND
+
+
+class TestAFirstReport:
+    def test_one_whose_row_another_has_locked_is_answered(
+        self,
+        committed_app: Flask,
+        committed_controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+    ) -> None:
+        """A row that is there is left unlocked, so an ask waits for no start that is
+        taking the environment."""
+        container: ServiceContainer = committed_app.container
+        with scoped_session(container) as db:
+            reported_environment(db, ENV, started=False)
+        fake_controller.add_environment(ENV, name="Renamed", status="stopped")
+
+        with scoped_session(container) as db:
+            db.scalars(select(Environment).with_for_update()).one()
+
+            answer = in_thread(
+                lambda: container.agents().environment(ENV, afresh=True)
+            ).result()
+
+        assert answer.environment.name == ENV.title()
+
+
+class TestSettling:
+    """The wait for an environment that comes up again, or goes, under a turn."""
+
+    @pytest.fixture
+    def agents(
+        self, container: ServiceContainer, controller_client: ControllerClient
+    ) -> Agents:
+        return container.agents()
+
+    def test_at_once_it_is_as_kubecoder_has_it_which_agents_need_not_know_yet(
+        self, agents: Agents, session: Session, fake_controller: ServedFakeController
+    ) -> None:
+        reported_environment(session, ENV)
+        fake_controller.add_environment(ENV, name="Alpha", status="starting")
+        known = agents.known_environment(ENV)
+
+        answer = agents.settling_environment(ENV, 0)
+
+        assert answer.environment == ToldEnvironment(
+            id=ENV, name="Alpha", repo="example/Example", state="starting"
+        )
+        # The event that tells Agents' followers of it is still to come.
+        assert known is not None and answer.as_of == known.as_of
+        assert agents.known_environment(ENV) == known
+        assert fake_controller.calls == [f"GET /environments/{ENV}"]
+
+    def test_with_a_time_it_waits_until_it_has_come_to_rest(
+        self, agents: Agents, fake_controller: ServedFakeController
+    ) -> None:
+        fake_controller.add_environment(ENV, status="starting")
+        fake_controller.settle_starts(ENV, None)
+        waiting = in_thread(lambda: agents.settling_environment(ENV, 30_000))
+        wait_until(lambda: len(fake_controller.calls) == 1, "the wait")
+
+        fake_controller.set_status(ENV, "running")
+
+        assert waiting.result().environment.state == "running"
+        [call] = fake_controller.calls
+        assert "wait=settled" in call and "waitMs=30000" in call
+
+    def test_one_that_kubecoder_has_not_is_its_refusal(self, agents: Agents) -> None:
+        with pytest.raises(ControllerProblem) as refused:
+            agents.settling_environment(ENV, 0)
+
+        assert refused.value.problem_type is ControllerProblemType.NOT_FOUND
+
+
+class TestLastSaid:
+    """What the fleet's stream last said, for the relay's watchdog."""
+
+    def test_it_has_the_status_the_restarts_and_the_sessions(
+        self,
+        container: ServiceContainer,
+        controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        fake_controller.add_environment(ENV, status="running")
+        environment = controller_client.environments.get_environment(ENV)
+        fleet = container.fleet_consumer()
+        monkeypatch.setitem(fleet._environments, ENV, environment)
+        monkeypatch.setitem(
+            fleet._sessions,
+            ENV,
+            (
+                ReportedSession(
+                    name="claude-1", title="", state="running", mode="", working=True
+                ),
+            ),
+        )
+
+        said = container.agents().last_said(ENV)
+
+        assert said == StreamedEnvironment(
+            "running", 0, (StreamedSession("claude-1", True),)
+        )
+
+    def test_it_has_nothing_of_one_that_the_stream_never_gave(
+        self, container: ServiceContainer
+    ) -> None:
+        """Nor of any while it is down."""
+        assert container.agents().last_said("env-x") == StreamedEnvironment()
+
+
+_ACTS: dict[str, Callable[[Agents], EnvironmentAnswer | None]] = {
+    "stop": lambda agents: agents.stop_environment(ENV),
+    "kill": lambda agents: agents.kill_environment(ENV),
+    "rename": lambda agents: agents.rename_environment(ENV, "Beta"),
+    "restart": lambda agents: agents.restart_environment(ENV),
+}
+
+
+class TestActs:
+    """A person's acts, each answered with the environment as Agents has it."""
+
+    @pytest.fixture
+    def agents(
+        self, container: ServiceContainer, controller_client: ControllerClient
+    ) -> Agents:
+        return container.agents()
+
+    @pytest.mark.parametrize("act", _ACTS.values(), ids=_ACTS)
+    def test_one_made_again_answers_alike_and_makes_no_second_row(
+        self,
+        agents: Agents,
+        session: Session,
+        fake_controller: ServedFakeController,
+        act: Callable[[Agents], EnvironmentAnswer | None],
+    ) -> None:
+        """The answer to the first got lost, say. The row is the first report's."""
+        fake_controller.add_environment(ENV, name="Alpha", status="running")
+        fake_controller.settle_starts(ENV, "running")
+
+        first = act(agents)
+        second = act(agents)
+
+        assert first is not None and first.environment.id == ENV
+        assert second == first
+        assert len(session.scalars(select(EVENTS.table.c.id)).all()) == 1
+
+    def test_a_delete_is_done_however_often_it_is_asked(
+        self, agents: Agents, session: Session, fake_controller: ServedFakeController
+    ) -> None:
+        fake_controller.add_environment(ENV, status="stopped")
+        assert agents.delete_environment(ENV) is None
+
+        reported_environment(session, ENV)
+        answer = agents.delete_environment(ENV)
+
+        assert answer == agents.known_environment(ENV)
+
+    def test_a_create_is_answered_with_what_it_made(
+        self, agents: Agents, session: Session
+    ) -> None:
+        answer = agents.create_environment("example/RecipeBox")
+
+        assert (answer.environment.repo, answer.environment.state) == (
+            "example/RecipeBox",
+            "provisioning",
+        )
+        row = environment_row(session, answer.environment.id)
+        assert row is not None
+        assert (row.pooled, row.server_created_at) == (False, None)
+
+
+class TestAStartForAPerson:
+    """The start itself is `PersonStart`'s."""
+
+    @pytest.fixture
+    def agents(
+        self, committed_app: Flask, committed_controller_client: ControllerClient
+    ) -> Agents:
+        return committed_app.container.agents()
+
+    def test_it_is_answered_with_the_environment(
+        self, agents: Agents, fake_controller: ServedFakeController
+    ) -> None:
+        fake_controller.add_environment(ENV, name="Alpha", status="running")
+
+        answer = agents.start_for_person(ENV)
+
+        assert (answer.start.env_id, answer.start.state) == (ENV, "running")
+        assert answer.environment == agents.known_environment(ENV)
+
+    def test_one_of_an_environment_that_kubecoder_has_not_has_none(
+        self, agents: Agents
+    ) -> None:
+        answer = agents.start_for_person(ENV)
+
+        assert (answer.start.state, answer.start.reason) == ("failed", DELETED)
+        assert answer.environment is None
+
+    def test_one_that_is_waited_for_ends_with_the_environment_up(
+        self, agents: Agents, fake_controller: ServedFakeController
+    ) -> None:
+        fake_controller.add_environment(ENV, status="stopped")
+
+        agents.bring_up_for_person(ENV)
+        answer = agents.bring_up_for_person(ENV)
+
+        assert answer == agents.known_environment(ENV)
+        assert fake_controller.environment(ENV).status == "running"
+
+    def test_one_that_fails_says_so_in_the_controllers_words(
+        self, agents: Agents, fake_controller: ServedFakeController
+    ) -> None:
+        fake_controller.add_environment(ENV, status="stopped")
+        fake_controller.capped()
+
+        with pytest.raises(PersonStartFailed, match="at its environment limit"):
+            agents.bring_up_for_person(ENV)
+
+    def test_kubecoders_silence_is_no_answer_to_whoever_waits(
+        self, agents: Agents, fake_controller: ServedFakeController
+    ) -> None:
+        fake_controller.outage()
+
+        with pytest.raises(ControllerUnreachable):
+            agents.bring_up_for_person(ENV)
+        assert agents.start_for_person(ENV).start.reason == UNANSWERED

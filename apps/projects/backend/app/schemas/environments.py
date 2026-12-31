@@ -6,27 +6,27 @@ repositories and the facts of Pilot's warnings (F176.3, F176.6 to F176.8,
 F177.5, F177.6 to F177.13, F183.1, F183.4; F88 as changed)."""
 
 from datetime import datetime
-from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.agents.calls import EnvironmentStatus
+from app.agents.calls import (
+    EditorState,
+    EnvironmentMode,
+    EnvironmentStatus,
+    IssueSeverity,
+    PersonStartState,
+    SetupOverall,
+    SetupStepStatus,
+)
 
-EnvironmentMode = Literal["normal", "recovery"]
-IssueSeverity = Literal["error", "warning"]
-SetupOverall = Literal["running", "succeeded", "failed"]
-SetupStepStatus = Literal["running", "succeeded", "failed", "skipped"]
-EditorState = Literal["none", "starting", "running", "failed"]
-PersonStartState = Literal["waiting", "accepted", "running", "failed"]
 
-
-class _FromController(BaseModel):
-    """A shape read off the client's own, attribute by attribute."""
+class _FromAgents(BaseModel):
+    """A shape read off Agents' own, attribute by attribute."""
 
     model_config = ConfigDict(from_attributes=True)
 
 
-class EnvironmentIssueSchema(_FromController):
+class EnvironmentIssueSchema(_FromAgents):
     """An entry of the environment's one channel of errors and warnings."""
 
     severity: IssueSeverity = Field(
@@ -42,7 +42,7 @@ class EnvironmentIssueSchema(_FromController):
     )
 
 
-class SetupStepSchema(_FromController):
+class SetupStepSchema(_FromAgents):
     """A step of the setup the environment's pod runs."""
 
     command: str = Field(examples=["uv sync"])
@@ -52,7 +52,7 @@ class SetupStepSchema(_FromController):
     )
 
 
-class SetupSchema(_FromController):
+class SetupSchema(_FromAgents):
     """The setup the worker runs in a new pod, as it last reported it."""
 
     overall: SetupOverall = Field(
@@ -61,7 +61,7 @@ class SetupSchema(_FromController):
     steps: list[SetupStepSchema] = Field(description="In the order they run")
 
 
-class ExposedPortSchema(_FromController):
+class ExposedPortSchema(_FromAgents):
     """A port the pod exposes."""
 
     port: int = Field(examples=[3500])
@@ -76,14 +76,14 @@ class ApplicationPortSchema(ExposedPortSchema):
     name: str = Field(examples=["frontend"])
 
 
-class ServicePortsSchema(_FromController):
+class ServicePortsSchema(_FromAgents):
     """A service of the environment's pod, by the ports it exposes."""
 
     name: str = Field(examples=["postgres"])
     exposed_ports: list[ExposedPortSchema]
 
 
-class EditorSchema(_FromController):
+class EditorSchema(_FromAgents):
     """VS Code in the environment, as Pilot last read it. Its address in the
     cluster is Pilot's own and stays on the server."""
 
@@ -103,7 +103,7 @@ class EditorSchema(_FromController):
     )
 
 
-class EnvironmentSchema(_FromController):
+class EnvironmentSchema(_FromAgents):
     """An environment of the fleet as Pilot last read it from KubeCoder's
     controller: what the environment picker and the Environments popup show
     and decide on, a row's tooltip included."""
@@ -160,7 +160,7 @@ class EnvironmentSchema(_FromController):
     editor: EditorSchema
 
 
-class FleetSchema(BaseModel):
+class FleetSchema(_FromAgents):
     """The fleet's environments as Pilot last read them, kept while the
     controller does not answer."""
 
@@ -194,7 +194,7 @@ class FleetChangedSchema(BaseModel):
     )
 
 
-class PersonStartSchema(BaseModel):
+class PersonStartSchema(_FromAgents):
     """Pilot's start of an environment for a person, as it stands: the
     answer to the ask, and the payload of `environment_start_ended` at its
     end."""

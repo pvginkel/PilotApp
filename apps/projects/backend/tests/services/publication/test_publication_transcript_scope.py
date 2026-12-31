@@ -39,6 +39,10 @@ from app.models import (
 )
 from app.models.reference import ProjectState, UserKind
 from app.services.publication_service import PublicationService
+from app.utils.after_commit import (
+    clear_after_commit_callbacks,
+    run_after_commit_callbacks,
+)
 from tests.services.publication.support import (
     DEEPER,
     _at_time,
@@ -74,7 +78,8 @@ class TestScope:
     def test_an_environment_the_fleet_stream_reports_is_written_as_reported(
         self, session: DbSession, publications: PublicationService
     ) -> None:
-        """Its name is the controller's from the copy's first moment."""
+        """Its name is the controller's once the call has committed: Agents is
+        asked behind that."""
         report = ControllerEnvironment.model_validate(
             {
                 "envId": "env-9c41",
@@ -105,11 +110,13 @@ class TestScope:
             }
         )
         rows.report(session, report, datetime.now(UTC))
+        clear_after_commit_callbacks()
 
         thread = publications.publish(_camp(environment="env-9c41"))
+        run_after_commit_callbacks()
 
         assert thread.environment_id == "env-9c41"
-        copy = session.get_one(Environment, "env-9c41")
+        copy = session.get_one(Environment, "env-9c41", populate_existing=True)
         assert (copy.name, copy.repo, copy.last_state) == (
             "Recipes-1",
             "example/RecipeBox",

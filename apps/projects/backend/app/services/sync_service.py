@@ -138,7 +138,8 @@ class SyncService:
         commits, so that a switch of the store waits for it (`store_turn`).
         While the store has no row, or one no report has reached, a call
         let through fails, and makes none, when the controller does not
-        report the store.
+        report the store. Agents is asked for that with the turn given back,
+        and a call from a store that was replaced meanwhile is refused.
         """
         token = self.app_settings.sync_token
         if not token or not hmac.compare_digest(
@@ -147,15 +148,7 @@ class SyncService:
             raise AuthenticationException(
                 "Cannot sync because the request does not carry the store's bearer"
             )
-        # Held to the call's commit, so that the store it reads is the store
-        # until then: the switch waits for it (DB 647).
-        store_turn(self.db)
-        store = self.environment_store.store_id(self.db)
-        if store is None or environment_id != store:
-            raise AuthorizationException(
-                f"Cannot sync from environment {environment_id!r} because it is"
-                " not the store's"
-            )
+        store = self._from_the_store(environment_id)
         if (
             protocol is None
             or not _VERSION.fullmatch(protocol)
@@ -164,10 +157,31 @@ class SyncService:
             raise SyncProtocolUnsupportedException(
                 protocol, SYNC_PROTOCOL_MIN, SYNC_PROTOCOL_MAX
             )
-        if self.app_settings.controller_url is not None:
-            self.environment_copies.touch_within(self.db, store)
+        if self.app_settings.controller_url is None:
+            self.environment_copies.name_by_its_id(self.db, store)
             return
-        self.environment_copies.name_by_its_id(self.db, store)
+        answer = self.environment_copies.first_told(self.db, store)
+        if answer is not None:
+            self._from_the_store(environment_id)
+            self.environment_copies.take(self.db, answer)
+
+    def _from_the_store(self, environment_id: str | None) -> str:
+        """The store, whose the call from `environment_id` is, its turn held to the
+        commit, so that the store that is read is the store until then: the switch
+        waits for it (DB 647).
+
+        Raises:
+            AuthorizationException: the environment is not the store, or there is
+                none
+        """
+        store_turn(self.db)
+        store = self.environment_store.store_id(self.db)
+        if store is None or environment_id != store:
+            raise AuthorizationException(
+                f"Cannot sync from environment {environment_id!r} because it is"
+                " not the store's"
+            )
+        return store
 
     def put(
         self, path: str, content: bytes, base_hash: str | None, writer: str | None

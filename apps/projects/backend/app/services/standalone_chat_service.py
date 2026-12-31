@@ -85,7 +85,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.agents.calls import GONE, LEAVING
+from app.agents.calls import GONE, LEAVING, EnvironmentAnswer
 from app.database import scoped_session
 from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import Environment, StandaloneChat, StandaloneChatRun, Turn, User
@@ -230,7 +230,8 @@ class StandaloneChatService:
         `reasoning_effort`, the brain's where None, made with its first run
         and that run's first Turn, which starts once this commits (DB 671).
         The environment's row is made from the controller's report on Pilot's
-        first touch of it, before anything is written; no other controller
+        first touch of it, which is asked for before anything is written,
+        between two transactions of the caller's; no other controller
         call is made.
 
         Returns:
@@ -250,7 +251,9 @@ class StandaloneChatService:
             self.container.environment_store().was_a_store(self.db, environment_id)
         ):
             raise InvalidOperationException(SEND, UPDATING_STORE)
-        self._touch(environment_id)
+        answer = self._first_told(environment_id)
+        if answer is not None:
+            self.environment_copies.take(self.db, answer)
         now = datetime.now(UTC)
         chat = StandaloneChat(
             kind_code=StandaloneChatKind.ENVIRONMENT,
@@ -414,8 +417,9 @@ class StandaloneChatService:
         environment `environment_id`, running or not, of its repository, in
         its own folder, for everyone, and told so (F180.5; DB 663, 670, 674).
         The environment's row is made from the controller's report on
-        Pilot's first touch of it, before anything is written, as a first
-        Send makes it; nothing is started.
+        Pilot's first touch of it, as a first Send makes it. The report is
+        asked for with the chat's row let go, and what the pick is refused
+        for is then checked again under it; nothing is started.
 
         Returns:
             The chat
@@ -431,17 +435,11 @@ class StandaloneChatService:
                 touch of the environment
             ExternalServiceException: The controller failed otherwise
         """
-        chat = self._lock(chat_id)
-        if chat.kind_code is StandaloneChatKind.PILOT:
-            raise InvalidOperationException(PICK, PILOT_UNBOUND)
-        # A chat in an environment is bound to one (DB 670).
-        assert chat.environment_id is not None
-        bound = self.db.get_one(Environment, chat.environment_id)
-        if bound.last_state != GONE:
-            raise InvalidOperationException(PICK, NOT_GONE)
-        if self._open_run(chat) is not None:
-            raise InvalidOperationException(PICK, STILL_RUNNING)
-        self._touch(environment_id)
+        chat, bound = self._unbound(chat_id)
+        answer = self._first_told(environment_id)
+        if answer is not None:
+            chat, bound = self._unbound(chat_id)
+            self.environment_copies.take(self.db, answer)
         picked = self.db.get_one(Environment, environment_id, populate_existing=True)
         if picked.last_state in LEAVING:
             raise InvalidOperationException(
@@ -455,9 +453,33 @@ class StandaloneChatService:
         chat_changed(self.container, chat.id, "bound")
         return chat
 
-    def _touch(self, environment_id: str) -> None:
-        """The environment's copy, made from the controller's report on
-        Pilot's first touch of it (`EnvironmentCopies`).
+    def _unbound(self, chat_id: uuid.UUID) -> tuple[StandaloneChat, Environment]:
+        """The chat, its row locked, and the environment it is bound to, which is
+        gone.
+
+        Raises:
+            RecordNotFoundException: No chat has the id
+            InvalidOperationException: The chat is a Pilot chat; its
+                environment is not gone; it is still running
+        """
+        chat = self._lock(chat_id)
+        if chat.kind_code is StandaloneChatKind.PILOT:
+            raise InvalidOperationException(PICK, PILOT_UNBOUND)
+        # A chat in an environment is bound to one (DB 670).
+        assert chat.environment_id is not None
+        bound = self.db.get_one(
+            Environment, chat.environment_id, populate_existing=True
+        )
+        if bound.last_state != GONE:
+            raise InvalidOperationException(PICK, NOT_GONE)
+        if self._open_run(chat) is not None:
+            raise InvalidOperationException(PICK, STILL_RUNNING)
+        return chat, bound
+
+    def _first_told(self, environment_id: str) -> EnvironmentAnswer | None:
+        """What Agents says of the environment on Pilot's first touch of it, for the
+        copy, and None where there is one (`EnvironmentCopies.first_told`): where it
+        asks, the transaction ends first, and with it every lock.
 
         Raises:
             RecordNotFoundException: The controller has no such environment
@@ -465,7 +487,7 @@ class StandaloneChatService:
             ExternalServiceException: The controller failed otherwise
         """
         try:
-            self.environment_copies.touch_within(self.db, environment_id)
+            return self.environment_copies.first_told(self.db, environment_id)
         except ControllerProblem as problem:
             if problem.problem_type is not ControllerProblemType.NOT_FOUND:
                 raise

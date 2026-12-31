@@ -623,11 +623,13 @@ class TestResetCallers:
     def test_the_controllers_reset_is_named_by_the_services_and_the_acts_reset_alone(
         self,
     ) -> None:
-        """Any reference counts, not only a call: the popup's acts hand the
-        client's reset on as a value (F143.1 as changed, F177.7)."""
+        """Any reference counts, not only a call: the acts hand the client's
+        reset on as a value (F143.1 as changed, F177.7). The popup's is Agents'
+        call of the same name, a person's act."""
         assert _callers("reset_environment", referenced=True) == {
             ("agents/environment_acts.py", "reset"),
             ("agents/environment_service.py", "reset"),
+            ("services/environment_popup.py", "reset"),
         }
 
     def test_the_services_reset_is_a_start_in_pilots_own_and_the_stores_update(
@@ -637,9 +639,10 @@ class TestResetCallers:
         one it was placed in whose reset is still to make, which the start
         fails unless it is Pilot's own (NOT_PILOTS); the store's update
         resets the store, by its setting's id; a person's press of the
-        popup's Reset passes through the acts' own `reset`, on any
-        environment (F143.1 as changed, F177.7)."""
+        popup's Reset passes through the popup's and the acts' own `reset`, on
+        any environment (F143.1 as changed, F177.7)."""
         assert _callers("reset") == {
+            ("agents/calls.py", "reset_environment"),
             ("api/environments.py", "reset_environment"),
             ("services/session_start_loop.py", "_bring_up"),
             ("services/store_updater.py", "_reset"),

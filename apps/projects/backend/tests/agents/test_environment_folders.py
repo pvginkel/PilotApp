@@ -1,33 +1,20 @@
 """An environment's folders, read for the picker's folder screen whatever its
-status (F176.6, F176.8, F176.9): KubeCoder's launch-folder read made absolute,
-or its failure in the controller's words."""
+status (F176.6, F176.9): KubeCoder's launch-folder read made absolute. What the
+screen says where it failed is `EnvironmentPopup`'s."""
 
 import pytest
-from werkzeug.wrappers import Request, Response
 
 from app.agents.controller_shapes import EnvironmentStatus
 from app.agents.environment_folders import EnvironmentFolders
-from app.agents.environment_person_start import UNANSWERED
 from app.services.container import ServiceContainer
-from app.services.fake_controller_records import FakeControllerProblem
-from tests.support.fake_controller import (
-    ControllerClient,
-    ServedFakeController,
-    client_of,
+from app.services.controller_problems import (
+    ControllerProblem,
+    ControllerProblemType,
+    ControllerUnreachable,
 )
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 
 ENV = "env-a"
-
-
-class _Failing(ServedFakeController):
-    """The fake, whose launch-folder read answers `problem`."""
-
-    def __init__(self, problem: FakeControllerProblem) -> None:
-        super().__init__(keepalive_seconds=0.2)
-        self.problem = problem
-
-    def _launch_folders(self, request: Request, env_id: str) -> Response:
-        raise self.problem
 
 
 @pytest.fixture
@@ -46,17 +33,11 @@ class TestEnvironmentFolders:
             ENV, ["RecipeBox", "RecipeBoxSpecs", "KubeCoder/bot"], "RecipeBox"
         )
 
-        read = folders.read(ENV)
-
-        assert read.model_dump(mode="json") == {
-            "folders": [
-                "/work/RecipeBox",
-                "/work/RecipeBoxSpecs",
-                "/work/KubeCoder/bot",
-            ],
-            "reason": None,
-            "detail": None,
-        }
+        assert folders.read(ENV) == [
+            "/work/RecipeBox",
+            "/work/RecipeBoxSpecs",
+            "/work/KubeCoder/bot",
+        ]
 
     def test_one_kubecoder_gives_absolute_is_kept_as_it_is(
         self, folders: EnvironmentFolders, fake_controller: ServedFakeController
@@ -65,7 +46,7 @@ class TestEnvironmentFolders:
         fake_controller.add_environment(ENV, repo="example/RecipeBox", status="running")
         fake_controller.set_folders(ENV, ["/work", "/srv/shared", "RecipeBox"], "/work")
 
-        assert folders.read(ENV).folders == ["/work", "/srv/shared", "/work/RecipeBox"]
+        assert folders.read(ENV) == ["/work", "/srv/shared", "/work/RecipeBox"]
 
     def test_the_configured_folder_is_put_first_where_the_read_leaves_it_out(
         self, folders: EnvironmentFolders, fake_controller: ServedFakeController
@@ -73,7 +54,7 @@ class TestEnvironmentFolders:
         fake_controller.add_environment(ENV, repo="example/RecipeBox", status="running")
         fake_controller.set_folders(ENV, ["RecipeBoxSpecs"], "RecipeBox")
 
-        assert folders.read(ENV).folders == ["/work/RecipeBox", "/work/RecipeBoxSpecs"]
+        assert folders.read(ENV) == ["/work/RecipeBox", "/work/RecipeBoxSpecs"]
 
     def test_a_read_finding_none_gives_the_configured_folder_alone(
         self, folders: EnvironmentFolders, fake_controller: ServedFakeController
@@ -82,7 +63,7 @@ class TestEnvironmentFolders:
         fake_controller.add_environment(ENV, repo="example/RecipeBox", status="running")
         fake_controller.set_folders(ENV, [], "RecipeBox")
 
-        assert folders.read(ENV).folders == ["/work/RecipeBox"]
+        assert folders.read(ENV) == ["/work/RecipeBox"]
 
     def test_the_configured_folder_among_them_stays_where_kubecoder_puts_it(
         self, folders: EnvironmentFolders, fake_controller: ServedFakeController
@@ -90,7 +71,7 @@ class TestEnvironmentFolders:
         fake_controller.add_environment(ENV, repo="example/RecipeBox", status="running")
         fake_controller.set_folders(ENV, ["RecipeBoxSpecs", "RecipeBox"], "RecipeBox")
 
-        assert folders.read(ENV).folders == ["/work/RecipeBoxSpecs", "/work/RecipeBox"]
+        assert folders.read(ENV) == ["/work/RecipeBoxSpecs", "/work/RecipeBox"]
 
     @pytest.mark.parametrize("status", ["stopped", "starting", "error"])
     def test_one_not_running_answers_its_folders_and_stays_as_it_is(
@@ -106,7 +87,7 @@ class TestEnvironmentFolders:
 
         read = folders.read(ENV)
 
-        assert read.folders == ["/work/RecipeBox", "/work/RecipeBoxSpecs"]
+        assert read == ["/work/RecipeBox", "/work/RecipeBoxSpecs"]
         assert fake_controller.environment(ENV).status == status
         assert not any(call.startswith("POST ") for call in fake_controller.calls)
 
@@ -117,64 +98,31 @@ class TestEnvironmentFolders:
         fake_controller.add_environment(ENV, repo="example/RecipeBox", status="running")
         fake_controller.unreachable(ENV)
 
-        assert folders.read(ENV).folders == ["/work/RecipeBox"]
+        assert folders.read(ENV) == ["/work/RecipeBox"]
 
-    def test_one_the_controller_does_not_have_fails_with_its_title(
-        self, folders: EnvironmentFolders, fake_controller: ServedFakeController
+    @pytest.mark.parametrize("unreadable", [False, True])
+    def test_one_the_controller_does_not_have_is_its_not_found(
+        self,
+        folders: EnvironmentFolders,
+        fake_controller: ServedFakeController,
+        unreadable: bool,
     ) -> None:
-        assert folders.read(ENV).reason == f"environment {ENV!r} not found"
+        """One whose record does not read as one that is not there."""
+        if unreadable:
+            fake_controller.add_environment(ENV, status="running")
+            fake_controller.unreadable(ENV)
 
-    def test_one_whose_record_does_not_read_fails_as_one_it_does_not_have(
-        self, folders: EnvironmentFolders, fake_controller: ServedFakeController
-    ) -> None:
-        fake_controller.add_environment(ENV, status="running")
-        fake_controller.unreadable(ENV)
+        with pytest.raises(ControllerProblem) as refused:
+            folders.read(ENV)
 
-        assert folders.read(ENV).reason == f"environment {ENV!r} not found"
+        assert refused.value.problem_type is ControllerProblemType.NOT_FOUND
+        assert refused.value.title == f"environment {ENV!r} not found"
 
-    def test_a_failure_carries_the_controllers_detail(
-        self, container: ServiceContainer
-    ) -> None:
-        """The failed line's tooltip (F176.8)."""
-        failing = _Failing(
-            FakeControllerProblem(
-                404, "not-found", "Environment not found", "its share folder is gone"
-            )
-        )
-        try:
-            client_of(container, failing)
-            failing.add_environment(ENV, status="running")
-
-            read = container.environment_folders().read(ENV)
-        finally:
-            failing.close()
-
-        assert read.model_dump(mode="json") == {
-            "folders": None,
-            "reason": "Environment not found",
-            "detail": "its share folder is gone",
-        }
-
-    def test_a_failure_the_controller_gives_no_reason_for_has_none(
-        self, container: ServiceContainer
-    ) -> None:
-        """KubeCoder's `500 internal` for any other failure of its read:
-        "Failed" alone, which the screen says."""
-        failing = _Failing(FakeControllerProblem(500, "internal", "Internal error"))
-        try:
-            client_of(container, failing)
-            failing.add_environment(ENV, status="running")
-
-            read = container.environment_folders().read(ENV)
-        finally:
-            failing.close()
-
-        assert (read.folders, read.reason, read.detail) == (None, None, None)
-
-    def test_while_the_controller_does_not_answer_it_says_so(
+    def test_while_the_controller_does_not_answer_there_is_no_answer(
         self, folders: EnvironmentFolders, fake_controller: ServedFakeController
     ) -> None:
         fake_controller.add_environment(ENV, status="running")
         fake_controller.outage()
 
-        assert folders.read(ENV).reason == UNANSWERED
+        with pytest.raises(ControllerUnreachable):
+            folders.read(ENV)

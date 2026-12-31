@@ -4,7 +4,6 @@ from typing import Any
 
 from dependency_injector import providers
 
-from app.agents.repository_index_service import RepositoryIndexService
 from app.dashboard.address import AddressService
 from app.dashboard.assembly import CatalogueService
 from app.dashboard.bounds import Bounds
@@ -447,27 +446,14 @@ class ServiceContainer(ProcessLayer):
         core_service=ProcessLayer.core_service,
     )
     # The environment a call to the projects surface came from, by its name
-    # (F150.1); the client is built at the call, so the service is built
-    # without a controller
+    # (F150.1)
     caller_environment_service = providers.Factory(
         CallerEnvironmentService,
         db=ProcessLayer.db_session,
-        controller_environments=ProcessLayer.controller_environments.provider,
         controller_configured=providers.Callable(
             lambda url: url is not None, ProcessLayer.app_config.provided.controller_url
         ),
         environment_copies=ProcessLayer.environment_copies,
-        first_reported=ProcessLayer.environment_service.provided.first_reported,
-    )
-    # Where each repository of the fleet sits (F173), read from the controller
-    # at each call; the client is built at the call, so the service is built
-    # without a controller
-    repository_index_service = providers.Factory(
-        RepositoryIndexService,
-        controller_environments=ProcessLayer.controller_environments.provider,
-        controller_configured=providers.Callable(
-            lambda url: url is not None, ProcessLayer.app_config.provided.controller_url
-        ),
     )
     # A browser's subscription, written and deleted by its person (F146)
     push_subscription_service = providers.Factory(
